@@ -314,7 +314,7 @@ The till rebuilds each selection against its original list id and the recorded s
 It asks staff to reopen an unsent dish when a list on offer has no recorded answer of its own.
 When an edit leaves out a stored list id, the till reads the saved order back so the basket
 shows any answer the server kept. See "asks for Milk and reads back Cooking after the
-Cooking list is deleted" in `apps/till/src/till-app.test.ts`.
+Cooking list is deleted" in `apps/till/src/till-app-held-orders.test.ts`.
 
 ## What a till is offered
 

@@ -763,7 +763,7 @@ profile allows the drawer"), `apps/server/src/till-api.fiscal-sale-paths.test.ts
 `till-api.fiscal-sale-paths.test.ts` and `bill-payments-api.test.ts`, and the
 cash refund case in `till-api.profile-actions.test.ts`; the `opensDrawer` cases in
 `apps/server/src/device-equipment-api.test.ts` ("whether the device opens a drawer"); and the
-no-drawer cases in `apps/till/src/till-app.test.ts`, `till-app-handheld-pay-document-choice.test.ts` and
+no-drawer cases in `apps/till/src/till-app-sale-documents.test.ts`, `till-app-handheld-pay-document-choice.test.ts` and
 `till-app.notices.test.ts`, the last with the cases where a poll grants or withdraws the
 button. Weaker than the rule: each holds only the routes it names, so a new route that queues a `drawer` job
 without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by nothing.
@@ -1057,8 +1057,8 @@ refused device" cases, and the local-copy case among its "department transfers a
 lifetimes" cases, and the box-update cases in `apps/till/src/till-app-bill-payments.test.ts`,
 `apps/till/src/till-app-drafts.test.ts`, `apps/till/src/till-app-adjustments.test.ts`,
 `apps/till/src/till-app-counter-move-station.test.ts`, `apps/till/src/till-app-parties.test.ts`
-and `apps/till/src/till-app.test.ts` (a kitchen display's dish move, a held order's receipt language,
-and the receipt's Refund). No test
+and `apps/till/src/till-app-screens.test.ts` (a kitchen display's dish move), `apps/till/src/till-app-sale-documents.test.ts`
+(a held order's receipt language) and `apps/till/src/till-app-refund.test.ts` (the receipt's Refund). No test
 checks the wiring in either app's `main.ts`. It was run once instead, on 2026-10-11, on the demo
 stack (`wa-wt demo`) in Playwright's Chromium, with a route that swapped the header's value for
 another build: the header reached both pages through the Vite dev servers (`0.0.0`, not `null`);
@@ -1088,7 +1088,7 @@ saved language, without being saved to them; a saved language wins over it.
 Returning to login after logout or session expiry uses the last browser match, or the venue default
 until that match is available. Guard late locale responses so they cannot overwrite a newly
 authenticated person's language or an explicit choice on sign-in
-(`apps/dashboard/src/dashboard-app.test.ts`, `apps/till/src/till-app.test.ts`).
+(`apps/dashboard/src/dashboard-app.test.ts`, `apps/till/src/till-app-screens.test.ts`).
 
 ## Dashboard login offers methods without revealing account enrolment
 

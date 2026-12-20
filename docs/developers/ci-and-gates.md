@@ -3783,6 +3783,15 @@ document choice and readers took 90.6, 79.7, 71.2, 44.5, 109.8 and 48.7 seconds 
 initial weights of 65.1, 57.3, 51.2, 32, 79 and 35 seconds are estimates until a coverage run
 measures the separate files.
 
+The A2137 split of `till-app.test.ts` divided its 297.8 seconds in proportion to the nine local
+Chromium file times from `pnpm exec vitest run src/till-app.test.ts
+src/till-app-{sale-documents,held-orders,screens,counter-pay,list-refresh,unsaved,find-bill,refund}.test.ts
+--reporter=json` in `apps/till`. The remaining start-up and shell cases, sale documents, held
+orders, screens, counter pay, list refreshes, unsaved changes, Find a bill and refunds took 34.16,
+15.02, 48.89, 22.92, 38.37, 32.25, 38.34, 24.07 and 32.73 seconds locally. Their initial weights of 35.5,
+15.6, 50.8, 23.8, 39.8, 33.5, 39.8, 25 and 34 seconds are estimates until a coverage run measures
+the separate files.
+
 **16 December 2026, A2079.** The Till refresh used 45 passing coverage jobs from
 [11 December](https://github.com/clintongormley/waitron/actions/runs/48697460350),
 [12 December](https://github.com/clintongormley/waitron/actions/runs/48918544741),

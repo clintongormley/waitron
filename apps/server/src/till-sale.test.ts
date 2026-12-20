@@ -1923,7 +1923,7 @@ describe("ordering extras and options — parent + child lines", () => {
   };
 
   // What the server BILLS for a pick the till can no longer re-send; the till's showing and dropping
-  // of it are pinned in apps/till/src/till-app.test.ts.
+  // of it are pinned in apps/till/src/till-app-held-orders.test.ts.
   it("bills a parked extra that gained an Active variant until an edit omits it, which takes it off the line", async () => {
     const v = await setupModifierVenue();
     const park = (id: string, quantity: string, baconQuantity: number) =>

@@ -1,0 +1,2059 @@
+import { appText } from "../test/order-refusal.js";
+import { BAR_PRINTER, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
+import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
+import {
+  billOptions,
+  billRow,
+  transactionRow,
+  listPage,
+  resolvedDates,
+} from "../test/find-bill-fixtures.js";
+import { openFoundPay } from "../test/cash-pay.js";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatMoney } from "@waitron/shared";
+import {
+  expectNoA11yViolations,
+  pageAt,
+  quantityButton,
+  resetPage,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
+import { TillApp } from "./till-app.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { TillApi } from "./api/client.js";
+import type { HeldOrderSummary } from "./api/orders-api.js";
+import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
+import type { PayOutcome, TillSaleResult } from "./api/payments-api.js";
+import type { ZoneOffers } from "./api/menu-api.js";
+import {
+  coffee,
+  counter,
+  counterBody,
+  currentApi,
+  defaultMenu,
+  emit,
+  fixtureOffers,
+  flush,
+  lock,
+  mountApp,
+  saleResult,
+  shell,
+  stubApi,
+  tenderPay,
+  till,
+  toCounter,
+} from "../test/till-app-fixture.js";
+import {
+  alertShown,
+  openTable,
+  counterOrderAfterCard,
+  ticket,
+  printAgain,
+  selectTab,
+  tableOrder,
+  openCounterLine,
+  counterFloor,
+  toTableOrder,
+} from "../test/till-app-shared.js";
+
+describe("A737 Find a bill page", () => {
+  const pageOf = (el: TillApp) =>
+    el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen");
+  const refusedEmail = {
+    id: "d1",
+    medium: "email",
+    designation: "original",
+    status: "failed",
+    failureCode: "transport_failed",
+    requestedAt: "2026-08-05T12:35:00.000Z",
+    at: "2026-08-05T12:35:01.000Z",
+    personId: "p1",
+    printerHold: null,
+    lateSuccess: false,
+    invoiceRecipientEmail: "guest@example.test",
+  } as const;
+  const emailDeliveryStatus = {
+    current: refusedEmail,
+    originalCompleted: false,
+    originalPrinterId: null,
+    actions: { email: null, print: null, receiptInstead: null, retryOriginal: { medium: "email" } },
+    history: [refusedEmail],
+  } satisfies InvoiceDeliveryStatus;
+  async function open(overrides: Record<string, unknown> = {}, basket = true) {
+    const { el } = await mountApp({
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+      listBills: vi.fn().mockResolvedValue(listPage()),
+      listTransactions: vi
+        .fn()
+        .mockResolvedValue({ ...listPage([transactionRow()]), dates: resolvedDates }),
+      ...overrides,
+    });
+    const counter = await toCounter(el, basket);
+    emit(shell(el)!, "find-bill");
+    await flush(el);
+    expect(pageOf(el), "Find a bill is a full page").not.toBeNull();
+    await vi.waitFor(() =>
+      expect(pageOf(el)!.shadowRoot!.querySelectorAll("button[data-transaction]")).toHaveLength(1),
+    );
+    return { el, counter, view: pageOf(el)! };
+  }
+  it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
+    const { el, counter, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
+    });
+    const findPath = location.pathname;
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-bill-open", { row: billRow() });
+    const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
+    await expect.poll(collector).not.toBeNull();
+    expect(location.pathname).toBe(`${findPath}/payment/pay`);
+
+    history.back();
+    await expect.poll(collector).toBeNull();
+    expect(location.pathname).toBe(findPath);
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(currentApi.pay).not.toHaveBeenCalled();
+  });
+
+  it("keeps a sent Counter order underneath Find a bill’s collection window", async () => {
+    const { el } = await mountApp({
+      zonePolicy: { serviceMode: "ticket_then_pay" },
+      getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
+      getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
+    });
+    const counter = await toCounter(el);
+    counter.store.addProduct(coffee, "2");
+    const orderId = counter.store.id;
+    await el.updateComplete;
+    emit(counter, "place-order");
+    await expect.poll(() => tenderPay(el).stage).toBe("collect");
+    const collectPath = location.pathname;
+
+    emit(shell(el)!, "find-bill");
+    await expect.poll(() => pageOf(el)).not.toBeNull();
+    emit(pageOf(el)!, "find-bill-open", { row: billRow() });
+    const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
+    await expect.poll(collector).not.toBeNull();
+    history.back();
+    await expect.poll(collector).toBeNull();
+    expect(pageOf(el)).not.toBeNull();
+    expect(location.pathname).toContain("/view/find-bill");
+    expect(counter.store.id).toBe(orderId);
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe(collectPath);
+    expect(tenderPay(el).stage).toBe("collect");
+  });
+
+  it("Find gate ignores a second selection while the first fresh read is pending", async () => {
+    let finish!: (row: ReturnType<typeof billRow>) => void;
+    const getFindBill = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof billRow>>((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view } = await open({ getFindBill });
+    emit(view, "find-bill-open", { row: billRow() });
+    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "other-bill" }) });
+    await flush(el);
+    expect(getFindBill).toHaveBeenCalledExactlyOnceWith("bill-1", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(view.busy).toBe(true);
+    finish(billRow({ collectionStatus: "waiting_for_payment", invoiceNumber: "F/99" }));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).not.toBeNull(),
+    );
+    expect(
+      el.shadowRoot!.querySelector("till-find-bill-dialog")!.shadowRoot!.textContent,
+    ).toContain("F/99");
+  });
+  it("Find gate refuses a table bill it cannot collect without replacing the counter draft", async () => {
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ partyId: "departed-party" })),
+      getTablesState: vi.fn().mockResolvedValue([]),
+      getPartyBills: vi.fn(),
+    });
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.stale")));
+    expect(pageOf(el)).toBe(view);
+    expect(view.busy).toBe(false);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(tableOrder(el)).toBeNull();
+    expect(currentApi.getPartyBills).not.toHaveBeenCalled();
+  });
+  it("Find gate keeps the draft when a paid bill's filed receipt read fails and allows retry", async () => {
+    const getFiledTicket = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(saleResult);
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          orderStatus: "settled",
+          state: "paid-not-handed-over",
+          paid: "25.10",
+          stillOwed: "0.00",
+        }),
+      ),
+      getFiledTicket,
+    });
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.open_failed")));
+    expect(appText(el)).not.toContain(t("held.stale"));
+    expect(view.busy).toBe(false);
+    expect(ticket(el)).toBeNull();
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(ticket(el)?.result).toEqual(saleResult));
+    expect(currentApi.markCollected).not.toHaveBeenCalled();
+  });
+  it("shows the refused invoice email's address beside Send the email again in Bills", async () => {
+    const { el, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          orderStatus: "settled",
+          state: "paid-not-handed-over",
+          paid: "25.10",
+          stillOwed: "0.00",
+        }),
+      ),
+      getFiledTicket: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
+      getInvoiceDeliveries: vi.fn().mockResolvedValue(emailDeliveryStatus),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    });
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => {
+      const delivery = ticket(el)?.shadowRoot!.querySelector("[data-test=original-delivery]");
+      expect(delivery?.querySelector("[data-test=email-again]")?.textContent?.trim()).toBe(
+        t("invoice.email_again"),
+      );
+      expect(delivery?.textContent).toContain(refusedEmail.invoiceRecipientEmail);
+    });
+  });
+  it("Find gate cannot show a paid receipt answered after Back", async () => {
+    let finish!: (result: TillSaleResult) => void;
+    const getFiledTicket = vi.fn(
+      () =>
+        new Promise<TillSaleResult>((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          orderStatus: "settled",
+          state: "paid-not-handed-over",
+          paid: "25.10",
+          stillOwed: "0.00",
+        }),
+      ),
+      getFiledTicket,
+    });
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(getFiledTicket).toHaveBeenCalledOnce());
+    emit(view, "find-bill-back");
+    await flush(el);
+    finish(saleResult);
+    await flush(el);
+    expect(ticket(el)).toBeNull();
+    expect(pageOf(el)).toBeNull();
+    expect(currentApi.markCollected).not.toHaveBeenCalled();
+  });
+  it("Find gate refuses an abandoned counter bill without retrieving or collecting it", async () => {
+    const { el, view, counter } = await open({
+      getFindBill: vi
+        .fn()
+        .mockResolvedValue(billRow({ orderStatus: "abandoned", state: "held", paid: "0.00" })),
+      retrievePlacedOrder: vi.fn(),
+    });
+    const id = counter.store.id;
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(appText(el)).toContain(t("held.stale")));
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.id).toBe(id);
+    expect(counter.store.lines).toEqual([]);
+    expect(currentApi.retrieveWorkingOrder).not.toHaveBeenCalled();
+    expect(currentApi.retrievePlacedOrder).not.toHaveBeenCalled();
+    expect(currentApi.collectOrder).not.toHaveBeenCalled();
+  });
+  it("Find gate ignores a held order answered after Back and preserves a newer basket", async () => {
+    let finish!: (value: Awaited<ReturnType<TillApi["retrieveWorkingOrder"]>>) => void;
+    const retrieveWorkingOrder = vi.fn<TillApi["retrieveWorkingOrder"]>(
+      () =>
+        new Promise((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ state: "held", paid: "0.00" })),
+      retrieveWorkingOrder,
+    });
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(retrieveWorkingOrder).toHaveBeenCalledOnce());
+    emit(view, "find-bill-back");
+    await flush(el);
+    counter.store.addProduct(coffee, "2");
+    const id = counter.store.id;
+    finish({
+      zoneId: null,
+      dining: "eat_in",
+      diningChoice: "none",
+      discounts: [],
+      expectedEdit: null,
+      kitchenNote: {
+        scope: { workingOrderId: "bill-1" },
+        note: null,
+        revision: 0,
+        ownerRevision: 3,
+      },
+      id: "bill-1",
+      orderNumber: 42,
+      label: "Held",
+      invoiceType: "F2",
+      revision: 3,
+      total: "4.50",
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "3.000" }],
+    });
+    await flush(el);
+    expect(pageOf(el)).toBeNull();
+    expect(counter.store.id).toBe(id);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+    expect(appText(el)).not.toContain(t("held.stale"));
+  });
+  it("opens only from More as a page and Back preserves the counter basket", async () => {
+    const { el, counter, view } = await open();
+    counter.store.addProduct(coffee, "2");
+    await flush(el);
+    const sh = shell(el)!;
+    expect(sh.shadowRoot!.querySelector(".session > .find-bill")).toBeNull();
+    expect(sh.shadowRoot!.querySelector("[data-test=more-menu] .find-bill")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    expect(location.pathname).toContain("/view/find-bill");
+    emit(view, "find-bill-back");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/counter/pane/basket");
+    await flush(el);
+    expect(pageOf(el)).toBeNull();
+    expect(counter.store.lines).toHaveLength(1);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(location.pathname).not.toContain("/view/find-bill");
+  });
+  it("opens the Counter without Pay from a stale collection address", async () => {
+    history.replaceState(null, "", "/app/tabs/counter/collect/gone-order/payment/pay");
+    const retrievePlacedOrder = vi.fn();
+    const { el } = await mountApp({ retrievePlacedOrder });
+    await toCounter(el, false);
+    expect(location.pathname).toBe("/app/tabs/counter");
+    await startCounterBasket(el);
+    expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
+    expect(tenderPay(el).stage).toBe("order");
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+    expect(retrievePlacedOrder).not.toHaveBeenCalled();
+  });
+  it.each(["", "/document/open", "/document/open/print-again/open/window/2"])(
+    "restores the Find a bill list from its address (%s)",
+    async (suffix) => {
+      history.replaceState(null, "", "/app/tabs/counter/view/find-bill" + suffix);
+      const { el } = await mountApp({
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+        listBills: vi.fn().mockResolvedValue(listPage()),
+      });
+      await toCounter(el, false);
+      expect(pageOf(el)).not.toBeNull();
+      expect(location.pathname).toBe("/app/tabs/counter/view/find-bill");
+      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    },
+  );
+  it("reads an orderless historical receipt by sale ID and returns to the same search and rows without altering the basket", async () => {
+    const getTransactionReceipt = vi.fn().mockResolvedValue({
+      ...saleResult,
+      invoiceType: "F1",
+      locale: "es-ES",
+      receiptPreview: [{ kind: "text", text: "Recorded customer name", indent: 0 }],
+    });
+    const originalRead = vi.fn();
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    let searchRequested!: () => void;
+    const searchRequest = new Promise<void>((resolve) => (searchRequested = resolve));
+    const listTransactions = vi.fn(async (query: { page: number; q: string }) => {
+      if (query.q === "0091 ") searchRequested();
+      return {
+        ...listPage(
+          [query.page === 0 ? transactionRow({ transactionId: "sale-0" }) : transactionRow()],
+          101,
+          query.page,
+        ),
+        dates: resolvedDates,
+      };
+    });
+    const { el, counter, view } = await open({
+      listTransactions,
+      getTransactionReceipt,
+      reprintTransaction,
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+      getReceiptPrintStatus: originalRead,
+      getInvoiceDeliveries: originalRead,
+      getTransactionReceiptPrint: vi
+        .fn()
+        .mockResolvedValue({ status: "done", jobId: "history-print", canRetry: false }),
+      getTransactionDeliveries: vi.fn().mockResolvedValue({
+        current: null,
+        originalCompleted: true,
+        originalPrinterId: null,
+        history: [],
+        actions: { print: null, retryOriginal: null, receiptInstead: null, email: null },
+      }),
+    });
+    const findPath = location.pathname;
+    counter.store.addProduct(coffee, "2");
+    await view.updateComplete;
+    const field = view.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
+    const search = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
+    await userEvent.fill(page.elementLocator(search), "0091 ");
+    await searchRequest;
+    expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ q: "0091 " });
+    const more = await vi.waitFor(() => {
+      const found = view.shadowRoot!.querySelector<HTMLElement>("[data-list-more]");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await userEvent.click(page.elementLocator(more));
+    await vi.waitFor(() =>
+      expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1, q: "0091 " }),
+    );
+    const later = await vi.waitFor(() => {
+      const found = view.shadowRoot!.querySelector<HTMLElement>(
+        'button[data-transaction="sale-1"]',
+      );
+      expect(found, "the row Show more added").not.toBeNull();
+      return found!;
+    });
+    const calledBefore = listTransactions.mock.calls.length;
+    await userEvent.click(page.elementLocator(later));
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    expect(getTransactionReceipt.mock.calls[0]![0]).toBe("sale-1");
+    const receipt = ticket(el)!;
+    await receipt.updateComplete;
+    expect(receipt.shadowRoot!.querySelector("article")?.textContent).toContain(
+      "Recorded customer name",
+    );
+    expect(receipt.shadowRoot!.querySelector(".new-sale")).toBeNull();
+    expect(receipt.shadowRoot!.querySelector("[data-test=original-delivery]")).not.toBeNull();
+    expect(receipt.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
+    await printAgain(el);
+    expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, BAR_PRINTER.id);
+    expect(originalRead).not.toHaveBeenCalled();
+    emit(receipt, "back-to-find-bill");
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    expect(pageOf(el)).toBe(view);
+    expect(view.shadowRoot!.querySelector('wt-input[name="search"]')).toBe(field);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    await vi.waitFor(() =>
+      expect(
+        [...view.shadowRoot!.querySelectorAll<HTMLElement>("button[data-transaction]")].map(
+          (row) => row.dataset.transaction,
+        ),
+      ).toEqual(["sale-0", "sale-1"]),
+    );
+    await expect
+      .poll(() => listTransactions.mock.calls.slice(calledBefore).map(([query]) => query))
+      .toMatchObject([
+        { page: 0, q: "0091 " },
+        { page: 1, q: "0091 " },
+      ]);
+    expect(search.value).toBe("0091 ");
+    expect(location.pathname).toBe(findPath);
+
+    const forwarded = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    history.forward();
+    await forwarded;
+    await flush(el);
+    expect(location.pathname).toBe(findPath);
+    expect(ticket(el)).toBeNull();
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
+  });
+  it("on a phone keeps the top bar and search in place while only the list scrolls, and brings a sale opened after Show more back into that list", async () => {
+    await pageAt(390, 844);
+    try {
+      const sales = Array.from({ length: 51 }, (_, index) =>
+        transactionRow({ transactionId: `sale-${index + 1}` }),
+      );
+      const { el } = await mountApp({
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+        listBills: vi.fn().mockResolvedValue(listPage([])),
+        listTransactions: vi.fn(async (query: { page: number }) => ({
+          ...listPage(query.page === 0 ? sales.slice(0, 50) : sales.slice(50), 51, query.page),
+          dates: resolvedDates,
+        })),
+        getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
+      });
+      el.parentElement!.style.blockSize = "100%";
+      await toCounter(el);
+      emit(shell(el)!, "find-bill");
+      await flush(el);
+      const view = pageOf(el)!;
+      const more = await vi.waitFor(() => {
+        const found = view.shadowRoot!.querySelector<HTMLElement>("[data-list-more]");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      const list = view
+        .shadowRoot!.querySelector("wt-full-screen-panel")!
+        .shadowRoot!.querySelector<HTMLElement>(".body")!;
+      const drill = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".drill")!;
+      const bar = view.shadowRoot!.querySelector("wt-top-bar")!;
+      const field = view.shadowRoot!.querySelector('wt-input[name="search"]')!;
+      const barTop = bar.getBoundingClientRect().top;
+      const fieldTop = field.getBoundingClientRect().top;
+      const seen = () =>
+        `screen ${view.getBoundingClientRect().height} tall, list scrollTop ${list.scrollTop}, page scrollTop ${drill.scrollTop}, bar ${bar.getBoundingClientRect().top}`;
+      expect(view.getBoundingClientRect().height, seen()).toBeLessThanOrEqual(drill.clientHeight);
+      more.scrollIntoView({ block: "center" });
+      expect(list.scrollTop, seen()).toBeGreaterThan(1000);
+      expect(drill.scrollTop, seen()).toBe(0);
+      expect(bar.getBoundingClientRect().top, seen()).toBe(barTop);
+      expect(field.getBoundingClientRect().top, seen()).toBe(fieldTop);
+      await userEvent.click(page.elementLocator(more));
+      const last = await vi.waitFor(() => {
+        const found = view.shadowRoot!.querySelector<HTMLElement>(
+          'button[data-transaction="sale-51"]',
+        );
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      last.scrollIntoView({ block: "center" });
+      await userEvent.click(page.elementLocator(last));
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      expect(view.checkVisibility(), "Find a bill is hidden under the receipt").toBe(false);
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+      expect(view.checkVisibility()).toBe(true);
+      await vi.waitFor(() => {
+        const row = view.shadowRoot!.querySelector('button[data-transaction="sale-51"]');
+        expect(row).not.toBeNull();
+        const box = row!.getBoundingClientRect();
+        const shown = list.getBoundingClientRect();
+        expect(box.top, seen()).toBeGreaterThanOrEqual(shown.top);
+        expect(box.bottom, seen()).toBeLessThanOrEqual(shown.bottom);
+      });
+      expect(drill.scrollTop, seen()).toBe(0);
+      expect(bar.getBoundingClientRect().top, seen()).toBe(barTop);
+    } finally {
+      await resetPage();
+    }
+  });
+  it("ignores a historical receipt answered after Back", async () => {
+    let resolve!: (value: TillSaleResult) => void;
+    const getTransactionReceipt = vi.fn(
+      () =>
+        new Promise<TillSaleResult>((done) => {
+          resolve = done;
+        }),
+    );
+    const { el, view } = await open({ getTransactionReceipt });
+    emit(view, "find-transaction-open", { row: transactionRow() });
+    await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalled());
+    emit(view, "find-bill-back");
+    await flush(el);
+    resolve(saleResult);
+    await flush(el);
+    expect(ticket(el)).toBeNull();
+    expect(pageOf(el)).toBeNull();
+  });
+  it("uses the historical sale ID for Reprint and a different offered language", async () => {
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const reprint = vi.fn();
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, locale: "es-ES" }),
+      reprintTransaction,
+      reprint,
+    });
+    emit(view, "find-transaction-open", { row: transactionRow() });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    await printAgain(el, { language: "ca-ES" });
+    await vi.waitFor(() =>
+      expect(reprintTransaction).toHaveBeenCalledWith("sale-1", "ca-ES", undefined),
+    );
+    expect(reprint).not.toHaveBeenCalled();
+  });
+  it("aborts an outstanding receipt read on Back and leaves the reopened page usable", async () => {
+    const getTransactionReceipt = vi
+      .fn()
+      .mockImplementationOnce(
+        (_id, { signal }) =>
+          new Promise((_resolve, reject) =>
+            signal.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            ),
+          ),
+      )
+      .mockResolvedValue(saleResult);
+    const { el, view } = await open({ getTransactionReceipt });
+    emit(view, "find-transaction-open", { row: transactionRow() });
+    await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
+    emit(view, "find-bill-back");
+    await expect.poll(() => location.pathname).toBe("/app/tabs/counter/pane/basket");
+    await flush(el);
+    expect(getTransactionReceipt.mock.calls[0]![1].signal.aborted).toBe(true);
+    emit(shell(el)!, "find-bill");
+    await flush(el);
+    emit(pageOf(el)!, "find-transaction-open", { row: transactionRow({ saleId: "sale-2" }) });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    expect(getTransactionReceipt.mock.calls[1]![0]).toBe("sale-2");
+  });
+
+  const refundRow = () =>
+    transactionRow({
+      transactionId: "refund:refund-1",
+      type: "refund",
+      refundId: "refund-1",
+      amount: "-13.75",
+    });
+  const acknowledgment = {
+    parent: "sale" as const,
+    printQueued: false,
+    refund: {
+      id: "refund-1",
+      saleId: "sale-1",
+      tenderId: "tender-1",
+      state: "completed",
+      appliedAmount: "12.50",
+      tipAmount: "1.25",
+      createdAt: "2026-10-16T10:00:00Z",
+      completedAt: "2026-10-16T10:01:00Z",
+    },
+    invoiceNumber: "F/0012",
+    issuer: { venueName: "Original issuer", nif: "61000002T" },
+    customerName: null,
+    method: "card",
+    last4: "0091",
+  };
+  const refundView = (el: TillApp) => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+  it.each(["API replacement", "detach", "sign-out"])(
+    "retires the historical document step on %s",
+    async (exit) => {
+      const { el, view } = await open({
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      });
+      const findPath = location.pathname;
+      emit(view, "find-transaction-open", { row: refundRow() });
+      await expect.poll(() => refundView(el)).not.toBeNull();
+      expect(location.pathname).toBe(findPath + "/document/open");
+
+      const nextPop = () =>
+        new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      const leavingDocument = exit === "sign-out" ? nextPop() : undefined;
+      if (exit === "API replacement") el.api = { ...el.api } as TillApi;
+      else if (exit === "detach") el.remove();
+      else emit(shell(el)!, "logout");
+      if (exit !== "detach") await expect.poll(() => refundView(el)).toBeNull();
+      expect(location.pathname).not.toContain("/document/");
+      if (exit === "API replacement") {
+        expect(pageOf(el)).toBe(view);
+        history.back();
+        await expect.poll(() => pageOf(el)).toBeNull();
+      } else if (exit === "sign-out") {
+        await leavingDocument;
+        await expect.poll(() => lock(el)).not.toBeNull();
+        await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
+        emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+        await expect.poll(() => shell(el)).not.toBeNull();
+        expect(pageOf(el)).toBeNull();
+        const popped = nextPop();
+        history.back();
+        await popped;
+        await flush(el);
+        expect(location.pathname).toBe("/app/tabs/counter");
+        expect(pageOf(el)).toBeNull();
+      }
+    },
+  );
+
+  it("Back on a handheld without a Counter zone returns from a receipt to Find a bill", async () => {
+    await pageAt(390, 844);
+    try {
+      const { el, view } = await open(
+        {
+          smallScreen: true,
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+          getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
+        },
+        false,
+      );
+      const findPath = location.pathname;
+      expect(findPath).toBe("/app/tabs/floor/view/find-bill");
+      emit(view, "find-transaction-open", { row: transactionRow() });
+      await expect.poll(() => ticket(el)).not.toBeNull();
+      history.back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(location.pathname).toBe(findPath);
+      expect(pageOf(el)).toBe(view);
+      expect(view.hidden).toBe(false);
+    } finally {
+      await resetPage();
+    }
+  });
+
+  it("prints a bill refund from Transactions after the bill was invoiced", async () => {
+    const reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "en-GB"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
+        parent: "bill",
+        workingOrderId: "working-1",
+        paymentReference: "payment-1",
+        refund: { ...acknowledgment.refund, paymentId: "payment-1" },
+        issuer: acknowledgment.issuer,
+        method: "card",
+        customerName: null,
+        last4: "0091",
+        printQueued: false,
+      }),
+      reprintTenderRefund,
+    });
+    emit(view, "find-transaction-open", { row: { ...refundRow(), workingOrderId: "working-1" } });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const receipt = refundView(el)!;
+    receipt.shadowRoot!.querySelector<HTMLElement>("[data-refund-reprint]")!.click();
+    await vi.waitFor(() =>
+      expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", undefined),
+    );
+    await flush(el);
+    expect(receipt.shadowRoot!.querySelector("[data-refund-reprint]")).toBeNull();
+  });
+  it("Bill gate reports an acknowledgment print refusal, permits retry, and blocks original opening while printing", async () => {
+    let refuse!: (error: Error) => void;
+    const reprintTenderRefund = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            refuse = reject;
+          }),
+      )
+      .mockResolvedValue(undefined);
+    const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      reprintTenderRefund,
+      getTransactionReceipt,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const receipt = refundView(el)!;
+    emit(receipt, "reprint");
+    await vi.waitFor(() => expect(receipt.busy).toBe(true));
+    emit(receipt, "refund-original");
+    await flush(el);
+    expect(getTransactionReceipt).not.toHaveBeenCalled();
+    expect(refundView(el)).toBe(receipt);
+    refuse(new TypeError("printer offline"));
+    await vi.waitFor(() => expect(appText(el)).toContain(t("refund_ack.print_failed")));
+    const line = receipt.querySelector(".form-message")!;
+    expect(line?.textContent).toContain(t("refund_ack.print_failed"));
+    const actions = receipt.shadowRoot!.querySelector(".actions")!;
+    expect(actions.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(12);
+    expect(receipt.busy).toBe(false);
+    const print = receipt.shadowRoot!.querySelector<HTMLElement>("[data-refund-reprint]")!;
+    expect(print.textContent!.trim()).toBe(t("refund_ack.print"));
+    print.click();
+    await vi.waitFor(() => expect(reprintTenderRefund).toHaveBeenCalledTimes(2));
+    await flush(el);
+    expect(receipt.busy).toBe(false);
+    expect(receipt.shadowRoot!.querySelector("[data-refund-reprint]")).toBeNull();
+    expect(appText(el)).not.toContain(t("refund_ack.print_failed"));
+    emit(receipt, "refund-original");
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith("sale-1", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+  it("a full disk refuses an acknowledgment copy without losing the completed refund", async () => {
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      reprintTenderRefund: vi.fn().mockRejectedValue({ code: "storage.disk_full" }),
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const receipt = refundView(el)!;
+
+    emit(receipt, "reprint");
+    await flush(el);
+
+    expect(appText(el)).toContain(codeMessage("storage.disk_full"));
+    expect(refundView(el)).toBe(receipt);
+    expect(receipt.busy).toBe(false);
+  });
+
+  it("a device with no receipt printer says so when asked for an acknowledgment copy", async () => {
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      reprintTenderRefund: vi.fn().mockRejectedValue({ code: "receipt.no_printer", status: 409 }),
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const receipt = refundView(el)!;
+
+    emit(receipt, "reprint");
+    await flush(el);
+
+    expect(appText(el)).toContain(codeMessage("receipt.no_printer"));
+    expect(appText(el)).not.toContain(t("refund_ack.print_failed"));
+  });
+
+  it("Bill gate opens only the first transaction while its receipt is loading", async () => {
+    let finish!: (value: TillSaleResult) => void;
+    const getTransactionReceipt = vi.fn(
+      () =>
+        new Promise<TillSaleResult>((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view } = await open({ getTransactionReceipt });
+    emit(view, "find-transaction-open", { row: transactionRow({ saleId: "sale-first" }) });
+    emit(view, "find-transaction-open", { row: transactionRow({ saleId: "sale-second" }) });
+    await flush(el);
+    expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith("sale-first", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(ticket(el)).toBeNull();
+    finish(saleResult);
+    await vi.waitFor(() => expect(ticket(el)?.result).toEqual(saleResult));
+  });
+  it("opens a refund as its own payment acknowledgment, with no invoice reads or refund-on-refund", async () => {
+    const getTenderRefundAcknowledgment = vi.fn().mockResolvedValue(acknowledgment);
+    const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult),
+      getRefundableTenders = vi.fn().mockResolvedValue([]);
+    const { el, counter, view } = await open({
+      getTenderRefundAcknowledgment,
+      getTransactionReceipt,
+      getRefundableTenders,
+    });
+    const findPath = location.pathname;
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    expect(getTenderRefundAcknowledgment.mock.calls[0]![0]).toBe("refund-1");
+    expect(getTransactionReceipt).not.toHaveBeenCalled();
+    expect(getRefundableTenders).not.toHaveBeenCalled();
+    expect(ticket(el)).toBeNull();
+    expect(refundView(el)!.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
+    emit(refundView(el)!, "back-to-find-bill");
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    expect(pageOf(el)).toBe(view);
+    expect(location.pathname).toBe(findPath);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
+  });
+  it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
+    const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
+    const { el, view } = await open({
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      getTransactionReceipt,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    emit(refundView(el)!, "refund-original");
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    expect(getTransactionReceipt.mock.calls[0]![0]).toBe("sale-1");
+    expect(ticket(el)!.result).toEqual(saleResult);
+    expect(refundView(el)).toBeNull();
+    emit(ticket(el)!, "back-to-find-bill");
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    expect(pageOf(el)).toBe(view);
+  });
+  it.each(["back", "api", "detach", "logout"])(
+    "ignores a refund acknowledgment that answers after %s",
+    async (departure) => {
+      let answer!: (value: unknown) => void;
+      const getTenderRefundAcknowledgment = vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      );
+      const { el, view } = await open({ getTenderRefundAcknowledgment });
+      emit(view, "find-transaction-open", { row: refundRow() });
+      await vi.waitFor(() => expect(getTenderRefundAcknowledgment).toHaveBeenCalledOnce());
+      if (departure === "back") emit(view, "find-bill-back");
+      else if (departure === "api") el.api = { ...el.api } as unknown as TillApi;
+      else if (departure === "detach") el.remove();
+      else emit(shell(el)!, "logout");
+      await flush(el);
+      answer(acknowledgment);
+      await flush(el);
+      await new Promise(requestAnimationFrame);
+      await flush(el);
+      expect(refundView(el)).toBeNull();
+      expect(ticket(el)).toBeNull();
+    },
+  );
+  it("reprints the acknowledgment with its refund identity and chosen language, never an invoice", async () => {
+    const reprintTenderRefund = vi.fn().mockResolvedValue(undefined),
+      reprintTransaction = vi.fn(),
+      reprint = vi.fn();
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      reprintTenderRefund,
+      reprintTransaction,
+      reprint,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    emit(refundView(el)!, "reprint");
+    await flush(el);
+    const chooser = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
+    expect(chooser).not.toBeNull();
+    emit(chooser, "reprint-language-confirm", { language: "ca-ES" });
+    await vi.waitFor(() =>
+      expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", "ca-ES"),
+    );
+    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(reprint).not.toHaveBeenCalled();
+  });
+  it("keeps a refund load failure on the list and lets the same row be retried", async () => {
+    const getTenderRefundAcknowledgment = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(acknowledgment);
+    const { el, view } = await open({ getTenderRefundAcknowledgment });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(appText(el)).toContain(t("refund_ack.load_failed")));
+    expect(pageOf(el)).toBe(view);
+    expect(refundView(el)).toBeNull();
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+  });
+
+  it("an API replacement releases the old refund read so a new context can open the same row", async () => {
+    let answer!: (value: unknown) => void;
+    const oldRead = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { el, view } = await open({ getTenderRefundAcknowledgment: oldRead });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(oldRead).toHaveBeenCalledOnce());
+    const nextRead = vi.fn().mockResolvedValue(acknowledgment);
+    el.api = { ...el.api, getTenderRefundAcknowledgment: nextRead } as unknown as TillApi;
+    await flush(el);
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    expect(nextRead).toHaveBeenCalledOnce();
+    answer({ ...acknowledgment, invoiceNumber: "OLD CONTEXT" });
+    await flush(el);
+    await new Promise(requestAnimationFrame);
+    await flush(el);
+    expect(refundView(el)!.acknowledgment).toMatchObject({ invoiceNumber: "F/0012" });
+  });
+  it("a refund print is sent once while busy and its late refusal cannot replace a new visit's error", async () => {
+    let refuse!: (error: unknown) => void;
+    const reprintTenderRefund = vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    const { el, view } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES"] }),
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      reprintTenderRefund,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const old = refundView(el)!;
+    emit(old, "reprint");
+    emit(old, "reprint");
+    await flush(el);
+    expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", undefined);
+    expect(old.busy).toBe(true);
+    emit(old, "back-to-find-bill");
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    refuse(new Error("late offline"));
+    await flush(el);
+    await new Promise(requestAnimationFrame);
+    await flush(el);
+    expect(
+      el.shadowRoot!.querySelector(".error[role=alert], .error > .form-message[role=alert]"),
+    ).toBeNull();
+    expect(refundView(el)!.busy).toBe(false);
+  });
+  it("Back cancels an original-invoice read from a refund and a late invoice cannot replace Transactions", async () => {
+    let answer!: (value: TillSaleResult) => void;
+    const getTransactionReceipt = vi.fn<TillApi["getTransactionReceipt"]>(
+      () =>
+        new Promise<TillSaleResult>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { el, view } = await open({
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      getTransactionReceipt,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    const old = refundView(el)!;
+    emit(old, "refund-original");
+    await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledOnce());
+    const findPath = location.pathname.replace(/\/document\/open$/, "");
+    history.back();
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
+    expect(getTransactionReceipt.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+    answer(saleResult);
+    await flush(el);
+    await new Promise(requestAnimationFrame);
+    await flush(el);
+    expect(ticket(el)).toBeNull();
+    expect(refundView(el)).toBeNull();
+    expect(pageOf(el)).toBe(view);
+    expect(location.pathname).toBe(findPath);
+  });
+
+  it("freshens a bill by ID before showing the selected unpaid-invoice collector", async () => {
+    let resolve!: (value: Awaited<ReturnType<TillApi["getFindBill"]>>) => void;
+    const getFindBill = vi.fn<TillApi["getFindBill"]>(
+      () =>
+        new Promise<Awaited<ReturnType<TillApi["getFindBill"]>>>((done) => {
+          resolve = done;
+        }),
+    );
+    const { el, counter, view } = await open({ getFindBill });
+    counter.store.addProduct(coffee, "1");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(1));
+    expect(getFindBill.mock.calls[0]![0]).toBe("bill-1");
+    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    resolve({
+      ...billRow({
+        invoiceNumber: "F/99",
+        stillOwed: "17.25",
+        collectionStatus: "left_without_paying",
+        departedAt: "2026-10-14T20:00:00Z",
+      }),
+      edit: null,
+      close: null,
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).not.toBeNull(),
+    );
+    const collector = el.shadowRoot!.querySelector("till-find-bill-dialog")!;
+    await collector.updateComplete;
+    expect(collector.shadowRoot!.querySelector("[name=bill-search]")).toBeNull();
+    expect(collector.shadowRoot!.textContent).toContain("F/99");
+    expect(counter.store.lines).toHaveLength(1);
+    const pay = await openFoundPay(collector);
+    expect(pay.shadowRoot!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
+      formatMoney("17.25", currentLocale()),
+    );
+  });
+  it("a refused fresh bill read keeps the basket and page without collecting", async () => {
+    const collectOrder = vi.fn();
+    const getFindBill = vi.fn().mockRejectedValue({ code: "working_order.not_found" });
+    const { el, counter, view } = await open({ getFindBill, collectOrder });
+    counter.store.addProduct(coffee, "1");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(1));
+    await flush(el);
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.lines).toHaveLength(1);
+    expect(collectOrder).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    expect(appText(el)).toContain(t("held.stale"));
+  });
+  it("an edited basket can stay or discard before a fresh held order replaces it", async () => {
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+      zoneId: null,
+      kitchenNote: {
+        scope: { workingOrderId: "bill-1" },
+        note: null,
+        revision: 0,
+        ownerRevision: 3,
+      },
+      id: "bill-1",
+      orderNumber: 42,
+      label: "Held",
+      revision: 3,
+      discounts: [],
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "3.000" }],
+    });
+    const { el, counter, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ state: "held", paid: "0.00" })),
+      retrieveWorkingOrder,
+    });
+    counter.store.addProduct(coffee, "1");
+    await flush(el);
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true),
+    );
+    expect(retrieveWorkingOrder).not.toHaveBeenCalled();
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await question.updateComplete;
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await flush(el);
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.lines[0]!.quantity).toBe("1");
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(question.open).toBe(true));
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await vi.waitFor(() => expect(counter.store.id).toBe("bill-1"));
+    expect(pageOf(el)).toBeNull();
+    expect(counter.store.lines[0]!.quantity).toBe("3");
+  });
+  it("a partly paid counter bill enters bill payments without using whole-order collection", async () => {
+    const collectOrder = vi.fn(),
+      recordSale = vi.fn();
+    const getBillBalance = vi.fn().mockResolvedValue({
+      workingOrderId: "bill-1",
+      status: "open",
+      total: "25.10",
+      received: "5.00",
+      reserved: "0.00",
+      outstanding: "20.10",
+      tips: "0.00",
+      payments: [],
+    });
+    const { el, counter, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow()),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        zoneId: null,
+        kitchenNote: {
+          scope: { workingOrderId: "bill-1" },
+          note: null,
+          revision: 0,
+          ownerRevision: 3,
+        },
+        id: "bill-1",
+        orderNumber: 42,
+        label: "Partial",
+        revision: 3,
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      }),
+      getBillBalance,
+      collectOrder,
+      recordSale,
+    });
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
+    );
+    expect(counter.store.id).toBe("bill-1");
+    expect(getBillBalance).toHaveBeenCalledWith("bill-1");
+    expect(collectOrder).not.toHaveBeenCalled();
+    expect(recordSale).not.toHaveBeenCalled();
+  });
+
+  it("a historical F1 linked to an order keeps that order's original delivery controls", async () => {
+    const filed = { ...saleResult, invoiceType: "F1" as const, invoiceNumber: "FF/7" };
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const { el, view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue(filed),
+      getReceiptPrintStatus,
+      getInvoiceDeliveries: vi.fn().mockResolvedValue(emailDeliveryStatus),
+      getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-filed" }) });
+    await vi.waitFor(() =>
+      expect(ticket(el)?.originalReceiptPrint).toEqual({ status: "not_queued" }),
+    );
+    await ticket(el)!.updateComplete;
+    expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-filed");
+    await printAgain(el);
+    expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed");
+    expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(ticket(el)!.shadowRoot!.textContent).toContain(refusedEmail.invoiceRecipientEmail),
+    );
+    expect(currentApi.collectOrder).not.toHaveBeenCalled();
+    expect(currentApi.recordSale).not.toHaveBeenCalled();
+  });
+  it("Back returns keyboard focus to More", async () => {
+    const { el, view } = await open({}, false);
+    await userEvent.click(
+      page.elementLocator(
+        view
+          .shadowRoot!.querySelector("wt-top-bar")!
+          .shadowRoot!.querySelector("wt-button")!
+          .shadowRoot!.querySelector("button")!,
+      ),
+    );
+    await flush(el);
+    const menu = shell(el)!.shadowRoot!.querySelector("[data-test=more-menu]")!;
+    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+  });
+  it.each([
+    ["is gone", { code: "working_order.not_found", status: 404 }, "held.stale"],
+    ["fails for another reason", { code: "server.internal", status: 500 }, "held.open_failed"],
+  ] as const)(
+    "a held retrieval whose order %s leaves the current basket on the page and says so",
+    async (_label, refusal, key) => {
+      const { el, view, counter } = await open({
+        getFindBill: vi.fn().mockResolvedValue(billRow({ paid: "0.00", state: "held" })),
+        retrieveWorkingOrder: vi.fn().mockRejectedValue(refusal),
+      });
+      emit(view, "find-bill-open", { row: billRow() });
+      await vi.waitFor(() => expect(currentApi.retrieveWorkingOrder).toHaveBeenCalled());
+      await flush(el);
+      expect(pageOf(el)).toBe(view);
+      expect(counter.store.lines).toHaveLength(0);
+      expect(appText(el)).toContain(t(key));
+      expect(appText(el)).not.toContain(
+        t(key === "held.stale" ? "held.open_failed" : "held.stale"),
+      );
+    },
+  );
+
+  it("a placed uninvoiced counter order opens the existing collection stage", async () => {
+    const retrievePlacedOrder = vi.fn().mockResolvedValue({
+      zoneId: null,
+      kitchenNote: {
+        scope: { workingOrderId: "bill-placed" },
+        note: null,
+        revision: 0,
+        ownerRevision: 2,
+      },
+      id: "bill-placed",
+      orderNumber: 14,
+      revision: 2,
+      label: "Waiting",
+      discounts: [],
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+    });
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          workingOrderId: "bill-placed",
+          orderStatus: "placed",
+          state: "unpaid",
+          paid: "0.00",
+        }),
+      ),
+      retrievePlacedOrder,
+    });
+    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-placed" }) });
+    await vi.waitFor(() => expect(counter.store.id).toBe("bill-placed"));
+    expect(retrievePlacedOrder.mock.calls[0]![0]).toBe("bill-placed");
+    expect(pageOf(el)).toBeNull();
+    expect(tenderPay(el).stage).toBe("collect");
+    expect(location.pathname).toBe("/app/tabs/counter/zone/zone-counter/collect/bill-placed");
+    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    expect(currentApi.collectOrder).not.toHaveBeenCalled();
+  });
+  it("a paid waiting order opens its receipt without discarding the current basket or handing over", async () => {
+    const result = {
+      ...saleResult,
+      receiptPreview: [{ kind: "text", text: "Paid bill customer name", indent: 0 }],
+    };
+    const getFiledTicket = vi.fn().mockResolvedValue(result);
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          workingOrderId: "bill-paid",
+          orderStatus: "settled",
+          state: "paid-not-handed-over",
+          paid: "25.10",
+          stillOwed: "0.00",
+        }),
+      ),
+      getFiledTicket,
+    });
+    counter.store.addProduct(coffee, "1");
+    await flush(el);
+    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-paid" }) });
+    await vi.waitFor(() =>
+      expect(ticket(el)?.shadowRoot?.querySelector("article")?.textContent).toContain(
+        "Paid bill customer name",
+      ),
+    );
+    expect(getFiledTicket).toHaveBeenCalledWith("bill-paid", { receiptPreview: true });
+    expect(counter.store.lines[0]!.quantity).toBe("1");
+    expect(currentApi.markCollected).not.toHaveBeenCalled();
+    expect(currentApi.collectOrder).not.toHaveBeenCalled();
+  });
+
+  it("Back aborts a pending placed-order read, which cannot replace a newer basket", async () => {
+    let finish!: (value: object) => void;
+    const retrievePlacedOrder = vi.fn<
+      (id: string, options: { signal: AbortSignal }) => Promise<object>
+    >(
+      () =>
+        new Promise<object>((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view, counter } = await open({
+      getFindBill: vi.fn().mockResolvedValue(
+        billRow({
+          workingOrderId: "bill-placed",
+          orderStatus: "placed",
+          state: "unpaid",
+          paid: "0.00",
+        }),
+      ),
+      retrievePlacedOrder,
+    });
+    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-placed" }) });
+    await vi.waitFor(() => expect(retrievePlacedOrder).toHaveBeenCalledTimes(1));
+    emit(view, "find-bill-back");
+    await flush(el);
+    expect(retrievePlacedOrder.mock.calls[0]![1].signal.aborted).toBe(true);
+    counter.store.addProduct(coffee, "1");
+    const id = counter.store.id;
+    finish({
+      zoneId: null,
+      kitchenNote: {
+        scope: { workingOrderId: "bill-placed" },
+        note: null,
+        revision: 0,
+        ownerRevision: 2,
+      },
+      id: "bill-placed",
+      orderNumber: 14,
+      revision: 2,
+      label: "Late",
+      discounts: [],
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+    });
+    await flush(el);
+    expect(counter.store.id).toBe(id);
+    expect(counter.store.lines[0]!.quantity).toBe("1");
+    expect(tenderPay(el).stage).toBe("order");
+  });
+  it("a fresh bill answered after logout cannot open the collector for another person", async () => {
+    let finish!: (row: ReturnType<typeof billRow>) => void;
+    const getFindBill = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof billRow>>((done) => {
+          finish = done;
+        }),
+    );
+    const { el, view } = await open({ getFindBill });
+    emit(view, "find-bill-open", { row: billRow() });
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalled());
+    emit(shell(el)!, "logout");
+    await flush(el);
+    finish(billRow({ collectionStatus: "waiting_for_payment", invoiceNumber: "F/99" }));
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    expect(lock(el)).not.toBeNull();
+    expect(currentApi.collectOrder).not.toHaveBeenCalled();
+  });
+
+  it("browser Back leaves the page with the basket intact", async () => {
+    const { el, counter } = await open();
+    counter.store.addProduct(coffee, "1");
+    await flush(el);
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
+    expect(counter.store.lines[0]!.quantity).toBe("1");
+    expect(location.pathname).not.toContain("/view/find-bill");
+  });
+});
+
+describe("A767 card outcome belongs to its order", () => {
+  const readerTill = () => ({
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      cardProvider: "stripe_on_device",
+      capabilities: ["print-receipt", "integrated-card-payment"],
+    }),
+  });
+
+  for (const locale of ["en-GB", "es-ES"] as const)
+    for (const theme of ["light", "dark"] as const)
+      for (const width of [390, 1280])
+        it(`hides and restores the order's decline and retries its own reader, ${locale}, ${theme}, ${width}`, async () => {
+          const size = { width: window.innerWidth, height: window.innerHeight };
+          await page.viewport(width, 900);
+          try {
+            const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+            const retrieveWorkingOrder = vi.fn(async (id: string) => ({
+              zoneId: null,
+              id,
+              orderNumber: id === "declined-order" ? 41 : 42,
+              revision: 3,
+              label: id === "declined-order" ? "Order 41" : "Order 42",
+              kitchenNote: {
+                scope: { workingOrderId: id },
+                note: null,
+                revision: 0,
+                ownerRevision: 3,
+              },
+              discounts: [],
+              lines: [
+                {
+                  menuItemId: "menu-item-cafe-0",
+                  productId: "cafe",
+                  quantity: id === "declined-order" ? "2.000" : "1.000",
+                },
+              ],
+            }));
+            const { el } = await mountApp({ ...readerTill(), pay, retrieveWorkingOrder }, theme);
+            await toCounter(el);
+            setLocale(locale);
+            await flush(el);
+            const c = counter(el)!;
+            emit(c, "retrieve-order", { id: "declined-order" });
+            await flush(el);
+            emit(c, "collect-card", { readerId: "reader-41", tip: "0.50" });
+            await flush(el);
+            expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+            await page.screenshot({
+              path: `__screenshots__/a767/${locale}-${theme}-${width}-declined.png`,
+            });
+            emit(c, "retrieve-order", { id: "other-order" });
+            await flush(el);
+            expect(c.store.id).toBe("other-order");
+            expect(tenderPay(el).shadowRoot!.querySelector(".retry")).toBeNull();
+            expect(tenderPay(el).shadowRoot!.querySelector(".card-outcome")).toBeNull();
+            await page.screenshot({
+              path: `__screenshots__/a767/${locale}-${theme}-${width}-other.png`,
+            });
+            emit(c, "retrieve-order", { id: "declined-order" });
+            await flush(el);
+            expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+            selectTab(el, "floor");
+            await flush(el);
+            selectTab(el, "counter");
+            await flush(el);
+            emit(counter(el)!, "retrieve-order", { id: "declined-order" });
+            await flush(el);
+            expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+            await expectNoA11yViolations(tenderPay(el));
+            await page.screenshot({
+              path: `__screenshots__/a767/${locale}-${theme}-${width}-restored.png`,
+            });
+            pay.mockClear();
+            await userEvent.click(
+              tenderPay(el)
+                .shadowRoot!.querySelector(".retry")!
+                .shadowRoot!.querySelector("button")!,
+            );
+            await flush(el);
+            expect(pay).toHaveBeenCalledExactlyOnceWith(
+              expect.objectContaining({
+                id: "declined-order",
+                readerId: "reader-41",
+                tip: "0.50",
+              }),
+            );
+          } finally {
+            await page.viewport(size.width, size.height);
+          }
+        });
+
+  it("stops the Counter reader payment and keeps the basket to take payment again", async () => {
+    let resolve!: (outcome: PayOutcome) => void;
+    const promise = new Promise<PayOutcome>((settle) => {
+      resolve = settle;
+    });
+    const pay = vi.fn((_req, options?: { onSubmission(id: string): void }) => {
+      options?.onSubmission("counter-submission");
+      return promise;
+    });
+    const cancel = vi.fn().mockResolvedValue({ outcome: "requested" });
+    const saved = await stubApi().retrieveWorkingOrder("wo-1");
+    const { el } = await mountApp({
+      // Direct Card collects a sent order only once its receipt is issued.
+      retrievePlacedOrder: vi.fn().mockResolvedValue({ ...saved, invoiced: true }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        cardProvider: "sumup_cloud",
+        capabilities: ["print-receipt", "integrated-card-payment"],
+      }),
+      pay,
+      cancelBillReaderPayment: cancel,
+    });
+    const c = await toCounter(el);
+    emit(c, "pay-waiting-order", { id: "wo-1" });
+    await expect.poll(() => tenderPay(el).stage).toBe("collect");
+    await flush(el);
+    tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
+    const panel = () => tenderPay(el).shadowRoot!;
+    const stop = () => panel().querySelector<HTMLElement>("[data-pay-cancel-reader]");
+    try {
+      await expect.poll(stop).not.toBeNull();
+      emit(c, "retrieve-order", { id: "wo-2" });
+      await expect.poll(() => c.store.id).toBe("wo-2");
+      expect(stop()).toBeNull();
+      const localCancel = panel().querySelector<HTMLElement>(".collecting + .actions .cancel");
+      expect(localCancel).not.toBeNull();
+      localCancel!.click();
+      emit(c, "retrieve-order", { id: "wo-1" });
+      await expect.poll(() => c.store.id).toBe("wo-1");
+      await expect.poll(stop).not.toBeNull();
+      await userEvent.click(stop()!.shadowRoot!.querySelector("button")!);
+      expect(cancel.mock.calls[0]?.slice(0, 2)).toEqual(["wo-1", "counter-submission"]);
+      await expect
+        .poll(() => panel().querySelector("[data-pay-stop-status]")?.textContent)
+        .toContain(t("bill_pay.stop_requested"));
+      expect(panel().querySelector(".collecting")?.textContent).not.toContain(t("card.collecting"));
+    } finally {
+      resolve({ outcome: "declined" });
+      await flush(el);
+    }
+    expect(panel().querySelector(".card-outcome")?.textContent).toContain(
+      t("bill_pay.no_payment_taken"),
+    );
+    expect(panel().querySelector(".retry")).not.toBeNull();
+    expect(c.store.lines[0]?.quantity).toBe("2");
+  });
+
+  it("stores a late decline for its own order while another order is open", async () => {
+    let decline!: (outcome: PayOutcome) => void;
+    const pay = vi.fn(
+      () =>
+        new Promise<PayOutcome>((resolve) => {
+          decline = resolve;
+        }),
+    );
+    const retrieveWorkingOrder = vi.fn(async (id: string) => ({
+      zoneId: null,
+      id,
+      orderNumber: 41,
+      revision: 3,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      discounts: [],
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+    }));
+    const { el } = await mountApp({ ...readerTill(), pay, retrieveWorkingOrder });
+    const c = await toCounter(el);
+    emit(c, "retrieve-order", { id: "declined-order" });
+    await flush(el);
+    emit(c, "collect-card", { readerId: "reader-41", tip: "0.50" });
+    await vi.waitFor(() => expect(pay).toHaveBeenCalledOnce());
+    emit(c, "retrieve-order", { id: "other-order" });
+    await flush(el);
+    expect(c.store.id).toBe("other-order");
+    decline({ outcome: "declined" });
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).toBeNull();
+    expect(c.store.id).toBe("other-order");
+    emit(c, "retrieve-order", { id: "declined-order" });
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+  });
+
+  it("restores the declined order's panel after Hold and Retrieve, and Retry pays that order", async () => {
+    const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+    const { el } = await mountApp({ ...readerTill(), pay });
+    const c = await toCounter(el);
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    emit(c, "collect-card", { readerId: "reader-41", tip: "0.50" });
+    await flush(el);
+    emit(c, "park-order", { label: "Table 4" });
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).toBeNull();
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+    pay.mockClear();
+    await userEvent.click(
+      tenderPay(el).shadowRoot!.querySelector(".retry")!.shadowRoot!.querySelector("button")!,
+    );
+    await flush(el);
+    expect(pay).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "wo-1", readerId: "reader-41", tip: "0.50" }),
+    );
+  });
+
+  it("updates the panel when the shared basket changes order without a list refresh", async () => {
+    const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+    const { el } = await mountApp({ ...readerTill(), pay });
+    const c = await toCounter(el);
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    emit(c, "collect-card", {});
+    await flush(el);
+    const lines = [...c.store.lines];
+    c.store.loadFrom("other-order", [{ product: coffee, quantity: "1" }]);
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).toBeNull();
+    c.store.loadFrom("wo-1", lines, "Table 4", 3);
+    await flush(el);
+    expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
+  });
+
+  it("does not charge the replacement order from a Retry control painted for the previous order", async () => {
+    const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+    const { el } = await mountApp({ ...readerTill(), pay });
+    const c = await toCounter(el);
+    c.store.addProduct(coffee, "2");
+    emit(c, "collect-card", {});
+    await flush(el);
+    const retry = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".retry")!;
+    pay.mockClear();
+    c.store.loadFrom("other-order", [{ product: coffee, quantity: "1" }]);
+    retry.click();
+    await flush(el);
+    expect(c.store.id).toBe("other-order");
+    expect(pay).not.toHaveBeenCalled();
+  });
+});
+
+describe("A767 sign-in and held-order recovery", () => {
+  const heldRow = (id: string): HeldOrderSummary => ({
+    zoneId: "zone-counter",
+    items: [],
+    id,
+    orderNumber: id === "wo-1" ? 41 : 42,
+    label: null,
+    counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+    total: "3.00",
+    outstanding: "3.00",
+    hasPayments: false,
+    partyId: null,
+    billNumber: null,
+    billName: null,
+    openedAt: "2026-10-16T12:00:00.000Z",
+    signals: [],
+  });
+
+  it("returns the same person to the table order they left on sign-out", async () => {
+    const { el } = await mountApp({ getTablesState: vi.fn().mockResolvedValue([openTable]) });
+    const opened = await toTableOrder(el, openTable);
+    expect(opened).not.toBeNull();
+    emit(shell(el)!, "logout");
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await vi.waitFor(() => expect(tableOrder(el)).not.toBeNull());
+    expect(tableOrder(el)!.party?.id).toBe("v-2");
+    expect(tableOrder(el)!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(currentApi.listDrafts).toHaveBeenLastCalledWith(
+      "v-2",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it("starts a different person at home rather than resuming the previous person's table", async () => {
+    const { el } = await mountApp({ getTablesState: vi.fn().mockResolvedValue([openTable]) });
+    await toTableOrder(el, openTable);
+    emit(shell(el)!, "logout");
+    await flush(el);
+    emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+    await flush(el);
+    expect(tableOrder(el)).toBeNull();
+    expect(counter(el)).not.toBeNull();
+  });
+
+  it("does not resume a table that now belongs to a different party", async () => {
+    const getTablesState = vi.fn().mockResolvedValue([openTable]);
+    const { el } = await mountApp({ getTablesState });
+    await toTableOrder(el, openTable);
+    emit(shell(el)!, "logout");
+    await flush(el);
+    getTablesState.mockResolvedValue([
+      { ...openTable, party: { ...openTable.party!, id: "new-guests" } },
+    ]);
+    emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    expect(tableOrder(el)).toBeNull();
+    expect(counter(el)).not.toBeNull();
+  });
+
+  it("omits the current basket id from Counter and restores its row after switching away", async () => {
+    const listWorkingOrders = vi.fn().mockResolvedValue([]);
+    const { el } = await mountApp({ listWorkingOrders });
+    const c = await toCounter(el);
+    const id = c.store.id;
+    listWorkingOrders.mockResolvedValue([heldRow(id), heldRow("wo-2")]);
+    await page
+      .getByRole("button", { name: c.zoneName || t("counter.floor_back"), exact: true })
+      .click();
+    await flush(el);
+    const parkedIds = () => {
+      const sections = counterFloor(el)!.querySelector("till-counter-sections")!;
+      return [
+        ...sections.shadowRoot!.querySelectorAll<HTMLSlotElement>(
+          'section[aria-labelledby="parked"] slot',
+        ),
+      ].flatMap((slot) => slot.assignedElements().map((row) => row.slot));
+    };
+    expect(parkedIds()).toEqual([id, "wo-2"]);
+    Object.assign(el, { heldOrders: [heldRow(c.store.id), heldRow("wo-2")] });
+    await flush(el);
+    expect(parkedIds()).toEqual(["wo-2"]);
+  });
+
+  it("retrieves without discarding edits after sign-in when a declined card already stored the unchanged order", async () => {
+    const { el } = await mountApp({ pay: vi.fn().mockResolvedValue({ outcome: "declined" }) });
+    const c = await toCounter(el);
+    c.store.addProduct(coffee, "2");
+    emit(c, "collect-card", {});
+    await flush(el);
+    expect(c.store.persisted).toBe(true);
+    emit(shell(el)!, "logout");
+    await flush(el);
+    emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    emit(counter(el)!, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    const question = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
+      "wt-unsaved-changes",
+    )!;
+    expect(question.open).toBe(false);
+    expect(c.store.id).toBe("wo-1");
+  });
+});
+
+it("A767 keeps edits made while the card request was pending protected after a decline", async () => {
+  let decline!: (outcome: PayOutcome) => void;
+  const pay = vi.fn(
+    () =>
+      new Promise<PayOutcome>((resolve) => {
+        decline = resolve;
+      }),
+  );
+  const { el } = await mountApp({ pay, retrieveWorkingOrder: vi.fn(counterOrderAfterCard) });
+  const c = await toCounter(el);
+  c.store.addProduct(coffee, "2");
+  emit(c, "collect-card", {});
+  await vi.waitFor(() => expect(pay).toHaveBeenCalledOnce());
+  c.store.setLineQuantity(0, "3");
+  decline({ outcome: "declined" });
+  await flush(el);
+  expect(c.store.lines[0]!.quantity).toBe("3");
+  expect(currentApi.retrieveWorkingOrder).toHaveBeenCalledExactlyOnceWith(c.store.id);
+  vi.mocked(currentApi.retrieveWorkingOrder).mockClear();
+  emit(c, "retrieve-order", { id: "wo-1" });
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
+  expect(currentApi.retrieveWorkingOrder).not.toHaveBeenCalled();
+});
+
+describe("retrieved table bills paid at Counter", () => {
+  const expectedEdit = { billId: "wo-1", editorVersion: 7, draftId: null, draftRevision: null };
+  it.each(["cash", "card"] as const)(
+    "keeps the retrieved table edit observation on a %s payment",
+    async (method) => {
+      const recordSale = vi.fn().mockImplementation(async (...args: unknown[]) => {
+        if (JSON.stringify(args[7]) !== JSON.stringify(expectedEdit))
+          throw { code: "management.request_invalid", params: { field: "expectedEdit" } };
+        return saleResult;
+      });
+      const { el } = await mountApp({
+        recordSale,
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({
+          zoneId: null,
+          id: "wo-1",
+          orderNumber: 5,
+          label: "Table 4",
+          revision: 3,
+          expectedEdit,
+          kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+          discounts: [],
+          lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+        }),
+      });
+      const counter = await toCounter(el);
+      emit(counter, "retrieve-order", { id: "wo-1" });
+      await flush(el);
+      expect(counter.store.id).toBe("wo-1");
+      emit(counter, "confirm-payment", { method, amount: "3.00" });
+      await flush(el);
+      expect(recordSale).toHaveBeenCalledTimes(1);
+      expect(recordSale.mock.calls[0]![7]).toEqual(expectedEdit);
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+    },
+  );
+  it("keeps the retrieved table edit observation on a connected-reader payment", async () => {
+    const pay = vi.fn().mockImplementation(async (input) => {
+      if (JSON.stringify(input.expectedEdit) !== JSON.stringify(expectedEdit))
+        throw { code: "management.request_invalid", params: { field: "expectedEdit" } };
+      return { outcome: "captured", ticket: saleResult };
+    });
+    const { el } = await mountApp({
+      pay,
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        zoneId: null,
+        id: "wo-1",
+        orderNumber: 5,
+        label: "Table 4",
+        revision: 3,
+        expectedEdit,
+        kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      }),
+    });
+    const counter = await toCounter(el);
+    emit(counter, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    emit(counter, "collect-card", { readerId: "reader-1" });
+    await flush(el);
+    expect(pay).toHaveBeenCalledTimes(1);
+    expect(pay.mock.calls[0]![0].expectedEdit).toEqual(expectedEdit);
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+  });
+  async function retrievedTable(overrides: Record<string, unknown> = {}) {
+    const mounted = await mountApp({
+      ...overrides,
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({
+        zoneId: null,
+        id: "wo-1",
+        orderNumber: 5,
+        label: "Table 4",
+        revision: 3,
+        expectedEdit,
+        kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+        discounts: [],
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      }),
+    });
+    const counter = await toCounter(mounted.el);
+    emit(counter, "retrieve-order", { id: "wo-1" });
+    await flush(mounted.el);
+    return { ...mounted, counter };
+  }
+
+  it("does not borrow a retrieved table observation when paying the next Counter basket", async () => {
+    const recordSale = vi.fn().mockResolvedValue(saleResult);
+    const { el, counter } = await retrievedTable({ recordSale });
+    counter.store.clear();
+    counter.store.addProduct(coffee, "1");
+    const next = counter.store.id;
+    expect(next).not.toBe("wo-1");
+    emit(counter, "confirm-payment", { method: "cash", amount: "1.50" });
+    await flush(el);
+    expect(recordSale).toHaveBeenCalledTimes(1);
+    expect(recordSale.mock.calls[0]![2]).toBe(next);
+    expect(recordSale.mock.calls[0]![7]).toBeNull();
+  });
+
+  it("sends an edited retrieved table basket and its observation in the payment request", async () => {
+    const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
+    const recordSale = vi.fn().mockResolvedValue(saleResult);
+    const { el, counter } = await retrievedTable({ updateWorkingOrder, recordSale });
+    counter.store.setLineQuantity(0, "3");
+    emit(counter, "confirm-payment", { method: "cash", amount: "4.50" });
+    await flush(el);
+    expect(updateWorkingOrder).not.toHaveBeenCalled();
+    expect(recordSale).toHaveBeenCalledTimes(1);
+    const [lines, , orderId, , , , , observation, , , , edit] = recordSale.mock.calls[0]!;
+    expect(orderId).toBe("wo-1");
+    expect(lines).toMatchObject([{ menuItemId: "menu-item-cafe-0", quantity: "3" }]);
+    expect(observation).toEqual(expectedEdit);
+    expect(edit).toEqual({ revision: 3, label: "Table 4" });
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+  });
+});
+
+describe("request-device refusals keep their recovery instruction", () => {
+  afterEach(() => setLocale("es-ES"));
+
+  it.each(["en-GB", "es-ES"] as const)(
+    "shows the device instruction for receipt handover in %s",
+    async (locale) => {
+      const { el } = await mountApp({
+        recordSale: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F1" }),
+        getReceiptPrintStatus: vi
+          .fn()
+          .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
+        confirmReceiptHandover: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
+      });
+      const c = await toCounter(el);
+      setLocale(locale);
+      c.store.addProduct(coffee, "2");
+      emit(c, "confirm-payment", { method: "cash", amount: "5" });
+      await flush(el);
+      emit(ticket(el)!, "confirm-handover");
+      await flush(el);
+      expect(alertShown(el)?.textContent).toContain(codeMessage("device.unauthorized", locale));
+    },
+  );
+  it.each(["en-GB", "es-ES"] as const)(
+    "shows the device instruction for language save in %s",
+    async (locale) => {
+      const { el } = await mountApp({
+        putLocale: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
+      });
+      const c = await toCounter(el);
+      setLocale(locale);
+      emit(c, "wt-locale-selected", { code: locale === "en-GB" ? "es-ES" : "en-GB" });
+      await flush(el);
+      expect(currentLocale()).toBe(locale);
+      expect(alertShown(el)?.textContent).toContain(codeMessage("device.unauthorized", locale));
+    },
+  );
+});
+
+describe("a held counter line whose variant has sold out since it was held", () => {
+  /** Today's coffee offer: "Normal" sells, "Doble" has sold out. */
+  function soldOutDobleOffers(): ZoneOffers {
+    const zone = fixtureOffers({ menus: [defaultMenu], products: [coffee] });
+    const offer = zone.offers[0]!;
+    const variant = (id: string, name: string, unitPrice: string, available: boolean) => ({
+      id,
+      name,
+      customerName: null,
+      kitchenName: null,
+      image: null,
+      unitPrice,
+      menuPrice: null,
+      available,
+      unit: offer.unit,
+      pricingUnit: "each" as const,
+      category: offer.category,
+      allergens: offer.allergens,
+      diet: offer.diet,
+      dietOverride: offer.dietOverride,
+      dietaryDeclarations: offer.dietaryDeclarations,
+      courseId: offer.courseId,
+    });
+    zone.offers[0] = {
+      ...offer,
+      variants: [
+        variant("cafe-normal", "Normal", "1.50", true),
+        variant("cafe-doble", "Doble", "2.00", false),
+      ],
+    };
+    return zone;
+  }
+
+  /** The order as the server's held-order read answers it: the line's product names its variant
+   * and carries no list of variants. */
+  function heldDobleOrder() {
+    return {
+      zoneId: null,
+      kitchenNote: {
+        scope: { workingOrderId: "wo-doble" },
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      },
+      id: "wo-doble",
+      orderNumber: 9,
+      label: "Takeaway",
+      revision: 0,
+      discounts: [],
+      lines: [
+        {
+          workingOrderLineId: "line-doble",
+          menuItemId: coffee.menuItemId,
+          productId: "cafe",
+          variantId: "cafe-doble",
+          quantity: "1.000",
+          note: "No sugar",
+          product: {
+            ...coffee,
+            productId: "cafe",
+            variantId: "cafe-doble",
+            variantName: "Doble",
+            unitPrice: "2.00",
+          },
+        },
+      ],
+    };
+  }
+
+  async function retrieveDoble(overrides: Record<string, unknown> = {}) {
+    const { el } = await mountApp({
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(soldOutDobleOffers()),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(heldDobleOrder()),
+      ...overrides,
+    });
+    const counter = await toCounter(el);
+    emit(counter, "retrieve-order", { id: "wo-doble" });
+    await flush(el);
+    const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
+    return { el, counter, basket };
+  }
+
+  it("reopens with no variant choice and saves a changed note, keeping the variant", async () => {
+    const { el, counter, basket } = await retrieveDoble();
+    expect(counter.store.lines[0]!.product.variants).toBeUndefined();
+
+    const opened = await openCounterLine(counter);
+    await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-note]")!);
+    await flush(el);
+    const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
+    await picker.updateComplete;
+    expect(picker.shadowRoot!.querySelectorAll('[id^="variant-"]')).toHaveLength(0);
+    picker
+      .shadowRoot!.querySelector('[data-test="line-note"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "No milk" } }));
+    await picker.updateComplete;
+    const save = picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!;
+    expect(save.disabled).toBe(false);
+    await userEvent.click(save);
+    await flush(el);
+    expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
+    expect(counter.store.lines[0]!.note).toBe("No milk");
+    expect(counter.store.lines[0]!.product.variantId).toBe("cafe-doble");
+
+    emit(counter, "park-order", { label: undefined });
+    await flush(el);
+    expect(vi.mocked(currentApi.updateWorkingOrder).mock.calls[0]![1].lines).toEqual([
+      {
+        workingOrderLineId: "line-doble",
+        menuItemId: coffee.menuItemId,
+        variantId: "cafe-doble",
+        quantity: "1",
+        makeAt: null,
+        note: "No milk",
+      },
+    ]);
+  });
+
+  it("sends a raise to the server, and words the server's refusal", async () => {
+    const { el, counter } = await retrieveDoble({
+      updateWorkingOrder: vi.fn().mockRejectedValue({
+        code: "product.variant_unavailable",
+        status: 409,
+        variantId: "cafe-doble",
+      }),
+    });
+    const opened = await openCounterLine(counter);
+    const raise = quantityButton(opened.querySelector("wt-stepper")!);
+    expect(raise.disabled).toBe(false);
+    await userEvent.click(raise);
+    await flush(el);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+
+    emit(counter, "park-order", { label: undefined });
+    await flush(el);
+    expect(vi.mocked(currentApi.updateWorkingOrder).mock.calls[0]![1].lines).toEqual([
+      {
+        workingOrderLineId: "line-doble",
+        menuItemId: coffee.menuItemId,
+        variantId: "cafe-doble",
+        quantity: "2",
+        makeAt: null,
+        note: "No sugar",
+      },
+    ]);
+    expect(alertShown(el)!.textContent).toContain(codeMessage("product.variant_unavailable"));
+  });
+});

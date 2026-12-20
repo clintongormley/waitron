@@ -831,7 +831,7 @@ shows its name and full price only (`till-modifier-picker`, `apps/till/src/widge
 (`renderVariantChoices`, `apps/till/src/widgets/dish-choice-groups.ts`), whether the dish is being added or its row opened. A line of a held order, read back from the server, carries no list of
 variants, so its screen offers no variant choice and saves a note or answer change on its own
 variant, even one sold out since ("reopens with no variant choice and saves a changed note, keeping
-the variant" in `apps/till/src/till-app.test.ts`). A product none of whose variants is
+the variant" in `apps/till/src/till-app-find-bill.test.ts`). A product none of whose variants is
 available on that menu keeps its button, greyed (`hasSomethingToSell`). An extras list does not offer a product
 that has an Active variant (`readExtraProducts`, `packages/menu/src/offered-modifiers.ts`),
 since the order path refuses one picked as an extra (below). The menu refuses both ways of
@@ -864,7 +864,7 @@ Unavailable variant is refused `product.variant_unavailable` ("keeps a saved, un
 variant that has since become Unavailable" and "with two portions saved on a variant that has since
 become Unavailable" there). The till sends such a raise to the server and shows the refusal in its
 own words ("sends a raise to the server, and words the server's refusal" in
-`apps/till/src/till-app.test.ts`); the counter does not mark that line. A table round refused
+`apps/till/src/till-app-find-bill.test.ts`); the counter does not mark that line. A table round refused
 `product.variant_unavailable` has its line marked from the offers read again ("says a sold-out
 variant in its own words" in `apps/till/src/till-app-menu-refresh.test.ts`). Paying a held order bills its stored lines at their stored prices; eaten here, at the
 dine-in rate, and taken away, at the product's takeaway rate, as _What a sold

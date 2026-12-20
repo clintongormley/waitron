@@ -2018,7 +2018,7 @@ Board 3 is the target. The order's bottom row becomes **Hold · Pay**.
 - **Keep the card panel tied to its order.** A767 stores the outcome and Retry's reader and
   tip by order id. Moving the panel into the payment window must preserve that link:
   switching orders hides it, returning restores it, and a Retry control from the previous order
-  cannot start a payment on the replacement. Browser cases: `till-app.test.ts`, “A767 card outcome”.
+  cannot start a payment on the replacement. Browser cases: `till-app-find-bill.test.ts`, “A767 card outcome”.
 - **No receipt screen after paying** (owner). The counter goes straight to a new order; a strip
   "✓ Paid €30.00 · receipt printed · Reprint" stays until the next product goes in, with the change
   in large type after cash.
