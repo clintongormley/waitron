@@ -38,7 +38,7 @@ export async function seedSharedVenue(db: Database): Promise<void> {
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: "90000000K", legalName: "Boot Venue SL" });
   await seedVenueSettings(db, {
-    name: "Barra",
+    name: "Main room",
     invoiceLocales: ["es-ES"],
   });
   await seedBusinessDay(db, {});
@@ -298,7 +298,7 @@ export async function seedTradingVenue(db: Database): Promise<void> {
   await db
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: "90000001R", legalName: "Route Wiring SL" });
-  await seedVenueSettings(db, { name: "Barra" });
+  await seedVenueSettings(db, { name: "Main room" });
   await seedBusinessDay(db, {});
   await db.insert(nodes).values({
     id: TILL_ENV.WAITRON_NODE_ID,

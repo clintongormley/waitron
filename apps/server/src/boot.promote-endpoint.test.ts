@@ -118,7 +118,7 @@ async function seedIdentity(db: Database, node: NodeDatabase): Promise<void> {
     .values({ id: 1, country: "ES", taxId: "90111111H", legalName: "Promote Endpoint Venue SL" })
     .onConflictDoNothing();
   await seedVenueSettings(db, {
-    name: "Barra",
+    name: "Main room",
     invoiceLocales: ["en"],
   });
   await seedBusinessDay(db, {});
@@ -139,7 +139,7 @@ async function seedMirrorIdentity(db: Database, node: NodeDatabase): Promise<{ n
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: "90222222H", legalName: "Promote Endpoint Cloud SL" })
     .onConflictDoNothing();
-  await seedVenueSettings(db, { name: "Barra" });
+  await seedVenueSettings(db, { name: "Main room" });
   await seedBusinessDay(db, {});
   const t = await db.execute<{ tax_id: string }>(sql`select tax_id from taxpayer where id = 1`);
   const nif = t.rows[0]!.tax_id;

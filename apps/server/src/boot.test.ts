@@ -804,7 +804,7 @@ describe("startServer, against a migrated venue directory", () => {
       ]);
       expect(cloud.requests[1]?.[7]).toEqual([
         "ES",
-        "Barra",
+        "Main room",
         ["", "", "", "", ""],
         "Route Wiring SL",
       ]);

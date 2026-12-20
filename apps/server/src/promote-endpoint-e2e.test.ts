@@ -130,7 +130,7 @@ async function seedMirror(
     .values({ id: 1, country: "ES", taxId: "90222222F", legalName: "Promote E2E Cloud SL" })
     .onConflictDoNothing();
   await seedVenueSettings(admin, {
-    name: "Barra",
+    name: "Main room",
     invoiceLocales: ["en"],
   });
   await seedBusinessDay(admin, {});
@@ -242,7 +242,7 @@ async function seedSaleVenue(admin: Database): Promise<string> {
 
   const waterOffer = await withTransaction(admin, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
       name: "Mineral water",
