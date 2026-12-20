@@ -274,8 +274,8 @@ Recommendations, each with why. None changes what the owner decided, except wher
   discount is listed once, under its first row's id, with its rows' amounts added up
   (the builder, answering the run-it review, 2026-11-28).
 - _2026-12-20: superseded by the owner's "Only its new bill's" (spec 6.4's note of that date): a
-  move into an existing bill writes no share; D8's shares now come only from D9 and Reopen to
-  split._
+  move into an existing bill writes no share and deletes those its dishes carry; D8's shares now
+  come only from D9 and Reopen to split._
 - **D8. A share of a whole-bill discount arriving on an existing bill** (owner Q4: "calculate the
   amount and apply it to the individual items that move") is a pending amount on each moved line
   with `origin = bill_share`. Such a share never takes a dish out of its set menu (a dish's own

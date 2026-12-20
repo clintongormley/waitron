@@ -259,8 +259,8 @@ transferred to a new bill, the 10% discount goes with them").
   _2026-12-20: for a bill that already exists this bullet is superseded by the owner's answer
   "Only its new bill's" (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-20 17:04"). A dish
   moved into a bill that already exists, by Move dishes or a merge, takes only that bill's own
-  whole-bill discounts and carries no share of its old bill's, percentage or amount: discounts
-  never stack (a 9.00 Pizza joining a bill with 10% off ends at 8.10; joining one with none, it is
+  whole-bill discounts and carries no share of its old bill's, percentage or amount, nor a share
+  a table split's new bill gave it (D9), which is deleted as it arrives: discounts never stack (a 9.00 Pizza joining a bill with 10% off ends at 8.10; joining one with none, it is
   charged 9.00). One exception: a share of an amount moving into the bill that holds that amount
   goes back into it, so 10.00 off a 50.00 bill still asks 40.00 after two dishes go to a new bill
   and back. As built, the old bill keeps all of an amount when dishes leave for a bill that already
