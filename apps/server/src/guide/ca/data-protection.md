@@ -140,9 +140,9 @@ les dades, que les corregim o les esborrem, i exercir els altres drets de protec
 Trobaràs més informació a _adreça de la pàgina de privacitat_.
 
 Abans del primer enviament, la caixa demana al personal que respongui **Hi ha al·lèrgies en aquesta
-taula?** Dona l’avís sobre al·lèrgies abans de recollir les dades, tant si han reservat com si no. Pots posar-lo a la
-carta o al full d’al·lèrgens i explicar-lo a taula. El camp **Qui** pot contenir el nom del client.
-Inclou també aquests clients a l’avís de privacitat.
+taula?** Dona l’avís sobre al·lèrgies abans de recollir les dades, tant si han reservat com si no.
+Pots posar-lo a la carta o al full d’al·lèrgens i explicar-lo a taula. El camp **Qui** pot contenir
+el nom del client. Inclou també aquests clients a l’avís de privacitat.
 
 Copia i adapta el paràgraf següent.
 
@@ -321,8 +321,8 @@ anul·lacions, demana o autoritza reemborsaments i obre el calaix o n’autoritz
 - Dades — qui ha cobrat una venda, canviat una comanda, autoritzat una anul·lació, demanat o
   autoritzat un reemborsament o registrat el resultat, obert el calaix o autoritzat l’obertura, i
   quan. També qui ha confirmat o ajustat el rellotge del servidor des d’una caixa i qui ha registrat
-  que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es desa
-  en una taula que no permet modificar ni esborrar files.
+  que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es desa en una taula que
+  no permet modificar ni esborrar files.
 - Destinataris — _amb qui comparteixes les dades_. A **Vendes i cobraments**, **Descarrega per a la
   gestoria (XLSX)** inclou qui ha demanat i autoritzat cada reemborsament completat del pagament
   d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model
@@ -345,9 +345,9 @@ dades i Waitron li pot enviar la factura per correu electrònic.
   factures emeses inclou el nom, el NIF i l’adreça registrats. Els fulls de pagaments ajornats i
   reemborsaments poden incloure nom i NIF. Comparteix el llibre només amb el destinatari previst.
 - Conservació — _acorda-la amb l’assessor_. Waitron mai no modifica ni esborra una factura emesa.
-  Conserva tots els tiquets que envia a impressores de tiquets o d’estació i no n’esborra
-  cap. Les dades del client d’una factura impresa a la caixa també queden a la base de dades. La
-  factura A4 es torna a generar cada vegada que s’imprimeix i no se’n conserva la còpia impresa.
+  Conserva tots els tiquets que envia a impressores de tiquets o d’estació i no n’esborra cap. Les
+  dades del client d’una factura impresa a la caixa també queden a la base de dades. La factura A4
+  es torna a generar cada vegada que s’imprimeix i no se’n conserva la còpia impresa.
 - Seguretat — les mesures comunes a totes les entrades. A **Cerca un compte o tiquet**, l’adreça es
   veu a les caixes amb permís per imprimir tiquets. A **Comandes**, la veu el personal amb permís
   per enviar factures per correu. Protegeix les còpies en paper.
@@ -502,7 +502,7 @@ deriva de la de les còpies de seguretat i el proveïdor d’emmagatzematge rep 
 com la clau derivada. L’eina Comunica-Brecha RGPD de l’AEPD t’ajuda a decidir si informes les
 persones afectades.
 
-Tu decideixes amb l’assessor si comuniques l’incident a l’AEPD i si n’informes les
+Tu decideixes amb l’assessor si l’incident s’ha de comunicar a l’AEPD i si s’ha d’informar les
 persones afectades. Aquesta pàgina et dona les preguntes i deixa la decisió a les teves mans.
 
 ## Què et pot dir Waitron i què no {#breach-records}
