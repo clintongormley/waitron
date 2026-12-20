@@ -336,7 +336,7 @@ it.each(["snapshot", "refusal"])(
       el.seasons = seasons.filter((s) => s.id !== "summer");
       await el.updateComplete;
     } else await press(el);
-    await expect.poll(() => field(el, "name").error).toBe("This season no longer exists.");
+    await expect.poll(() => field(el, "name").error).toBe("This season is no longer available.");
     expect(save(el).disabled).toBe(true);
     expect(field(el, "name").value).toBe("My summer");
   },

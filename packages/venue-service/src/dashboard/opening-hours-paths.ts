@@ -108,3 +108,12 @@ export function keepPainterOrigin(destination: URL, origin: URL): URL {
   );
   return destination;
 }
+
+/** Only Calendar can show the notice. Close can also return to Periods. */
+export function calendarReturn(baseHref?: string) {
+  const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+  const back = painterOrigin(current);
+  return back && /^\/opening-hours\/view\/(year|month|week)(?:\/|$)/.test(back.pathname)
+    ? back
+    : new URL(baseHref ?? hoursPath(), current);
+}

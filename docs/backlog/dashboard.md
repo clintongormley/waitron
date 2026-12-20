@@ -25,6 +25,7 @@ In Products, **Rename** links to the category name in Tree without changing the 
 Rota links to staffing for seasons and special days from Month, Week and setup.
 In Calendar, **Set hours** and the read-only season name link to the standard week.
 **Edit name, colour and dates** opens the saved season over the same Calendar view.
+In a date’s details, **Edit** links to the saved special day.
 In Translations, the language row links to All names and its missing count links to Missing names.
 In Appearance, saved themes open in the Look card from their row or Edit link.
 In Floor plans, Rename opens the saved set over the list.

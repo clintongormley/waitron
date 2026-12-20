@@ -626,10 +626,23 @@ export class SpecialDayPainter extends LitElement {
             }),
           );
       },
-      () => {
+      (error) => {
         if (generation !== this.generation) return;
         this.unanswered = undefined;
         this.loading = false;
+        const code = codeOf(error);
+        if (
+          !announce &&
+          (code === "special_day.not_found" || code === "authorization.not_permitted")
+        ) {
+          this.dispatchEvent(
+            new CustomEvent("special-day-unavailable", {
+              detail: t(
+                code === "special_day.not_found" ? "special.not_found" : "special.view_denied",
+              ),
+            }),
+          );
+        }
         this.loadFailed = true;
       },
     );
