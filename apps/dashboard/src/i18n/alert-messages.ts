@@ -1759,7 +1759,7 @@ export const ALERT_WORDS: Readonly<
       "backups.sealed_state": {
         en: "saving the box's locked keys with its data",
         es: "el guardado de las claves cifradas del servidor con sus datos",
-        "ca-ES": "desament de les claus bloquejades del servidor amb les dades",
+        "ca-ES": "còpia xifrada de les claus del servidor amb les dades",
         "gl-ES": "o gardado das chaves cifradas do servidor xunto cos seus datos",
       },
       "spare.disk_slot": {
@@ -1826,7 +1826,7 @@ export const ALERT_WORDS: Readonly<
     otherwise: {
       en: "one of its background tasks",
       es: "una de sus tareas de fondo",
-      "ca-ES": "tasca en segon pla",
+      "ca-ES": "nom no disponible",
       "gl-ES": "unha das tarefas que se executan en segundo plano",
     },
   },

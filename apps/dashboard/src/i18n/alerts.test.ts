@@ -2284,3 +2284,18 @@ it("names the till search in Galician refund and print alerts", () => {
     );
   }
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])("names the encrypted copy in a failed job (%s)", (locale) => {
+  expect(alertMessage("job.failing", { job: "backups.sealed_state" }, locale)).toContain(
+    "còpia xifrada de les claus del servidor",
+  );
+  expect(alertMessage("job.failing", { job: "unknown" }, locale)).toContain("nom no disponible");
+});
+
+it("keeps Valencian invoice and printer wording together", () => {
+  const params = { invoice: "F1/3", printer: "Office", hold: "output_full" };
+  const locale = "ca-ES-valencia";
+  expect(alertMessage("invoice_delivery.failed", params, locale)).toContain("s’ha imprés");
+  expect(alertMessage("invoice_delivery.uncertain", params, locale)).toContain("no haja arribat");
+  expect(alertMessage("invoice_delivery.held", params, locale)).toContain("safata d’eixida");
+});
