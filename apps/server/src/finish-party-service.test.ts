@@ -13,6 +13,8 @@ import {
   lineServiceCancellations,
   parties,
   partyTables,
+  personRoles,
+  roles,
   printJobs,
   serviceCommands,
   sales,
@@ -24,6 +26,8 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { adjustments } from "@waitron/adjustments";
+import { IssuanceRefusal } from "@waitron/core";
+import { AppError } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -717,14 +721,17 @@ describe("A773 requested lifecycle", () => {
     };
   }
 
-  /** Finish `body`, answering the jobs it printed as the kitchen names each one carries. */
-  async function finishPrinting(p: Fixture, body: unknown) {
+  /** Slips in an order that does not depend on their job ids. */
+  const sorted = (printed: string[][]) => printed.map((lines) => JSON.stringify(lines)).sort();
+
+  /** Finish `body`, answering the jobs it printed, but at `receipts`, as the kitchen names each one carries. */
+  async function finishPrinting(p: Fixture, body: unknown, receipts?: string) {
     const { bill, jobs } = await snapshot(p);
     const before = new Set(jobs.map((job) => job.id));
     const orderLine = `${kitchenTicketWords("es").order} ${bill[0]!.orderNumber}`;
     const answer = await post(p, body);
     const printed = (await snapshot(p)).jobs
-      .filter((job) => !before.has(job.id))
+      .filter((job) => !before.has(job.id) && job.printerId !== receipts)
       // A slip's table, order number and time differ between two parties.
       .map((job) => {
         const lines = printedLines(job.payload);
@@ -800,6 +807,59 @@ describe("A773 requested lifecycle", () => {
     for (const index of [0, 2, 3])
       expect(result.byDish[index], KITCHEN[index]).toEqual(control.byDish[index]);
     expect(result.printed).toHaveLength(3);
+  });
+
+  it("tells the kitchen of held, Requested and ready dishes ticked Refund as of those not ticked", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    const twin = await everyPhase(true);
+    const { p, body } = await everyPhase(true);
+    const control = await finishPrinting(twin.p, twin.body, receipts);
+    const result = await finishPrinting(
+      p,
+      {
+        ...body,
+        // The Steak keeps its charge, so the reopened bill does not close empty.
+        cancellations: body.cancellations.map((item, index) => ({
+          ...item,
+          refundHandoff: index !== 2,
+        })),
+      },
+      receipts,
+    );
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    expect(control.printed).toHaveLength(3);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
+  });
+
+  it("prints identical portions ticked Refund on one slip, as it does those not ticked", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    const finishFired = async (refundHandoff: boolean) => {
+      const p = await fixture(true, "fire", false, false, "portions");
+      const body = await confirm(p);
+      return finishPrinting(
+        p,
+        {
+          ...body,
+          approver: { personId: venue.managerId, pin: PINS.manager },
+          cancellations: body.cancellations.map((item) => ({
+            ...item,
+            preparationStarted: false,
+            refundHandoff,
+          })),
+        },
+        receipts,
+      );
+    };
+    const control = await finishFired(false);
+    const result = await finishFired(true);
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    expect(control.byDish[1]).toHaveLength(1);
+    expect(control.byDish[1]![0]!.filter((line) => line.includes("BURG"))).toEqual([
+      expect.stringMatching(/^2\b/),
+    ]);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
   });
 
   it("refuses a Finish confirmed while a dish was held once its group became Requested", async () => {
@@ -1318,10 +1378,145 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
       (job) => job.printerId === printer.id && !before.jobs.some((old) => old.id === job.id),
     );
     expect(printed).toHaveLength(1);
+    const kitchen = after.jobs.filter(
+      (job) => job.printerId !== printer.id && !before.jobs.some((old) => old.id === job.id),
+    );
+    expect(kitchen).toHaveLength(1);
+    expect(printedLines(kitchen[0]!.payload).filter((line) => line.includes("STILL"))).toEqual([
+      expect.stringMatching(/^1\b/),
+    ]);
     expect(after.bill[0]).toMatchObject({ status: "settled" });
     expect(after.party[0]?.state).toBe("closed");
     expect(after.tenders).toEqual(before.tenders);
     expect(await post(p, body)).toEqual(answer);
+  });
+
+  it.each([
+    ["mistake", undefined, "adjustment.note_required"],
+    ["unknown", "Cold", "adjustment_reason.not_found"],
+    ["complaint", undefined, "adjustment.action_not_allowed"],
+  ] as const)(
+    "refuses a dish ticked Refund whose reason is %s, writing nothing",
+    async (reason, note, code) => {
+      const p = await fixture(true, "hold", false, false, "portions");
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const body = await refunded(p);
+      const reasonId = reason === "unknown" ? randomUUID() : venue.reasonId[reason];
+      const before = await snapshot(p);
+
+      const answer = await post(p, {
+        ...body,
+        cancellations: body.cancellations.map((item) => ({ ...item, reasonId, note })),
+      });
+
+      expect(answer.body).toMatchObject({ error: { code } });
+      expect(await snapshot(p)).toEqual(before);
+    },
+  );
+
+  it("records the reason and note given for a started dish ticked Refund", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+
+    const answer = await post(p, {
+      ...body,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+      cancellations: body.cancellations.map((item) => ({
+        ...item,
+        preparationStarted: true,
+        reasonId: venue.reasonId.mistake,
+        note: "Cold",
+      })),
+    });
+
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
+    for (const line of p.lines.filter((line) => line.parentLineId === null))
+      expect(rows.filter((row) => row.lineId === line.id)).toEqual([
+        expect.objectContaining({
+          reasonId: venue.reasonId.mistake,
+          note: "Cold",
+          approvedBy: venue.managerId,
+        }),
+      ]);
+  });
+
+  it("asks Approve discounts for a started dish ticked Refund, naming it, writing nothing", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+    const before = await snapshot(p);
+
+    const answer = await post(p, {
+      ...body,
+      cancellations: body.cancellations.map((item) => ({ ...item, preparationStarted: true })),
+    });
+
+    expect(answer).toEqual({
+      status: 403,
+      body: {
+        error: expect.objectContaining({
+          code: "adjustment.approval_required",
+          params: { approval: "served" },
+        }),
+      },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
+  it("derives the Approve discounts approver's PIN outside the write transaction", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    // Staff who may reopen a receipt, so only the started dishes ask an approver.
+    const [role] = await venue.db
+      .insert(roles)
+      .values({ name: "Rectify", nameFolded: "rectify", permissions: ["sale.rectify"] })
+      .returning({ id: roles.id });
+    await venue.db.insert(personRoles).values({ personId: venue.staffId, roleId: role!.id });
+    try {
+      const body = await refunded(p);
+      watchDerivationsAndLock(
+        venue.db,
+        PINS.manager,
+        () => withTransaction(venue.db, async () => {}),
+        () => withTransaction(venue.db, async () => {}),
+      );
+      const answer = await post(p, {
+        ...body,
+        approver: { personId: venue.managerId, pin: PINS.manager },
+        cancellations: body.cancellations.map((item) => ({ ...item, preparationStarted: true })),
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(await watchedOrder()).toEqual(["writer", "derived"]);
+      expect(watchedDerivationCount()).toBe(1);
+    } finally {
+      await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
+      await venue.db.delete(roles).where(eq(roles.id, role!.id));
+    }
+  });
+
+  it("records an incident when the tax-record check refuses the correction", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+    const before = await snapshot(p);
+    vi.spyOn(venue.backend, "recordCorrection").mockRejectedValue(
+      new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
+        origin: venue.cfg.origin,
+        detectedAt: new Date(),
+      }),
+    );
+
+    const answer = await post(p, body);
+
+    expect(answer.body).toMatchObject({ error: { code: "fiscal.fingerprint_mismatch" } });
+    expect(await snapshot(p)).toEqual(before);
+    expect(
+      venue.db.all(
+        sql`select code from incidents where code = 'fiscal.fingerprint_mismatch' and acknowledged_at is null`,
+      ),
+    ).toEqual([{ code: "fiscal.fingerprint_mismatch" }]);
   });
 
   it("closes a bill whose every dish is taken off by one correction to zero, never abandoning it", async () => {

@@ -136,6 +136,8 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
+  /** A cancel's caller already queued the kitchen's slips and notices for it. */
+  kitchenTold?: true;
   /** Someone the plan's approval admits ({@link approves}). */
   approver?: CheckedApprover;
 }
@@ -733,11 +735,12 @@ async function previewDiscountedTotal(
 function cancelPlanned(
   tx: Transaction,
   cfg: TradingContext,
-  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted">,
+  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "kitchenTold">,
   plan: Plan,
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
   const { orderId, operatorId, preparationStarted } = args;
+  const options = { kitchenTold: args.kitchenTold === true };
   return plan.portions === null
     ? removeFromLine(
         tx,
@@ -748,6 +751,8 @@ function cancelPlanned(
         operatorId,
         activity,
         preparationStarted,
+        "VOID",
+        options,
       )
     : removePortions(
         tx,
@@ -757,6 +762,8 @@ function cancelPlanned(
         operatorId,
         activity,
         preparationStarted,
+        "VOID",
+        options,
       );
 }
 

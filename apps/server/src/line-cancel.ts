@@ -315,6 +315,7 @@ export async function cancelItem(
                   recorder: attendance.recorder,
                   at: attendance.clock.now().instant.toISOString(),
                 };
+          const options = { kitchenTold: ask.correctionsQueued === true };
           if (members === null)
             await removeFromLine(
               tx,
@@ -324,6 +325,9 @@ export async function cancelItem(
               removed === line!.quantity ? null : removed,
               operatorId,
               at,
+              false,
+              "VOID",
+              options,
             );
           else
             await removePortions(
@@ -333,6 +337,9 @@ export async function cancelItem(
               taken.map(({ dish }) => targetOf(dish)),
               operatorId,
               at,
+              false,
+              "VOID",
+              options,
             );
           if (attendance !== undefined)
             await captureOrderEdit(
@@ -354,7 +361,7 @@ export async function cancelItem(
           const group = groupOf(dish);
           return group?.state === "held" && group.holdPrintedAt === null;
         });
-        if (unprinted.length > 0) {
+        if (unprinted.length > 0 && ask.correctionsQueued !== true) {
           const work = await dishKitchenItems(
             tx,
             unprinted.map(({ dish }) => dish.id),
@@ -403,6 +410,7 @@ export async function cancelItem(
             approver: ask.approver,
             preparationStarted: ask.preparationStarted,
             recordedPreparationStarted: true,
+            ...(ask.correctionsQueued === true && { kitchenTold: true as const }),
           },
           policy.fallbackLocale,
           attendance,

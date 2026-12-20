@@ -61,8 +61,8 @@ export async function finishTable(
   await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
 
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
-  // Its one caller, `finish`, has refused a settled bill that owes or was paid over in this
-  // transaction already.
+  // Its one caller, `finish`, refused before writing a settled bill that owed or was paid over; one
+  // its own reopening left paid over passes here.
   if (await familyOwesBeforeSettlement(tx, bills)) {
     throw new AppError("party.bill_outstanding", { partyId });
   }

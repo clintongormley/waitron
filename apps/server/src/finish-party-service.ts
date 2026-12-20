@@ -10,6 +10,7 @@ import {
   type Transaction,
   type DeferredClosurePartyBlocker,
 } from "@waitron/db";
+import { evaluateCancel, findAdjustmentReason } from "@waitron/adjustments";
 import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
@@ -199,12 +200,17 @@ async function finish(
       throw invalid("preparationStarted");
     if (item.reasonId === undefined) throw invalid("reasonId");
   }
-  // A dish ticked Refund comes off its closed bill through a reopening, which tells the kitchen.
-  const ticked = (lineId: string) => byLine.get(lineId)!.refundHandoff === true;
-  const reopened = new Set(dishes.filter((dish) => ticked(dish.lineId)).map((dish) => dish.billId));
+  // A dish ticked Refund comes off its closed bill by reopening it.
+  const reopened = new Map<string, UnservedDish[]>();
+  for (const dish of dishes) {
+    const item = byLine.get(dish.lineId)!;
+    if (item.refundHandoff !== true) continue;
+    await requireCancelReason(tx, item);
+    reopened.set(dish.billId, [...(reopened.get(dish.billId) ?? []), dish]);
+  }
+  const reopening = reopened.size === 0 ? undefined : deviceReopening(cfg, args);
   const byBill = new Map<string, { dish: (typeof remaining)[number]["line"]; off: number }[]>();
   for (const { line, quantity } of remaining) {
-    if (ticked(line.id)) continue;
     const taken = byBill.get(line.workingOrderId) ?? [];
     taken.push({ dish: line, off: quantity });
     byBill.set(line.workingOrderId, taken);
@@ -266,27 +272,30 @@ async function finish(
       { fallbackLocale },
     );
   };
-  for (const dish of dishes) if (!ticked(dish.lineId)) await cancel(dish, "keep_charge");
+  for (const dish of dishes)
+    if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
   const refunds: { billId: string; overpaid: string }[] = [];
-  for (const billId of reopened) {
-    if (args.reopen === undefined || cfg.origin.source !== "device") throw invalid("refundHandoff");
-    const { deps, sessionId } = args.reopen;
-    const deviceCfg = { ...cfg, origin: cfg.origin };
-    const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
-    await reopenBill(
-      tx,
-      deps,
-      deviceCfg,
-      billId,
-      bill!.revision,
-      { personId: args.operatorId, sessionId, attempts: args.approver?.attempts },
-      args.approver,
-    );
-    for (const dish of dishes)
-      if (dish.billId === billId && ticked(dish.lineId)) await cancel(dish, "remove_charge");
-    await closeReopenedBillFirst(tx, deps, deviceCfg, billId, args.operatorId);
-    const owed = (await closedBillMoney(tx, [billId])).get(billId)?.owed ?? 0;
-    if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
+  if (reopening !== undefined) {
+    const { deps, sessionId, cfg: deviceCfg } = reopening;
+    for (const [billId, ticked] of reopened) {
+      const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+      await reopenBill(
+        tx,
+        deps,
+        deviceCfg,
+        billId,
+        bill!.revision,
+        { personId: args.operatorId, sessionId, attempts: args.approver?.attempts },
+        args.approver,
+      );
+      for (const dish of ticked) await cancel(dish, "remove_charge");
+      await closeReopenedBillFirst(tx, deps, deviceCfg, billId, args.operatorId);
+    }
+    const money = await closedBillMoney(tx, [...reopened.keys()]);
+    for (const billId of reopened.keys()) {
+      const owed = money.get(billId)?.owed ?? 0;
+      if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
+    }
   }
   const closed = await finishTable(
     tx,
@@ -294,6 +303,28 @@ async function finish(
     attendance === undefined ? undefined : { recorder: attendance.recorder },
   );
   return refunds.length === 0 ? closed : { ...closed, refunds };
+}
+
+/** What reopening a bill for its dishes ticked Refund needs: a till's request. */
+function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
+  const { origin } = cfg;
+  if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
+  return { ...args.reopen, cfg: { ...cfg, origin } };
+}
+
+/**
+ * Refuses a dish ticked Refund whose reason cannot cancel it, or lacks the note it requires: a
+ * dish not started comes off its reopened bill without the reason's own checks.
+ */
+async function requireCancelReason(tx: Transaction, item: FinishCancellation): Promise<void> {
+  const reason = await findAdjustmentReason(tx, item.reasonId!);
+  // Approval, the only answer the stage decides, is asked by the cancel itself.
+  const verdict = evaluateCancel(reason, {
+    actorPermissions: new Set(),
+    note: item.note ?? null,
+    stage: "unsent",
+  });
+  if (verdict.kind === "refused") throw new AppError(verdict.code, {});
 }
 
 /**

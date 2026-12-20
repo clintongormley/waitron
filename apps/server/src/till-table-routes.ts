@@ -423,52 +423,62 @@ export function mountTillTableRoutes(
       );
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
-      const refundHandoff =
-        resolution.cancellations?.some((item) => item.refundHandoff === true) === true;
+      const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      // A dish ticked Refund reopens its bill, which asks `sale.rectify` for an earlier day's.
-      const toCheck = refundHandoff
-        ? await overrideToCheck(
-            deps.db,
-            { sessionId: session.sessionId, permission: "sale.rectify" },
-            approver,
-          )
-        : undefined;
+      // A dish ticked Refund reopens its bill, which asks `sale.rectify` for an earlier day's, and
+      // taking a started dish off asks `adjustment.approve`: the one approver must hold whichever
+      // of the two the operator lacks.
+      const lacking = async (permission: string) =>
+        overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, approver);
+      const toCheck =
+        ticked.length === 0
+          ? undefined
+          : ((await lacking("sale.rectify")) ??
+            (ticked.some(
+              (item) =>
+                item.expectedContext.stage === "started" || item.preparationStarted === true,
+            )
+              ? await lacking("adjustment.approve")
+              : undefined));
       const result = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-        withTransaction(deps.db, async (tx) => {
-          await assertStillSignedIn(tx, session);
-          const device = await assertDeviceStillProven(tx, {
-            device: session.device,
-            tokenHash: null,
-          });
-          assertProfileAction(device, "take-orders");
-          if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
-            throw new AppError("device_profile.not_admitted", {});
-          const current = { ...session, device };
-          await catchUpFloor(tx);
-          await checkZones(tx, current, [
-            { partyId },
-            ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
-          ]);
-          return finishPartyService(
-            tx,
-            sendingCfg(requestCfg(deps.cfg, current), c, device),
-            {
-              ...resolution,
-              admission: deps.admission,
-              approver: withCheckUnder(approver, checked, attempts),
-              reopen: { deps: saleDepsOf(deps, log), sessionId: session.sessionId },
-              partyId,
-              expectedPartyRevision,
-              operatorId: personId,
-              expectedEdits: body.expectedEdits as BillEditExpected[],
-            },
-            deps.attendance === undefined
-              ? undefined
-              : { recorder: deps.attendance, clock: deps.clock },
-            requestLocale(c, deps),
-          );
-        }),
+        withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            await assertStillSignedIn(tx, session);
+            const device = await assertDeviceStillProven(tx, {
+              device: session.device,
+              tokenHash: null,
+            });
+            assertProfileAction(device, "take-orders");
+            if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
+              throw new AppError("device_profile.not_admitted", {});
+            const current = { ...session, device };
+            await catchUpFloor(tx);
+            await checkZones(tx, current, [
+              { partyId },
+              ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
+            ]);
+            return finishPartyService(
+              tx,
+              sendingCfg(requestCfg(deps.cfg, current), c, device),
+              {
+                ...resolution,
+                admission: deps.admission,
+                approver: withCheckUnder(approver, checked, attempts),
+                reopen: { deps: saleDepsOf(deps, log), sessionId: session.sessionId },
+                partyId,
+                expectedPartyRevision,
+                operatorId: personId,
+                expectedEdits: body.expectedEdits as BillEditExpected[],
+              },
+              deps.attendance === undefined
+                ? undefined
+                : { recorder: deps.attendance, clock: deps.clock },
+              requestLocale(c, deps),
+            );
+          },
+          log,
+        ),
       );
       return c.json(result);
     }),

@@ -109,6 +109,8 @@ function heldChangeOf(
 interface RemovalOptions {
   /** Lets the bill fall below its payments on account, for a caller with its own refusal. */
   allowBelowAdvances?: boolean;
+  /** The caller already queued the kitchen's slips and notices for this removal. */
+  kitchenTold?: boolean;
 }
 /**
  * The caller checks that the bill allows removal. Corrections must precede
@@ -125,7 +127,7 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false }: RemovalOptions = {},
+  { allowBelowAdvances = false, kitchenTold = false }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const wasStarted = preparationStarted || isStarted(target.state);
@@ -169,23 +171,25 @@ export async function removeFromLine(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   );
-  // Before `deleteDishes`: the notice and the slip re-read the line.
-  await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
-  const holdPaper = await holdPaperFor(tx, target.groupId === null ? [] : [target.groupId]);
-  const own = work.find((item) => item.workingOrderLineId === target.id);
-  await correctHoldTickets(
-    tx,
-    cfg,
-    [
-      ...(own === undefined
-        ? []
-        : heldChangeOf(tabId, target.groupId, own, removed ?? target.firedQuantity, holdPaper)),
-      ...childItems.flatMap((item) =>
-        heldChangeOf(tabId, target.groupId, item, removedQuantity(item), holdPaper),
-      ),
-    ],
-    { kind: "HOLD CANCELLED" },
-  );
+  if (!kitchenTold) {
+    // Before `deleteDishes`: the notice and the slip re-read the line.
+    await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
+    const holdPaper = await holdPaperFor(tx, target.groupId === null ? [] : [target.groupId]);
+    const own = work.find((item) => item.workingOrderLineId === target.id);
+    await correctHoldTickets(
+      tx,
+      cfg,
+      [
+        ...(own === undefined
+          ? []
+          : heldChangeOf(tabId, target.groupId, own, removed ?? target.firedQuantity, holdPaper)),
+        ...childItems.flatMap((item) =>
+          heldChangeOf(tabId, target.groupId, item, removedQuantity(item), holdPaper),
+        ),
+      ],
+      { kind: "HOLD CANCELLED" },
+    );
+  }
   await bumpRevision(tx, [tabId]);
   if (removed === null) {
     if (target.parentLineId === null) {
@@ -333,7 +337,7 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false }: RemovalOptions = {},
+  { allowBelowAdvances = false, kitchenTold = false }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
@@ -360,12 +364,14 @@ export async function removePortions(
         wasStarted: preparationStarted || isStarted(item.state),
       })),
   ]);
-  // Before `deleteDishes`: the notice and the slip re-read the lines.
-  await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const groupIds = [...new Set(targets.flatMap(({ groupId }) => groupId ?? []))];
-  await correctHoldTickets(tx, cfg, await holdCancellations(tx, tabId, targets, work), {
-    kind: "HOLD CANCELLED",
-  });
+  if (!kitchenTold) {
+    // Before `deleteDishes`: the notice and the slip re-read the lines.
+    await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
+    await correctHoldTickets(tx, cfg, await holdCancellations(tx, tabId, targets, work), {
+      kind: "HOLD CANCELLED",
+    });
+  }
   await bumpRevision(tx, [tabId]);
   await cancelPortions(
     tx,
