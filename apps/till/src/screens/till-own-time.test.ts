@@ -30,7 +30,7 @@ it("Try again with no Hours read started waits for its first Hours read and asks
   } as unknown as TillApi;
   const host = document.body.appendChild(new OwnTimeHost());
   hosts.push(host);
-  let drill: Drill | undefined;
+  const shown: { drill?: Drill } = {};
   const time = new TillOwnTime(host, {
     api: () => api,
     operatorSession: () => 0,
@@ -38,7 +38,7 @@ it("Try again with no Hours read started waits for its first Hours read and asks
     operatorPersonId: () => "p1",
     operatorName: () => "Ana",
     live: () => undefined,
-    drill: () => drill,
+    drill: () => shown.drill,
     hoursAllowed: () => true,
     router: () => undefined,
     staff: () => [],
@@ -56,7 +56,7 @@ it("Try again with no Hours read started waits for its first Hours read and asks
   time.startClocking("p1", 0, 0, false);
   await vi.waitFor(() => expect(time.checkTimesCount).toBe(1));
   expect(api.getAttendanceInbox).toHaveBeenCalledOnce();
-  drill = { kind: "hours" };
+  shown.drill = { kind: "hours" };
   const place = host.appendChild(document.createElement("div"));
   render(time.renderHours("Back"), place);
   const screen = place.querySelector<TillHoursScreen>("till-hours-screen")!;
