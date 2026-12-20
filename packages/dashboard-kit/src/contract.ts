@@ -210,6 +210,8 @@ export interface MenuPeriodUsageProvider {
   watch(publish: (rows: readonly MenuPeriodUsage[] | null) => void): () => void;
 }
 
+export type PublicPageLocale = "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
+
 interface DashboardContributionBase {
   module: string; // == the server descriptor name
   strings: { en: Record<string, string>; es: Record<string, string> };
@@ -226,10 +228,7 @@ interface DashboardContributionBase {
   searchDestinations?: readonly (DashboardSearchDestination | DashboardSettingSearchDestination)[];
   publicPages?: readonly {
     path: string;
-    create(ctx: {
-      request: DashboardRequest;
-      locale: "en" | "es" | "gl-ES";
-    }): DashboardScreenHandle;
+    create(ctx: { request: DashboardRequest; locale: PublicPageLocale }): DashboardScreenHandle;
   }[];
 }
 

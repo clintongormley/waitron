@@ -81,7 +81,7 @@ export class ConflictRecovery extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
-  @property() locale: "en" | "es" | "gl-ES" = "en";
+  @property() locale: keyof typeof CONFLICT_RECOVERY_STRINGS = "en";
   /** The field's printed key, present only while it holds a whole one. */
   @state() private key = "";
   /** The box refused the key sent; `keyName` is the key it named, when it named one. */

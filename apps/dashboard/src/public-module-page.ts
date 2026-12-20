@@ -5,13 +5,14 @@ import {
   setLocale,
   type DashboardContribution,
   type FetchLike,
+  type PublicPageLocale,
 } from "@waitron/dashboard-kit";
 
 export function mountPublicModulePage(
   app: HTMLElement,
   pathname: string,
   modules: readonly DashboardContribution[],
-  options: { locale: "en" | "es"; fetchImpl?: FetchLike },
+  options: { locale: PublicPageLocale; fetchImpl?: FetchLike },
 ): boolean {
   const pages = modules.flatMap((module) =>
     (module.publicPages ?? []).map((page) => ({ module, page })),
