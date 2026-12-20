@@ -47,12 +47,27 @@ export async function copiedRowSources(
     .select({ id: saleLines.id, saleId: saleLines.saleId, lineNo: saleLines.lineNo })
     .from(saleLines)
     .where(inArray(saleLines.id, [...rowIds]));
+  const groups = groupBy(rows, (row) => row.saleId);
+  const groupSales = await tx
+    .select({
+      id: sales.id,
+      correctsSaleId: sales.correctsSaleId,
+      replaces: sales.replacesOriginal,
+    })
+    .from(sales)
+    .where(inArray(sales.id, [...groups.keys()]));
   const sourceOf = new Map<string, string>();
-  for (const [saleId, own] of groupBy(rows, (row) => row.saleId)) {
-    const sources = await sourcesOf(
+  for (const [saleId, own] of groups) {
+    const sale = groupSales.find(({ id }) => id === saleId);
+    if (sale?.replaces !== true && (saleId === ownId || sale?.correctsSaleId !== null)) {
+      for (const row of own) sourceOf.set(row.id, row.id);
+      continue;
+    }
+    const sources = await sourcesOfSale(
       tx,
       ownId,
       saleId,
+      sale,
       own.map(({ lineNo }) => lineNo),
     );
     for (const row of own) sourceOf.set(row.id, sources.get(row.lineNo) ?? row.id);
@@ -72,6 +87,16 @@ async function sourcesOf(
     .select({ correctsSaleId: sales.correctsSaleId, replaces: sales.replacesOriginal })
     .from(sales)
     .where(eq(sales.id, saleId));
+  return sourcesOfSale(tx, ownId, saleId, sale, lineNos);
+}
+
+async function sourcesOfSale(
+  tx: Transaction,
+  ownId: SaleId,
+  saleId: string,
+  sale: { correctsSaleId: string | null; replaces: boolean } | undefined,
+  lineNos: readonly number[],
+): Promise<Map<number, string>> {
   if (sale?.replaces === true) return sourcesOf(tx, ownId, sale.correctsSaleId!, lineNos);
   const [link] =
     saleId === ownId || sale?.correctsSaleId !== null
