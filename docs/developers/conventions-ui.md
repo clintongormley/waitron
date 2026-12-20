@@ -1831,8 +1831,10 @@ text grid (`drawRuleBand`), reads as a dash in every column). A
 test reads a payload's printed text the same way, with `printedLines`
 (`apps/server/src/testing/decode-ticket.ts`), which fails the test when the preview stops at an
 unsupported command or is cut short instead of hiding the rest of the ticket.
-A no-break space reads as a space. A full line of em dashes reads back as em dashes because
-its bar sits one dot below the centred dividing line. Built in #367; the QR size rule and the calibration wizard in
+When characters look identical on paper, the reader returns the first match in the table.
+For example, a no-break space reads as a space and an en dash reads as a hyphen.
+A full line of em dashes reads back as em dashes because its bar sits one dot below the
+centred dividing line. Built in #367; the QR size rule and the calibration wizard in
 #689; text drawn as pictures, and the wizard's character step removed, in C107 (2026-10-01).
 
 ## Resolve live content and receipt snapshots separately
