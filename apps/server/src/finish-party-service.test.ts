@@ -32,6 +32,9 @@ import { readBillEditState } from "./bill-editing.js";
 import { finishPartyService, readPartyFinishReadiness } from "./finish-party-service.js";
 import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
+import { closedBillMoney } from "./closed-bill-money.js";
+import { send } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -1341,5 +1344,67 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
     expect(receipt!.total + filed[0]!.total).toBe(0);
     expect(after.bill[0]).toMatchObject({ status: "settled" });
     expect(after.party[0]?.state).toBe("closed");
+  });
+
+  it("lets Finish through a bill the same press closed paid over, and names its overpaid amount", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+
+    const answer = await post(p, await refunded(p));
+
+    expect(answer).toEqual({
+      status: 200,
+      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+    });
+    const money = await inTx(venue, (tx) => closedBillMoney(tx, [p.billId]));
+    expect(money.get(p.billId)?.owed).toBe(-2600);
+    const after = await snapshot(p);
+    expect(after.bill[0]).toMatchObject({ status: "settled" });
+    expect(after.party[0]?.state).toBe("closed");
+  });
+
+  it("still refuses a closed bill paid over before the press, filing nothing", async () => {
+    const p = await fixture(true, "hold");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const manager = venue.cookie.manager;
+    const revision = async () =>
+      (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, p.billId)))[0]!
+        .revision;
+    const reopened = await send(
+      venue.app,
+      manager,
+      "POST",
+      `/api/working-orders/${p.billId}/reopen`,
+      {
+        expectedRevision: await revision(),
+      },
+    );
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const cancelled = await cancelItemHttp(venue.db, venue.app, manager, p.billId, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    const closed = await send(
+      venue.app,
+      manager,
+      "POST",
+      `/api/working-orders/${p.billId}/close-reopened`,
+      { how: "print", expectedRevision: await revision() },
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const money = await inTx(venue, (tx) => closedBillMoney(tx, [p.billId]));
+    expect(money.get(p.billId)?.owed).toBeLessThan(0);
+    const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
+    p.body.expectedPartyRevision = party!.revision;
+    p.body.expectedEdits = [await inTx(venue, (tx) => readBillEditState(tx, p.billId))];
+    p.lines = await rowsOf(venue, p.billId);
+    const body = await refunded(p);
+    const before = await snapshot(p);
+
+    const answer = await post(p, body);
+
+    expect(answer).toMatchObject({
+      status: 409,
+      body: { error: { code: "party.bill_outstanding" } },
+    });
+    expect(await snapshot(p)).toEqual(before);
   });
 });
