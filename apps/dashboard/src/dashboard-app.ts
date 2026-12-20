@@ -2317,6 +2317,10 @@ export class DashboardApp extends LitElement {
       const controls = [
         heading,
         tabs,
+        root?.querySelector(".side floor-plan-tables-panel")?.shadowRoot?.querySelector(".foot"),
+        ...(screen.matches("dashboard-overview-screen")
+          ? (root?.querySelectorAll('[role="alert"]') ?? [])
+          : []),
         root?.querySelector("[data-first-read-failed]"),
         table?.querySelector('[part="toolbar"]'),
         table?.querySelector('[part="table-head"]'),

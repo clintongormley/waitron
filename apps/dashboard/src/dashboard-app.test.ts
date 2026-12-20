@@ -8179,7 +8179,16 @@ describe("the floor plan editor inside the real page", () => {
           expect(box.getBoundingClientRect().height).toBeGreaterThan(0);
           expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
           expect(el.shadowRoot!.elementFromPoint(...centreOf(button))).toBe(screen);
-          if (name !== "editor") {
+          if (name === "editor") {
+            const panel = screen.shadowRoot!.querySelector("floor-plan-tables-panel")!.shadowRoot!;
+            for (const action of ["add-tables", "add-joined-table"]) {
+              const add = panel.querySelector(`[data-action=${action}]`)!;
+              expect(el.shadowRoot!.elementFromPoint(...centreOf(add))).toBe(screen);
+              expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+                add.getBoundingClientRect().bottom,
+              );
+            }
+          } else {
             const table = [...screen.shadowRoot!.querySelectorAll("wt-data-table")].find(
               (item) => item.getBoundingClientRect().height > 0,
             )!.shadowRoot!;
