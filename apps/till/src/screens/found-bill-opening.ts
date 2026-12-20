@@ -526,7 +526,7 @@ export class FoundBillOpening {
     const stop = this.startRead().signal;
     if (reopened === "after-payment") {
       await withinLimit(
-        (signal) => this.#openBill(workingOrderId, signal),
+        (signal) => this.#openBill(workingOrderId, stop, undefined, signal),
         TABLE_REQUEST_LIMIT_MS,
         stop,
       );
@@ -535,7 +535,12 @@ export class FoundBillOpening {
     await this.#openBill(workingOrderId, stop, reopened);
   }
 
-  async #openBill(workingOrderId: string, signal: AbortSignal, reopened?: { paid: boolean }) {
+  async #openBill(
+    workingOrderId: string,
+    signal: AbortSignal,
+    reopened?: { paid: boolean },
+    paymentRead?: AbortSignal,
+  ) {
     const h = this.host;
     const session = h.operatorSession();
     const api = h.api();
@@ -550,14 +555,19 @@ export class FoundBillOpening {
     h.setErrorKey(undefined);
     try {
       const showPaid = async () => {
-        const result = await h.api().getFiledTicket(workingOrderId, { receiptPreview: true });
+        const result = await h
+          .api()
+          .getFiledTicket(workingOrderId, {
+            receiptPreview: true,
+            ...(paymentRead && { signal: paymentRead }),
+          });
         if (!current()) return;
         h.setResult(result);
         h.showTicket(workingOrderId, null);
         h.navigation().openFoundDocument();
       };
       if (reopened?.paid) return await showPaid();
-      const row = await api.getFindBill(workingOrderId, { signal });
+      const row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
       if (!current()) return;
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const presentedWithoutCounter =

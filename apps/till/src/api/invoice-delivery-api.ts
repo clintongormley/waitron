@@ -137,10 +137,15 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
   }
   getFiledTicket(
     workingOrderId: string,
-    { receiptPreview = false }: { receiptPreview?: boolean } = {},
+    { receiptPreview = false, signal }: ReadOptions & { receiptPreview?: boolean } = {},
   ): Promise<TillSaleResult> {
     const query = receiptPreview ? "?receiptPreview=1" : "";
-    return this.#request<TillSaleResult>(`/api/sales/${workingOrderId}${query}`, "GET");
+    return this.#request<TillSaleResult>(
+      `/api/sales/${workingOrderId}${query}`,
+      "GET",
+      undefined,
+      signal,
+    );
   }
   getReceiptPrintStatus(workingOrderId: string): Promise<OriginalReceiptPrint> {
     return this.#request<OriginalReceiptPrint>(`/api/sales/${workingOrderId}/receipt`, "GET");

@@ -1328,27 +1328,40 @@ it("Other card machine for an amount S/101 no longer owes, the bill read again b
   await expect.poll(() => contributionLine(el)).toBe(t("tender.owed_changed_manual_card"));
 });
 
-it("keeps the Find a bill payment reread alive through a box restart", async () => {
-  const box = stalledBox();
-  const getFindBill = vi
-    .fn()
-    .mockResolvedValueOnce(found)
-    .mockImplementation(box.api.getFindBill.bind(box.api));
-  const { el } = await findBill([], {}, { getFindBill, boxBalance: settled });
-  const shown = await openPay(el);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(box.aborted()).toBe(false);
-    await vi.advanceTimersByTimeAsync(149_999);
-    expect(box.aborted()).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(box.aborted()).toBe(true);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+it.each(["bill", "ticket"])(
+  "keeps the Find a bill payment reread alive through a box restart (%s)",
+  async (read) => {
+    const box = stalledBox();
+    const getFindBill = vi
+      .fn()
+      .mockResolvedValueOnce(found)
+      .mockImplementation(
+        read === "bill"
+          ? box.api.getFindBill.bind(box.api)
+          : async () => ({ ...settledElsewhere, partyId: null }),
+      );
+    const { el } = await findBill(
+      [],
+      {},
+      { getFindBill, getFiledTicket: box.api.getFiledTicket.bind(box.api), boxBalance: settled },
+    );
+    const shown = await openPay(el);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(box.aborted()).toBe(false);
+      await vi.advanceTimersByTimeAsync(149_999);
+      expect(box.aborted()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(box.aborted()).toBe(true);
+      await el.updateComplete;
+      expect([pay(el), windowOf(el)]).toEqual([null, null]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("a payment not recorded is not said to the next person when the first signs out while the bill is read again", async () => {
   const getFindBill = vi.fn().mockResolvedValue(found);

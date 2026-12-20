@@ -108,7 +108,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** No answer does not rule out a completed write. Check before retrying a payment. */
+/** A fetch failure (TypeError) or cancellation (AbortError) can follow a completed write.
+ * A payment with no answer needs checking before retrying (sale.unconfirmed). */
 export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
