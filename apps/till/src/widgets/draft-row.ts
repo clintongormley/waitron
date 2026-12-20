@@ -11,6 +11,7 @@ import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { lineKey, toDraftLineInput } from "../state/draft-lines.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
@@ -192,7 +193,11 @@ export function draftDishChoices(line: OrderLine): string[] {
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
-  const review = line.placementReview;
+  const before = line.placementReview?.before;
+  const review =
+    before && lineKey(toDraftLineInput(before)) === lineKey(toDraftLineInput(line))
+      ? line.placementReview
+      : undefined;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const label =
@@ -256,8 +261,9 @@ export function draftRow(view: DraftRowView): TemplateResult {
       review?.before !== undefined
         ? lineTotal(
             draftLinePrice({ ...review.before, quantity: line.quantity }),
-            view.price,
+            view.coursePrice?.amount ?? view.price,
             "row-price place-price",
+            price,
           )
         : view.priceBefore === undefined
           ? html`<span
