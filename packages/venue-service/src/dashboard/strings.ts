@@ -2148,6 +2148,296 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "floor_plans.default_period_name": "«{period}»",
+  "venue.delete_zone_heading": "Vols eliminar {name}?",
+  "venue.delete_department_heading": "Vols eliminar {name}?",
+  "venue.delete": "Elimina",
+  "venue.delete_dialog": "Elimina…",
+  "venue.delete_refusals": "Per què no es pot eliminar",
+  "venue.delete_removes": "Configuració que es traurà",
+  "venue.delete_retry": "Torna-ho a provar",
+  "venue.delete_loading": "S’està comprovant què canvia…",
+  "venue.delete_load_error": "No s’han pogut carregar els efectes de l’eliminació.",
+  "venue.delete_action_error": "La sol·licitud no ha tingut èxit. Torna-ho a provar.",
+  "venue.delete_counter_empty":
+    "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substitueix.",
+  "venue.delete_default_empty": "Es treu el departament predeterminat.",
+  "venue.delete_item_tables_one": "S’elimina 1 taula.",
+  "venue.delete_item_tables": "S’eliminen {count} taules.",
+  "venue.delete_item_saved_tables_one": "Es treu 1 taula dels plànols de sala.",
+  "venue.delete_item_saved_tables": "Es treuen {count} taules dels plànols de sala.",
+  "venue.delete_item_zones_one": "S’elimina 1 zona.",
+  "venue.delete_item_zones": "S’eliminen {count} zones.",
+  "venue.delete_item_today_joins_one": "Es desfà 1 unió de taules del plànol d’avui.",
+  "venue.delete_item_today_joins": "Es desfan {count} unions de taules del plànol d’avui.",
+  "venue.delete_item_reset_targets_one": "Es treu 1 destinació de restabliment desada.",
+  "venue.delete_item_reset_targets": "Es treuen {count} destinacions de restabliment desades.",
+  "venue.delete_item_routing_rules_one": "Es treu 1 regla d’encaminament.",
+  "venue.delete_item_routing_rules": "Es treuen {count} regles d’encaminament.",
+  "venue.delete_item_routing_periods_one": "Es treu 1 regla d’encaminament per període.",
+  "venue.delete_item_routing_periods": "Es treuen {count} regles d’encaminament per període.",
+  "venue.delete_item_profile_zones_one": "Es treu 1 zona seleccionada en un perfil: {names}.",
+  "venue.delete_item_profile_zones": "Es treuen {count} seleccions de zona dels perfils: {names}.",
+  "venue.delete_item_profile_starting_zones_one":
+    "Es tria una de les zones restants com a zona inicial per a aquest perfil: {names}.",
+  "venue.delete_item_profile_starting_zones":
+    "Es tria una de les zones restants com a zona inicial per a aquests perfils: {names}.",
+  "venue.delete_item_screen_zones_one": "Es treu 1 zona seleccionada en una pantalla: {names}.",
+  "venue.delete_item_screen_zones":
+    "Es treuen {count} seleccions de zona de les pantalles: {names}.",
+  "venue.delete_item_floor_plan_sets_one": "Es treu 1 conjunt de plànols.",
+  "venue.delete_item_floor_plan_sets": "Es treuen {count} conjunts de plànols.",
+  "venue.delete_item_transfer_desks_one":
+    "Es treu el punt de recepció de traspassos d’aquest perfil: {names}.",
+  "venue.delete_item_transfer_desks":
+    "Es treuen els punts de recepció de traspassos d’aquests perfils: {names}.",
+  "venue.delete_item_transfer_routes_one":
+    "Es treu 1 ruta de traspàs amb origen o destinació a {names}.",
+  "venue.delete_item_transfer_routes":
+    "Es treuen {count} rutes de traspàs amb origen o destinació a {names}.",
+  "venue.delete_item_default_department": "Es defineix com a departament predeterminat: {names}.",
+  "venue.delete_item_counter_default":
+    "Es defineix com a zona predeterminada del Taulell: {names}.",
+  "venue.delete_refusal_department_last_active": "Cal que quedi almenys un departament.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} té feina pendent: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} té feina pendent.",
+  "venue.delete_refusal_table_delivery_in_progress_one":
+    "El lliurament d’aquesta comanda està pendent: {names}.",
+  "venue.delete_refusal_table_delivery_in_progress":
+    "El lliurament d’aquestes comandes està pendent: {names}.",
+  "venue.delete_refusal_table_delivery_in_progress_unnamed":
+    "Hi ha comandes pendents de lliurar a les taules que s’han d’eliminar.",
+  "venue.delete_refusal_table_booked_one":
+    "Aquesta reserva encara està assignada a la taula: {names}.",
+  "venue.delete_refusal_table_booked":
+    "Aquestes reserves encara estan assignades a les taules: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "Hi ha reserves a les taules que s’han d’eliminar.",
+  "venue.delete_refusal_zone_order_in_progress":
+    "En aquesta zona encara hi ha una comanda oberta o feta.",
+  "venue.delete_refusal_department_order_in_progress":
+    "En aquest departament encara hi ha una comanda oberta o feta.",
+  "venue.delete_refusal_zone_transfer_pending": "Hi ha un traspàs pendent a aquesta zona.",
+  "venue.delete_refusal_department_transfer_pending": "Aquest departament té un traspàs pendent.",
+  "venue.delete_refusal_zone_profile_in_use_one":
+    "Aquest perfil es quedaria sense zones permeses: {names}.",
+  "venue.delete_refusal_zone_profile_in_use":
+    "Aquests perfils es quedarien sense zones permeses: {names}.",
+  "venue.delete_refusal_zone_profile_in_use_unnamed": "Un perfil es quedaria sense zones permeses.",
+  "venue.delete_refusal_department_profile_in_use_one":
+    "Aquest perfil encara pertany al departament: {names}.",
+  "venue.delete_refusal_department_profile_in_use":
+    "Aquests perfils encara pertanyen al departament: {names}.",
+  "venue.delete_refusal_department_profile_in_use_unnamed":
+    "Encara hi ha perfils assignats a aquest departament.",
+  "venue.department_last_active": "No es pot eliminar l’últim departament.",
+  "venue.table_in_use": "{table} pertany a un grup de comensals que encara és a sala.",
+  "venue.transfers": "Traspassos",
+  "venue.receiving_profile": "Perfil del punt de recepció",
+  "venue.transfer_destinations": "Destinacions permeses",
+  "venue.transfer_profile_unavailable": "Perfil no disponible",
+  "venue.transfer_profile_refused":
+    "El perfil no té cap zona de servei activa en aquest departament.",
+  "venue.transfer_destinations_refused":
+    "La destinació del traspàs ha de ser un altre departament actiu.",
+  "venue.save": "Desa",
+  "venue.cancel": "Cancel·la",
+  "venue.confirm": "Confirma",
+  "venue.no_departments": "Encara no hi ha departaments.",
+  "venue.no_department_zones": "Encara no hi ha zones.",
+  "venue.add_department_zone": "Afegeix una zona",
+  "venue.zone": "Zona de servei",
+  "venue.expand_department": "Mostra les zones de {name}",
+  "venue.collapse_department": "Amaga les zones de {name}",
+  "venue.edit_department": "Edita el departament",
+  "venue.list_name": "Nom",
+  "venue.list_service": "Servei",
+  "venue.list_counter_payment": "Pagament al taulell",
+  "venue.list_counter_payment_help_label": "Ajuda: Pagament al taulell",
+  "venue.list_counter_payment_help":
+    "Un guió indica que la zona fa servir la configuració del departament.",
+  "nav.departments_zones": "Departaments i zones",
+  "venue.add_department": "Afegeix un departament",
+  "venue.new_zone": "Afegeix una zona",
+  "venue.add_zone": "Afegeix una zona",
+  "venue.list_zones": "Zones",
+  "venue.department_no_zones": "Sense zones",
+  "venue.setup": "Configuració inicial",
+  "venue.settings_tab": "Configuració",
+  "venue.department_tab.details": "Detalls",
+  "venue.department_tab.service": "Servei",
+  "venue.department_tab.tables": "Taules",
+  "venue.meal_seated": "Arriben els comensals",
+  "venue.meal_bill": "Demanen el compte",
+  "venue.meal_leaves": "Marxen els comensals",
+  "venue.department_tab.receipt": "Tiquets",
+  "venue.department_tab.transfers": "Traspassos",
+  "venue.orders_and_payment": "Comandes i pagament",
+  "venue.courses_and_kitchen": "Plats i estacions",
+  "venue.table_states": "Estats de les taules",
+  "venue.floor_warnings": "Avisos al plànol de sala",
+  "venue.floor_warnings_hint":
+    "Només es marca una taula si no hi ha hagut activitat. Els avisos de plats en espera es configuren a",
+  "venue.courses_link": "Plats",
+  "venue.late_dishes_hint": "i els de plats endarrerits a",
+  "venue.no_order_warn": "Encara sense comanda",
+  "venue.no_order_warn_hint":
+    "Marca la taula si ha passat aquest temps des que han segut els comensals i no s’ha enviat res.",
+  "venue.quiet_warn": "Taula sense activitat",
+  "venue.quiet_warn_hint":
+    "Marca la taula si durant aquest temps no s’ha enviat, servit, demanat ni pagat res. L’avís s’acaba quan es paga el compte.",
+  "venue.after_party_leaves": "Quan marxen els comensals",
+  "venue.warning_after": "Al cap de",
+  "venue.warning_off": "Desactivat",
+  "venue.warning_minutes": "{n} minuts",
+  "venue.needs_clearing": "Per recollir",
+  "venue.needs_clearing_hint":
+    "La taula queda «Per recollir» quan marxen els comensals fins que es marca com a recollida.",
+  "venue.late_send_needs_manager": "PIN del responsable per enviar després de l’última comanda",
+  "venue.late_send_needs_manager_hint":
+    "Desactivat: qui tingui permís per enviar ho confirma amb l’estació.",
+  "venue.tab_needs_fixing": "cal corregir-ho",
+  "venue.zones_that_differ": "Zones amb diferències",
+  "venue.print_trading_name": "Imprimeix el nom comercial sobre la raó social",
+  "venue.tab_transfers": "Traspassos de comptes",
+  "venue.transfers_load_error": "No s’han pogut carregar els traspassos de comptes.",
+  "venue.enable_department_settings": "Aquest departament s’ha eliminat.",
+  "venue.department_not_found": "Aquest departament ja no existeix.",
+  "venue.open": "Obre",
+  "venue.no_enabled_department": "No hi ha cap departament disponible per prendre comandes.",
+  "venue.zones_no_department": "Zones sense departament",
+  "venue.add_to_department": "Afegeix a un departament",
+  "venue.zone_name": "Nom de la zona",
+  "venue.edit_zone": "Edita la zona",
+  "inherit.choice": "Hereta",
+  "venue.name": "Nom del departament",
+  "venue.trading_name": "Nom comercial",
+  "venue.estimated_margin_invalid": "Cal un percentatge del 0 al 100 amb dos decimals com a màxim.",
+  "venue.operation_description": "Descripció de l’operació de la factura",
+  "venue.operation_description_hint": "S’envia a l’Agència Tributària i no s’imprimeix",
+  "venue.on_receipt": "Al tiquet",
+  "venue.order_start": "Com comencen les comandes",
+  "venue.table_pay_first": "Paga abans d’enviar",
+  "venue.table_pay_first_hint":
+    "Els plats s’envien a cuina quan es paga el compte. Fes servir «Tanca la taula» per alliberar els seients.",
+  "venue.table_payment_waiting": "{tableName} té plats pendents de pagament.",
+  "venue.bill_payment_waiting": "El compte {orderNumber} té plats pendents de pagament.",
+  "venue.table_service": "Servei a taula",
+  "venue.counter_service": "Servei de taulell",
+  "venue.counter_paid_when": "Quan es fa servir el servei de taulell",
+  "venue.counter_paid_when_hint": "També s’aplica a les zones amb servei de taulell",
+  "venue.paid_before_preparation": "Pagament abans de la preparació",
+  "venue.paid_at_collection": "Pagament en recollir",
+  "venue.print_collection_ticket": "Imprimeix un tiquet de recollida numerat",
+  "venue.dining": "Modalitat de venda",
+  "venue.dining_eat_in": "Per menjar aquí",
+  "venue.dining_takeaway": "Per emportar",
+  "venue.dining_till_choice": "Es tria al terminal",
+  "venue.dining_starts_as": "Opció inicial",
+  "venue.dining_starts_eat_in": "Per menjar aquí",
+  "venue.print": "Imprimeix",
+  "venue.dont_print": "No imprimeixis",
+  "venue.clear": "Esborra",
+  "venue.paid": "Pagat",
+  "venue.none": "Cap",
+  "venue.rename": "Canvia el nom",
+  "venue.move_to_department": "Mou {zone} a un altre departament",
+  "venue.move_to_department_dialog": "Mou a un departament…",
+  "venue.reorder_zone": "Reordena: {zone}",
+  "venue.zone_position": "{zone} ara ocupa la posició {index} de {total} a {department}.",
+  "venue.department_name_taken": "Ja hi ha un departament amb aquest nom.",
+  "venue.counter_has_tables":
+    "{zoneName} té taules i el servei de taulell necessita una zona sense taules.",
+  "venue.zone_name_taken": "Ja hi ha una zona amb aquest nom.",
+  "venue.table_tab": "Servei a taula",
+  "venue.ticket_then_pay": "Prepara i després cobra",
+  "venue.zones": "Zones de servei",
+  "venue.department": "Departament",
+  "venue.save_zone": "Desa la zona",
+  "venue.actions": "Accions",
+  "venue.required": "Falten camps obligatoris.",
+  "venue.field_required": "Aquest camp és obligatori.",
+  "venue.field_refused": "No s’ha acceptat aquest valor.",
+  "venue.load_error": "No s’ha pogut carregar la configuració del local.",
+  "venue.save_error": "No s’ha pogut desar el canvi.",
+  "venue.move_zone_profile_in_use":
+    "Un perfil de dispositiu es quedaria sense cap zona permesa al seu departament.",
+  "venue.readiness.default_station_missing":
+    "No hi ha cap estació de preparació predeterminada activa. No es poden enviar els productes sense cap regla d’encaminament.",
+  "venue.readiness.department_description": "Configura la descripció per a l’Agència Tributària",
+  "venue.readiness.department_no_periods": "Encara no hi ha períodes d’obertura.",
+  "venue.readiness.date_shared":
+    "{otherLink} i {nameLink} coincideixen el {date}. S’aplica {name}.",
+  "venue.readiness.menu_empty": "{menu} encara no té productes.",
+  "venue.readiness.zone_menu_unpublished": "Encara no hi ha cap menú publicat.",
+  "venue.readiness.publish_menu": "Publica un menú",
+  "venue.readiness.add_products": "Afegeix productes",
+  "venue.readiness.add_menu_products": "Afegeix productes a {menu}",
+  "venue.combobox_search": "Cerca",
+  "venue.set_up_periods": "Configura els períodes",
+  "nav.floor_plans": "Plànols de sala",
+  "floor_plans.title": "Plànols de sala",
+  "floor_plans.add_set": "Afegeix un conjunt",
+  "floor_plans.zone": "Zona",
+  "floor_plans.set": "Conjunt",
+  "floor_plans.phone_summary": "Períodes: {periods} · Zones: {zones}",
+  "floor_plans.one_zone": "1 zona",
+  "floor_plans.zone_count": "{n} zones",
+  "floor_plans.lead":
+    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
+  "floor_plans.help":
+    "Cada cel·la representa una zona d’un conjunt. Obre-la per col·locar-hi les taules de la zona. Tots els conjunts comparteixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
+  "floor_plans.guide": "Més informació a la guia",
+  "floor_plans.help_label": "Sobre els conjunts de plànols",
+  "floor_plans.no_zones":
+    "{department} no té zones de servei a taula, així que no hi ha taules per distribuir.",
+  "floor_plans.change_order_start": "Canvia com comencen les comandes",
+  "floor_plans.add_first_set":
+    "Encara no hi ha conjunts. Afegeix-ne un per col·locar les taules d’aquest departament.",
+  "floor_plans.set_actions": "{set}, {department}: {actions}",
+  "floor_plans.not_used": "Sense ús",
+  "floor_plans.default": "Predeterminat",
+  "floor_plans.on_plan": "{n} al plànol",
+  "floor_plans.spare": "· {m} de reserva",
+  "floor_plans.none_on_plan": "Cap al plànol",
+  "floor_plans.no_tables": "Encara no hi ha taules",
+  "floor_plans.no_sets": "Encara no hi ha conjunts",
+  "floor_plans.zone_layout": "{department}, {zone}, {set}: {counts}",
+  "floor_plans.load_error": "No s’han pogut carregar els plànols de sala.",
+  "floor_plans.add_heading": "Afegeix un conjunt a {department}",
+  "floor_plans.name_placeholder": "Per exemple, Terrassa d’estiu",
+  "floor_plans.rename": "Canvia el nom…",
+  "floor_plans.copy": "Copia…",
+  "floor_plans.rename_heading": "Canvia el nom de {set} a {department}",
+  "floor_plans.copy_heading": "Copia {set}",
+  "floor_plans.name": "Nom",
+  "floor_plans.start_from": "Comença amb una còpia de",
+  "floor_plans.start_from_hint":
+    "Tots els conjunts comparteixen les mateixes taules. Després les pots moure al conjunt nou.",
+  "floor_plans.start_from_required": "Cal triar un conjunt de partida.",
+  "floor_plans.name_taken": "Un altre conjunt d’aquest departament ja té aquest nom.",
+  "floor_plans.set_gone": "Aquest conjunt ja no existeix.",
+  "floor_plans.rename_not_allowed": "No tens permís per canviar el nom d’aquest conjunt.",
+  "floor_plans.no_service_zones": "Aquest departament no té zones de servei a taula.",
+  "floor_plans.make_default": "Fes predeterminat…",
+  "floor_plans.default_heading": "Vols que {set} sigui el predeterminat?",
+  "floor_plans.default_confirm": "Fes que {set} sigui el predeterminat",
+  "floor_plans.default_follower":
+    "El període {periods} segueix el conjunt predeterminat. A partir del servei següent, el terminal situa les taules lliures segons el plànol de {set}.",
+  "floor_plans.default_followers":
+    "Els períodes {periods} segueixen el conjunt predeterminat. A partir del servei següent, el terminal situa les taules lliures segons el plànol de {set}.",
+  "floor_plans.default_assigned_one": "El període {periods} manté el conjunt que té assignat.",
+  "floor_plans.default_assigned":
+    "Els períodes {periods} mantenen els conjunts que tenen assignats.",
+  "floor_plans.delete": "Elimina…",
+  "floor_plans.delete_heading": "Vols eliminar {set}?",
+  "floor_plans.delete_used_by": "Períodes que el fan servir: {periods}.",
+  "floor_plans.delete_unused": "Cap període el fa servir.",
+  "floor_plans.delete_tables_stay":
+    "Les taules es conserven perquè tots els conjunts les comparteixen.",
+  "floor_plans.delete_on_floor":
+    "Al terminal es manté a {zones} la distribució d’avui fins que algú prem «Actualitza el plànol».",
+  "floor_plans.replace_invalid": "Aquest conjunt no pot substituir l’altre.",
+  "floor_plans.is_default": "No es pot eliminar el conjunt predeterminat.",
   "calendar.selection": "Dies seleccionats",
   "calendar.selection_count": "{count} dies seleccionats",
   "calendar.selection_count_one": "1 dia seleccionat",
@@ -2934,6 +3224,123 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "venue.delete_counter_empty":
+    "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substituïx.",
+  "venue.delete_default_empty": "Es trau el departament predeterminat.",
+  "venue.delete_item_saved_tables_one": "Es trau 1 taula dels plànols de sala.",
+  "venue.delete_item_saved_tables": "Es trauen {count} taules dels plànols de sala.",
+  "venue.delete_item_today_joins_one": "Es desfà 1 unió de taules del plànol d’hui.",
+  "venue.delete_item_today_joins": "Es desfan {count} unions de taules del plànol d’hui.",
+  "venue.delete_item_reset_targets_one": "Es trau 1 destinació de restabliment guardada.",
+  "venue.delete_item_reset_targets": "Es trauen {count} destinacions de restabliment guardades.",
+  "venue.delete_item_routing_rules_one": "Es trau 1 regla d’encaminament.",
+  "venue.delete_item_routing_rules": "Es trauen {count} regles d’encaminament.",
+  "venue.delete_item_routing_periods_one": "Es trau 1 regla d’encaminament per període.",
+  "venue.delete_item_routing_periods": "Es trauen {count} regles d’encaminament per període.",
+  "venue.delete_item_profile_zones_one": "Es trau 1 zona seleccionada en un perfil: {names}.",
+  "venue.delete_item_profile_zones": "Es trauen {count} seleccions de zona dels perfils: {names}.",
+  "venue.delete_item_profile_starting_zones_one":
+    "Es tria una de les zones restants com a zona inicial per a este perfil: {names}.",
+  "venue.delete_item_profile_starting_zones":
+    "Es tria una de les zones restants com a zona inicial per a estos perfils: {names}.",
+  "venue.delete_item_screen_zones_one": "Es trau 1 zona seleccionada en una pantalla: {names}.",
+  "venue.delete_item_screen_zones":
+    "Es trauen {count} seleccions de zona de les pantalles: {names}.",
+  "venue.delete_item_floor_plan_sets_one": "Es trau 1 conjunt de plànols.",
+  "venue.delete_item_floor_plan_sets": "Es trauen {count} conjunts de plànols.",
+  "venue.delete_item_transfer_desks_one":
+    "Es trau el punt de recepció de traspassos d’este perfil: {names}.",
+  "venue.delete_item_transfer_desks":
+    "Es trauen els punts de recepció de traspassos d’estos perfils: {names}.",
+  "venue.delete_item_transfer_routes_one":
+    "Es trau 1 ruta de traspàs amb origen o destinació a {names}.",
+  "venue.delete_item_transfer_routes":
+    "Es trauen {count} rutes de traspàs amb origen o destinació a {names}.",
+  "venue.delete_item_default_department": "Es definix com a departament predeterminat: {names}.",
+  "venue.delete_item_counter_default": "Es definix com a zona predeterminada del Taulell: {names}.",
+  "venue.delete_refusal_department_last_active": "Cal que quede almenys un departament.",
+  "venue.delete_refusal_table_delivery_in_progress_one":
+    "El lliurament d’esta comanda està pendent: {names}.",
+  "venue.delete_refusal_table_delivery_in_progress":
+    "El lliurament d’estes comandes està pendent: {names}.",
+  "venue.delete_refusal_table_booked_one":
+    "Esta reserva encara està assignada a la taula: {names}.",
+  "venue.delete_refusal_table_booked":
+    "Estes reserves encara estan assignades a les taules: {names}.",
+  "venue.delete_refusal_zone_order_in_progress":
+    "En esta zona encara hi ha una comanda oberta o feta.",
+  "venue.delete_refusal_department_order_in_progress":
+    "En este departament encara hi ha una comanda oberta o feta.",
+  "venue.delete_refusal_zone_transfer_pending": "Hi ha un traspàs pendent a esta zona.",
+  "venue.delete_refusal_department_transfer_pending": "Este departament té un traspàs pendent.",
+  "venue.delete_refusal_zone_profile_in_use_one":
+    "Este perfil es quedaria sense zones permeses: {names}.",
+  "venue.delete_refusal_zone_profile_in_use":
+    "Estos perfils es quedarien sense zones permeses: {names}.",
+  "venue.delete_refusal_department_profile_in_use_one":
+    "Este perfil encara pertany al departament: {names}.",
+  "venue.delete_refusal_department_profile_in_use":
+    "Estos perfils encara pertanyen al departament: {names}.",
+  "venue.delete_refusal_department_profile_in_use_unnamed":
+    "Encara hi ha perfils assignats a este departament.",
+  "venue.transfer_profile_refused":
+    "El perfil no té cap zona de servei activa en este departament.",
+  "venue.save": "Guarda",
+  "venue.add_department_zone": "Afig una zona",
+  "venue.add_department": "Afig un departament",
+  "venue.new_zone": "Afig una zona",
+  "venue.add_zone": "Afig una zona",
+  "venue.no_order_warn_hint":
+    "Marca la taula si ha passat este temps des que han segut els comensals i no s’ha enviat res.",
+  "venue.quiet_warn_hint":
+    "Marca la taula si durant este temps no s’ha enviat, servit, demanat ni pagat res. L’avís s’acaba quan es paga el compte.",
+  "venue.late_send_needs_manager_hint":
+    "Desactivat: qui tinga permís per enviar ho confirma amb l’estació.",
+  "venue.print_trading_name": "Imprimix el nom comercial sobre la raó social",
+  "venue.enable_department_settings": "Este departament s’ha eliminat.",
+  "venue.department_not_found": "Este departament ja no existix.",
+  "venue.open": "Obri",
+  "venue.add_to_department": "Afig a un departament",
+  "venue.operation_description_hint": "S’envia a l’Agència Tributària i no s’imprimix",
+  "venue.print_collection_ticket": "Imprimix un tiquet de recollida numerat",
+  "venue.dining_eat_in": "Per menjar ací",
+  "venue.dining_starts_eat_in": "Per menjar ací",
+  "venue.print": "Imprimix",
+  "venue.dont_print": "No imprimisques",
+  "venue.department_name_taken": "Ja hi ha un departament amb este nom.",
+  "venue.zone_name_taken": "Ja hi ha una zona amb este nom.",
+  "venue.save_zone": "Guarda la zona",
+  "venue.field_required": "Este camp és obligatori.",
+  "venue.field_refused": "No s’ha acceptat este valor.",
+  "venue.save_error": "No s’ha pogut guardar el canvi.",
+  "venue.readiness.add_products": "Afig productes",
+  "venue.readiness.add_menu_products": "Afig productes a {menu}",
+  "venue.combobox_search": "Busca",
+  "floor_plans.add_set": "Afig un conjunt",
+  "floor_plans.lead":
+    "Un conjunt de plànols és una manera de distribuir les taules d’un departament, per exemple a l’estiu amb la terrassa oberta. Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
+  "floor_plans.help":
+    "Cada cel·la representa una zona d’un conjunt. Obri-la per col·locar-hi les taules de la zona. Tots els conjunts compartixen les mateixes taules. Les taules que no es col·loquen en un conjunt hi queden de reserva.",
+  "floor_plans.add_first_set":
+    "Encara no hi ha conjunts. Afig-ne un per col·locar les taules d’este departament.",
+  "floor_plans.add_heading": "Afig un conjunt a {department}",
+  "floor_plans.start_from_hint":
+    "Tots els conjunts compartixen les mateixes taules. Després les pots moure al conjunt nou.",
+  "floor_plans.name_taken": "Un altre conjunt d’este departament ja té este nom.",
+  "floor_plans.set_gone": "Este conjunt ja no existix.",
+  "floor_plans.rename_not_allowed": "No tens permís per canviar el nom d’este conjunt.",
+  "floor_plans.no_service_zones": "Este departament no té zones de servei a taula.",
+  "floor_plans.default_heading": "Vols que {set} siga el predeterminat?",
+  "floor_plans.default_confirm": "Fes que {set} siga el predeterminat",
+  "floor_plans.default_follower":
+    "El període {periods} seguix el conjunt predeterminat. A partir del servei següent, el terminal situa les taules lliures segons el plànol de {set}.",
+  "floor_plans.default_followers":
+    "Els períodes {periods} seguixen el conjunt predeterminat. A partir del servei següent, el terminal situa les taules lliures segons el plànol de {set}.",
+  "floor_plans.delete_tables_stay":
+    "Les taules es conserven perquè tots els conjunts les compartixen.",
+  "floor_plans.delete_on_floor":
+    "Al terminal es manté a {zones} la distribució d’hui fins que algú prem «Actualitza el plànol».",
+  "floor_plans.replace_invalid": "Este conjunt no pot substituir l’altre.",
   "venue.delete_irreversible": "Esta acció no es pot desfer.",
   "calendar.key_help":
     "Els festius ixen en roig i els dies especials tenen una vora lila. Fes clic en un dia per veure’n l’horari o en una temporada per definir-ne la setmana habitual.",
