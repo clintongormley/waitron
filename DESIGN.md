@@ -308,6 +308,11 @@ Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the siz
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
 to 800) itself, and its text-size setting scales all of it.
 
+On the thermal roll (receipts, bills and kitchen tickets) every character is a 12 × 30 dot cell of
+Iosevka Term Bold drawn at 24 px, and a double-size line is 60 dots tall, so an accented capital
+keeps its accent's top (`packages/printing/src/glyphs.ts`, `raster-text.ts`). Owner, merging #6513,
+20 Dec 2026 (A2130).
+
 ### Named Rules
 
 **The Label Versus Section Rule.** A group label is small, bold, uppercase and muted; a field label
