@@ -1209,9 +1209,21 @@ it("a refused Start again cause the page has no words for is undefined", () => {
   ).toBeUndefined();
 });
 
-it("offers the kept pack only for its module and original setup revision", async () => {
-  const { session } = create((path) => {
-    if (ends(path, "claim")) return claim();
+it("offers the kept pack only for its module and original setup attempt and revision", async () => {
+  let replaced = false;
+  const { session } = create((path, _, headers) => {
+    if (ends(path, "claim"))
+      return replaced
+        ? json({
+            state: { ...initial, attemptId: crypto.randomUUID() },
+            capability: "B".repeat(43),
+            ownerGeneration: 1,
+          })
+        : claim();
+    if (ends(path, "status") && replaced)
+      return headers.has("X-Waitron-Setup-Owner")
+        ? Response.json({ error: { code: "setup.owner_required" } }, { status: 403 })
+        : json({ claimed: false });
     if (ends(path, "reconfirm")) return json({ reconfirmation: "proof" });
     if (ends(path, "status")) return json({ claimed: true, state: { ...initial, revision: 2 } });
     return json({ accepted: true });
@@ -1228,5 +1240,9 @@ it("offers the kept pack only for its module and original setup revision", async
   expect(session.keptRecoveryDocument("example-module")).toEqual(reference);
   expect(session.keptRecoveryDocument("other-module")).toBeUndefined();
   await session.refresh();
+  expect(session.keptRecoveryDocument("example-module")).toBeUndefined();
+  replaced = true;
+  await session.refresh();
+  await session.claim(venue);
   expect(session.keptRecoveryDocument("example-module")).toBeUndefined();
 });

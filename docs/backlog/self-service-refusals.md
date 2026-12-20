@@ -733,7 +733,7 @@ These cases still refuse `setup.not_ready`:
 _2026-12-17. The owner closed [A1161](setup.md#a1161-start-again-keeps-unexpected-fiscal-evidence).
 The refusal for unexpected fiscal evidence remains in place._
 
-Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. Check whether setup can resume after reloading the page or losing the reply to pack confirmation. The browser keeps the confirmed reference only in the open setup session. Check whether you can return to the clock step and finish setup if Provision refuses the time after a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
+Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. Check whether setup can resume after reloading the page or losing the reply to pack confirmation. The browser keeps the confirmed reference only in the open setup session. Check whether you can return to the clock step and finish setup if Provision refuses the time because the box rebooted, the server restarted, the clock changed after series selection or the time service did not answer.
 
 ### setup-readiness
 
