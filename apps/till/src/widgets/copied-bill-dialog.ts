@@ -1,4 +1,4 @@
-import { LitElement, css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -17,6 +17,8 @@ import { trackDialog } from "./track-dialog.js";
 export interface CopiedBill {
   label: string;
   invoiceNumber?: string;
+  /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
+  reopened?: true;
   /** What the box said to the last answer sent, shown just above the buttons. */
   refusal?: string;
   /** Where the last answer sent left the sheet: its step, the number typed, and what the box said
@@ -195,13 +197,17 @@ export class TillCopiedBillDialog extends LitElement {
         @click=${() => this.#answer({ answer: "normal" })}
         >${t("copied_bill.normal")}</wt-button
       >
-      <wt-button
-        class="action"
-        data-copied-paid
-        variant="secondary"
-        @click=${() => void this.#toNumber()}
-        >${t("copied_bill.paid")}</wt-button
-      >
+      ${
+        this.bill.reopened
+          ? nothing
+          : html`<wt-button
+              class="action"
+              data-copied-paid
+              variant="secondary"
+              @click=${() => void this.#toNumber()}
+              >${t("copied_bill.paid")}</wt-button
+            >`
+      }
       <wt-button data-copied-back variant="ghost" @click=${() => this.#answer(null)}
         >${t("copied_bill.back")}</wt-button
       >`;

@@ -113,6 +113,19 @@ it.each(["table", "counter"] as const)(
   },
 );
 
+it("offers no Paid on the old box on a reopened bill from the copy", async () => {
+  const { el } = await openMarked({
+    getPartyBills: vi.fn().mockResolvedValue([{ ...marked, reopened: true }]),
+  });
+  await pressPay(el);
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  await sheet(el)!.updateComplete;
+
+  expect(sheet(el)!.bill.reopened).toBe(true);
+  expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-paid]")).toBeNull();
+  expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-normal]")).not.toBeNull();
+});
+
 it("Not paid sends the answer with the bill's revision, then opens the payment", async () => {
   const { el } = await openMarked();
   await pressPay(el);

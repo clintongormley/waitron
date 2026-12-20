@@ -29,6 +29,7 @@ export interface ShownBill {
   fromCopy: boolean;
   label?: string;
   invoiceNumber?: string | null;
+  reopened?: boolean;
   /** What an answer is sent with, when this till holds it; otherwise the box is read for it. */
   sent?: { revision: number; expectedEdit: BillEditExpected | null };
 }
@@ -162,7 +163,7 @@ export class CopiedBillQuestion {
   async #ask(
     billId: string,
     surface: CopiedBillSurface,
-    { label, invoiceNumber, sent }: ShownBill,
+    { label, invoiceNumber, reopened, sent }: ShownBill,
     current: () => boolean,
     refused = false,
   ): Promise<boolean> {
@@ -186,6 +187,7 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
+    if (reopened === true) target = { ...target, reopened };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);

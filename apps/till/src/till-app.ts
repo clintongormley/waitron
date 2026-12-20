@@ -5917,6 +5917,7 @@ export class TillApp extends LitElement {
       surface === "table" && bill !== undefined ? this.#tableChecks.knownBillEdit(billId) : null;
     return {
       fromCopy: surface === "table" && bill?.fromCopy === true,
+      reopened: surface === "table" && bill?.reopened === true,
       label: bill && billLabel(bill),
       invoiceNumber: found?.invoiceNumber ?? bill?.invoiceNumber ?? waiting?.invoiceNumber,
       ...(edit === null ? {} : { sent: { revision: bill!.revision, expectedEdit: edit } }),
