@@ -180,8 +180,8 @@ Un plato también puede aparecer en `staff-actions.json`.
 
 Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas.
 Solo verás cuándo aparcaste un pedido de mostrador si fuiste la última persona en hacerlo.
-Consulta
-`department-transfers.json` para ver los traspasos entre departamentos que resolviste.
+Consulta `department-transfers.json` para ver los traspasos entre departamentos que
+resolviste.
 
 Busca en `staff-actions.json` las cuentas, los borradores y las líneas que se te atribuyen,
 las alertas que atendiste, tu actividad registrada, los correos relacionados contigo,
