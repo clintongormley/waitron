@@ -3,6 +3,7 @@ import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
+import { tableDefaultWords } from "../i18n/table-strings.js";
 
 afterEach(() => {
   cleanup();
@@ -630,4 +631,62 @@ test("while filtering, closing a branch the filter opens closes the branches it 
   expect(keys(el)).toEqual(["desserts", "cake", "menu"]);
   await toggle(el, "menu");
   expect(keys(el)).toEqual(["desserts", "cake", "menu", "coffee", "tea"]);
+});
+
+test.each(["ca-ES", "es-ES", "ca-ES-valencia"])(
+  "a table under a %s page draws its default words in that language",
+  async (language) => {
+    const previous = document.documentElement.lang;
+    onTestFinished(() => {
+      document.documentElement.lang = previous;
+    });
+    document.documentElement.lang = language;
+    const words = tableDefaultWords(language);
+    expect(words).not.toEqual(tableDefaultWords("en"));
+    const el = await tree({ selectable: true });
+    const toggle = () => shownRow(el, "coffee").querySelector<HTMLButtonElement>(".tree-toggle")!;
+    expect(toggle().getAttribute("aria-label")).toBe(words.collapse);
+    toggle().click();
+    await el.updateComplete;
+    expect(toggle().getAttribute("aria-label")).toBe(words.expand);
+    const label = (test: string) =>
+      el.shadowRoot!.querySelector(`[data-test=${test}]`)!.getAttribute("aria-label");
+    expect([label("select-all"), label("select-tea")]).toEqual([words.selectAll, words.selectRow]);
+    el.loading = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain(words.loading);
+  },
+);
+
+test("a caller's own table words win under a Catalan page", async () => {
+  const previous = document.documentElement.lang;
+  onTestFinished(() => {
+    document.documentElement.lang = previous;
+  });
+  document.documentElement.lang = "ca-ES";
+  const el = (await mount(
+    '<wt-data-table aria-label="Menu" selectalllabel="Pick every item"></wt-data-table>',
+  )) as WtDataTable<Row>;
+  Object.assign(el, {
+    rows: menuRows,
+    columns,
+    rowKey: (r: Row) => r.id,
+    rowParent: (r: Row) => r.parent,
+    selectable: true,
+    collapseLabel: "Fold",
+    expandLabel: "Unfold",
+    selectionLabel: (r: Row) => `Pick ${r.name}`,
+  });
+  await el.updateComplete;
+  const toggle = () => shownRow(el, "coffee").querySelector<HTMLButtonElement>(".tree-toggle")!;
+  expect(toggle().getAttribute("aria-label")).toBe("Fold");
+  toggle().click();
+  await el.updateComplete;
+  expect(toggle().getAttribute("aria-label")).toBe("Unfold");
+  const label = (test: string) =>
+    el.shadowRoot!.querySelector(`[data-test=${test}]`)!.getAttribute("aria-label");
+  expect([label("select-all"), label("select-tea")]).toEqual(["Pick every item", "Pick Tea"]);
+  Object.assign(el, { loading: true, loadingMessage: "Fetching items" });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toContain("Fetching items");
 });

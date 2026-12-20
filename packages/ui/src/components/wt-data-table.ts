@@ -2,6 +2,7 @@ import { DragEdgeScroll } from "../drag-edge-scroll.js";
 import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
 import { searchClearText } from "../i18n/search.js";
+import { tableDefaultWords } from "../i18n/table-strings.js";
 import {
   compareSearchRanks,
   createLabelComparator,
@@ -788,13 +789,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * "none" on any other row, every row of a flat table included. Unset, every row clicks. */
   @property({ attribute: false }) rowActivation?: (row: Row) => "toggle" | "click" | "none";
   @property({ type: Boolean }) loading = false;
-  @property() loadingMessage = "Loading";
+  @property() loadingMessage?: string;
   @property() emptyMessage = "No results";
   @property() errorMessage = "";
   @property({ attribute: false }) readError?: TableReadError;
   readonly #readState = new TableReadState(this);
-  @property() collapseLabel = "Collapse";
-  @property() expandLabel = "Expand";
+  @property() collapseLabel?: string;
+  @property() expandLabel?: string;
   /** Names each row's tree toggle, in place of `collapseLabel` and `expandLabel`, so a toggle can
    * say which branch it opens. */
   @property({ attribute: false }) rowToggleLabel?: (row: Row, expanded: boolean) => string;
@@ -825,8 +826,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Copies may share a selection identity while retaining their own row paths. */
   @property({ attribute: false }) rowSelectionKey?: (row: Row) => string;
   @property({ attribute: false }) selected: readonly string[] = [];
-  @property({ attribute: false }) selectionLabel: (row: Row) => string = () => "Select row";
-  @property() selectAllLabel = "Select all";
+  @property({ attribute: false }) selectionLabel?: (row: Row) => string;
+  @property() selectAllLabel?: string;
+  readonly #text = () => tableDefaultWords(document.documentElement.lang);
   @property({ attribute: false }) rowControls?: (row: Row) => unknown;
   @property() rowControlsLabel = "Row controls";
   @property() rowControlsAlign: "baseline" | "center" = "baseline";
@@ -2647,7 +2649,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         ><input
                           type="checkbox"
                           data-test="select-all"
-                          aria-label=${this.selectAllLabel}
+                          aria-label=${this.selectAllLabel ?? this.#text().selectAll}
                           ?disabled=${this.rowSelectAll !== undefined && visibleKeys.length === 0}
                           .checked=${allSelected}
                           .indeterminate=${someSelected && !allSelected}
@@ -2757,7 +2759,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 type="checkbox"
                 part="row-checkbox"
                 data-test=${`select-${key}`}
-                aria-label=${this.selectionLabel(row)}
+                aria-label=${this.selectionLabel?.(row) ?? this.#text().selectRow}
                 .checked=${this.selected.includes(this.#selectionKey(row, key))}
                 @change=${(event: Event) => {
                   event.stopPropagation();
@@ -3202,7 +3204,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override render() {
     if (this.loading) {
-      return this.#withToolbar(this.#readState.render(this.loadingMessage));
+      return this.#withToolbar(this.#readState.render(this.loadingMessage ?? this.#text().loading));
     }
     if (this.errorMessage !== "") {
       return this.#withToolbar(
@@ -3365,8 +3367,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const toggleLabel = this.rowToggleLabel
                   ? this.rowToggleLabel(row, expanded)
                   : expanded
-                    ? this.collapseLabel
-                    : this.expandLabel;
+                    ? (this.collapseLabel ?? this.#text().collapse)
+                    : (this.expandLabel ?? this.#text().expand);
                 const joined = depth > 0 && this.rowJoinsParent(row);
                 const cellParts = this.rowCellParts?.(row);
                 const activate = toggles

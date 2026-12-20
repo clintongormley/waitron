@@ -154,6 +154,8 @@ function calendarMinute(
 type DateDisplay = { now?: Date; timeZone?: string };
 
 export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
+  // Intl says «avui» for Valencian too; Valencian staff say «hui».
+  if (daysAgo === 0 && locale.toLowerCase() === "ca-es-valencia") return "Hui";
   const language = displayLocale(locale);
   const word = formatRelativeTime(-daysAgo, "day", language, "auto");
   return capitalise(word, language);

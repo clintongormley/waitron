@@ -86,7 +86,7 @@ describe("dashboard-overview-screen", () => {
     ["en-GB", "Today"],
     ["es-ES", "Hoy"],
     ["ca-ES", "Avui"],
-    ["ca-ES-valencia", "Avui"],
+    ["ca-ES-valencia", "Hui"],
   ])("names the venue's current business day after midnight in %s", async (locale, label) => {
     setLocale(locale);
     vi.setSystemTime(new Date("2026-08-30T01:30:00Z"));
@@ -103,9 +103,9 @@ describe("dashboard-overview-screen", () => {
   });
 
   it.each([
-    ["ca-ES", "fins que s’emeti la factura"],
-    ["ca-ES-valencia", "fins que s’emeta la factura"],
-  ])("opens the department explanation only from Help in %s", async (locale, issued) => {
+    ["ca-ES", "fins que s’emeti la factura", "Avui d’una ullada"],
+    ["ca-ES-valencia", "fins que s’emeta la factura", "Hui d’una ullada"],
+  ])("opens the department explanation only from Help in %s", async (locale, issued, title) => {
     setHelpMode(false);
     onTestFinished(() => setHelpMode(false));
     setLocale(locale);
@@ -127,7 +127,7 @@ describe("dashboard-overview-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
     const table = root.querySelector('[data-test="department-table"]')!.shadowRoot!;
-    expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe("Avui d’una ullada");
+    expect.soft(root.querySelector("h1")?.textContent?.trim()).toBe(title);
     expect(table.querySelector("thead th")?.textContent?.trim()).toBe("Departament");
     const help = page.getByRole("button", { name: "Ajuda: Per departament", exact: true });
     await expect.element(help).not.toBeInTheDocument();
