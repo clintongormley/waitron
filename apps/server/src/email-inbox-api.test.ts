@@ -322,6 +322,10 @@ describe("mountEmailInboxApi", () => {
         .mockResolvedValueOnce({ status: "queued" });
       const check = vi.fn().mockResolvedValue({ status });
       const open = vi.fn().mockResolvedValue({ entry, send });
+      const available = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("Cannot read delivery"))
+        .mockResolvedValue(true);
       const { app } = mount(
         "unconfigured",
         inbox(),
@@ -336,7 +340,7 @@ describe("mountEmailInboxApi", () => {
           now: () => now,
           assertPrimary: async () => {},
           allowed: async () => true,
-          available: () => async () => true,
+          available: () => available,
           prepare: async (_db, row) => ({
             class: "invoice",
             recipient: address,
@@ -357,6 +361,10 @@ describe("mountEmailInboxApi", () => {
           headers: { cookie, "content-type": "application/json" },
           body: JSON.stringify(body),
         });
+      expect(await (await get(app, feed, venue.admin)).json()).toEqual({
+        entries: [{ ...entry, recipient: address }],
+        olderCount: 0,
+      });
       const denied = await post(retry, { recipient: address }, venue.staff);
       expect(denied.status).toBe(403);
       expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });

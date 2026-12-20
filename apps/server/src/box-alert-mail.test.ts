@@ -213,17 +213,19 @@ it("sends an open alert in the manager's own language without personal log field
 });
 
 it("withdraws Retry once the manager acknowledges the alert", async () => {
-  const id = await queue("backup.archives_deleted", {
-    params: { count: 2, date: "2026-10-27", lastDate: "2026-10-27", severalDays: false },
-  });
+  const params = { count: 2, date: "2026-10-27", lastDate: "2026-10-27", severalDays: false };
+  const id = await queue("backup.archives_deleted", { params });
   await runMailPass(deps);
   const source = (await row())!;
   const owner = deps.owners[0]!;
   const available = paidMailReaders([{ ...owner, readRetry: owner.claim }], deps.now).available();
   expect(await available(suite.db, source)).toBe(true);
+  await suite.db.update(incidents).set({ params: {} }).where(eq(incidents.id, id!));
+  expect(await available(suite.db, source)).toBe(false);
+
   await suite.db
     .update(incidents)
-    .set({ acknowledgedAt: now.toISOString() })
+    .set({ params, acknowledgedAt: now.toISOString() })
     .where(eq(incidents.id, id!));
   expect(await available(suite.db, source)).toBe(false);
 });

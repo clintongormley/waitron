@@ -470,6 +470,37 @@ describe("attendance_question queue owner", () => {
     },
   );
 
+  it("asks the original worker only for the time still missing after a partial answer", async () => {
+    await seedRota();
+    await pass();
+    const subjectId = (await mail())[0]!.questionId;
+    const owner = attendanceReminderMail({ nodeId, venueLanguage: "en" });
+    expect(await owner.readRetry(suite.db, { subjectId, personId: randomUUID() })).toBeNull();
+    await run(async (tx) =>
+      executeAttendanceCommand(tx, {
+        nodeId,
+        requestedByPersonId: personId,
+        authorizedByPersonId: personId,
+        origin: jobOrigin("dashboard"),
+        now,
+        command: {
+          commandId: randomUUID(),
+          expectedRevision: (await readAttendanceInbox(tx, personId)).revision,
+          action: "request",
+          questionId: subjectId,
+          reason: "Missed arrival",
+          changes: [
+            { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 60 },
+          ],
+        },
+      }),
+    );
+    await process();
+    expect(await owner.readRetry(suite.db, { subjectId, personId })).toMatchObject({
+      prepared: { missingKinds: ["out"] },
+    });
+  });
+
   it("refuses a superseded shift without retiring its question", async () => {
     const { versionId } = await seedRota();
     await pass();

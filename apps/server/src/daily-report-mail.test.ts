@@ -117,6 +117,7 @@ it("queues a report once per day and recipient and rechecks each recipient at se
     deps.now,
   ).available();
   expect(await available(suite.db, { ...report, recipient: "alex@example.test" })).toBe(true);
+  expect(await available(suite.db, { ...report, recipient: "previous@example.test" })).toBe(false);
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
       doc: { enabled: true, recipientIds: [revoked!.id] },

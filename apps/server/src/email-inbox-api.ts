@@ -93,7 +93,13 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
         if (available && matched && source.recipient) {
           if (state === "sent") retry = "queued";
           else if (state === "unknown") retry = "unknown";
-          else if (await available(deps.db, source)) retry = "available";
+          else {
+            try {
+              if (await available(deps.db, source)) retry = "available";
+            } catch {
+              log("warn", "email.retry_check_failed", { kind: source.kind });
+            }
+          }
         }
         entries.push({
           ...entry,
