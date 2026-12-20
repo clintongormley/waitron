@@ -150,8 +150,9 @@ jobs:
           for _ in $(seq 1 40); do grep -q "fake bluez ready" "$RUNNER_TEMP/fake-bluez.log" && break; sleep 0.25; done
           grep -q "fake bluez ready" "$RUNNER_TEMP/fake-bluez.log" || { cat "$RUNNER_TEMP/fake-bluez.log"; exit 1; }
 
-      # The runner proxy can own 127.0.0.2:443. Only then limit the app to the address
-      # used by the health check and TLS probes. The print agent still binds all addresses.
+      # Report conflicts here before Compose waits up to 300 seconds for health.
+      # Where the runner occupies 127.0.0.2:443, loopback also omits LAN addresses
+      # from setup and disables the local name announcement.
       - name: Refuse to smoke against something already listening
         run: |
           set -euo pipefail
