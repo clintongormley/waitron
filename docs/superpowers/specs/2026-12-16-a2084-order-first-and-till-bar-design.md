@@ -314,7 +314,9 @@ other stays beside it, smaller:
 - **A counter paid afterwards:** **Send n** is the main button; **Pay €x** beside it settles at once.
 
 **20 December 2026, A2110.** For an order with no place, Menu and Pay use the starting zone
-or the first selected zone. A room puts **Send** first and keeps **Pay** beside it. With just one counter, Menu still starts
+or the first selected zone. At 22:28 the watcher applied the owner’s 16 December rule in §1
+to dining rooms and chose **Send** as the main button, with **Pay** beside it (Lane H,
+`questions.md`). The owner’s rule covers counters. With just one counter, Menu still starts
 there until dishes can be matched across menus. This keeps collection available when the room
 and counter serve different dishes.
 
