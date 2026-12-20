@@ -42,6 +42,7 @@ export class WtSegmentedControl extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
       [data-error] {
+        display: block;
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
       }
