@@ -65,7 +65,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta encara no s’ha publicat.",
   },
   "diet.invalid_contains_tag": {
-    "ca-ES": "L’etiqueta que indica què conté el producte no és vàlida.",
+    "ca-ES": "L’etiqueta de dieta no és vàlida.",
     "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
     es: "Elige una etiqueta dietética válida",
