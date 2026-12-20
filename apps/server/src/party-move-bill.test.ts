@@ -1,3 +1,6 @@
+import { createAdjustmentReason } from "@waitron/adjustments";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { discountsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
@@ -1038,6 +1041,30 @@ describe("move a counter order into a party", () => {
       params: { zoneId: v.tables.zoneId, menuItemId: counterBeer },
     });
     expect(await snapshot([], [id], [tableId])).toEqual(before);
+  });
+
+  it("keeps a discounted dish parked when a table draft cannot carry its discount", async () => {
+    const tableId = await v.table("Discount destination");
+    const id = randomUUID();
+    const lines = [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const lineId = (await lineRows(id))[0]!.id;
+    const discount = await inTx(v, async (tx) => {
+      const complaint = (await createAdjustmentReason(tx, REASONS.complaint)).id;
+      return holdDiscount(tx, { reasonId: { complaint }, staffId: OPERATOR }, { lineId });
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({ code: "line_recall.discounted", params: { lineId } });
+    expect(discountsHeldOn(v, id)).toEqual([{ id: discount }]);
+    expect(await partyAt(v, tableId)).toBeNull();
   });
 
   it("seats an unplaced basket as an editable draft and keeps the part payment until Send", async () => {

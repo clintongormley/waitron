@@ -252,6 +252,12 @@ async function moveBillOnce(
       )
     )
       throw new AppError("ticket.already_fired", { workingOrderId: billId });
+    const discounted = lines.find((line) => line.adjusted);
+    if (discounted)
+      throw new AppError("line_recall.discounted", {
+        workingOrderId: billId,
+        lineId: discounted.id,
+      });
     const menuItemIds = parents.flatMap(({ menuItemId }) => menuItemId ?? []);
     const { offers } = await VENUE_SERVICE.listZoneOffers(tx, destination.zoneId, {
       menuItemIds,
