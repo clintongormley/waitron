@@ -271,6 +271,9 @@ describe("A669 boards station", () => {
     );
     const warning = changed.querySelector(".notice-kind svg[data-danger-icon]");
     expect(warning?.getBoundingClientRect().width).toBe(16);
+    el.textScale = 1.3;
+    await el.updateComplete;
+    expect(warning?.getBoundingClientRect().width).toBeCloseTo(16 * 1.3, 1);
     expect(changed.textContent).toContain("Allergy changed");
     expect(changed.textContent).toContain(correctedBlock.who);
     expect(changed.textContent).not.toContain(allergyBlock.who);

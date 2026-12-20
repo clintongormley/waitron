@@ -328,8 +328,8 @@ export const stationQueueStyles = css`
   }
 
   .notice-kind svg {
-    width: var(--wt-space-4);
-    height: var(--wt-space-4);
+    width: calc(var(--wt-space-4) * var(--board-scale));
+    height: calc(var(--wt-space-4) * var(--board-scale));
   }
 
   .notice-kind {
