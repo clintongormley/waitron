@@ -31,7 +31,7 @@ async function mount(path = "/my-schedule") {
       getLocales: async () => ({
         locales: [
           { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Español" },
+          { code: "es-ES", label: "Spanish" },
         ],
         venueDefault: "en-GB",
         loginDefault: "en-GB",

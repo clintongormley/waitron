@@ -57,7 +57,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     forgetLocales: () => {},
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -178,7 +178,7 @@ describe.each(["light", "dark"] as const)("dashboard-app a11y (%s theme)", (them
         : stubApi({
             getMe: vi.fn().mockRejectedValue({ code: "management_session.required" }),
             getLocales: vi.fn().mockResolvedValue({
-              locales: [{ code: "es-ES", label: "Español" }],
+              locales: [{ code: "es-ES", label: "Spanish" }],
               venueDefault: "es-ES",
               loginDefault: "es-ES",
               venueName: "Deli Test SL",

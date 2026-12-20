@@ -135,7 +135,7 @@ it("puts a server refusal beside its translated field and keeps the retry enable
     params: { field: "headerSubtitle", language: "ca-ES", reason: "too_long", maxLength: 80 },
   });
   const { el } = await mountReceiptEditor(api);
-  await editReceipt(el, "headerSubtitle-ca-ES", "Cafè");
+  await editReceipt(el, "headerSubtitle-ca-ES", "Coffee shop");
   await clickReceiptSave(el);
   await expect
     .poll(() => receiptField(el, "headerSubtitle-ca-ES").error)
@@ -215,7 +215,7 @@ it("shows missing translations in the offered languages and clears the warning a
   expect(receiptRoot(el).querySelector("[data-test=translation-warning]")?.textContent).toBe(
     t("receipts.translation_warning"),
   );
-  await editReceipt(el, "headerSubtitle-ca-ES", "Bar català");
+  await editReceipt(el, "headerSubtitle-ca-ES", "Coffee bar");
   expect(receiptRoot(el).querySelector("[data-test=translation-warning]")).toBeNull();
 });
 it.each(["printTradingName"] as const)(

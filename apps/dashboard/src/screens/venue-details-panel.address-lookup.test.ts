@@ -267,7 +267,7 @@ it("ignores a chosen address while a save is on its way", async () => {
   const el = await editing(api);
   field(el, "addressLine1").dispatchEvent(
     new CustomEvent("wt-change", {
-      detail: { value: "Calle Mía 5" },
+      detail: { value: "5 Oak Street" },
       bubbles: true,
       composed: true,
     }),
@@ -278,7 +278,7 @@ it("ignores a chosen address while a save is on its way", async () => {
   await choose(el, MADRID);
   fail(new Error("offline"));
   await flush(el);
-  expect(field(el, "addressLine1").value).toBe("Calle Mía 5");
+  expect(field(el, "addressLine1").value).toBe("5 Oak Street");
   expect(field(el, "postalCode").value).toBe("28001");
 });
 

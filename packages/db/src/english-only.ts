@@ -41,6 +41,8 @@ export interface Keep {
 const VERIFACTU_NAMES =
   "names Veri*Factu tables or columns, which packages/fiscal-verifactu's schema spells in Spanish";
 
+const NATIVE_LANGUAGE_NAME = "uses the language picker’s own name for Spanish";
+const DASHBOARD_WORDING = "checks localized dashboard wording against literal translations";
 const SPANISH_SCREEN_WORDING =
   "checks the screen's Spanish wording: sentences with values filled in, plurals, dates, colour lists, and at least one literal check of fixed wording per screen";
 const ACCENTED_INPUTS =
@@ -53,6 +55,131 @@ const REAL_HOLIDAY_NAMES =
  * findings, not to which lines hold them.
  */
 export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
+  "apps/dashboard/src/dashboard-app.a11y.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
+  "apps/dashboard/src/dashboard-app.help.test.ts": { reason: NATIVE_LANGUAGE_NAME, findings: 2 },
+  "apps/dashboard/src/dashboard-app.test.ts": { reason: DASHBOARD_WORDING, findings: 27 },
+  "apps/dashboard/src/dashboard-app.theme.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
+  "apps/dashboard/src/nav-search.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
+  "apps/dashboard/src/public-module-page.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
+  "apps/dashboard/src/screens/alerts-screen.a11y.test.ts": {
+    reason: "uses the registered fiscal rejection code",
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/alerts-screen.test.ts": {
+    reason:
+      "checks translated alerts and the fiscal codes, fields and tax agency messages they display",
+    findings: 22,
+  },
+  "apps/dashboard/src/screens/approvals-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 5 },
+  "apps/dashboard/src/screens/attendance-corrections-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/box-status-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 7,
+  },
+  "apps/dashboard/src/screens/business-day-start-editor.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 26,
+  },
+  "apps/dashboard/src/screens/cloud-services-screen.billing.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 7,
+  },
+  "apps/dashboard/src/screens/cloud-services-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 7,
+  },
+  "apps/dashboard/src/screens/cloud-services-screen.tunnel.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 5,
+  },
+  "apps/dashboard/src/screens/content-languages-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 14,
+  },
+  "apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/dashboard-overview-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 11,
+  },
+  "apps/dashboard/src/screens/department-receipt-editor.retained.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 3,
+  },
+  "apps/dashboard/src/screens/device-profiles-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 15,
+  },
+  "apps/dashboard/src/screens/devices-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 21 },
+  "apps/dashboard/src/screens/email-settings-panel.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 5,
+  },
+  "apps/dashboard/src/screens/look-card.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
+  "apps/dashboard/src/screens/menus-screen.heading.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/menus-screen.home-tab.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/modifiers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 6 },
+  "apps/dashboard/src/screens/my-schedule-screen.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 6,
+  },
+  "apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 8,
+  },
+  "apps/dashboard/src/screens/payments-screen.delete.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
+  "apps/dashboard/src/screens/payments-screen.held.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 11,
+  },
+  "apps/dashboard/src/screens/payments-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 7 },
+  "apps/dashboard/src/screens/planned-actual-screen.test.ts": {
+    reason: "checks the registered agreement refusal code and Spanish absence wording",
+    findings: 5,
+  },
+  "apps/dashboard/src/screens/printers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 76 },
+  "apps/dashboard/src/screens/products-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 15 },
+  "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 7 },
+  "apps/dashboard/src/screens/recovery-pack-card.test.ts": {
+    reason: "checks translated recovery messages and dates in the Pacific/Pago_Pago time zone",
+    findings: 24,
+  },
+  "apps/dashboard/src/screens/servers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 11 },
+  "apps/dashboard/src/screens/stream-settings-panel.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 7,
+  },
+  "apps/dashboard/src/screens/units-screen.test.ts": {
+    reason: "checks translated unit labels and accent-insensitive product search",
+    findings: 13,
+  },
+  "apps/dashboard/src/screens/venue-defaults-panel.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 6,
+  },
+  "apps/dashboard/src/screens/venue-details-form.test.ts": { reason: ACCENTED_INPUTS, findings: 1 },
+  "apps/dashboard/src/screens/venue-details-panel.address-lookup.test.ts": {
+    reason: "checks accent-insensitive province matching and Spanish address refusals",
+    findings: 3,
+  },
+  "apps/dashboard/src/screens/venue-details-panel.test.ts": {
+    reason: "checks translated venue details and the normalized spelling of an accented name",
+    findings: 18,
+  },
   "apps/server/src/upgrade-sale.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 3,

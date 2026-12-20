@@ -667,7 +667,7 @@ describe("DashboardApi", () => {
       menuId: "menu1",
       categoryId: "cat1",
       name: "Croquettes",
-      customerName: { es: "Croquetas caseras" },
+      customerName: { es: "Homemade croquettes" },
       pricingUnit: "each",
       unitPrice: "8.00",
       active: true,
@@ -919,7 +919,7 @@ describe("DashboardApi", () => {
         menuId: "c1",
         categoryId: null,
         name: "Black coffee",
-        customerName: { es: "Café solo de la casa" },
+        customerName: { es: "House black coffee" },
         pricingUnit: "each",
         unitPrice: "1.50",
         active: true,
@@ -2228,7 +2228,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
   it("getLocales GETs the public locale menu and venue identity", async () => {
     const body = {
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -3190,7 +3190,7 @@ describe("department receipt client contracts", () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
     await api.putDepartmentReceipt("dept", {
-      receipt: { footerMessage: { "ca-ES": "Gràcies" } },
+      receipt: { footerMessage: { "ca-ES": "Thank you" } },
       policy: { printTradingName: true },
     });
     expect(fetchImpl.mock.calls[0]).toEqual([
@@ -3200,7 +3200,7 @@ describe("department receipt client contracts", () => {
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          receipt: { footerMessage: { "ca-ES": "Gràcies" } },
+          receipt: { footerMessage: { "ca-ES": "Thank you" } },
           policy: { printTradingName: true },
         }),
       },

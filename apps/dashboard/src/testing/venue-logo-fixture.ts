@@ -21,7 +21,7 @@ export function stubShellApi(signedIn: boolean, locale: ShellLocale = "es-ES"): 
     forgetLocales: () => {},
     getLocales: async () => ({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: locale,

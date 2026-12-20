@@ -40,7 +40,7 @@ function stubApi(locale: Locale = "es-ES", onboardingIntent = "prepare"): Dashbo
     forgetLocales: () => {},
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: locale,

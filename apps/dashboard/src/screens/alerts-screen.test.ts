@@ -1128,7 +1128,7 @@ describe("the alerts at phone width", () => {
             area: "bills",
             code: "bill.refund_due_issued",
             since: "2026-10-22T09:00:00.000Z",
-            params: { table: "Mesa 7", amount: "5.00", billLabel: "numbered", billNumber: 1 },
+            params: { table: "Table 7", amount: "5.00", billLabel: "numbered", billNumber: 1 },
           },
           "Advertencia · Cuentas · 22 oct 09:00",
         ],
