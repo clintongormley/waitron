@@ -929,13 +929,13 @@ const STAGE_NAMES: NameTable = {
   beforeFiring: {
     en: "Before firing",
     es: "Antes de marchar",
-    "ca-ES": "Abans d’enviar a cuina",
+    "ca-ES": "Abans d’enviar",
     "gl-ES": "Antes de enviar á cociña",
   },
   afterFiring: {
     en: "After firing",
     es: "Después de marchar",
-    "ca-ES": "Després d’enviar a cuina",
+    "ca-ES": "Després d’enviar",
     "gl-ES": "Despois de enviar á cociña",
   },
   afterServing: {
