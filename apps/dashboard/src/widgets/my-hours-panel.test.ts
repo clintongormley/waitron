@@ -1599,8 +1599,8 @@ it("a keyboard Retry read in the questions window hands focus to the window's he
   await expect
     .poll(
       () =>
-        el.shadowRoot!.querySelector("wt-dialog[data-questions-dialog]")!.shadowRoot!
-          .activeElement?.localName,
+        el.shadowRoot!.querySelector("wt-dialog[data-questions-dialog]")!.shadowRoot!.activeElement
+          ?.localName,
     )
     .toBe("h2");
   expect(sent).toHaveLength(1);
