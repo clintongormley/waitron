@@ -2643,51 +2643,7 @@ describe("device-profiles-screen kitchen screens", () => {
     ]);
   });
 
-  it("permanent delete keeps an empty explicit station bound when a kitchen profile is duplicated", async () => {
-    const { api, el } = await edit(kitchen, {
-      station: { stationIds: ["s1", "s-off"], zoneIds: null },
-      pass: { stationIds: ["s-off"], zoneIds: null },
-      pass_monitor: { stationIds: null, zoneIds: ["z4"] },
-    });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
-    await flush(el);
-    await profileAction(el, "duplicate-p2");
-    await flush(el);
-    await flush(el);
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p2");
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
-      kitchenScreens: {
-        station: { stationIds: ["s1"], zoneIds: null },
-        pass: { stationIds: [], zoneIds: null },
-        pass_monitor: { stationIds: null, zoneIds: [] },
-      },
-    });
-  });
-
-  it("keeps a till's kind whose list is all switched off, emptied, so the server refuses the copy rather than letting it offer every station", async () => {
-    const { api, el } = await edit(till, {
-      station: { stationIds: ["s-off"], zoneIds: null },
-      pass: { stationIds: null, zoneIds: ["z4"] },
-      pass_monitor: { stationIds: ["s-off"], zoneIds: null },
-    });
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
-    await flush(el);
-    await profileAction(el, "duplicate-p1");
-    await flush(el);
-    await flush(el);
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toMatchObject({
-      kitchenScreens: {
-        station: { stationIds: [], zoneIds: null },
-        pass: { stationIds: null, zoneIds: [] },
-      },
-    });
-    expect(
-      vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]!.kitchenScreens!.pass_monitor,
-    ).toEqual({ stationIds: [], zoneIds: null });
-  });
-
-  it("copies a till's pass monitor when it is duplicated", async () => {
+  it("duplicates without sending kitchen screens, which the server copies from the stored ones", async () => {
     const { api, el } = await edit(till, {
       pass_monitor: { stationIds: ["s2"], zoneIds: ["z1", "z4"] },
     });
@@ -2697,9 +2653,73 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await flush(el);
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
-    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toMatchObject({
-      kitchenScreens: { pass_monitor: { stationIds: ["s2"], zoneIds: ["z1"] } },
-    });
+    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6] ?? {}).not.toHaveProperty(
+      "kitchenScreens",
+    );
+  });
+
+  it.each([
+    ["a till", till],
+    ["a kitchen display", kitchen],
+  ])(
+    "offers no pass zone controls on %s while the zones cannot be read, and a rename leaves them",
+    async (_case, profile) => {
+      const { api, el } = await edit(
+        profile,
+        { pass: { stationIds: null, zoneIds: ["z1", "z4"] } },
+        { getProfileScopeChoices: vi.fn().mockRejectedValue({ code: "connection.failed" }) },
+      );
+      expect(sw(el, "profile-pass-screen-every-station")).not.toBeNull();
+      expect(sw(el, "profile-pass-screen-every-zone")).toBeNull();
+      rename(el);
+      await save(el);
+      expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6] ?? {}).not.toHaveProperty(
+        "kitchenScreens",
+      );
+    },
+  );
+
+  it("offers no pass zone controls while the zones have not answered yet", async () => {
+    let arrive!: (choices: ProfileScopeChoices) => void;
+    const { el } = await edit(
+      kitchen,
+      { pass: { stationIds: null, zoneIds: ["z1", "z4"] } },
+      {
+        getProfileScopeChoices: vi.fn(
+          () => new Promise<ProfileScopeChoices>((resolve) => (arrive = resolve)),
+        ),
+      },
+    );
+    expect(sw(el, "profile-pass-screen-every-station")).not.toBeNull();
+    expect(sw(el, "profile-pass-screen-every-zone")).toBeNull();
+    arrive(scopeChoices);
+    await flush(el);
+    expect(sw(el, "profile-pass-screen-every-zone")!.checked).toBe(false);
+    expect(sw(el, "profile-pass-screen-zone-z1")!.checked).toBe(true);
+  });
+
+  it("says a refusal of the unread zone list in the form's message, not under a list it does not draw", async () => {
+    const { api, el } = await edit(
+      kitchen,
+      { pass: { stationIds: ["s1"], zoneIds: ["z2", "z4"] } },
+      {
+        getProfileScopeChoices: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+        updateDeviceProfile: vi.fn().mockRejectedValue({
+          code: "device_profile.access_invalid",
+          params: { field: "passScreenZones", reason: "not_found" },
+        }),
+      },
+    );
+    toggle(el, "profile-pass-screen-station-s2", true);
+    await flush(el);
+    await save(el);
+    expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+    expect(sw(el, "profile-pass-screen-every-zone")).toBeNull();
+    expect(text(el, "profile-pass-screen-zones-error")).toBeNull();
+    expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
+      codeMessage("device_profile.access_invalid"),
+    );
   });
 });
 
@@ -3320,17 +3340,33 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
           .mockResolvedValue([
             { ...profiles[0]!, allowedZoneIds: [...zones], startingZoneId: zones[0] },
           ]),
-        getProfileScopeChoices: vi.fn().mockResolvedValue(choices),
+        background: stubApi({ getProfileScopeChoices: vi.fn().mockResolvedValue(choices) }),
       });
       const el = await mount(api);
       await profileAction(el, "duplicate-p1");
       await flush(el);
+      expect(api.getProfileScopeChoices).not.toHaveBeenCalled();
       expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
       expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
         admittedStaffRoleIds: ["job-waiter", "job-chef"],
       });
     },
   );
+
+  it("duplicates from the list's own read of the departments and zones", async () => {
+    const stored = { ...profiles[0]!, allowedZoneIds: ["z2", "z4"], startingZoneId: "z4" };
+    const api = stubApi({ listDeviceProfiles: vi.fn().mockResolvedValue([stored]) });
+    const el = await mount(api);
+    await profileAction(el, "duplicate-p1");
+    await flush(el);
+    expect(api.getProfileScopeChoices).not.toHaveBeenCalled();
+    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
+      departmentId: "d1",
+      allowedZoneIds: ["z2"],
+      startingZoneId: "z2",
+      admittedStaffRoleIds: ["job-waiter", "job-chef"],
+    });
+  });
 
   it("reads the departments and zones initially and after live changes while the editor is open", async () => {
     const liveData = new LiveData();
@@ -3367,6 +3403,260 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-zone-z2")!.checked).toBe(true);
     expect(q(el, "profile-zone-z1")!.checked).toBe(false);
     expect(q(el, "profile-starting-zone")!.value).toBe("z2");
+  });
+
+  describe("while the departments and zones have not answered yet", () => {
+    const stored: DeviceProfile = {
+      ...profiles[0]!,
+      allowedZoneIds: ["z2", "z4"],
+      startingZoneId: "z4",
+    };
+    const pending = () => {
+      let arrive!: (choices: ProfileScopeChoices) => void;
+      const read = vi.fn(() => new Promise<ProfileScopeChoices>((resolve) => (arrive = resolve)));
+      return { read, arrive: (choices: ProfileScopeChoices) => arrive(choices) };
+    };
+
+    it("offers no department or zone controls on Edit until they arrive", async () => {
+      const choices = pending();
+      const { el } = await openEdit(stored, { getProfileScopeChoices: choices.read });
+      expect(q(el, "profile-name")!.value).toBe("Front counter");
+      expect(q(el, "profile-department")).toBeNull();
+      expect(q(el, "profile-every-zone")).toBeNull();
+      expect(q(el, "profile-starting-zone")).toBeNull();
+      choices.arrive(scopeChoices);
+      await flush(el);
+      expect(q(el, "profile-department")!.value).toBe("d1");
+      expect(q(el, "profile-zone-z2")!.checked).toBe(true);
+      await expectSaveQuiet(el);
+    });
+
+    it("closes after a rename's save when the zones settle while the save is on its way", async () => {
+      const choices = pending();
+      let written!: (profile: DeviceProfile) => void;
+      const { api, el } = await openEdit(stored, {
+        getProfileScopeChoices: choices.read,
+        updateDeviceProfile: vi.fn(
+          () => new Promise<DeviceProfile>((resolve) => (written = resolve)),
+        ),
+      });
+      change(el, "profile-name", "Renamed counter");
+      saveButton(el).click();
+      await flush(el);
+      choices.arrive(scopeChoices);
+      await flush(el);
+      written({ ...stored, name: "Renamed counter" });
+      await flush(el);
+      expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+      expect(q(el, "editor-form")).toBeNull();
+    });
+
+    it("keeps open, with Save to press, a name typed after Save while the zones settled", async () => {
+      const choices = pending();
+      let written!: (profile: DeviceProfile) => void;
+      const { el } = await openEdit(stored, {
+        getProfileScopeChoices: choices.read,
+        updateDeviceProfile: vi.fn(
+          () => new Promise<DeviceProfile>((resolve) => (written = resolve)),
+        ),
+      });
+      change(el, "profile-name", "Renamed counter");
+      saveButton(el).click();
+      await flush(el);
+      change(el, "profile-name", "Renamed again");
+      choices.arrive(scopeChoices);
+      await flush(el);
+      written({ ...stored, name: "Renamed counter" });
+      await flush(el);
+      expect(q(el, "editor-form")).not.toBeNull();
+      expect(q(el, "profile-name")!.value).toBe("Renamed again");
+      expect((saveButton(el) as unknown as { variant: string }).variant).toBe("primary");
+    });
+
+    it("duplicates from the list's read once it answers, dropping a zone switched off", async () => {
+      let answer!: (choices: ProfileScopeChoices) => void;
+      const api = stubApi({
+        listDeviceProfiles: vi.fn().mockResolvedValue([stored]),
+        background: stubApi({
+          getProfileScopeChoices: vi.fn(
+            () => new Promise<ProfileScopeChoices>((resolve) => (answer = resolve)),
+          ),
+        }),
+      });
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p1");
+      await flush(el);
+      answer(scopeChoices);
+      await flush(el);
+      await flush(el);
+      expect(api.getProfileScopeChoices).not.toHaveBeenCalled();
+      expect(api.copyDeviceProfile).toHaveBeenCalledOnce();
+      expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
+        departmentId: "d1",
+        allowedZoneIds: ["z2"],
+        startingZoneId: "z2",
+        admittedStaffRoleIds: ["job-waiter", "job-chef"],
+      });
+    });
+
+    const pendingList = (listed: DeviceProfile[]) => {
+      const answers: ((choices: ProfileScopeChoices) => void)[] = [];
+      const api = stubApi({
+        listDeviceProfiles: vi.fn().mockResolvedValue(listed),
+        background: stubApi({
+          getProfileScopeChoices: vi.fn(
+            () => new Promise<ProfileScopeChoices>((resolve) => answers.push(resolve)),
+          ),
+        }),
+      });
+      return { api, answers };
+    };
+
+    it("duplicates a kitchen display without waiting for the departments and zones", async () => {
+      const { api } = pendingList([profiles[1]!]);
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p2");
+      await flush(el);
+      expect(api.copyDeviceProfile).toHaveBeenCalledOnce();
+    });
+
+    it("copies nothing when the screen is left while a Duplicate waits for the zones", async () => {
+      const { api } = pendingList([stored]);
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p1");
+      el.remove();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(api.copyDeviceProfile).not.toHaveBeenCalled();
+    });
+
+    it("waits for the newer read when the screen is moved while a Duplicate waits", async () => {
+      const { api, answers } = pendingList([stored]);
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p1");
+      const parent = el.parentElement!;
+      el.remove();
+      parent.append(el);
+      await flush(el);
+      expect(api.copyDeviceProfile).not.toHaveBeenCalled();
+      answers.at(-1)!(scopeChoices);
+      await flush(el);
+      await flush(el);
+      expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toMatchObject({
+        allowedZoneIds: ["z2"],
+        startingZoneId: "z2",
+      });
+    });
+  });
+
+  describe("while the departments and zones cannot be read", () => {
+    const outage = { code: "connection.failed" };
+    const stored: DeviceProfile = {
+      ...profiles[0]!,
+      allowedZoneIds: ["z2", "z4"],
+      startingZoneId: "z4",
+    };
+    const editorScopeNotices = (el: DeviceProfilesScreen) =>
+      el.shadowRoot!.querySelectorAll("[data-test=editor-form] [data-stage=unreachable]");
+
+    it("opens Edit on the profile and saves another change without sending or checking its scope", async () => {
+      const { api, el } = await openEdit(stored, {
+        getProfileScopeChoices: vi.fn().mockRejectedValue(outage),
+      });
+      expect(q(el, "profile-name")!.value).toBe("Front counter");
+      expect(editorScopeNotices(el)).toHaveLength(1);
+      change(el, "profile-name", "Renamed counter");
+      await save(el);
+      expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toBe("Renamed counter");
+      const sent = extras(api) ?? {};
+      expect(sent).not.toHaveProperty("departmentId");
+      expect(sent).not.toHaveProperty("allowedZoneIds");
+      expect(sent).not.toHaveProperty("startingZoneId");
+    });
+
+    it("draws the editor's panel as wide as Name", async () => {
+      const { el } = await openEdit(stored, {
+        getProfileScopeChoices: vi.fn().mockRejectedValue(outage),
+      });
+      const panel = editorScopeNotices(el)[0]!.getBoundingClientRect();
+      const name = q(el, "profile-name")!
+        .shadowRoot!.querySelector("[part=field]")!
+        .getBoundingClientRect();
+      expect(panel.left).toBeCloseTo(name.left, 0);
+      expect(panel.right).toBeCloseTo(name.right, 0);
+    });
+
+    const unscoped = () =>
+      `${t("device_profiles.err_department_required")} ${t("device_profiles.err_starting_zone_required")}`;
+
+    it("offers no department or zone controls on Add, and says the missing department in the form's message", async () => {
+      const api = stubApi({ getProfileScopeChoices: vi.fn().mockRejectedValue(outage) });
+      const el = await openCreate(api);
+      expect(editorScopeNotices(el)).toHaveLength(1);
+      expect(q(el, "profile-department")).toBeNull();
+      expect(q(el, "profile-starting-zone")).toBeNull();
+      await save(el);
+      expect(api.createDeviceProfile).not.toHaveBeenCalled();
+      expect(q(el, "profile-department")).toBeNull();
+      expect(bottom(el)).toBe(unscoped());
+      expect(el.shadowRoot!.activeElement).toBeNull();
+    });
+
+    it("offers no department or zone controls on Edit of a profile with no department, and holds its save", async () => {
+      const { api, el } = await openEdit(
+        { ...stored, departmentId: null, allowedZoneIds: null, startingZoneId: null },
+        { getProfileScopeChoices: vi.fn().mockRejectedValue(outage) },
+      );
+      expect(q(el, "profile-department")).toBeNull();
+      expect(q(el, "profile-every-zone")).toBeNull();
+      rename(el);
+      await save(el);
+      expect(api.updateDeviceProfile).not.toHaveBeenCalled();
+      expect(bottom(el)).toBe(unscoped());
+    });
+
+    it("shows the department and zones once Try again reads them, with nothing unsaved", async () => {
+      const { el } = await openEdit(stored, {
+        getProfileScopeChoices: vi
+          .fn()
+          .mockRejectedValueOnce(outage)
+          .mockResolvedValue(scopeChoices),
+      });
+      expect(editorScopeNotices(el)).toHaveLength(1);
+      expect(q(el, "profile-department")).toBeNull();
+      await userEvent.click(editorScopeNotices(el)[0]!.querySelector("[data-first-read-retry]")!);
+      await vi.waitFor(() => expect(editorScopeNotices(el)).toHaveLength(0));
+      await flush(el);
+      expect(q(el, "profile-department")!.value).toBe("d1");
+      expect(q(el, "profile-every-zone")!.checked).toBe(false);
+      expect(q(el, "profile-zone-z2")!.checked).toBe(true);
+      expect(q(el, "profile-zone-z1")!.checked).toBe(false);
+      expect(q(el, "profile-starting-zone")!.value).toBe("z2");
+      await expectSaveQuiet(el);
+    });
+
+    it("duplicates the stored scope as it is, leaving the kitchen screens to the server's copy", async () => {
+      const api = stubApi({
+        background: stubApi({ getProfileScopeChoices: vi.fn().mockRejectedValue(outage) }),
+        listDeviceProfiles: vi.fn().mockResolvedValue([stored]),
+        listProfileKitchenScreens: vi.fn().mockResolvedValue([
+          {
+            profileId: "p1",
+            screens: { pass_monitor: { stationIds: null, zoneIds: ["z1", "z4"] } },
+          },
+        ]),
+      });
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p1");
+      await flush(el);
+      expect(api.getProfileScopeChoices).not.toHaveBeenCalled();
+      expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toEqual({
+        departmentId: "d1",
+        allowedZoneIds: ["z2", "z4"],
+        startingZoneId: "z4",
+        admittedStaffRoleIds: ["job-waiter", "job-chef"],
+      });
+    });
   });
 
   it("starts a new profile in the only department even when the departments arrive after the click", async () => {
@@ -4959,7 +5249,7 @@ it("service deletion refreshes native profile zones and chooses a permitted star
     setLocale(before);
   }
 });
-it("service deletion empty zone bound survives native unrelated save and actual UI Copy endpoint", async () => {
+it("service deletion empty zone bound survives a native unrelated save, and the UI Copy request sends no kitchen screens", async () => {
   const before = currentLocale();
   try {
     setLocale("en");
@@ -5019,7 +5309,6 @@ it("service deletion empty zone bound survives native unrelated save and actual 
       inactivityTimeoutSeconds: null,
       receiptPrinterIds: [],
       paymentSlipPrinterIds: [],
-      kitchenScreens: { pass_monitor: { stationIds: null, zoneIds: [] } },
     });
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
   } finally {

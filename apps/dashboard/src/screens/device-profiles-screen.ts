@@ -320,23 +320,6 @@ function comparableScreens(screens: ProfileKitchenScreens): ProfileKitchenScreen
   return out;
 }
 
-/** Empty explicit station bounds survive copying so the copy cannot widen them to Every. */
-function switchedOnScreens(
-  screens: ProfileKitchenScreens,
-  stationOn: (id: string) => boolean,
-  zoneOn: (id: string) => boolean,
-): ProfileKitchenScreens {
-  const out: ProfileKitchenScreens = {};
-  for (const kind of KITCHEN_SCREEN_KINDS) {
-    const scope = screens[kind];
-    if (scope === undefined) continue;
-    const stationIds = scope.stationIds === null ? null : scope.stationIds.filter(stationOn);
-    const zoneIds = scope.zoneIds === null ? null : scope.zoneIds.filter(zoneOn);
-    out[kind] = { stationIds, zoneIds };
-  }
-  return out;
-}
-
 /** The same ids, in any order. */
 function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
@@ -354,6 +337,13 @@ function sameScope(a: ProfileServiceScope, b: ProfileServiceScope): boolean {
 
 function activeZones(choices: ProfileScopeChoices, departmentId: string | null) {
   return choices.zones.filter((zone) => zone.departmentId === departmentId && zone.active);
+}
+
+function storedZones(scope: ProfileServiceScope): {
+  allowedZoneIds: string[] | null;
+  startingZoneId: string;
+} {
+  return { allowedZoneIds: scope.allowedZoneIds, startingZoneId: scope.startingZoneId ?? "" };
 }
 
 function liveZones(
@@ -710,6 +700,8 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private listSearch = "";
   @state() private listScopeChoices: ProfileScopeChoices | null = null;
   @state() private listScopeError: string | null = null;
+  /** The list's read of the departments and zones, so a Duplicate pressed before it answers waits. */
+  #listScopeRead: Promise<void> = Promise.resolve();
   readonly #listScopeQueries = new QueryController(
     this,
     () => this.api.liveData,
@@ -917,18 +909,19 @@ export class DeviceProfilesScreen extends LitElement {
     if (!onlyFailing) this.#showError(null);
     if (scopeAgain) this.listScopeError = null;
     if (again("listJobRoles")) this.jobRolesRead = false;
+    if (scopeAgain)
+      this.#listScopeRead = this.#listScopeQueries
+        .watch(
+          "names",
+          dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
+          (value) => {
+            this.listScopeChoices = value;
+            this.listScopeError = null;
+          },
+        )
+        .catch(() => {});
     await Promise.allSettled([
-      scopeAgain &&
-        this.#listScopeQueries
-          .watch(
-            "names",
-            dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
-            (value) => {
-              this.listScopeChoices = value;
-              this.listScopeError = null;
-            },
-          )
-          .catch(() => {}),
+      scopeAgain && this.#listScopeRead,
       again("listJobRoles") &&
         this.#queries.watch("listJobRoles", [], (value) => {
           this.jobRoles = value;
@@ -1028,19 +1021,16 @@ export class DeviceProfilesScreen extends LitElement {
     const listsShown: EditorField[] = KITCHEN_SCREEN_KINDS.flatMap((kind) => {
       if (kind !== selected) return [];
       const { stations, zones } = KIND_FIELDS[kind];
-      return zones === null ? [stations] : [stations, zones];
+      return zones === null || this.#latestScopeChoices === null ? [stations] : [stations, zones];
     });
     return FIELDS.filter((field) => {
       if (kds && FIELD_TAB[field] === "equipment") return false;
       if (kds && field === "actions")
         return selected !== undefined && KITCHEN_ACTIONS[selected].length > 0;
       if (KITCHEN_LIST_FIELDS.includes(field)) return listsShown.includes(field);
-      if (
-        ["inactivity", "department", "zones", "startingZone", "roles", "startingScreen"].includes(
-          field,
-        )
-      )
-        return !kds;
+      if (["department", "zones", "startingZone"].includes(field))
+        return !kds && this.#latestScopeChoices !== null;
+      if (["inactivity", "roles", "startingScreen"].includes(field)) return !kds;
       if (field === "readerDefault") return !kds && this.#readerChoicesShown();
       return true;
     });
@@ -1052,7 +1042,7 @@ export class DeviceProfilesScreen extends LitElement {
       loaded === null ||
       loaded.departmentId === null ||
       this.#scopeEdited ||
-      this.#allowedZones().length === 0
+      (this.#latestScopeChoices !== null && this.#allowedZones().length === 0)
     );
   }
 
@@ -1092,6 +1082,16 @@ export class DeviceProfilesScreen extends LitElement {
     )
       errors[refused.field] = refused.sentence;
     return errors;
+  }
+
+  /** An own check on a field the form does not draw is said in the form's message instead. */
+  #splitShown(errors: FieldErrors): { shown: FieldErrors; unshown: FieldErrors } {
+    const drawn = this.#shownFields();
+    const shown: FieldErrors = {};
+    const unshown: FieldErrors = {};
+    for (const field of FIELDS)
+      if (errors[field]) (drawn.includes(field) ? shown : unshown)[field] = errors[field];
+    return { shown, unshown };
   }
 
   #clearRefusal(...fields: EditorField[]): void {
@@ -1254,6 +1254,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.#scopeQueries.release("choices");
     this.#latestScopeChoices = null;
     this.#applyDefaults = undefined;
+    this.#settledZones = undefined;
     this.#saveTurn++;
     this.saving = false;
     this.#draftScope?.dispose();
@@ -1387,15 +1388,19 @@ export class DeviceProfilesScreen extends LitElement {
     const opened = this.#opened;
     this.#openingId = id;
     try {
-      const [profile, kitchenScreens, initialChoices] = await Promise.all([
+      let initialChoices: ProfileScopeChoices | null = null;
+      void this.#watchScopeChoices().then(
+        (choices) => (initialChoices = choices),
+        () => {},
+      );
+      const [profile, kitchenScreens] = await Promise.all([
         this.api.getDeviceProfile(id),
         this.api.listProfileKitchenScreens(),
-        this.#watchScopeChoices(),
       ]);
       if (opened !== this.#opened) return;
       this.#openingId = null;
-      const choices = this.#latestScopeChoices ?? initialChoices;
-      this.scopeChoices = choices;
+      const choices = (this.#latestScopeChoices ??= initialChoices);
+      this.scopeChoices = choices ?? { departments: [], zones: [] };
       this.editingId = id;
       this.#loaded = profile;
       this.draftName = profile.name;
@@ -1418,17 +1423,23 @@ export class DeviceProfilesScreen extends LitElement {
       this.draftKitchenScreens = structuredClone(this.#loadedKitchenScreens);
       this.draftDepartmentId = profile.departmentId ?? "";
       if (profile.departmentId !== null) {
-        const zones = liveZones(profile, choices);
+        const zones = choices === null ? storedZones(profile) : liveZones(profile, choices);
         this.draftEveryZone = zones.allowedZoneIds === null;
         this.draftZoneIds = zones.allowedZoneIds ?? [];
         this.draftStartingZoneId = zones.startingZoneId;
       }
       this.draftRoles = [...profile.admittedStaffRoleIds];
       this.draftStartingScreen = profile.startingScreen;
-      if (this.#ordering() && profile.departmentId !== null && this.#allowedZones().length === 0)
+      if (
+        this.#ordering() &&
+        profile.departmentId !== null &&
+        choices !== null &&
+        this.#allowedZones().length === 0
+      )
         this.#feedback.press();
       this.mode = "editor";
       this.#registerDraft();
+      if (choices === null) this.#liveZonesOnArrival(profile);
       this.#selectTargetTab(view);
       void this.#loadReaders(id, this.#opened);
     } catch (error) {
@@ -1441,6 +1452,29 @@ export class DeviceProfilesScreen extends LitElement {
       }
     }
   }
+
+  /** Settles the stored zones against choices that arrive after the editor opened, without
+   * counting it as the person's change. */
+  #liveZonesOnArrival(profile: DeviceProfile): void {
+    const baseline = this.#draftValue();
+    const scope = this.#draftScope;
+    this.#applyDefaults = () => {
+      const choices = this.#latestScopeChoices;
+      if (!choices) return;
+      this.#applyDefaults = undefined;
+      if (this.#scopeEdited || this.#loaded !== profile || profile.departmentId === null) return;
+      const zones = liveZones(profile, choices);
+      this.draftEveryZone = zones.allowedZoneIds === null;
+      this.draftZoneIds = zones.allowedZoneIds ?? [];
+      this.draftStartingZoneId = zones.startingZoneId;
+      const { everyZone, zoneIds, startingZoneId } = this.#draftValue();
+      this.#settledZones = { everyZone, zoneIds, startingZoneId };
+      scope?.commit({ ...baseline, ...this.#settledZones });
+    };
+  }
+
+  /** The stored zones as late choices settled them, so a save already on its way counts them too. */
+  #settledZones?: Pick<ProfileDraft, "everyZone" | "zoneIds" | "startingZoneId">;
 
   async #loadReaders(profileId: string | null, opened: number): Promise<void> {
     try {
@@ -1870,7 +1904,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.#showError(null);
     const own = this.#ownErrors();
     if (Object.keys(own).length > 0) {
-      void this.#focusFirstError(own);
+      void this.#focusFirstError(this.#splitShown(own).shown);
       return;
     }
     const name = this.draftName.trim();
@@ -1891,6 +1925,7 @@ export class DeviceProfilesScreen extends LitElement {
     const extrasArg = extras === undefined ? [] : ([extras] as const);
     const scope = this.#draftScope;
     const submitted = this.#draftValue();
+    const settledAtSubmit = this.#settledZones;
     const readers = this.readerState === "ready" ? this.draftReaders : null;
     const readerScope = this.#readerScope;
     const opened = this.#opened;
@@ -1918,7 +1953,8 @@ export class DeviceProfilesScreen extends LitElement {
               ...extrasArg,
             );
       if (!active()) return;
-      scope?.commit(submitted);
+      const settled = this.#settledZones;
+      scope?.commit(settled === settledAtSubmit ? submitted : { ...submitted, ...settled });
       if (!(await this.#saveReaders(saved, submitted, readers, readerScope, active, turn))) return;
       if (scope?.isDirty() || readerScope?.isDirty()) this.#keepEditing(saved, submitted);
       else this.#closeEditor();
@@ -1945,21 +1981,30 @@ export class DeviceProfilesScreen extends LitElement {
       const extras: ProfileSaveExtras = ordering
         ? { admittedStaffRoleIds: [...profile.admittedStaffRoleIds] }
         : {};
-      const choices = await this.api.getProfileScopeChoices();
-      const stored = this.kitchenScreens.find((entry) => entry.profileId === profile.id)?.screens;
-      const screens = switchedOnScreens(
-        stored ?? {},
-        (id) => this.stations.some((station) => station.id === id && station.active),
-        (id) => choices.zones.some((zone) => zone.id === id && zone.active),
-      );
-      if (Object.keys(screens).length > 0) extras.kitchenScreens = screens;
       if (ordering) {
-        const departmentOn = choices.departments.some(
-          (department) => department.id === profile.departmentId && department.active,
-        );
-        const zones = liveZones(profile, choices);
-        if (departmentOn && zones.startingZoneId !== "")
-          Object.assign(extras, { departmentId: profile.departmentId, ...zones });
+        // A read replaced or released while awaited ends without answering.
+        let read: Promise<void> | undefined;
+        while (this.listScopeChoices === null && read !== this.#listScopeRead) {
+          read = this.#listScopeRead;
+          await read;
+        }
+        if (!this.isConnected) return;
+        const choices = this.listScopeChoices;
+        if (choices === null) {
+          if (profile.departmentId !== null)
+            Object.assign(extras, {
+              departmentId: profile.departmentId,
+              allowedZoneIds: profile.allowedZoneIds,
+              startingZoneId: profile.startingZoneId,
+            });
+        } else {
+          const departmentOn = choices.departments.some(
+            (department) => department.id === profile.departmentId && department.active,
+          );
+          const zones = liveZones(profile, choices);
+          if (departmentOn && zones.startingZoneId !== "")
+            Object.assign(extras, { departmentId: profile.departmentId, ...zones });
+        }
         if (profile.startingScreen !== null) extras.startingScreen = profile.startingScreen;
       }
       if (profile.cashDrawerPrinterIds.length > 0)
@@ -2263,7 +2308,7 @@ export class DeviceProfilesScreen extends LitElement {
       kind,
       slug: KIND_SLUG[kind],
       stationsField: fields.stations,
-      zonesField: fields.zones,
+      zonesField: this.#latestScopeChoices === null ? null : fields.zones,
       scope: this.#scopeOf(kind),
       stations: this.stations.filter((station) => station.active),
       zones: this.scopeChoices.zones,
@@ -2303,7 +2348,8 @@ export class DeviceProfilesScreen extends LitElement {
     }`;
   }
 
-  #renderWhere(errors: FieldErrors): TemplateResult {
+  #renderWhere(errors: FieldErrors): TemplateResult | typeof nothing {
+    if (this.#latestScopeChoices === null) return nothing;
     return renderDeviceProfileWhere({
       departments: this.scopeChoices.departments,
       departmentId: this.draftDepartmentId,
@@ -2456,12 +2502,12 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderEditor(): TemplateResult {
-    const errors = this.#errors();
+    const { shown: errors, unshown } = this.#splitShown(this.#errors());
     const ordering = this.#ordering();
     const ownMarked = Object.keys(this.#ownErrors()).length > 0;
     const save = this.#saveState();
     const message = this.#feedback.message(
-      { request: this.errorKey === null ? undefined : codeMessage(this.errorKey) },
+      { request: this.errorKey === null ? undefined : codeMessage(this.errorKey), ...unshown },
       new Set(FIELDS.filter((field) => errors[field])),
       invalidFieldsMessage,
     );

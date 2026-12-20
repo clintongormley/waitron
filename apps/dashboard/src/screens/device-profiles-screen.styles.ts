@@ -4,6 +4,9 @@ export const deviceProfilesScreenStyles = css`
   .list-heading + [data-first-read-failed] {
     margin-block-end: var(--wt-space-3);
   }
+  .editor > [data-first-read-failed] {
+    max-inline-size: var(--wt-form-max-width);
+  }
   :host {
     display: block;
     container-type: inline-size;

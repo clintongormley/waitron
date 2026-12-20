@@ -25,7 +25,7 @@ export const profileEditorSectionStyles = css`
 export function renderProfileEditorSections(
   label: string,
   sections: readonly EditorSection[],
-  content: Partial<Record<EditorTab, TemplateResult>>,
+  content: Partial<Record<EditorTab, TemplateResult | typeof nothing>>,
   selected: EditorTab,
   narrowOpen: ReadonlySet<EditorTab> | null,
   select: (key: EditorTab) => void,
