@@ -34,6 +34,7 @@ type RawBill = {
   total_cents: string;
   paid_cents: string;
   owing_cents: string;
+  counted_pending: number;
   state: BillRow["state"];
   sale_id: string | null;
   reissued: number;
@@ -173,7 +174,9 @@ const sorts: Readonly<Record<string, SQL>> = {
 };
 const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
-  cast(r.owing_cents as text) as owing_cents, r.state, r.sale_id, r.invoice_number, r.departed_at,
+  cast(r.owing_cents as text) as owing_cents,
+  r.owing_cents = 0 and exists(select 1 from bill_payments bp where bp.working_order_id = r.id
+    and bp.state = 'pending' and bp.reader_choice = 'count-paid') as counted_pending, r.state, r.sale_id, r.invoice_number, r.departed_at,
   exists(select 1 from sale_reissues x where x.original_sale_id = r.sale_id) as reissued,
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
@@ -239,6 +242,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       total: rawCentsToDecimal(row.total_cents),
       paid: rawCentsToDecimal(row.paid_cents),
       stillOwed: rawCentsToDecimal(row.owing_cents),
+      ...(row.counted_pending ? { countedPending: true as const } : {}),
       state: row.state,
       earlierDay: earlierDay(row.opened_at),
       ...(row.sale_id === null ? {} : { saleId: row.sale_id }),

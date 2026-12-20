@@ -165,7 +165,9 @@ export function billLines(
   ];
   if (row.partyId === null) {
     const value = formatMoney(row.total, locale);
-    const state = t(`find_page.${row.state}` as StringKey);
+    const state = row.countedPending
+      ? t("bill_pay.counted_pending")
+      : t(`find_page.${row.state}` as StringKey);
     const number = `#${row.orderNumber}`;
     return {
       strip: join([number, row.tables.length ? "" : t("station.counter"), ...names, value, state]),

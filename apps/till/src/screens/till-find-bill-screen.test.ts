@@ -2746,6 +2746,14 @@ it.each([
     { label: "#42 · Riley · Unpaid", value: "€25.10", chevron: true },
   ],
   [
+    "a counted counter order awaiting a card answer",
+    { ...counterRow("unpaid"), countedPending: true, stillOwed: "0.00" },
+    "[data-counter-orders]",
+    "Counter orders",
+    "#42 · Counter · Riley · €25.10 · Pending: no answer yet",
+    { label: "#42 · Riley · Pending: no answer yet", value: "€25.10", chevron: true },
+  ],
+  [
     "a paid counter order not handed over",
     counterRow("paid-not-handed-over"),
     "[data-counter-orders]",

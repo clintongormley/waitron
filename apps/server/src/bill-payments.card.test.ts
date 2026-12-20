@@ -370,6 +370,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         ).filter((n) => n.key === "card/" + billId);
       const issued = await found();
       expect(await notices()).toEqual([]);
+      expect(issued.countedPending).toBe(count ? true : undefined);
       expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
       if (answer === "declined") {
         await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));

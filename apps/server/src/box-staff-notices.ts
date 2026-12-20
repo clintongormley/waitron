@@ -1,4 +1,5 @@
 import { compareDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
+import { owedCentsSql } from "./closed-bill-money.js";
 import { ZERO } from "./bill-allocation.js";
 import { readBillBalance } from "./bill-balance.js";
 import { orderZoneCondition } from "./zone-access.js";
@@ -357,7 +358,9 @@ export function readerNoticeSource(deviceId: string): StaffNoticeSource {
         from bill_payments bp join working_orders wo on wo.id = bp.working_order_id
         left join sales s on s.working_order_id = wo.id
         left join invoice_series sr on sr.id = s.series_id
-        where bp.reader_choice is not null and bp.state <> 'pending'
+        where (bp.reader_choice = 'count-paid' and bp.state in ('failed','declined')
+            or bp.reader_choice is not null and bp.state = 'received')
+          and (wo.status <> 'settled' or ${owedCentsSql(sql`s.id`, sql`wo.id`)} < 0)
           and wo.status <> 'abandoned' and (${allowed?.(sql`wo.id`) ?? sql`1`})
         group by wo.id order by wo.id`);
       const notices: StaffNotice[] = [];

@@ -73,7 +73,7 @@ export function givenBackCentsSql(sale: SQL): SQL {
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', each without
  * the advance deductions it reverses, less {@link keptCentsSql}. */
-function owedCentsSql(sale: SQL, bill: SQL): SQL {
+export function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(select os.total + coalesce((select sum(oc.total + ${deductedBySql(sql`oc.id`)})
       from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
     from sales os where os.id = ${sale})`;
