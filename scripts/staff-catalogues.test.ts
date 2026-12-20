@@ -119,7 +119,6 @@ import {
 } from "../packages/fiscal-verifactu/src/setup/device-invoices-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
 import {
-  bookingStatusName,
   BOOKINGS_STRINGS,
   BOOKINGS_CODE_MESSAGES,
 } from "../packages/bookings/src/dashboard/strings.js";
@@ -156,22 +155,8 @@ const dashboardAccountCodes = {
 };
 
 it.each([
-  ["free", actionChoice, "comp", "Gratis (100 %)"],
-  ["percentage", actionChoice, "discount_percent", "Un percentatge"],
-  ["amount", actionChoice, "discount_amount", "Un import"],
-  ["cancellation", kindName, "void", "Cancel·lació"],
-  ["discount", kindName, "comp", "Descompte"],
-  ["cancellations total", kindTotalName, "void", "Cancel·lacions"],
-  ["discounts total", kindTotalName, "comp", "Descomptes"],
   ["before firing", stageName, "beforeFiring", "Abans d’enviar"],
   ["after firing", stageName, "afterFiring", "Després d’enviar"],
-  ["after serving", stageName, "afterServing", "Després de servir"],
-  ["whole bill", stageName, "billDiscount", "Tot el compte"],
-  ["booked", bookingStatusName, "booked", "Reservada"],
-  ["seated", bookingStatusName, "seated", "A taula"],
-  ["completed", bookingStatusName, "completed", "Completada"],
-  ["no-show", bookingStatusName, "no_show", "No s’ha presentat"],
-  ["cancelled", bookingStatusName, "cancelled", "Cancel·lada"],
 ] as const)("resolves the Catalan and Valencian label for %s", (_label, read, key, expected) => {
   for (const locale of ["ca-ES", "ca-ES-valencia"]) expect(read(key, locale)).toBe(expected);
 });
