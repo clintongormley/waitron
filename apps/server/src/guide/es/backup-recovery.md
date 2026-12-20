@@ -242,16 +242,15 @@ Si otro servidor sustituyó a este, apaga este servidor para que solo uno atiend
 ## Después de elegir Restaurar la copia {#series}
 
 Si este navegador guardó observaciones de facturas del contribuyente y entorno seleccionados, la
-página muestra **Facturas vistas en este dispositivo** en **Más sobre esta copia**. Cada entrada indica el último número
-que el navegador guardó de esa serie, su fecha de expedición y su huella. Compáralas con el
+página muestra **Facturas vistas en este dispositivo** en **Más sobre esta copia**. Cada entrada indica un número de factura
+que guardó el navegador, su fecha de expedición y su huella. Compáralas con el
 historial que conservas: la lista puede estar incompleta y desaparece si borras los datos del
 navegador. Puedes recuperar desde un dispositivo nuevo o aunque el almacenamiento del navegador no esté
 disponible. Las observaciones permanecen en este navegador y no se envían con la solicitud de
 recuperación. El informe lee el almacenamiento disponible en esta dirección de Waitron; no busca
 observaciones en otros dispositivos.
 
-Mantén abierta la página «Preparando la restauración». El servidor comprueba su reloj y
-espera a disponer de una serie nueva para emitir facturas sin repetir un número anterior.
+Mantén abierta la página «Preparando la restauración» mientras el servidor comprueba su reloj.
 La restauración empieza sola al terminar la cuenta atrás. **Cancelar** te devuelve a
 «¿Restaurar esta copia de seguridad?» con las casillas marcadas. Si vuelves a elegir
 **Restaurar la copia**, empieza otra espera.
@@ -274,7 +273,7 @@ mal. Si esa página se cerró, abre cualquier página del servidor en un móvil,
 red del local. **Comprobar la hora** muestra los dos relojes. Elige **Sí** si coinciden y están
 bien, o **Este dispositivo** si solo ese reloj está bien. Cuando se abra **Clave maestra**,
 introduce la clave de la copia elegida y elige **Continuar**. Después la restauración sigue sola. Si en cambio el servidor muestra una página que
-dice que no pudo crear sus nuevas series de facturas, elige **Reintentar un arranque normal**, o
+indica que no pudo terminar de arrancar, elige **Reintentar un arranque normal**, o
 **Descartar esta restauración** donde esa página lo ofrece y vuelve a restaurar.
 
 Si la copia no tiene ningún administrador activo con contraseña, elige otra copia de seguridad.
@@ -301,8 +300,7 @@ Deja abierta la página de configuración hasta que te diga que el servidor est�
 ## Después de una recuperación {#after-recovery}
 
 Mantén el servidor antiguo apagado y desconectado de la red. Si vuelve a arrancar antes de
-verificar el servidor de sustitución, puede seguir vendiendo y emitiendo facturas con sus series
-antiguas.
+verificar el servidor de sustitución, puede seguir vendiendo y emitiendo facturas.
 
 Abre **Ventas e impuestos → Remisión a la AEAT** y mira
 [Historial que puede faltar](fiscal-filing.md#missing-history). En **Cambios de identidad sin
@@ -313,7 +311,7 @@ antes de cobrarla. Estas cuentas aparecen en [**Cuentas de antes de un traspaso 
 restauración**](servers.md#reconciliation), en **Intervalos del traspaso**.
 
 Cuando el servidor tenga conexión, comprobará los registros de la AEAT. Las facturas que la AEAT
-tiene con las series antiguas y que este servidor no emitió aparecerán entonces en **Facturas que la
+tiene y que este servidor no emitió aparecerán entonces en **Facturas que la
 AEAT tiene y este servidor no emitió**. Elige **Exportar estos casos para tu asesor fiscal** y
 entrégale el archivo. No vuelvas a registrar esas ventas: la AEAT ya las tiene.
 

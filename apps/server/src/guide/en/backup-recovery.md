@@ -224,15 +224,13 @@ If another box replaced this one, switch this box off so only one box serves the
 ## After you choose Restore backup {#series}
 
 If this browser kept invoice observations for the selected taxpayer and environment, the recovery
-page shows **Invoices seen on this device** under **More about this backup**. Each entry gives the last invoice number the browser
-kept for that series, its issue date and its fingerprint. Compare these with the history you have:
-the list may be incomplete, and clearing browser data removes it. You can recover with a fresh device or when
+page shows **Invoices seen on this device** under **More about this backup**. Compare each invoice number, issue date and fingerprint with your records.
+The list may be incomplete, and clearing browser data removes it. You can recover with a fresh device or when
 browser storage is unavailable. The observations stay in this browser and are not sent with the
 recovery request. The report reads the storage available at this Waitron address; it does not
 fetch observations from other devices.
 
-Keep "Getting ready to restore" open. The box checks its clock and waits for a new invoice
-series so it can issue invoices without repeating an old number. The restore starts by itself
+Keep "Getting ready to restore" open. The box checks its clock. The restore starts by itself
 when the countdown ends. **Cancel** takes you back to "Restore this backup?" with your ticks
 kept. Choosing **Restore backup** again starts a new wait.
 
@@ -252,7 +250,7 @@ you chose it shows the box's time and this device's: check that both are right, 
 any of the box's pages on a phone, computer or till on the venue's network. **Check the time**
 shows both clocks. Choose **Yes** if they agree and are right, or **This device** if only that
 clock is right. When **Master key** opens, enter the selected backup's key and choose
-**Continue**. The restore then carries on by itself. If the box instead shows a page saying it could not make its new invoice series, choose
+**Continue**. The restore then carries on by itself. If the box cannot finish starting and offers a retry, choose
 **Retry a normal boot**, or **Throw this restore away** where that page offers it and restore again.
 
 If the backup has no active administrator with a password, choose another backup.
@@ -279,7 +277,7 @@ Keep Setup open until it tells you the box is ready or gives you a step to take.
 ## After a recovery {#after-recovery}
 
 Keep the old box switched off and disconnected from the network. If it starts again before it can
-verify the replacement, it can still sell and issue invoices under its old series.
+verify the replacement, it can still sell and issue invoices.
 
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
@@ -289,7 +287,7 @@ open in the backup asks [**Has this table paid?**](table-service.md#copied-bill)
 payment for it. These bills are listed in [**Bills from before a switch or
 restore**](servers.md#reconciliation) on **Handover intervals**.
 
-Once the box is online, it checks AEAT's records. Invoices AEAT holds under the old series that this
+Once the box is online, it checks AEAT's records. Invoices AEAT holds that this
 box did not issue then appear under **Invoices AEAT holds that this box did not issue**. Choose
 **Export these cases for your tax adviser** and give them the file. Do not enter those sales again:
 AEAT already has them.
