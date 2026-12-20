@@ -1,0 +1,86 @@
+import { expect, it } from "vitest";
+import { placementOffer } from "./placement-offer.js";
+
+const versions = new Map([["lunch", "v2"]]);
+const source = {
+  id: "original",
+  productId: "soup",
+  menuId: "lunch",
+  available: true,
+  allergens: { milk: {}, eggs: {} },
+  variants: [],
+  offeredModifiers: [],
+};
+const other = { ...source, id: "other", allergens: { eggs: {}, milk: {} } };
+
+it("prefers the original item even when a different match comes first", () => {
+  expect(placementOffer(source, null, [], [other, source], versions)).toEqual({
+    menuItemId: "original",
+    menuVersionId: "v2",
+  });
+});
+
+it("takes the only available match on an orderable menu", () => {
+  const offers = [
+    { ...source, menuId: "closed" },
+    { ...other, id: "gone", available: false },
+    { ...other, id: "bread", productId: "bread" },
+    other,
+  ];
+  expect(placementOffer(source, null, [], offers, versions)).toEqual({
+    menuItemId: "other",
+    menuVersionId: "v2",
+  });
+});
+
+it("refuses competing matches before comparing declarations", () => {
+  expect(
+    placementOffer(source, null, [], [other, { ...other, id: "third", allergens: null }], versions),
+  ).toBe("ambiguous");
+});
+
+const large = { id: "large", available: true, allergens: null };
+const dish = { ...source, variants: [large] };
+it("requires the selected variant to be available", () => {
+  const variants = [
+    { ...large, id: "small" },
+    { ...large, available: false },
+  ];
+  const offers = [other, { ...other, variants }];
+  expect(placementOffer(dish, "large", [], offers, versions)).toBe("missing");
+});
+
+it("checks the dish and selected variant separately, including unreviewed allergens", () => {
+  const match = { ...other, variants: [large] };
+  expect(placementOffer(dish, "large", [], [match], versions)).toEqual({
+    menuItemId: "other",
+    menuVersionId: "v2",
+  });
+  const changed = { ...match, allergens: { milk: {} } };
+  const reviewed = { ...match, variants: [{ ...large, allergens: {} }] };
+  expect(placementOffer(dish, "large", [], [changed], versions)).toBe("allergens");
+  expect(placementOffer(dish, "large", [], [reviewed], versions)).toBe("allergens");
+});
+
+it("compares only chosen extras and ignores the order of declared kinds", () => {
+  const extras = (kinds: ("wheat" | "rye")[]) => [
+    {
+      kind: "extras" as const,
+      id: "sides",
+      items: [{ productId: "bread", addAllergens: { gluten: { kinds } } }],
+    },
+  ];
+  const original = { ...source, offeredModifiers: extras(["wheat", "rye"]) };
+  const chosen = [{ listId: "sides", productId: "bread" }];
+  const changed = { ...other, offeredModifiers: extras(["wheat"]) };
+  expect(placementOffer(original, null, chosen, [changed], versions)).toBe("allergens");
+  expect(placementOffer(original, null, [], [changed], versions)).toEqual({
+    menuItemId: "other",
+    menuVersionId: "v2",
+  });
+  const reordered = { ...other, offeredModifiers: extras(["rye", "wheat"]) };
+  expect(placementOffer(original, null, chosen, [reordered], versions)).toEqual({
+    menuItemId: "other",
+    menuVersionId: "v2",
+  });
+});

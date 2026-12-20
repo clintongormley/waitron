@@ -1,0 +1,60 @@
+import type { LiveOffer, ProductAllergens } from "@waitron/shared";
+
+type Extra = { listId: string; productId: string };
+type Offer = Pick<LiveOffer, "id" | "menuId" | "productId" | "available" | "allergens"> & {
+  variants: Pick<LiveOffer["variants"][number], "id" | "available" | "allergens">[];
+  offeredModifiers: (
+    | { kind: "options" }
+    | {
+        kind: "extras";
+        id: string;
+        items: { productId: string; addAllergens: ProductAllergens | null }[];
+      }
+  )[];
+};
+
+function declarations(value: ProductAllergens | null | undefined) {
+  if (value == null) return value;
+  return JSON.stringify(
+    Object.keys(value)
+      .sort()
+      .map((code) => [code, value[code]!.kinds?.toSorted()]),
+  );
+}
+
+function extraAllergens(offer: Offer, extra: Extra) {
+  for (const list of offer.offeredModifiers) {
+    if (list.kind === "extras" && list.id === extra.listId)
+      return declarations(
+        list.items.find((item) => item.productId === extra.productId)?.addAllergens,
+      );
+  }
+}
+
+export function placementOffer(
+  source: Offer,
+  variantId: string | null,
+  extras: readonly Extra[],
+  offers: readonly Offer[],
+  orderableVersions: ReadonlyMap<string, string>,
+) {
+  const variant = (offer: Offer) => offer.variants.find((entry) => entry.id === variantId);
+  const candidates = offers.filter(
+    (offer) =>
+      offer.productId === source.productId &&
+      offer.available &&
+      orderableVersions.has(offer.menuId) &&
+      (variantId === null || variant(offer)?.available),
+  );
+  const original = candidates.find((offer) => offer.id === source.id);
+  if (!original && candidates.length > 1) return "ambiguous";
+  const match = original ?? candidates[0];
+  if (!match) return "missing";
+  if (
+    declarations(source.allergens) !== declarations(match.allergens) ||
+    declarations(variant(source)?.allergens) !== declarations(variant(match)?.allergens) ||
+    extras.some((extra) => extraAllergens(source, extra) !== extraAllergens(match, extra))
+  )
+    return "allergens";
+  return { menuItemId: match.id, menuVersionId: orderableVersions.get(match.menuId)! };
+}
