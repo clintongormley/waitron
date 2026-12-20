@@ -376,6 +376,7 @@ export class TillNavigation {
   }
 
   backFromCounterCollect(otherwise?: () => void): boolean {
+    this.#windowSteps.toPageEntry(() => this.#counterCollect() !== undefined);
     return this.#took(() => {
       const collect = this.#counterCollect();
       return collect !== undefined && this.read("till-collect") === collect.billId && this.#back();

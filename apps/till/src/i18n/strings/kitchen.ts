@@ -4,7 +4,7 @@ export const catalanKitchen = {
   "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict":
     "Algú altre té plats sense enviar en aquesta comanda aparcada.",
-  "counter.moved_to_table": "Passada a {table}",
+  "counter.moved_to_table": "Moguda a {table}",
   "counter.round_reread_failed":
     "S’ha enviat el torn de plats, però no s’ha pogut tornar a llegir la comanda.",
   "counter.round_sent_ago": "Enviat\u00a0{ago}",

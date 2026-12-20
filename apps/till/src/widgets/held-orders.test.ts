@@ -14,7 +14,7 @@ import {
   sizeActionsAsTheTill,
   usePhoneFont,
 } from "./test-helpers.js";
-import { TillHeldOrders } from "./held-orders.js";
+import { TillHeldOrders, moveTitle } from "./held-orders.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
 
@@ -55,37 +55,14 @@ const unlabeledOrder: HeldOrderSummary = {
 afterEach(cleanupWidgets);
 
 describe("till-held-orders", () => {
-  it.each(["ca-ES", "ca-ES-valencia"])("offers the parked order actions in %s", async (locale) => {
-    const previous = currentLocale();
-    setLocale(locale);
-    try {
-      const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-        orders: [labeledOrder],
-      });
-      const actions = [...el.shadowRoot!.querySelectorAll('[role="menuitem"]')];
-      expect(actions.map((action) => action.textContent!.trim())).toEqual([
-        catalanOrderEntry["held.move_to_table"],
-        catalanOrderEntry["held.discard"],
-      ]);
-    } finally {
-      setLocale(previous);
-    }
-  });
-
-  it("returns focus to the chosen parked order's row menu on the floor", async () => {
-    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
-      orders: [labeledOrder, unlabeledOrder],
-    });
-    const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      'wt-row-actions[data-order-id="wo-2"]',
-    )!;
-    await menu.updateComplete;
+  it("returns focus only to the order that opened Move", async () => {
+    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {});
+    const focus = vi.fn();
+    el.openPicker({ id: "wo-2", bill: moveTitle(unlabeledOrder), focus });
     el.focusMove("wo-2");
-    expect(el.shadowRoot!.activeElement).toBe(menu);
-    const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]');
-    expect(menu.shadowRoot!.activeElement).toBe(trigger);
+    expect(focus).toHaveBeenCalledOnce();
     el.focusMove("gone");
-    expect(menu.shadowRoot!.activeElement).toBe(trigger);
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
@@ -134,12 +111,9 @@ describe("till-held-orders", () => {
       el.addEventListener(type, (event) => events.push([type, (event as CustomEvent).detail]));
 
     el.shadowRoot!.querySelector<HTMLButtonElement>("button.summary")!.focus();
-    await userEvent.keyboard("{Enter}{Tab}{Enter}{End}{Enter}");
+    await userEvent.keyboard("{Enter}");
 
-    expect(events).toEqual([
-      ["retrieve-order", { id: labeledOrder.id }],
-      ["discard-order", { id: labeledOrder.id }],
-    ]);
+    expect(events).toEqual([["retrieve-order", { id: labeledOrder.id }]]);
   });
 });
 
@@ -205,7 +179,8 @@ describe("till-held-orders: moving a counter order to a table", () => {
     return details;
   }
   async function openPicker(el: TillHeldOrders): Promise<void> {
-    el.shadowRoot!.querySelector<HTMLButtonElement>("wt-row-actions [data-row-choice]")!.click();
+    const order = el.orders[0]!;
+    el.openPicker({ id: order.id, bill: moveTitle(order) });
     await el.updateComplete;
   }
 

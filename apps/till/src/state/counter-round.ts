@@ -47,10 +47,10 @@ export function counterAddition(line: OrderLine) {
   return line.workingOrderLineId === undefined || line.counterAddition === true;
 }
 
-export async function saveCounterAdditions(options: CounterPlacementOptions) {
+export async function saveCounterAdditions(options: CounterPlacementOptions, parkingHeld = false) {
   const { store } = options;
   if (!store.dirty || !options.canAddCounterRound()) return true;
-  if (options.parking() || options.placing() || store.editsLocked) return false;
+  if ((!parkingHeld && options.parking()) || options.placing() || store.editsLocked) return false;
   const { id, loadGeneration } = store;
   const session = options.operatorSession();
   const api = options.api();
@@ -58,7 +58,7 @@ export async function saveCounterAdditions(options: CounterPlacementOptions) {
     loadGeneration === store.loadGeneration &&
     session === options.operatorSession() &&
     api === options.api();
-  options.setParking(true);
+  if (!parkingHeld) options.setParking(true);
   try {
     if (!(await options.counterKitchenNote.flush()) || !current()) return false;
     const saved = await options.counterRound.send(api, store, {
@@ -82,7 +82,7 @@ export async function saveCounterAdditions(options: CounterPlacementOptions) {
     if (current()) options.say(counterError(error, "held.park_error"));
     return false;
   } finally {
-    options.setParking(false);
+    if (!parkingHeld) options.setParking(false);
   }
 }
 

@@ -1,5 +1,4 @@
 import { parkedDetail, parkedRowStyles } from "./parked-row.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   counterFloorRow,
@@ -21,6 +20,17 @@ import { amountToPay, paidInPart } from "../state/bill-state.js";
 import { orderNumberStyles } from "./order-number.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+
+export function moveTitle(order: HeldOrderSummary) {
+  const label = heldOrderLabel(order);
+  return `${orderLabelFor(order.orderNumber)}${label ? ` · ${label}` : ""}`;
+}
+
+interface MovingOrder {
+  id: string;
+  bill: string;
+  focus?: () => void;
+}
 
 export interface MoveHeldOrderDetail {
   orderId: string;
@@ -44,7 +54,6 @@ export class TillHeldOrders extends LitElement {
     orderPreviewStyles,
     tablePickerStyles,
     orderNumberStyles,
-    actionChoiceStyles,
     counterListRowStyles,
     parkedRowStyles,
   ];
@@ -56,19 +65,15 @@ export class TillHeldOrders extends LitElement {
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
 
-  @state() private moving: HeldOrderSummary | null = null;
+  @state() private moving: MovingOrder | null = null;
 
   focusMove(orderId: string): void {
-    const button = [...this.renderRoot.querySelectorAll<HTMLElement>(".move")].find(
-      (candidate) => candidate.dataset.orderId === orderId,
-    );
-    button?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.focus();
+    if (this.lastMove?.id === orderId) this.lastMove.focus?.();
   }
 
   chooseMoveTableAgain(orderId: string): void {
-    const order = this.orders.find(({ id }) => id === orderId);
-    if (this.isConnected && this.moving === null && order?.partyId === null)
-      this.#openPicker(order);
+    if (this.isConnected && this.moving === null && this.lastMove?.id === orderId)
+      this.openPicker(this.lastMove);
   }
 
   #emit(type: string, detail: unknown): void {
@@ -77,7 +82,10 @@ export class TillHeldOrders extends LitElement {
 
   #relocationPrompt: object | null = null;
 
-  #openPicker(order: HeldOrderSummary): void {
+  private lastMove?: MovingOrder;
+
+  openPicker(order: MovingOrder): void {
+    this.lastMove = order;
     this.#relocationPrompt = null;
     this.moving = order;
     this.#emit("move-held-order-open", undefined);
@@ -135,7 +143,6 @@ export class TillHeldOrders extends LitElement {
     return counterFloorRow(order, this.now, {
       label,
       open: () => open(),
-      menu: this.#rowActions(order, scope, parked),
       ...(this.ready
         ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
         : {
@@ -151,40 +158,7 @@ export class TillHeldOrders extends LitElement {
     });
   }
 
-  #rowActions(order: HeldOrderSummary, scope: string, parked: boolean): TemplateResult {
-    return html`<wt-row-actions
-      class="move"
-      data-order-id=${order.id}
-      label=${`${t("table.bill_actions")} ${scope}`}
-    >
-      <div role="menu">
-        <button
-          type="button"
-          role="menuitem"
-          data-row-choice
-          @click=${() => this.#openPicker(order)}
-        >
-          ${t("held.move_to_table")}
-        </button>
-        ${
-          parked
-            ? html`<button
-                type="button"
-                role="menuitem"
-                data-row-choice
-                @click=${() => this.#emit("discard-order", { id: order.id })}
-              >
-                ${t("held.discard")}
-              </button>`
-            : nothing
-        }
-      </div>
-    </wt-row-actions>`;
-  }
-
-  #picker(order: HeldOrderSummary): TemplateResult {
-    const label = heldOrderLabel(order);
-    const bill = `${orderLabelFor(order.orderNumber)}${label ? ` · ${label}` : ""}`;
+  #picker({ bill }: MovingOrder): TemplateResult {
     return html`<wt-dialog
       ${trackDialog()}
       data-table-picker

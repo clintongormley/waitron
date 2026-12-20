@@ -42,7 +42,7 @@ interface MoveAllergyDialog {
 interface HeldOrderMoveCallbacks {
   api(): TillApi;
   operatorSession(): number;
-  inOrder(): boolean;
+  inOrder(id: string): boolean;
   screen(): CounterRelocation["screen"];
   activeTabKey(): CounterRelocation["tab"];
   drill(): CounterRelocation["drill"];
@@ -50,7 +50,7 @@ interface HeldOrderMoveCallbacks {
   basketPayload(): string;
   tables(): readonly TableState[];
   replaceBasket(proceed: () => Promise<void>): void;
-  clearBasket(): void;
+  clearBasket(overview: () => void): void;
   reportError(error: CounterError | undefined): void;
   offerConflicts(
     error: unknown,
@@ -335,7 +335,7 @@ export class HeldOrderMove {
   #counterRelocationCurrent(asked: CounterRelocation): boolean {
     return (
       this.#sameSession(asked) &&
-      this.callbacks.inOrder() &&
+      this.callbacks.inOrder(asked.orderId) &&
       this.callbacks.screen() === asked.screen &&
       this.callbacks.activeTabKey() === asked.tab &&
       this.callbacks.drill() === asked.drill &&
@@ -478,7 +478,9 @@ export class HeldOrderMove {
       return;
     }
     if (this.callbacks.store().id === orderId) {
-      this.callbacks.clearBasket();
+      this.callbacks.clearBasket(() =>
+        this.host.renderRoot.querySelector("till-counter-screen")?.returnToOverview(),
+      );
     }
     this.callbacks.sayMoved(label);
     await this.callbacks.refreshHeld("refresh.held_after_move");

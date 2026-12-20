@@ -12,6 +12,28 @@ export interface HoldDetail {
   label?: string;
   returnToCounter?: () => void;
   correctName?: boolean;
+  move?: () => void;
+}
+
+export async function finishPark(
+  options: CounterPlacementOptions,
+  detail: HoldDetail,
+  session: number,
+  choicesSaved: boolean,
+  number: number | undefined,
+) {
+  if (detail.move) {
+    if (!options.store.persisted) {
+      options.store.markPersisted();
+      if ((await options.reloadCounterOrder(options.store.id, session)) !== "read") return;
+    }
+    if (choicesSaved) detail.move();
+    return;
+  }
+  options.stationChoices.dismiss();
+  options.clearBasket();
+  if (detail.returnToCounter && number !== undefined) options.sayParked(number);
+  detail.returnToCounter?.();
 }
 
 export function applySavedName(options: CounterPlacementOptions, label: string): void {

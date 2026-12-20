@@ -7,8 +7,8 @@ import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtFormActions } from "@waitron/ui";
+import { actionSheetPart, slidIn, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtFormActions, WtToast } from "@waitron/ui";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
@@ -19,6 +19,7 @@ import {
   segmentedButton,
   servedMenus,
   startCounterBasket,
+  counterTicketMenu,
 } from "./widgets/test-helpers.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TabLines } from "./api/kitchen-api.js";
@@ -31,6 +32,7 @@ import { codeMessage } from "./i18n/codes.js";
 import { fill, setLocale, t } from "./i18n/t.js";
 import {
   BAR_PRINTER,
+  heldTable,
   balanceOf,
   choosePayWay,
   completedBillRefund,
@@ -2037,8 +2039,8 @@ it("keeps a sent order read-only when the dish list belongs to a different revis
   expect(screen.shadowRoot!.querySelector("till-menu-browser")?.locked).toBe(true);
 });
 
-it.each(["ready", "preparing", "returning"] as const)(
-  "keeps additions when leaving %s",
+it.each(["ready", "preparing", "returning", "moving"] as const)(
+  "keeps additions on a sent Counter order (%s)",
   async (entry) => {
     const additions = { saved: false };
     const sendCounterRound = vi.fn(async (id: string, request: { saveOnly: boolean }) => {
@@ -2056,9 +2058,25 @@ it.each(["ready", "preparing", "returning"] as const)(
         getTill: vi
           .fn()
           .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+        ...(entry === "moving" && {
+          getTablesState: vi
+            .fn()
+            .mockResolvedValue([
+              { ...heldTable(), state: "free", condition: "free", party: null, hasOpenTab: false },
+            ]),
+          askOrderDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [] }),
+          previewBillMoveAllergy: vi.fn().mockResolvedValue({
+            billId: "placed-order",
+            tableId: "t4",
+            partyId: null,
+            snapshot: null,
+            dishes: [],
+          }),
+          moveBill: vi.fn().mockResolvedValue({ partyId: "party-new", billId: "placed-order" }),
+        }),
         sendCounterRound,
       },
-      entry === "returning" ? "preparing" : entry,
+      entry === "moving" ? "ready" : entry === "returning" ? "preparing" : entry,
       false,
       false,
       additions,
@@ -2074,6 +2092,53 @@ it.each(["ready", "preparing", "returning"] as const)(
       "1",
     );
     await flush(el);
+    if (entry === "moving") {
+      const move = async () => {
+        const menu = counterTicketMenu(screen());
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        await userEvent.click(menu.querySelector('[data-action="move"]')!);
+      };
+      sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });
+      await move();
+      await expect
+        .poll(() => appRefusal(el)?.textContent)
+        .toContain(codeMessage("storage.disk_full"));
+      expect(screen().store.dirty).toBe(true);
+      expect(
+        screen()
+          .shadowRoot!.querySelector("till-held-orders")
+          ?.shadowRoot?.querySelector("[data-table-picker]"),
+      ).toBeFalsy();
+      await move();
+      await expect
+        .poll(() => sendCounterRound.mock.calls[0]?.[1])
+        .toMatchObject({
+          saveOnly: true,
+          lines: [{ menuItemId: "offer-beer" }],
+        });
+      const target = () =>
+        screen()
+          .shadowRoot!.querySelector("till-held-orders")
+          ?.shadowRoot?.querySelector('[data-target="t4"]');
+      await expect.poll(target).toBeTruthy();
+      await userEvent.click(target()!);
+      const none = () =>
+        el
+          .shadowRoot!.querySelector("till-party-allergy-dialog")
+          ?.shadowRoot?.querySelector("[data-none]");
+      await expect.poll(none).toBeTruthy();
+      await slidIn(
+        actionSheetPart(el.shadowRoot!.querySelector("till-party-allergy-dialog")!.shadowRoot),
+      );
+      await userEvent.click(none()!);
+      await expect.poll(() => api.moveBill).toHaveBeenCalledOnce();
+      await expect.poll(() => location.pathname).not.toContain("/collect/");
+      await expect.poll(() => screen().store.lineCount).toBe(0);
+      expect(el.shadowRoot!.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.message).toBe(
+        fill(t("counter.moved_to_table"), { table: "4" }),
+      );
+      return;
+    }
     const home = () => screen().backToCounter();
     if (entry === "ready") {
       sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });

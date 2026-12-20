@@ -58,6 +58,7 @@ interface Options extends Pick<
   receiptLanguage: TillReceiptLanguage;
   counterPlacement: TillCounterPlacement;
   counterSends(): number;
+  clearBasket(): void;
   heldOrders(): HeldOrderSummary[];
   counterServiceZoneId(): string;
   errorKey(): CounterError | undefined;
@@ -346,7 +347,15 @@ export class TillCounterOrderLoading {
   /** A refusal for an order the held list no longer holds after the refresh is shown as the order
    * gone, `held.stale` — for example, another till closed it after the server answered. */
   async onDiscardOrder(event: Event): Promise<void> {
-    const { id } = (event as CustomEvent<{ id: string }>).detail;
+    const { id, discarded } = (event as CustomEvent<{ id: string; discarded?: () => void }>).detail;
+    const { store } = this.options;
+    const visit = store.loadGeneration;
+    const clear = () => {
+      if (!discarded || store.id !== id || visit !== store.loadGeneration) return;
+      this.options.clearBasket();
+      discarded();
+    };
+    if (discarded && !store.persisted) return clear();
     const session = this.options.operatorSession();
     const api = this.options.api();
     const current = () => session === this.options.operatorSession() && api === this.options.api();
@@ -359,6 +368,7 @@ export class TillCounterOrderLoading {
         held?.partyId == null ? null : (await api.retrieveWorkingOrder(id)).expectedEdit;
       if (!current()) return;
       await api.abandonWorkingOrder(id, expectedEdit);
+      if (current()) clear();
     } catch (error) {
       if (!current()) return;
       if ((error as { code?: string })?.code === "ticket.already_fired") {

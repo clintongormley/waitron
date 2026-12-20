@@ -102,6 +102,10 @@ export const orderBillSheetStyles = css`
   .bill-menu [data-table-menu-bill] > [data-row-choice]:last-child {
     border-block-end-color: transparent;
   }
+  .bill-menu [data-action="discard"]:enabled,
+  .bill-menu [data-action="discard"]:enabled :is(wt-menu-row, wt-icon) {
+    color: var(--wt-color-danger);
+  }
   .bill-menu [data-row-choice]:disabled {
     color: var(--wt-color-text-muted);
     background: transparent;

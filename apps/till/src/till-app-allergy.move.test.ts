@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { moveTitle } from "./widgets/held-orders.js";
 import type { AllergyMoveRead } from "@waitron/module";
 import type { WtInput } from "@waitron/ui";
 import { codeMessage } from "./i18n/codes.js";
@@ -177,12 +178,10 @@ it.each(["preview", "write"])(
     const controls = list.shadowRoot!;
     const button = (selector: string) =>
       controls.querySelector(selector)?.shadowRoot?.querySelector("button");
-    await vi.waitFor(() => expect(button(".move")).not.toBeNull());
-    await userEvent.click(button(".move")!);
-    await userEvent.click(controls.querySelector<HTMLButtonElement>('.move [role="menuitem"]')!);
+    list.openPicker({ id: held.id, bill: moveTitle(held) });
     const target = () => button('[data-target="destination"]');
     const chooseTarget = async () => {
-      await vi.waitFor(() => expect(target()).not.toBeNull());
+      await vi.waitFor(() => expect(target()).toBeTruthy());
       await userEvent.click(target()!);
       if (stage === "write") {
         await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
@@ -205,7 +204,7 @@ it.each(["preview", "write"])(
     await userEvent.click(buttons.querySelector<HTMLElement>("[data-finish-conflicts]")!);
     await vi.waitFor(() => {
       expect(prompt()).toBeNull();
-      expect(target()).not.toBeNull();
+      expect(target()).toBeTruthy();
     });
     expect(read).toHaveBeenCalledOnce();
     expect(write).toHaveBeenCalledTimes(stage === "preview" ? 0 : 1);

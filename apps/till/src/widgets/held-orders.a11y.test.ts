@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { page, userEvent } from "vitest/browser";
-import { t } from "../i18n/t.js";
+import { moveTitle } from "./held-orders.js";
 import "../screens/till-counter-floor.js";
 import type { TillCounterFloor } from "../screens/till-counter-floor.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
@@ -44,12 +44,7 @@ const orders: HeldOrderSummary[] = [
 
 async function openTablePicker(el: TillCounterFloor) {
   const row = el.shadowRoot!.querySelector("till-held-orders")!;
-  const menu = row.shadowRoot!.querySelector("wt-row-actions")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await page
-    .elementLocator(menu)
-    .getByRole("menuitem", { name: t("held.move_to_table") })
-    .click();
+  row.openPicker({ id: row.orders[0]!.id, bill: moveTitle(row.orders[0]!) });
   await row.updateComplete;
   return row;
 }
@@ -66,7 +61,7 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
-  it("a populated Parked list (with Open and Discard controls) has no violations", async () => {
+  it("a populated Parked list (with Open only) has no violations", async () => {
     const { el, host } = await mountWidget<TillCounterFloor>(
       "till-counter-floor",
       { zoneId: "zone-counter", parked: orders },
@@ -79,15 +74,7 @@ describe.each(["light", "dark"] as const)("Parked orders a11y (%s theme)", (them
         .getByRole("button", { name: /No\. 5/ })
         .query(),
     ).not.toBeNull();
-    await userEvent.click(
-      row.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
-    );
-    expect(
-      page
-        .elementLocator(row)
-        .getByRole("menuitem", { name: t("held.discard") })
-        .query(),
-    ).not.toBeNull();
+    expect(row.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
     await expectNoA11yViolations(host);
   });
 

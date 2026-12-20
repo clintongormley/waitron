@@ -1,12 +1,13 @@
+import { codeMessage } from "./i18n/codes.js";
 import { pushedPaths, settledAt } from "../test/window-back.js";
 import { spanishDiscardQuestion, coffeeName } from "../test/i18n/till-app-text.js";
 import { billRow } from "../test/find-bill-fixtures.js";
 import { leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, slidIn, actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { describe, expect, it, vi } from "vitest";
-import { expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
+import { counterTicketMenu, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
 import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
 import { TillApp } from "./till-app.js";
 import { ServerRouter } from "./api/server-router.js";
@@ -40,6 +41,7 @@ import {
   closeTicket,
   selectTab,
   parkedList,
+  alertShown,
   openParkedMove,
   BOX,
   CLOUD,
@@ -687,6 +689,108 @@ describe("W69 held move basket protection", () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   }
+  async function billChoice(c: TillCounterScreen, action: string) {
+    await c.updateComplete;
+    const menu = counterTicketMenu(c);
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const choice = menu.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+    expect(choice).not.toBeNull();
+    await userEvent.click(choice!);
+  }
+  it.each(["new", "edited"])(
+    "saves the displayed quantity before moving the %s order",
+    async (kind) => {
+      const { el, c } = await loaded({}, undefined, kind === "edited");
+      if (kind === "new") c.store.addProduct(coffee, "2");
+      else {
+        c.store.label = "Alex";
+        c.store.setLineQuantity(0, "3");
+      }
+      const id = c.store.id;
+      await billChoice(c, "move");
+      await expect
+        .poll(() =>
+          c
+            .shadowRoot!.querySelector("till-held-orders")
+            ?.shadowRoot?.querySelector('[data-target="t9"]'),
+        )
+        .toBeTruthy();
+      if (kind === "new")
+        expect(currentApi.parkOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ id, lines: [expect.objectContaining({ quantity: "2" })] }),
+        );
+      else
+        expect(currentApi.updateWorkingOrder).toHaveBeenCalledWith(
+          "wo-1",
+          expect.objectContaining({
+            label: "Alex",
+            lines: [expect.objectContaining({ quantity: "3" })],
+          }),
+        );
+      await userEvent.click(
+        c
+          .shadowRoot!.querySelector("till-held-orders")!
+          .shadowRoot!.querySelector('[data-target="t9"]')!,
+      );
+      await flush(el);
+      await answerCounterMoveIfAsked(el);
+      await expect.poll(() => c.store.lineCount).toBe(0);
+      await expect.poll(() => c.shadowRoot!.querySelector("till-counter-floor")).toBeTruthy();
+      expect(vi.mocked(currentApi.moveBill).mock.calls[0]?.[0]).toBe(id);
+      expect(currentApi.moveBill).toHaveBeenCalledOnce();
+      expect(currentApi.setWorkingOrderLabel).not.toHaveBeenCalled();
+    },
+  );
+  it("keeps a new order saved and open after cancelling Move", async () => {
+    const { el } = await mountApp({ moveBill: vi.fn() });
+    const c = await toCounter(el);
+    c.store.addProduct(coffee, "2");
+    const id = c.store.id;
+    await billChoice(c, "move");
+    await page.getByRole("button", { name: t("action.cancel"), exact: true }).click();
+    expect(currentApi.parkOrder).toHaveBeenCalledOnce();
+    expect(c.store.id).toBe(id);
+    expect(c.store.persisted).toBe(true);
+    expect(c.store.lines[0]!.quantity).toBe("2");
+    expect(currentApi.moveBill).not.toHaveBeenCalled();
+  });
+  it.each(["storage.disk_full", "working_order.not_open"])(
+    "keeps edits and the picker closed when saving for Move fails with %s",
+    async (code) => {
+      const { el, c } = await loaded({
+        updateWorkingOrder: vi.fn().mockRejectedValue({ code }),
+      });
+      c.store.setLineQuantity(0, "3");
+      await billChoice(c, "move");
+      await expect
+        .poll(() => alertShown(el)?.textContent)
+        .toContain(
+          code === "working_order.not_open" ? t("held.stale") : codeMessage("storage.disk_full"),
+        );
+      expect(c.store.lines[0]!.quantity).toBe("3");
+      expect(
+        c
+          .shadowRoot!.querySelector("till-held-orders")
+          ?.shadowRoot?.querySelector("[data-table-picker]"),
+      ).toBeFalsy();
+      expect(currentApi.moveBill).not.toHaveBeenCalled();
+    },
+  );
+  it("discards a new order locally", async () => {
+    const { el } = await mountApp();
+    const c = await toCounter(el);
+    c.store.addProduct(coffee, "1");
+    await billChoice(c, "discard");
+    await expect.poll(() => c.store.lineCount).toBe(0);
+    expect(currentApi.abandonWorkingOrder).not.toHaveBeenCalled();
+  });
+  it("discards the open parked order from its bill menu", async () => {
+    const { c } = await loaded();
+    await billChoice(c, "discard");
+    await expect.poll(() => c.store.lineCount).toBe(0);
+    expect(currentApi.abandonWorkingOrder).toHaveBeenCalledWith("wo-1", null);
+  });
   it("asks before moving the edited basket; Keep retains values and Discard moves once", async () => {
     const { el, c } = await loaded();
     c.store.setLineQuantity(0, "3");
@@ -890,6 +994,8 @@ describe("W69 held move basket protection", () => {
             c.store.label = "Local lunch";
             move(c, "other-held");
             await flush(el);
+            const form = el.shadowRoot!.querySelector("till-party-allergy-dialog")!;
+            await slidIn(actionSheetPart(form.shadowRoot));
             await answerCounterMoveIfAsked(el);
             await expect.poll(() => currentApi.moveBill).toHaveBeenCalledOnce();
             expect(currentApi.moveBill).toHaveBeenCalledWith(

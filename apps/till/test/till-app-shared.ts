@@ -1,3 +1,4 @@
+import { moveTitle } from "../src/widgets/held-orders.js";
 import { appRefusals, receiptLine } from "./order-refusal.js";
 import { spanishHam, spanishHamForCustomer, spanishCharcuterie } from "./i18n/till-app-text.js";
 import { diskFullNotice } from "./bill-pay-app.js";
@@ -258,10 +259,10 @@ export async function openCounterFloor(el: TillApp) {
   await flush(el);
 }
 
-export async function openParkedMove(list: HTMLElement) {
-  const menu = list.shadowRoot!.querySelector("wt-row-actions.move")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await userEvent.click(menu.querySelector<HTMLButtonElement>('[role="menuitem"]')!);
+export async function openParkedMove(list: HTMLElementTagNameMap["till-held-orders"]) {
+  const order = list.orders[0]!;
+  list.openPicker({ id: order.id, bill: moveTitle(order) });
+  await list.updateComplete;
 }
 
 export async function openFindBillFromMore(el: TillApp) {
