@@ -1,3 +1,4 @@
+import { catalanHours, valencianHours } from "./strings/hours.js";
 import {
   catalanReceiptsAndPurchases,
   valencianReceiptsAndPurchases,
@@ -11035,6 +11036,7 @@ export const regionalDashboardCatalogues = {
     ...catalanMenuEditor,
     ...catalanSetMenus,
     ...catalanOrders,
+    ...catalanHours,
     ...catalanOverview,
     ...catalanSales,
     ...catalanVatReturn,
@@ -11068,6 +11070,7 @@ export const regionalDashboardCatalogues = {
     ...valencianMenuEditor,
     ...valencianSetMenus,
     ...valencianOrders,
+    ...valencianHours,
     ...valencianOverview,
     ...valencianSales,
     ...valencianVatReturn,
