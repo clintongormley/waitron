@@ -50,3 +50,68 @@ files:
 - apps/server/src/guide/es/sales.md
 - docs/backlog/architecture.md
 - docs/superpowers/plans/2026-12-18-d-a1799-final-retries.md
+||||||| parent of 3ef456ae87 (Plan A2147 retries for Orders and the remaining Dashboard reads)
+
+## A2147 addendum · 2026-12-20 · PLAN FOR APPROVAL
+
+### Reuse search
+
+- `rg -l 'dashboardReadNotice|watchFirstRead|firstReadNotice' apps packages docs` → reuse loading and retry from `order-reprint-dialog.ts` and `opening-hours-screen.ts`. No new component.
+- `rg -l 'retryConnectionRead|order-unavailable|readSeasonDays' apps/dashboard/src packages/venue-service/src` → reuse `other-card-machines-panel.ts`’s callback for SumUp. Extend the order and season reads to preserve selections.
+
+### Current design
+
+- [Owner approvals](../../../DESIGN.md#current-drawings), 2026. Units `units-list` [§4.1](../specs/2026-11-28-units-screen-design.md#41-the-list) (28 Nov), Calendar `s4` (S4a) and `h1` [§3](../specs/2026-11-29-calendar-redesign-design.md#3-the-frames) (29 Nov), phone rows (7 Dec). Keep main’s layouts where no frame is listed (Payments, order details, Overview).
+- [Round 2 decisions 1–3](../specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799), A in `option-{L,F,E}.png` (2 Dec). [Shared panel](../../../DESIGN.md#couldnt-load) (7 Dec), one per outage per page (10 Dec), button wrapping (19 Dec).
+
+### Pieces used
+
+- `apps/dashboard/src/` — live reads `api/query-controller.ts`, feedback `widgets/{first-list-read,dashboard-read-notice}.ts`, lists and focus `screens/{check-list-read,units-table,panel-retry}.ts`.
+- Under `packages/` — errors `dashboard-kit/src/codes.ts`, timing and words `ui/src/{first-list-read,first-read,first-read-notice,i18n/read-state-strings,empty-read-message}.ts`, controls `ui/src/components/wt-{placeholder,button,dialog,form-actions,disclosure,input,combobox,card,data-table}.ts`, editor `venue-service/src/dashboard/{painter-frame,paint-grid,retry-focus}.ts`, formats `shared/src/{date-time,money-format}.ts`.
+
+**Both PRs** — Run `pnpm --filter @waitron/dashboard exec vitest run <suites>` (hours use `@waitron/venue-service`). Confirm failure before each fix and passing counts afterwards. Test Enter, busy until the last reply, then heading focus. Keep HTTP 500 warnings local. Show empty only after success.
+
+Shorten [A1799](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here). Exclude Menus and Venue settings › Business. For each PR post **READY FOR LANE P** with uncommitted pictures of every changed state (390/1280 px × light/dark × English/Spanish). After `finish-branch` and Lane P’s pass on that revision, request landing with the PR heading and report path (rule 7).
+
+### A2147 PR 1 · Check card payments and Orders
+
+- [ ] **“One retry for lists and the chosen day”** (`payments-screen.test.ts`, `backup-audit.test.ts`, cleared row). One “Can't reach the box.” with **Try again** under the heading, even for SumUp alone. Retry affected reads once. Keep lists usable and retained comparison greyed.
+- [ ] **“Retry the open order”** (`order-detail-dialog.test.ts`). Use `FirstListRead` (grey shapes at 300 ms, waiting at 5 s) and `dashboardReadNotice` inside the window. Retry only the current `getOrder`. Ignore late replies after switching orders. Keep delivery refusals separate (`order-detail-dialog.delivery.test.ts`). Preserve the `working_order.not_found` message without retry and linked orders’ `order-unavailable` handling (`orders-screen.test.ts`).
+
+```
+Land-check:
+product: 75-130
+tests: 140-230
+files:
+- apps/dashboard/src/screens/payments-screen.ts
+- apps/dashboard/src/screens/payments-screen.test.ts
+- apps/dashboard/src/widgets/backup-audit.ts
+- apps/dashboard/src/widgets/backup-audit.test.ts
+- apps/dashboard/src/widgets/order-detail-dialog.ts
+- apps/dashboard/src/widgets/order-detail-dialog.test.ts
+- apps/dashboard/src/widgets/order-detail-dialog.delivery.test.ts
+- docs/backlog/architecture.md
+- docs/superpowers/plans/2026-12-18-d-a1799-final-retries.md
+```
+
+### A2147 PR 2 · Overview, Units and special-day hours
+
+- [ ] **“Sales and overdue orders recover independently”** (`dashboard-overview-screen.test.ts`). One outage panel under the heading retries only failed reads. Keep figures and the other error when one recovers.
+- [ ] **“Retry preserves action errors”** (`units-screen.test.ts`). Follow `orders-screen.ts` for the table’s `readError` or a panel above it when the list succeeded. Retry failed units, languages or linked Products without adding history. Leave Save, Delete and Move errors in place.
+- [ ] **“Retry keeps painted hours”** (`special-day-painter.paint.test.ts`). Use `readFailure` and `firstReadNotice` above the grid. Clear `seasonAsked` and return `readSeasonDays` for current dates. Ignore late replies. Restore season hours behind edits without saving.
+- [ ] Remove only these three `.error` rules and exemptions. Verify with `pnpm exec vitest run scripts/shared-refusal-lines.test.ts scripts/product-file-size.test.ts`.
+
+```
+Land-check:
+product: 100-175
+tests: 155-260
+files:
+- apps/dashboard/src/screens/dashboard-overview-screen.ts
+- apps/dashboard/src/screens/dashboard-overview-screen.test.ts
+- apps/dashboard/src/screens/units-screen.ts
+- apps/dashboard/src/screens/units-screen.test.ts
+- packages/venue-service/src/dashboard/special-day-painter.ts
+- packages/venue-service/src/dashboard/special-day-painter.paint.test.ts
+- scripts/shared-refusal-lines.test.ts
+- docs/backlog/architecture.md
+```
