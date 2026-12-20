@@ -882,9 +882,10 @@ read. Table actions wait for a fresh read.
 
 If you start in **Menu** without a table, tap **Send** when you know where the order goes.
 
-- Choose **A table** and tap a free table. Enter the number of guests and tap **Seat**, or tap
-  **No guests** to skip the count. Check the dishes on the table’s bill and tap **Send** again
-  to send them to the kitchen.
+- Choose **A table** and tap a free table. Enter the number of guests and tap **Send** or
+  **Seat**, whichever appears. Tap **No guests** to skip the count. At a pay-later table,
+  unchanged dishes that can all go now go straight to the kitchen. If you see a request
+  to check the order, review the dishes and prices on the bill and tap **Send** again.
 - For collection at the counter, choose **A name** and enter the name for collection. This choice
   appears only when the device has a counter.
 
@@ -1626,6 +1627,11 @@ under **Starts on**. With several counters, choose **Counter for named orders** 
 you use. With one counter, the till uses it automatically. You get a fresh menu when you sign in
 and after you send or finish taking payment for a counter order. Choose **Tables** to see the
 counter list after each order instead.
+
+If you [start without a table](table-service.md#order-first) and send the order to a table
+where guests pay later, **Menu** opens a blank order and **Tables** shows that table’s room.
+This choice applies when you have a counter and choose **Starts on**. Opening a table first
+keeps your usual way of working.
 
 Choose a counter by name under **Counters** on **All zones**. You can also save a counter as the zone that
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.

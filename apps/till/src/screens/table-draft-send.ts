@@ -135,7 +135,16 @@ export interface TableDraftSendHost {
 export class TableDraftSend {
   #lastSend?: { partyId: string; revision: number };
 
-  constructor(private readonly host: TableDraftSendHost) {}
+  #placed?: { billId: string; visit: number };
+
+  constructor(
+    private readonly host: TableDraftSendHost,
+    private readonly returnAfterPlacement: () => boolean,
+  ) {}
+
+  rememberPlacement(billId: string) {
+    this.#placed = { billId, visit: this.host.orderVisit };
+  }
 
   ordersBeforeLastSend(orders: CurrentOrders | null): boolean {
     const sent = this.#lastSend;
@@ -415,6 +424,11 @@ export class TableDraftSend {
       if (!this.host.hasLeftOrder(tabId, visit))
         await this.host.openBillPaying("whole", this.host.payLinesOnScreen());
       return;
+    }
+    if (this.#placed?.billId === tabId && this.#placed.visit === visit) {
+      if (this.host.orderVisit !== visit) return;
+      this.#placed = undefined;
+      if (this.host.activeTabId === tabId && this.returnAfterPlacement()) return;
     }
     // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
     // it here.

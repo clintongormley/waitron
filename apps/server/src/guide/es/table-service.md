@@ -926,9 +926,11 @@ lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se a
 
 Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pedido.
 
-- Elige **Una mesa** y toca una mesa libre. Introduce el número de comensales y toca **Sentar**,
-  o toca **Sin comensales** para omitir el número. Revisa los platos en la cuenta de la mesa
-  y vuelve a tocar **Enviar** para mandarlos a cocina.
+- Elige **Una mesa** y toca una mesa libre. Indica el número de comensales y toca **Enviar**
+  o **Sentar**, según el botón que aparezca. Para omitir el número, toca **Sin comensales**.
+  Si se cobra después y todos los platos pueden salir ya sin cambios, se envían directamente
+  a cocina. Si se te pide que revises el pedido, comprueba los platos y los precios en la
+  cuenta y vuelve a tocar **Enviar**.
 - Para recoger el pedido en el mostrador, elige **Un nombre** e introduce el nombre para recoger.
   Esta opción solo aparece si el dispositivo tiene mostrador.
 
@@ -1716,6 +1718,11 @@ Si tomas un pedido tras otro en el mostrador, abre **Más** → **Este dispositi
 y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesión y después de
 enviar o terminar de cobrar un pedido de mostrador, se abre la carta para otro pedido.
 Elige **Mesas** si prefieres ver la lista del mostrador después de cada pedido.
+
+Si [empiezas sin mesa](table-service.md#order-first) y envías el pedido a una mesa donde
+se cobra después, **Carta** abre un pedido vacío y **Mesas** muestra la zona de esa mesa.
+Esta opción se aplica si tienes mostrador y seleccionas una opción en **Empezar en**. Si abres primero
+la mesa, sigues trabajando como siempre.
 
 Elige el mostrador por su nombre en **Mostradores**, en **Todas las zonas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
