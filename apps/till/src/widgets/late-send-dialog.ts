@@ -1,5 +1,5 @@
 import type { AllergyPatch, AllergyMoveRead } from "@waitron/module";
-import type { AllergyConfirmDetail } from "./party-allergy-dialog.js";
+import type { AllergyConfirmDetail, AllergyFieldRefusal } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
 import { allergenList, checkSheetRows } from "./party-allergy-steps.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
@@ -46,6 +46,8 @@ export interface LateSendStation {
 }
 
 export interface SendCheck {
+  closedCount?: number;
+  scopeKey?: string;
   back?: (() => void) | undefined;
   heading: string;
   action: string;
@@ -275,6 +277,13 @@ export class TillLateSendDialog extends LitElement {
   }
 
   @property({ attribute: false }) check?: SendCheck;
+  @property({ type: Boolean }) busy = false;
+  @property() refusal = "";
+  @property({ attribute: false }) fieldRefusal: AllergyFieldRefusal | null = null;
+
+  override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("fieldRefusal") && this.fieldRefusal) this.allergyStep = "editing";
+  }
   @state() private agreed = false;
   readonly #feedback = new FormFeedback(this);
 
@@ -324,6 +333,7 @@ export class TillLateSendDialog extends LitElement {
   }
 
   #sheet(check: SendCheck) {
+    const count = check.closedCount ?? this.dishes.length;
     const savedGuests = check.allergy?.snapshot?.answer === "allergies";
     const name = check.label?.trim() ?? "";
     const error = !check.askName
@@ -335,7 +345,10 @@ export class TillLateSendDialog extends LitElement {
           : "";
     const shownError = this.#feedback.attempted ? error : "";
     const ready =
-      (!check.allergy || !!check.patch) && !shownError && (!this.dishes.length || this.agreed);
+      !this.busy &&
+      (!check.allergy || !!check.patch) &&
+      !shownError &&
+      (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
     const back = () => {
       cancel();
@@ -393,7 +406,7 @@ export class TillLateSendDialog extends LitElement {
                   <wt-choice-tile
                     data-late-remove
                     check-position="none"
-                    .label=${this.dishes.length === 1 ? t("late_send.remove_one") : fill(t("counter_check.remove"), { n: String(this.dishes.length) })}
+                    .label=${count === 1 ? t("late_send.remove_one") : fill(t("counter_check.remove"), { n: String(count) })}
                     @click=${() => this.#emit("wt-late-send-removed")}
                   ></wt-choice-tile>
                   <wt-choice-tile
@@ -408,6 +421,7 @@ export class TillLateSendDialog extends LitElement {
         }
         ${check.numberedSend ? html`<p>${t("counter_check.slip")}</p>` : nothing}
         <wt-foot-button-bar>
+          ${this.refusal ? html`<wt-form-actions slot="message" .error=${this.refusal}></wt-form-actions>` : nothing}
           <wt-button
             data-confirm
             variant="primary"
@@ -439,7 +453,10 @@ export class TillLateSendDialog extends LitElement {
         @check-cancel=${cancel}
         .view=${check.allergy}
         .staged=${check.patch}
-        scopeKey="counter-pay"
+        .busy=${this.busy}
+        .fieldRefusal=${editing ? this.fieldRefusal : null}
+        .refusal=${this.refusal}
+        .scopeKey=${check.scopeKey ?? "counter-pay"}
         @allergy-cancel=${() => {
           if (savedGuests) return this.#emit("wt-late-send-cancelled");
           this.allergyStep = "returned";

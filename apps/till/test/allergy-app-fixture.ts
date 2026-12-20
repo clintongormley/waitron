@@ -1,3 +1,4 @@
+import { LastOrders } from "../src/state/last-orders.js";
 import { pastEarlyPress } from "../src/widgets/early-press.test-helpers.js";
 import { vi } from "vitest";
 import "../src/till-app.js";
@@ -347,7 +348,29 @@ export async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableO
   return tableOrder(el)!;
 }
 
-/** Taps a dish's tile, without waiting. */
+export function closeKitchen(el: TillApp) {
+  const store = draft(el);
+  const menuItemId = store.lines[0]!.product.menuItemId!;
+  const stationId = "st-kitchen";
+  store.lastOrders = LastOrders.read({
+    stations: [{ id: stationId, name: "Kitchen" }],
+    menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
+    dishes: [
+      {
+        menuId: "lunch",
+        menuItemId,
+        stationId,
+        ownStop: true,
+        noPreparation: false,
+        stopsAt: "2026-12-06T14:45:00.000Z",
+      },
+    ],
+    now: "2026-12-06T15:00:00.000Z",
+    timeZone: "Europe/Madrid",
+  });
+  store.setEndedPeriods([store.lastOrders.stoppedMark(menuItemId)], false);
+}
+
 export async function addDish(el: TillApp): Promise<void> {
   const tile = [...browser(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
     (button) => button.querySelector(".name")?.textContent === "Steak",

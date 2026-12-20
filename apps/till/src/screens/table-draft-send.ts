@@ -13,6 +13,7 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import type { MenuStateAnswer } from "../api/menu-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
+import { newOrderItems } from "../state/new-order-count.js";
 import { t } from "../i18n/t.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -83,7 +84,7 @@ export interface TableDraftSendHost {
   readonly menuOffers: Pick<TillMenuOffers, "markUnsellable" | "refreshRound">;
   readonly billDiscounts: Pick<BillDiscountsController, "ask">;
   readonly partyKitchenNote: Pick<PartyKitchenNote, "flush">;
-  readonly tableAllergy: Pick<TableAllergy, "prepare" | "write" | "holdSend">;
+  readonly tableAllergy: Pick<TableAllergy, "prepare" | "write" | "holdSend" | "close">;
   readonly tablePrint: Pick<TablePrintStatus, "show">;
   readonly leftBillDrafts: Pick<WeakMap<DraftSync, boolean>, "get">;
   errorKey: CounterError | undefined;
@@ -281,23 +282,27 @@ export class TableDraftSend {
       return;
     }
     if (store.sending || store.editsLocked) return;
-    if (
-      this.host.tableService?.zoneOpen !== false &&
-      showMarkedLateSend(
-        (prompt) =>
-          this.#offerRest(
-            prompt,
-            { ...detail, groups, sent },
-            sent.filter((line) => line.endedPeriod === undefined),
-          ),
-        sent,
-        lateSend,
-        "send",
-        (confirmed) => this.#sendDraft(detail, confirmed),
-        (listed) => this.host.removeDraftLines(store, listed),
-      )
-    )
-      return;
+    const marked = {
+      answer: lateSend,
+      remove: undefined as readonly OrderLine[] | undefined,
+      prompt: undefined as LateSendPrompt | undefined,
+      collect: () => {
+        marked.prompt = undefined;
+        if (this.host.tableService?.zoneOpen !== false)
+          showMarkedLateSend(
+            (value) => (marked.prompt = value),
+            sent,
+            marked.answer,
+            "send",
+            async (answer) => {
+              marked.answer = joinedAgreement(marked.answer, answer);
+            },
+            (lines) => (marked.remove = lines),
+            true,
+          );
+      },
+    };
+    marked.collect();
     const partyId = party.id;
     const session = this.host.operatorSession;
     const live = () => session === this.host.operatorSession;
@@ -323,10 +328,11 @@ export class TableDraftSend {
         live,
         unsent,
         false,
-        lateSend,
+        marked,
         answered,
         closed,
       );
+      lateSend = marked.answer;
       // Awaited before `finally` so `store.sending` stays set while the managers are read: a second
       // Send meanwhile cannot open the late-send window under the PIN dialog.
       if (typeof followUp === "object" && "approval" in followUp) {
@@ -513,10 +519,16 @@ export class TableDraftSend {
     live: () => boolean,
     unsent: () => void,
     retried: boolean,
-    lateSend?: LateSend,
+    marked: {
+      answer: LateSend | undefined;
+      remove: readonly OrderLine[] | undefined;
+      prompt: LateSendPrompt | undefined;
+      collect: () => void;
+    },
     answered?: AnsweredAllergy,
     closed?: { zoneId: string; submissionId: string },
   ): Promise<DraftFollowUp> {
+    let lateSend = marked.answer;
     const { groups, joinGroupId, billId, intent } = submission;
     this.host.errorKey = undefined;
     const saving = limited(TABLE_REQUEST_LIMIT_MS);
@@ -524,6 +536,8 @@ export class TableDraftSend {
     let carried: AnsweredAllergy | undefined;
     let submissionId = closed?.submissionId ?? crypto.randomUUID();
     try {
+      const store = sync.store;
+      let prompt = marked.prompt;
       const saved = await sync.flush(saving.signal);
       if (!live()) return;
       if (saved !== "saved") {
@@ -547,12 +561,44 @@ export class TableDraftSend {
         return;
       }
       saving.done();
-      const allergy = await this.host.tableAllergy.prepare(
-        party.id,
-        { kind: "draft", draftId: sync.draftId, lineIds: ids },
-        live,
-        answered,
-      );
+      let allergy;
+      while (true) {
+        const marks = sent.map((line) => line.endedPeriod);
+        allergy = await this.host.tableAllergy.prepare(
+          party.id,
+          { kind: "draft", draftId: sync.draftId, lineIds: ids },
+          live,
+          answered,
+          prompt && { prompt, count: newOrderItems(sent) },
+        );
+        if (!prompt) break;
+        const { remove } = marked;
+        if (!live() || this.host.draftSync !== sync || (!remove && !allergy)) return;
+        const changed = sent.some((line, index) => line.endedPeriod !== marks[index]);
+        if (
+          store.editsLocked ||
+          sent.some((line) => !store.lines.includes(line)) ||
+          (remove && changed)
+        ) {
+          this.host.tableAllergy.close(allergy?.key);
+          this.host.errorKey = "table.draft_recount";
+          return;
+        }
+        if (remove) {
+          store.sending = false;
+          this.host.removeDraftLines(store, remove);
+          return;
+        }
+        if (!changed) {
+          await prompt.agree();
+          lateSend = marked.answer;
+          marked.prompt = undefined;
+          break;
+        }
+        this.host.tableAllergy.close(allergy!.key);
+        marked.collect();
+        prompt = marked.prompt;
+      }
       unsent();
       if (allergy === null) return;
       const command: Omit<DraftSubmission, keyof AllergyCommand> = {
@@ -616,7 +662,7 @@ export class TableDraftSend {
             live,
             this.host.tableAllergy.holdSend(sync.store),
             true,
-            lateSend,
+            marked,
             given?.patch.ticks.length === 0 ? given : undefined,
             closed,
           );

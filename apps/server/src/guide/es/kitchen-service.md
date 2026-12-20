@@ -458,11 +458,17 @@ Para elegir cuándo recibe cada estación sus últimos pedidos de un periodo, ab
 
 En la caja, un plato sin enviar cuyo periodo acabó antes en el mismo día de servicio muestra un
 signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite pedidos muestra
-**Cocina: no admite pedidos**, con el nombre de la estación. Cuando envías un plato así desde una
-mesa, o cobras, envías o aparcas el pedido en el mostrador, la caja abre una ventana. Su título
-nombra la estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**, y debajo aparecen
-los platos. La misma ventana se abre cuando el servidor
-encuentra un plato así antes de que la caja lo haya marcado.
+**Cocina: no admite pedidos**, con el nombre de la estación.
+
+Cuando envías el pedido de una mesa con platos marcados, **Cocina cerrada** los agrupa en una
+lista que incluye las bebidas de la barra. Responde a la pregunta sobre alergias si aparece.
+Si la cocina o la barra ha dado el visto bueno, pulsa **Enviar de todos modos** y luego **Enviar**.
+**Quitar estos 3** quita las tres raciones y deja el resto sin enviar. **Cancelar** deja el pedido
+tal como estaba.
+
+Si el servidor detecta el cierre antes de que la caja marque el plato, otra ventana indica la
+estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**. También puedes ver esta
+ventana al cobrar, enviar o aparcar un pedido en el mostrador.
 
 - **Cancelar** cierra la ventana sin cambiar nada.
 - **Quitarlo**, o **Quitarlos** si son varios platos, los quita del pedido.

@@ -48,11 +48,33 @@ function marked(lines: readonly OrderLine[], carried?: Parameters<typeof showMar
     "send",
     retry,
     vi.fn(),
+    true,
   );
   return { asked, prompt, retry };
 }
 
 describe("showMarkedLateSend", () => {
+  it("groups identical portions but counts a weighed dish once and keeps extras apart", () => {
+    const topped = {
+      ...flan,
+      extras: [
+        { name: "Cream", quantity: 1, productId: "cream", listId: "toppings", price: "1.00" },
+      ],
+    } as OrderLine;
+    const weighed = {
+      ...steak,
+      quantity: "250",
+      product: { ...steak.product, pricingUnit: "weight" },
+    } as OrderLine;
+    const { prompt } = marked([flan, topped, flan, weighed]);
+    expect(prompt!.count).toBe(4);
+    expect(prompt!.dishes).toMatchObject([
+      { name: "Flan", quantity: "2" },
+      { name: "Flan", quantity: "1", extras: ["Cream"] },
+      { name: "Steak", quantity: "250" },
+    ]);
+  });
+
   it("groups the marked dishes by the station each asks, and a dish the read does not answer by its period", async () => {
     const { prompt, retry } = marked([steak, coffee, flan, toast]);
     expect(shown(prompt)).toEqual([

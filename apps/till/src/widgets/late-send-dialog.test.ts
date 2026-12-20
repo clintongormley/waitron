@@ -507,6 +507,18 @@ describe("till-late-send-dialog", () => {
 });
 
 describe("Counter check", () => {
+  it("shows the supplied portion count on Remove", async () => {
+    const { el } = await mount({
+      dishes,
+      check: { heading: "Send 5 dishes", action: "Send 5", closedCount: 3 },
+    });
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-late-remove]",
+      )!.label,
+    ).toBe("Remove these 3");
+  });
+
   it("lines up the dining, allergy and closed kitchen choices on a phone", async ({
     onTestFinished,
   }) => {

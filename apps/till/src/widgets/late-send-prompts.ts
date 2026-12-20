@@ -11,6 +11,9 @@ import {
   type RefusedStation,
   type StationStop,
 } from "../state/late-send.js";
+import { orderLineMergeKey } from "../state/draft-lines.js";
+import { portionGroups } from "../state/portion-groups.js";
+import { newOrderItems } from "../state/new-order-count.js";
 import { currentLocale } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
 import { leavingSheet } from "./leaving-sheet.js";
@@ -27,6 +30,7 @@ export type LateSendChoice = "agree" | "remove" | "rest" | "cancel";
 
 export interface LateSendPrompt {
   check?: SendCheck;
+  count?: number;
   dishes: readonly LateSendDish[];
   periodNames: readonly string[];
   /** Present when at least one of the dishes asks a named station. */
@@ -169,6 +173,7 @@ export function showMarkedLateSend(
   purpose: "send" | "save",
   retry: (lateSend: LateSend) => Promise<void>,
   remove: (listed: readonly OrderLine[]) => void,
+  check = false,
 ): boolean {
   const marked = lines.filter((line) => line.endedPeriod !== undefined);
   const periods = marked.map((line) => line.endedPeriod!);
@@ -182,7 +187,16 @@ export function showMarkedLateSend(
     )
   )
     return false;
-  show(lateSendPrompt(marked, periods, purpose, retry, remove, markedByStation(marked)));
+  const prompt = lateSendPrompt(marked, periods, purpose, retry, remove, markedByStation(marked));
+  if (check) {
+    prompt.count = newOrderItems(marked);
+    prompt.dishes = portionGroups(marked, orderLineMergeKey, () => 0).map((group) => {
+      const first = group[0]!;
+      const dish = lateSendDish(first, "extras");
+      return group.length === 1 ? dish : { ...dish, quantity: String(newOrderItems(group)) };
+    });
+  }
+  show(prompt);
   return true;
 }
 
