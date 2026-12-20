@@ -126,6 +126,7 @@ export const ALERT_MESSAGES: Readonly<
   "venue.time_zone_repaired": {
     en: "A manager confirmed the venue time zone: {timeZone:zone}.",
     es: "Un responsable ha confirmado la zona horaria del local: {timeZone:zone}.",
+    "ca-ES": "Un responsable ha confirmat el fus horari del local: {timeZone:zone}.",
     "gl-ES": "Unha persoa responsable confirmou o fuso horario do local: {timeZone:zone}.",
   },
   "fiscal.clock_drift": {
@@ -139,12 +140,20 @@ export const ALERT_MESSAGES: Readonly<
   "job.failing": {
     en: "The box keeps failing at {job:job_name}. It keeps trying by itself.",
     es: "El servidor sigue fallando en {job:job_name}. Lo sigue intentando por sí solo.",
+    "ca-ES":
+      "Aquesta tasca del servidor falla repetidament: {job:job_name}. El servidor ho continua intentant automàticament.",
+    "ca-ES-valencia":
+      "Esta tasca del servidor falla repetidament: {job:job_name}. El servidor ho continua intentant automàticament.",
     "gl-ES":
       "Segue fallando unha tarefa do servidor: {job:job_name}. O servidor téntao de novo automaticamente.",
   },
   "alert.source_unavailable": {
     en: "One of Waitron's checks could not run. It will try again in a minute.",
     es: "Una de las comprobaciones de Waitron no se ha podido ejecutar. Lo volverá a intentar en un minuto.",
+    "ca-ES":
+      "Waitron no ha pogut fer una de les comprovacions. Ho tornarà a provar d’aquí a un minut.",
+    "ca-ES-valencia":
+      "Waitron no ha pogut fer una de les comprovacions. Ho tornarà a provar d’ací a un minut.",
     "gl-ES": "Non se puido facer unha das comprobacións de Waitron. Tentarase de novo nun minuto.",
   },
   "fiscal.taxpayer_domicile_missing": {
@@ -1142,23 +1151,35 @@ export const ALERT_MESSAGES: Readonly<
   "bill.refund_due_issued": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}. Its receipt was issued when the day closed.",
     es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}. Su ticket se emitió al cerrar el día.",
+    "ca-ES":
+      "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}. El tiquet s’ha emès en tancar la jornada.",
+    "ca-ES-valencia":
+      "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}. El tiquet s’ha emés en tancar la jornada.",
     "gl-ES":
       "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}. O tícket emitiuse no peche da xornada.",
   },
   "bill.refund_due_open": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",
     es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}.",
+    "ca-ES": "S’han pagat {amount:money} de més al {billLabel:bill_label} de {table}.",
     "gl-ES": "Cobráronse {amount:money} de máis na {billLabel:bill_label} de {table}.",
   },
   "drawer.close_overdue": {
     en: "The drawer “{drawer}” needs a close. Choose Close drawer on its till.",
     es: "Falta cerrar el cajón «{drawer}». Elige Cerrar cajón en su TPV.",
+    "ca-ES": "Cal tancar el calaix «{drawer}». Tria «Tanca el calaix» a la caixa corresponent.",
+    "ca-ES-valencia":
+      "Cal tancar el calaix «{drawer}». Tria «Tanca el calaix» en la caixa corresponent.",
     "gl-ES":
       "O caixón «{drawer}» precisa un peche. Escolle «Pecha o caixón» no seu punto de venda.",
   },
   "drawer.close_overdue_unassigned": {
     en: "The drawer “{drawer}” needs a close. In Devices, assign it to a till so staff can close it.",
     es: "Falta cerrar el cajón «{drawer}». En Dispositivos, asígnalo a un TPV para que el personal pueda cerrarlo.",
+    "ca-ES":
+      "Cal tancar el calaix «{drawer}». A «Dispositius», assigna’l a una caixa perquè el personal el pugui tancar.",
+    "ca-ES-valencia":
+      "Cal tancar el calaix «{drawer}». En «Dispositius», assigna’l a una caixa perquè el personal el puga tancar.",
     "gl-ES":
       "O caixón «{drawer}» precisa un peche. Asígnao a un punto de venda en «Dispositivos» para que o persoal poida pechalo.",
   },
@@ -1178,6 +1199,10 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.failed": {
     en: "Full invoice {invoice} has not reached its customer: it has not been emailed or printed.",
     es: "La factura completa {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+    "ca-ES":
+      "La factura completa {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+    "ca-ES-valencia":
+      "La factura completa {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
     "gl-ES":
       "A factura completa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
     variants: {
@@ -1192,6 +1217,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La corrección de factura {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+        "ca-ES":
+          "La correcció de factura {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "ca-ES-valencia":
+          "La correcció de factura {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
         "gl-ES":
           "A factura rectificativa {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1199,6 +1228,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La corrección de factura por sustitución {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+        "ca-ES":
+          "La correcció de factura per substitució {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "ca-ES-valencia":
+          "La correcció de factura per substitució {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1206,6 +1239,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} has not reached its customer: it has not been emailed or printed.",
         es: "La factura de anulación {invoice} no ha llegado a su cliente: no se ha enviado por correo ni impreso.",
+        "ca-ES":
+          "La factura d’anul·lació {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprès.",
+        "ca-ES-valencia":
+          "La factura d’anul·lació {invoice} no ha arribat al client: no s’ha enviat per correu electrònic ni s’ha imprés.",
         "gl-ES":
           "A factura de anulación {invoice} non chegou ao cliente. Non se enviou por correo nin se imprimiu.",
       },
@@ -1214,6 +1251,10 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.uncertain": {
     en: "Full invoice {invoice} may not have reached its customer. Check before sending it again.",
     es: "Puede que la factura completa {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    "ca-ES":
+      "Pot ser que la factura completa {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
+    "ca-ES-valencia":
+      "Pot ser que la factura completa {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
     "gl-ES":
       "Pode que a factura completa {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
     variants: {
@@ -1228,6 +1269,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} may not have reached its customer. Check before sending it again.",
         es: "Puede que la corrección de factura {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+        "ca-ES":
+          "Pot ser que la correcció de factura {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "ca-ES-valencia":
+          "Pot ser que la correcció de factura {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "gl-ES":
           "Pode que a factura rectificativa {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1235,6 +1280,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} may not have reached its customer. Check before sending it again.",
         es: "Puede que la corrección de factura por sustitución {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+        "ca-ES":
+          "Pot ser que la correcció de factura per substitució {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "ca-ES-valencia":
+          "Pot ser que la correcció de factura per substitució {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "gl-ES":
           "Pode que a factura rectificativa por substitución {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1242,6 +1291,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} may not have reached its customer. Check before sending it again.",
         es: "Puede que la factura de anulación {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+        "ca-ES":
+          "Pot ser que la factura d’anul·lació {invoice} no hagi arribat al client. Comprova-ho abans de tornar-la a enviar.",
+        "ca-ES-valencia":
+          "Pot ser que la factura d’anul·lació {invoice} no haja arribat al client. Comprova-ho abans de tornar-la a enviar.",
         "gl-ES":
           "Pode que a factura de anulación {invoice} non chegase ao cliente. Compróbao antes de volver enviala.",
       },
@@ -1250,6 +1303,10 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.office_printer_unclaimed": {
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    "ca-ES":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
+    "ca-ES-valencia":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
     "gl-ES":
       "A factura completa {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
     variants: {
@@ -1257,6 +1314,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
         es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+        "ca-ES":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
+        "ca-ES-valencia":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
         "gl-ES":
           "A factura rectificativa {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1264,6 +1325,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
         es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+        "ca-ES":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
+        "ca-ES-valencia":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1271,6 +1336,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
         es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+        "ca-ES":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afegeix una impressora» a «Impressores» i triar «Fes servir aquest agent» a la fila de la impressora d’oficina.",
+        "ca-ES-valencia":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}» i cap agent d’impressió se n’ha fet càrrec. Un responsable pot obrir «Afig una impressora» en «Impressores» i triar «Usa este agent» en la fila de la impressora d’oficina.",
         "gl-ES":
           "A factura de anulación {invoice} está pendente de imprimir en «{printer}», unha impresora de oficina, e ningún axente de impresión a recolleu. Unha persoa responsable pode abrir «Engade unha impresora» en «Impresoras» e escoller «Usa este axente» na fila da impresora de oficina.",
       },
@@ -1279,6 +1348,10 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.held": {
     en: "Full invoice {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
     es: "La factura completa {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    "ca-ES":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
+    "ca-ES-valencia":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
     "gl-ES":
       "A factura completa {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
     variants: {
@@ -1286,6 +1359,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
         es: "La corrección de factura {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+        "ca-ES":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
+        "ca-ES-valencia":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
         "gl-ES":
           "A factura rectificativa {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1293,6 +1370,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
         es: "La corrección de factura por sustitución {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+        "ca-ES":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
+        "ca-ES-valencia":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1300,6 +1381,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
         es: "La factura de anulación {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+        "ca-ES":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornis a imprimir.",
+        "ca-ES-valencia":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}». {hold:printer_hold} Després s’imprimirà automàticament. No la tornes a imprimir.",
         "gl-ES":
           "A factura de anulación {invoice} está en espera na impresora de oficina «{printer}». {hold:printer_hold} A factura imprimirase automaticamente. Non volvas imprimila.",
       },
@@ -1308,6 +1393,8 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.uncertain_held": {
     en: "Full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
     es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+    "ca-ES":
+      "La impressora d’oficina «{printer}» encara pot imprimir la factura completa {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
     "gl-ES":
       "Pode que a factura completa {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
     variants: {
@@ -1315,6 +1402,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
         es: "Puede que la corrección de factura {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+        "ca-ES":
+          "La impressora d’oficina «{printer}» encara pot imprimir la correcció de factura {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
         "gl-ES":
           "Pode que a factura rectificativa {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1322,6 +1411,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
         es: "Puede que la corrección de factura por sustitución {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+        "ca-ES":
+          "La impressora d’oficina «{printer}» encara pot imprimir la correcció de factura per substitució {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
         "gl-ES":
           "Pode que a factura rectificativa por substitución {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1329,6 +1420,8 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
         es: "Puede que la factura de anulación {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
+        "ca-ES":
+          "La impressora d’oficina «{printer}» encara pot imprimir la factura d’anul·lació {invoice}. La tenia retinguda quan Waitron en va perdre el rastre.",
         "gl-ES":
           "Pode que a factura de anulación {invoice} aínda se imprima na impresora de oficina «{printer}». A impresora tíñaa en espera cando Waitron lle perdeu o rastro.",
       },
@@ -1337,6 +1430,10 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.queued_behind_hold": {
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open the order on the till.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, abre el pedido en el TPV.",
+    "ca-ES":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre la comanda a la caixa.",
+    "ca-ES-valencia":
+      "La factura completa {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri la comanda en la caixa.",
     "gl-ES":
       "A factura completa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, abre o pedido no punto de venda.",
     variants: {
@@ -1344,6 +1441,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
         es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        "ca-ES":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+        "ca-ES-valencia":
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
         "gl-ES":
           "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
       },
@@ -1351,6 +1452,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
         es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        "ca-ES":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+        "ca-ES-valencia":
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
         "gl-ES":
           "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
       },
@@ -1358,6 +1463,10 @@ export const ALERT_MESSAGES: Readonly<
         mode: "replace",
         en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
         es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        "ca-ES":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+        "ca-ES-valencia":
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
         "gl-ES":
           "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
       },
@@ -1394,11 +1503,16 @@ export const ALERT_MESSAGES: Readonly<
   "content.suggestions_ready": {
     en: "Translations ready: {count:count} suggestions are waiting for review.",
     es: "Traducciones listas: {count:count} sugerencias pendientes de revisar.",
+    "ca-ES": "Traduccions a punt. Suggeriments pendents de revisió: {count:count}.",
     "gl-ES": "Traducións listas. Suxestións pendentes de revisar: {count:count}.",
   },
   "content.suggestions_ready_partly": {
     en: "Translations ready: {count:count} suggestions are waiting for review. {failed:count} couldn't be done this time.",
     es: "Traducciones listas: {count:count} sugerencias pendientes de revisar. {failed:count} no se han podido hacer esta vez.",
+    "ca-ES":
+      "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Aquest cop no se n’han pogut fer {failed:count}.",
+    "ca-ES-valencia":
+      "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Esta vegada no se n’han pogut fer {failed:count}.",
     "gl-ES":
       "Traducións listas. Suxestións pendentes de revisar: {count:count}. Suxestións que non se puideron preparar desta vez: {failed:count}.",
   },
@@ -1415,14 +1529,20 @@ export const ALERT_WORDS: Readonly<
 > = {
   bill_label: {
     words: {
-      named: { en: 'bill "{billName}"', es: "cuenta «{billName}»", "gl-ES": "conta «{billName}»" },
+      named: {
+        en: 'bill "{billName}"',
+        es: "cuenta «{billName}»",
+        "ca-ES": "compte «{billName}»",
+        "gl-ES": "conta «{billName}»",
+      },
       numbered: {
         en: 'bill "Bill {billNumber}"',
         es: "cuenta «Cuenta {billNumber}»",
+        "ca-ES": "compte «Compte {billNumber}»",
         "gl-ES": "conta «Conta {billNumber}»",
       },
     },
-    otherwise: { en: "bill", es: "cuenta", "gl-ES": "conta" },
+    otherwise: { en: "bill", es: "cuenta", "ca-ES": "compte", "gl-ES": "conta" },
   },
   bucket_copy_refusal: {
     words: {
@@ -1548,133 +1668,165 @@ export const ALERT_WORDS: Readonly<
       "fiscal.drain": {
         en: "sending invoices to the tax agency",
         es: "el envío de facturas a la Agencia Tributaria",
+        "ca-ES": "enviament de factures a l’Agència Tributària",
         "gl-ES": "o envío de facturas á Axencia Tributaria",
       },
       "payments.reconcile": {
         en: "checking card provider records",
         es: "la comprobación de los registros del proveedor de pagos",
+        "ca-ES": "comprovació dels registres del proveïdor de pagaments",
         "gl-ES": "a comprobación dos rexistros do provedor de pagamentos",
       },
       "card.follow_up": {
         en: "following up card payments and refunds",
         es: "el seguimiento de pagos y devoluciones con tarjeta",
+        "ca-ES": "seguiment dels pagaments i les devolucions amb targeta",
         "gl-ES": "o seguimento de pagamentos e devolucións con tarxeta",
       },
       "attendance.end_of_day": {
         en: "closing staff working days",
         es: "el cierre de las jornadas del personal",
+        "ca-ES": "tancament de les jornades laborals del personal",
         "gl-ES": "o peche das xornadas do persoal",
       },
       "mail.send": {
         en: "sending emails",
         es: "el envío de correos",
+        "ca-ES": "enviament de correus electrònics",
         "gl-ES": "o envío de correos electrónicos",
       },
       "fiscal.certificate_reminders": {
         en: "reminders about the tax certificate",
         es: "los avisos sobre el certificado digital",
+        "ca-ES": "recordatoris del certificat fiscal",
         "gl-ES": "os avisos sobre o certificado dixital",
       },
       "box.alert_mail": {
         en: "alert emails to managers",
         es: "los correos de aviso a los responsables",
+        "ca-ES": "enviament d’avisos per correu electrònic als responsables",
         "gl-ES": "os avisos por correo ás persoas responsables",
       },
       "box.name_tag": {
         en: "updating the venue name on the disk",
         es: "la actualización del nombre del local en el disco",
+        "ca-ES": "actualització del nom del local al disc",
         "gl-ES": "a actualización do nome do local no disco",
       },
       "menu.activation": {
         en: "putting scheduled menus live",
         es: "la publicación de las cartas programadas",
+        "ca-ES": "activació dels menús programats",
         "gl-ES": "a publicación das cartas programadas",
       },
       "receipt.owed": {
         en: "retrying receipts that did not print",
         es: "el reintento de los tickets que no se imprimieron",
+        "ca-ES": "reintent d’impressió dels tiquets que no s’han imprès",
+        "ca-ES-valencia": "reintent d’impressió dels tiquets que no s’han imprés",
         "gl-ES": "os novos intentos de imprimir os tíckets que non se imprimiron",
       },
       "bills.close_of_day": {
         en: "issuing the receipts of bills left open at the end of the business day",
         es: "la emisión de los tickets de las cuentas abiertas al terminar el día de trabajo",
+        "ca-ES": "emissió dels tiquets dels comptes que han quedat oberts en tancar la jornada",
         "gl-ES": "a emisión dos tíckets das contas abertas ao pechar a xornada",
       },
       "fiscal.tamper_watch": {
         en: "checking the invoice record's protections",
         es: "la comprobación de las protecciones del registro de facturas",
+        "ca-ES": "comprovació de les proteccions del registre de facturació",
         "gl-ES": "a comprobación das proteccións dos rexistros de facturación",
       },
       "clock.watch": {
         en: "checking the box's clock",
         es: "la comprobación del reloj del servidor",
+        "ca-ES": "comprovació del rellotge del servidor",
         "gl-ES": "a comprobación do reloxo do servidor",
       },
       "storage.free_space": {
         en: "checking disk space",
         es: "la comprobación del espacio en disco",
+        "ca-ES": "comprovació de l’espai al disc",
         "gl-ES": "a comprobación do espazo no disco",
       },
       "backups.scheduled": {
         en: "scheduled backups",
         es: "las copias de seguridad programadas",
+        "ca-ES": "còpies de seguretat programades",
         "gl-ES": "as copias de seguridade programadas",
       },
       "backups.sealed_state": {
         en: "saving the box's locked keys with its data",
         es: "el guardado de las claves cifradas del servidor con sus datos",
+        "ca-ES": "desament de les claus bloquejades del servidor amb les dades",
         "gl-ES": "o gardado das chaves cifradas do servidor xunto cos seus datos",
       },
       "spare.disk_slot": {
         en: "updating the spare box's disk recovery key",
         es: "la actualización de la clave de recuperación del disco del servidor de reserva",
+        "ca-ES": "actualització de la clau de recuperació del disc del servidor de reserva",
         "gl-ES": "a actualización da chave de recuperación do disco do servidor de reserva",
       },
-      stream: { en: "the continuous copy", es: "la copia continua", "gl-ES": "a copia continua" },
+      stream: {
+        en: "the continuous copy",
+        es: "la copia continua",
+        "ca-ES": "còpia contínua",
+        "gl-ES": "a copia continua",
+      },
       "cloud.connection": {
         en: "the connection to Waitron Cloud",
         es: "la conexión con Waitron Cloud",
+        "ca-ES": "connexió a Waitron Cloud",
         "gl-ES": "a conexión con Waitron Cloud",
       },
       housekeeping: {
         en: "the daily tidy-up",
         es: "la limpieza diaria",
+        "ca-ES": "neteja diària",
         "gl-ES": "a limpeza diaria",
       },
       "cloud.error_reports": {
         en: "sending automatic error reports",
         es: "el envío de informes automáticos de errores",
+        "ca-ES": "enviament automàtic d’informes d’errors",
         "gl-ES": "o envío automático de informes de erros",
       },
       "cloud.problem_reports": {
         en: "sending problem reports",
         es: "el envío de informes de problemas",
+        "ca-ES": "enviament d’informes de problemes",
         "gl-ES": "o envío de informes de problemas",
       },
       "cloud.suggestions": {
         en: "translation suggestions from Waitron Cloud",
         es: "las sugerencias de traducción de Waitron Cloud",
+        "ca-ES": "suggeriments de traducció de Waitron Cloud",
         "gl-ES": "as suxestións de tradución de Waitron Cloud",
       },
       "demo.printer": {
         en: "the practice printer",
         es: "la impresora de prácticas",
+        "ca-ES": "impressora de pràctiques",
         "gl-ES": "a impresora de prácticas",
       },
       "fiscal.reconciliation": {
         en: "checking what the tax agency holds",
         es: "la comprobación de lo que tiene la Agencia Tributaria",
+        "ca-ES": "comprovació dels registres que té l’Agència Tributària",
         "gl-ES": "a comprobación dos rexistros da Axencia Tributaria",
       },
       "tax_office.month_zip": {
         en: "preparing invoice downloads",
         es: "la preparación de descargas de facturas",
+        "ca-ES": "preparació de les descàrregues de factures",
         "gl-ES": "a preparación de descargas de facturas",
       },
     },
     otherwise: {
       en: "one of its background tasks",
       es: "una de sus tareas de fondo",
+      "ca-ES": "tasca en segon pla",
       "gl-ES": "unha das tarefas que se executan en segundo plano",
     },
   },
@@ -1698,47 +1850,59 @@ export const ALERT_WORDS: Readonly<
       paper_out: {
         en: "It is out of paper: load paper.",
         es: "No tiene papel: carga papel.",
+        "ca-ES": "S’ha acabat el paper. Posa-n’hi.",
         "gl-ES": "Quedou sen papel. Carga papel.",
       },
       paper_jam: {
         en: "Paper is jammed in it: clear the jam.",
         es: "Tiene un atasco de papel: retira el papel atascado.",
+        "ca-ES": "S’hi ha encallat paper. Retira’l.",
         "gl-ES": "Ten papel atrancado. Retira ese papel.",
       },
       cover_open: {
         en: "A cover or door is open: close it.",
         es: "Tiene una tapa o una puerta abierta: ciérrala.",
+        "ca-ES": "Hi ha una tapa o una porta oberta. Tanca-la.",
         "gl-ES": "Ten unha tapa ou unha porta aberta. Péchaa.",
       },
       tray_missing: {
         en: "A paper tray is missing: put it back.",
         es: "Le falta una bandeja de papel: vuelve a colocarla.",
+        "ca-ES": "Falta una safata de paper. Torna-la a posar.",
         "gl-ES": "Falta unha bandexa de papel. Volve colocala.",
       },
       ink_or_toner_out: {
         en: "It is out of ink or toner: replace the cartridge.",
         es: "Se ha quedado sin tinta o sin tóner: cambia el cartucho.",
+        "ca-ES": "S’ha acabat la tinta o el tòner. Canvia el cartutx.",
         "gl-ES": "Quedou sen tinta ou tóner. Cambia o cartucho.",
       },
       output_full: {
         en: "Its output tray is full or missing: empty it or put it back.",
         es: "Su bandeja de salida está llena o no está puesta: vacíala o vuelve a colocarla.",
+        "ca-ES": "La safata de sortida és plena o no hi és. Buida-la o torna-la a posar.",
+        "ca-ES-valencia": "La safata d’eixida està plena o no hi és. Buida-la o torna-la a posar.",
         "gl-ES": "A bandexa de saída está chea ou falta. Baléiraa ou volve colocala.",
       },
       paused: {
         en: "It is paused: resume it on the printer itself.",
         es: "Está en pausa: reanúdala en la propia impresora.",
+        "ca-ES": "Està en pausa. Reprèn la impressió a la mateixa impressora.",
+        "ca-ES-valencia": "Està en pausa. Reprén la impressió en la mateixa impressora.",
         "gl-ES": "Está en pausa. Retómaa na propia impresora.",
       },
       stopped: {
         en: "It has stopped: check the printer for what it needs.",
         es: "Se ha detenido: revisa qué necesita la impresora.",
+        "ca-ES": "S’ha aturat. Mira què indica la impressora.",
+        "ca-ES-valencia": "S’ha parat. Mira què indica la impressora.",
         "gl-ES": "Detívose. Comproba que precisa na propia impresora.",
       },
     },
     otherwise: {
       en: "It is waiting for something: check the printer for what it needs.",
       es: "Está esperando algo: revisa qué necesita la impresora.",
+      "ca-ES": "Està en espera. Mira què indica la impressora.",
       "gl-ES": "Está en espera. Comproba que precisa na propia impresora.",
     },
   },

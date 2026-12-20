@@ -1933,6 +1933,10 @@ const topics: {
     overrides: dashboardAlerts(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian Dashboard alert sentences and substitutions",
+    ...dashboardAlertTopic(/./),
+  },
+  {
     name: "Catalan and Valencian Dashboard payment alerts",
     ...dashboardAlertTopic(/^payment\./),
   },

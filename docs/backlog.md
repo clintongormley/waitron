@@ -816,6 +816,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
   Invoice conflict recovery wording is staged in both languages. The public page still opens in English or Spanish.
+  Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
   Both languages have staged Devices, Card readers, Modules, Email, Servers, Box status, Backups, Restore and Printers guides, including the shared review and countdown for all three backup sources. Help still opens in English for either regional locale. After a failed copy check, Setup still opens
   the English guide.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
