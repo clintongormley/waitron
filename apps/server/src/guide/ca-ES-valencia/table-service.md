@@ -462,7 +462,7 @@ d’[Estat del servidor](box-status.md#network). `http://waitron.local/setup/tru
 el dispositiu troba eixe nom, però una VPN activada en el dispositiu pot impedir que s’obriga, així
 que desactiva la VPN; [Servidors](servers.md) n’explica més.
 
-## Posa el PIN d’un company {#set-staff-pin}
+## Posa el PIN d’algú de l’equip {#set-staff-pin}
 
 Quan un company necessite un PIN per a la caixa, obri **Més** (☰) i tria **Posa el PIN d’algú**. La
 llista mostra els companys actius i pendents als quals pots posar el PIN. Tria el seu nom i passa-li
@@ -928,6 +928,16 @@ Toca **Torna-ho a provar** quan aparega.
 Si Taules diu **No s’ha pogut connectar al servidor**, encara pots vore l’últim plànol o l’última
 llista i quan es van llegir. Les accions de les taules esperen una lectura nova.
 
+## Pren una comanda abans de triar taula {#order-first}
+
+Si comences en **Carta** sense haver triat taula, toca **Envia** quan sàpies on va la comanda.
+
+- Tria **Una taula** i toca una taula lliure. Introduïx el nombre de comensals i toca **Fes-los seure**,
+  o toca **Omet** per a no indicar-lo. Revisa els plats en el compte de la taula i torna a tocar
+  **Envia** per a enviar-los a la cuina.
+- Per a la recollida en el taulell, tria **Un nom** i introduïx el nom per a la recollida. Esta opció
+  només apareix si el dispositiu té taulell.
+
 ## Pren una comanda en un mòbil {#phone-order}
 
 En una finestra de menys de 800 píxels d’amplària, toca **Carta** a la part de baix de **Comanda**
@@ -1311,7 +1321,7 @@ el compte.
 Si els clients només van pagar una part del compte en el servidor anterior, tria **No ha pagat**.
 Després, en **Cobra**, registra a mà el que van pagar allí: l’efectiu com a **Efectiu**, i una
 targeta com a **Un altre datàfon**, o com a **Targeta** en un dispositiu sense lector de targetes.
-Omple-ho com per a [un altre datàfon](table-service.md#outside-card), però no tornes a cobrar la
+Ompli-ho com per a [un altre datàfon](table-service.md#outside-card), però no tornes a cobrar la
 targeta. Si Cobra no oferix Un altre datàfon i este dispositiu cobra amb lector de targetes,
 registra-ho en una altra caixa. Cobra la resta com sempre.
 
@@ -1733,7 +1743,7 @@ en curs, espera fins que se’n sàpia el resultat i després torna a provar **C
 continua sense confirmar, obri el seu compte i tria **Comprova-ho de nou** en el pagament. Si així no
 es resol, un responsable ho pot revisar en **Comprova els pagaments amb targeta**, dins de **Vendes i
 impostos**, al tauler. **Cancel·la** manté el perfil actual.
-Les altres persones del personal que tenen la sessió oberta en este dispositiu en surten si el perfil
+Les altres persones del personal que tenen la sessió oberta en este dispositiu n’ixen si el perfil
 nou no els permet iniciar-hi la sessió.
 Per a triar quines zones mostra este dispositiu, consulta
 [Tria les zones que mostra este dispositiu](table-service.md#device-zones).
@@ -1893,11 +1903,11 @@ Torna a fer-lo servir per a vore totes les opcions de pagament. Els plats triats
 si tornes a **Plats**.
 Si tries tots els plats que queden per pagar, es cobra tot el compte. Quan es confirma un pagament per
 **Plats** en una taula, **Cobrat** mostra els plats del comensal i el que queda. Un plat mesurat
-conserva la seua unitat, per exemple `250 ml Juice`. Tria **Tria els plats del següent comensal** per a
+conserva la seua unitat, per exemple `250 ml de suc`. Toca **Tria els plats del següent comensal** per a
 triar els plats del comensal següent, **Cobra la resta** per a cobrar el saldo pendent o **Torna a
 Taula** per a tornar a la comanda. Després de cobrar uns plats d’una comanda de **Taulell** enviada,
 **Cobrat** mostra el número de la comanda cobrada i els plats que queden en l’original. Prem
-**Lliurada** quan lliures la comanda cobrada. Tria **Tria els plats del següent comensal**, **Cobra la
+**Lliurada** quan lliures la comanda cobrada. Toca **Tria els plats del següent comensal**, **Cobra la
 resta** o el botó que et torna a la comanda original. Prem **Taulell** a la part de dalt per a tornar a
 la llista del **Taulell**.
 
