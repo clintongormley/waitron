@@ -1,12 +1,12 @@
 import { moveTitle } from "../widgets/held-orders.js";
 import { formatMoney } from "@waitron/shared";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
 import { kitchenNoteActionRow } from "../widgets/table-party-actions.js";
 import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import "../widgets/bill-name-dialog.js";
 import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -41,6 +41,24 @@ export function counterNameDialog(
         );
     }}
   ></till-bill-name-dialog>`;
+}
+
+export function counterTicketTitle(screen: TillCounterScreen, title: string | TemplateResult) {
+  const review = screen.store.lines.find((line) => line.placementReview)?.placementReview;
+  return html`<div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
+      <span class="order-title">${title}</span>
+    </div>
+    ${
+      review
+        ? html`
+            <wt-banner
+              slot="counter-warning"
+              tone="warning"
+              .message=${fill(t("floor.destination_check"), { place: review.place })}
+            ></wt-banner>
+          `
+        : nothing
+    }`;
 }
 
 export function counterTitles(screen: TillCounterScreen, amount: string | null) {

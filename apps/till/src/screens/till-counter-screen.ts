@@ -13,7 +13,7 @@ import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -657,7 +657,6 @@ export class TillCounterScreen extends LitElement {
   }
 
   #gridBody(): TemplateResult {
-    const review = this.store.lines.find((line) => line.placementReview)?.placementReview;
     const { hasSetMenus, placedPrice, ungroupedPrice, total } = counterSetMenuPrices(
       this.setMenuBill,
       this.store,
@@ -855,20 +854,7 @@ export class TillCounterScreen extends LitElement {
               void this.#removeFromBasket([event.detail.line]);
             }}
           >
-            <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
-              <span class="order-title">${title}</span>
-            </div>
-            ${
-              review
-                ? html`
-                    <wt-banner
-                      slot="counter-warning"
-                      tone="warning"
-                      .message=${fill(t("floor.destination_check"), { place: review.place })}
-                    ></wt-banner>
-                  `
-                : nothing
-            }
+            ${bill.counterTicketTitle(this, title)}
             ${this.store.lines.map(
               (line, index) =>
                 html`${portionControls[index]}

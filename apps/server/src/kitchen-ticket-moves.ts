@@ -14,7 +14,7 @@ import {
 import { enqueuePrintJob } from "@waitron/printing";
 import { partyTablesName } from "@waitron/shared";
 import { kitchenNotices } from "@waitron/venue-service";
-import { eq, inArray, and, sql } from "drizzle-orm";
+import { eq, gt, inArray, and, sql } from "drizzle-orm";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import { toNoticeItem, type CorrectionItem } from "./kitchen-ticket-corrections.js";
 import {
@@ -569,4 +569,29 @@ async function notifyOwnBillsWhere(
       onOrder: onOrders.get(billId) ?? [],
     })),
   );
+}
+
+/** `sent` narrowed to the items whose line has more fired than served; null when none is left. */
+export async function workStillToCome(
+  tx: Transaction,
+  sent: SentWork | null,
+): Promise<SentWork | null> {
+  if (sent === null) return null;
+  const rows = await tx
+    .select({ id: ticketItems.id })
+    .from(ticketItems)
+    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+    .where(
+      and(
+        inArray(ticketItems.id, [...sent.ticketItemIds]),
+        gt(firedQuantity, workingOrderLines.servedQuantity),
+      ),
+    );
+  if (rows.length === 0) return null;
+  const live = new Set(rows.map((row) => row.id));
+  return {
+    places: sent.places,
+    ticketItemIds: live,
+    heldItemIds: new Set([...sent.heldItemIds].filter((id) => live.has(id))),
+  };
 }

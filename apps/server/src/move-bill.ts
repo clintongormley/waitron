@@ -1,12 +1,11 @@
 import { needsMoving, tableInService } from "@waitron/db";
-import { and, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
   diningTables,
   nowIso,
   orderGroups,
   parties,
   partyTableLabels,
-  ticketItems,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -22,9 +21,8 @@ import {
 } from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
-import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
+import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
-import { firedQuantity } from "./kitchen-ticket-state.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
@@ -651,28 +649,6 @@ export async function moveSettledBillToCounter(
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   await refreshSharedWarnings(tx, cfg, { orderId: billId });
   await enqueueMovedSlips(tx, cfg, before, billId);
-}
-
-/** `sent` narrowed to the items whose line has more fired than served; null when none is left. */
-async function workStillToCome(tx: Transaction, sent: SentWork | null): Promise<SentWork | null> {
-  if (sent === null) return null;
-  const rows = await tx
-    .select({ id: ticketItems.id })
-    .from(ticketItems)
-    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(
-      and(
-        inArray(ticketItems.id, [...sent.ticketItemIds]),
-        gt(firedQuantity, workingOrderLines.servedQuantity),
-      ),
-    );
-  if (rows.length === 0) return null;
-  const live = new Set(rows.map((row) => row.id));
-  return {
-    places: sent.places,
-    ticketItemIds: live,
-    heldItemIds: new Set([...sent.heldItemIds].filter((id) => live.has(id))),
-  };
 }
 
 /**
