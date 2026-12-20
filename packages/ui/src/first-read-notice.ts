@@ -228,8 +228,11 @@ export function holdRetryFocus(button: Element): (() => void) | undefined {
  * window, then a till top bar, then an `h1`. */
 function retryHeading(button: Element): Heading | undefined {
   for (let at: Element = button; ;) {
-    for (let el: Element | null = at; el; el = el.parentElement)
+    for (let el: Element | null = at; el; el = el.parentElement) {
       if (el instanceof WtDialog) return el;
+      const dialog = el.assignedSlot?.closest("wt-modal, wt-dialog");
+      if (dialog instanceof WtDialog) return dialog;
+    }
     const root = at.getRootNode() as Document | ShadowRoot;
     const heading =
       root.querySelector<HTMLElement>("wt-top-bar") ?? root.querySelector<HTMLElement>("h1");

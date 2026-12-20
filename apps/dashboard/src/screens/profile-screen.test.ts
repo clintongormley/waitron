@@ -331,10 +331,13 @@ describe("your profile", () => {
       expect(root.textContent).toContain(t("profile.google_load_failed"));
       await click(el, action);
       if (action === "change-password") input(el, "password", "draft-value");
-      await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!, {
-        timeout: 1200,
-      });
-      await flush(el);
+      const modal =
+        action === "remove-passkey"
+          ? root.querySelector("wt-delete-dialog")!.shadowRoot!.querySelector("wt-modal")!
+          : root.querySelector("wt-modal")!;
+      root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(modal.shadowRoot!.activeElement?.localName).toBe("h2"));
       expect(api.getGoogleConfig).toHaveBeenCalledTimes(2);
       expect(api.getProfile).toHaveBeenCalledTimes(1);
       expect(root.querySelector("[data-first-read-failed]")).toBeNull();
@@ -1189,7 +1192,7 @@ it("refreshes displayed profile data after an external change", async () => {
   );
 });
 
-it("clears the failed refresh panel above the details editor once the server answers again", async () => {
+it("clears the failed refresh panel while editing details once the server answers again", async () => {
   const liveData = new LiveData();
   const api = Object.assign(apiStub(), { liveData });
   const { el } = await mountWidget<ProfileScreen>("dashboard-profile-screen", {
@@ -1212,6 +1215,7 @@ it("clears the failed refresh panel above the details editor once the server ans
       "Back again",
     ),
   );
+  await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   expect(await bottomOf(el)).toBe("");
 });
