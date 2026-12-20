@@ -4,7 +4,6 @@ import { attendanceEntry, attendanceInbox, attendancePrompt } from "../test/atte
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
-import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -362,7 +361,7 @@ describe("till clocking integration", () => {
     expect(f.api.login).toHaveBeenCalledWith("p1", "5555");
   });
 
-  it("a keyboard Try again on a failed clock read keeps focus on the clock-in page once it loads", async () => {
+  it("a keyboard Try again on a failed clock read hands focus to the clock-in heading once it loads", async () => {
     const f = await clockApp();
     f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));
     await signIn(f.el);
@@ -378,11 +377,8 @@ describe("till clocking integration", () => {
     await vi.waitFor(() =>
       expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
     );
-    await vi.waitFor(() =>
-      expect(composedContains(clockPage(f.el)!, deepActiveElement()), "focus on the page").toBe(
-        true,
-      ),
-    );
+    const heading = clockPage(f.el)!.shadowRoot!.querySelector("h1");
+    await vi.waitFor(() => expect(clockPage(f.el)!.shadowRoot!.activeElement).toBe(heading));
   });
 
   it("Not now after a failed clock read records a held-back sign-in as it is pressed and opens the till", async () => {

@@ -738,13 +738,9 @@ it("a keyboard Try again on a failed read hands focus to the page's heading once
   const heading = document.createElement("h1");
   heading.textContent = "My hours";
   host.prepend(heading);
-  const load = () => {
-    Object.assign(el, { error: "", view: hoursView() });
-  };
-  el.addEventListener("hours-refresh", load);
   el.retryRead = async () => {
     await Promise.resolve();
-    load();
+    Object.assign(el, { error: "", view: hoursView() });
   };
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");

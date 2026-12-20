@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { formatMoney } from "@waitron/shared";
 import {
   blurAll,
@@ -540,15 +540,16 @@ describe("till-bill-refund-dialog: how much and why", () => {
     el.reasonsFailure = { failed: "adjust.reasons_error" };
     el.reasonsLoading = false;
     await el.updateComplete;
-    const retried = capture<unknown>(el, "bill-refund-reasons");
+    const retried = vi.fn(async () => {});
+    el.retryReasons = retried;
     await click(el, "[data-reasons-retry] [data-first-read-retry]");
-    expect(retried).toHaveLength(1);
+    expect(retried).toHaveBeenCalledOnce();
 
     el.reasonsLoading = true;
     await el.updateComplete;
     expect(field(el, "reason")!.disabled).toBe(true);
     await click(el, "[data-reasons-retry] [data-first-read-retry]");
-    expect(retried).toHaveLength(1);
+    expect(retried).toHaveBeenCalledOnce();
 
     el.reasons = reasons;
     el.reasonsLoading = false;
@@ -557,20 +558,17 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(field(el, "reason")!.value).toBe("");
   });
 
-  it("a keyboard Try again on the failed reasons read keeps focus in the window once they load", async () => {
+  it("a keyboard Try again on the failed reasons read hands focus to the window's heading once they load", async () => {
     const el = await mount({ reasons: null, reasonsFailure: { failed: "adjust.reasons_error" } });
-    const load = () => Object.assign(el, { reasons, reasonsFailure: undefined });
-    el.addEventListener("bill-refund-reasons", load);
     el.retryReasons = async () => {
       await Promise.resolve();
-      load();
+      Object.assign(el, { reasons, reasonsFailure: undefined });
     };
     root(el).querySelector<HTMLElement>("[data-reasons-retry] [data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(field(el, "reason")).not.toBeNull());
-    await vi.waitFor(() =>
-      expect(composedContains(el, deepActiveElement()), "focus in the window").toBe(true),
-    );
+    const heading = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("h2");
+    await vi.waitFor(() => expect(deepActiveElement()).toBe(heading));
   });
 
   it("says so when the venue has no Void reasons", async () => {

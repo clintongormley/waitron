@@ -31,7 +31,6 @@ import {
 import { TillLockScreen } from "./till-lock-screen.js";
 import type { TillAccountVisit } from "./till-account-visit-screen.js";
 import { TillApi } from "../api/client.js";
-import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
@@ -756,7 +755,7 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
   });
 
-  it("a keyboard Try again on the visitor's failed clock read keeps focus in the visit once it loads", async () => {
+  it("a keyboard Try again on the visitor's failed clock read hands focus to the visit's heading once it loads", async () => {
     const locale = currentLocale();
     setLocale("en-GB");
     reloadVisitor();
@@ -794,9 +793,8 @@ describe("till-lock-screen", () => {
     await expect
       .element(page.getByRole("button", { name: /^Clock in/ }), { timeout: 2000 })
       .toBeVisible();
-    await vi.waitFor(() =>
-      expect(composedContains(visit(), deepActiveElement()), "focus in the visit").toBe(true),
-    );
+    const heading = visit().shadowRoot!.querySelector("h1");
+    await vi.waitFor(() => expect(visit().shadowRoot!.activeElement).toBe(heading));
   });
 
   async function openVisitWithQuestions(questions: number) {
@@ -1667,6 +1665,7 @@ describe("till-lock-screen", () => {
       const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
         api: stubApi(),
         kitchenLoading: true,
+        retryKitchen: async () => {},
       });
       await flushFake(el);
       const stage = () => query(el, ".first-read-notice")?.getAttribute("data-stage");
@@ -2767,7 +2766,10 @@ describe("the staff chooser and the PIN screen share one frame", () => {
   it("keeps kitchen Retry inside the failed-load panel on a phone", async () => {
     await page.viewport(390, 600);
     await frame();
-    const el = await mountInShell([ana, ben], { kitchenUnavailable: true });
+    const el = await mountInShell([ana, ben], {
+      kitchenUnavailable: true,
+      retryKitchen: async () => {},
+    });
     const retry = rect(el, "[data-first-read-retry]");
     const notice = rect(el, ".first-read-notice");
     expect(retry.left).toBeGreaterThanOrEqual(notice.left);

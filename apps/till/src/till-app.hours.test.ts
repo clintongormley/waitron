@@ -26,7 +26,6 @@ import { formatBusinessDate } from "@waitron/shared";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
-import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { AttendanceInbox, PersonHours } from "./api/client.js";
 import type { ResumedSession } from "./api/device-session-api.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
@@ -618,7 +617,7 @@ it("a failed calendar-day read offers Retry, which reads the day again", async (
     expect(day()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
   );
 });
-it("a keyboard Try again on a failed calendar-day read keeps focus in the day once it loads", async () => {
+it("a keyboard Try again on a failed calendar-day read hands focus to the day's top bar once it loads", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
   await working(f.el);
@@ -641,9 +640,8 @@ it("a keyboard Try again on a failed calendar-day read keeps focus in the day on
   await vi.waitFor(() =>
     expect(day().shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
   );
-  await vi.waitFor(() =>
-    expect(composedContains(day(), deepActiveElement()), "focus in the day").toBe(true),
-  );
+  const bar = day().shadowRoot!.querySelector("wt-top-bar[data-close]");
+  await vi.waitFor(() => expect(day().shadowRoot!.activeElement).toBe(bar));
 });
 it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
   const row = "[data-my-hours]";
