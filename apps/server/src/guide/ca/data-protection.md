@@ -118,8 +118,8 @@ hagis posat les teves dades.
 
 Copia i adapta el paràgraf següent.
 
-**Protecció de dades.** _Raó social del local_ fa servir el teu nom, NIF i adreça per emetre la
-factura. Drets i més informació a _adreça de la pàgina de privacitat_.
+**Protecció de dades.** _Raó social del local_ tracta el vostre nom, el vostre NIF i la vostra
+adreça per emetre la factura. Drets i més informació: _adreça de la pàgina de privacitat_.
 
 Consulta amb l’assessor si la llei exigeix una línia sobre privacitat a la factura mateixa.
 
@@ -134,10 +134,10 @@ reserva](modules.md#booking-payment-record)).
 
 Copia i adapta el paràgraf següent.
 
-**Reserva.** _Raó social del local_ conserva el teu nom i telèfon per a la reserva. Si ens
-comuniques una al·lèrgia, l’anotem per preparar el menjar amb seguretat. Pots demanar-nos accés a
+**Reserva.** _Raó social del local_ conserva el vostre nom i telèfon per a la reserva. Si ens
+comuniqueu una al·lèrgia, l’anotem per preparar el menjar amb seguretat. Podeu demanar-nos accés a
 les dades, que les corregim o les esborrem, i exercir els altres drets de protecció de dades.
-Trobaràs més informació a _adreça de la pàgina de privacitat_.
+Trobareu més informació a _adreça de la pàgina de privacitat_.
 
 Abans del primer enviament, la caixa demana al personal que respongui **Hi ha al·lèrgies en aquesta
 taula?** Dona l’avís sobre al·lèrgies abans de recollir les dades, tant si han reservat com si no.
@@ -147,8 +147,8 @@ el nom del client. Inclou també aquests clients a l’avís de privacitat.
 Copia i adapta el paràgraf següent.
 
 **Al·lèrgies.** _Raó social del local_ registra a qui afecta l’al·lèrgia, els al·lèrgens i les notes
-que ens donis per a l’estació per preparar el menjar amb seguretat. L’estació rep aquestes dades.
-Pots demanar-nos accés a les dades, que les corregim o les esborrem, i exercir els altres drets de
+que ens doneu per a l’estació per preparar el menjar amb seguretat. L’estació rep aquestes dades.
+Podeu demanar-nos accés a les dades, que les corregim o les esborrem, i exercir els altres drets de
 protecció de dades. Més informació a _correu electrònic de privacitat_ i _adreça de la pàgina de
 privacitat_.
 
@@ -193,8 +193,8 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiquis els p
 
 Per començar la pàgina, copia i adapta aquest paràgraf.
 
-**Qui és responsable de les teves dades.** _Raó social del local_ (_NIF_), _adreça_. Per a qualsevol
-qüestió sobre les teves dades, escriu a _correu electrònic de privacitat_.
+**Qui és responsable de les vostres dades.** _Raó social del local_ (_NIF_), _adreça_. Per a qualsevol
+qüestió sobre les vostres dades, escriviu a _correu electrònic de privacitat_.
 
 ## La pàgina i el correu de privacitat a Waitron {#privacy-settings}
 
