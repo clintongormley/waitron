@@ -221,7 +221,7 @@ interface CalendarDayBoxView {
   retry: () => void;
   readOnly: boolean;
   close: (event: Event) => void;
-  special?: { name: string; open: () => void };
+  special?: { href: string; name: string; open: () => void };
   season?: { name: string; href: string; open: () => void };
   addSpecial?: () => void;
   openWeek?: () => void;
@@ -264,7 +264,12 @@ function calendarDayBox(view: CalendarDayBoxView) {
     }
     ${
       special
-        ? html`<wt-button variant="primary" data-test="special-edit" @click=${special.open}
+        ? html`<wt-button
+            variant="primary"
+            data-test="special-edit"
+            data-own-click
+            href=${special.href}
+            @click=${followDayLink(special.open)}
             >${format("day.edit_special", { name: special.name })}</wt-button
           >`
         : season
@@ -359,6 +364,7 @@ interface DayBoxView extends DayBoxReads {
     address: { specialDayId: string | null; date: LocalDate | null },
     holidays?: readonly HolidayFact[],
   ) => unknown;
+  specialHref: (id: string) => string;
   seasonHref: (seasonId: string) => string;
   openSeason: (seasonId: string) => unknown;
   openWeek?: () => unknown;
@@ -386,6 +392,7 @@ export function dayBoxTemplate(view: DayBoxView) {
       !readOnly && specialDayId
         ? {
             name: day!.specialDay!.name,
+            href: view.specialHref(specialDayId),
             open: act(() => openSpecial({ specialDayId, date: null })),
           }
         : undefined,

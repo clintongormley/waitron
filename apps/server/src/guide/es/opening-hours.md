@@ -12,7 +12,7 @@ En el móvil, la vista Mes muestra una fila por fecha. Consulta los nombres sobr
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, busca debajo del departamento las zonas con un horario distinto. Las franjas marcan cuándo está cerrada la zona mientras el departamento sigue abierto. Pulsa el encabezado del día o una barra de color para consultar su horario.
 
-Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo **Editar la semana estándar de Otoño**. Para una excepción, elige **Crear un día especial** o edita el día especial que aparece.
+Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo **Editar la semana estándar de Otoño**. Para una excepción, elige **Crear un día especial** o edita el día especial que aparece. Haz clic con el botón derecho en el enlace **Editar** del día especial para abrirlo en otra pestaña.
 
 ## Lee las marcas del calendario {#calendar-marks}
 

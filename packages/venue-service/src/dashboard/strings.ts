@@ -130,6 +130,8 @@ const en = {
   "special.add_to": "Add to {name}",
   "special.delete": "Delete {name}?",
   "special.delete_repeat": "This removes it every year.",
+  "special.not_found": "This special day no longer exists.",
+  "special.view_denied": "You don't have permission to view this special day.",
   "special.load_error": "This special day could not be loaded.",
   "special.replacement_pending": "The replacement hours are not loaded yet. Save will try again.",
   "special.open": "Open",
@@ -1184,6 +1186,8 @@ const es: Record<keyof typeof en, string> = {
   "special.add_to": "Añadir a {name}",
   "special.delete": "¿Eliminar {name}?",
   "special.delete_repeat": "Se elimina de todos los años.",
+  "special.not_found": "Este día especial ya no existe.",
+  "special.view_denied": "No tienes permiso para ver este día especial.",
   "special.load_error": "No se ha podido cargar este día especial.",
   "special.replacement_pending":
     "Aún no se han cargado los horarios de sustitución. Guardar lo intentará de nuevo.",

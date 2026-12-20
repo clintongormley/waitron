@@ -96,7 +96,12 @@ interface Recorded {
   holding?: string[];
 }
 function request(recorded: Recorded): DashboardRequest {
-  const days: Record<string, SpecialDayDetail> = { sd1: storedDay(), sd2: fair, sd3: labourDay };
+  const days: Record<string, SpecialDayDetail> = {
+    sd1: storedDay(),
+    sd2: fair,
+    sd3: labourDay,
+    company: storedDay({ id: "company", name: "Company dinners" }),
+  };
   return (async (path: string, method: string, body: unknown) => {
     if (method !== "GET") {
       recorded.writes.push([path, method, body]);
@@ -131,6 +136,7 @@ function request(recorded: Recorded): DashboardRequest {
     const day = /\/special-days\/([^/?]+)$/.exec(path);
     if (day) {
       const found = days[decodeURIComponent(day[1]!)];
+      if (day[1] === "denied") throw { code: "authorization.not_permitted" };
       if (!found) throw { code: "special_day.not_found" };
       return structuredClone(found);
     }
@@ -1314,6 +1320,70 @@ describe("links into the special-day painter", () => {
       .not.toBeNull();
     el.shadowRoot!.querySelector<HTMLElement>(`calendar-day-box [data-test=${test}]`)!.click();
   }
+
+  const filtered = "/opening-hours/view/month/department/bar/month/2026-12";
+  const editor = "/opening-hours/view/special-day/special-day/";
+  it("links Edit to the saved day and returns to the filtered Month", async () => {
+    const { el } = await mount(filtered);
+    dateButton(await shownMonth(el), "2026-12-14").click();
+    const link = () =>
+      el.shadowRoot!.querySelector("[data-test=special-edit]")?.shadowRoot?.querySelector("a");
+    await expect.poll(() => link()?.pathname).toBe(editor + "company");
+    const anchor = link()!;
+    const origin = location.pathname;
+    expect(origin).toContain("/department/bar/");
+    expect(new URL(anchor.href).searchParams.get("back")).toBe(origin);
+    const pushed = pushedPaths();
+    const stop = captureAppLinks(el, isDashboardPath, () => {
+      throw Error("Edit handles its own click");
+    });
+    onTestFinished(stop);
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }, { button: 2 }]) {
+      const event = new MouseEvent("click", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...init,
+      });
+      let handled = true;
+      el.addEventListener(
+        "click",
+        (e) => {
+          handled = e.defaultPrevented;
+          e.preventDefault();
+        },
+        { once: true },
+      );
+      anchor.dispatchEvent(event);
+      expect(handled).toBe(false);
+      expect(anchor.isConnected).toBe(true);
+    }
+    await userEvent.click(anchor);
+    expect(nameOf(await shownPainter(el))).toBe("Company dinners");
+    expect(location.href).toBe(anchor.href);
+    expect(pushed()).toEqual([editor + "company"]);
+    history.back();
+    await expect.poll(() => painterOf(el)).toBeNull();
+    expect(location.pathname).toBe(origin);
+    history.forward();
+    expect(nameOf(await shownPainter(el))).toBe("Company dinners");
+  });
+
+  it("closes a fresh special-day link to its filtered Month", async () => {
+    const { el } = await mount(editor + "sd1?back=" + encodeURIComponent(filtered));
+    await cancel(await shownPainter(el));
+    await expect.poll(() => location.pathname).toBe(filtered);
+  });
+
+  it.each([
+    ["gone", "This special day no longer exists."],
+    ["denied", "You don't have permission to view this special day."],
+  ])("explains a %s special day on Calendar", async (id, message) => {
+    const { el } = await mount(editor + id + "?back=" + encodeURIComponent(filtered));
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-banner")?.message).toBe(message);
+    expect(location.pathname).toBe(filtered);
+    expect(painterOf(el)).toBeNull();
+  });
 
   it("the Year's box's Edit special day on a special day's date opens the painter on it, and closing goes back to that year", async () => {
     const { el } = await mount("/opening-hours/view/year/year/2026", false, [], ["2026-12"]);

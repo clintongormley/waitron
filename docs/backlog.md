@@ -765,6 +765,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Rota links to staffing for seasons and special days from Month, Week and setup.
   In Calendar, **Set hours** and the read-only season name link to the standard week.
   **Edit name, colour and dates** opens the saved season over the same Calendar view.
+  In a date’s details, **Edit** links to the saved special day.
   In **Edit courses…**, click the row or **Rename** to edit in place. Open either link in a new tab
   to edit on Courses.
   [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)

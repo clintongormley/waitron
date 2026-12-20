@@ -22,7 +22,7 @@ The combined estimate exceeds 400 lines. Run each named test first to see the mi
 **Calendar · 65 production lines, 90 test lines** in `packages/venue-service/src/dashboard/`
 
 - In `opening-hours-day.ts` use `followDayLink` for saved Edit. Close the day box before opening. Pass `withCalendarOrigin(this.specialUrl({ specialDayId, date: null })).href` alongside `weekHref` to share the editor’s encoded return address. Move return handling from `opening-hours-screen.ts` (1,750/1,750) to `opening-hours-paths.ts`. Have `special-day-painter.ts` report missing or denied opening reads to Calendar.
-- In `opening-hours-screen.special-day.test.ts` check “Edit returns to the filtered Month”, a deleted day and read-only entry from Periods. Run `opening-hours-screen.unsaved.test.ts` for drafts.
+- In `opening-hours-screen.special-day.test.ts` check “Edit returns to the filtered Month”, missing and denied reads, one history step, Back, Forward, Close in a new tab and read-only entry from Periods. Run `opening-hours-screen.unsaved.test.ts` for drafts.
 
 **Photos · 180 production lines, 165 test lines** in `packages/media/src/dashboard/`
 
@@ -34,6 +34,8 @@ The combined estimate exceeds 400 lines. Run each named test first to see the mi
 - Register `/email/message/<id>` in `navigation.ts`. In `screens/email-screen.ts` (625/1,000) replace each message button with one named link. Use UI’s `item-address.ts` for history. Keep the inline body and account link on both entry paths, with Back clearing the message (watcher, 20 Dec 2026 03:32, “Draw nothing new.”). Require `local_capture` and `canReadCaptured` (`person.admin`) before reading and displaying.
 - In `screens/email-screen.test.ts` check “Older message opens by ID”, no read when denied, late replies after permission loss and retry. Check accessibility in `screens/email-screen.a11y.test.ts` and manager versus admin in `dashboard-app.test.ts`. Rebase if D’s A1799 lands first.
 
-**Each PR** · Check one push on click or Enter, Back to close, Forward to reopen and, for windows, Close on fresh entry returning to the list. Ignore late replies. Missing or forbidden items leave the permitted list with one localized reason from each module’s `strings.ts` or Email’s `i18n/codes.ts`. Keep temporary failures retryable. Show local English and Spanish phone and desktop screenshots in both themes. Try Ctrl/Cmd-click, middle-click and the right-click menu. The new tab shows the item with its list and the original stays put.
+**Photos and Email** · In `image-library.test.ts` and `screens/email-screen.test.ts` respectively, check one push per open, a typed address and late replies. Leave Back, Forward and Close on a fresh entry to `packages/ui/src/dialog-entry-history.test.ts`. In the Photos PR update C122 in `docs/backlog/dashboard.md` and note that Translations could link directly to the photo.
+
+**Each PR** · Missing or forbidden items leave the permitted list with one localized reason from each module’s `strings.ts` or Email’s `i18n/codes.ts`. Keep temporary failures retryable. Show local English and Spanish phone and desktop screenshots in both themes. Try Ctrl/Cmd-click, middle-click and the right-click menu. The new tab shows the item with its list and the original stays put.
 
 Update the matching `apps/server/src/guide/{en,es}/{opening-hours,content-and-images,email}.md` and A1844 in `docs/{backlog,backlog/dashboard}.md`. Leave day selection, Add, delivery retries, Products and Translations alone.

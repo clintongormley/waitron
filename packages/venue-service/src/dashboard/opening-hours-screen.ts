@@ -45,7 +45,7 @@ import {
   periodsPath,
   closeLinkedPainter,
   keepPainterOrigin,
-  painterOrigin,
+  calendarReturn,
   seasonPainterPath,
   specialDayPainterPath,
 } from "./opening-hours-paths.js";
@@ -1090,7 +1090,6 @@ export class OpeningHoursScreen extends LitElement {
     await this.writeAddress(this.seasonWeekUrl(seasonId));
     this.markPushedPainter(wasOpen);
   }
-  /** Whether a painter, of a season or of a special day, is drawn over the view. */
   private overlaid() {
     return this.painter !== undefined || this.special !== undefined;
   }
@@ -1106,7 +1105,6 @@ export class OpeningHoursScreen extends LitElement {
     url.searchParams.delete("station");
     return url;
   }
-  /** Opens the special-day painter over the current view; `holidays` are the ones the view sent. */
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
     this.sentHolidays = address.date ? { date: address.date, holidays } : undefined;
@@ -1138,6 +1136,12 @@ export class OpeningHoursScreen extends LitElement {
     const { epoch, index } = guard.position;
     return `${epoch}:${index}` === pushed.entry;
   }
+  private refusePainter(message: string) {
+    const destination = calendarReturn(this.baseHref);
+    void this.writeAddress(destination, true).then(() => {
+      if (this.followedHref === destination.href) this.seasonActionError = message;
+    });
+  }
   private painterTarget(model: OpeningHoursModel, named: PainterAddress) {
     const active = model.departments.filter((department) => department.active);
     const department = active.find((candidate) => candidate.id === named.departmentId) ?? active[0];
@@ -1155,17 +1159,8 @@ export class OpeningHoursScreen extends LitElement {
     if (!named || !this.model) return;
     const target = this.painterTarget(this.model, named);
     if (named.seasonId && target.seasonId !== named.seasonId) {
-      const current = new URL(navigationGuardFor(window)?.href ?? location.href);
-      // Only Calendar can show the missing-season notice. Close can also return to Periods.
-      const back = painterOrigin(current);
-      const destination =
-        back && /^\/opening-hours\/view\/(year|month|week)(?:\/|$)/.test(back.pathname)
-          ? back
-          : new URL(this.baseHref ?? hoursPath(), current);
       this.painter = undefined;
-      void this.writeAddress(destination, true).then(() => {
-        this.seasonActionError = t("season.not_found");
-      });
+      this.refusePainter(t("season.not_found"));
       return;
     }
     if (
@@ -1268,6 +1263,9 @@ export class OpeningHoursScreen extends LitElement {
       .addDate=${specialDayId === null ? null : date}
       .holidays=${holidays}
       .readOnly=${this.readOnly}
+      @special-day-unavailable=${(event: CustomEvent<string>) => {
+        if (this.currentPainter(event)) this.refusePainter(event.detail);
+      }}
       @special-day-saved=${(event: CustomEvent<{ detail: SpecialDayDetail; clean: boolean }>) => {
         event.stopPropagation();
         if (!this.currentPainter(event)) return;
@@ -1483,6 +1481,8 @@ export class OpeningHoursScreen extends LitElement {
         this.shadowRoot?.querySelector("calendar-day-box")?.hide();
       },
       openSpecial: (address, holidays) => this.openSpecialPainter(address, holidays),
+      specialHref: (specialDayId) =>
+        this.withCalendarOrigin(this.specialUrl({ specialDayId, date: null })).href,
       seasonHref: this.weekHref,
       openSeason: (seasonId) => this.openPainter(seasonId),
       openWeek:
