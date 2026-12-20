@@ -164,7 +164,7 @@ it("re-checks the name as it is typed after a refused press, and the button work
   expect(join).not.toHaveBeenCalled();
 });
 
-it("posts only the name and shows the two-digit number, announced, with 'waiting for approval'", async () => {
+it("posts only the name and shows the two-digit number, announced, with 'waiting to be paired'", async () => {
   const join = vi.fn().mockResolvedValue({ joinId: "jr-9", verificationNumber: "47" });
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
     api: stubApi({ join }),

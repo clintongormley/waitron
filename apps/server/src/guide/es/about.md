@@ -13,8 +13,8 @@ Para abrirla:
 - En un dispositivo TPV, elige **Acerca de Waitron** en **Más** (☰). Abre primero **Este dispositivo** si
   **Más** está en la barra inferior.
 - En una pantalla de estación, en la pantalla de inicio de sesión de un dispositivo TPV, en las
-  pantallas **Configurar este dispositivo** y **Esperando aprobación**, y en el asistente de
-  configuración, elige **ⓘ**.
+  pantallas **Configurar este dispositivo** y **Esperando el emparejamiento**, y en el asistente
+  de configuración, elige **ⓘ**.
 - Antes de configurar el servidor, o mientras está detenido, abre `/legal/declaration` en la
   dirección del servidor.
 
