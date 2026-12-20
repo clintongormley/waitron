@@ -410,7 +410,7 @@ it.each([
       subject:
         expected === "es-ES"
           ? boxEmailMessage("start.replaced", "es", "Corner Bistro").subject
-          : "Corner Bistro: " + words.title,
+          : "Corner Bistro: " + words.title.toLowerCase(),
       text: words.body + " " + words.recovery,
     });
   },

@@ -1,3 +1,4 @@
+import { catalanPrefix } from "./catalan-mail.js";
 export const EMAIL_CHANGED_WORDS = {
   en: {
     subject: "Your sign-in email was changed",
@@ -12,10 +13,10 @@ export const EMAIL_CHANGED_WORDS = {
   "ca-ES": {
     subject: "Ha canviat el teu correu d’accés",
     text: (actor: string, venue: string, when: string) =>
-      `${actor} ha canviat el correu amb què accedeixes a ${venue} el ${when}. Ara els missatges del teu compte s’envien a la nova adreça.`,
+      `${actor} ha canviat el correu amb què accedeixes a ${venue} ${catalanPrefix("el", when)}${when}. Ara els missatges del teu compte s’envien a la nova adreça.`,
   },
   "ca-ES-valencia": {
     text: (actor: string, venue: string, when: string) =>
-      `${actor} ha canviat el correu amb què accedixes a ${venue} el ${when}. Ara els missatges del teu compte s’envien a la nova adreça.`,
+      `${actor} ha canviat el correu amb què accedixes a ${venue} ${catalanPrefix("el", when)}${when}. Ara els missatges del teu compte s’envien a la nova adreça.`,
   },
 } as const;

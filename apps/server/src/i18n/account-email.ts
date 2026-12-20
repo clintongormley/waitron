@@ -1,3 +1,4 @@
+import { catalanPrefix } from "./catalan-mail.js";
 export const ACCOUNT_EMAIL_WORDS = {
   en: {
     invitationSubject: "Set up your Waitron account",
@@ -61,9 +62,10 @@ export const ACCOUNT_EMAIL_WORDS = {
       `Introdueix-la al camp Contrasenya a ${dashboard}.`,
     emailChangeAction: "confirmar la teva nova adreça de correu",
     emailChangeLink: "Obre el teu perfil de Waitron",
-    expires: (expiry: string) => `Aquest enllaç d’un sol ús caduca el ${expiry}.`,
+    expires: (expiry: string) =>
+      `Aquest enllaç d’un sol ús caduca ${catalanPrefix("el", expiry)}${expiry}.`,
     emailChangeCode: (code: string, expiry: string) =>
-      `Introdueix ${code} al teu perfil de Waitron. El codi caduca el ${expiry}.`,
+      `Introdueix ${code} al teu perfil de Waitron. El codi caduca ${catalanPrefix("el", expiry)}${expiry}.`,
     ignore: "Si no esperaves aquest correu, el pots ignorar.",
     privacy: "Avís de privacitat",
   },
@@ -76,9 +78,10 @@ export const ACCOUNT_EMAIL_WORDS = {
     temporaryPasswordEntry: (dashboard: string) =>
       `Introduïx-la al camp Contrasenya a ${dashboard}.`,
     emailChangeAction: "confirmar la teua nova adreça de correu",
-    expires: (expiry: string) => `Este enllaç d’un sol ús caduca el ${expiry}.`,
+    expires: (expiry: string) =>
+      `Este enllaç d’un sol ús caduca ${catalanPrefix("el", expiry)}${expiry}.`,
     emailChangeCode: (code: string, expiry: string) =>
-      `Introduïx ${code} al teu perfil de Waitron. El codi caduca el ${expiry}.`,
+      `Introduïx ${code} al teu perfil de Waitron. El codi caduca ${catalanPrefix("el", expiry)}${expiry}.`,
     ignore: "Si no esperaves este correu, el pots ignorar.",
   },
 } as const;

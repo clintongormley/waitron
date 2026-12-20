@@ -1,3 +1,4 @@
+import { boxEmailMessage } from "../box-alert-email.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
 import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
@@ -9,8 +10,8 @@ it.each([
   ["ca-ES-valencia", "Introduïx", "este"],
 ] as const)("gives the profile code and link expiry in %s", (locale, enter, link) => {
   const words = mailWords(ACCOUNT_EMAIL_WORDS, locale);
-  expect(words.emailChangeCode("012345", "13:00")).toBe(
-    `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13:00.`,
+  expect(words.emailChangeCode("012345", "13 de març")).toBe(
+    `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13 de març.`,
   );
   expect(words.useLink).toBe(`Fes servir ${link} enllaç per`);
   expect(words.expires("Friday")).toContain("Friday");
@@ -73,4 +74,21 @@ describe("attendance email wording", () => {
       expect(words.text("2026-01-05", "Harbour", clockOut)).toBe(text);
     },
   );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)("elides names and dates in %s mail", (locale) => {
+  const clock = boxEmailMessage("clock.corrected", locale, "Bistro", {
+    person: "Ana",
+    before: "2026-03-11T12:00:00Z",
+    beforeOffsetMinutes: 0,
+  });
+  expect(clock.text).toContain("dispositiu d’Ana");
+  expect(clock.text).toContain("d’11/03/2026");
+  expect(
+    boxEmailMessage("start.unplanned_stop", locale, "Bistro", {
+      lastRunningAt: "2026-03-01T12:00:00Z",
+      lastRunningOffsetMinutes: 0,
+    }).text,
+  ).toContain("l’01/03/2026");
+  expect(mailWords(ACCOUNT_EMAIL_WORDS, locale).expires("11 de març")).toContain("l’11 de març");
 });

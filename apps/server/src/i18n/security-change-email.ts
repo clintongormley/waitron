@@ -1,3 +1,4 @@
+import { catalanPrefix } from "./catalan-mail.js";
 const catalanChanges = {
   password_changed: "Ha canviat la teva contrasenya.",
   passkey_added: "S’ha afegit una clau d’accés al teu compte.",
@@ -58,11 +59,11 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
     managerPin: {
       subject: "Ha canviat el teu PIN de Waitron",
       text: (editorName: string, venue: string, at: string) =>
-        `${editorName} ha canviat el teu PIN a ${venue} el ${at}.`,
+        `${editorName} ha canviat el teu PIN a ${venue} ${catalanPrefix("el", at)}${at}.`,
     },
     changes: catalanChanges,
     text: (venue: string, change: string, when: string) =>
-      `${venue}: ${change} Canvi fet el ${when}.\n\nSi no has estat tu, accedeix al teu compte, elimina qualsevol mètode d’accés que no reconeguis i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restableixi l’accés.`,
+      `${venue}: ${change} Canvi fet ${catalanPrefix("el", when)}${when}.\n\nSi no has estat tu, accedeix al teu compte, elimina qualsevol mètode d’accés que no reconeguis i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restableixi l’accés.`,
   },
   "ca-ES-valencia": {
     changes: {
@@ -71,6 +72,6 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
       email_changed: "Ha canviat la teua adreça de correu d’accés.",
     },
     text: (venue: string, change: string, when: string) =>
-      `${venue}: ${change} Canvi fet el ${when}.\n\nSi no has sigut tu, accedix al teu compte, elimina qualsevol mètode d’accés que no reconegues i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restablisca l’accés.`,
+      `${venue}: ${change} Canvi fet ${catalanPrefix("el", when)}${when}.\n\nSi no has sigut tu, accedix al teu compte, elimina qualsevol mètode d’accés que no reconegues i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restablisca l’accés.`,
   },
 } as const;
