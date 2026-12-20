@@ -1,7 +1,7 @@
 # Aspecte
 
 Pots donar al panell de gestió i als punts de venda els colors del local en lloc del blau de Waitron.
-A **Configuració del local → Aspecte** veus el disseny actual. Si eres gerent, pots provar els canvis
+A **Configuració del local → Aspecte** veus el disseny actual. Si eres responsable, pots provar els canvis
 i veure com queden abans que els veja ningú més.
 
 ## Consulta el disseny actual {#look}
@@ -34,14 +34,14 @@ Cada fila d’ajustos a mà apareix quan dones un valor propi almenys a una de l
 **On es mostra** enumera el panell de gestió, els punts de venda, els dispositius de mà i les
 pantalles d’estació, i indica on s’imprimix el logotip. Cada pantalla té la seua opció
 **Clar**, **Fosc** o **Dispositiu**. Per canviar l’estil d’una carta per als clients, obri-la
-a **Cartes**, ves a **Carta per al client** i tria **Estil**.
+a **Cartes**, ves a **Carta per als clients** i tria **Estil**.
 
-Amb el rol de supervisor o un de superior pots obrir la pàgina i consultar totes dues targetes.
-Només els gerents i els administradors poden canviar el disseny.
+Amb el rol de **Supervisor** o un de superior pots obrir la pàgina i consultar totes dues targetes.
+Només qui té el rol de **Responsable** o **Administrador** pot canviar el disseny.
 
 ## Edita un tema {#edit}
 
-Si eres gerent o administrador, a **Disseny** sempre tens **Edita** per obrir el tema en ús.
+Si eres **Responsable** o **Administrador**, a **Disseny** sempre tens **Edita** per obrir el tema en ús.
 A la targeta **Temes**, més avall, selecciona la fila d’un tema guardat o tria **Edita** al seu menú.
 Pots obrir qualsevol dels dos enllaços en una pestanya nova o copiar-lo per tornar al mateix tema.
 Per començar de zero, tria **Afig un tema**.
@@ -107,7 +107,7 @@ Si un nom llarg ja no hi cap, ocupa una altra línia.
 Si la [llengua principal](content-and-images.md#languages) del local és el castellà, als botons
 de producte i a les línies del compte del punt de venda, una paraula de huit lletres o més del nom
 del producte es pot partir amb guionet entre síl·labes. Les més curtes no es partixen amb guionet.
-Si el navegador no separa les síl·labes en la llengua que fas servir, com passa amb l’anglés,
+Si el navegador no separa les síl·labes en la llengua del nom del producte, com passa amb l’anglés,
 les paraules que no caben al botó o a la línia es tallen sense guionet. Pot passar a qualsevol mida
 i és més freqüent amb el text gran.
 
@@ -131,7 +131,7 @@ Quan ja tens logotip, el camp mostra la imatge sobre una base blanca. Al costat 
 i, a sota, **Trau**. **Substituïx** obri la biblioteca per triar una altra imatge. **Trau** elimina
 del tema el logotip i la versió per a pantalles fosques. La imatge es queda a la biblioteca.
 
-A **Per a pantalles fosques (opcional)**, tria **+ Afig una versió per a pantalles fosques**.
+Quan ja tens logotip, a **Per a pantalles fosques (opcional)**, tria **+ Afig una versió per a pantalles fosques**.
 Pots triar una segona imatge, per exemple un dibuix clar del logotip, que les pantalles fosques
 mostraran en lloc del principal. Fins que n’afiges una, hi diu «Si no n’hi ha cap, les pantalles
 fosques mostren el logotip sobre una base clara.» Esta versió té els seus propis botons
@@ -189,7 +189,7 @@ pot imprimir una imatge diferent de la resta del local. Al paper sempre s’impr
 principal, mai la versió per a pantalles fosques.
 
 Canviar o traure el logotip i activar un altre tema afecta el pròxim rebut o factura, encara que
-reimprimisques una venda anterior. Els temes que no estan en ús no s’imprimixen. Si el rebut ja
+reimprimisques una venda anterior. Només es pot imprimir el logotip del tema actiu si el departament no en té cap de propi. Si el rebut ja
 era a la cua, reimprimix-lo per obtindre una còpia amb el logotip nou.
 
 Si no has triat cap logotip a **Rebuts**, la previsualització mostra el del tema. Si Waitron
@@ -384,7 +384,7 @@ Busca **En ús** per saber quin tema veus a les pantalles del local. A la taula 
 la columna **Estat** també mostra avisos com «2 costen de llegir». A la llista estreta els trobaràs
 sota el nom del tema. El tema de Waitron porta la marca **Integrat**.
 
-Si eres gerent o administrador, tria **Afig un tema** sobre la taula per començar amb les opcions
+Si eres **Responsable** o **Administrador**, tria **Afig un tema** sobre la taula per començar amb les opcions
 de Waitron. Selecciona un tema que hages afegit per editar-lo o obri el menú d’accions de la fila.
 
 - **Edita** obri el tema a l’editor de **Disseny**. Si està inactiu, veuràs «El tema no està en ús.
@@ -394,7 +394,7 @@ de Waitron. Selecciona un tema que hages afegit per editar-lo o obri el menú d�
   de «(còpia)». La còpia queda inactiva tret que actives **Fes-lo servir ara a totes les pantalles**
   abans de guardar.
 - **Fes-lo servir a totes les pantalles** activa el tema. La fila del tema en ús omet esta opció.
-- **Elimina** suprimix el tema. La fila del tema obert a l’editor omet esta opció.
+- **Elimina…** suprimix el tema. La fila del tema obert a l’editor omet esta opció.
 
 El tema de Waitron no es pot editar, canviar de nom ni eliminar. A la seua fila només tens
 **Fes-ne una còpia…** i, quan fas servir un altre tema, **Fes-lo servir a totes les pantalles**.
@@ -404,7 +404,7 @@ Si eres supervisor, veuràs la llista sense **Afig un tema** ni els menús.
 
 **Posa un nom al tema** et demana un nom quan guardes per primera vegada el tema de Waitron o un
 tema nou i quan tries **Guarda com a tema nou…**, **Fes-ne una còpia…** o **Canvia el nom…**.
-El nom ha de tenir entre 1 i 60 caràcters. Els espais del principi i del final s’eliminen.
+El nom ha de tindre entre 1 i 60 caràcters. Els espais del principi i del final s’eliminen.
 
 Cada nom ha de ser únic, sense distingir majúscules i minúscules. Si ja tens un tema «Terrassa»
 i en vols dir «terrassa» a un altre, veuràs «Ja hi ha un tema amb este nom.»
@@ -419,11 +419,11 @@ El diàleg sempre mostra **Fes-lo servir ara a totes les pantalles**, excepte qu
 Tria **Fes-lo servir a totes les pantalles** i revisa què canviarà abans de prémer **Fes-lo servir**.
 El teu panell canvia de seguida, les altres pantalles s’actualitzen després i els rebuts i les
 factures que corresponguen portaran el logotip del tema. Revisa la llista **Costa de llegir** si ix.
-Prem **Enrere** per mantenir el tema actual. Per recuperar el disseny de Waitron durant el servei,
+Prem **Enrere** per mantindre el tema actual. Per recuperar el disseny de Waitron durant el servei,
 tria **Fes-lo servir a totes les pantalles** a la fila de Waitron.
 
 ## Elimina un tema {#delete}
 
-**Elimina** et demana confirmació amb el nom del tema i t’avisa que no podràs desfer l’acció.
+**Elimina…** et demana confirmació amb el nom del tema i t’avisa que no podràs desfer l’acció.
 Si és el tema en ús, a **Què canvia** veuràs que en eliminar-lo totes les pantalles passaran
 al tema de Waitron. S’actualitzaran igual que quan actives un tema.

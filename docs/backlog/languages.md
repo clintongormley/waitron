@@ -28,6 +28,7 @@ their full text.
 
 - **Help (A2132).** Devices, Card readers, Modules, Email and Appearance are staged in Catalan and Valencian for local preview.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
+  In Appearance, check «Rebuts» against the department tab once both translations are available.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
   `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
   Decide how to handle two gaps before release. Cloud requests English for regional languages (`apps/server/src/cloud-email.ts:340`), and certificate expiry emails still lack Catalan and Valencian.
