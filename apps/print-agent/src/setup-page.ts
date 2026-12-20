@@ -345,7 +345,6 @@ function renderRoot(
   refusal?: Refusal,
 ): string {
   const sections: string[] = [];
-  const line = refusal === undefined ? "" : formLine(words[refusal]);
   const connectedCard = snapshot.joined || snapshot.status.phase !== "unconfigured";
   if (connectedCard) sections.push(connectionCard(snapshot.status, words));
 
@@ -356,6 +355,8 @@ function renderRoot(
     (snapshot.status.phase !== "spare_box" || snapshot.resetAt !== undefined);
   const besideButton =
     offerReset && refusal === (snapshot.resetAt === undefined ? "resetUnavailable" : "noReset");
+  const line =
+    refusal === undefined ? "" : formLine(besideButton ? words.requestFailed : words[refusal]);
   if (connectedCard && !besideButton) sections.push(line);
   if (!snapshot.joined) {
     const form = formCard(

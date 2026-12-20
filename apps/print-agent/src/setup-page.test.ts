@@ -548,7 +548,7 @@ describe("createSetupApp — mutations", () => {
     const response = await request(app, "/setup", setupRequest, address);
     expect(response.status).toBe(expectedStatus);
     if (expectedStatus === 409) {
-      const html = await refusal(response, "The print agent is already joined.");
+      const html = await refusal(response, "This print agent has already joined a box.");
       expect(html).toContain('</dl><p class="form-message"');
       expect(html).not.toContain("<form");
     }
@@ -562,7 +562,7 @@ describe("createSetupApp — mutations", () => {
       .mockResolvedValueOnce(snapshot());
     const app = createSetupApp(deps({ configure, snapshot: read }));
     const response = await request(app, "/setup", setupRequest, "192.168.20.5");
-    const html = await refusal(response, "The print agent is already joined.");
+    const html = await refusal(response, "This print agent has already joined a box.");
     expect(html).toContain('</dl><p class="form-message"');
     expect(html).toContain('action="/network/reset"');
     expect(html).not.toContain('action="/setup"');
@@ -645,7 +645,7 @@ describe("createSetupApp — mutations", () => {
       }),
     );
     const response = await request(stale, "/network/reset", { method: "POST" }, "192.168.20.5");
-    const html = await refusal(response, "A network reset is not available now.");
+    const html = await refusal(response, "Request unsuccessful, please try again.");
     expect(html).toMatch(/role="alert".*<\/p>\s*<form method="post" action="\/network\/reset"/);
     expect(beginNetworkReset).toHaveBeenCalledOnce();
   });
@@ -715,7 +715,7 @@ describe("createSetupApp — mutations", () => {
       { method: "POST" },
       "192.168.20.5",
     );
-    const html = await refusal(response, "There is no network reset to cancel.");
+    const html = await refusal(response, "Request unsuccessful, please try again.");
     expect(html).toMatch(
       /Resetting in 5:00.*\s*<p class="form-message".*\s*<form method="post" action="\/network\/reset\/cancel"/,
     );
