@@ -1381,8 +1381,8 @@ describe("links into the special-day painter", () => {
   });
 
   it.each([
-    ["gone", "This special day no longer exists."],
-    ["denied", "You don't have permission to view this special day."],
+    ["gone", "This special day is no longer available."],
+    ["denied", "You don't have permission to do that."],
   ])("explains a %s special day on Calendar", async (id, message) => {
     const { el } = await mount(editor + id + "?back=" + encodeURIComponent(filtered));
     await expect.poll(() => el.shadowRoot!.querySelector("wt-banner")?.message).toBe(message);

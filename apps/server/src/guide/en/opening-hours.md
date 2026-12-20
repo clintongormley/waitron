@@ -12,7 +12,7 @@ On a phone, scan one row per date in Month. Read the bar names above the dates t
 
 For the period detail, choose **Open this week** in the pop-up. In Week, look under the department for zones with different hours. Stripes mark when the zone is closed while the department is open. Select the day's heading or a coloured bar to open its hours.
 
-To change the usual timetable, choose the season’s edit action, such as **Edit Autumn's standard week**. For an exception, choose **Make a special day** or edit the named special day. To open it in a new tab, Ctrl-click **Edit** followed by the day’s name (Cmd-click on a Mac).
+To change the usual timetable, choose the season’s edit action, such as **Edit Autumn's standard week**. For an exception, choose **Make a special day** or edit the named special day. To open it in a new tab, Ctrl-click the day’s **Edit** button (Cmd-click on a Mac).
 
 ## Read the Calendar marks {#calendar-marks}
 
