@@ -1,6 +1,86 @@
-import type { DeviceHelp, DeviceId } from "./trust-page-devices.js";
+import { DEVICE_HELP, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
 
+const connectionCa = {
+  title: "Configura la connexió segura",
+  intro: "Torna a connectar-te a la xarxa del local i utilitza l’adreça coneguda del servidor.",
+  publicOnly:
+    "No introdueixis contrasenyes ni claus de recuperació aquí. Torna a obrir HTTPS sense avisos abans de recuperar la configuració.",
+  repair: "Configura la connexió segura",
+  reconnect: "Torna a connectar",
+  needed: "Cal reparar la connexió segura del servidor.",
+  spaceLow: "Queda poc espai al disc del servidor.",
+  spaceRetry:
+    "Quan hi hagi més espai lliure, tria Torna-ho a comprovar i configura la connexió segura.",
+  spaceCheckAgain: "Quan hi hagi més espai lliure, tria Torna-ho a comprovar.",
+  spaceAction:
+    "Waitron no pot alliberar més espai automàticament. La resta del disc conté les dades del local, les còpies de seguretat desades en aquest servidor i fitxers que no són de Waitron. {retry} Si reinstal·les Waitron, el servidor comença de zero i perds tot el que conté, incloses les vendes, tret que després restauris una còpia de seguretat.",
+  busy: "S’està configurant la connexió…",
+  ready: "Certificat a punt.",
+  certificateReady: "Certificat a punt. Segueix les instruccions i torna a connectar-te.",
+  open: "Obre Waitron a sota.",
+  failed:
+    "No s’ha pogut configurar la connexió. Aquesta pàgina no pot resoldre tots els problemes de certificats.",
+  operator:
+    "Aquest servidor utilitza un certificat instal·lat per separat que aquesta pàgina no pot substituir.",
+  serverOnly:
+    "Aquesta pàgina no pot reparar la connexió segura d’un servidor en espera. Apaga’l i torna’l a engegar. En arrencar, renova el certificat si ja no coincideix amb el nom o l’adreça del servidor.",
+  javascript:
+    "Activa JavaScript al navegador i torna a carregar la pàgina per utilitzar aquestes opcions.",
+  check: "Torna-ho a comprovar",
+  stop: "Atura",
+  stopped: "Intent aturat. Pots tancar aquesta pestanya o tornar a comprovar la connexió.",
+  choiceHelp: "Torna-ho a comprovar revisa la connexió sense reparar-la. Atura acaba l’intent.",
+  retained: "Conserva el certificat actual d’aquest servidor.",
+  retainedHelp:
+    "Si aquest dispositiu ja hi confia, continua a sota. Si no, baixa el certificat i instal·la’l al dispositiu.",
+  newTrust: "Instal·la el certificat nou de Waitron a cada dispositiu.",
+  newTrustHelp: "Segueix les instruccions de cada dispositiu abans de tornar a connectar-te.",
+  download: "Baixa el certificat públic",
+  downloadHelp:
+    "Si el navegador t’ho demana, tria Conserva o Baixa. Si la baixada no comença, elimina el fitxer waitron-ca.crt anterior de les baixades i torna-ho a provar.",
+  install: "Ajuda per a la instal·lació",
+  managed:
+    "Si aquest dispositiu bloqueja la instal·lació del certificat, utilitza’n un del local que la permeti.",
+  continue: "Continua a Waitron",
+  warning:
+    "Comprova la pàgina que s’obre. Continua només si HTTPS no mostra cap avís de certificat.",
+  language: "Idioma",
+  languageName: "Català",
+};
 export const CONNECTION_TEXT = {
+  "ca-ES": connectionCa,
+  "ca-ES-valencia": {
+    ...connectionCa,
+    publicOnly:
+      "No introduïsques contrasenyes ni claus de recuperació ací. Torna a obrir HTTPS sense avisos abans de recuperar la configuració.",
+    spaceRetry:
+      "Quan hi haja més espai lliure, tria Torna-ho a comprovar i configura la connexió segura.",
+    spaceCheckAgain: "Quan hi haja més espai lliure, tria Torna-ho a comprovar.",
+    spaceAction:
+      "Waitron no pot alliberar més espai automàticament. La resta del disc conté les dades del local, les còpies de seguretat guardades en este servidor i fitxers que no són de Waitron. {retry} Si reinstal·les Waitron, el servidor comença de zero i perds tot el que conté, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+    certificateReady: "Certificat a punt. Seguix les instruccions i torna a connectar-te.",
+    open: "Obri Waitron davall.",
+    failed:
+      "No s’ha pogut configurar la connexió. Esta pàgina no pot resoldre tots els problemes de certificats.",
+    operator:
+      "Este servidor utilitza un certificat instal·lat per separat que esta pàgina no pot substituir.",
+    serverOnly:
+      "Esta pàgina no pot reparar la connexió segura d’un servidor en espera. Apaga’l i torna’l a encendre. En arrancar, renova el certificat si ja no coincidix amb el nom o l’adreça del servidor.",
+    javascript:
+      "Activa JavaScript al navegador i torna a carregar la pàgina per a utilitzar estes opcions.",
+    stop: "Para",
+    stopped: "Intent parat. Pots tancar esta pestanya o tornar a comprovar la connexió.",
+    choiceHelp: "Torna-ho a comprovar revisa la connexió sense reparar-la. Para acaba l’intent.",
+    retained: "Conserva el certificat actual d’este servidor.",
+    retainedHelp:
+      "Si este dispositiu ja hi confia, continua davall. Si no, baixa el certificat i instal·la’l al dispositiu.",
+    newTrustHelp: "Seguix les instruccions de cada dispositiu abans de tornar a connectar-te.",
+    managed:
+      "Si este dispositiu bloqueja la instal·lació del certificat, utilitza’n un del local que la permeta.",
+    warning:
+      "Comprova la pàgina que s’obri. Continua només si HTTPS no mostra cap avís de certificat.",
+    languageName: "Valencià",
+  },
   en: {
     title: "Set up secure connection",
     intro: "Reconnect to the venue network and use your box’s known address.",
@@ -198,4 +278,128 @@ export const CONNECTION_DEVICE_ES: Record<DeviceId, DeviceHelp> = {
       "Firefox en Linux necesita esta importación aunque ya hayas instalado el archivo para Chrome.",
     ],
   },
+};
+
+function deviceHelpCa(valencia: boolean): Record<DeviceId, DeviceHelp> {
+  const open = valencia ? "Obri" : "Obre";
+  const page = valencia ? "esta pàgina" : "aquesta pàgina";
+  const close = `Tanca del tot el navegador i torna a obrir ${page}.`;
+  const swipe = `Tanca el navegador des de les aplicacions recents i torna a obrir ${page}.`;
+  const blocked = valencia
+    ? "Si no pots importar o eliminar el certificat, utilitza un dispositiu del local que ho permeta."
+    : "Si no pots importar o eliminar el certificat, utilitza un dispositiu del local que ho permeti.";
+  const thisDevice = valencia ? "este" : "aquest";
+  const matching = valencia ? "que coincidisca" : "que coincideixi";
+  return {
+    macos: {
+      heading: `Instal·la el certificat en ${thisDevice} Mac`,
+      summary: "macOS — Safari, Chrome, Edge i Firefox",
+      install: [
+        `${open} el fitxer baixat amb Accés a Clauers i ${valencia ? "afig-lo" : "afegeix-lo"} al clauer d’inici de sessió.`,
+        `${open} el certificat, desplega Confiança i tria Confia sempre per a Secure Sockets Layer (SSL). Tanca la finestra i confirma amb la contrasenya del Mac si te la demana.`,
+        close,
+      ],
+      removal: [
+        `${open} el certificat ${matching} a Accés a Clauers i comprova’n l’empremta abans d’eliminar-lo. Revisa tant el clauer d’inici de sessió com el del sistema.`,
+      ],
+      notes: [
+        "Al Firefox, a Paràmetres, Privadesa i seguretat, Certificats, permet confiar automàticament en els certificats arrel de tercers instal·lats.",
+      ],
+    },
+    windows: {
+      heading: `Instal·la el certificat en ${thisDevice} ordinador amb Windows`,
+      summary: "Windows — Edge, Chrome i Firefox",
+      install: [
+        `${open} el fitxer baixat i tria Instal·la el certificat i Usuari actual.`,
+        "Tria Col·loca tots els certificats al magatzem següent, Navega i Entitats de certificació arrel de confiança. Acaba la importació i confirma el certificat triat.",
+        `Tanca totes les finestres del navegador i torna a obrir ${page}.`,
+      ],
+      removal: [
+        `Busca Administra els certificats d’usuari al menú Inici. A Entitats de certificació arrel de confiança, Certificats, elimina el certificat ${matching}.`,
+        "Si la còpia està instal·lada a tot l’ordinador, inicia sessió al Windows amb un compte d’administrador i elimina-la.",
+      ],
+      notes: [
+        "Al Firefox, permet els certificats arrel de tercers a Privadesa i seguretat o importa el fitxer amb el gestor de certificats del Firefox.",
+      ],
+    },
+    linux: {
+      heading: `Instal·la el certificat en ${thisDevice} ordinador amb Linux`,
+      summary: "Linux — Chrome, Chromium i Edge",
+      install: [
+        `${open} la configuració del Chrome o del Chromium i busca Gestiona els certificats, o escriu <code>chrome://certificate-manager</code> a la barra d’adreces.`,
+        "A Certificats personalitzats, Certificats de confiança, importa el fitxer. Si hi ha l’opció Autoritats, permet la identificació de llocs web.",
+        "A l’Edge, busca Gestiona els certificats o escriu <code>edge://certificate-manager</code> i importa el fitxer com a autoritat de confiança.",
+        close,
+      ],
+      removal: [
+        `Elimina el certificat ${matching} de Certificats personalitzats o Autoritats a cada navegador on el vas instal·lar.`,
+      ],
+      notes: [
+        "Instal·la el fitxer a cada navegador que utilitzes. El Firefox per a Linux té una llista pròpia. Consulta’n les instruccions.",
+        blocked,
+      ],
+    },
+    chromeos: {
+      heading: `Instal·la el certificat en ${thisDevice} Chromebook`,
+      summary: "ChromeOS — Chrome",
+      install: [
+        `${open} la configuració del Chrome i busca Gestiona els certificats o escriu <code>chrome://certificate-manager</code> a la barra d’adreces.`,
+        "Importa el fitxer a Certificats personalitzats, Certificats de confiança. Si hi ha l’opció Autoritats, permet la identificació de llocs web.",
+        `Tanca del tot el Chrome i torna a obrir ${page}.`,
+      ],
+      removal: [
+        `Elimina el certificat ${matching} al mateix gestor de certificats on el vas importar.`,
+      ],
+      notes: [blocked],
+    },
+    android: {
+      heading: `Instal·la el certificat en ${thisDevice} telèfon o tauleta Android`,
+      summary: "Android — Chrome, Edge, Firefox i Samsung Internet",
+      install: [
+        `Deixa el fitxer baixat sense obrir. ${open} els ajustos d’Android, busca «certificat» i tria Instal·la un certificat o Instal·la certificats des de l’emmagatzematge. En un Pixel, busca Seguretat i privadesa, Més opcions de seguretat i privadesa, Xifratge i credencials.`,
+        "Tria Certificat de CA. Davant l’avís d’Android que les dades no seran privades, tria Instal·la igualment. Confirma la identitat si cal i selecciona el fitxer baixat.",
+        swipe,
+      ],
+      removal: [
+        `En un Pixel, ves a Xifratge i credencials, Credencials de confiança, Usuari. En altres telèfons, com alguns OPPO, ves a Emmagatzematge de credencials, Certificats de confiança, Usuari. ${open} el certificat ${matching} i comprova’n l’empremta abans d’eliminar-lo.`,
+      ],
+      notes: [
+        "Tot el dispositiu confiarà en l’autoritat de certificació. Pots utilitzar un dispositiu del local en lloc del telèfon personal.",
+      ],
+    },
+    ios: {
+      heading: `Instal·la el certificat en ${thisDevice} iPhone o iPad`,
+      summary: "iPhone i iPad (iOS i iPadOS) — Safari, Chrome, Edge i Firefox",
+      install: [
+        `${open} ${page} al Safari, baixa el fitxer i permet la baixada del perfil.`,
+        `${open} Configuració, General, VPN i gestió de dispositius. Selecciona el perfil baixat i instal·la’l.`,
+        `${open} Configuració, General, Informació, Configuració de confiança dels certificats i activa la confiança total en el certificat. No n’hi ha prou amb instal·lar el perfil.`,
+        swipe,
+      ],
+      removal: [
+        `${open} Configuració, General, VPN i gestió de dispositius. ${open} el perfil i comprova el certificat. Si és el mateix, tria Elimina el perfil.`,
+      ],
+    },
+    "firefox-linux": {
+      heading: "Instal·la el certificat al Firefox per a Linux",
+      summary: "Firefox per a Linux — gestor de certificats propi",
+      install: [
+        `${open} Paràmetres, Privadesa i seguretat, Certificats, Mostra els certificats.`,
+        "Tria Autoritats, Importa, selecciona el fitxer baixat i permet la identificació de llocs web.",
+        `Tanca del tot el Firefox i torna a obrir ${page}.`,
+      ],
+      removal: [
+        `A la mateixa llista d’Autoritats, selecciona el certificat ${matching} i tria Elimina o deixa de confiar-hi.`,
+      ],
+      notes: [
+        "El Firefox per a Linux no consulta la llista de certificats del sistema. Cal fer la importació fins i tot si ja has instal·lat el fitxer al Chrome.",
+      ],
+    },
+  };
+}
+export const CONNECTION_DEVICES = {
+  en: DEVICE_HELP,
+  es: CONNECTION_DEVICE_ES,
+  "ca-ES": deviceHelpCa(false),
+  "ca-ES-valencia": deviceHelpCa(true),
 };

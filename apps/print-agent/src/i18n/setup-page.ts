@@ -2,7 +2,7 @@ import type { BluetoothUnavailableReason } from "@waitron/print-agent";
 import { addressLabels } from "./address-label.js";
 
 export interface SetupPageWords {
-  lang: "en" | "es";
+  lang: "en" | "es" | "ca-ES" | "ca-ES-valencia";
   title: string;
   addressLabel: string;
   addressFixed: string;
@@ -40,7 +40,86 @@ export interface SetupPageWords {
   noReset: string;
 }
 
+const printCa: SetupPageWords = {
+  lang: "ca-ES",
+  title: "Agent d’impressió de Waitron",
+  addressLabel: addressLabels.ca,
+  addressFixed: "La configuració de l’agent fixa l’adreça del servidor i no es pot canviar aquí.",
+  addressPrompt:
+    "Introdueix l’adreça del servidor del local per connectar aquest agent d’impressió.",
+  invalidAddress: "Introdueix l’adreça del servidor, començant per https://",
+  name: "Nom",
+  save: "Desa",
+  checking: "S’està comprovant la connexió amb el local.",
+  waiting: "S’està esperant l’aparellament.",
+  verification: "S’està esperant l’aparellament. Número:",
+  matchCode:
+    "Al tauler de control, prem Aparella al costat d’aquest agent i després prem aquest número.",
+  pairingClosed: "L’agent d’impressió no s’ha pogut aparellar. Ho continuarà intentant.",
+  connected: "Connectat i a punt per imprimir.",
+  following: "Servidor connectat",
+  lastJob: "Últim treball",
+  noJobs: "Encara no s’ha imprès cap treball",
+  lastError: "Últim error",
+  unauthorized: "Aquest agent d’impressió ja no està aparellat.",
+  box: "el servidor",
+  cannotReach: (box) => `Ara no es pot connectar amb ${box}. L’agent ho tornarà a intentar.`,
+  spare:
+    "Aquest és el servidor de reserva del local i no es pot comunicar amb el principal. L’agent tornarà a imprimir quan es recuperi la connexió o quan el servidor de reserva passi a ser el principal.",
+  resetTitle: "Connecta amb el servidor d’un altre local",
+  resetExplanation:
+    "L’agent no es pot connectar al local. Si restableixes la connexió de xarxa, el servidor actual tindrà cinc minuts per recuperar-se abans que l’agent perdi l’autorització.",
+  joinNetwork: "Connecta a una altra xarxa",
+  resetPending: "Restabliment de la xarxa pendent",
+  resetting: (remaining) => `Es restablirà d’aquí a ${remaining}.`,
+  cancelReset: "Cancel·la el restabliment",
+  bluetoothUnavailable: "No s’han pogut trobar impressores Bluetooth:",
+  bluetoothReason: {
+    dbus_unreachable: "el bus de missatges del sistema (D-Bus) ha rebutjat l’agent.",
+    bluez_not_answering: "el servei Bluetooth de l’ordinador no respon.",
+    no_controller: "l’agent no detecta cap adaptador Bluetooth.",
+    failed: "ha fallat la consulta al servei Bluetooth de l’ordinador.",
+  },
+  networkRefused:
+    "Aquesta pàgina de configuració no està disponible a la xarxa mentre l’agent d’impressió està connectat.",
+  requestFailed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  alreadyJoined: "Aquest agent d’impressió ja està vinculat a un servidor.",
+  addressReadOnly: "La configuració de l’agent fixa l’adreça del servidor.",
+  resetUnavailable: "Ara no es pot restablir la connexió de xarxa.",
+  noReset: "No hi ha cap restabliment de xarxa pendent per cancel·lar.",
+};
+
 export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
+  "ca-ES": printCa,
+  "ca-ES-valencia": {
+    ...printCa,
+    lang: "ca-ES-valencia",
+    addressLabel: addressLabels["ca-ES-valencia"],
+    addressFixed: "La configuració de l’agent fixa l’adreça del servidor i no es pot canviar ací.",
+    addressPrompt:
+      "Introduïx l’adreça del servidor del local per a connectar este agent d’impressió.",
+    invalidAddress: "Introduïx l’adreça del servidor, començant per https://",
+    save: "Guarda",
+    matchCode:
+      "Al tauler de control, polsa Aparella al costat d’este agent i després polsa este número.",
+    connected: "Connectat i a punt per a imprimir.",
+    noJobs: "Encara no s’ha imprés cap treball",
+    unauthorized: "Este agent d’impressió ja no està aparellat.",
+    spare:
+      "Este és el servidor de reserva del local i no es pot comunicar amb el principal. L’agent tornarà a imprimir quan es recupere la connexió o quan el servidor de reserva passe a ser el principal.",
+    resetExplanation:
+      "L’agent no es pot connectar al local. Si restablixes la connexió de xarxa, el servidor actual tindrà cinc minuts per a recuperar-se abans que l’agent perda l’autorització.",
+    resetting: (remaining) => `Es restablirà d’ací a ${remaining}.`,
+    bluetoothReason: {
+      ...printCa.bluetoothReason,
+      bluez_not_answering: "el servici Bluetooth de l’ordinador no respon.",
+      failed: "ha fallat la consulta al servici Bluetooth de l’ordinador.",
+    },
+    networkRefused:
+      "Esta pàgina de configuració no està disponible a la xarxa mentre l’agent d’impressió està connectat.",
+    alreadyJoined: "Este agent d’impressió ja està vinculat a un servidor.",
+    noReset: "No hi ha cap restabliment de xarxa pendent per a cancel·lar.",
+  },
   en: {
     lang: "en",
     title: "Waitron print agent",

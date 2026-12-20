@@ -418,3 +418,18 @@ describe("a box that is not set up yet", () => {
     expect(html).not.toContain(NOT_SET_UP_WORDS.es);
   });
 });
+
+import { CONNECTION_DEVICES } from "./connection-bootstrap-strings.js";
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows %s device steps and warns in Spanish second",
+  (locale) => {
+    const html = renderTrustPage({ ...base, locale, notSetUp: true });
+    expect(html).toContain(TRUST_PAGE_WORDS[locale].heading);
+    expect(html).toContain(NOT_SET_UP_WORDS[locale]);
+    expect(html.indexOf(NOT_SET_UP_WORDS.es)).toBeGreaterThan(
+      html.indexOf(NOT_SET_UP_WORDS[locale]),
+    );
+    for (const id of DEVICE_ORDER)
+      expect(html).toContain(CONNECTION_DEVICES[locale][id].install[0]!);
+  },
+);

@@ -7,7 +7,7 @@ import type { BluetoothAvailability } from "./bluetooth-availability.js";
 import { setupPageWords, type SetupPageWords } from "./i18n/setup-page.js";
 
 const setupLanguage = languageDetector({
-  supportedLanguages: Object.keys(setupPageWords),
+  supportedLanguages: ["en", "es"],
   order: ["header"],
   caches: [],
 });

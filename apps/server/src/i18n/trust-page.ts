@@ -1,9 +1,62 @@
+const certificateCa = {
+  current: "Certificat actual (empremta SHA-256)",
+  previous: "Certificat anterior (empremta SHA-256)",
+  match: "Elimina el certificat anterior només si coincideixen tant el nom com l’empremta.",
+  shared:
+    "Si un servidor de reserva o un altre servidor encara utilitza el certificat anterior, conserva’l fins que tingui el nou. Si és el de reserva, espera que es restableixi i es torni a unir al local. Després, elimina el certificat anterior.",
+  unavailable:
+    "Deixa els certificats instal·lats com estan. Baixa i instal·la el certificat que es mostra aquí.",
+  thumbprint: "Al Windows, obre Detalls i compara l’empremta digital (SHA-1).",
+};
+const trustCa = {
+  title: "Waitron — connecta’t a aquest servidor",
+  heading: 'Connecta’t <span class="accent">de manera segura</span> a aquest servidor Waitron',
+  spareLead: (link: string) =>
+    `Vols afegir un servidor de reserva? No et cal el certificat d’aquest servidor. Obre aquesta adreça (${link}) i accepta l’avís del navegador una sola vegada.`,
+  intro: (spare: boolean) =>
+    `${spare ? "En els altres casos, instal·la" : "Instal·la"} el certificat de Waitron abans d’introduir contrasenyes o dades sensibles en aquest lloc web.`,
+  remove: "Elimina el certificat anterior d’aquest servidor",
+  removeIntro:
+    "Si ja has instal·lat un certificat de Waitron en aquest dispositiu, compara’l amb l’anterior que veus a sota. Si el nom o l’empremta no coincideixen, deixa’l com està.",
+  findDevice:
+    "Busca el dispositiu al pas 3. Les instruccions comencen per com eliminar el certificat anterior.",
+  reopen: "Després, tanca del tot el navegador i torna a obrir aquesta pàgina.",
+  removeFirst: "Segueix les instruccions del pas 1 per eliminar el certificat.",
+  managed:
+    "Fes aquests passos als ajustos del dispositiu. Els noms dels menús varien segons la versió. Si el dispositiu bloqueja la instal·lació, utilitza’n un del local que la permeti.",
+  install: "Instal·la el certificat al dispositiu",
+  otherDevices: "Utilitzes un altre dispositiu?",
+  get: "Obtén el certificat",
+  download: "Baixa el certificat",
+  downloadHelp: (filename: string) =>
+    `Si el navegador et demana que confirmis la baixada, tria <strong>Conserva</strong> o <strong>Baixa</strong> per desar el fitxer. Si la baixada no comença, elimina el fitxer <code>${filename}</code> anterior de les baixades i torna-ho a provar.`,
+  unavailable:
+    "Aquest servidor no té cap certificat per baixar. Un avís de certificat indica que no s’ha pogut verificar la connexió. Aquesta pàgina no pot substituir un certificat instal·lat per separat. Si vas baixar el certificat abans de reinstal·lar el servidor, pot ser que ja no sigui vàlid.",
+  open: "Obre Waitron",
+  openHelp:
+    'Obre Waitron amb l’enllaç de sota i comprova la barra d’adreces. Si encara hi diu <span class="warning-words">No és segur</span>, torna aquí i comença de nou pel pas 1.',
+  qr: "Obre aquesta pàgina en un altre dispositiu",
+};
 export const NOT_SET_UP_WORDS = {
+  "ca-ES":
+    "Aquest servidor encara no està configurat. Si el local ja té un servidor Waitron, no instal·lis aquest certificat. Canvia al servidor de reserva.",
+  "ca-ES-valencia":
+    "Este servidor encara no està configurat. Si el local ja té un servidor Waitron, no instal·les este certificat. Canvia al servidor de reserva.",
   en: "This box is not set up yet. If this venue already has a Waitron box, do not install this certificate: switch to the spare instead.",
   es: "Este servidor aún no está configurado. Si el local ya tiene un servidor Waitron, no instales este certificado: cambia al servidor de reserva.",
 } as const;
 
 export const CERTIFICATE_WORDS = {
+  "ca-ES": certificateCa,
+  "ca-ES-valencia": {
+    ...certificateCa,
+    thumbprint: "Al Windows, obri Detalls i compara l’empremta digital (SHA-1).",
+    match: "Elimina el certificat anterior només si coincidixen tant el nom com l’empremta.",
+    shared:
+      "Si un servidor de reserva o un altre servidor encara utilitza el certificat anterior, conserva’l fins que tinga el nou. Si és el de reserva, espera que es restablisca i es torne a unir al local. Després, elimina el certificat anterior.",
+    unavailable:
+      "Deixa els certificats instal·lats com estan. Baixa i instal·la el certificat que es mostra ací.",
+  },
   en: {
     current: "Current certificate (SHA-256 fingerprint)",
     previous: "Previous certificate (SHA-256 fingerprint)",
@@ -27,6 +80,32 @@ export const CERTIFICATE_WORDS = {
 } as const;
 
 export const TRUST_PAGE_WORDS = {
+  "ca-ES": trustCa,
+  "ca-ES-valencia": {
+    ...trustCa,
+    get: "Obtín el certificat",
+    title: "Waitron — connecta’t a este servidor",
+    heading: 'Connecta’t <span class="accent">de manera segura</span> a este servidor Waitron',
+    spareLead: (link: string) =>
+      `Vols afegir un servidor de reserva? No et cal el certificat d’este servidor. Obri esta adreça (${link}) i accepta l’avís del navegador una sola vegada.`,
+    intro: (spare: boolean) =>
+      `${spare ? "En els altres casos, instal·la" : "Instal·la"} el certificat de Waitron abans d’introduir contrasenyes o dades sensibles en este lloc web.`,
+    remove: "Elimina el certificat anterior d’este servidor",
+    removeIntro:
+      "Si ja has instal·lat un certificat de Waitron en este dispositiu, compara’l amb l’anterior que veus davall. Si el nom o l’empremta no coincidixen, deixa’l com està.",
+    reopen: "Després, tanca del tot el navegador i torna a obrir esta pàgina.",
+    removeFirst: "Seguix les instruccions del pas 1 per a eliminar el certificat.",
+    managed:
+      "Fes estos passos als ajustos del dispositiu. Els noms dels menús varien segons la versió. Si el dispositiu bloqueja la instal·lació, utilitza’n un del local que la permeta.",
+    downloadHelp: (filename: string) =>
+      `Si el navegador et demana que confirmes la baixada, tria <strong>Conserva</strong> o <strong>Baixa</strong> per a guardar el fitxer. Si la baixada no comença, elimina el fitxer <code>${filename}</code> anterior de les baixades i torna-ho a provar.`,
+    unavailable:
+      "Este servidor no té cap certificat per a baixar. Un avís de certificat indica que no s’ha pogut verificar la connexió. Esta pàgina no pot substituir un certificat instal·lat per separat. Si vas baixar el certificat abans de reinstal·lar el servidor, pot ser que ja no siga vàlid.",
+    open: "Obri Waitron",
+    openHelp:
+      'Obri Waitron amb l’enllaç de davall i comprova la barra d’adreces. Si encara hi diu <span class="warning-words">No és segur</span>, torna ací i comença de nou pel pas 1.',
+    qr: "Obri esta pàgina en un altre dispositiu",
+  },
   en: {
     title: "Waitron — connect to this box",
     heading: 'Connect <span class="accent">securely</span> to this Waitron box',

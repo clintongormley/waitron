@@ -347,6 +347,10 @@ ${body}
 </html>`;
 }
 
+export function boxLanguage(locale: WaitingUiLocale) {
+  return locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+}
+
 /** `renderBoxPage` for a page read in a sign-in locale. */
 export function renderLogoBoxPage(
   locale: WaitingUiLocale,
@@ -355,12 +359,12 @@ export function renderLogoBoxPage(
   extraStyle = "",
   head = "",
 ): string {
-  const lang = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+  const lang = boxLanguage(locale);
   return renderBoxPage(lang, title, body, extraStyle, { head });
 }
 
 export const BOX_LANGUAGE = "box-language";
-const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
+export const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
 
 export function boxMessageLocale(c: Context): SupportedLocale {
   const choice = c.req.query(BOX_LANGUAGE);

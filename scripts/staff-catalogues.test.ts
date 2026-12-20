@@ -3462,3 +3462,57 @@ it("quotes the Galician kitchen ticket marks in the station printing hint", () =
 it("names the Galician card payments module when it is off", () => {
   expect(dashboardCodeMessage("module.disabled", "gl-ES")).toContain("Pagamentos con tarxeta");
 });
+
+import { setupPageWords } from "../apps/print-agent/src/i18n/setup-page.js";
+import {
+  CONNECTION_TEXT,
+  CONNECTION_DEVICES,
+} from "../apps/server/src/connection-bootstrap-strings.js";
+import {
+  TRUST_PAGE_WORDS,
+  CERTIFICATE_WORDS,
+  NOT_SET_UP_WORDS,
+} from "../apps/server/src/i18n/trust-page.js";
+import { DECLARATION_PAGE_WORDS } from "../apps/server/src/i18n/declaration-page.js";
+import { cloudSignInCallbackCopy } from "../apps/server/src/i18n/cloud-sign-in-callback.js";
+
+function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
+  const trust = TRUST_PAGE_WORDS[lang];
+  const print = setupPageWords[lang];
+  const result: Strings = {};
+  function collect(key: string, value: unknown) {
+    if (typeof value === "string") result[key] = value;
+    else
+      for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
+  }
+  collect("public", {
+    connection: CONNECTION_TEXT[lang],
+    devices: CONNECTION_DEVICES[lang],
+    warning: NOT_SET_UP_WORDS[lang],
+    certificate: CERTIFICATE_WORDS[lang],
+    declaration: DECLARATION_PAGE_WORDS[lang],
+    cloud: cloudSignInCallbackCopy[lang],
+    trust: {
+      ...trust,
+      spareLead: trust.spareLead("{link}"),
+      intro: trust.intro(true),
+      direct: trust.intro(false),
+      downloadHelp: trust.downloadHelp("{file}"),
+    },
+    print: {
+      ...print,
+      cannotReach: print.cannotReach("{box}"),
+      resetting: print.resetting("{time}"),
+    },
+  });
+  return result;
+}
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "covers public connection and print setup in %s",
+  (lang) => {
+    const source = publicWords("en");
+    const words = publicWords(lang);
+    expect(Object.keys(words).sort()).toEqual(Object.keys(source).sort());
+    checkWords(source, words);
+  },
+);

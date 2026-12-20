@@ -40,6 +40,20 @@ const SPANISH_LEVEL_NAMES: Readonly<Record<RecoveryLevel, string>> = {
   recovery: "recuperación",
 };
 
+const freeSpaceCa = (amount: string): RecoveryDetail => [
+  "Espai lliure al disc del servidor",
+  `${amount}.`,
+];
+export const FREE_SPACE = {
+  "en-GB": (amount: string): RecoveryDetail => ["Free space on the box's disk", `${amount}.`],
+  "es-ES": (amount: string): RecoveryDetail => [
+    "Espacio libre en el disco del servidor",
+    `${amount}.`,
+  ],
+  "ca-ES": freeSpaceCa,
+  "ca-ES-valencia": freeSpaceCa,
+};
+
 /**
  * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
  * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
@@ -87,7 +101,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       "Level",
       `${level}. This start was refused before it began, and was not counted.`,
     ],
-    freeSpace: (amount) => ["Free space on the box's disk", `${amount}.`],
+    freeSpace: FREE_SPACE["en-GB"],
     unknownSpace: "unknown",
     missingTriggers: (names) => ["Missing triggers", `${names}`],
     changedTriggers: (names) => ["Changed triggers", `${names}`],
@@ -121,7 +135,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       "Nivel",
       `${SPANISH_LEVEL_NAMES[level]}. Este arranque se rechazó antes de empezar y no se ha contado.`,
     ],
-    freeSpace: (amount) => ["Espacio libre en el disco del servidor", `${amount}.`],
+    freeSpace: FREE_SPACE["es-ES"],
     unknownSpace: "desconocido",
     missingTriggers: (names) => ["Disparadores que faltan", `${names}`],
     changedTriggers: (names) => ["Disparadores cambiados", `${names}`],

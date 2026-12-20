@@ -813,6 +813,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   labels, the box’s startup waiting, standing-down, spare status, removed-spare and restore clock pages,
   Dashboard Returned invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
   Dashboard Staff roles, staffing needs, the rota, Hours and approvals also have staged wording in both languages.
+  Trust, secure connection setup, Cloud sign-in returns, declaration errors and print agent setup
+  are staged in Catalan and Valencian. At release, lane K must update both the print agent’s
+  language detector and its choice of wording in `apps/print-agent/src/setup-page.ts`.
   The till’s My schedule and Department transfers wording is also staged in both languages.
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.

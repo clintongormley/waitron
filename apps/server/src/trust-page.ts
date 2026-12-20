@@ -6,17 +6,18 @@ import type {
   PreviousCertificate,
 } from "./box-tls-repair.js";
 import { renderConnectionPage } from "./connection-bootstrap-page.js";
-import { CONNECTION_DEVICE_ES, CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_DEVICES, CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/trust-page.js";
-import { DEVICE_HELP, DEVICE_ORDER, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
+import { DEVICE_ORDER, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
 import type { VenueNameState } from "./mdns.js";
 
 const STYLE = `${BOX_BUTTON_STYLE}${BOX_PAGE_DISCLOSURE_STYLE}
 section { margin-block: var(--wt-space-6); }
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
+.download-help code { white-space: nowrap; }
 .accent, .warning-words { color: var(--wt-color-danger); }
 .warning-words { font-weight: var(--wt-font-weight-bold); }
 .qr svg { max-inline-size: min(100%, 224px); block-size: auto; }
@@ -35,7 +36,7 @@ export interface TrustPageInput extends CertificateDetails {
     continuationRequired?: boolean;
     storageFreeBytes?: number;
   };
-  locale?: "en" | "es";
+  locale?: Locale;
   reachUrls: string[];
   caAvailable: boolean;
   caDownloadPath: string;
@@ -129,7 +130,7 @@ function certificateSteps(
 ): string {
   const words = TRUST_PAGE_WORDS[locale];
   const labels = CERTIFICATE_WORDS[locale];
-  const devices = locale === "es" ? CONNECTION_DEVICE_ES : DEVICE_HELP;
+  const devices = CONNECTION_DEVICES[locale];
   const previous = input.previousCertificate;
   const removal = previous
     ? `<section><h2>1. ${words.remove}</h2><p>${words.removeIntro}</p><p>${labels.shared}</p>
@@ -141,7 +142,7 @@ function certificateSteps(
        ${previous ? "" : `<p>${labels.unavailable}</p>`}
        ${input.certificateName && input.fingerprint ? `<p>${labels.current}<br />${escapeHtml(input.certificateName)} <code>${escapeHtml(input.fingerprint)}</code></p>` : ""}
        <p><a class="box-button" href="${escapeHtml(input.caDownloadPath)}" download="${CA_FILENAME}">${words.download}</a></p>
-       <p class="note">${words.downloadHelp(CA_FILENAME)}</p></section>
+       <p class="note download-help">${words.downloadHelp(CA_FILENAME)}</p></section>
        ${installSection(device, devices, locale, previous)}`;
 }
 
