@@ -211,6 +211,21 @@ export async function refuseGoodwillGivenAway(
   if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
 }
 
+/**
+ * The dish lines the reopened bill `billId` charges as last closed, read as
+ * {@link changeSinceLastClose} reads them: those of a row its closing could still take money off.
+ * Throws as it does for a bill whose invoice it cannot read.
+ */
+export async function dishLinesStillCharged(tx: Transaction, billId: string): Promise<Set<string>> {
+  const { invoiceId, ownId } = await invoiceReopened(tx, billId);
+  const closed = await readClosed(tx, invoiceId, ownId);
+  return new Set(
+    [...closed.receipt, ...closed.added]
+      .filter(({ gross }) => gross > 0)
+      .flatMap(({ dishLineIds }) => dishLineIds),
+  );
+}
+
 /** The invoice the bill's open reopening started from: the version it names, or the one that
  * version corrects; and the bill's own sale, whose corrections are filed against that invoice: the
  * sale itself, its replacement, or the full invoice the sale was reissued as (`sale_reissues`). */

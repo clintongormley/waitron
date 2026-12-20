@@ -39,7 +39,9 @@ useVenueDb({
   },
 });
 
-const { corrective, linesOfBill, print, reopen, run, taken, close } = reopenBills(() => current);
+const { corrective, discount, linesOfBill, print, reopen, run, taken, close } = reopenBills(
+  () => current,
+);
 const venue = () => current.spec.venue;
 
 /** The bill's dish lines named `names`, by line number. */
@@ -313,6 +315,24 @@ describe("a dish moved off a reopened bill", () => {
     // venue's frozen-holder watchdog ends that run instead, as a failure.
     15_000,
   );
+
+  it("leaves a bill reopened again alone when an earlier close already took the dish off it", async () => {
+    const { partyId, billId } = await reopenedRiceAndWine();
+    const other = await moveToNewBill(partyId, billId, "House wine");
+    await close(billId);
+    await reopen(billId);
+    await discount(billId, null);
+    const before = await lastSaleRowid();
+
+    const otherReceipt = await print(other);
+
+    const filed = await salesSince(before);
+    expect(filed.map((sale) => [sale.id, sale.workingOrderId, sale.correctsSaleId])).toEqual([
+      [otherReceipt, other, null],
+    ]);
+    expect(await reopeningOf(billId)).toEqual({ closedHow: null, corrective: null });
+    await expectNoDishOnTwoLiveReceipts(billId, other);
+  });
 
   it("keeps a captured card payment and leaves the other bill unissued when the correction is refused", async () => {
     const { partyId, billId, receiptId } = await reopenedRiceAndWine();
