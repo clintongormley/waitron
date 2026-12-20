@@ -18,7 +18,7 @@ function declarations(value: ProductAllergens | null | undefined) {
   return JSON.stringify(
     Object.keys(value)
       .sort()
-      .map((code) => [code, value[code]!.kinds?.toSorted()]),
+      .map((code) => [code, value[code]!.kinds?.slice().sort()]),
   );
 }
 
