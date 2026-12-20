@@ -178,6 +178,34 @@ describe("working-time PDF", () => {
       expect(output.metadata.info).toMatchObject({ Title: "Registre de jornada" });
     },
   );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "marks a continued page in the regional words for %s",
+    async (locale) => {
+      const input = attendanceExportFixture();
+      input.locale = locale;
+      input.sections = [
+        {
+          key: "sessions",
+          title: "Torns completats",
+          layout: "table",
+          columns: [{ key: "name", label: "Persona treballadora" }],
+          rows: Array.from({ length: 85 }, (_, i) => ({
+            key: `session-${i}`,
+            cells: { name: `ROW${i}END` },
+          })),
+        },
+      ];
+      const output = await rendered(input);
+      expect(output.pages.length).toBeGreaterThan(1);
+      const second = output.pages[1]!.content.items.flatMap((v) => ("str" in v ? [v.str] : []))
+        .join(" ")
+        .replace(/\s+/gu, " ");
+      expect(second).toContain("Torns completats (continuació)");
+      expect(second).toContain(`Pàgina 2 / ${output.pages.length}`);
+      expect(second).not.toContain("(continued)");
+    },
+  );
 });
 
 describe("real provider document bytes", () => {

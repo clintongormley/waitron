@@ -16,6 +16,10 @@ describe("outputLanguage", () => {
   ] as const)("answers %s with %s", (locale, language) => {
     expect(outputLanguage(locale)).toBe(language);
   });
+
+  it("answers Galician with English until the Galician work adds its downloads", () => {
+    expect(outputLanguage("gl-ES")).toBe("en");
+  });
 });
 
 describe("isOutputLanguage", () => {

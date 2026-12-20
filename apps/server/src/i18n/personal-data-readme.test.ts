@@ -1,6 +1,22 @@
 import { expect, it } from "vitest";
-import { personalDataReadme } from "../personal-data-readme.js";
+import { invoiceCustomerReadme, personalDataReadme } from "../personal-data-readme.js";
+import { ATTENDANCE_PDF_WORDS } from "./attendance-export-pdf.js";
 import { PERSONAL_DATA_README_WORDS } from "./personal-data-readme.js";
+
+function expectNoCatalanOnlyForms(text: string): void {
+  for (const catalanOnly of [
+    /\btenir\b/u,
+    /\bcadascun/u,
+    /\bmantenir\b/u,
+    /\b(?:afeg|serv|substitu|proteg|ofer|cobr|atribu)eix/u,
+    /\btev[ae]s?\b/u,
+    /\baquest/u,
+    /\bservei\b/u,
+    /\bdues\b/u,
+    / a [\w-]+\.(json|pdf|xlsx)\b/u,
+  ])
+    expect(text).not.toMatch(catalanOnly);
+}
 
 it("describes signed drawer amounts and the recorded payment outcome time in Spanish", () => {
   const readme = personalDataReadme({
@@ -135,15 +151,32 @@ it("writes the Valencian README in Valencian forms throughout", () => {
     "les teues accions en comandes",
   ])
     expect(readme).toContain(phrase);
-  for (const catalanOnly of [
-    /\btenir\b/u,
-    /\bcadascun/u,
-    /\bmantenir\b/u,
-    /\b(?:afeg|serv|substitu|proteg|ofer|cobr|atribu)eix/u,
-    /\btev[ae]s?\b/u,
-    /\baquest/u,
-    /\bservei\b/u,
-    / a [\w-]+\.(json|pdf|xlsx)\b/u,
-  ])
-    expect(readme).not.toMatch(catalanOnly);
+  expectNoCatalanOnlyForms(readme);
+});
+
+it("writes the invoice customer's Valencian README in Valencian forms throughout", () => {
+  expectNoCatalanOnlyForms(
+    invoiceCustomerReadme({
+      language: "ca-ES-valencia",
+      venue: "Example Bar",
+      customer: "Ana",
+      date: "2026-12-20",
+      privacyNoticeUrl: "https://example.test/privacy",
+      anyTaxRecord: true,
+      anyEmail: true,
+    }),
+  );
+});
+
+it("writes the working-time PDF's Valencian words in Valencian forms throughout", () => {
+  const words = ATTENDANCE_PDF_WORDS["ca-ES-valencia"];
+  expectNoCatalanOnlyForms(
+    [
+      words.title,
+      words.period("2026-12-01", "2027-01-01"),
+      words.continued("Fitxatges"),
+      words.unavailableCharacters,
+      words.page(2, 3),
+    ].join("\n"),
+  );
 });
