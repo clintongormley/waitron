@@ -1028,12 +1028,9 @@ export class DeviceProfilesScreen extends LitElement {
       if (kds && field === "actions")
         return selected !== undefined && KITCHEN_ACTIONS[selected].length > 0;
       if (KITCHEN_LIST_FIELDS.includes(field)) return listsShown.includes(field);
-      if (
-        ["inactivity", "department", "zones", "startingZone", "roles", "startingScreen"].includes(
-          field,
-        )
-      )
-        return !kds;
+      if (["department", "zones", "startingZone"].includes(field))
+        return !kds && this.#latestScopeChoices !== null;
+      if (["inactivity", "roles", "startingScreen"].includes(field)) return !kds;
       if (field === "readerDefault") return !kds && this.#readerChoicesShown();
       return true;
     });
@@ -1085,6 +1082,16 @@ export class DeviceProfilesScreen extends LitElement {
     )
       errors[refused.field] = refused.sentence;
     return errors;
+  }
+
+  /** An own check on a field the form does not draw is said in the form's message instead. */
+  #splitShown(errors: FieldErrors): { shown: FieldErrors; unshown: FieldErrors } {
+    const drawn = this.#shownFields();
+    const shown: FieldErrors = {};
+    const unshown: FieldErrors = {};
+    for (const field of FIELDS)
+      if (errors[field]) (drawn.includes(field) ? shown : unshown)[field] = errors[field];
+    return { shown, unshown };
   }
 
   #clearRefusal(...fields: EditorField[]): void {
@@ -1897,7 +1904,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.#showError(null);
     const own = this.#ownErrors();
     if (Object.keys(own).length > 0) {
-      void this.#focusFirstError(own);
+      void this.#focusFirstError(this.#splitShown(own).shown);
       return;
     }
     const name = this.draftName.trim();
@@ -2342,7 +2349,7 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderWhere(errors: FieldErrors): TemplateResult | typeof nothing {
-    if (this.#latestScopeChoices === null && !this.#decidesScope()) return nothing;
+    if (this.#latestScopeChoices === null) return nothing;
     return renderDeviceProfileWhere({
       departments: this.scopeChoices.departments,
       departmentId: this.draftDepartmentId,
@@ -2495,12 +2502,12 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderEditor(): TemplateResult {
-    const errors = this.#errors();
+    const { shown: errors, unshown } = this.#splitShown(this.#errors());
     const ordering = this.#ordering();
     const ownMarked = Object.keys(this.#ownErrors()).length > 0;
     const save = this.#saveState();
     const message = this.#feedback.message(
-      { request: this.errorKey === null ? undefined : codeMessage(this.errorKey) },
+      { request: this.errorKey === null ? undefined : codeMessage(this.errorKey), ...unshown },
       new Set(FIELDS.filter((field) => errors[field])),
       invalidFieldsMessage,
     );

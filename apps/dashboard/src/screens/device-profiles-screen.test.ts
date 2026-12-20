@@ -3574,13 +3574,45 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(sent).not.toHaveProperty("startingZoneId");
     });
 
-    it("offers the department and zones on Add, where the person decides them", async () => {
-      const el = await openCreate(
-        stubApi({ getProfileScopeChoices: vi.fn().mockRejectedValue(outage) }),
-      );
+    it("draws the editor's panel as wide as Name", async () => {
+      const { el } = await openEdit(stored, {
+        getProfileScopeChoices: vi.fn().mockRejectedValue(outage),
+      });
+      const panel = editorScopeNotices(el)[0]!.getBoundingClientRect();
+      const name = q(el, "profile-name")!
+        .shadowRoot!.querySelector("[part=field]")!
+        .getBoundingClientRect();
+      expect(panel.left).toBeCloseTo(name.left, 0);
+      expect(panel.right).toBeCloseTo(name.right, 0);
+    });
+
+    const unscoped = () =>
+      `${t("device_profiles.err_department_required")} ${t("device_profiles.err_starting_zone_required")}`;
+
+    it("offers no department or zone controls on Add, and says the missing department in the form's message", async () => {
+      const api = stubApi({ getProfileScopeChoices: vi.fn().mockRejectedValue(outage) });
+      const el = await openCreate(api);
       expect(editorScopeNotices(el)).toHaveLength(1);
-      expect(q(el, "profile-department")).not.toBeNull();
-      expect(q(el, "profile-starting-zone")).not.toBeNull();
+      expect(q(el, "profile-department")).toBeNull();
+      expect(q(el, "profile-starting-zone")).toBeNull();
+      await save(el);
+      expect(api.createDeviceProfile).not.toHaveBeenCalled();
+      expect(q(el, "profile-department")).toBeNull();
+      expect(bottom(el)).toBe(unscoped());
+      expect(el.shadowRoot!.activeElement).toBeNull();
+    });
+
+    it("offers no department or zone controls on Edit of a profile with no department, and holds its save", async () => {
+      const { api, el } = await openEdit(
+        { ...stored, departmentId: null, allowedZoneIds: null, startingZoneId: null },
+        { getProfileScopeChoices: vi.fn().mockRejectedValue(outage) },
+      );
+      expect(q(el, "profile-department")).toBeNull();
+      expect(q(el, "profile-every-zone")).toBeNull();
+      rename(el);
+      await save(el);
+      expect(api.updateDeviceProfile).not.toHaveBeenCalled();
+      expect(bottom(el)).toBe(unscoped());
     });
 
     it("shows the department and zones once Try again reads them, with nothing unsaved", async () => {
