@@ -22,24 +22,8 @@ interface OrderColumn {
   dialogs?: Content;
 }
 
-export function orderTopBar(options: {
-  inert: boolean;
-  backLabel: string | null;
-  backDisabled?: boolean;
-  back: (() => void) | undefined;
-  title: TemplateResult;
-  actions: Content;
-}) {
-  return html`<wt-top-bar
-    data-order-top-bar
-    single-line
-    part="top-bar"
-    .backDisabled=${options.backDisabled ?? false}
-    ?inert=${options.inert}
-    back-icon="home"
-    .backLabel=${options.backLabel}
-    @wt-back=${options.back}
-  >
+export function orderTopBar(options: { inert: boolean; title: TemplateResult; actions: Content }) {
+  return html`<wt-top-bar data-order-top-bar single-line part="top-bar" ?inert=${options.inert}>
     ${options.title} ${options.actions}
   </wt-top-bar>`;
 }

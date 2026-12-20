@@ -141,13 +141,9 @@ export async function openCounterDish(
 }
 
 export async function showCounterMenu(screen: HTMLElement): Promise<void> {
-  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
-  await tender.updateComplete;
-  const menu = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
-  if (menu) {
-    pastFootChange();
-    await userEvent.click(menu);
-  }
+  const counter = screen as HTMLElementTagNameMap["till-counter-screen"];
+  if (!counter.wide) counter.openOrderMenu();
+  await counter.updateComplete;
 }
 
 export function counterTicketMenu(screen: HTMLElement) {

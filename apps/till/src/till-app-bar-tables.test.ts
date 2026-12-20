@@ -624,11 +624,7 @@ describe("till-app: reopening tables on a handheld", () => {
     expect(tableOrder(el)?.activeTableId).toBe("t9");
     const order = tableOrder(el)!;
     await showView(order, "order", { ifShown: true });
-    expect(
-      order.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
-        "wt-top-bar[data-order-top-bar]",
-      )!.backLabel,
-    ).toBe("Tables");
+    expect(orderBackButton(order).textContent!.trim()).toBe("Tables");
     await userEvent.click(orderBackButton(order));
     await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
     expect(location.pathname).not.toContain("/view/find-bill");
@@ -678,6 +674,7 @@ describe("till-app: reopening tables on a handheld", () => {
         await userEvent.click(orderBackButton(tableOrder(el)!));
         await expect.poll(() => floor(el)?.checkVisibility() ?? false).toBe(true);
         await expect.poll(() => location.pathname).toBe(floorPath);
+        expect(floor(el)!.allZones).toBe(true);
         trips.push({ pushed: pushes.mock.calls.length, went: [...goes.mock.calls] });
       }
     } finally {

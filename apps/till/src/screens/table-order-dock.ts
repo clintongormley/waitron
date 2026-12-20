@@ -146,7 +146,6 @@ export class TableOrderDock {
       sendable: (line) => this.options.dishes().draftSendable(line),
       sendDisabled: (draft) => this.options.dishes().sendAllDisabled(draft),
       sendLoading: (draft) => this.options.dishes().sendLoading(draft),
-      onMenu: () => this.options.onMenu(paid),
       onFinish: () => this.options.dispatch("finish-table", {}),
       onSend: () => store !== null && this.options.dishes().submitArrangement(store, false),
     });

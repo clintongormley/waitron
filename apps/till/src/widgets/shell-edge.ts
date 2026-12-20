@@ -41,6 +41,7 @@ export const shellEdgeStyles = css`
   }
 
   :host([data-order-edge="drill"]) .drill {
+    z-index: 1;
     padding: 0;
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
@@ -61,7 +62,10 @@ export const shellEdgeStyles = css`
 
   /* The portrait floor bar already extends the region to the window's sides. */
   @media (orientation: portrait) {
-    :host([data-order-edge="counter"]) .shell:has(> .floor-controls) > .region > .body {
+    :host(:is([data-order-edge="counter"], [data-order-edge="body"]))
+      .shell:has(> .floor-controls)
+      > .region
+      > .body {
       margin-inline: 0;
       --wt-screen-edge: 0px;
     }

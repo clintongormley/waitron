@@ -5,12 +5,12 @@ import { diskFullNotice } from "./bill-pay-app.js";
 import { deviceZonesFixture } from "./device-zones.js";
 import type { TillFindBillScreen } from "../src/screens/till-find-bill-screen.js";
 import { billRow, transactionRow } from "./find-bill-fixtures.js";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
 import { cleanupWidgets } from "../src/widgets/test-helpers.js";
 import { TillApp } from "../src/till-app.js";
-import { setLocale, t } from "../src/i18n/t.js";
+import { setLocale } from "../src/i18n/t.js";
 import type { TillCounterScreen } from "../src/screens/till-counter-screen.js";
 import type { TillTicketView } from "../src/screens/till-ticket-view.js";
 import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
@@ -252,10 +252,7 @@ export async function openCounterFloor(el: TillApp) {
   await flush(el);
   const current = counter(el)!;
   if (counterFloor(el) || current.store.persisted || current.store.lineCount > 0) return;
-  const back = page
-    .getByRole("button", { name: current.zoneName || t("counter.floor_back"), exact: true })
-    .query();
-  if (back instanceof HTMLElement) back.click();
+  current.backToCounter();
   await flush(el);
 }
 

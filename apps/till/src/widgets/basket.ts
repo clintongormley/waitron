@@ -95,8 +95,6 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) paymentUnconfirmed = false;
   @property({ type: Boolean }) canTransfer = false;
-  @property() counterName = "";
-  @property({ attribute: false }) counterBack?: () => void;
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
@@ -567,9 +565,6 @@ export class TillBasket extends LitElement {
     const beforeLines = this.counterTicket
       ? html`${orderTopBar({
           inert: false,
-          backLabel: this.counterBack ? this.counterName || t("counter.floor_back") : null,
-          backDisabled: this.orderInFlight,
-          back: this.counterBack,
           title: html`<slot name="counter-title" slot="title"></slot>`,
           actions: html`<div slot="action">${noteMenu}</div>`,
         })}`

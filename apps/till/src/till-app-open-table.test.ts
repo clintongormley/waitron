@@ -1,4 +1,5 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import { chooseRoom } from "../test/floor-navigation.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -2611,6 +2612,7 @@ describe("A797 the view a handheld opens a table on", () => {
     await tapMenuDish(first, "Beer");
     await leaveMenuSheet(first);
     await back(el);
+    await chooseRoom(el, "z1");
     const returned = await reopen(el, "t4");
     await resized(returned);
     expect(returned.draftStore?.lines).toHaveLength(1);
@@ -2784,7 +2786,7 @@ describe("A797 the view a handheld opens a table on", () => {
       const path = `/app/tabs/floor/table/t4/bill/${billId}`;
       if (which === "existing") {
         try {
-          await userEvent.click(foot("menu")!);
+          await userEvent.click(barMenu(el));
           await expect.poll(() => order.orderId).toBe(billId);
           await expect.poll(() => api.getTabLines).toHaveBeenCalledWith(billId);
           expect(order.billLinesState).toBe("pending");
@@ -2800,7 +2802,7 @@ describe("A797 the view a handheld opens a table on", () => {
         }
         await expect.poll(() => order.billLinesState).toBe("ready");
       } else {
-        await userEvent.click(foot("menu")!);
+        await userEvent.click(barMenu(el));
       }
       if (which === "on a narrow till") {
         await expect.poll(() => order.orderId).toBe(billId);
@@ -2819,7 +2821,7 @@ describe("A797 the view a handheld opens a table on", () => {
       if (which !== "existing") history.back();
       await expect.poll(() => location.pathname).toBe(path);
       await expect.poll(() => foot("finish")?.checkVisibility()).toBe(true);
-      await userEvent.click(foot("menu")!);
+      await userEvent.click(barMenu(el));
       await tapMenuDish(order, "Beer");
       await leaveMenuSheet(order);
       expect(order.orderId).toBe("wo-5");
@@ -3027,9 +3029,7 @@ describe("A797 the view a handheld opens a table on", () => {
       const billPath = "/app/tabs/floor/table/t4/bill/wo-4";
 
       pastEarlyPress();
-      order
-        .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
-        .click();
+      barMenu(el).click();
       await flush(el);
       expect(question.open).toBe(false);
       expect(location.pathname).toBe(`${billPath}/pane/menu/window/1`);
@@ -3065,9 +3065,7 @@ describe("A797 the view a handheld opens a table on", () => {
       await showView(order, "order");
       emit(order, "name-party", { name: "Ana" });
       await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
-      order
-        .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
-        .click();
+      barMenu(el).click();
       await flush(el);
       await tapMenuDish(order, "Beer");
       const details = order
@@ -3111,3 +3109,9 @@ describe("A797 the view a handheld opens a table on", () => {
     expect(shownView(seven)).toBe("menu");
   });
 });
+
+function barMenu(el: TillApp) {
+  return shell(el).shadowRoot!.querySelector<HTMLButtonElement>(
+    "[data-floor-bar] button:nth-child(2)",
+  )!;
+}

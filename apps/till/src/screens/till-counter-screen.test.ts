@@ -629,9 +629,7 @@ describe("the Counter's menu cover", () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mount({ store, takesCash: true, service });
-    const pay = tender(el);
-    await pay.updateComplete;
-    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    el.openOrderMenu();
     await el.updateComplete;
     const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
     expect(sheet.matches("[data-menu-area]")).toBe(true);
@@ -751,9 +749,7 @@ describe("the Counter's menu cover", () => {
     const store = new WorkingOrderStore();
     store.addProduct(menu.products[0]!, "1");
     const { el } = await mount({ ...menu, store, takesCash: true, service });
-    const pay = tender(el);
-    await pay.updateComplete;
-    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    el.openOrderMenu();
     await el.updateComplete;
     const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
     await Promise.all(sheet.getAnimations().map((rise) => rise.finished));

@@ -25,6 +25,21 @@ export function allZonesEntry(): boolean {
   return state?.tillAllZones !== undefined && state.tillAllZones === floorPosition();
 }
 
+export function orderOnFloor(navigation: TillNavigation): boolean {
+  return navigation.read("till-tab") === "floor" && navigation.hasTableAddress();
+}
+
+export function openAllZones(
+  host: LitElement,
+  zoneChosen: () => void,
+  setAllZones: (all: boolean) => void,
+): void {
+  const floor = host.shadowRoot?.querySelector("till-floor-screen");
+  if (floor) return floor.openAllZones();
+  zoneChosen();
+  setAllZones(true);
+}
+
 export interface ScreenSelection {
   screen: BuiltInScreen;
   counterFloor?: boolean;
@@ -170,7 +185,7 @@ export function beforeFloor(
     if (
       !counter ||
       counter.paidPane ||
-      !parksOnLeave(counter) ||
+      (!parksOnLeave(counter) && !(counter.counterFloor && counter.stage === "collect")) ||
       cancellation.waitingForCounterCancel
     )
       return open();
@@ -178,16 +193,16 @@ export function beforeFloor(
   };
 }
 
-export function leaveCounterBasket(
-  counter: TillCounterScreen,
-  returnToCounter = () => counter.returnToOverview(),
-): void {
+export function leaveCounterBasket(counter: TillCounterScreen, toFloor?: () => void): void {
   const name = parksOnLeave(counter) ? "park-order" : "new-sale";
   counter.dispatchEvent(
     new CustomEvent(name, {
       bubbles: true,
       composed: true,
-      detail: { returnToCounter },
+      detail: {
+        returnToCounter: toFloor ?? (() => counter.returnToOverview()),
+        toFloor: !!toFloor,
+      },
     }),
   );
 }

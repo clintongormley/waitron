@@ -683,6 +683,9 @@ which bounds are required and applies the filter when it gets `wt-date-preset` o
 
 ### Full-screen panels and payment controls
 
+Use a full-screen `wt-dialog` for Pay, Cash and invoice details. Keep the order column’s
+left edge on wide tills and let the dialog reach the bottom of the window above the keyboard.
+
 The guest's **Your bill** tip step and **Your share** both use `guestShareBody` and
 `guestShareHeading` from `apps/till/src/widgets/guest-share.ts`. Pass the share only when the
 amount belongs to a guest's part. Both steps use `PanelKeysFit` to fit their tiles above the foot.
@@ -763,7 +766,9 @@ On the Counter, pass `counter` with `headScrolls` and `round`, and give the head
 `counter-title`. The phone menu covers the order while the dishes and payment controls stay
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
-For a Counter order, pass the counter’s name as `backLabel` to `orderTopBar` and set `backDisabled` while the order is being saved. Pass a null label when the list is unavailable.
+On a wide order, the shell’s `order-controls` part uses `orderColumnWidth` to fit the bar below the order.
+Pass the title and bill actions to `orderTopBar`. Set `inert` while the menu covers the order.
+Set `CounterFoot.menuInSheet` when you edit a Counter order with the menu in a sheet so the payment panel leaves weighing to the sheet.
 A `RefusalFoot`'s `steps` option names the container holding the screen's next step: the lowest
 primary button shown in it is scrolled clear of the refusal. A foot given `drawsLine: true` draws
 the red line in its foot bar instead of the floating box; the table's and the Counter's orders do,
@@ -781,6 +786,7 @@ For a collection name, use `till-bill-name-dialog` with `counter` and the curren
 Use the till's `renderOrderFoot()` for order actions. On a pay-first counter, pass `preferPay` to
 put **Send** without a count before **Pay**. Use `payPrimary` to highlight **Pay** when available.
 On a pay-later counter, leave `preferPay` off to show **Pay** before **Send** and its dish count.
+On a table order, keep **Pay** on the left and **Send** on the right. The primary button gets 1.3 times the width of the other button.
 Set `CounterFoot.sendLoading` while the till sends the order. The shared foot shows the spinner on **Send**.
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
@@ -789,8 +795,7 @@ On tables and at the Counter, the last line uses the title size for both the lab
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
 For a table ready to finish, pass `onFinish`
-and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
-and draws **Menu** beside it when `menu` is true.
+and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
 On an editable table order with nothing to send, pass `sendCount: 0` to keep **Send** disabled.
 Place the table balance in the dock above the buttons so it stays in view as the order scrolls.

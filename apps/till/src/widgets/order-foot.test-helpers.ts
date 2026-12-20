@@ -15,7 +15,6 @@ export class TestOrderFoot extends LitElement {
 
   static override styles = [baseStyles, orderFootStyles];
 
-  @property({ type: Boolean }) menu = false;
   @property({ attribute: false }) payAmount: string | null = null;
   @property({ type: Boolean }) payAmountPending = false;
   @property({ type: Boolean }) payDisabled = false;
@@ -30,7 +29,6 @@ export class TestOrderFoot extends LitElement {
 
   override render() {
     return renderOrderFoot({
-      menu: this.menu,
       payAmount: this.payAmount,
       payAmountPending: this.payAmountPending,
       payDisabled: this.payDisabled,
@@ -38,7 +36,6 @@ export class TestOrderFoot extends LitElement {
       sendDisabled: this.sendDisabled,
       sendLoading: this.sendLoading,
       busy: this.busy,
-      onMenu: () => this.#emit("menu"),
       onPay: () => this.#emit("pay"),
       onSend: () => this.#emit("send"),
     });

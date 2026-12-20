@@ -349,9 +349,8 @@ async function mountLongNames(
     expectDrawnAt(el, scale);
     return el;
   }
-  await userEvent.click(
-    inShadow(el.shadowRoot!.querySelector("till-tender-pay"), '[data-foot="menu"]'),
-  );
+  el.openOrderMenu();
+  await el.updateComplete;
   await el.shadowRoot!.querySelector("till-menu-browser")!.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -480,12 +479,12 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
     expect(button.right - rect.right).toBeGreaterThanOrEqual(8);
     expect(rect.bottom).toBeLessThanOrEqual(button.bottom);
   }
-  expect(textRects(amount)[0]!.top).toBeGreaterThan(textRects(payLabel)[0]!.top);
+  expect(textRects(amount)[0]!.top).toBe(textRects(payLabel)[0]!.top);
   expect(button.height).toBe(52);
   expect(textRects(inShadow(pay, '[data-foot="send"]'))).toHaveLength(1);
-  expect(menu).not.toBeNull();
-  pastEarlyPress();
-  await userEvent.click(menu!);
+  expect(menu).toBeNull();
+  el.openOrderMenu();
+  await el.updateComplete;
   const sheet = root.querySelector<HTMLElement>("[data-menu-sheet]")!;
   expect(sheet).toBeVisible();
   const browser = root.querySelector("till-menu-browser")!;
@@ -538,7 +537,8 @@ it.each(countedDishSizes)(
     await inTillShell(screen);
     const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
-    if (width === 390) await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
+    if (width === 390) screen.openOrderMenu();
+    await screen.updateComplete;
     const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
     await browser.updateComplete;
     await inPhoneFont(screen);
@@ -562,7 +562,8 @@ it("enters a weighed dish in Menu and can remove it from the ticket", async () =
   await el.updateComplete;
   const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
   await pay.updateComplete;
-  await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+  el.openOrderMenu();
+  await el.updateComplete;
   const browser = el.shadowRoot!.querySelector("till-menu-browser")!;
   await browser.updateComplete;
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
@@ -596,9 +597,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
-  const back = top.shadowRoot!.querySelector(".back wt-button")!;
-  expect(back.querySelector('wt-icon[name="home"]')).toBeVisible();
-  expect(back).toHaveAttribute("aria-label", "Bar de abajo");
+  expect(top.shadowRoot!.querySelector(".back wt-button")).toBeNull();
   expect(top.querySelector(".bill-menu")).toBeVisible();
   expect(screen.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
   const title = screen.shadowRoot!.querySelector("#counter-title")!;
@@ -852,8 +851,7 @@ it("draws a Counter ticket in the till at 390 px with its top bar on the page's 
   expect(foot.bottom).toBe(navigation.getBoundingClientRect().top);
   const inset = parseFloat(getComputedStyle(navigation, "::after").height);
   expect(navigation.getBoundingClientRect().bottom + inset).toBe(innerHeight);
-  const menuButton = inShadow(tender, '[data-foot="menu"]');
-  expect(menuButton.getBoundingClientRect().left - foot.left).toBe(12);
+  expect(inShadow(tender, "[data-foot]").getBoundingClientRect().left - foot.left).toBe(12);
   for (let i = 0; i < 20; i++)
     screen.store.addProduct(product(`more-${i}`, `Dish ${i}`, "1.00"), "1");
   await basket.updateComplete;

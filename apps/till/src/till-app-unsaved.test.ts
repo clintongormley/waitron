@@ -1323,7 +1323,7 @@ describe("basket native replacement warning", () => {
             const id = c.store.id;
             await c.updateComplete;
             const back = page.getByRole("button", {
-              name: c.zoneName || t("counter.floor_back"),
+              name: t("tab.floor"),
               exact: true,
             });
             await expect.poll(() => back.query()).not.toBeNull();

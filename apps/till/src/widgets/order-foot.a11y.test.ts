@@ -15,13 +15,13 @@ afterEach(() => {
 
 describe.each(["light", "dark"] as const)("order foot a11y (%s theme)", (theme) => {
   it.each([
-    ["with Menu, Pay and a count on Send", { menu: true, payAmount: "59.00", sendCount: 5 }],
-    ["without Menu", { menu: false, payAmount: "59.00", sendCount: 2 }],
-    ["with nothing to send", { menu: true, payAmount: "12.50", sendCount: 0 }],
-    ["with no Pay, while busy", { menu: false, payAmount: null, sendCount: 1, busy: true }],
+    ["with Pay and a count on Send", { payAmount: "59.00", sendCount: 5 }],
+    ["with two dishes", { payAmount: "59.00", sendCount: 2 }],
+    ["with nothing to send", { payAmount: "12.50", sendCount: 0 }],
+    ["with no Pay, while busy", { payAmount: null, sendCount: 1, busy: true }],
     [
       "with Pay and Send disabled",
-      { menu: true, payAmount: "59.00", payDisabled: true, sendCount: 2, sendDisabled: true },
+      { payAmount: "59.00", payDisabled: true, sendCount: 2, sendDisabled: true },
     ],
   ] as const)("has no violations %s", async (_name, props: Partial<TillOrderFoot>) => {
     const { host } = await mountWidget<TillOrderFoot>("test-order-foot", props, theme);

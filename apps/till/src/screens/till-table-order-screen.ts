@@ -803,7 +803,6 @@ export class TillTableOrderScreen extends LitElement {
       partyAllergy: () => screen.#allergy(),
       returnToOrder: () => screen.#viewScroll.returnToOrder(),
       placeOrderPanels: () => screen.#placeOrderPanels(),
-      back: () => screen.#back(),
       selecting: () => screen.#controls.selecting.active,
       selected: () => screen.#controls.selected,
       draftDishes: () => screen.#draftDishes,
@@ -1478,6 +1477,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   openOrderMenu(): void {
+    this.#refusals.clearForMenu();
     const draft = this.#draftStore;
     if (draft && !this.loading && !this.wide && this.view === "order") this.#dock.openMenu(draft);
   }

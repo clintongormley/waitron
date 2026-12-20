@@ -173,9 +173,11 @@ function sideBySide(el: TillCounterScreen): boolean {
   );
 }
 
-/** Whether the order fills the sale, with Menu at its foot and the menu shut away in its sheet. */
+/** Whether the order fills the sale, with the menu shut away in its sheet. */
 function oneAtATime(el: TillCounterScreen): boolean {
-  return menuButton(el) !== null && !sheet(el).checkVisibility() && !basketCell(el).inert;
+  return (
+    menuButton(el) === null && !el.wide && !sheet(el).checkVisibility() && !basketCell(el).inert
+  );
 }
 
 describe("Counter changes layout with the window", () => {
@@ -193,7 +195,8 @@ describe("Counter changes layout with the window", () => {
     const { el } = await inCounterShell(width, height);
     expect(el.wide).toBe(false);
     expect(oneAtATime(el)).toBe(true);
-    await userEvent.click(menuButton(el)!);
+    el.openOrderMenu();
+    await el.updateComplete;
     await settled(el);
     expect(sheet(el)).toBeVisible();
     expect(basketCell(el).inert).toBe(true);
@@ -210,7 +213,8 @@ describe("Counter changes layout with the window", () => {
     host.style.flexDirection = "column";
     shell.style.removeProperty("height");
     shell.style.minHeight = "0";
-    await userEvent.click(menuButton(el)!);
+    el.openOrderMenu();
+    await el.updateComplete;
     await settled(el);
 
     resize(544);
@@ -266,7 +270,8 @@ describe("Counter changes layout with the window", () => {
 
   it("weighs a dish in the Menu sheet at a 700 px window, where Pay's keypad would sit under it", async () => {
     const { el } = await inCounterShell(700, 900);
-    await userEvent.click(menuButton(el)!);
+    el.openOrderMenu();
+    await el.updateComplete;
     await settled(el);
     const browser = inShadow(el, "till-menu-browser")!;
     const tile = [
@@ -294,7 +299,8 @@ describe("Counter changes layout with the window", () => {
 
   it("makes Full invoice available when widening removes the menu's weighing pad", async () => {
     const { el } = await inCounterShell(700, 900, "till", { fullInvoices: true });
-    await userEvent.click(menuButton(el)!);
+    el.openOrderMenu();
+    await el.updateComplete;
     const browser = inShadow(el, "till-menu-browser")!;
     const tile = [
       ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]'),
@@ -315,7 +321,8 @@ describe("Counter changes layout with the window", () => {
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
     pastEarlyPress();
-    await userEvent.click(menuButton(el)!);
+    el.openOrderMenu();
+    await el.updateComplete;
     await settled(el);
     expect(sheet(el)).toBeVisible();
     searchField(el).focus();
@@ -327,7 +334,7 @@ describe("Counter changes layout with the window", () => {
     await page.viewport(760, 800);
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
-    expect(menuButton(el)!.matches(":focus"), "focus on Menu once the menu is shut").toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#counter-title"));
   });
 });
 

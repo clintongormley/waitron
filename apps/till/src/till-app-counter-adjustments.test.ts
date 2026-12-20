@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
@@ -6829,10 +6830,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
       listZoneOffers: vi.fn().mockResolvedValue(menu),
       ...overrides,
     });
-    const menuButton = [...counter(el).shadowRoot!.querySelectorAll("till-tender-pay")]
-      .map((pay) => pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]'))
-      .find((found) => found !== null)!;
-    await userEvent.click(menuButton);
+    await navigate(el, "Menu");
     await flush(el);
     expect(tile(el, "Croquettes")).toBeDefined();
     return el;

@@ -24,12 +24,12 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-const FULL: Partial<TillOrderFoot> = { menu: true, payAmount: "59.00", sendCount: 5 };
+const FULL: Partial<TillOrderFoot> = { payAmount: "59.00", sendCount: 5 };
 
 const buttons = (el: TillOrderFoot) => [
   ...el.shadowRoot!.querySelectorAll<WtButton>("wt-foot-button-bar > wt-button"),
 ];
-const button = (el: TillOrderFoot, kind: "menu" | "pay" | "send") =>
+const button = (el: TillOrderFoot, kind: "pay" | "send") =>
   el.shadowRoot!.querySelector<WtButton>(`wt-button[data-foot="${kind}"]`);
 const inner = (b: WtButton) => b.shadowRoot!.querySelector("button")!;
 const words = (b: WtButton) => b.textContent!.replace(/\s+/g, " ").trim();
@@ -46,14 +46,14 @@ function lines(b: WtButton): number {
 }
 
 describe.each([
-  ["en-GB", ["Menu", "Pay €59.00", "Send 5"]],
-  ["es-ES", ["Carta", "Cobrar 59,00 €", "Enviar 5"]],
+  ["en-GB", ["Pay €59.00", "Send 5"]],
+  ["es-ES", ["Cobrar 59,00 €", "Enviar 5"]],
 ] as const)("in %s", (locale, expected) => {
-  it("draws Menu, Pay and Send, left to right, with their words as their names", async () => {
+  it("draws Pay and Send, left to right, with their words as their names", async () => {
     setLocale(locale);
     const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
     const drawn = buttons(el);
-    expect(drawn.map((b) => b.dataset.foot)).toEqual(["menu", "pay", "send"]);
+    expect(drawn.map((b) => b.dataset.foot)).toEqual(["pay", "send"]);
     expect(drawn.map(words)).toEqual(expected);
     for (const b of drawn) expect(b.getAttribute("aria-label")).toBeNull();
   });
@@ -63,14 +63,7 @@ it("follows a language change while shown", async () => {
   const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
   setLocale("es-ES");
   await el.updateComplete;
-  expect(buttons(el).map(words)).toEqual(["Carta", "Cobrar 59,00 €", "Enviar 5"]);
-});
-
-it("draws Menu with an up chevron before the word, outlined", async () => {
-  const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
-  const menu = button(el, "menu")!;
-  expect(menu.icon).toBe("chevron-up");
-  expect(menu.variant).toBe("secondary");
+  expect(buttons(el).map(words)).toEqual(["Cobrar 59,00 €", "Enviar 5"]);
 });
 
 it("draws the amount on Pay in its own span", async () => {
@@ -98,19 +91,14 @@ it("keeps Pay and Send their widths while Pay's amount is out, the amount hidden
   expect(widths()).toEqual(shown);
 });
 
-it("leaves Menu out when the screen says the menu is beside the order", async () => {
-  const { el } = await mountWidget<TillOrderFoot>("test-order-foot", { ...FULL, menu: false });
-  expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["pay", "send"]);
-});
-
 it("leaves Pay out with no amount", async () => {
   const { el } = await mountWidget<TillOrderFoot>("test-order-foot", { ...FULL, payAmount: null });
-  expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["menu", "send"]);
+  expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["send"]);
 });
 
 it("leaves Send out with no count", async () => {
   const { el } = await mountWidget<TillOrderFoot>("test-order-foot", { ...FULL, sendCount: null });
-  expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["menu", "pay"]);
+  expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["pay"]);
 });
 
 it("draws Pay outlined, enabled or disabled, as the frames draw it", async () => {
@@ -123,13 +111,13 @@ it("draws Pay outlined, enabled or disabled, as the frames draw it", async () =>
   expect(button(el, "pay")!.disabled).toBe(true);
 });
 
-it("draws Send filled, growing into the rest of the row, with the send-all hook", async () => {
+it("draws Send filled, with the wider share of the row, with the send-all hook", async () => {
   const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
   const send = button(el, "send")!;
   expect(send.variant).toBe("primary");
   expect(send.disabled).toBe(false);
   expect(send.dataset.draftAction).toBe("send-all");
-  expect(getComputedStyle(send).flexGrow).toBe("1");
+  expect(getComputedStyle(send).flexGrow).toBe("1.3");
   const row = el
     .shadowRoot!.querySelector("wt-foot-button-bar")!
     .shadowRoot!.querySelector(".actions")!
@@ -183,7 +171,6 @@ describe("on a 390 px phone", () => {
       const face = await loadPhoneFont();
       onTestFinished(() => void document.fonts.delete(face));
       const { el } = await mountWidget<TillOrderFoot>("test-order-foot", {
-        menu: true,
         payAmount: "2.50",
         sendCount: 1,
       });
@@ -194,14 +181,14 @@ describe("on a 390 px phone", () => {
       expect(getComputedStyle(buttons(el)[0]!).fontFamily).toBe(PHONE_FONT);
       const heights = () => buttons(el).map((b) => b.getBoundingClientRect().height);
       const still = heights();
-      expect(buttons(el).map(lines)).toEqual([1, 1, 1]);
+      expect(buttons(el).map(lines)).toEqual([1, 1]);
 
       el.sendLoading = true;
       await el.updateComplete;
       await button(el, "send")!.updateComplete;
 
       expect(inner(button(el, "send")!).querySelector("wt-spinner")).not.toBeNull();
-      expect(buttons(el).map(lines)).toEqual([1, 1, 1]);
+      expect(buttons(el).map(lines)).toEqual([1, 1]);
       expect(heights()).toEqual(still);
     },
   );
@@ -209,13 +196,11 @@ describe("on a 390 px phone", () => {
 
 describe("taps", () => {
   const listen = () => {
-    const seen = { menu: vi.fn(), pay: vi.fn(), send: vi.fn() };
+    const seen = { pay: vi.fn(), send: vi.fn() };
     // Listened on the page, so each event must leave the widget's shadow root.
-    document.addEventListener("order-foot-menu", seen.menu);
     document.addEventListener("order-foot-pay", seen.pay);
     document.addEventListener("order-foot-send", seen.send);
     cleanups.push(() => {
-      document.removeEventListener("order-foot-menu", seen.menu);
       document.removeEventListener("order-foot-pay", seen.pay);
       document.removeEventListener("order-foot-send", seen.send);
     });
@@ -226,26 +211,25 @@ describe("taps", () => {
     for (const cleanup of cleanups.splice(0)) cleanup();
   });
 
-  it.each(["menu", "pay", "send"] as const)("a tap on %s fires its event once", async (kind) => {
+  it.each(["pay", "send"] as const)("a tap on %s fires its event once", async (kind) => {
     const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
     const seen = listen();
     await userEvent.click(inner(button(el, kind)!));
     expect(seen[kind]).toHaveBeenCalledTimes(1);
-    const others = (["menu", "pay", "send"] as const).filter((k) => k !== kind);
+    const others = (["pay", "send"] as const).filter((k) => k !== kind);
     for (const other of others) expect(seen[other]).not.toHaveBeenCalled();
   });
 
   it("fires nothing while busy", async () => {
     const { el } = await mountWidget<TillOrderFoot>("test-order-foot", { ...FULL, busy: true });
     const seen = listen();
-    for (const kind of ["menu", "pay", "send"] as const) {
+    for (const kind of ["pay", "send"] as const) {
       const b = button(el, kind)!;
       expect(b.disabled).toBe(true);
       // A script click reaches the handler even on a disabled control's host.
       b.click();
       inner(b).click();
     }
-    expect(seen.menu).not.toHaveBeenCalled();
     expect(seen.pay).not.toHaveBeenCalled();
     expect(seen.send).not.toHaveBeenCalled();
   });

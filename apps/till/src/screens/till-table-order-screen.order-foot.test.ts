@@ -172,7 +172,7 @@ describe("A1981 Finish table in the order foot", () => {
       el.addEventListener("finish-table", () => finishes++);
       const finish = foot(el, "finish");
       expect.soft(finish?.textContent?.trim()).toBe(t("table.finish"));
-      expect.soft(foot(el, "menu")?.checkVisibility() ?? false).toBe(width === 390);
+      expect.soft(foot(el, "menu")).toBeNull();
       expect.soft(foot(el, "send")).toBeNull();
       expect.soft(foot(el, "pay")).toBeNull();
       expect(finishes).toBe(0);
@@ -268,9 +268,8 @@ describe("the order foot's Send", () => {
     expect.soft(words(root.querySelector("#draft-title")!)).toBe("New · Not sent");
     expect.soft(root.querySelector("[data-draft-group-name]")).toBeNull();
     expect.soft(root.querySelector("[data-draft-remove]")).toBeNull();
-    const menu = foot(el, "menu")!;
     expect
-      .soft(pay.getBoundingClientRect().left - menu.getBoundingClientRect().right)
+      .soft(pay.getBoundingClientRect().left - dockOf(el).getBoundingClientRect().left)
       .toBeLessThan(20);
     expect
       .soft(dockOf(el).getBoundingClientRect().right - pay.getBoundingClientRect().right)
@@ -432,10 +431,15 @@ describe("the order foot's Pay", () => {
   });
 
   it("draws Pay primary on a table with nothing unsent, and greyed out with something unsent", async () => {
+    const ratio = (order: TillTableOrderScreen) =>
+      foot(order, "pay")!.getBoundingClientRect().width /
+      foot(order, "send")!.getBoundingClientRect().width;
     const { el } = await mountFooter();
+    expect.soft(ratio(el)).toBeCloseTo(1.3, 2);
     expect(foot(el, "pay")!.getAttribute("variant")).toBe("primary");
     expect(foot(el, "pay")!.hasAttribute("unavailable")).toBe(false);
     const { el: withDishes } = await mountFooter({ draftStore: unsent() });
+    expect.soft(ratio(withDishes)).toBeCloseTo(1 / 1.3, 2);
     expect(foot(withDishes, "pay")!.getAttribute("variant")).toBe("secondary");
     expect(foot(withDishes, "pay")!.hasAttribute("unavailable")).toBe(true);
     expect(foot(withDishes, "pay")!.hasAttribute("disabled")).toBe(false);
@@ -556,12 +560,12 @@ describe("the order foot's Pay", () => {
   });
 });
 
-describe("the order foot's Menu", () => {
+describe("Menu from the bar", () => {
   it("opens the menu on a narrow screen, where no Menu/Order switch is drawn and the menu's own foot goes back to Order", async () => {
     const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
     expect(viewToggles()).toEqual([]);
-    expect(words(foot(el, "menu")!)).toBe(t("table.view_menu"));
-    await userEvent.click(foot(el, "menu")!);
+    expect(foot(el, "menu")).toBeNull();
+    el.openOrderMenu();
     await el.updateComplete;
     expect(shownView(el)).toBe("menu");
     expect(el.shadowRoot!.querySelector("[data-browsing]")!.checkVisibility()).toBe(true);

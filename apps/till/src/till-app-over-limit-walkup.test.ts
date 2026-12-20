@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { composedContains } from "@waitron/ui/src/tabbable.js";
 import { appRefusals } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -513,9 +514,7 @@ describe("an over-limit walk-up at the Counter", () => {
     const el = await mount(fakeBox());
     const openMenu = async () => {
       pastEarlyPress();
-      await userEvent.click(
-        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
-      );
+      await navigate(el, "Menu");
       await flush(el);
     };
     await openMenu();

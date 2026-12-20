@@ -11,7 +11,7 @@ import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js
 import { html, nothing, type TemplateResult } from "lit";
 import type { TabLines } from "../api/kitchen-api.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale } from "../i18n/t.js";
 import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { counterHandOverButton, waitingScope } from "../widgets/counter-waiting.js";
@@ -174,8 +174,6 @@ export class CounterPaidOrder {
       label: host.zoneName,
       top: orderTopBar({
         inert: false,
-        backLabel: host.zoneName || t("counter.floor_back"),
-        back: () => this.back(),
         title: html`<span slot="title" class="order-title"
           >${namedOrderNumber(order.orderNumber, name, order)}</span
         >`,

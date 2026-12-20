@@ -816,7 +816,7 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
   const box = (node: Element) => node.getBoundingClientRect();
 
   it.each(["en", "es"] as const)(
-    "at 1280 × 800 in %s the home icon, bill picker and ⋮ share one line",
+    "at 1280 × 800 in %s the bill picker and ⋮ share one line",
     async (locale) => {
       setLocale(locale);
       const { el } = await inWideShell(1280, 800, {
@@ -837,17 +837,14 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
       const picker = topBar.querySelector("[data-bill-switcher]")!;
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(topBar.querySelector("[data-table-menu]")!);
-      const home = box(topBar.shadowRoot!.querySelector('[part="back"] wt-button')!);
-      expect(home.left).toBeGreaterThanOrEqual(bar.left);
-      expect(home.right).toBeLessThanOrEqual(chip.left);
+      expect(chip.left).toBeGreaterThanOrEqual(bar.left);
       expect(chip.right).toBeLessThanOrEqual(menu.left);
       expect(menu.right).toBeLessThanOrEqual(bar.right);
-      expect(home.top + home.height / 2).toBeCloseTo(chip.top + chip.height / 2, 0);
       expect(menu.top + menu.height / 2).toBeCloseTo(chip.top + chip.height / 2, 0);
     },
   );
 
-  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the dishes scroll", async () => {
+  it("at 1280 × 800 keeps the name and the bill controls in place while the dishes scroll", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -858,11 +855,7 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
       allergyView: answeredNone,
     });
     await drawn(el);
-    const back = root(el)
-      .querySelector("wt-top-bar[data-order-top-bar]")!
-      .shadowRoot!.querySelector("wt-button")!;
     const staying = [
-      back,
       root(el).querySelector("[data-order-top-bar] [slot=title]")!,
       root(el).querySelector("[data-table-menu]")!,
     ];

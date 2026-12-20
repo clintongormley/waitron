@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { endSlide } from "@waitron/ui/src/test-helpers.js";
@@ -521,7 +522,7 @@ it("widening the Counter removes the phone Menu step and keeps the basket", asyn
   const { el, page } = await atCounter({}, true);
   counter(el).store.addProduct(meal, "1");
   await flush(el);
-  await press(el, '[data-foot="menu"]');
+  await navigate(el, "Menu");
   await settledAt(page.index + 1, page.pathname.replace(/\/basket$/, "/menu"));
   await pageAt(1280, 900);
   await settledAt(page.index, page.pathname);

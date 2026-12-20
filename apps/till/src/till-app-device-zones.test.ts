@@ -45,7 +45,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
-import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { FOOT_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { pageEntry, pushedPaths, settledAt } from "../test/window-back.js";
 
@@ -959,7 +959,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
     await expect.element(cake.getByText("× 2", { exact: true })).toBeVisible();
     expect(dish()!.querySelector(".row-name")?.textContent?.trim()).toBe("Cake\u00a0×\u00a02");
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    const returnToBar = async () => {
+      const overview = await allZones(el);
+      await userEvent.click(
+        overview.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+      );
+    };
+    await returnToBar();
     expect(page.getByText("Other counter pie").query()).toBeNull();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
@@ -1003,13 +1009,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await vi.waitFor(() =>
       expect(counter(el)?.counterWaiting.map(({ id }) => id)).toEqual(["sent"]),
     );
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    await returnToBar();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
     await page.getByRole("button", { name: "Pay €4.00 #42 Sent soup", exact: true }).click();
     await vi.waitFor(() => expect(counter(el)?.stage).toBe("collect"));
     expect(counter(el)?.store.id).toBe("sent");
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    await returnToBar();
     await page.getByRole("button", { name: "New order" }).click();
     await vi.waitFor(() =>
       expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).not.toBeNull(),
@@ -1019,8 +1025,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     basket.store.addProduct(basket.products[0]!, "1");
     await el.updateComplete;
     expect(page.getByRole("button", { name: "Send", exact: true }).query()).toBeNull();
-    const back = page.getByRole("button", { name: "Bar", exact: true });
-    await back.click();
+    await returnToBar();
     await expect.element(page.getByRole("button", { name: "New order" })).toBeVisible();
     expect(parkOrder).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBeFalsy();
@@ -2620,7 +2625,7 @@ describe("a handheld's zones", () => {
     const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
     pastEarlyPress();
     await showView(order, "order", { ifShown: true });
-    await userEvent.click(orderBackButton(order));
+    order.dispatchEvent(new CustomEvent("back-to-floor", { bubbles: true, composed: true }));
     await waitForTableExit(el);
     await vi.waitFor(() => expect(floor(el)).not.toBeNull());
   }
@@ -3505,7 +3510,10 @@ describe("a handheld's zones", () => {
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
         await page.getByRole("button", { name: "New order", exact: true }).click();
-        await page.getByRole("button", { name: "Bar", exact: true }).click();
+        const overview = await allZones(el);
+        await userEvent.click(
+          overview.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+        );
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();

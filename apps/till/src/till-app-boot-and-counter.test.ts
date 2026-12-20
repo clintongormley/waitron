@@ -8426,9 +8426,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
               await basket.updateComplete;
               const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
               await top.updateComplete;
-              await expect
-                .element(top.shadowRoot!.querySelector<HTMLElement>('wt-icon[name="home"]')!)
-                .toBeVisible();
+              expect(top.shadowRoot!.querySelector('wt-icon[name="home"]')).toBeNull();
             } else if (view.screen === "order" || view.name === "till-order") {
               expect(shellRoot.querySelector("header")).toBeNull();
               expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();

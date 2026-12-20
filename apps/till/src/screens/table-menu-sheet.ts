@@ -67,7 +67,7 @@ export const tableMenuSheetStyles = [
     }
 
     .menu-sheet-room.embedded {
-      inset-inline: calc(-1 * var(--wt-page-padding, 0px));
+      inset-inline: calc(-1 * var(--wt-screen-edge, 0px));
     }
 
     .menu-sheet-room[hidden] {

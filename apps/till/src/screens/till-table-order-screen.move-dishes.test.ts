@@ -22,7 +22,7 @@ import {
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import type { OrderLine } from "../state/working-order.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { beer, orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, resized } from "./till-table-order-screen.test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -754,7 +754,7 @@ describe("A803 move dishes panel", () => {
       expect(panel(el)).toBeNull();
       expect(ready).toBeTypeOf("function");
       if (outcome === "Back") {
-        await userEvent.click(orderBackButton(el));
+        el.remove();
       } else if (outcome === "bill change") {
         el.orderId = "wo-1";
         await el.updateComplete;

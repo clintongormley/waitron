@@ -339,38 +339,39 @@ describe("the menu box's cover on a till", () => {
       tables: [table(1, true)],
       bills: [partyBill("wo-1", 1, "10.00")],
     });
-    const { shell, notice } = await inTillShell(el, "drill");
+    const { shell, notice } = await inTillShell(el, "drill", { height: 740 });
     await resized(el);
     await leaveMenuSheet(el);
     expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
     expect(shell.shadowRoot!.querySelector("[data-floor-zone-chooser]")).toBeNull();
     const backs: Event[] = [];
-    el.addEventListener("back-to-floor", (event) => backs.push(event));
+    shell.addEventListener("screen-select", (event) => backs.push(event));
     return { el, shell, notice, backs };
   }
 
-  /** The table's top bar's Back button, drawn afresh with the bar. */
-  const backOf = (el: TillTableOrderScreen) =>
+  const tables = (el: TillTableOrderScreen) =>
     el
-      .shadowRoot!.querySelector("[data-order-top-bar]")!
-      .shadowRoot!.querySelector<HTMLElement>(".back wt-button")!;
+      .closest("till-shell")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button")!;
 
-  it("in the till's shell, a tap on the top bar's Back while the panel is open only closes the panel", async () => {
+  it("in the till's shell, tapping Tables while the panel is open only closes the panel", async () => {
     const { el, notice, backs } = await tableInShell();
     const root = el.shadowRoot!;
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
-    for (const part of [backOf(el), root.querySelector("[data-order-top-bar] [data-table-menu]")!])
-      expect(hitAt(part)).toBe(menuClearOf(el));
+    expect(hitAt(root.querySelector("[data-order-top-bar] [data-table-menu]")!)).toBe(
+      menuClearOf(el),
+    );
+    expect(hitAt(tables(el))).toBe(menuClearOutsideOf(el));
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
-    await userEvent.click(backOf(el), { force: true });
+    await userEvent.click(tables(el), { force: true });
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
     await resized(el);
     expect(backs).toEqual([]);
     // With the panel closed, the same tap goes back to the floor.
-    await userEvent.click(backOf(el));
+    await userEvent.click(tables(el));
     await vi.waitFor(() => expect(backs).toHaveLength(1));
   });
 
@@ -387,7 +388,7 @@ describe("the menu box's cover on a till", () => {
     expect(isShown(menuCoverOf(el))).toBe(false);
     expect(isShown(menuClearOf(el))).toBe(false);
     expect(isShown(menuClearOutsideOf(el))).toBe(false);
-    await userEvent.click(backOf(el));
+    await userEvent.click(tables(el));
     await vi.waitFor(() => expect(backs).toHaveLength(1));
   });
 

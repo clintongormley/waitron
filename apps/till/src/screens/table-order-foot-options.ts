@@ -81,7 +81,6 @@ interface TableOrderFootControls {
   sendable(line: OrderLine): boolean;
   sendDisabled(draft: WorkingOrderStore): boolean;
   sendLoading(draft: WorkingOrderStore): boolean;
-  onMenu(): void;
   onFinish(): void;
   onPay(): void;
   onSend(): void;
@@ -94,10 +93,8 @@ export function tableOrderFoot(
 ): TemplateResult {
   if (controls.finish)
     return renderOrderFoot({
-      menu: store !== null && !screen.wide,
       payAmount: null,
       sendCount: null,
-      onMenu: controls.onMenu,
       onSend: controls.onSend,
       onFinish: controls.onFinish,
       busy: screen.busy || screen.newBillBusy,
@@ -108,7 +105,6 @@ export function tableOrderFoot(
   return renderOrderFoot({
     message: screen.footRefusals,
     help: controls.help,
-    menu: store !== null && !screen.wide && !selecting,
     extraAction: selecting ? controls.remove(store) : undefined,
     payAndSend,
     payAmount:
@@ -128,7 +124,6 @@ export function tableOrderFoot(
       store === null || payAndSend ? null : newOrderItems(store.lines.filter(controls.sendable)),
     sendDisabled: store !== null && controls.sendDisabled(store),
     sendLoading: store !== null && controls.sendLoading(store),
-    onMenu: controls.onMenu,
     onPay: payAndSend ? controls.onSend : controls.onPay,
     onSend: controls.onSend,
   });
