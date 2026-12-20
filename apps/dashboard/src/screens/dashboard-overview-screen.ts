@@ -159,21 +159,24 @@ export class OverviewScreen extends LitElement {
       hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
       <h1>${t("overview.title")}</h1>
-      ${this.overview ? this.#renderOverview(this.overview) : this.#failure()}
+      ${
+        this.overview
+          ? html`<p class="business-day" data-test="business-day">
+              <time datetime=${this.overview.businessDay}
+                >${formatRelativeDay(0, currentLocale())}</time
+              >
+            </p>`
+          : nothing
+      }
+      ${this.#failure()} ${this.overview ? this.#renderOverview(this.overview) : nothing}
       ${overdueOrders !== null ? this.#renderOverdue(overdueOrders) : nothing}
     `;
   }
 
   #renderOverview(overview: SalesOverview): TemplateResult {
-    const { businessDay, takings, closureSummary, counts, openTables } = overview;
-    // The venue’s current business day can start on the previous calendar date.
-    const dayLabel = formatRelativeDay(0, currentLocale());
+    const { takings, closureSummary, counts, openTables } = overview;
     const money = (value: string) => formatMoney(value, currentLocale());
     return html`
-      <p class="business-day" data-test="business-day">
-        <time datetime=${businessDay}>${dayLabel}</time>
-      </p>
-      ${this.#failure()}
       <div class="cards">
         <wt-card data-test="takings">
           <h2 slot="header">${t("overview.takings_title")}</h2>
