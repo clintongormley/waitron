@@ -68,7 +68,7 @@ export async function renamingByOrigin<T>(
 export type DiscountMove = "into_new" | "into_existing" | "undo";
 
 /** A move into a bill that already existed, as {@link shareMovedDiscounts} is told of it: with
- * what each bill it took lines off charged, before discounts, before the move. */
+ * what each bill it took lines off charged before the move, before discounts. */
 export interface IntoExisting {
   into: "into_existing";
   chargedBefore: ReadonlyMap<string, number>;

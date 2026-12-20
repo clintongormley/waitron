@@ -265,7 +265,8 @@ transferred to a new bill, the 10% discount goes with them").
   8.10; joining one with none, it is charged 9.00). One exception (**builder's call**): when dishes
   move into the bill holding an amount their bill holds a share of, the part of that share their
   bill no longer charges for goes back into the amount, all of it when their bill is left charging
-  nothing; so 10.00 off a 50.00 bill still asks 40.00 after two dishes go to a new bill, on to
+  nothing; and a share a dish carries of such an amount, however many bills it came through, goes
+  back into it whole rather than being deleted; so 10.00 off a 50.00 bill still asks 40.00 after two dishes go to a new bill, on to
   another, and back. As built, the old bill keeps all of an amount when dishes leave for a bill that already
   exists (10.00 off stays on its remaining dishes); the owner has not ruled on that. For a merge
   the owner has since given a different direction ("WATCHER 2026-12-20 20:08"), not built yet: as
