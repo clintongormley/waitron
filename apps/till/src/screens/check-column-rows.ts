@@ -1,7 +1,7 @@
 import { type CSSResult, css } from "lit";
 
 /** Rows that lead with a check or plus icon, as the bills sheet and Move to draw them: the icon at
- * the row's usual start in a 20 px column, the words 10 px after it. `choice` selects each row's
+ * the row's usual start, the words 10 px after it. `choice` selects each row's
  * button, whose direct children are the `wt-icon` and the `wt-menu-row`. */
 export const checkColumnRowStyles = (choice: CSSResult) => css`
   ${choice} {

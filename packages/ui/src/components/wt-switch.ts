@@ -70,10 +70,17 @@ export class WtSwitch extends LitElement {
         pointer-events: none;
       }
 
+      :host([size="menu"]) {
+        --wt-switch-track-width: var(--wt-tap-min);
+        --track-height: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
+        --thumb-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        --thumb-inset: calc((var(--track-height) - var(--thumb-size)) / 2);
+      }
+
       .track {
         margin-left: 0px;
         width: var(--wt-switch-track-width, var(--wt-space-6));
-        height: var(--wt-space-4);
+        height: var(--track-height, var(--wt-space-4));
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-field-line);
         transition: background 120ms ease;
@@ -81,9 +88,9 @@ export class WtSwitch extends LitElement {
 
       .thumb {
         position: absolute;
-        left: 0px;
-        width: var(--wt-space-4);
-        height: var(--wt-space-4);
+        left: var(--thumb-inset, 0px);
+        width: var(--thumb-size, var(--wt-space-4));
+        height: var(--thumb-size, var(--wt-space-4));
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
         box-shadow: var(--wt-shadow-1);
@@ -102,7 +109,9 @@ export class WtSwitch extends LitElement {
 
       :host([checked]) .thumb {
         transform: translateX(
-          calc(var(--wt-switch-track-width, var(--wt-space-6)) - var(--wt-space-4))
+          calc(
+            var(--wt-switch-track-width, var(--wt-space-6)) - var(--track-height, var(--wt-space-4))
+          )
         );
       }
 

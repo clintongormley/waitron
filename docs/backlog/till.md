@@ -617,9 +617,6 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker icon sizes
-  against b2 frame 6. Use the same leading
-  icon size for Full invoice on the Counter's bill menu.
 - **One check at Send** in place of two dialogs.
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.

@@ -1,3 +1,4 @@
+import { tablePartyActionStyles } from "../widgets/table-party-actions.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { orderBillSheetStyles } from "./order-bill-sheet.js";
 import { css, unsafeCSS } from "lit";
@@ -21,6 +22,7 @@ import {
 } from "../widgets/row-text.js";
 
 export const counterScreenStyles = [
+  tablePartyActionStyles,
   baseStyles,
   ...sentRowStyles,
   firstReadNoticeStyles,

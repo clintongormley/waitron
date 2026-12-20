@@ -350,6 +350,10 @@ describe("till-table-order-screen: the bill request", () => {
       const el = await mountScreen({ tables: [floorRow(requested)] });
       const asked = capture(el, "request-bill");
       await openPartyMenu(el);
+      const control = requestSwitch(el);
+      const track = control.shadowRoot!.querySelector(".track")!.getBoundingClientRect();
+      expect(track.width).toBe(44);
+      expect(control.closest("wt-menu-row")!.getBoundingClientRect().right - track.right).toBe(48);
       expect(input(el).checked).toBe(requested);
       input(el).click();
       expect(asked).toEqual([{ requested: !requested }]);

@@ -124,6 +124,7 @@ export function billRequestRow(
     ${tableActionIcon("signal.bill_requested")}
     <wt-switch
       data-bill-request
+      size="menu"
       hide-label
       label=${t("signal.bill_requested")}
       .checked=${keepPendingValue && commandBusy ? noChange : live(requested)}
@@ -174,6 +175,9 @@ export const tablePartyActionStyles = css`
   }
   .kitchen-note-value wt-icon {
     flex: none;
+  }
+  .bill-request-row {
+    --wt-menu-row-padding-end: calc(2 * var(--wt-space-5));
   }
   .bill-request-row[data-actionable] {
     cursor: pointer;
