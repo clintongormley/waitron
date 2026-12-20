@@ -140,13 +140,13 @@ function filedSince(rowid: number) {
     customer: string | null;
     total: number;
     restatedTotal: number | null;
-    tipoFactura: string;
-    tipoRectificativa: string | null;
+    recordType: string;
+    correctionKind: string | null;
   }>(sql`
     select s.id, s.working_order_id as workingOrderId, s.corrects_sale_id as correctsSaleId,
       s.restates_sale_id as restatesSaleId, s.correction_reason as reason,
       s.counterparty_tax_id as customer, s.total, s.restated_total as restatedTotal,
-      r.tipo_factura as tipoFactura, r.tipo_rectificativa as tipoRectificativa
+      r.tipo_factura as recordType, r.tipo_rectificativa as correctionKind
     from sales s join verifactu_records r on r.sale_id = s.id
     where s.rowid > ${rowid}
     order by s.rowid`);
@@ -195,15 +195,15 @@ async function dishesOnTwoLiveDocuments(...billIds: string[]) {
 /** Checks what each pre-check answered since `from` against what core filed for `filed`. */
 function expectPreCheckAgrees(
   from: number,
-  filed: { reason: string | null; restatesSaleId: string | null; tipoFactura: string },
+  filed: { reason: string | null; restatesSaleId: string | null; recordType: string },
 ) {
   const answers = preChecks.slice(from);
   expect(answers).toHaveLength(1);
   if (answers[0]) {
-    expect(filed).toMatchObject({ reason: "other", tipoFactura: "R4" });
+    expect(filed).toMatchObject({ reason: "other", recordType: "R4" });
     expect(filed.restatesSaleId).not.toBeNull();
   } else {
-    expect(filed).toMatchObject({ reason: "article_80", tipoFactura: "R1", restatesSaleId: null });
+    expect(filed).toMatchObject({ reason: "article_80", recordType: "R1", restatesSaleId: null });
   }
 }
 
@@ -222,8 +222,8 @@ describe("closing a reopened full invoice", () => {
         correctsSaleId: invoiceId,
         reason: "article_80",
         customer: customerOf(invoiceId),
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
     expect(filed[0]!.restatesSaleId).not.toBeNull();
@@ -248,14 +248,14 @@ describe("closing a reopened full invoice", () => {
         correctsSaleId: invoiceId,
         reason: "other",
         customer: customerOf(invoiceId),
-        tipoFactura: "R4",
-        tipoRectificativa: "S",
+        recordType: "R4",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         correctsSaleId: null,
         customer: customerOf(invoiceId),
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expectPreCheckAgrees(asked, filed[0]!);
@@ -282,8 +282,8 @@ describe("closing a reopened full invoice", () => {
 
     const filed = filedSince(before);
     expect(filed).toEqual([
-      expect.objectContaining({ correctsSaleId: invoiceId, tipoFactura: "R4" }),
-      expect.objectContaining({ workingOrderId: other, customer: null, tipoFactura: "F2" }),
+      expect.objectContaining({ correctsSaleId: invoiceId, recordType: "R4" }),
+      expect.objectContaining({ workingOrderId: other, customer: null, recordType: "F2" }),
     ]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
   });
@@ -301,13 +301,13 @@ describe("closing a reopened full invoice", () => {
       expect.objectContaining({
         correctsSaleId: invoiceId,
         reason: "article_80",
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: customerOf(invoiceId),
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
@@ -329,14 +329,14 @@ describe("closing a reopened full invoice", () => {
         reason: "other",
         total: -3700,
         restatesSaleId: null,
-        tipoFactura: "R4",
-        tipoRectificativa: "I",
+        recordType: "R4",
+        correctionKind: "I",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: customerOf(invoiceId),
         total: 3700,
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: filed[0]!.id });
@@ -357,10 +357,10 @@ describe("closing a reopened full invoice", () => {
         correctsSaleId: invoiceId,
         reason: "article_80",
         restatesSaleId: null,
-        tipoFactura: "R1",
-        tipoRectificativa: "I",
+        recordType: "R1",
+        correctionKind: "I",
       }),
-      expect.objectContaining({ workingOrderId: other, tipoFactura: "F1" }),
+      expect.objectContaining({ workingOrderId: other, recordType: "F1" }),
     ]);
     expectPreCheckAgrees(asked, filed[0]!);
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
@@ -381,8 +381,8 @@ describe("closing a reopened full invoice", () => {
         correctsSaleId: movedId,
         reason: "article_80",
         customer: LIGHTHOUSE.taxId,
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
   });
@@ -415,8 +415,8 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctsSaleId: movedId,
         customer: LIGHTHOUSE.taxId,
         total: -1800,
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -442,14 +442,14 @@ describe("closing a reopened full invoice another document replaced", () => {
         customer: LIGHTHOUSE.taxId,
         total: -1800,
         restatedTotal: 3700,
-        tipoFactura: "R4",
-        tipoRectificativa: "S",
+        recordType: "R4",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: LIGHTHOUSE.taxId,
         total: 1800,
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -471,8 +471,8 @@ describe("closing a reopened full invoice another document replaced", () => {
         reason: "article_80",
         customer: customerOf(replacementId),
         total: -1200,
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
   });
@@ -493,14 +493,14 @@ describe("closing a reopened full invoice another document replaced", () => {
         customer: customerOf(replacementId),
         total: -1800,
         restatedTotal: 3700,
-        tipoFactura: "R4",
-        tipoRectificativa: "S",
+        recordType: "R4",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: customerOf(replacementId),
         total: 1800,
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -525,14 +525,14 @@ describe("closing a reopened full invoice another document replaced", () => {
         customer: fixture.CUSTOMER_TAX_ID,
         total: -1800,
         restatedTotal: 3700,
-        tipoFactura: "R4",
-        tipoRectificativa: "S",
+        recordType: "R4",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: fixture.CUSTOMER_TAX_ID,
         total: 1800,
-        tipoFactura: "F1",
+        recordType: "F1",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -565,8 +565,8 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctsSaleId: invoiceId,
         customer: fixture.CUSTOMER_TAX_ID,
         total: -1800,
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -604,15 +604,15 @@ describe("closing a reopened full invoice another document replaced", () => {
         customer: null,
         total: -1800,
         restatedTotal: 3700,
-        tipoFactura: "R5",
-        tipoRectificativa: "S",
+        recordType: "R5",
+        correctionKind: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         correctsSaleId: null,
         customer: null,
         total: 1800,
-        tipoFactura: "F2",
+        recordType: "F2",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -644,8 +644,8 @@ describe("closing a reopened full invoice Change customer moved after a middle d
         correctsSaleId: movedId,
         customer: LIGHTHOUSE.taxId,
         total: -1800,
-        tipoFactura: "R1",
-        tipoRectificativa: "S",
+        recordType: "R1",
+        correctionKind: "S",
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
@@ -689,7 +689,7 @@ describe("closing a copied invoice whose earlier document gave money back", () =
 
     const filed = filedSince(before);
     expect(filed).toEqual([
-      expect.objectContaining({ correctsSaleId: movedId, total: -1200, tipoFactura: "R1" }),
+      expect.objectContaining({ correctsSaleId: movedId, total: -1200, recordType: "R1" }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "House salad", gross: -1200 }]);
   });
@@ -757,7 +757,7 @@ async function movedAfterOctopusAdded() {
   const before = lastSaleRowid();
   ok(await closeReopened(billId));
   expect(filedSince(before)).toEqual([
-    expect.objectContaining({ correctsSaleId: invoiceId, total: 2000, tipoFactura: "R1" }),
+    expect.objectContaining({ correctsSaleId: invoiceId, total: 2000, recordType: "R1" }),
   ]);
   const movedId = await moveTo({ venue }, invoiceId);
   return { billId, movedId };

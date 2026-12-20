@@ -79,7 +79,7 @@ function line(lineNo: number, name: string, quantity: string, unitPrice: string,
 /** Two coffees at 5.00 (21%) and a water at 2.10 (10%): 14.41, as a full invoice or a receipt. */
 async function sell(fullInvoice: boolean): Promise<SaleId> {
   const input: RecordSaleInput = {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "Sale on the premises",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId: fullInvoice ? fullSeriesId : receiptSeriesId,
@@ -93,7 +93,7 @@ async function sell(fullInvoice: boolean): Promise<SaleId> {
     },
     clock,
     ...(fullInvoice && {
-      counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
+      counterparty: { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" },
       recipientAddress: "2 Main Street, 28013 Madrid, Spain",
     }),
   };
@@ -139,7 +139,7 @@ function input(
   reason: "article_80" | "other",
 ): RecordCorrectionInput {
   return {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "Sale on the premises",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId: fullInvoice ? fullRectSeriesId : rectSeriesId,
