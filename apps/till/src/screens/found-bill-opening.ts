@@ -555,12 +555,10 @@ export class FoundBillOpening {
     h.setErrorKey(undefined);
     try {
       const showPaid = async () => {
-        const result = await h
-          .api()
-          .getFiledTicket(workingOrderId, {
-            receiptPreview: true,
-            ...(paymentRead && { signal: paymentRead }),
-          });
+        const result = await h.api().getFiledTicket(workingOrderId, {
+          receiptPreview: true,
+          ...(paymentRead && { signal: paymentRead }),
+        });
         if (!current()) return;
         h.setResult(result);
         h.showTicket(workingOrderId, null);
