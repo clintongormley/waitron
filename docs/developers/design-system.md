@@ -1425,6 +1425,12 @@ rest, `done` never runs, and it returns true; otherwise it does nothing and retu
 arrow the same way opens the page after the one being opened. The till calls `slideAway` from a map to All zones or to a zone its `swipeZones` gives no tables, such as one
 shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
+
+`navigationBar(shell, order, more, emit, bills)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
+Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
+leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
+chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+
 Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
 arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowStyles` from
 `packages/ui/src/components/floor-map-paging.ts`: `--wt-tap-min` squares, hidden until the page

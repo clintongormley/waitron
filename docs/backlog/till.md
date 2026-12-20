@@ -1314,8 +1314,11 @@ The owner's answer, 2026-10-07 ~08:50 (lane C's questions file): "Ok", keep ever
 
 Owner, 2026-10-15 and 2026-10-16: a till shows the zones you select from its profile's permitted
 zones, and opens a fresh order at its saved starting zone after sign-in. Counter becomes a list
-with several counter zones. See A2084 (20 December 2026) for the current bar and zone selection.
-There is no manual default-menu setting.
+with several counter zones. Floor shows only table zones, with List/Map and its zone menu on the
+pills' row. Choose the subset under Settings → Zones on this device; there is no manual default-menu
+setting.
+
+Update, 20 December 2026 (A2084). Tables opens All zones. Choose zones is under More → This device.
 
 Within a service-period occurrence, each device and zone remembers its last selected menu across
 operators and restarts. Lunch → Drinks stays on Drinks until the next occurrence, including a
@@ -2153,7 +2156,7 @@ quiet and explain on tap", that needs a new sentence in English and Spanish firs
 **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
 (TILL-REDESIGN-1).** Design decided with the owner on 26 November 2026, one picture at a time; pass
 1's write-up approved the same day and built by lanes F, D and I. Pass 2 (the evening of 26
-November) designs the floor (no tabs: a bar at the bottom with a zone dropdown for table and counter
+November) designs the floor (no tabs: a bar at the bottom with a zone dropdown (superseded by A2084 on 20 December 2026) for table and counter
 zones, the map showing each table's job, a list of jobs, seating with bookings, joining and moving
 tables on the floor, ☰, the kitchen screens) and changes parts of pass 1 (§3, §4, §6, §7, §8 say
 "(pass 2)"). Phone first, layout by screen width, one order screen

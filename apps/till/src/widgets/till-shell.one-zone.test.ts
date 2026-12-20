@@ -73,9 +73,13 @@ it.each(["counter", "floor", "bills"] as const)(
     });
     expect(
       [...bar.querySelectorAll(":scope > button")].map((button) => button.textContent?.trim()),
-    ).toEqual([t("tab.floor", "es-ES"), t("table.view_menu", "es-ES"), t("floor.bills", "es-ES")]);
+    ).toEqual([
+      t("tab.floor", "es-ES"),
+      t("table.view_menu", "es-ES"),
+      t("table.bills_title", "es-ES"),
+    ]);
     expect(bar.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
-      screen === "bills" ? t("floor.bills", "es-ES") : t("tab.floor", "es-ES"),
+      screen === "bills" ? t("table.bills_title", "es-ES") : t("tab.floor", "es-ES"),
     );
     expect(bar.querySelector("[data-test=more-menu]")).not.toBeNull();
     expect(bar.querySelector("[data-floor-zone-chooser], [data-view-toggle]")).toBeNull();

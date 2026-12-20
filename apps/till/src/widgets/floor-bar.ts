@@ -220,7 +220,6 @@ function counterZonePages(shell: TillShell, tabs: readonly ZoneTab[]): ZonePage[
   );
 }
 
-/** Returns false when there is nowhere to go. */
 export function pageFromCounter(
   shell: TillShell,
   direction: -1 | 1,
