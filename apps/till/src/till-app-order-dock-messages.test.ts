@@ -109,26 +109,9 @@ function within(node: Node | null, owner: Element): boolean {
   return false;
 }
 
-const toast = (el: TillApp, name: "served" | "submitted") =>
-  el.shadowRoot!.querySelector<WtToast>(`[data-${name}-toast]`)!;
-const toastBox = (el: TillApp, name: "served" | "submitted") =>
-  toast(el, name).shadowRoot!.querySelector<HTMLElement>("[part=toast]")!.getBoundingClientRect();
-/** Where the floor's message ends with no order open: a tap's height and its padding above the
- * window's foot, or a small space above the floor's controls and the page's padding, whichever is
- * higher (`floorToastStyles`). */
-function floorMessageBottom(el: TillApp): number {
-  const style = getComputedStyle(toast(el, "submitted"));
-  const px = (name: string) => parseFloat(style.getPropertyValue(name));
-  expect(px("--wt-order-dock-height")).toBe(0);
-  return (
-    innerHeight -
-    Math.max(
-      px("--wt-tap-min") + 2 * px("--wt-space-3"),
-      px("--wt-floor-controls-height") + px("--wt-page-padding") + px("--wt-space-2"),
-    )
-  );
-}
-
+const toast = (el: TillApp) => el.shadowRoot!.querySelector<WtToast>(`[data-served-toast]`)!;
+const toastBox = (el: TillApp) =>
+  toast(el).shadowRoot!.querySelector<HTMLElement>("[part=toast]")!.getBoundingClientRect();
 describe("A1211 the bottom messages sit above the order's dock", () => {
   it.each([
     [390, 844, "phone-portrait"],
@@ -149,24 +132,7 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
         smallScreen: formFactor === "phone-portrait",
       });
       asPage(host, el);
-      // Where the floor's own message sits before any order has lifted it.
-      const notice = el as unknown as { submittedNotice: string | null };
       const floorScreen = await toFloor(el);
-      notice.submittedNotice = "Sent";
-      await expect.poll(() => toast(el, "submitted").open).toBe(true);
-      const floorControls = () =>
-        shell(el).shadowRoot!.querySelector(".floor-controls")!.getBoundingClientRect();
-      const clearsFloorControls = () =>
-        expect
-          .poll(() => {
-            const bottom = toastBox(el, "submitted").bottom;
-            return bottom <= floorControls().top && Math.abs(bottom - floorMessageBottom(el)) <= 1;
-          })
-          .toBe(true);
-      await clearsFloorControls();
-      const floorPlace = toastBox(el, "submitted").bottom;
-      notice.submittedNotice = null;
-      await expect.poll(() => toast(el, "submitted").open).toBe(false);
       emit(floorScreen, "open-table", { tableId: "t4", seated: true });
       await flush(el);
       const order = tableOrder(el)!;
@@ -184,11 +150,11 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await tickToSelect(order);
       await flush(el);
       emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
-      await expect.poll(() => toast(el, "served").open).toBe(true);
+      await expect.poll(() => toast(el).open).toBe(true);
       await flush(el);
 
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      const noticeBox = toastBox(el, "served");
+      const noticeBox = toastBox(el);
       if (width >= 800) {
         const pane = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
         expect(pane.left).toBeGreaterThan(0);
@@ -199,7 +165,7 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
         for (const selector of selectors) {
           const button = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
           const box = button.getBoundingClientRect();
-          expect(toastBox(el, "served").bottom, selector).toBeLessThanOrEqual(box.top);
+          expect(toastBox(el).bottom, selector).toBeLessThanOrEqual(box.top);
           expect(
             within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
             selector,
@@ -223,11 +189,6 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await flush(el);
       expect(tableOrder(el)).toBeNull();
       expect(el.style.getPropertyValue("--wt-order-dock-height")).toBe("0px");
-      // The Served message closes with the order; the floor's own message takes its place.
-      notice.submittedNotice = "Sent";
-      await expect.poll(() => toast(el, "submitted").open).toBe(true);
-      await clearsFloorControls();
-      expect(toastBox(el, "submitted").bottom).toBeLessThanOrEqual(floorPlace + 1);
     } finally {
       await page.viewport(oldWidth, oldHeight);
     }
@@ -315,7 +276,7 @@ it("A1211 at 390x844 with the selection foot, the Undo bar and the Served messag
     await flush(el);
     await tickToSelect(order);
     emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
-    await expect.poll(() => toast(el, "served").open).toBe(true);
+    await expect.poll(() => toast(el).open).toBe(true);
     await flush(el);
 
     const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
@@ -324,8 +285,7 @@ it("A1211 at 390x844 with the selection foot, the Undo bar and the Served messag
     await expect
       .poll(
         () =>
-          toastBox(el, "served").bottom <=
-          dock.querySelector("[data-undo-bar]")!.getBoundingClientRect().top,
+          toastBox(el).bottom <= dock.querySelector("[data-undo-bar]")!.getBoundingClientRect().top,
       )
       .toBe(true);
     const box = undo.getBoundingClientRect();

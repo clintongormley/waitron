@@ -730,13 +730,10 @@ it.each(["house", "Back"])(
   },
 );
 
-it("Find a bill stops reserving space for New order on the Counter underneath", async () => {
+it("opens Find a bill from the Counter", async () => {
   const { el } = await onPhone("counter");
-  const offset = () => el.style.getPropertyValue("--till-counter-foot-top");
-  await expect.poll(offset).not.toBe("");
   emit(shell(el), "find-bill");
   await expect.poll(() => location.pathname).toContain("/find-bill");
-  await expect.poll(offset).toBe("");
 });
 
 it("leaves an unchanged parked dish without asking about its ended menu", async () => {

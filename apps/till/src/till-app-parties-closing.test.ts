@@ -2923,14 +2923,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(finishDialog(el)).toBeNull();
       expect(tableOrder(el)).toBeNull();
       expect(api.getTablesState).toHaveBeenCalledTimes(reads + 1);
-    });
-
-    it("says the order moved to the counter", async () => {
-      const { el } = await mountCollect();
-      await openFinish(el);
-      await collect(el);
-      expect(toast(el)!.open).toBe(true);
-      expect(toast(el)!.message).toBe(t("station.notice.moved_to_counter"));
+      expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
     });
 
     it("re-reads the waiting orders", async () => {

@@ -592,11 +592,7 @@ describe("A669 counter-to-table allergy confirmation", () => {
     await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
     expect(api.moveBill).not.toHaveBeenCalled();
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-        "wt-toast[data-submitted-toast]",
-      )!.open,
-    ).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
   });
 
   it("offers already-sent counter dishes for an existing guest and carries the clash assignment", async () => {

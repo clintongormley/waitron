@@ -65,7 +65,6 @@ export const galicianCorrections = {
   "close_without_paying.cancel": "Cancela {bill}",
   "close_without_paying.cancel_refund": "Cancela e devolve {amount}",
   "close_without_paying.cancel_slip": "Envíase un aviso de anulación.",
-  "close_without_paying.cancelled": "Cancelouse {bill}.",
   "close_without_paying.changed": "Outra persoa cambiou esta conta.",
   "close_without_paying.comes_off": "retírase",
   "close_without_paying.corrected_receipt": "Imprímese un tícket corrixido.",

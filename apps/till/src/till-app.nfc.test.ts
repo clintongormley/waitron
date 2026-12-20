@@ -1080,6 +1080,18 @@ describe("the pay sheet's NFC button", () => {
     expect(FakeNdefReader.instances[0]!.signal?.aborted).toBe(false);
   });
 
+  it("a permission grant after Pay closes leaves no tap hint over the order", async () => {
+    const permission = installNfc("prompt");
+    const { el } = await phoneApp();
+    (await nfcButton(el))!.click();
+    emit(sheet(el), "bill-pay-close");
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    Object.assign(permission, { state: "granted" });
+    permission.dispatchEvent(new Event("change"));
+    await flush(el);
+    expect(notice(el)?.open).toBe(false);
+  });
+
   it("a second press while the prompt is up starts no second scan", async () => {
     installNfc("prompt");
     FakeNdefReader.scanResult = () => new Promise(() => {});

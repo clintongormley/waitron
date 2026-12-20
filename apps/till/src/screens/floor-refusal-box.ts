@@ -19,27 +19,10 @@ export const floorRefusalStyles = css`
   }
 `;
 
-/** Where the refusal is drawn: its top, up from the window's foot, and the controls’ left edge and
- * width, which it is inset from. */
-export interface FloorRefusalPlace {
-  top: number;
-  left: number;
-  width: number;
-}
-
-/** Lines the app's notices up with the floor's refusal, or with nothing once it has gone. */
-export function placeNotices(style: CSSStyleDeclaration, place: FloorRefusalPlace | null): void {
-  for (const side of ["top", "left", "width"] as const)
-    if (place === null) style.removeProperty(`--till-floor-refusal-${side}`);
-    else style.setProperty(`--till-floor-refusal-${side}`, `${place[side]}px`);
-}
-
 /** What the shell scrolls the floor in, which ends where its dots and bar start. */
 export const floorScroller = (floor: Element): Element | null =>
   floor.assignedSlot?.parentElement ?? null;
 
-/** Floats the floor's refusal 8 px above the foot of what the floor scrolls in, tells the app where
- * it is, so its notices sit above it, and hides it, telling no place, while a drag shows the bin. */
 export class FloorRefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   readonly #app: RefusalFoot;
@@ -47,7 +30,6 @@ export class FloorRefusalBox implements ReactiveController {
   readonly #resize = new ResizeObserver(() => this.#place());
   #watched: Element[] = [];
   #shell: Element | null = null;
-  #told: FloorRefusalPlace | null = null;
 
   constructor(host: ReactiveElement, close: () => void) {
     this.#host = host;
@@ -62,7 +44,6 @@ export class FloorRefusalBox implements ReactiveController {
 
   hostDisconnected(): void {
     this.#watch([]);
-    this.#tell(null);
   }
 
   hostUpdated(): void {
@@ -93,7 +74,7 @@ export class FloorRefusalBox implements ReactiveController {
 
   #place(): void {
     const box = this.#in("[data-floor-refusal]");
-    if (box === null) return this.#tell(null);
+    if (box === null) return;
     const controls =
       this.#shell?.shadowRoot?.querySelector(".floor-controls") ?? this.#in(".screen")!;
     const bounds = controls.getBoundingClientRect();
@@ -103,22 +84,6 @@ export class FloorRefusalBox implements ReactiveController {
     box.style.bottom = `calc(${foot}px + var(--wt-space-2))`;
     const hidden = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0;
     box.style.visibility = hidden ? "hidden" : "";
-    if (hidden) return this.#tell(null);
-    this.#tell({
-      top: innerHeight - box.getBoundingClientRect().top,
-      left: bounds.left,
-      width: bounds.width,
-    });
-  }
-
-  #tell(place: FloorRefusalPlace | null): void {
-    const told = this.#told;
-    if (place?.top === told?.top && place?.left === told?.left && place?.width === told?.width)
-      return;
-    this.#told = place;
-    this.#shell?.dispatchEvent(
-      new CustomEvent("floor-refusal-placed", { detail: place, bubbles: true, composed: true }),
-    );
   }
 
   render(refusal: FloorRefusal, offline: boolean) {

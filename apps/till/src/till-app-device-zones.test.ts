@@ -5072,59 +5072,6 @@ describe("a handheld's zones", () => {
       },
     );
 
-    async function floorWithNotice(width: number, height: number, formFactor: string) {
-      await pageAt(width, height);
-      applyTokens(document.documentElement);
-      const over = { getTablesState: vi.fn().mockResolvedValue(readyTables()) };
-      const { el } =
-        formFactor === "till"
-          ? await mount(selection(["room"], "room"), over)
-          : await mountHandheld(selection(["room", "garden"], "room"), formFactor, over);
-      el.parentElement!.id = "app";
-      await onReadyFloor(el);
-      const notice = el as unknown as { submittedNotice: string | null };
-      notice.submittedNotice = t("station.notice.moved_to_counter");
-      const toast =
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
-      await vi.waitFor(() => expect(toast.open).toBe(true));
-      return { el, toast };
-    }
-
-    it.each([
-      ["phone-portrait", 390, 844],
-      ["phone-portrait", 700, 500],
-      ["phone-portrait", 1024, 768],
-    ] as const)(
-      "a success notice clears the bottom controls (%s, %i px)",
-      async (formFactor, width, height) => {
-        const { el, toast } = await floorWithNotice(width, height, formFactor);
-        await vi.waitFor(() => {
-          const bar = floorBar(el)!.getBoundingClientRect();
-          const box = toast.getBoundingClientRect();
-          expect(box.height).toBeGreaterThan(0);
-          expect(bar.bottom).toBeLessThanOrEqual(window.innerHeight);
-          const controls = shell(el).shadowRoot!.querySelector(".floor-controls")!;
-          expect(box.bottom).toBeLessThanOrEqual(controls.getBoundingClientRect().top);
-        });
-      },
-    );
-
-    it.each([
-      [390, 844],
-      [1024, 768],
-    ] as const)(
-      "on a till a success notice clears the floor controls (%i px)",
-      async (width, height) => {
-        const { el, toast } = await floorWithNotice(width, height, "till");
-        expect(readyBar(el)).toBeNull();
-        await vi.waitFor(() => {
-          expect(toast.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            floorBar(el)!.getBoundingClientRect().top,
-          );
-        });
-      },
-    );
-
     // A zone with no tables draws a sentence in place of either view, so each zone needs one.
     const tablesInBoth = () => ({
       getTablesState: vi

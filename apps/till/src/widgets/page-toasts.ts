@@ -29,10 +29,6 @@ export function pagePayRefusals(view: PageToastsView) {
 export interface PageToastsView {
   warning: CaptureWarning | null;
   closeWarning: () => void;
-  keepNotice: boolean;
-  submittedNotice: string | null;
-  served: object | null;
-  closeSubmittedNotice: () => void;
   makeNow: Pick<MakeNowController, "items" | "dismiss">;
   equipmentTaken: string | null;
   openEquipment: () => void;
@@ -57,17 +53,7 @@ export function showNfcToast(
 
 /** The toasts the till draws over any page, and the dishes to make now that sit among them. */
 export function pageToasts(view: PageToastsView): TemplateResult {
-  return html`<wt-toast
-      class="submitted-toast"
-      data-submitted-toast
-      .duration=${view.keepNotice ? 0 : 8000}
-      tone="info"
-      .open=${view.submittedNotice !== null && view.served === null}
-      .message=${view.submittedNotice ?? ""}
-      close-label=${t("table.submitted_close")}
-      @wt-close=${view.closeSubmittedNotice}
-    ></wt-toast>
-    ${makeNowNotice(view.makeNow.items, view.makeNow.dismiss)}
+  return html` ${makeNowNotice(view.makeNow.items, view.makeNow.dismiss)}
     <wt-toast
       class="equipment-toast"
       data-drawer-key-toast

@@ -1,7 +1,7 @@
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { page } from "vitest/browser";
-import { setLocale, t } from "./i18n/t.js";
+import { setLocale } from "./i18n/t.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   floorPartyBills,
@@ -243,7 +243,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with a move notice open on the floor", async () => {
+  it("has no violations on the floor after sending", async () => {
     const party = {
       kitchenNote: { scope: { partyId: "v1" }, note: null, revision: 0, ownerRevision: 3 },
       id: "v1",
@@ -332,13 +332,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await flush(el);
 
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
-    const toast =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")!;
-    expect(toast.open).toBe(false);
-    const notice = el as unknown as { submittedNotice: string | null };
-    notice.submittedNotice = t("station.notice.moved_to_counter", "es-ES");
-    await flush(el);
-    expect(toast.open).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
     await expectNoA11yViolations(host);
   });
 });

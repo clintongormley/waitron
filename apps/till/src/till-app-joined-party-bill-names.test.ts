@@ -6,7 +6,6 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
 import type { CloseWithoutPayingView } from "./api/client.js";
-import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import {
   emit,
   flush,
@@ -101,8 +100,7 @@ const cancelView: CloseWithoutPayingView = {
   shown: "shown-cancel",
 };
 
-/** Closes the bill without paying, nothing served on it, and answers the notice it leaves. */
-const cancelledName = async (name: string | null) => {
+const cancelJoined = async (name: string | null) => {
   const el = await openJoined(name, {
     readCloseWithoutPaying: vi.fn().mockResolvedValue(cancelView),
     closeWithoutPaying: vi.fn().mockResolvedValue({ state: "open", departures: [] }),
@@ -113,9 +111,8 @@ const cancelledName = async (name: string | null) => {
     .shadowRoot!.querySelector<HTMLElement>("[data-close-confirm]")!
     .click();
   await flush(el, 6);
-  return el.shadowRoot!.querySelector<WtToast & { message: string }>(
-    "wt-toast[data-submitted-toast]",
-  )?.message;
+  expect(el.shadowRoot!.querySelector("till-close-without-paying")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 };
 
 it("the payment window names an unnamed joined party by its tables", async () => {
@@ -132,14 +129,14 @@ it("the Discount sheet names an unnamed joined party as the payment window does"
   expect(await adjustingName(await openJoined())).toBe("4 and 5 · Bill 1");
 });
 
-it("Close without paying's cancel notice names an unnamed joined party as the payment window does", async () => {
-  expect(await cancelledName(null)).toBe("4 and 5 · Bill 1 cancelled.");
+it("cancels an unnamed joined party’s bill quietly", async () => {
+  await cancelJoined(null);
 });
 
-it("the Discount sheet and Close without paying's cancel notice still give a named party its name", async () => {
+it("the Discount sheet names a joined party and cancelling its bill is quiet", async () => {
   expect(await adjustingName(await openJoined("Smiths"))).toBe("Smiths · Bill 1");
   cleanupWidgets();
-  expect(await cancelledName("Smiths")).toBe("Smiths · Bill 1 cancelled.");
+  await cancelJoined("Smiths");
 });
 
 it("the order screen's bill ⋮ names an unnamed joined party's bill by its tables", async () => {

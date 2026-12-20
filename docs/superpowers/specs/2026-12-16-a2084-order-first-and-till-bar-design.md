@@ -282,6 +282,11 @@ name the standard filled field with its *.
 
 ### 5.8 After Send or Pay (frame 9)
 
+> **20 December 2026 · A2143.** The owner chose “Remove every such message”.
+> This replaces the confirmations in frame 9 and §6 (A2110, frame 1b), including the
+> toast listed among the shared pieces below. Sending and parking leave no confirmation.
+> You can still find the numbered order in the Parked list.
+
 The device's start setting (§7) decides where you land. **Starts on Menu:** a blank new order with
 the menu up, and a short note "Sent to Terrace 2" (the till's toast, a ✓ in a circle). **Starts on
 Floor:** the page of the zone the order went to (for a counter, its list).
@@ -308,7 +313,7 @@ question** (tapping Floor, Menu, the third button or More, or a device going to 
 
 - an order with a table keeps its unsent dishes on that table, unsent, as the floor's "not sent" mark
   shows today;
-- an order with no place is parked on the device's default counter, with a number, and the note
+- [The 20 December decision](#58-after-send-or-pay-frame-9) supersedes the note in this step. An order with no place is parked on the device's default counter, with a number, and the note
   "Parked as No. 31 at Downstairs bar";
 - in a venue with no counter, it is parked under Parked on home, belonging to no counter.
 

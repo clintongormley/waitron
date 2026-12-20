@@ -2484,7 +2484,6 @@ export const en = {
   "table.to_counter": "The counter",
   "held.move_to_table": "Move to a table",
   "held.no_tables": "There are no tables to move it to",
-  "counter.moved_to_table": "Moved to {table}",
   "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
   "bill.pay_with_bill_payments": "Part of this bill is already paid.",
   "bill.received_exceeds_total_excess":
@@ -2863,7 +2862,6 @@ export const en = {
     "The receipt cannot be corrected to take these dishes off.",
   "close_without_paying.approve_unpaid": "Record {amount} unpaid on {bill}.",
   "close_without_paying.approve_cancel": "Cancel {bill}.",
-  "close_without_paying.cancelled": "{bill} cancelled.",
   "departure.left_unpaid": "Left unpaid",
   "cancel_credit.keep": "Keep the bill",
   "cancel_credit.refused_payment_in_flight": "A card payment on this bill is pending.",
@@ -5584,7 +5582,6 @@ export const es: Record<StringKey, string> = {
   "table.to_counter": "El mostrador",
   "held.move_to_table": "Mover a una mesa",
   "held.no_tables": "No hay mesas a las que moverlo",
-  "counter.moved_to_table": "Movido a {table}",
   "counter.held_move_draft_conflict":
     "Otra persona tiene platos sin enviar en este pedido aparcado.",
   "bill.pay_with_bill_payments": "Parte de esta cuenta ya está pagada.",
@@ -5965,7 +5962,6 @@ export const es: Record<StringKey, string> = {
     "El ticket no se puede corregir para quitar estos platos.",
   "close_without_paying.approve_unpaid": "Registrar {amount} sin pagar en {bill}.",
   "close_without_paying.approve_cancel": "Cancelar {bill}.",
-  "close_without_paying.cancelled": "{bill} cancelada.",
   "departure.left_unpaid": "Sin pagar",
   "cancel_credit.keep": "Mantener la cuenta",
   "cancel_credit.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
