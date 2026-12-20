@@ -1014,7 +1014,7 @@ file alone is in `docs/superpowers/specs/`.
   of the panel. On Handover intervals, a list with no rows that the page's panel speaks for draws no
   table at all; a list with rows keeps them and its page buttons. On Check card payments and
   Approvals, a list that panel speaks for keeps its heading, with nothing under it when it has no
-  rows. On Approvals that panel also speaks for the staff names' failed read, whatever the reason. On
+  rows. On Approvals that panel also speaks for the staff names' failed read, whatever the reason. On Orders, a failed read of the Staff filter's names alone shows its panel under the page heading, 12 px above the filters, with the Orders rows under it usable; when the orders also fail, one panel in the table speaks for both and its Try again repeats both (the watcher, 20 Dec 2026 03:52 and 04:05, lane D's questions; A1799, #6504; not an owner decision). On
   Email, when neither the inbox nor the failed deliveries can reach the box, one panel speaks for
   both and its Try again repeats both; Couldn't deliver is then not drawn when it has no rows, unless
   it holds the result of Resume sending, because its heading would read as a second failure. The
