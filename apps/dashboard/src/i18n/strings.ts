@@ -1899,8 +1899,7 @@ export const en = {
     "The confirmation email is on its way. Enter the code from your new address to confirm it.",
   "profile.email_captured":
     "The confirmation is on its way to the box’s inbox. Managers and administrators can read it.",
-  "profile.email_unconfigured":
-    "The confirmation could not be sent because email is not set up. After email is set up, open Your details, re-enter the new address and save.",
+  "profile.email_unconfigured": "The confirmation could not be sent because email is not set up.",
   "profile.email_admin_help":
     "Sign in as an administrator to open the inbox or change Email settings. Doing so signs you out first.",
 
@@ -7316,7 +7315,7 @@ export const es: Record<StringKey, string> = {
   "profile.email_captured":
     "La confirmación va a la bandeja de correo del servidor. Los encargados y administradores pueden leerla.",
   "profile.email_unconfigured":
-    "No se ha podido enviar la confirmación porque el correo no está configurado. Una vez configurado, abre Tus datos, vuelve a introducir la nueva dirección y guarda.",
+    "No se ha podido enviar la confirmación porque el correo no está configurado.",
   "profile.email_admin_help":
     "Inicia sesión como administrador para abrir la bandeja o cambiar Correo. Al hacerlo, primero se cierra tu sesión actual.",
 

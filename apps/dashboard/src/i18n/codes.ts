@@ -1160,10 +1160,10 @@ export const CODE_MESSAGES: Readonly<
       "Introduce un teléfono válido ou deixa o campo en branco. Nos números estranxeiros, comeza por + e o prefixo do país.",
   },
   "person.display_name_taken": {
-    en: "That display name is already in use. Add a surname or nickname.",
-    es: "Ese nombre visible ya está en uso. Añade un apellido o apodo.",
-    "ca-ES": "Aquest nom visible ja es fa servir. Afegeix-hi un cognom o un sobrenom.",
-    "ca-ES-valencia": "Este nom visible ja s’usa. Afig un cognom o un malnom.",
+    en: "That display name is already in use.",
+    es: "Ese nombre visible ya está en uso.",
+    "ca-ES": "Aquest nom visible ja es fa servir.",
+    "ca-ES-valencia": "Este nom visible ja s’usa.",
     "gl-ES": "Ese nome visible xa está en uso.",
   },
   "role.name_required": {
