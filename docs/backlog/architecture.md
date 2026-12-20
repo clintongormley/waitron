@@ -41,6 +41,7 @@ Fiscal filing and the AEAT certificate use the shared shapes and retry panel. Th
 can show two retries if both business details and the certificate lose the connection. In the
 last part, pass the shared connection callback through the module handle and check one retry
 for both reads in the browser.
+Orders retries failed page and staff reads together.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while

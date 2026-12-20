@@ -555,22 +555,85 @@ describe("dashboard Orders", () => {
     );
   });
 
-  it("retries a refused page move and accepts a server-clamped page", async () => {
-    const { el, api } = await loaded();
-    const read = vi.mocked(api.background.listOrdersPage);
-    read
-      .mockRejectedValueOnce({ code: "orders.failed" })
-      .mockResolvedValue({ ...PAGE, page: 0, total: 1 });
+  it("retries only the failed Orders read with the same filters and restores keyboard focus", async () => {
+    history.replaceState(null, "", "/orders/table/Terrace");
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+    });
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    const next = () =>
-      table.dispatchEvent(new CustomEvent("wt-page-change", { detail: { page: 1 } }));
-    next();
-    await vi.waitFor(() => expect(table.errorMessage).not.toBe(""));
-    next();
-    await vi.waitFor(() => expect(read.mock.calls.map((call) => call[0].page)).toEqual([1, 1, 0]));
-    await vi.waitFor(() => expect(table.serverPaging).toMatchObject({ page: 0, total: 1 }));
-    expect(table.errorMessage).toBe("");
+    const root = table.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+        "Orders could not be loaded.",
+      ),
+    );
+    expect(root.querySelector(".empty")).toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(table.rows).toHaveLength(1));
+    expect(api.background.listOrdersPage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ table: "Terrace", page: 0 }),
+    );
+    expect(api.listOrderStaff).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1")),
+    );
   });
+
+  it("retries both failed Orders reads together, then only the staff still missing", async () => {
+    const offline = { code: "connection.failed" };
+    const staff = vi
+      .fn()
+      .mockRejectedValueOnce(offline)
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue({ staff: [] });
+    const api = stubApi({
+      listOrderStaff: staff,
+      listOrdersPage: vi.fn().mockRejectedValue(offline),
+    });
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const retry = () => table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+    await userEvent.click(retry());
+    await vi.waitFor(() => expect(table.rows).toHaveLength(1));
+    expect(staff).toHaveBeenCalledTimes(2);
+    await userEvent.click(retry());
+    await vi.waitFor(() => expect(table.readError).toBeUndefined());
+    expect(staff).toHaveBeenCalledTimes(3);
+    expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["next", "retry"])(
+    "retries a refused page move with %s and accepts a server-clamped page",
+    async (action) => {
+      const { el, api } = await loaded();
+      const read = vi.mocked(api.background.listOrdersPage);
+      read
+        .mockRejectedValueOnce({ code: "orders.failed" })
+        .mockResolvedValue({ ...PAGE, page: 0, total: 1 });
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      const next = () =>
+        table.dispatchEvent(new CustomEvent("wt-page-change", { detail: { page: 1 } }));
+      next();
+      await vi.waitFor(() =>
+        expect(table.readError?.message).toContain("Orders could not be loaded."),
+      );
+      expect(table.rows).toHaveLength(1);
+      if (action === "next") next();
+      else
+        await userEvent.click(
+          table.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!,
+        );
+      await vi.waitFor(() =>
+        expect(read.mock.calls.map((call) => call[0].page)).toEqual([1, 1, 0]),
+      );
+      await vi.waitFor(() => expect(table.serverPaging).toMatchObject({ page: 0, total: 1 }));
+      expect(table.errorMessage).toBe("");
+      expect(table.readError).toBeUndefined();
+    },
+  );
 
   it("drops a table edit still waiting to be sent when Back restores an earlier search", async () => {
     history.replaceState(null, "", "/orders/table/Restored");
@@ -1061,6 +1124,25 @@ describe("dashboard Orders", () => {
       );
     },
   );
+
+  it("keeps a refused filter when the staff choices also fail", async () => {
+    let rejectStaff!: (error: unknown) => void;
+    const staff = new Promise<never>((_, reject) => {
+      rejectStaff = reject;
+    });
+    const api = stubApi({
+      listOrderStaff: vi.fn().mockReturnValue(staff),
+      listOrdersPage: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", params: { field: "table" } }),
+    });
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await vi.waitFor(() => expect(table.errorMessage).toContain("100"));
+    rejectStaff({ code: "connection.failed" });
+    await vi.waitFor(() => expect(table.readError?.unreachable).toBe(true));
+    expect(table.errorMessage).toContain("100");
+  });
 
   it("keeps a table-filter refusal visible with Filters closed and beside the field when open", async () => {
     const api = stubApi({
