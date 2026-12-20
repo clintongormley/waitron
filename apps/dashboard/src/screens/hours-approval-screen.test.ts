@@ -876,7 +876,7 @@ it("the queue's own Retry read clears the list refusal and hands keyboard focus 
   await expect.poll(() => m.root.activeElement).toBe(heading);
 });
 
-it("the correction window's own Retry read clears the list refusal too", async () => {
+it("the correction window's own keyboard Retry read clears the list refusal too and hands focus to the window's heading", async () => {
   const m = await mount();
   const dialog = await openEditor(m);
   await change(dialog.shadowRoot!, "attendanceReason", "The real end");
@@ -887,8 +887,15 @@ it("the correction window's own Retry read clears the list refusal too", async (
   await expect.poll(() => dialog.shadowRoot!.querySelector("[data-retry-read]")).not.toBeNull();
   Object.assign(m.el, { addressRefusal: "The attendance record changed." });
   await expect.poll(() => rowMessage(m)).toBe("The attendance record changed.");
-  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!);
+  const retryRead =
+    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-retry-read]")!;
+  await expect.poll(() => retryRead.disabled).toBe(false);
+  retryRead.focus();
+  await userEvent.keyboard("{Enter}");
   await expect.poll(() => rowMessage(m)).toBe("");
+  const frame = dialog.shadowRoot!.querySelector("wt-dialog")!;
+  const heading = frame.shadowRoot!.querySelector("h2")!;
+  await expect.poll(() => frame.shadowRoot!.activeElement).toBe(heading);
 });
 
 it("a known absent receipt offers an explicit retry of only the original command", async () => {

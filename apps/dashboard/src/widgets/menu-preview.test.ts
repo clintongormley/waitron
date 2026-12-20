@@ -933,6 +933,26 @@ it("says while the changes are being worked out, and when they could not be, off
   expect(retried).toBe(1);
 });
 
+it("keeps a connection Try again loading until both reads settle, even when the preview read fails first", async () => {
+  let failPreview!: (error: Error) => void;
+  let answerPublications!: () => void;
+  const el = await mount({
+    previewUnreachable: true,
+    retryRead: () => new Promise<void>((_, reject) => (failPreview = reject)),
+  });
+  vi.spyOn(el, "retryPublicationConnection").mockReturnValue(
+    new Promise<void>((resolve) => (answerPublications = resolve)),
+  );
+  const retry = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!;
+  retry.click();
+  expect(retry.loading).toBe(true);
+  failPreview(new TypeError("Failed to fetch"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(retry.loading).toBe(true);
+  answerPublications();
+  await expect.poll(() => retry.loading).toBe(false);
+});
+
 it("leaves the live loading state to the editor header", async () => {
   const el = await mount({ status: null });
   expect(q(el, '[data-test="live"]')).toBeNull();

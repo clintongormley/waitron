@@ -448,7 +448,7 @@ export class MenuPreviewPanel extends LitElement {
       return this.connectionShown
         ? nothing
         : dashboardReadNotice({ code: "connection.failed" }, () =>
-            Promise.all([this.#retryPreview(), this.retryPublicationConnection()]),
+            Promise.allSettled([this.#retryPreview(), this.retryPublicationConnection()]),
           );
     if (this.failed)
       return dashboardReadNotice(
