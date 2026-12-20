@@ -585,13 +585,13 @@ export class TillTenderPay extends LitElement {
     return compareDecimal(this.#due, this.store.total) < 0 ? "bill_pay.outstanding" : "label.total";
   }
 
-  #readOwedThen(tender: "cash" | "card", open: () => void): void {
+  #readOwedThen(tender: "cash" | "card", open: (balance?: BillBalance) => void): void {
     this.pending.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
     const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
     this.owedAsk = ask;
-    const finish = (owed: Owed) => {
+    const finish = (owed: Owed, balance?: BillBalance) => {
       if (this.owedAsk !== ask) return;
       const current =
         ask.visit === this.store.loadGeneration &&
@@ -601,12 +601,12 @@ export class TillTenderPay extends LitElement {
         this.view === "idle" &&
         readsOwed(this);
       this.owedAsk = current ? { ...ask, owed } : undefined;
-      if (current && "amount" in owed) open();
+      if (current && "amount" in owed) open(balance);
     };
     const replacement = this.pending.replacement;
     if (!replacement) return void owedFrom(this.readOwed!, ask.orderId).then(finish);
     void this.pending
-      .check(replacement.submissionId, (bill) => finish(owedOf(bill)), "replace")
+      .check(replacement.submissionId, (bill) => finish(owedOf(bill), bill), "replace")
       .finally(() => {
         if (this.owedAsk === ask) this.owedAsk = undefined;
       });

@@ -804,3 +804,38 @@ it.each(["replace", "count-paid"] as const)(
     }
   },
 );
+
+it("offers the Counter tenders at timeout and replaces the card with a fresh reader request", async () => {
+  const bill = partPaid();
+  const { el, tender, button, charges } = await readerAttempt("pending", bill);
+  const submissionId = charges[0]!;
+  const waiting = cardPaymentOf({
+    state: "pending",
+    applied: bill.outstanding,
+    submissionId,
+    canChoose: true,
+  });
+  tender.takesManualCard = true;
+  tender.directBalance = {
+    ...bill,
+    reserved: bill.outstanding,
+    outstanding: "0.00",
+    payments: [...bill.payments, waiting],
+  };
+  await tender.updateComplete;
+  expect(button(".pay")).not.toBeNull();
+  expect(button(".pay-manual-card")).not.toBeNull();
+  const payment = { ...waiting, canChoose: undefined, readerChoice: "replace" as const };
+  bill.payments.push(payment);
+  el.api.checkBillReaderPayment = vi
+    .fn()
+    .mockResolvedValue({ outcome: "pending", payment, balance: bill });
+  button(".pay-card")!.click();
+  await flush(el, 12);
+  expect(el.api.checkBillReaderPayment).toHaveBeenCalledExactlyOnceWith(id, submissionId, {
+    choice: "replace",
+  });
+  expect(charges).toHaveLength(2);
+  expect(charges[1]).toBeTruthy();
+  expect(charges[1]).not.toBe(submissionId);
+});

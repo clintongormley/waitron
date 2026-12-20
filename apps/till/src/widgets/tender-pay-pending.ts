@@ -60,8 +60,7 @@ export class TenderPayPending {
 
   #question?: { bill: BillBalance; take: () => void };
 
-  offer(take: () => void) {
-    const bill = this.host.directBalance;
+  offer(bill: BillBalance | undefined = this.host.directBalance, take: () => void) {
     if (!bill || reservedOf(bill) === null) return take();
     this.#question = { bill, take };
     this.host.requestUpdate();
