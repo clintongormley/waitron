@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { hasCode } from "@waitron/shared";
 import { aadFor, open, openSealedRow, seal } from "./cipher.js";
@@ -118,8 +118,8 @@ describe("aadFor", () => {
 });
 
 describe("the seal/open property", () => {
-  it("round-trips any payload under any purpose", () => {
-    fc.assert(
+  it("round-trips any payload under any purpose", async () => {
+    await fc.assert(
       fc.property(fc.string(), fc.string(), (purpose, plaintext) => {
         const aad = aadFor(purpose);
         return open(KEY, aad, seal(KEY, aad, plaintext)) === plaintext;
