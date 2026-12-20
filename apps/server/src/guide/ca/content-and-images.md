@@ -71,8 +71,8 @@ la unitat compta com a pendent una sola vegada, encara que faltin tots dos.
 
 Amb **Mostra**, **Tipus** i **Cerca noms** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o
-**Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canviar els ajustos del
-local** i per editar els motius cal **Gestionar els descomptes**. Cerca les imatges sense nom
+**Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
+local** i per editar els motius cal **Gestiona els descomptes**. Cerca les imatges sense nom
 pel nom del fitxer i posa’ls un nom en l’idioma principal. L’editor mostra els noms de l’idioma
 principal al costat dels de l’idioma triat. Activa **Mostra tots els idiomes** per treballar amb
 diversos idiomes alhora i fes servir **Ves a l’idioma** per veure’n un altre.

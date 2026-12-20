@@ -21,15 +21,15 @@ no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara
 Cada extra pren del producte els noms, el tractament fiscal, els al·lèrgens, les etiquetes
 alimentàries i la foto. Per a cada extra, configura les condicions de l’oferta.
 
-- **Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar
-  un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, sense límit.
-  El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
-  continua limitat.
-- **Preseleccionat** indica si l’extra ja està triat d’entrada.
-- **Preu per ració** indica el cost de cada elecció. Si el producte no es ven per unitats,
-  indica també a **Ració** quina quantitat afegeix cada elecció, en la unitat del producte.
-  Si es ven per unitats, sempre n’afegeix una. Escriu el preu de la ració o deixa el camp
-  buit per aplicar l’import que es mostra a partir del preu del producte.
+**Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar
+un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, sense límit.
+El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
+continua limitat.
+**Preseleccionat** indica si l’extra ja està triat d’entrada.
+**Preu per ració** indica el cost de cada elecció. Si el producte no es ven per unitats,
+indica també a **Ració** quina quantitat afegeix cada elecció, en la unitat del producte.
+Si es ven per unitats, sempre n’afegeix una. Escriu el preu de la ració o deixa el camp
+buit per aplicar l’import que es mostra a partir del preu del producte.
 
 Si un nombre queda ressaltat quan surts del camp, corregeix-lo abans de desar.
 A **Nombre d’eleccions**, deixa **Mínim d’eleccions** buit perquè la llista sigui opcional.
@@ -146,7 +146,7 @@ inclouen declaracions alimentàries.
 
 Quan afegeixes un plat amb llistes, en tocar-lo s’obre una pantalla amb el nom i el preu de carta
 a dalt. A sota hi ha les llistes en l’ordre que has triat. Si vens el plat a pes, en una unitat
-que admet decimals o amb **Mesura una quantitat (ml, g…) — sense extres** activat, la caixa
+que admet decimals o amb **Es ven per pes o volum** activat, la caixa
 demana primer la quantitat i després només mostra les llistes d’opcions.
 
 Al costat de cada nom veuràs què cal triar segons el mínim i el màxim que has fixat.

@@ -21,15 +21,15 @@ no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara
 Cada extra pren del producte els noms, el tractament fiscal, els al·lèrgens, les etiquetes
 alimentàries i la foto. Per a cada extra, configura les condicions de l’oferta.
 
-- **Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar
-  un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, sense límit.
-  El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
-  continua limitat.
-- **Preseleccionat** indica si l’extra ja està triat d’entrada.
-- **Preu per ració** indica el cost de cada elecció. Si el producte no es ven per unitats,
-  indica també a **Ració** quina quantitat afig cada elecció, en la unitat del producte.
-  Si es ven per unitats, sempre n’afig una. Escriu el preu de la ració o deixa el camp
-  buit per aplicar l’import que es mostra a partir del preu del producte.
+**Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar
+un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, sense límit.
+El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
+continua limitat.
+**Preseleccionat** indica si l’extra ja està triat d’entrada.
+**Preu per ració** indica el cost de cada elecció. Si el producte no es ven per unitats,
+indica també a **Ració** quina quantitat afig cada elecció, en la unitat del producte.
+Si es ven per unitats, sempre n’afig una. Escriu el preu de la ració o deixa el camp
+buit per aplicar l’import que es mostra a partir del preu del producte.
 
 Si un nombre queda ressaltat quan ixes del camp, corregix-lo abans de guardar.
 A **Nombre d’eleccions**, deixa **Mínim d’eleccions** buit perquè la llista siga opcional.
@@ -52,7 +52,7 @@ Prem Ctrl (Cmd al Mac) mentre fas clic a la fila d’una opció guardada o a **E
 en una altra pestanya, damunt de la llista a **Opcions**. Hi veuràs els noms i la disponibilitat
 que has guardat.
 
-## Posa nom a la llista i decideix si està activa {#names}
+## Posa nom a la llista i decidix si està activa {#names}
 
 Escriu en text pla el nom que feu servir tu i el personal. Pots deixar buits tant el **Nom per a
 l’estació de preparació**, just a sota, com el **Nom per als clients**, amb un camp per idioma.
@@ -131,7 +131,7 @@ Tots els plats idèntics d’una fila canvien alhora. Per traure del compte un o
 tria **Cancel·la…** per obrir el mateix full.
 
 Tria **Desactiva** a la confirmació per desactivar la llista sense perdre els enllaços amb els productes.
-Per tornar-la a fer servir, activa **Activa** a l’editor i guarda. Corregeix els errors que et mostre
+Per tornar-la a fer servir, activa **Activa** a l’editor i guarda. Corregix els errors que et mostre
 i torna a guardar. En tots dos casos, publica les cartes afectades per actualitzar la caixa.
 Per traure la llista d’un sol producte, elimina-la del grup **Extres i opcions** del producte.
 
@@ -146,7 +146,7 @@ inclouen declaracions alimentàries.
 
 Quan afiges un plat amb llistes, en tocar-lo s’obri una pantalla amb el nom i el preu de carta
 a dalt. A sota hi ha les llistes en l’ordre que has triat. Si vens el plat a pes, en una unitat
-que admet decimals o amb **Mesura una quantitat (ml, g…) — sense extres** activat, la caixa
+que admet decimals o amb **Es ven per pes o volum** activat, la caixa
 demana primer la quantitat i després només mostra les llistes d’opcions.
 
 Al costat de cada nom veuràs què cal triar segons el mínim i el màxim que has fixat.
@@ -192,7 +192,7 @@ al tiquet de cuina, al compte i al tiquet del client.
 Una comanda de barra aparcada conserva la tria encara que canvies el nom del personal d’una
 llista o d’una opció, desactives una opció o elimines la llista. Una línia pendent d’enviar
 pren els noms nous per als clients o per a l’estació de la llista o de l’opció al canvi següent
-de la comanda. Si la caixa et demana una opció quan recuperes un plat, obre’l, tria a la
+de la comanda. Si la caixa et demana una opció quan recuperes un plat, obri’l, tria a la
 llista nova i guarda la comanda. El plat conserva les respostes de les llistes eliminades tret
 que respongues a una llista nova amb el mateix nom del personal. Si canvies el nom d’una llista
 d’extres o del seu producte, la comanda aparcada també queda igual.

@@ -71,8 +71,8 @@ la unitat compta com a pendent una sola vegada, encara que falten tots dos.
 
 Amb **Mostra**, **Tipus** i **Busca noms** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o
-**Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canviar els ajustos del
-local** i per editar els motius cal **Gestionar els descomptes**. Busca les imatges sense nom
+**Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
+local** i per editar els motius cal **Gestiona els descomptes**. Busca les imatges sense nom
 pel nom del fitxer i posa’ls un nom en l’idioma principal. L’editor mostra els noms de l’idioma
 principal al costat dels de l’idioma triat. Activa **Mostra tots els idiomes** per treballar amb
 diversos idiomes alhora i fes servir **Ves a l’idioma** per veure’n un altre.
@@ -226,7 +226,7 @@ seua versió. Fins que ho faces, pots revisar el fitxer, els noms i l’enquadra
 
 ## Trau la foto de cada lloc abans d’eliminar-la {#delete}
 
-**Trau la imatge** desfà el vincle quan deses. La trobaràs al costat de **Tria una imatge**
+**Trau la imatge** desfà el vincle quan guardes. La trobaràs al costat de **Tria una imatge**
 al tauler que obres amb el quadrat de la pàgina del producte o de la variant i a la finestra
 menuda de la variant. Sempre que veges una foto hi veuràs el botó. Si la foto és del producte
 principal, el botó queda gris perquè la variant no té foto pròpia per traure. La foto continua
