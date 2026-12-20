@@ -53,8 +53,9 @@ export async function answerCopiedBill(
       workingOrderId: billId,
       revision: order.revision,
     });
-  if (order.status === "open" && request.answer !== "normal")
-    await refuseReopenedBills(tx, [billId]);
+  const reopened = order.status === "open" && (await isReopenedIn(tx, null, billId));
+  if (reopened && request.answer !== "normal")
+    throw new AppError("bill.reopened", { workingOrderId: billId });
   if ((order.status !== "open" && order.status !== "placed") || !order.beforeRestore)
     throw new AppError("copied_bill.not_marked", { workingOrderId: billId });
   await requireOrderBillEditor(tx, billId, {
@@ -80,8 +81,7 @@ export async function answerCopiedBill(
       .where(eq(workingOrders.id, billId));
     await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);
-    if (!(await isReopenedIn(tx, null, billId)))
-      await issueIfFullyPaid(tx, deps, cfg, billId, personId);
+    if (!reopened) await issueIfFullyPaid(tx, deps, cfg, billId, personId);
     return { revision: await billRevision(tx, billId) };
   }
 
