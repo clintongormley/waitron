@@ -114,7 +114,7 @@ export class TillLockScreen extends LitElement {
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle fetches the roster). */
   @property({ attribute: false }) api!: TillApi;
-  @property({ attribute: false }) closeKitchenVisit?: () => void;
+  @property({ attribute: false }) closeKitchenVisit?: (pinConfirmation?: string) => void;
 
   /** What a sign-in waits for before it asks the server for a session; it never rejects. */
   @property({ attribute: false }) untilSignedOut: () => Promise<void> | undefined = () => undefined;
@@ -156,7 +156,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) clockingAvailable = true;
   @property({ attribute: false }) clockNotice?: StaffNotice;
   @property({ attribute: false }) notices: readonly StaffNotice[] = [];
-  @property({ attribute: false }) pinFeedback?: "manager_pin.saved" | "";
+  @property({ attribute: false }) pinFeedback?: "visit.pin_changed" | "manager_pin.saved" | "";
 
   /** `undefined` while the fetch is in flight. */
   @state() private staff?: StaffMember[];
@@ -171,6 +171,7 @@ export class TillLockScreen extends LitElement {
   @state() private signingIn = false;
   @state() private kitchenRead: FirstReadView = "quiet";
   @state() private finding = false;
+  @property() changedOwnPinFor?: string;
   @state() private visitStaff?: StaffMember[];
   @state() private visitSearch = "";
   @state() private staffRead: FirstReadView = "quiet";
@@ -371,20 +372,21 @@ export class TillLockScreen extends LitElement {
     }
   }
 
-  async #closeVisitPicker(): Promise<void> {
+  async #closeVisitPicker(pinConfirmation?: string): Promise<void> {
     this.#cancelVisitRead?.();
-    if (this.closeKitchenVisit) return this.closeKitchenVisit();
+    if (this.closeKitchenVisit) return this.closeKitchenVisit(pinConfirmation);
     this.finding = false;
     this.visitSearch = "";
     await this.updateComplete;
     this.#button(".someone-else")?.focus();
   }
 
-  #endVisit(): void {
+  #endVisit(pinConfirmation?: string): void {
     const visit = this.visit;
     if (visit === undefined) return;
     this.#visitIdle?.stop();
     this.visit = undefined;
+    this.pinFeedback = pinConfirmation ? "visit.pin_changed" : undefined;
     pageSignIn.clear(pageSignIn.VISIT_KEY);
     const ending = this.api
       .logout(visit)
@@ -393,7 +395,7 @@ export class TillLockScreen extends LitElement {
         if (this.#endingVisit === ending) this.#endingVisit = undefined;
       });
     this.#endingVisit = ending;
-    void this.#closeVisitPicker();
+    void this.#closeVisitPicker(pinConfirmation);
   }
 
   #showVisit(visit: AccountVisitor, idleBy: number): void {
@@ -543,6 +545,7 @@ export class TillLockScreen extends LitElement {
         } else if (saved) {
           if (this.selected?.pinSaved) this.selected = { ...this.selected, pinSaved: undefined };
           this.#throttle.stop();
+          this.changedOwnPinFor = person.personId;
         }
       },
     });
@@ -556,7 +559,7 @@ export class TillLockScreen extends LitElement {
         .person=${this.visit}
         .api=${this.#visitApi!}
         .clockingAvailable=${this.clockingAvailable}
-        .done=${() => this.#endVisit()}
+        .done=${(pinConfirmation?: string) => this.#endVisit(pinConfirmation)}
         @pointerdown=${() => this.#visitIdle?.touch()}
         @keydown=${() => this.#visitIdle?.touch()}
         @wt-change=${() => this.#visitIdle?.touch()}
@@ -772,7 +775,7 @@ export class TillLockScreen extends LitElement {
   }
 
   #renderList(notice: TemplateResult | typeof nothing) {
-    const pinFeedback = this.pinFeedback;
+    const pinFeedback = this.pinFeedback || (this.changedOwnPinFor && "visit.pin_changed");
     return html`
       <header class="names-bar">
         ${this.#renderHeading("login.pick_operator")}
@@ -830,7 +833,11 @@ export class TillLockScreen extends LitElement {
   #renderPin(person: SelectedStaffMember) {
     const throttled = this.#throttle.remaining > 0;
     const error = this.errorKey;
-    const idlePrompt = person.pinSaved ? "manager_pin.saved" : "login.enter_pin";
+    const idlePrompt = person.pinSaved
+      ? "manager_pin.saved"
+      : this.changedOwnPinFor === person.personId
+        ? "visit.pin_changed"
+        : "login.enter_pin";
     const hasNotices =
       !!this.retryBoot ||
       this.notices.length > 0 ||

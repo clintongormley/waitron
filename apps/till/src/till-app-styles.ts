@@ -53,6 +53,13 @@ export const tillAppStyles = css`
     z-index: 10;
   }
 
+  [data-kitchen-pin-toast] {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    bottom: calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom));
+    z-index: 10;
+  }
+
   .refresh-message {
     margin: 0;
   }

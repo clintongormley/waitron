@@ -72,6 +72,7 @@ export const catalanSignInAndShell = {
   "login.powered_by": "Amb tecnologia de",
   "login.signing_in": "Iniciant la sessió…",
   "login.throttled": "{n} s",
+  "visit.pin_changed": "PIN canviat",
   "mode.demo": "Demostració",
   "mode.prepare": "Preparació",
   "override.not_permitted": "Aquesta persona no té permís per donar l’aprovació.",
@@ -119,6 +120,7 @@ export const catalanSignInAndShell = {
 export const valencianSignInAndShell = {
   "manager_pin.saved": "PIN guardat",
   "shell.dashboard_new_tab": NEW_TAB_LINK_LABELS.valencia,
+  "visit.pin_changed": "PIN canviat",
   "action.back": "Arrere",
   "device.join_dashboard_add": "Afig un dispositiu",
   "device.join_dashboard_hint":
@@ -237,6 +239,7 @@ export const galicianSignInAndShell = {
   "login.no_staff": "Non hai persoal dispoñible",
   "login.not_person": "Non es {name}?",
   "login.pick_operator": "Escolle o teu nome",
+  "visit.pin_changed": "PIN cambiado",
   "login.powered_by": "Coa tecnoloxía de",
   "login.signing_in": "Iniciando sesión…",
   "login.throttled": "{n} s",

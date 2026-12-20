@@ -1411,6 +1411,7 @@ export class TillApp extends LitElement {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
+  @state() private ownPinChangedFor?: string;
   @state() private pinNotices: StaffNotice[] = [];
   @state() private pinHandover?: "manager_pin.saved" | "";
 
@@ -1890,6 +1891,11 @@ export class TillApp extends LitElement {
     capabilities: () => this.capabilities,
     serverOrigin: () => this.#serverOrigin(),
     clockingAvailable: () => this.#clockingAvailable,
+    sayDone: (words) => {
+      const toast = this.renderRoot.querySelector<WtToast>("[data-kitchen-pin-toast]")!;
+      toast.message = words;
+      toast.show();
+    },
     followSetup: (signal) => this.#followSetup(signal),
     themeHash: () => this.#themeHash,
     canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
@@ -2839,6 +2845,7 @@ export class TillApp extends LitElement {
   }
 
   async #onLoggedIn(event: Event): Promise<void> {
+    this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
     this.#languages.signIn(locale);
     this.#tabPerson = { personId: signedIn.personId };
@@ -6036,9 +6043,11 @@ export class TillApp extends LitElement {
   async #onLogout({
     parkBasket = false,
     endServerSession = true,
+    pinChanged = false,
     pinHandover,
     signOutDashboard = false,
   }: SignOutOptions = {}): Promise<void> {
+    this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const { pendingSave, parkedVisit } = saveAtLock(
       this.#documentDelivery,
       parkBasket &&
@@ -6562,6 +6571,7 @@ export class TillApp extends LitElement {
         @start-in-cloud=${() => void this.#box.onStartInCloud()}
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
+        .changedOwnPinFor=${this.ownPinChangedFor}
         .notices=${this.pinNotices}
         .pinFeedback=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
@@ -7066,7 +7076,7 @@ export class TillApp extends LitElement {
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .dashboardHref=${!signingIn && this.dashboardEnrolled ? new URL("/", this.#serverOrigin()).href : undefined}
-                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false }) }}
+                          .ownAccount=${signingIn || this.deviceMode ? undefined : { api: this.api, personId: this.operatorPersonId, session: this.#operatorSession, confirmPinChange: (open: () => void) => this.#requestLeave(open, "signout"), pinChanged: () => void this.#onLogout({ endServerSession: false, pinChanged: true }) }}
                           .managerPin=${
                             !signingIn &&
                             this.permissions.includes("person.manage") &&

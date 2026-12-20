@@ -153,7 +153,7 @@ export class TillAccountVisit extends LitElement {
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) person!: AccountVisitor;
   @state() private staff: StaffMember[] = [];
-  @property({ attribute: false }) done!: () => void;
+  @property({ attribute: false }) done!: (pinConfirmation?: string) => void;
   @property({ type: Boolean }) clockingAvailable = true;
   @state() private view: View = "you";
   @state() private attendancePage = false;
@@ -374,7 +374,7 @@ export class TillAccountVisit extends LitElement {
           .telephone=${this.telephone}
           .done=${() => this.#open("you")}
           .phoneSaved=${(phone: string | null) => (this.telephone = phone)}
-          .pinChanged=${() => this.done()}
+          .pinChanged=${() => this.done(t("visit.pin_changed", this.visitLocale))}
         ></till-own-account-editor>`;
     }
   }

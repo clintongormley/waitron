@@ -53,7 +53,12 @@ export function showNfcToast(
 
 /** The toasts the till draws over any page, and the dishes to make now that sit among them. */
 export function pageToasts(view: PageToastsView): TemplateResult {
-  return html` ${makeNowNotice(view.makeNow.items, view.makeNow.dismiss)}
+  return html`<wt-toast
+      data-kitchen-pin-toast
+      tone="info"
+      close-label=${t("table.submitted_close")}
+    ></wt-toast>
+    ${makeNowNotice(view.makeNow.items, view.makeNow.dismiss)}
     <wt-toast
       class="equipment-toast"
       data-drawer-key-toast

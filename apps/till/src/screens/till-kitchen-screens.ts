@@ -53,6 +53,7 @@ interface KitchenHost {
   capabilities(): readonly CapabilityFlag[];
   serverOrigin(): string;
   clockingAvailable(): boolean;
+  sayDone(words: string): void;
   followSetup(signal: AbortSignal): Promise<void>;
   themeHash(): string | undefined;
   canChooseKitchenDevice(): boolean;
@@ -322,6 +323,7 @@ export class TillKitchenScreens {
           account: {
             api: this.host.api(),
             clockingAvailable: this.host.clockingAvailable(),
+            sayDone: (words: string) => this.host.sayDone(words),
           },
         }
       : undefined;

@@ -224,7 +224,7 @@ it.each([
   );
 });
 
-it("returns to sign-in without a confirmation after changing a signed-in person's PIN", async () => {
+it("returns to sign-in with PIN changed after changing a signed-in person's PIN", async () => {
   const putPin = vi.fn().mockResolvedValue(undefined);
   const f = await clockApp({ state: clockState("working", "in"), api: { putPin } });
   await signIn(f.el);
@@ -245,7 +245,7 @@ it("returns to sign-in without a confirmation after changing a signed-in person'
     await userEvent.keyboard(digits);
     await page.getByRole("button", { name: t(key), exact: true }).click();
   }
-  await expect.element(page.getByText(t("login.enter_pin"), { exact: true })).toBeVisible();
+  await expect.element(page.getByText(t("visit.pin_changed"), { exact: true })).toBeVisible();
   expect(f.el.shadowRoot!.querySelector("till-shell")).toBeNull();
   expect(putPin).toHaveBeenCalledExactlyOnceWith("1234", "5678");
   expect(f.api.logout).not.toHaveBeenCalled();
@@ -256,7 +256,7 @@ it("returns to sign-in without a confirmation after changing a signed-in person'
       timeout: 1_000,
     })
     .toBeVisible();
-  expect(page.getByText("PIN changed", { exact: true }).query()).toBeNull();
+  expect(page.getByText(t("visit.pin_changed"), { exact: true }).query()).toBeNull();
 });
 
 it("Escape at the new PIN step returns to the current PIN step", async () => {
