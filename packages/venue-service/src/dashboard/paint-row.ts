@@ -1,4 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { itemEditLink } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import type { CalendarColour } from "../hours-types.js";
 import { format } from "./hours-view.js";
@@ -18,7 +19,7 @@ export interface PaintPot {
   id: string | null;
   name: string;
   colour?: CalendarColour;
-  edit?: () => void;
+  edit?: { href: string; open(): void };
   testId?: string;
 }
 
@@ -114,6 +115,7 @@ export const paintRowStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
   .edit {
+    text-decoration: none;
     padding-inline: var(--wt-space-2);
     color: var(--wt-color-primary-text);
   }
@@ -177,21 +179,7 @@ export function paintRow(options: {
                 data-colour=${pot.colour ?? nothing}
               ></span>
             </wt-choice-tile>
-            ${
-              pot.edit
-                ? html`<button
-                    type="button"
-                    class="edit"
-                    data-test=${`edit-${pot.id}`}
-                    aria-label=${format("painter.edit_period", { name: pot.name })}
-                    title=${format("painter.edit_period", { name: pot.name })}
-                    ?disabled=${disabled}
-                    @click=${pot.edit}
-                  >
-                    <span aria-hidden="true">✎</span>
-                  </button>`
-                : nothing
-            }
+            ${pot.edit ? periodPencil(pot, pot.edit, disabled) : nothing}
           </span>`,
       )}
       ${
@@ -210,4 +198,22 @@ export function paintRow(options: {
     </div>
     ${options.help ?? nothing}${options.after ?? nothing}
   </div>`;
+}
+
+function periodPencil(pot: PaintPot, edit: NonNullable<PaintPot["edit"]>, disabled: boolean) {
+  const label = format("painter.edit_period", { name: pot.name });
+  const test = `edit-${pot.id}`;
+  const content = html`<span aria-hidden="true">✎</span>`;
+  return disabled
+    ? html`<button
+        type="button"
+        class="edit"
+        data-test=${test}
+        aria-label=${label}
+        title=${label}
+        disabled
+      >
+        ${content}
+      </button>`
+    : itemEditLink({ ...edit, test, className: "edit", label, title: label, disabled, content });
 }

@@ -10,10 +10,9 @@ Start in `packages/venue-service/src/dashboard/`.
 - Follow **Edit courses…** in `apps/dashboard/src/widgets/course-list.ts`. Click to edit
   over your week or special day. Open the pencil in another tab to edit on **Periods**
   without losing unsaved hours.
-- Reuse `data-own-click` as in `season-chips.ts` and `followDayLink` from
-  `opening-hours-day.ts`. This keeps the Calendar link handler, title and
-  accessible name together without extending the shared menu link `itemEditLink`
-  (it has no title input and its label sets swatch styling).
+- Watcher revision, 20 Dec 04:53. Extend `packages/ui/src/item-edit-link.ts` as used by
+  Periods with plain `label` and `title`. Test both in `item-edit-link.test.ts` and update
+  shared-pieces.md and design-system.md. Its own click handling covers Calendar too.
 
 ## Current design
 
@@ -25,8 +24,8 @@ Start in `packages/venue-service/src/dashboard/`.
 - [A1844 §§2 and 4.4](../specs/2026-12-04-items-open-as-links-design.md), owner, 4 Dec 2026 ·
   “all edit-items should be actual links”.
 
-The Periods destination and unchanged Back behaviour need watcher clearance.
-If cleared, record the decision in [§2](../specs/2026-12-04-items-open-as-links-design.md)
+The Periods destination and unchanged Back behaviour were cleared by the watcher on 20 Dec.
+Record the decision in [§2](../specs/2026-12-04-items-open-as-links-design.md)
 with the other exceptions and link it here.
 
 ## Pieces used
@@ -50,8 +49,7 @@ with the other exceptions and link it here.
    Expect the missing links to fail.
 2. **Link only saved periods.** In `period-editing.ts`, pair `periodPath(period.id)`
    with the existing open action in `pots`. In `paint-row.ts` use that pair for
-   `PaintPot.edit`. Draw one `<a href>` without an underline using `followDayLink`
-   and `data-own-click`. Keep the translated label, title, focus ring, tap size and test id.
+   `PaintPot.edit`. Draw one `<a href>` without an underline using `itemEditLink`. Keep the translated label, title, focus ring, tap size and test id.
    Only the special-day painter disables the pencil during loading, failed reads or
    an offer. Keep its disabled button without an address. Leave zones, Closed,
    New period, day selection and special-day links alone.

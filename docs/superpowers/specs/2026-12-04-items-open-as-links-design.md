@@ -71,6 +71,11 @@ cleared this at 12:01 on 7 December 2026.
 
 On 18 December 2026 the watcher cleared the same choice for saved courses in **Edit courses…**. A plain click renames in place. A new tab opens **Courses** ready to rename the course and leaves the unsaved product in the original tab.
 
+On 20 December 2026 the watcher cleared a third exception for Calendar’s period pencils.
+Click to edit over the week or special day, keeping Calendar’s check for unsaved changes on Back.
+A copied link or new tab opens the saved period over its own list on **Periods**.
+The unsaved hours belong to the original Calendar tab and cannot travel with the link.
+
 ## 3. How it works today
 
 - **The shared table.** `wt-data-table` (`packages/ui/src/components/wt-data-table.ts`) takes
