@@ -17,7 +17,7 @@ afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
 });
 
-it("Try again with no Hours read started waits for its first Hours read", async () => {
+it("Try again with no Hours read started waits for its first Hours read and asks for the questions again", async () => {
   const hours = deferred<PersonHours>();
   const api = {
     getClockState: vi.fn().mockResolvedValue(clockState("working", "in")),
@@ -67,4 +67,5 @@ it("Try again with no Hours read started waits for its first Hours read", async 
   expect(settled, "settled before the Hours read answered").toBe(false);
   hours.resolve(hoursView({ personId: "p1" }));
   await retried;
+  expect(api.getAttendanceInbox).toHaveBeenCalledTimes(2);
 });
