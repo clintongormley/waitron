@@ -26,7 +26,7 @@ Per a un telèfon estranger, comença amb `+` i el prefix del país, per exemple
 Tria **Idioma** i **Guarda** per a definir el seu idioma guardat. Si el seu tauler seguix el
 navegador, tria l’idioma explícitament, encara que ja es mostre. El tauler l’aplica quan es
 torna a carregar, quan s’hi torna a iniciar la sessió o quan s’hi torna; la caixa l’usa en el
-pròxim inici de sessió. Si canvies aquí la teua pròpia preferència, la pàgina actual es manté en
+pròxim inici de sessió. Si canvies ací la teua pròpia preferència, la pàgina actual es manté en
 l’idioma que té.
 
 ## Accés al compte {#account-access}
@@ -57,7 +57,7 @@ les contrasenyes temporals. Guarda els noms i les dades de contacte per separat.
 Per a configurar el correu dels comptes, obri [Correu electrònic](email.md#set-up). Si una invitació no arriba en uns minuts, revisa el correu brossa del destinatari i Correu electrònic abans de tornar-la a enviar. Només funciona la contrasenya temporal més recent. Waitron permet tornar a enviar una invitació com a màxim un cop per minut.
 
 Si el teu nom apareix a la llista d’inici de sessió d’una caixa aparellada, tria’l i introduïx els
-sis dígits de la teua invitació. Introduïx dos vegades un PIN nou i tria **Guarda** per a iniciar la
+sis dígits de la teua invitació. Introduïx dos vegades un PIN nou i tria **Desa** per a iniciar la
 sessió. Si més endavant necessites una contrasenya per al tauler, tria **He oblidat la contrasenya**
 al tauler. Conserves el PIN de la caixa.
 
@@ -105,7 +105,7 @@ permisos se sumen: algú amb els rols d’accés Cambrer i Comptable pot fer el 
 dels dos. Els rols de personal són independents; posen les persones al quadrant i a les pantalles
 d’inici de sessió dels dispositius, i no donen cap permís.
 
-Obri **Rols d’accés** a **Equip** per a crear un rol per a una feina, com ara Comptable. Tria
+Obri **Rols d’accés** a **Equip** per a crear un rol per a una faena, com ara Comptable. Tria
 **Afig un rol d’accés**, escriu un nom, marca’n els permisos i prem **Guarda**. Obri un rol
 existent per a canviar-ne les marques. Usa **Copia el rol** per a partir dels seus permisos amb
 un nom nou. Per a eliminar un rol personalitzat, tria **Elimina el rol** i comprova quantes persones
@@ -259,7 +259,7 @@ rols més recents abans de tornar a triar.
 
 ## Busca un perfil de dispositiu {#device-profiles}
 
-A **Equipament**, obri **Perfils de dispositiu**. Busca per nom, tipus de dispositiu, on dona servei el
+A **Equipament**, obri **Perfils de dispositiu**. Busca per nom, tipus de dispositiu, on dona servici el
 perfil o què pot fer. Quan una coincidència queda amagada al resum, la fila mostra els detalls que coincidixen.
 Selecciona una fila per a editar-la, o fes Ctrl-clic a la fila o a **Edita** al seu menú **⋮** per a obrir-la en una pestanya nova
 (Cmd-clic en un Mac). Usa el seu
@@ -287,8 +287,8 @@ En un perfil de cuina, obri **Pantalla de cuina**. Tria la pantalla i les estaci
 abasta. Tria les accions per a **Estació** o **Passe** a **Què pot fer**.
 Tria **Pantalla del passe** per a una pantalla que la gent només mira. Després tria **Guarda**.
 
-A **Impressores i lectors de targetes**, marca les feines que pot fer cada impressora en este perfil. La primera
-impressora utilitzable que marques per a una feina passa a ser la predeterminada. Quan hi ha diverses impressores marcades, usa
+A **Impressores i lectors de targetes**, marca les faenes que pot fer cada impressora en este perfil. La primera
+impressora utilitzable que marques per a una faena passa a ser la predeterminada. Quan hi ha diverses impressores marcades, usa
 **Fes-la predeterminada** per a triar quina usen les caixes que seguixen este perfil. Selecciona l’encapçalament d’una columna
 per a ordenar la taula. Tria els lectors de targetes a sota.
 
@@ -360,7 +360,7 @@ persones. Això també retira les ofertes que esperen la decisió d’un respons
 
 Quan inicies la sessió, comprova el torn que apareix sota el teu nom, si n’hi ha un. Tria **Fitxa l’entrada**, o
 tria **No estic treballant** per a obrir la caixa sense fitxar l’entrada; este inici de sessió no compta com a
-ús de la caixa. Si inicies la sessió durant un descans, tria **Acaba el descans** per a reprendre la feina, o **Ara no** per a obrir
+ús de la caixa. Si inicies la sessió durant un descans, tria **Acaba el descans** per a reprendre la faena, o **Ara no** per a obrir
 la caixa; este inici de sessió compta com a ús de la caixa.
 
 Si Waitron té preguntes sobre les teues hores, apareix **Comprova les teues hores** quan tries
@@ -373,7 +373,7 @@ torn, un torn per a afegir. Si un responsable proposa hores que falten, comprova
 **No hi estic d’acord**. Tria **Respon més tard** per a fitxar l’entrada ara; les preguntes tornen la pròxima vegada que fitxes l’entrada,
 i fins aleshores el teu nom a **Més** i **Les meues hores** a **Tu** mostren quantes n’hi ha pendents.
 
-Usa **Comença el descans** i **Acaba el descans** per a una pausa durant el torn. Tria **Fitxa l’eixida** quan acabes la feina, revisa la jornada i confirma. Per a deixar la caixa sense fitxar l’eixida, usa **Tanca la sessió**.
+Usa **Comença el descans** i **Acaba el descans** per a una pausa durant el torn. Tria **Fitxa l’eixida** quan acabes la faena, revisa la jornada i confirma. Per a deixar la caixa sense fitxar l’eixida, usa **Tanca la sessió**.
 
 Obri **Més**, tria el teu nom i després **Les meues hores**. Tria **Setmana**
 o **Mes** per a comparar el temps registrat amb el quadrant. Usa les fletxes al costat del període per a vore
@@ -423,7 +423,7 @@ i comprova el nou total treballat; després tria **Guarda i envia a** la persona
 o indicar-ne el desacord el pròxim cop que inicie la sessió.
 
 Si **Hores** o **Per aprovar** no es carrega, tria **Torna-ho a provar** sota els filtres.
-Si veus **Torna-ho a provar** en una correcció després d’enviar-la, comprova si el servidor va rebre
+Si veus **Torna-ho a provar** en una correcció després d’enviar-la, el botó comprova si el servidor ha rebut
 la teua proposta sense tornar-la a enviar.
 
 Al tauler, fes Ctrl-clic en una fila de **Jornades acabades** (Cmd-clic en un Mac) per a obrir la jornada

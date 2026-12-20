@@ -423,7 +423,7 @@ i comprova el nou total treballat; després tria **Desa i envia a** la persona t
 o indicar-ne el desacord el proper cop que iniciï la sessió.
 
 Si **Hores** o **Per aprovar** no es carrega, tria **Torna-ho a provar** sota els filtres.
-Si veus **Torna-ho a provar** en una correcció després d’enviar-la, comprova si el servidor va rebre
+Si veus **Torna-ho a provar** en una correcció després d’enviar-la, el botó comprova si el servidor ha rebut
 la teva proposta sense tornar-la a enviar.
 
 Al tauler, fes Ctrl-clic en una fila de **Jornades acabades** (Cmd-clic en un Mac) per obrir la jornada
