@@ -72,14 +72,12 @@ async function paymentActions(db: Database, personId: string) {
           at,
           outcome,
         })),
-      refunds: refunds
-        .sort(byTime)
-        .map(({ order, amount, at, state }) => ({
-          order,
-          amount: centsToDecimal(amount),
-          at,
-          state,
-        })),
+      refunds: refunds.sort(byTime).map(({ order, amount, at, state }) => ({
+        order,
+        amount: centsToDecimal(amount),
+        at,
+        state,
+      })),
     }),
   ];
 }
