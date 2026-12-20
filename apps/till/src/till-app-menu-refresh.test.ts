@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { idleLiveReadFor, showCounterMenu } from "./widgets/test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
@@ -1986,20 +1987,13 @@ describe("a round's lock once its send is decided", () => {
   });
 
   it("gives up on a menu-change refusal's offers read after 150 seconds, keeping the round", async () => {
-    let signal: AbortSignal | undefined;
+    const box = stalledBox();
     const { el } = await mountApp(
       tableStubs(DINING, { submitDraft: vi.fn().mockRejectedValue(versionRefusal) }),
     );
     await toTable(el);
     api.listZoneOffers.mockImplementation((zoneId: string, options?: { signal?: AbortSignal }) =>
-      zoneId === "zone-dining"
-        ? new Promise((_resolve, reject) => {
-            signal = options?.signal;
-            signal?.addEventListener("abort", () =>
-              reject(new DOMException("The operation was aborted.", "AbortError")),
-            );
-          })
-        : Promise.resolve(V1),
+      zoneId === "zone-dining" ? box.api.listZoneOffers(zoneId, options) : Promise.resolve(V1),
     );
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     const settle = async () => {
@@ -2013,13 +2007,13 @@ describe("a round's lock once its send is decided", () => {
 
     await vi.advanceTimersByTimeAsync(149_999);
     await el.updateComplete;
-    expect(signal?.aborted).toBe(false);
+    expect(box.aborted()).toBe(false);
     expect(roundSending(el)).not.toBeNull();
 
     await vi.advanceTimersByTimeAsync(1);
     await settle();
     await settle();
-    expect(signal?.aborted).toBe(true);
+    expect(box.aborted()).toBe(true);
     expect(roundSending(el)).toBeNull();
     expect(roundStore(el).lineCount).toBe(1);
     expect(banner(el)!.textContent).toContain(codeMessage("menu.version_changed"));

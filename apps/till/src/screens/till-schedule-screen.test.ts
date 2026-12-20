@@ -1,3 +1,4 @@
+import { stalledRead } from "../../test/stalled-read.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
@@ -7,7 +8,7 @@ import { localIsoDate, scheduleWindow } from "./till-schedule-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillScheduleScreen } from "./till-schedule-screen.js";
-import type { TillApi } from "../api/client.js";
+import { TillApi } from "../api/client.js";
 import type { MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 
@@ -652,6 +653,47 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(shiftPicker().options.map((o) => o.value)).toEqual(["", "s1"]);
   });
+
+  it.each(["en-GB", "es-ES"])(
+    "%s retries an unanswered GET for shifts and keeps swaps and absences",
+    async (language) => {
+      const previous = currentLocale();
+      let first = true;
+      const api = new TillApi("", async (url, init) => {
+        if (String(url).includes("/shifts?")) {
+          if (!first) return Response.json(shifts);
+          first = false;
+          return stalledRead(init?.signal);
+        }
+        return Response.json(String(url).endsWith("/swaps") ? swaps : absences);
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        setLocale(language);
+        const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+          api,
+          staff,
+          operatorPersonId: "me",
+        });
+        expect(root(el).textContent).toContain(t("schedule.loading"));
+        await vi.advanceTimersByTimeAsync(25_000);
+        vi.useRealTimers();
+        expect(root(el).querySelector("[data-first-read-failed]")?.textContent).toContain(
+          language === "en-GB" ? "Can't reach the box." : "No se puede conectar con el servidor.",
+        );
+        expect(root(el).querySelector(".swap")).not.toBeNull();
+        expect(root(el).querySelector(".absence")).not.toBeNull();
+        const retry = root(el).querySelector<HTMLElement>("[data-first-read-retry]")!;
+        expect(retry.textContent).toContain(language === "en-GB" ? "Try again" : "Reintentar");
+        retry.click();
+        await expect.poll(() => root(el).querySelector(".shift")).not.toBeNull();
+        expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
+      } finally {
+        setLocale(previous);
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("names the failed read once and shows the lists that loaded", async () => {
     const api = stubApi({

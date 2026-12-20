@@ -1,13 +1,10 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "./live-gate.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 
 /** How often a till or handheld reads its equipment. */
 const POLL_MS = 15_000;
-
-/** Longer than {@link POLL_MS}, so a slow server's answer still lands, and due well before the tick
- * after next. */
-const READ_LIMIT_MS = 25_000;
 
 /** `T` is what a read answers: the equipment, or the equipment with whatever the caller needs to
  * judge how fresh it is. */

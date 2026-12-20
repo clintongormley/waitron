@@ -9,7 +9,6 @@ import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
 import { paymentNotRecorded } from "./bill-payment.js";
 import type { CounterError } from "./counter-error.js";
 import type { DeferredOffer } from "./deferred-close.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import { settlementForTicket } from "./paid-settlement.js";
 import {
@@ -30,7 +29,6 @@ import {
 } from "./sale-refusals.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
-import { withinLimit } from "./write-answer.js";
 
 export type FoundBillError =
   | StringKey
@@ -170,7 +168,7 @@ export class FoundBillPay {
    * already shows a refusal. */
   async #reopenChanged(billId: string, owed: string, session: number): Promise<void> {
     const { host } = this;
-    await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
+    await host.reopen(billId);
     if (session !== host.session()) return;
     const bill = host.collectionBill();
     if (bill?.workingOrderId === billId && bill.stillOwed !== owed) host.setWindowError(CHANGED);
@@ -346,7 +344,7 @@ export class FoundBillPay {
     const { host } = this;
     const before = host.collectionBill();
     const session = host.session();
-    await withinLimit(host.reopen(billId), TABLE_REQUEST_LIMIT_MS);
+    await host.reopen(billId);
     if (host.collectionBill() === before) {
       host.paidLate(billId);
       if (

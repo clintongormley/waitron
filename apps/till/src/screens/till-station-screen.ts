@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusalStyles } from "../widgets/refusal-box.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -76,12 +77,6 @@ import { tillStationScreenStyles } from "./till-station-screen-styles.js";
 
 /** How often the screen re-reads its queue and notices (plan decision D11). */
 const REFRESH_MS = 15_000;
-
-/**
- * How long a refresh read may stay out before it is cancelled: longer than {@link REFRESH_MS}, so a
- * slow server's answer still lands, and due well before the tick after next.
- */
-const READ_LIMIT_MS = 25_000;
 
 /** The board a Columns window edits: a station's, or the merged board's with no station. */
 interface ColumnsWindow {

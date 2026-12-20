@@ -99,7 +99,6 @@ describe("departmental transfer client", () => {
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
       expect(init?.method).toBe("GET");
       expect(init?.credentials).toBe("include");
-      expect(init?.signal).toBe(abort.signal);
       switch (url) {
         case "https://primary.test/api/department-transfers/incoming":
           return json({ receiving: true, count: 1, requests: [request] });
@@ -127,6 +126,9 @@ describe("departmental transfer client", () => {
     expect(await api.listDepartmentTransferDestinations({ signal: abort.signal })).toEqual({
       destinations: [{ id: "restaurant", name: "Restaurant" }],
     });
+    abort.abort();
+    for (const [, init] of fetchImpl.mock.calls)
+      expect(init?.signal?.reason).toBe(abort.signal.reason);
   });
 
   it.each([

@@ -16,7 +16,7 @@ import { CounterCopiesRead } from "./counter-copies-read.js";
 import { endedChoice, EndedMenuOffers } from "./ended-menus.js";
 import type { CounterError } from "./counter-error.js";
 import { rebuildReturned } from "./draft-lines.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import type { DraftSync } from "./draft-sync.js";
 import { heldRefusal } from "./held-refusal.js";
 import { localStorageOrNull } from "./local-storage.js";
@@ -789,8 +789,7 @@ export class TillMenuOffers {
   async reloadTableOffers(zoneId: string): Promise<boolean> {
     const action = this.host.tableOfferRequest();
     const request = ++this.#tableRefreshRequest;
-    const read = new AbortController();
-    const limit = setTimeout(() => read.abort(), TABLE_REQUEST_LIMIT_MS);
+    const read = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const zoneOffers = await this.readZoneOffers(zoneId, { signal: read.signal });
       if (
@@ -805,7 +804,7 @@ export class TillMenuOffers {
     } catch {
       return false;
     } finally {
-      clearTimeout(limit);
+      read.done();
     }
   }
 

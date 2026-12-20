@@ -214,7 +214,8 @@ it("names the manager and day routes and sends only the displayed day keys for a
     "/api/attendance/manager/day?personId=p&date=2026-10-13",
     "/api/attendance/manager/approve-days",
   ]);
-  expect(fetcher.mock.calls[2]?.[1]?.signal).toBe(stop.signal);
+  stop.abort();
+  expect(fetcher.mock.calls[2]?.[1]?.signal?.reason).toBe(stop.signal.reason);
   expect(fetcher.mock.calls[3]?.[1]).toMatchObject({
     method: "POST",
     body: JSON.stringify({ days }),

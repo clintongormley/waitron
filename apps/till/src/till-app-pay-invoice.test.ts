@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1103,12 +1104,15 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
 
   it("frees Pay once its read again is still unanswered at the request limit", async () => {
     const save = deferred<{ revision: number }>();
+    const box = stalledBox();
     let saved = false;
     const { el } = await openTablePay({
       ...equipment,
       ...options,
       ...cardTill(),
-      getPartyBills: vi.fn(async () => (saved ? new Promise<PartyBill[]>(() => {}) : [billOf()])),
+      getPartyBills: vi.fn(async (...args: Parameters<typeof box.api.getPartyBills>) =>
+        saved ? box.api.getPartyBills(...args) : [billOf()],
+      ),
       setOrderInvoiceChoice: vi.fn(() => {
         saved = true;
         return save.promise;
@@ -1123,10 +1127,12 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
       save.resolve({ revision: 9 });
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1_000);
       await el.updateComplete;
+      expect(box.aborted()).toBe(false);
       expect(dialog(el)!.busy).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1_000);
       await el.updateComplete;
+      expect(box.aborted()).toBe(true);
       expect(dialog(el)!.busy).toBe(false);
     } finally {
       vi.useRealTimers();

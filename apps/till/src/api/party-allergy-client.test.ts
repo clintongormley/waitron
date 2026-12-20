@@ -140,7 +140,8 @@ describe("A669 allergy client", () => {
         "party-1",
         { signal: abort.signal },
       );
-      expect(fetcher.mock.calls[0]![1].signal).toBe(abort.signal);
+      abort.abort();
+      expect(fetcher.mock.calls[0]![1].signal.reason).toBe(abort.signal.reason);
     },
   );
   it("keeps the bill edit observation and allergy command together on per-line Send", async () => {

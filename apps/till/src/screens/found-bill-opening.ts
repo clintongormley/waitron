@@ -1,3 +1,5 @@
+import { withinLimit } from "../state/write-answer.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { FloorZone } from "../api/floor-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { CounterListRefresh } from "./counter-list-refresh.js";
@@ -514,11 +516,32 @@ export class FoundBillOpening {
   get observation() {
     return this.#collectionObservation;
   }
-  async onFindBillOpen(workingOrderId: string, reopened?: { paid: boolean }): Promise<void> {
+  async onFindBillOpen(
+    workingOrderId: string,
+    reopened?: { paid: boolean } | "after-payment",
+  ): Promise<void> {
     const h = this.host;
     if (h.drill?.kind !== "find-bill" || h.findBillBusy()) return;
     h.deferredClose().foundSelectionChanged();
-    const controller = this.startRead();
+    const stop = this.startRead().signal;
+    if (reopened === "after-payment") {
+      await withinLimit(
+        (signal) => this.#openBill(workingOrderId, stop, undefined, signal),
+        TABLE_REQUEST_LIMIT_MS,
+        stop,
+      );
+      return;
+    }
+    await this.#openBill(workingOrderId, stop, reopened);
+  }
+
+  async #openBill(
+    workingOrderId: string,
+    signal: AbortSignal,
+    reopened?: { paid: boolean },
+    paymentRead?: AbortSignal,
+  ) {
+    const h = this.host;
     const session = h.operatorSession();
     const api = h.api();
     const visit = this.visit;
@@ -532,14 +555,17 @@ export class FoundBillOpening {
     h.setErrorKey(undefined);
     try {
       const showPaid = async () => {
-        const result = await h.api().getFiledTicket(workingOrderId, { receiptPreview: true });
+        const result = await h.api().getFiledTicket(workingOrderId, {
+          receiptPreview: true,
+          ...(paymentRead && { signal: paymentRead }),
+        });
         if (!current()) return;
         h.setResult(result);
         h.showTicket(workingOrderId, null);
         h.navigation().openFoundDocument();
       };
       if (reopened?.paid) return await showPaid();
-      const row = await api.getFindBill(workingOrderId, { signal: controller.signal });
+      const row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
       if (!current()) return;
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const presentedWithoutCounter =
@@ -597,7 +623,7 @@ export class FoundBillOpening {
               .onPayWaitingOrder(
                 new CustomEvent("pay-waiting-order", { detail: { id: row.workingOrderId } }),
                 () => !current(),
-                controller.signal,
+                signal,
               );
             if (current() && h.placement.store.id === row.workingOrderId) h.onBackToCounter();
           } else if (row.orderStatus === "open") {
@@ -605,9 +631,7 @@ export class FoundBillOpening {
             const toCounter =
               reopened !== undefined && h.opening.resolveScreen("counter") === "counter";
             if (toCounter) await h.counterListRefresh().refreshHeldUntilNewest(() => !current());
-            await h
-              .loading()
-              .loadHeldOrder(row.workingOrderId, () => !current(), controller.signal);
+            await h.loading().loadHeldOrder(row.workingOrderId, () => !current(), signal);
             if (!current() || h.placement.store.id !== row.workingOrderId) return;
             if (toCounter) return h.onTabSelect("counter", false, false, true);
             h.onBackToCounter();
