@@ -876,6 +876,16 @@ Toca **Torna-ho a provar** quan aparegui.
 Si Taules diu **No es pot connectar amb el servidor**, encara pots veure l’últim plànol o llista i quan s’ha
 consultat. Les accions de taula esperen fins que s’hagin actualitzat les dades.
 
+## Pren una comanda abans de triar taula {#order-first}
+
+Si comences a **Carta** sense haver triat taula, toca **Envia** quan sàpigues on va la comanda.
+
+- Tria **Una taula** i toca una taula lliure. Introdueix el nombre de comensals i toca **Fes-los seure**,
+  o toca **Omet** per saltar-te el recompte. Comprova els plats al compte de la taula i torna a tocar
+  **Envia** per enviar-los a la cuina.
+- Per a la recollida al taulell, tria **Un nom** i introdueix el nom per a la recollida. Aquesta opció
+  només apareix si el dispositiu té un taulell.
+
 ## Pren una comanda en un mòbil {#phone-order}
 
 En una finestra de menys de 800 píxels d’amplada, toca **Carta** al peu de **Comanda** per obrir la carta
