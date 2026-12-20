@@ -378,7 +378,9 @@ Remaining Stripe qualification and maintenance.
   and queues delivery in the same transaction as the choice. If delivery fails to queue,
   the card stays undecided. A later confirmation settles the same sale.
   The SumUp case in `apps/server/src/bill-payments.card.test.ts` checks a missing printer,
-  a successful retry and the original print job after confirmation.
+  a successful retry and the original print job after confirmation. It also checks
+  that Find a bill shows €0 owed on a €35 card you counted as paid, restores €35
+  after a decline and keeps the original receipt when you collect in cash.
 
 - **Handheld reader selection** (owner decisions 2026-09-18)
   ([2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)

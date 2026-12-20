@@ -134,7 +134,10 @@ function findBillsRelation(
       case when f.total_cents + f.corrections > 0
         and not ${outOfCollection}
         then f.collection_candidate else null end as collection_status,
-      max(0, f.total_cents + f.corrections - f.paid_cents) as owing_cents,
+      max(0, f.total_cents + f.corrections - f.paid_cents -
+        (select coalesce(sum(bp.applied), 0) from bill_payments bp
+          where bp.working_order_id = f.id and bp.state = 'pending'
+            and bp.reader_choice = 'count-paid')) as owing_cents,
       case when f.order_status = 'settled' and f.total_cents + f.corrections <= f.paid_cents
           then 'paid-not-handed-over'
         when f.paid_cents > 0 then 'part-paid'

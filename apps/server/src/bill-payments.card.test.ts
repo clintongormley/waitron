@@ -1,4 +1,5 @@
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -19,6 +20,7 @@ import {
   SimulatorPaymentProvider,
   payments,
   captureAttempting,
+  failAttempting,
   insertAttempting,
 } from "@waitron/payments";
 import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
@@ -257,11 +259,12 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
   });
 
   it.each([
-    ["sumup", 120],
-    ["stripe", 60],
+    ["sumup", 120, "charged"],
+    ["stripe", 60, "charged"],
+    ["sumup", 120, "declined"],
   ] as const)(
-    "holds until a choice after the %s wait and accounts for a late charge once",
-    async (provider, seconds) => {
+    "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
+    async (provider, seconds, answer) => {
       const billId = await tabWithDishes("Seafood rice");
       const billPaymentId = await strandedPending(venue, billId, 3500);
       const paymentRef = randomUUID();
@@ -280,6 +283,8 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           paymentRef,
         }),
       );
+      const found = () => inTx(venue, (tx) => readFindBill(tx, billId));
+      expect((await found()).stillOwed).toBe("35.00");
       const before = await balance(seconds - 1);
       expect(before.reserved).toBe("35.00");
       expect(before.payments[0]).not.toHaveProperty("canChoose");
@@ -351,6 +356,33 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
       const beforeCapture = originals();
       if (count) expect(beforeCapture).toHaveLength(1);
+      const issued = await found();
+      expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
+      if (answer === "declined") {
+        await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
+        await venue.db
+          .update(payments)
+          .set({
+            resolutionOutcome: "failed",
+            resolutionCancelledAtProvider: true,
+            resolutionProviderStatus: "failed",
+            resolvedAt: new Date(sent + (seconds + 3) * 1000).toISOString(),
+          })
+          .where(eq(payments.paymentRef, paymentRef));
+        expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "failed" });
+        expect(await found()).toMatchObject({
+          saleId: issued.saleId,
+          stillOwed: "35.00",
+          collectionStatus: "waiting_for_payment",
+        });
+        expect((await cashContribution(billId, "35.00")).json).toMatchObject({
+          outcome: "received",
+        });
+        expect(await statusOf(venue, billId)).toBe("settled");
+        expect(fiscalRecordCount(venue, billId)).toBe(1);
+        expect(originals()).toEqual(beforeCapture);
+        return;
+      }
       if (!count) {
         expect((await cashContribution(billId, "35.00")).json).toMatchObject({
           outcome: "received",
