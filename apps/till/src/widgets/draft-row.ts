@@ -9,8 +9,10 @@ import {
 } from "@waitron/ui";
 import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { lineKey, toDraftLineInput } from "../state/draft-lines.js";
+import { draftLinePrice } from "../state/draft-layout.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
@@ -191,6 +193,11 @@ export function draftDishChoices(line: OrderLine): string[] {
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
+  const before = line.placementReview?.before;
+  const review =
+    before && lineKey(toDraftLineInput(before)) === lineKey(toDraftLineInput(line))
+      ? line.placementReview
+      : undefined;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const label =
@@ -248,16 +255,23 @@ export function draftRow(view: DraftRowView): TemplateResult {
             withEnded: false,
           },
         )}</span
-      >${more}${splittable ? nothing : rowNote(line.note)}</span
+      >${review?.before !== undefined ? html`<span class="place-reason">${fill(t("floor.destination_price"), { zone: review.zone })}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
-      view.priceBefore === undefined
-        ? html`<span
-            class="row-price"
-            ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
-            >${price}</span
-          >`
-        : lineTotal(view.priceBefore, view.price, "row-price")
+      review?.before !== undefined
+        ? lineTotal(
+            draftLinePrice({ ...review.before, quantity: line.quantity }),
+            view.coursePrice?.amount ?? view.price,
+            "row-price place-price",
+            price,
+          )
+        : view.priceBefore === undefined
+          ? html`<span
+              class="row-price"
+              ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
+              >${price}</span
+            >`
+          : lineTotal(view.priceBefore, view.price, "row-price")
     }
   </button>`;
   return html`<slot name=${`before-${index}`}></slot>
@@ -316,6 +330,22 @@ export const draftRowStyles = css`
   }
   .row-more :is(.allergen-chip, .diet-badge):not(:last-child) {
     margin-inline-end: var(--wt-space-1);
+  }
+  .place-reason {
+    display: block;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+    font-weight: normal;
+  }
+  .draft-row .place-price {
+    display: block;
+    color: var(--wt-color-warning);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .row-price.place-price .list-total {
+    display: inline;
+    font-size: calc(var(--wt-font-size-md) * 13 / 14);
+    font-weight: normal;
   }
   .row-price .list-total {
     display: block;

@@ -15,13 +15,16 @@ export const priceWasStyles = css`
 `;
 
 /** A line's total; after a give-away or a discount, the total it had first, struck through. */
-export function lineTotal(before: Decimal, now: Decimal, className = "line-total"): TemplateResult {
-  if (compareDecimal(before, now) === 0)
-    return html`<span class=${className}>${formatMoney(now, currentLocale())}</span>`;
+export function lineTotal(
+  before: Decimal,
+  now: Decimal,
+  className = "line-total",
+  text = formatMoney(now, currentLocale()),
+): TemplateResult {
+  if (compareDecimal(before, now) === 0) return html`<span class=${className}>${text}</span>`;
   return html`<span class=${className}
     ><span class="visually-hidden" data-price-was>${t("table.price_was")} </span
-    ><s class="list-total">${formatMoney(before, currentLocale())}</s>
-    ${formatMoney(now, currentLocale())}</span
+    ><s class="list-total">${formatMoney(before, currentLocale())}</s> ${text}</span
   >`;
 }
 

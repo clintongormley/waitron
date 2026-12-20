@@ -710,6 +710,39 @@ describe("a new dish's compact row", () => {
     );
   });
 
+  it("keeps the set-menu surcharge beside the old price during review", async () => {
+    const product = { ...hake, menuItemId: "hake", productPrices: { hake: "10.00" } };
+    const before = {
+      product: { ...product, productPrices: { hake: "7.00" } },
+      quantity: "1",
+      setMenuId: "daily",
+    };
+    const { el, store } = await rows([
+      { ...before, product, placementReview: { place: "T1", zone: "Room", before } },
+    ]);
+    el.coursePrices = new Map([[store.lines[0]!, { amount: decimal("4.50"), covered: true }]]);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".place-price s")).toBeTruthy();
+    expect(el.shadowRoot!.querySelector(".place-price")!.textContent).toContain(
+      "+" + formatMoney("4.50", currentLocale()),
+    );
+  });
+
+  it("drops the old price when a waiter adds cheese during review", async () => {
+    const product = { ...burger, menuItemId: "burger" };
+    const before = { product: { ...product, unitPrice: "7.00" }, quantity: "1" };
+    const { el, store } = await rows([
+      { ...before, product, placementReview: { place: "T1", zone: "Room", before } },
+    ]);
+    expect(el.shadowRoot!.querySelector(".place-price s")).toBeTruthy();
+    store.setLineDetails(0, { note: "", selection: { extras: [{ ...cheese, quantity: 1 }] } });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".row-price")!.textContent).toContain(
+      formatMoney("11.00", currentLocale()),
+    );
+    expect(el.shadowRoot!.querySelector(".place-price, .place-reason")).toBeNull();
+  });
+
   it("tints the dish added last, and moves the tint to the next dish added", async () => {
     const { el, store } = await rows([]);
     store.addProduct(steak, "1");

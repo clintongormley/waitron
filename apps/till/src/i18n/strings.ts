@@ -1572,6 +1572,8 @@ export const en = {
   "floor.destination_name": "A name",
   "floor.destination_search": "Find a table",
   "floor.destination_skip": "No guests",
+  "floor.destination_check": "Placed at {place}. Check before sending.",
+  "floor.destination_price": "{zone} price",
   "floor.destination_discount": "Moving this order to a table would lose a dish discount.",
   "floor.destination_missing": "{dish} is not on this table’s menu.",
   "floor.job_collect": "Collect ready dishes",
@@ -4679,6 +4681,8 @@ export const es: Record<StringKey, string> = {
   "floor.destination_name": "Un nombre",
   "floor.destination_search": "Buscar una mesa",
   "floor.destination_skip": "Sin comensales",
+  "floor.destination_check": "Pedido en {place}. Revisa antes de enviar.",
+  "floor.destination_price": "Precio de {zone}",
   "floor.destination_discount":
     "Al pasar este pedido a una mesa se perdería el descuento de un plato.",
   "floor.destination_missing": "{dish} no está en la carta de esta mesa.",

@@ -426,6 +426,7 @@ export class TableOrderPaySummary {
     if (
       shown !== undefined &&
       ((!this.screen.handheld &&
+        !this.options.draftStore?.lines.some((line) => line.placementReview) &&
         compareDecimal(decimal(shown.total), zero) === 0 &&
         compareDecimal(this.#payStore!.total, zero) === 0) ||
         canCloseRefundedZeroBill(shown, this.balanceShown()))

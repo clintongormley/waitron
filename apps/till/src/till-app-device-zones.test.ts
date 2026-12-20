@@ -2258,6 +2258,20 @@ describe("a handheld's zones", () => {
     ...zone,
     displayOrder: index + 1,
   }));
+  const allergyNone = {
+    previewPartyAllergy: vi.fn(async (partyId: string) => ({
+      partyId,
+      snapshot: {
+        answer: "none",
+        guests: [],
+        ticks: [],
+        changedAt: null,
+        changedBy: null,
+        revision: 1,
+      },
+      dishes: [],
+    })),
+  };
   const tableIn = (id: string, zoneId: string) => ({
     id,
     label: id,
@@ -2366,16 +2380,44 @@ describe("a handheld's zones", () => {
     await floor(el).updateComplete;
   }
 
-  it.each(["phone-portrait", "till"])(
+  const placementCases = [
+    "phone-portrait",
+    "till",
+    "repriced",
+    "phone repriced",
+    "held",
+    "changed quantity",
+    "pay first",
+    "pay first repriced",
+  ];
+  it.each(placementCases)(
     "opens an unplaced basket in the selected seating area on %s",
     async (kind) => {
-      if (kind === "till") {
-        await pageAt(1180, 820);
+      const held = kind === "held";
+      const changed = kind === "changed quantity";
+      const payFirst = kind.startsWith("pay first");
+      const repriced = kind.endsWith("repriced");
+      const phone = kind.startsWith("phone");
+      if (kind !== "phone-portrait") {
+        await pageAt(phone ? 390 : 1180, phone ? 844 : 820);
         onTestFinished(resetPage);
       }
-      const chosen = selection(["room", "garden"], kind === "till" ? null : "garden");
-      const { el, api } = kind === "till" ? await mount(chosen) : await mountHandheld(chosen);
-      const zone = kind === "till" ? "room" : "garden";
+      const chosen = selection(["room", "garden"], kind !== "phone-portrait" ? null : "garden");
+      const { el, api } = !phone
+        ? await mount(
+            chosen,
+            payFirst
+              ? {
+                  listZones: vi
+                    .fn()
+                    .mockResolvedValue(floorZones.map((z) => ({ ...z, tablePayFirst: true }))),
+                }
+              : {},
+            {},
+            payFirst || repriced || held || changed ? ["payment.take"] : [],
+          )
+        : await mountHandheld(chosen, "phone-portrait", {}, repriced ? ["payment.take"] : []);
+      const zone = kind !== "phone-portrait" ? "room" : "garden";
       api.getTablesState.mockResolvedValue([
         {
           ...tableIn("T1", zone),
@@ -2386,6 +2428,11 @@ describe("a handheld's zones", () => {
         },
         tableIn("T2", zone),
       ]);
+      if (changed) {
+        const offers = zoneOffers(zone);
+        Object.assign(offers.offers[0]!, { unitPrice: "0.00", grossPrice: "0.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       el.startNewOrder();
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(zone);
@@ -2393,11 +2440,21 @@ describe("a handheld's zones", () => {
       expect(counter(el)!.products.length).toBeGreaterThan(0);
       const screen = counter(el)!;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (held) {
+        screen.store.addProduct(screen.products[0]!, "1");
+        for (const [i, id] of ["first", "later"].entries())
+          screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
+      }
+      if (repriced) {
+        const offers = zoneOffers(zone);
+        Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       await sendNewOrder(screen);
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
       expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
       expect(page.getByText("A name").query()).toBeNull();
-      if (kind === "till") {
+      if (!phone) {
         const search = screen
           .shadowRoot!.querySelector("till-menu-browser")!
           .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
@@ -2431,7 +2488,12 @@ describe("a handheld's zones", () => {
       );
       const skip = kind === "phone-portrait";
       if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
-      await page.getByRole("button", { name: skip ? "No guests" : "Seat", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: skip ? "No guests" : payFirst || repriced || held ? "Seat" : "Send 1",
+          exact: true,
+        })
+        .click();
       await vi.waitFor(() =>
         expect(page.getByText("Coffee is not on this table’s menu.").query()).toBeTruthy(),
       );
@@ -2443,11 +2505,13 @@ describe("a handheld's zones", () => {
           placement: {
             revision: 0,
             guestCount: skip ? null : 3,
-            lines: [expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" })],
+            lines: Array.from({ length: held ? 2 : 1 }, () =>
+              expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" }),
+            ),
           },
         },
       );
-      expect(screen.store.lines).toHaveLength(1);
+      expect(screen.store.lines).toHaveLength(held ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
       moveBill.mockRejectedValueOnce({ code: "line_recall.discounted" });
       await page.getByRole("button", { name: "No guests", exact: true }).click();
@@ -2465,7 +2529,19 @@ describe("a handheld's zones", () => {
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
         listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
         getPartyBills: floorPartyBills(),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          revision: 1,
+          hasGroups: false,
+          nextDisplayNumber: 1,
+          retainedCourses: [],
+          reminder: null,
+          groups: [],
+          ungrouped: [],
+        }),
+        ...allergyNone,
         listDrafts: drafts.listDrafts,
+        saveDraft: drafts.saveDraft,
+        submitDraft: drafts.submitDraft,
       });
       if (skip)
         moveBill.mockRejectedValueOnce({
@@ -2479,7 +2555,7 @@ describe("a handheld's zones", () => {
           billId: id,
           draftId: null,
           revision: 0,
-          lines: placement.lines,
+          lines: changed ? [{ ...placement.lines[0], quantity: "2" }] : placement.lines,
         });
         api.getTablesState.mockImplementation(async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
@@ -2507,11 +2583,89 @@ describe("a handheld's zones", () => {
           expect(moveBill.mock.calls.at(-1)?.[2]).toMatchObject({ closedZoneId: zone }),
         );
       }
-      const moved = () => el.shadowRoot!.querySelector("till-table-order-screen");
-      await vi.waitFor(() =>
-        expect(moved()?.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer"),
-      );
-      expect(moved()?.orderId).toBe(id);
+      if (payFirst) {
+        const pay = page.getByRole("button", { name: /Pay and send/ });
+        await expect.element(pay).toBeEnabled();
+        await vi.waitFor(() =>
+          expect(Boolean(page.getByText("Placed at T1. Check before sending.").query())).toBe(
+            repriced,
+          ),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
+      if (repriced || held || changed) {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        const moved = el.shadowRoot!.querySelector("till-table-order-screen")!;
+        expect(moved.orderId).toBe(id);
+        expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer");
+        if (repriced) {
+          const reason = page.getByText("Room price").element();
+          expect.soft(getComputedStyle(reason).fontWeight).toBe("400");
+          const header = moved
+            .shadowRoot!.querySelector("[data-order-top-bar]")!
+            .getBoundingClientRect();
+          const banner = moved.shadowRoot!.querySelector('wt-banner[tone="warning"]')!;
+          const strip = banner.getBoundingClientRect();
+          const pane = moved.shadowRoot!.querySelector(".draft-pane")!.getBoundingClientRect();
+          expect(
+            pane.top - strip.bottom + parseFloat(getComputedStyle(banner).borderBottomWidth),
+          ).toBe(1);
+          expect(strip).toMatchObject({
+            top: header.bottom,
+            left:
+              header.left +
+              parseFloat(
+                getComputedStyle(moved.shadowRoot!.querySelector(".screen-head")!).borderLeftWidth,
+              ),
+            right: header.right,
+          });
+          const oldPrice = () =>
+            page
+              .getByText(/[26][.,]00/)
+              .all()
+              .map((item) => item.element())
+              .find((el) => el.matches(".place-price s"));
+          expect(oldPrice()?.textContent).toMatch(/2[.,]00/);
+          expect
+            .soft(oldPrice()?.parentElement?.querySelector("[data-price-was]")?.textContent)
+            .toMatch(/Was/);
+          const store = moved.draftStore!;
+          Object.assign(store.lines[0]!.placementReview!, { place: "T$&", zone: "Room $&" });
+          store.setLineQuantity(0, "3");
+          await moved.updateComplete;
+          expect.soft(oldPrice()?.textContent).toMatch(/6[.,]00/);
+          expect(oldPrice()?.parentElement?.textContent).toMatch(/9[.,]00/);
+          expect.soft(page.getByText("Placed at T$&. Check before sending.").query()).toBeTruthy();
+          expect(page.getByText("Room $& price").query()).toBeTruthy();
+        }
+        if (held) expect(moved.draftStore?.lines[1]?.place?.kind).toBe("new");
+        if (changed) {
+          expect(drafts.submitDraft).not.toHaveBeenCalled();
+          return;
+        }
+        expect(
+          moved
+            .shadowRoot!.querySelector("wt-button[data-foot=pay]")
+            ?.shadowRoot?.querySelector("button")
+            ?.getAttribute("aria-disabled"),
+        ).toBe("true");
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        await moved.updateComplete;
+        moved.shadowRoot!.querySelector<HTMLElement>("[data-draft-action=send-all]")!.click();
+      }
+      await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+      expect(drafts.submitDraft.mock.calls[0]![0]).toBe(seated.party.id);
+      expect(drafts.submitDraft.mock.calls[0]![2]).toMatchObject({
+        groups: [
+          { release: "fire", lineIds: [expect.any(String)] },
+          ...(held ? [{ release: "hold", lineIds: [expect.any(String)] }] : []),
+        ],
+      });
+      expect(drafts.drafts).toHaveLength(0);
     },
   );
 
@@ -3576,20 +3730,6 @@ describe("a handheld's zones", () => {
       expect(await activeTab(el)).toBe("room");
     });
 
-    const allergyNone = {
-      previewPartyAllergy: vi.fn(async (partyId: string) => ({
-        partyId,
-        snapshot: {
-          answer: "none",
-          guests: [],
-          ticks: [],
-          changedAt: null,
-          changedBy: null,
-          revision: 1,
-        },
-        dishes: [],
-      })),
-    };
     async function openFromFloor(el: TillApp, tableId: string) {
       floor(el).dispatchEvent(
         new CustomEvent("open-table", {

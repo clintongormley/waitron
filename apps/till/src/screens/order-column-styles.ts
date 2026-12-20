@@ -124,13 +124,20 @@ export const orderColumnStyles = css`
     overscroll-behavior: contain;
   }
 
-  /* A kitchen printing problem is a band across the whole column. */
-  .columns .screen-head > .print-problem {
+  .columns .screen-head:has(> wt-banner[tone="warning"]:first-child) {
+    padding-block-start: 0;
+  }
+  .columns .screen-head > :is(.print-problem, wt-banner[tone="warning"]) {
     margin-inline: calc(-1 * ${WIDE_ORDER_INLINE});
   }
 
   /* Last in the head, it sits on the head's own line. */
-  .columns .screen-head > .print-problem:last-child {
+  .columns
+    .screen-head
+    > :is(.print-problem, wt-banner[tone="warning"]):is(
+      :last-child,
+      :has(+ till-table-warning-band:not([data-warning-visible]):last-child)
+    ) {
     margin-block-end: calc(-1 * var(--wt-space-2));
     border-bottom: none;
   }
