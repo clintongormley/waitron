@@ -858,12 +858,12 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.shift.invalid_startsAt": "L’hora d’inici ha de coincidir amb un interval de 15 minuts.",
   "staffing.shift.invalid_endsAt":
     "L’hora de fi ha de ser posterior, dins del mateix dia comercial i en intervals de 15 minuts.",
-  "staffing.shift.delete_question": "Vols suprimir aquest torn?",
+  "staffing.shift.delete_question": "Vols eliminar aquest torn?",
   "staffing.shift.delete_irreversible": "Aquesta acció no es pot desfer.",
   "staffing.shift.swap_heading": "Sol·licitud de canvi de torn oberta",
   "staffing.shift.swap_changed": "Si deses aquest canvi, es retirarà la sol·licitud oberta.",
   "staffing.shift.swap_delete":
-    "Si suprimeixes aquest torn, se’n retiraran les sol·licituds de canvi obertes.",
+    "Si elimines aquest torn, se’n retiraran les sol·licituds de canvi obertes.",
   "staffing.rota.change_week": "Modifica aquesta setmana",
   "staffing.rota.change_error": "No s’ha pogut modificar aquesta setmana: {reason}",
   "staffing.rota.open_swap_one":
@@ -910,7 +910,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.setup.intro":
     "Amb el quadrant cobreixes les necessitats de cada àrea amb persones que tenen el rol de personal adequat.",
   "staffing.setup.roles": "Rols de personal",
-  "staffing.setup.none": "Encara no n’hi ha cap",
+  "staffing.setup.none": "Encara cap",
   "staffing.setup.done": "Fet",
   "staffing.setup.add_roles": "Afegeix rols de personal",
   "staffing.setup.edit": "Edita",
@@ -976,7 +976,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a aquesta setmana",
   "staffing.rota.unpainted_season":
-    "Les places depenen del personal que indiques per a {area} i de quan cal. Dibuixa la setmana estàndard de {season} una vegada i totes les setmanes de la temporada tindran les seves places. També pots afegir torns a Tothom.",
+    "Les places depenen del personal que indiques per a {area} i de quan cal. Dibuixa la setmana estàndard de {season} una vegada i totes les setmanes de la temporada tindran les places corresponents. També pots afegir torns a Tothom.",
   "staffing.rota.unpainted_plain":
     "Les places depenen del personal que indiques per a {area} i de quan cal. També pots afegir torns a Tothom.",
   "staffing.rota.paint_week": "Dibuixa la setmana estàndard de {season}",
@@ -1000,7 +1000,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.role.column.name": "Nom",
   "staffing.role.column.people": "Persones",
   "staffing.role.column.actions": "Accions",
-  "staffing.role.actions": "Accions de {name}",
+  "staffing.role.actions": "Accions per a {name}",
   "staffing.role.edit": "Edita",
   "staffing.role.edit_dialog": "Edita…",
   "staffing.role.edit_named": "Edita {name}",
@@ -1027,18 +1027,18 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.role.areas_invalid":
     "Hi ha departaments o estacions de preparació que ja no estan disponibles.",
   "staffing.role.areas_error": "No s’han pogut carregar els llocs.",
-  "staffing.role.delete": "Suprimeix",
-  "staffing.role.delete_dialog": "Suprimeix…",
+  "staffing.role.delete": "Elimina",
+  "staffing.role.delete_dialog": "Elimina…",
   "staffing.role.delete_question_one":
-    "1 persona té aquest rol. Si el suprimeixes, es retirarà d’aquesta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "1 persona té aquest rol. Si el elimines, es retirarà d’aquesta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_question":
-    "{count} persones tenen aquest rol. Si el suprimeixes, es retirarà d’aquestes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
-  "staffing.role.delete_heading": "Vols suprimir {name}?",
+    "{count} persones tenen aquest rol. Si el elimines, es retirarà d’aquestes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+  "staffing.role.delete_heading": "Vols eliminar {name}?",
   "staffing.role.delete_irreversible": "Aquesta acció no es pot desfer.",
   "staffing.role.empty_devices":
-    "Si el suprimeixes, ningú no podrà iniciar la sessió amb aquests perfils: {profiles}.",
+    "Si el elimines, ningú no podrà iniciar la sessió amb aquests perfils: {profiles}.",
   "staffing.role.retry": "Torna-ho a provar",
-  "staffing.role.delete_error": "No s’ha pogut suprimir el rol de personal: {reason}",
+  "staffing.role.delete_error": "No s’ha pogut eliminar el rol de personal: {reason}",
   "staffing.role.holders_none": "Cap persona",
   "staffing.role.holders_more": "{names} i {count} més",
   "staffing.role.heading_new": "Afegeix un rol de personal",
@@ -1047,7 +1047,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.role.name_required": "Introdueix un nom",
   "staffing.role.colour": "Color",
   "staffing.role.colour_invalid": "Tria un dels colors",
-  "staffing.role.colour_used_by": "{colour}, en ús per {names}",
+  "staffing.role.colour_used_by": "{colour}, en ús a {names}",
   "staffing.role.people": "Persones",
   "staffing.role.people_placeholder": "Tria les persones",
   "staffing.role.people_invalid": "Algunes d’aquestes persones ja no existeixen.",
@@ -1077,7 +1077,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.grid.follow_season": "Aplica la configuració de la temporada",
   "staffing.grid.staff_role": "Rol de personal",
   "staffing.grid.how_many": "Quantes persones",
-  "staffing.grid.delete": "Suprimeix",
+  "staffing.grid.delete": "Elimina",
   "staffing.grid.people_one": "1 persona",
   "staffing.grid.people_other": "{count} persones",
   "staffing.painter.crosses_start": "Aquest bloc travessa l’inici del dia comercial a les {time}.",
@@ -1107,12 +1107,12 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.painter.new_staff_role": "Afegeix un rol de personal",
   "staffing.painter.load_error": "No s’han pogut carregar les necessitats de personal.",
   "staffing.painter.refused_on": "{area}, {day}: {message}",
-  "staffing.painter.saved": "Desat.",
+  "staffing.painter.saved": "S’ha desat.",
   "staffing.painter.refresh_error":
     "S’ha desat, però no s’han pogut tornar a carregar les necessitats de personal.",
   "staffing.painter.roles_error": "No s’han pogut carregar els rols de personal.",
-  "staffing.painter.removed_one": "S’ha suprimit {names} i se n’han descartat els canvis.",
-  "staffing.painter.removed_other": "S’han suprimit {names} i se n’han descartat els canvis.",
+  "staffing.painter.removed_one": "S’ha eliminat {names} i se n’han descartat els canvis.",
+  "staffing.painter.removed_other": "S’han eliminat {names} i se n’han descartat els canvis.",
   "staffing.painter.no_areas": "Aquest local encara no té departaments ni estacions de preparació.",
   "staffing.painter.dates_removed_one":
     "S’ha tret {dates} d’aquest dia especial i se n’han descartat els canvis.",
@@ -1122,14 +1122,12 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
-  "staffing.rota.everyone": "Tot el món",
-  "staffing.rota.everyone_search": "Tot el món",
   "staffing.shift.add": "Afig un torn",
-  "staffing.shift.delete_question": "Vols suprimir este torn?",
+  "staffing.shift.delete_question": "Vols eliminar este torn?",
   "staffing.shift.delete_irreversible": "Esta acció no es pot desfer.",
   "staffing.shift.swap_changed": "Si guardes este canvi, es retirarà la sol·licitud oberta.",
   "staffing.shift.swap_delete":
-    "Si suprimixes este torn, se’n retiraran les sol·licituds de canvi obertes.",
+    "Si elimines este torn, se’n retiraran les sol·licituds de canvi obertes.",
   "staffing.rota.change_week": "Modifica esta setmana",
   "staffing.rota.change_error": "No s’ha pogut modificar esta setmana: {reason}",
   "staffing.rota.open_swap_one":
@@ -1161,14 +1159,9 @@ const valencia: Partial<typeof ca> = {
   "staffing.rota.add_label_person": "Afig un torn: {name}, {day}",
   "staffing.rota.open_other": "Altres places lliures este dia",
   "staffing.rota.no_open": "No hi ha places lliures este dia.",
-  "staffing.rota.show_everyone": "Tot el món",
   "staffing.rota.week_link": "Quadrant d’esta setmana",
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a esta setmana",
-  "staffing.rota.unpainted_season":
-    "Les places depenen del personal que indiques per a {area} i de quan cal. Dibuixa la setmana estàndard de {season} una vegada i totes les setmanes de la temporada tindran les seues places. També pots afegir torns a Tot el món.",
-  "staffing.rota.unpainted_plain":
-    "Les places depenen del personal que indiques per a {area} i de quan cal. També pots afegir torns a Tot el món.",
   "staffing.rota.no_shifts_hint":
     "Encara no hi ha torns esta setmana. Fes clic en un dia de la fila d’una persona per a cobrir una plaça o afegir un torn.",
   "staffing.rota.no_shifts_hint_phone":
@@ -1181,15 +1174,13 @@ const valencia: Partial<typeof ca> = {
   "staffing.role.edit_forbidden": "No tens permís per a editar este rol de personal.",
   "staffing.role.edit_forbidden_named": "No tens permís per a editar {name}.",
   "staffing.role.restricted": "Només en estos llocs",
-  "staffing.role.delete": "Suprimix",
-  "staffing.role.delete_dialog": "Suprimix…",
   "staffing.role.delete_question_one":
-    "1 persona té este rol. Si el suprimixes, es retirarà d’esta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "1 persona té este rol. Si el elimines, es retirarà d’esta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_question":
-    "{count} persones tenen este rol. Si el suprimixes, es retirarà d’estes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "{count} persones tenen este rol. Si el elimines, es retirarà d’estes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_irreversible": "Esta acció no es pot desfer.",
   "staffing.role.empty_devices":
-    "Si el suprimixes, ningú no podrà iniciar la sessió amb estos perfils: {profiles}.",
+    "Si el elimines, ningú no podrà iniciar la sessió amb estos perfils: {profiles}.",
   "staffing.role.heading_new": "Afig un rol de personal",
   "staffing.role.name_required": "Introduïx un nom",
   "staffing.role.people_invalid": "Algunes d’estes persones ja no existixen.",
@@ -1200,12 +1191,11 @@ const valencia: Partial<typeof ca> = {
   "staffing.month.today": "Hui",
   "staffing.day.replaces": "Dia especial — substituïx el personal habitual de {season}",
   "staffing.grid.follows_season": "Seguix la temporada",
-  "staffing.grid.delete": "Suprimix",
   "staffing.painter.crosses_start": "Este bloc travessa l’inici del dia comercial a les {time}.",
   "staffing.painter.week_covers":
     "Cal este personal cada setmana del {from} al {to}, excepte els dies especials.",
   "staffing.painter.new_staff_role": "Afig un rol de personal",
-  "staffing.painter.saved": "Guardat.",
+  "staffing.painter.saved": "S’ha guardat.",
   "staffing.painter.refresh_error":
     "S’ha guardat, però no s’han pogut tornar a carregar les necessitats de personal.",
   "staffing.painter.no_areas": "Este local encara no té departaments ni estacions de preparació.",
