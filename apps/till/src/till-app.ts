@@ -2412,9 +2412,7 @@ export class TillApp extends LitElement {
   }
 
   #deviceNavigation() {
-    return this.formFactor === undefined || this.deviceZoneSelection === null
-      ? null
-      : deviceZones.deviceZoneNavigation(this.formFactor, this.deviceZoneSelection);
+    return deviceZones.navigationFor(this.formFactor, this.deviceZoneSelection);
   }
 
   #homeScreen(): BuiltInScreen | undefined {

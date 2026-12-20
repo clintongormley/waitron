@@ -125,7 +125,12 @@ export class TillScreenBodies {
           : navigation?.startingZoneId;
       const held = signingIn ? [] : this.options.heldOrders();
       const basket = this.options.placement.store.id;
-      const counterCards = counterZoneSummaries(counters, this.options.counterWaiting(), held, basket);
+      const counterCards = counterZoneSummaries(
+        counters,
+        this.options.counterWaiting(),
+        held,
+        basket,
+      );
       return html`<till-floor-screen
         .roomParks=${deviceZones.roomParks(navigation, held, basket)}
         .counterCards=${counterCards}

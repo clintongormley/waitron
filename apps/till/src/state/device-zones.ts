@@ -45,6 +45,15 @@ export function zonesForIds(
 
 type Navigation = ReturnType<typeof deviceZoneNavigation> | null;
 
+export function navigationFor(
+  formFactor: FormFactor | undefined,
+  selection: DeviceZoneSelection | null,
+) {
+  return formFactor === undefined || selection === null
+    ? null
+    : deviceZoneNavigation(formFactor, selection);
+}
+
 export function counters(selection: DeviceZoneSelection | null, navigation: Navigation) {
   return zonesForIds(selection, navigation?.counterZoneIds) ?? [];
 }
