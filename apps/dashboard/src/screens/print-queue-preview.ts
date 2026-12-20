@@ -202,6 +202,8 @@ export class PrintQueuePreview {
     printerName: string,
     reprint: (job: PrintJobRow) => void,
     sending: ReadonlySet<string>,
+    listCode: string | null,
+    retry: () => Promise<void>,
     confirmation: ReturnType<typeof html> | typeof nothing,
   ) {
     const job = this.job;
@@ -214,7 +216,8 @@ export class PrintQueuePreview {
       .printerName=${printerName}
       .loading=${this.loading}
       .failure=${this.failure}
-      .retry=${job === null ? undefined : () => this.show(job, api)}
+      .listCode=${job ? listCode : null}
+      .retry=${retry}
       .reprintError=${this.reprintError}
       .previous=${previous !== undefined}
       .next=${next !== undefined}

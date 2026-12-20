@@ -1,3 +1,4 @@
+import { printerWindowNotice } from "../widgets/print-job-preview.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
@@ -1101,20 +1102,33 @@ export class PrintersScreen extends LitElement {
   #retriedError: string | null = null;
   readonly #retry = new PanelRetry(
     this,
-    "wt-data-table, [data-test=printer-refresh-error]",
-    async () => {
-      this.armedDenyId = null;
-      this.#retriedError = this.#shownRefreshError;
-      this.refreshErrorKey = null;
-      void this.#watchLists(this.#startReads(this.#jobsPageAsked));
-      await this.#testPages.readAgain();
-      // An action's reload replaces these reads, which then settle at once.
-      let waited;
-      do await (waited = this.#listReads);
-      while (waited !== this.#listReads);
-      this.#retriedError = null;
+    "wt-data-table, [data-test=printer-refresh-error], [data-test=join-dialog], dashboard-print-job-preview",
+    () => {
+      const request = this.openRequest;
+      const preview = this.#preview;
+      return Promise.all([
+        this.#shownRefreshError && this.#retryLists(),
+        request &&
+          !this.challenges[request.id] &&
+          this.numbersFailure &&
+          this.#readNumbers(request.id),
+        preview.job && preview.failure && preview.show(preview.job, this.api),
+      ]);
     },
   );
+
+  async #retryLists() {
+    this.armedDenyId = null;
+    this.#retriedError = this.#shownRefreshError;
+    this.refreshErrorKey = null;
+    void this.#watchLists(this.#startReads(this.#jobsPageAsked));
+    await this.#testPages.readAgain();
+    // An action's reload replaces these reads, which then settle at once.
+    let waited;
+    do await (waited = this.#listReads);
+    while (waited !== this.#listReads);
+    this.#retriedError = null;
+  }
 
   /** The found printers' read, then the rest. */
   #startReads(jobsPage: number): Promise<void>[] {
@@ -2497,13 +2511,12 @@ export class PrintersScreen extends LitElement {
       submitting: this.submitting,
       acceptingChoice: this.acceptingChoice,
       refusal: this.#bluetoothRefusal(this.joinError),
-      notice: this.numbersFailure
-        ? dashboardReadNotice(
-            this.numbersFailure.error,
-            () => this.#readNumbers(request.id),
-            t("devices.numbers_load_failed"),
-          )
-        : nothing,
+      notice: printerWindowNotice(
+        this.challenges[request.id] ? null : this.numbersFailure,
+        t("devices.numbers_load_failed"),
+        this.#shownRefreshError,
+        this.#retry.start,
+      ),
       accept: (number) => void this.#accept(request, number),
       close: this.#closeRequest,
     });
@@ -4240,7 +4253,10 @@ export class PrintersScreen extends LitElement {
   get #windowShowsRefreshError(): boolean {
     return (
       this.#shownRefreshError !== null &&
-      (this.#dialogShowsRefreshError || this.selectedPrinterId !== null)
+      (this.#preview.job !== null ||
+        this.openRequest !== null ||
+        this.#dialogShowsRefreshError ||
+        this.selectedPrinterId !== null)
     );
   }
 
@@ -4266,7 +4282,7 @@ export class PrintersScreen extends LitElement {
 
   #renderRefreshError(): TemplateResult | typeof nothing {
     const code = this.#shownRefreshError;
-    if (!code) return nothing;
+    if (!code || this.openRequest || this.#preview.job) return nothing;
     return html`<div data-test="printer-refresh-error">
       ${dashboardReadNotice({ code }, this.#retry.start, t("printers.refresh_failed"))}
     </div>`;
@@ -5204,6 +5220,8 @@ export class PrintersScreen extends LitElement {
         this.#preview.job ? this.#jobPrinterName(this.#preview.job) : "",
         (job) => this.#reprint(job),
         this.reprintsSending,
+        this.#shownRefreshError,
+        this.#retry.start,
         this.#preview.job ? reprinted : nothing,
       )}${this.#renderReprint()}`;
   }

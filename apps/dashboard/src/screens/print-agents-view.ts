@@ -436,13 +436,12 @@ export function printAgentNumbers(view: NumbersView) {
     @wt-close=${view.close}
   >
     <p class="label" data-test="join-dialog-label">${view.label}</p>
+    ${view.notice}
     ${
-      choices === undefined && view.notice !== nothing
-        ? view.notice
-        : choices === undefined && view.refusal !== null
-          ? nothing
-          : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-              ${choices === undefined ? renderPairNumbersLoading(view.loading) : renderNumbers(view, choices)}`
+      choices === undefined && (view.notice !== nothing || view.refusal !== null)
+        ? nothing
+        : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
+            ${choices === undefined ? renderPairNumbersLoading(view.loading) : renderNumbers(view, choices)}`
     }
     <wt-form-actions slot="footer" .error=${bottomMessage(view.refusal)}
       ><wt-button slot="cancel" data-test="join-cancel" @click=${view.close}

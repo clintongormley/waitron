@@ -4010,6 +4010,31 @@ describe("printers-screen", () => {
     );
   });
 
+  it("combines a list outage with the numbers, keeping recovered choices when only the list still fails", async () => {
+    const api = stubApi();
+    vi.mocked(api.listAgents).mockRejectedValue({ code: "connection.failed" });
+    vi.mocked(api.joinChallenge).mockRejectedValueOnce({ code: "server.internal" });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    q(el, "[data-test=open-add-agent]")!.click();
+    await flush(el);
+    q(el, "[data-test=join-review-j1]")!.click();
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    expect(q(el, "[data-test=join-dialog] [data-stage=unreachable]")).not.toBeNull();
+    q(el, "[data-test=join-dialog] [data-first-read-retry]")!.click();
+    await flush(el);
+    expect(api.listAgents).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.querySelectorAll("[data-choice]")).toHaveLength(3);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+    vi.mocked(api.listAgents).mockResolvedValue(agents);
+    q(el, "[data-test=join-dialog] [data-first-read-retry]")!.click();
+    await flush(el);
+    expect(readPanels(el.shadowRoot!)).toHaveLength(0);
+    expect(api.joinChallenge).toHaveBeenCalledTimes(2);
+    expect(api.acceptPrintAgentJoinRequest).not.toHaveBeenCalled();
+  });
+
   it("draws the numbers' failed read as the panel in the join window, and Try again reads them", async () => {
     const api = stubApi({
       joinChallenge: vi
@@ -6763,6 +6788,59 @@ it("keeps the window shut and shows the page's line when the first View is refus
   await flush(el);
   expect(previewDialog(el).open).toBe(false);
   expect(jobsRefusal(el)?.message).toContain(codeMessage("printer.not_visible", "es-ES"));
+});
+
+it("keeps the preview retry busy until the last list answers and returns focus to the window heading", async () => {
+  const api = stubApi();
+  let finish!: (rows: Printer[]) => void;
+  vi.mocked(api.listPrinters)
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+  vi.mocked(api.getPrintJobPreview).mockRejectedValueOnce({ code: "server.internal" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  await selectTab(el, "queue");
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  const root = previewDialog(el).shadowRoot!;
+  expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+  const button = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-stage=unreachable] [data-first-read-retry]",
+    )!;
+  button().focus();
+  await userEvent.keyboard("{Enter}");
+  await flush(el);
+  expect(root.querySelector(".paper")).not.toBeNull();
+  expect(button().loading).toBe(true);
+  expect(button().matches(":focus-within")).toBe(true);
+  finish(printers);
+  await flush(el);
+  const modal = root.querySelector("wt-modal")!;
+  await vi.waitFor(() =>
+    expect(modal.shadowRoot!.activeElement).toBe(modal.shadowRoot!.querySelector("h2")),
+  );
+  expect(readPanels(el.shadowRoot!)).toHaveLength(0);
+  expect(api.resendPrintJob).not.toHaveBeenCalled();
+});
+
+it("returns a list failure to the queue when a successful preview closes", async () => {
+  const api = stubApi({ listAgents: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  await selectTab(el, "queue");
+  q(el, "[data-test=view-job-j1]")!.click();
+  await flush(el);
+  expect(readPanels(previewDialog(el).shadowRoot!)).toHaveLength(1);
+  expect(readPanels(el.shadowRoot!)).toHaveLength(1);
+  q(el, "[data-test=preview-close]")!.click();
+  await flush(el);
+  expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull();
+  expect(readPanels(el.shadowRoot!)).toHaveLength(1);
 });
 
 it("moves focus to the preview's heading once Try again has read the printout", async () => {

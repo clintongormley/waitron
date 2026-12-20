@@ -1,3 +1,6 @@
+import { panelReadFailure } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, registerIcons } from "@waitron/ui";
@@ -10,15 +13,35 @@ import "@waitron/ui/src/components/wt-icon-button.js";
 import type { A4PrintJobPreview, PrintJobPreview, PrintJobRow } from "../api/printing-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { relativeTime } from "./relative-time.js";
 import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { invoicePreviewPages, invoicePreviewPageStyles } from "./invoice-preview-pages.js";
 import { PrintPaper, paperStyles } from "./print-paper.js";
 import "./status-dot.js";
+
+export function printerWindowNotice(
+  failure: { error: unknown } | null,
+  subject: string,
+  listCode: string | null,
+  retry?: () => Promise<unknown>,
+) {
+  const read = panelReadFailure(
+    failure ? dashboardReadError(failure.error, subject) : undefined,
+    listCode ? dashboardReadError({ code: listCode }, t("printers.refresh_failed")) : undefined,
+  );
+  return read
+    ? firstReadNotice(
+        read.unreachable ? "unreachable" : { failed: read.message },
+        readStateCopy(currentLocale()),
+        retry,
+        true,
+      )
+    : nothing;
+}
 
 registerIcons({
   "preview-left": "M7 3 2 8l5 5 1.05-1.05L4.85 8.75H14v-1.5H4.85L8.05 4.05Z",
@@ -107,6 +130,7 @@ export class PrintJobPreviewDialog extends LitElement {
   @property({ attribute: false }) job: PrintJobRow | null = null;
   @property() printerName = "";
   @property({ type: Boolean }) loading = false;
+  @property({ attribute: false }) listCode: string | null = null;
   @property({ attribute: false }) failure: { error: unknown } | null = null;
   @property({ attribute: false }) retry?: () => Promise<unknown>;
   @property({ attribute: false }) reprintError: { queuedAt: string; code: string } | null = null;
@@ -221,9 +245,9 @@ export class PrintJobPreviewDialog extends LitElement {
         <slot></slot>
         ${this.loading ? this.#printoutRead.render("preview-loading") : nothing}
         ${
-          this.failure
+          this.failure || this.listCode
             ? html`<div data-test="preview-error">
-                ${dashboardReadNotice(this.failure.error, this.retry, t("printers.preview_failed"))}
+                ${printerWindowNotice(this.failure, t("printers.preview_failed"), this.listCode, this.retry)}
               </div>`
             : nothing
         }
