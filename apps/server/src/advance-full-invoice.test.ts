@@ -402,7 +402,7 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
     }
   });
 
-  it("the A4 copy of the advance's receipt, its full invoice and its credit names the bill's heading and order number, as the screen does", async () => {
+  it("only the full invoice and credit name the bill on screen and A4, not the advance receipt", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
     const label = await frozenLabel(billId);
@@ -427,12 +427,12 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
     }));
     for (const [saleId, copy] of Object.entries(copies)) {
       const screen = await readTicket(saleId);
-      expect([screen.orderLabel, screen.orderNumber], saleId).toEqual([label, bill!.orderNumber]);
-      expect([copy.result.orderLabel, copy.result.orderNumber], saleId).toEqual([
-        label,
-        bill!.orderNumber,
-      ]);
-      expect(a4OrderPair(copy), saleId).toEqual([label, String(bill!.orderNumber)]);
+      const heading = saleId === advanceId ? [null, 0] : [label, bill!.orderNumber];
+      expect([screen.orderLabel, screen.orderNumber], saleId).toEqual(heading);
+      expect([copy.result.orderLabel, copy.result.orderNumber], saleId).toEqual(heading);
+      expect(a4OrderPair(copy), saleId).toEqual(
+        saleId === advanceId ? [] : [label, String(bill!.orderNumber)],
+      );
     }
   });
 

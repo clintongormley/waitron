@@ -234,7 +234,7 @@ const query = (values: Record<string, string> = {}) =>
 
 describe("a part payment whose payer wants their own receipt", () => {
   it("a €30 cash payment that needs a receipt, on a €120 bill, issues an advance ticket with one line at 10%", async () => {
-    const { billId } = await bill120("7");
+    const { billId, tableLabel } = await bill120("Patio");
     const before = await jobCount();
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });
@@ -297,7 +297,8 @@ describe("a part payment whose payer wants their own receipt", () => {
     const printed = printedLines(documents[0]!.payload).join(" ").replace(/\s+/g, " ");
     expect(printed).toContain(`${spanish.paymentOnAccount} 30,00`);
     expect(printed).toContain("10 % 27,27 2,73 30,00");
-    expect(printed).toMatch(new RegExp(` 7 ${spanish.order} \\d+`));
+    expect(printed).not.toContain(tableLabel);
+    expect(printed).not.toContain(spanish.order);
   });
 
   it("an advance on a bill with no table omits the order number", async () => {
@@ -327,9 +328,9 @@ describe("a part payment whose payer wants their own receipt", () => {
       }),
     ]);
     const [document] = (await jobsSince(before)).filter((job) => job.kind === "document");
-    expect(printedLines(document!.payload).join(" ").replace(/\s+/g, " ")).toContain(
-      `${spanish.paymentOnAccount} 30,00`,
-    );
+    const printed = printedLines(document!.payload).join(" ").replace(/\s+/g, " ");
+    expect(printed).toContain(`${spanish.paymentOnAccount} 30,00`);
+    expect(printed).not.toContain(spanish.order);
   });
 
   it("the tip is on its tender, not its ticket", async () => {
@@ -590,7 +591,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
     expect(await seen(venue.zoneId)).toContain(saleId);
   });
 
-  it("a duplicate of the advance ticket prints as the original, with table 7", async () => {
+  it("a duplicate matches the original advance receipt without a table or order number", async () => {
     const before = await jobCount();
     const { tableLabel, saleId } = await advanceAt();
     await allowPrintReceipt();
@@ -612,10 +613,11 @@ describe("an advance in Find a bill (ruling L2)", () => {
       expect.stringContaining("DUPLICADO"),
     ]);
     expect(originalLines.filter((line) => !copyLines.includes(line))).toEqual([]);
-    expect(originalLines.join("\n")).toContain(tableLabel);
+    expect(originalLines.join("\n")).not.toContain(tableLabel);
+    expect(originalLines.join("\n")).not.toContain(spanish.order);
   });
 
-  it("a duplicate printed after table 7 is renamed still heads the ticket with table 7", async () => {
+  it("a duplicate after a table rename shows neither name", async () => {
     const before = await jobCount();
     const { tableLabel, saleId } = await advanceAt();
     await allowPrintReceipt();
@@ -640,6 +642,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
       expect.stringContaining("DUPLICADO"),
     ]);
     expect(originalLines.filter((line) => !copyLines.includes(line))).toEqual([]);
+    expect(copyLines.join("\n")).not.toContain(tableLabel);
     expect(copyLines.join("\n")).not.toContain(renamed);
   });
 

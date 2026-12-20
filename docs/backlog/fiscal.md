@@ -98,7 +98,8 @@ the adviser is still to confirm the details:
 On 20 December 2026 the owner explained why the line and its Spanish filing description
 omit the table and order number (A2109, #6514). “The bill may be reopened and corrected later.
 The advance isn't going to change because the later invoice changes (unless the advance itself
-is affected). So we should name nothing”. The ticket header can still identify the bill.
+is affected). So we should name nothing”. The owner also asked to omit the table and order
+number from the advance receipt header on paper and in its preview.
 
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
 an own receipt or invoice. The choice starts on **Part payment** for each payer. The separate option reads
