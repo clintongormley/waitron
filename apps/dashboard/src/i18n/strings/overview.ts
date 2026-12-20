@@ -47,6 +47,10 @@ export const catalanOverview = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOverview = {
+  "overview.title": "Hui d’una ullada",
+  "overview.takings_title": "Cobraments de hui",
+  "overview.counts_title": "Registres de hui",
+  "overview.empty_sellers": "Encara no hi ha vendes hui",
   "reports.departments_empty": "No hi ha cobraments per a este dia.",
   "reports.department_note":
     "Cada compte s’assigna al departament que consta a la factura. Els pagaments sense factura queden com a «Sense assignar» fins que s’emeta la factura. Els informes anteriors encara oberts també s’actualitzen. Els imports en efectiu i amb targeta inclouen les propines.",

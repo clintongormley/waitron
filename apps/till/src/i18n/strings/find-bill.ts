@@ -201,6 +201,7 @@ export const catalanFindBill = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFindBill = {
+  "find_page.today": "Hui",
   "find_bill.kind": "Busca",
   "find_bill.invoice_none": "No hi ha cap factura completa que coincidisca",
   "find_bill.title": "Busca un compte",

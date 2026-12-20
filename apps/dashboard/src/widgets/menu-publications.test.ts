@@ -250,13 +250,16 @@ describe("a menu's scheduled versions", () => {
     expect(cell(el, "state-v-lunch-1")).toBeNull();
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"])(
+  it.each([
+    ["ca-ES", "Avui 08:00"],
+    ["ca-ES-valencia", "Hui 08:00"],
+  ])(
     "uses the menu screen language for dates and preserves venue time in %s",
-    async (locale) => {
+    async (locale, today) => {
       setLocale(locale);
       vi.setSystemTime(new Date("2026-10-07T22:30:00Z"));
       const el = await mount();
-      expect.soft(cell(el, "time-v-lunch-2")).toBe("Avui 08:00");
+      expect.soft(cell(el, "time-v-lunch-2")).toBe(today);
       const repeated = cell(el, "time-v-lunch-4");
       expect.soft(repeated).toContain("25 d’oct.");
       expect.soft(repeated).toMatch(/02:30 \(UTC\+01:00\)$/);

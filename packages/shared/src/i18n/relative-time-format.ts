@@ -22,6 +22,15 @@ export function formatRelativeTime(
   locale: string,
   numeric: Intl.RelativeTimeFormatNumeric = "always",
 ): string {
+  // Intl says «avui» for Valencian; Valencian staff say «hui».
+  if (
+    numeric === "auto" &&
+    value === 0 &&
+    unit === "day" &&
+    locale.toLowerCase() === "ca-es-valencia"
+  ) {
+    return "hui";
+  }
   if (!lacksGalicianLocale(locale, Intl.RelativeTimeFormat)) {
     return new Intl.RelativeTimeFormat(locale, { numeric }).format(value, unit);
   }

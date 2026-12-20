@@ -606,7 +606,8 @@ Dashboard modules, including common retry translation keys. Its opening comment 
 it misses.
 
 For a shared table, set `loading` while the read is pending and supply a localized
-`loadingMessage` for screen readers. Set `readError` with the failure message and a retry
+`loadingMessage` for screen readers. Unset, it and the select, expand and collapse labels follow the
+page language: Spanish, Catalan (Valencian too), otherwise English. Set `readError` with the failure message and a retry
 callback that returns the read, so Try again stays busy and keyboard focus moves on as for
 `firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
 dimmed rows below their sortable headings, inside the table's frame, or takes the place of the empty message.

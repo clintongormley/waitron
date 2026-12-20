@@ -35,6 +35,7 @@ it.each([
   ["es-ES", "2026-11-03T12:09:00Z", "3 nov 13:09"],
   ["es-ES", "2025-11-03T12:09:00Z", "3 nov 2025 13:09"],
   ["ca-ES", "2026-11-06T12:09:00Z", "Avui 13:09"],
+  ["ca-ES-valencia", "2026-11-06T12:09:00Z", "Hui 13:09"],
   ["ca-ES-valencia", "2026-11-05T22:59:00Z", "Ahir 23:59"],
   ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov. 13:09"],
   ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. 2025 13:09"],
@@ -57,6 +58,7 @@ it("uses the display zone across midnight and keeps calendar dates on their own 
   expect(formatRecentMinute(priorDay, "en-GB", options)).toBe("Yesterday 23:59");
   expect(formatRecentDate(priorDay, "es-ES", options)).toBe("Ayer");
   expect(formatRecentDate("2026-01-01", "en-GB", options)).toBe("Today");
+  expect(formatRecentDate("2026-01-01", "CA-es-Valencia", options)).toBe("Hui");
   expect(formatRecentDate("2024-11-03", "en-GB", options)).toBe("3 Nov 2024");
   expect(calendarDateKey(priorDay, options.timeZone)).toBe("2025-12-31");
   expect(formatClockTime(new Date(priorDay), options.timeZone)).toBe("23:59");
