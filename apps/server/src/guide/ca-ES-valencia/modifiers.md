@@ -20,7 +20,6 @@ no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara
 
 Cada extra pren del producte els noms, el tractament fiscal, els al·lèrgens, les etiquetes
 alimentàries i la foto. Per a cada extra, configura les condicions de l’oferta.
-
 **Quantitat màxima** indica quantes vegades es pot afegir a un plat. Amb 1 se’n pot triar
 un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, sense límit.
 El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
@@ -30,7 +29,6 @@ continua limitat.
 indica també a **Ració** quina quantitat afig cada elecció, en la unitat del producte.
 Si es ven per unitats, sempre n’afig una. Escriu el preu de la ració o deixa el camp
 buit per aplicar l’import que es mostra a partir del preu del producte.
-
 Si un nombre queda ressaltat quan ixes del camp, corregix-lo abans de guardar.
 A **Nombre d’eleccions**, deixa **Mínim d’eleccions** buit perquè la llista siga opcional.
 Deixa **Màxim d’eleccions** buit per triar **Sense límit**. Fes servir − i + o escriu un nombre.
