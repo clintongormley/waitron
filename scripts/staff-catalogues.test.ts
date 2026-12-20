@@ -119,6 +119,7 @@ import {
 } from "../packages/fiscal-verifactu/src/setup/device-invoices-words.js";
 import { MEDIA_CODE_MESSAGES, MEDIA_STRINGS } from "../packages/media/src/dashboard/strings.js";
 import {
+  bookingStatusName,
   BOOKINGS_STRINGS,
   BOOKINGS_CODE_MESSAGES,
 } from "../packages/bookings/src/dashboard/strings.js";
@@ -153,6 +154,20 @@ const dashboardAccountCodes = {
   "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
   "person.email_taken": dashboardCodes["person.email_taken"]!,
 };
+
+it.each([
+  [actionChoice, ["comp", "discount_percent", "discount_amount"]],
+  [kindName, ["void", "comp"]],
+  [kindTotalName, ["void", "comp"]],
+  [stageName, ["beforeFiring", "afterFiring", "afterServing", "billDiscount"]],
+  [bookingStatusName, ["booked", "seated", "completed", "no_show", "cancelled"]],
+] as const)("translates the regional labels for %s", (read, keys) => {
+  for (const key of keys) {
+    for (const locale of ["ca-ES", "ca-ES-valencia"]) {
+      expect(read(key, locale), key).not.toBe(read(key, "en"));
+    }
+  }
+});
 
 it.each([
   ["the free option", actionChoice, "comp", "De balde (100 %)"],
@@ -1910,6 +1925,30 @@ const topics: {
     english: dashboardCloudAndEmail(dashboardEnglish),
     base: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Adjustments",
+    english: ADJUSTMENTS_STRINGS.en,
+    base: ADJUSTMENTS_STRINGS["ca-ES"] ?? {},
+    overrides: ADJUSTMENTS_STRINGS["ca-ES-valencia"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Adjustments refusals",
+    english: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian dashboard Bookings",
+    english: BOOKINGS_STRINGS.en,
+    base: BOOKINGS_STRINGS["ca-ES"] ?? {},
+    overrides: BOOKINGS_STRINGS["ca-ES-valencia"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Bookings refusals",
+    english: localizedCodeText(BOOKINGS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(BOOKINGS_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(BOOKINGS_CODE_MESSAGES, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian dashboard Staffing",

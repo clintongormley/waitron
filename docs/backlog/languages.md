@@ -34,7 +34,7 @@ their full text.
   Products is staged in Catalan. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged Catalan.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
   `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
-  Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule.
+  Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule. Both previews also cover cancellation and discount reasons, the adjustment report and Bookings.
   Decide how to handle two gaps before release. Cloud requests English for regional languages (`apps/server/src/cloud-email.ts:340`), and certificate expiry emails still lack Catalan and Valencian.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Settle whether the Spain pack should offer Galician as the venue default
