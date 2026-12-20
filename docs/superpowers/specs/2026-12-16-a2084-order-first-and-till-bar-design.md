@@ -131,6 +131,10 @@ and Send. The signed-in name stays in More and does not appear on the bar.
 > so i think it is ok to cover the bottom bar”, “why do we have Ana on the right? That's not
 > supposed to be there” and “at the bottom of the right hand window, not the menu window on the left” at 11:13.
 
+> **20 December 2026, 21:06.** The watcher relayed the owner’s choice, “Right, like the order
+> (Recommended)”. On wide screens the floor, Counter list and Bills keep a full-width strip
+> with all four buttons in the rightmost 420 px. Phones keep the four buttons across the screen.
+
 ## 3. Home: All zones (frames 1, 1b, 16)
 
 > **17 December 2026.** The owner changed the group order to Counters, Seating, Parked at every

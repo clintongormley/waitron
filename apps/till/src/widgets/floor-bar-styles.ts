@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
+import { ORDER_COLUMN_WIDTH } from "../screens/order-column-styles.js";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
@@ -239,6 +240,7 @@ export const floorBarStyles = css`
     display: none;
   }
   .floor-controls > .floor-bar.navigation {
+    --floor-control-size: 54px;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding-block: 0 env(safe-area-inset-bottom);
@@ -250,7 +252,7 @@ export const floorBarStyles = css`
     align-items: center;
     justify-content: center;
     gap: 3px;
-    block-size: 54px;
+    block-size: var(--floor-control-size);
     border: 0;
     padding: 0;
     background: transparent;
@@ -264,7 +266,10 @@ export const floorBarStyles = css`
   }
   @media ${unsafeCSS(POS_WIDE)} {
     .floor-controls > .floor-bar.navigation {
-      grid-template-columns: repeat(4, 120px) minmax(0, 1fr);
+      padding-left: max(
+        calc(100% - ${ORDER_COLUMN_WIDTH.sideways}px + var(--wt-space-4)),
+        env(safe-area-inset-left)
+      );
     }
   }
   .floor-bar.navigation:not(:has([data-bar-sheet-open])) > button[aria-current],

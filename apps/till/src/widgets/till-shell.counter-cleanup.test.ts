@@ -58,7 +58,7 @@ it.each([
         if (width >= 800) {
           expect(bar.querySelector(".operator")).toBeNull();
           expect(more.querySelector("[data-floor-help] wt-help-switch")).not.toBeNull();
-          expect(first.width).toBe(120);
+          expect(first.width).toBe(98);
         } else {
           const right =
             bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);

@@ -38,8 +38,8 @@ it.each([
       const tables = el
         .shadowRoot!.querySelector("[data-floor-bar] > button")!
         .getBoundingClientRect();
-      expect(tables.width).toBe(120);
-      expect(tables.left - footer.left).toBe(16);
+      expect(tables.width).toBe(98);
+      expect(footer.right - tables.left).toBe(404);
     });
   },
 );
@@ -162,7 +162,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         expect(controlRow.right).toBeLessThanOrEqual(width);
         expect(controlRow.top).toBeGreaterThan(floor.getBoundingClientRect().top);
         expect(actions.getBoundingClientRect().width).toBe(tables.getBoundingClientRect().width);
-        if (width >= 800) expect(tables.getBoundingClientRect().width).toBe(120);
+        if (width >= 800) expect(tables.getBoundingClientRect().width).toBe(98);
         const mid = (element: Element) => {
           const { top, height } = element.getBoundingClientRect();
           return top + height / 2;

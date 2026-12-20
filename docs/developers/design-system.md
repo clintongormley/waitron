@@ -1430,6 +1430,8 @@ themselves: the name on a blank plan does, and on the way in the page replaces t
 Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
 leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
 chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+From 800 px wide, the four buttons share the rightmost 420 px of the bar. On smaller screens they
+share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.
 
 Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
 arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowStyles` from
