@@ -258,9 +258,10 @@ describe("till-app: sending the draft", () => {
         ...overrides,
       });
       await openTable(el);
-      await tap(el, "Steak");
-      await tap(el, "Beer");
-      await tap(el, "Flan");
+      // Build the candidate in one turn so autosave cannot run between dishes.
+      press(el, "Steak");
+      press(el, "Beer");
+      press(el, "Flan");
       const store = draft(el);
       store.setLinePlaces([0], { kind: "join", groupId: mains.id });
       store.setLinePlaces([1], { kind: "new", slot: 4, afterGroupId: mains.id });
