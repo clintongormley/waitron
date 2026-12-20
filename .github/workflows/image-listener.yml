@@ -1,0 +1,25 @@
+name: Identify image smoke port owners
+on:
+  push:
+    branches: [debug/i-image-listener]
+permissions: {}
+jobs:
+  listener:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-latest, ubuntu-24.04]
+        sample: [1, 2, 3]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 2
+    steps:
+      - name: Check before checkout
+        run: |
+          set -euo pipefail
+          sudo ss -ltnp '( sport = :443 or sport = :9110 )'
+          for port in 443 9110; do
+            if ss -ltn "( sport = :$port )" | grep -q LISTEN; then
+              echo "port $port is already in use" >&2
+              exit 1
+            fi
+          done
