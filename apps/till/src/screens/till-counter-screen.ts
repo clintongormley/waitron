@@ -303,8 +303,7 @@ export class TillCounterScreen extends LitElement {
     });
   }
 
-  /** Closed as soon as the line is added, so a second Add in the same moment finds it shut. A
-   * refused item cancels the event, which keeps the window and what was typed. */
+  /** Close immediately to prevent a second Add. Cancelling a refused Add preserves the input. */
   #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
     if (!this.customItemOpen) return event.preventDefault();
     const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
