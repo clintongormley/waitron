@@ -1403,7 +1403,7 @@ To change when **Tables** flags a table with no order or no activity, open the d
 **Tables** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in
 **Courses** and for [late dishes](kitchen-service.md#service-lifetime) in **Prep stations**.
 
-## Show a zone as a map or a list {#floor-view}
+## Move between rooms {#floor-view}
 
 Swipe across empty space on the fitted map to change rooms. On a phone held upright, you can also tap
 the arrow at either end of the dots above the bottom bar, on every room, on **All zones** and on a

@@ -6,7 +6,7 @@ import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../screens/till-floor-screen.js";
 import type { TillShell } from "./till-shell.js";
 import type { CounterFloorContext, FloorKitchenRow } from "./floor-bar.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-shell.js";
 
 const locale = currentLocale();
@@ -73,9 +73,9 @@ it.each(["counter", "floor", "bills"] as const)(
     });
     expect(
       [...bar.querySelectorAll(":scope > button")].map((button) => button.textContent?.trim()),
-    ).toEqual(["Mesas", "Carta", "Cuentas"]);
+    ).toEqual([t("tab.floor", "es-ES"), t("table.view_menu", "es-ES"), t("floor.bills", "es-ES")]);
     expect(bar.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
-      screen === "bills" ? "Cuentas" : "Mesas",
+      screen === "bills" ? t("floor.bills", "es-ES") : t("tab.floor", "es-ES"),
     );
     expect(bar.querySelector("[data-test=more-menu]")).not.toBeNull();
     expect(bar.querySelector("[data-floor-zone-chooser], [data-view-toggle]")).toBeNull();

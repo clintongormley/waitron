@@ -220,8 +220,7 @@ function counterZonePages(shell: TillShell, tabs: readonly ZoneTab[]): ZonePage[
   );
 }
 
-/** Pages `direction` from the counter shown, opening the page as the zone chooser would; false when
- * there is nowhere to go. */
+/** Returns false when there is nowhere to go. */
 export function pageFromCounter(
   shell: TillShell,
   direction: -1 | 1,

@@ -1314,9 +1314,8 @@ The owner's answer, 2026-10-07 ~08:50 (lane C's questions file): "Ok", keep ever
 
 Owner, 2026-10-15 and 2026-10-16: a till shows the zones you select from its profile's permitted
 zones, and opens a fresh order at its saved starting zone after sign-in. Counter becomes a list
-with several counter zones. Floor shows only table zones, with List/Map and its zone menu on the
-pills' row. Choose the subset under Settings → Zones on this device; there is no manual default-menu
-setting.
+with several counter zones. See A2084 (20 December 2026) for the current bar and zone selection.
+There is no manual default-menu setting.
 
 Within a service-period occurrence, each device and zone remembers its last selected menu across
 operators and restarts. Lunch → Drinks stays on Drinks until the next occurrence, including a
@@ -2160,12 +2159,9 @@ tables on the floor, ☰, the kitchen screens) and changes parts of pass 1 (§3,
 "(pass 2)"). Phone first, layout by screen width, one order screen
 for counter and tables, full-screen panels instead of dialogs, a guest-facing bill with a tip
 question. The bill picker shows the current bill’s position beside its amount and uses the
-shared sheet on narrow screens. Tables has the zone chooser, Map/List and ☰ at the bottom at
-every width. Counter has the same zone chooser and ☰ there.
-The zone and More sheets dock against that bar on a phone. On a wider window they open as
-panels by their buttons. Pending work appears in More. Your name opens You. This device opens its
-settings, and Bills and cash opens a second layer when it holds several actions. The zone chooser opens today's layout
-actions for the selected room.
+shared sheet on narrow screens. Tables, Menu, Bills and More share one bar. More holds pending
+work, Help and the selected room’s layout. Your name opens You. This device opens its settings,
+and Bills and cash opens a second layer when it holds several actions.
 When the box stops answering, Tables shows the last map or list and its read time. Table actions
 and layout changes wait for a fresh answer.
 While you're working, More shows when your shift started, with the clock actions below your name.
@@ -2196,10 +2192,9 @@ table. After **An amount** on a table bill, **Paid** shows what was taken and th
 balance. **Pay the rest** opens **Whole bill** for that bill.
 Find a bill and the other signed-in Till drill screens use the same two-layer **More** as
 Tables and Counter.
-The Tables zone chooser opens selected Counter zones on tills and handhelds, and opens the
-device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
+All zones opens selected Counter zones and the device’s kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
 **New order**. On a till that starts on Tables, **New sale** on Paid returns to that Counter's
-overview. A handheld keeps the shared zone chooser on Counter.
+overview.
 Counter orders use the table ticket's dish rows and action bar. Their ⋮ offers **Full invoice**,
 also available from **Pay**. Counter and wide Table orders show receipt-printer status when it is
 unknown, unconfigured or unavailable.

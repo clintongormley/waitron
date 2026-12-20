@@ -1479,7 +1479,7 @@ del departamento. Configura los avisos de [platos retenidos](kitchen-service.md#
 en **Orden de platos** y los de [platos retrasados](kitchen-service.md#service-lifetime) en
 **Estaciones de preparación**.
 
-## Ver una zona como mapa o lista {#floor-view}
+## Cambiar de sala {#floor-view}
 
 Desliza el dedo por una zona vacía del mapa para cambiar de sala. Con el móvil en vertical, también puedes tocar
 una de las flechas a los lados de los puntos, encima de la barra inferior, en cada sala, en **Todas las

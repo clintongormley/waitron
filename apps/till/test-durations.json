@@ -377,7 +377,6 @@
   "src/state/floor-map.test.ts": 1.5,
   "src/state/floor-plan-memory.test.ts": 1,
   "src/state/floor-today.test.ts": 1.1,
-  "src/state/floor-view-memory.test.ts": 0.4,
   "src/state/foot-amounts.test.ts": 1,
   "src/state/give-back.test.ts": 1.7,
   "src/state/guest-bill.test.ts": 0.8,
