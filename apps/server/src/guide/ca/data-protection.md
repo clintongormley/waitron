@@ -325,8 +325,7 @@ anul·lacions, demana o autoritza reemborsaments i obre el calaix o n’autoritz
   no permet modificar ni esborrar files.
 - Destinataris — _amb qui comparteixes les dades_. A **Vendes i cobraments**, **Descarrega per a la
   gestoria (XLSX)** inclou qui ha demanat i autoritzat cada reemborsament completat del pagament
-  d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model
-  303)**, **Descarrega les correccions (XLSX)** identifica qui ha registrat cada tipus incorrecte.
+  d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model 303)**, **Descarrega les correccions (XLSX)** identifica qui ha registrat cada tipus incorrecte.
 - Conservació — _acorda-la amb l’assessor_. Waitron mai no modifica ni esborra les vendes
   registrades.
 - Seguretat — les mesures comunes a totes les entrades.
