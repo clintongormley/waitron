@@ -213,18 +213,18 @@ export const ALERT_MESSAGES: Readonly<
       "La pantalla del passe (només consulta) {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa-la. Mentrestant, usa la vista del passe de la caixa.",
   },
   "backup.destination_overdue": {
-    en: "Backups to “{destination}” are overdue, or the destination could not be checked.",
-    es: "Las copias de seguridad en «{destination}» están atrasadas o no se ha podido comprobar el destino.",
+    en: "Backups {destination:backup_destination} are overdue, or that destination could not be checked.",
+    es: "Las copias de seguridad {destination:backup_destination} están atrasadas o no se ha podido comprobar el destino.",
     "gl-ES":
-      "As copias de seguridade en «{destination}» van con atraso ou non se puido comprobar o destino.",
+      "As copias de seguridade {destination:backup_destination} van con atraso ou non se puido comprobar o destino.",
     "ca-ES":
-      "Les còpies de seguretat a «{destination}» van amb retard o no s’ha pogut comprovar la destinació.",
+      "Les còpies de seguretat {destination:backup_destination} van amb retard o no s’ha pogut comprovar la destinació.",
   },
   "backup.destination_failed": {
-    en: "The last backup to “{destination}” failed.",
-    es: "La última copia de seguridad en «{destination}» falló.",
-    "gl-ES": "Fallou a última copia de seguridade en «{destination}».",
-    "ca-ES": "Ha fallat l’última còpia de seguretat a «{destination}».",
+    en: "The last backup {destination:backup_destination} failed.",
+    es: "La última copia de seguridad {destination:backup_destination} falló.",
+    "gl-ES": "Fallou a última copia de seguridade {destination:backup_destination}.",
+    "ca-ES": "Ha fallat l’última còpia de seguretat {destination:backup_destination}.",
   },
   "backup.run_stopped": {
     en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
@@ -1740,6 +1740,35 @@ export const ALERT_WORDS: Readonly<
       en: "It is waiting for something: check the printer for what it needs.",
       es: "Está esperando algo: revisa qué necesita la impresora.",
       "gl-ES": "Está en espera. Comproba que precisa na propia impresora.",
+    },
+  },
+  backup_destination: {
+    words: {
+      primary: {
+        en: "to the folder on this box",
+        es: "en la carpeta de este servidor",
+        "gl-ES": "no cartafol neste servidor",
+        "ca-ES": "a la carpeta d’aquest servidor",
+        "ca-ES-valencia": "a la carpeta d’este servidor",
+      },
+      bucket: {
+        en: "to off-box storage",
+        es: "en el almacenamiento fuera del servidor",
+        "gl-ES": "no almacenamento fóra do servidor",
+        "ca-ES": "a l’emmagatzematge fora del servidor",
+      },
+      cloud: {
+        en: "to Waitron Cloud",
+        es: "en Waitron Cloud",
+        "gl-ES": "en Waitron Cloud",
+        "ca-ES": "a Waitron Cloud",
+      },
+    },
+    otherwise: {
+      en: "to another destination",
+      es: "en otro destino",
+      "gl-ES": "noutro destino",
+      "ca-ES": "a una altra destinació",
     },
   },
   backup_stop: {

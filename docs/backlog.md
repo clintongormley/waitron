@@ -376,10 +376,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **Smaller things #379 surfaced and did not take.** Separating product and modifier rules.
   [Detail](backlog/menu.md#smaller-things-379-surfaced-and-did-not-take)
 
-- **Translation report excludes image names (C122, #1006).** The media module's
-  `contentTranslations` seat supplies only a kind and an id. Showing a name or editor link needs
-  a separate seat design that respects module boundaries; no change is queued.
-
 - **The media library still reads every matching image for search and name sorting, inside the venue
   write lock** — further optimisation waits for a material measured sale delay; the watcher
   chose no split after the 2,000-image Mac probe (2026-11-16).
