@@ -16,6 +16,9 @@ export const profileScreenStyles = css`
     max-inline-size: var(--wt-form-max-width);
     margin-block: var(--wt-space-4);
   }
+  wt-modal > [data-first-read-failed] + .fields {
+    margin-block-start: var(--wt-space-4);
+  }
   .fields {
     display: grid;
     gap: var(--wt-space-4);
