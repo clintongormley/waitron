@@ -21,7 +21,6 @@ interface CounterFloorRowOptions {
   amount?: string;
   outstanding?: string;
   action?: TemplateResult;
-  menu?: TemplateResult;
   detail?: TemplateResult;
   preview?: { expanded: boolean; content: TemplateResult };
   minutesSince?: string | null;
@@ -51,7 +50,7 @@ export function counterDishSummary(order: RowOrder) {
 }
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
-  const { label, open, amount, outstanding, action, menu, preview, minutesSince, unpaid } = options;
+  const { label, open, amount, outstanding, action, preview, minutesSince, unpaid } = options;
   const dishes = options.detail || preview?.expanded ? null : counterDishLabels(order);
   const minutes =
     minutesSince == null
@@ -106,7 +105,6 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
               </span>`
       }
     </button>
-    ${menu ?? nothing}
     ${
       action ??
       (amount === undefined

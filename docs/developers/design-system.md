@@ -3294,18 +3294,17 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 
 On All zones, wrap each Counter row in an inert container while offline. Sort newest first by `parkedTime(order)`, which uses the opening
 time when the order has no recorded park. The parked row shows the source table without the collection
-name. Keep the same label in the Counter menu and Move to table. A negative `outstanding`
+name. Keep the same label in Move to table. A negative `outstanding`
 on an order with payments shows how much was overpaid.
 
 Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for Parked, Preparing and Ready to hand over.
 In Preparing, pass the number of unsent dishes as `unsent` to show “not sent” before the time.
 For Parked, include `parkedRowStyles` and pass `parkedDetail(order, now)` as `detail` to show the same dishes, staff name and elapsed time as All zones.
-Pass the open action, the action or amount,
-and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass
+Pass the open action and the action or amount. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"
 in bold red.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
-A tap on the row opens the order. The action and move menu handle their own taps.
+A tap on the row opens the order. The separate action handles its own tap. Move to table and Discard belong in the open order’s bill menu.
 Pass a preview only for an order closed with payment deferred. Opening it shows the full list below
 the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidOrder` uses
 `remainingDishes` with an undefined label to draw read-only sent rows. A string label selects the

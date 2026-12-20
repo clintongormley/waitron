@@ -1,4 +1,4 @@
-import { basketEdit, parkBasket, applySavedName, type HoldDetail } from "./park-counter-basket.js";
+import * as parking from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
@@ -365,6 +365,7 @@ export class TillCounterPlacement {
     lateSend?: LateSend,
     closedZoneId?: string,
     allergy?: AllergyPatch,
+    forMove = false,
   ): Promise<boolean> {
     const options = this.options;
     if (!(await options.counterKitchenNote.flush())) return false;
@@ -382,7 +383,7 @@ export class TillCounterPlacement {
       const early = () => options.saveInvoiceChoice(id, options.counterExpectedEdit(id));
       if (!(await options.overLimit.saveFirst(options.api(), id, early, movedOn))) return false;
       const saved = await options.api().updateWorkingOrder(id, {
-        ...basketEdit(options, id, sent, label),
+        ...parking.basketEdit(options, id, sent, label),
         ...(allergy && { allergy: portionAssignments(allergy, groups) }),
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
@@ -416,7 +417,7 @@ export class TillCounterPlacement {
         return false;
       }
       if (await options.recoverSettlingEdit(id, error, "counter", () => !movedOn())) return false;
-      if (code !== "working_order.not_open") throw error;
+      if (forMove || code !== "working_order.not_open") throw error;
       return true;
     }
     // A new dish, a portion sent above one (it rises by copies), a repriced line's added units (they
@@ -851,7 +852,7 @@ export class TillCounterPlacement {
     options.setParking(true);
     options.noteSend();
     const session = options.operatorSession();
-    const detail = (event as CustomEvent<HoldDetail>).detail;
+    const detail = (event as CustomEvent<parking.HoldDetail>).detail;
     const label = detail.returnToCounter ? options.store.label : detail.label;
     const id = options.store.id;
     const basketVisit = options.store.loadGeneration;
@@ -876,6 +877,7 @@ export class TillCounterPlacement {
           return;
         const expectedEdit = options.counterExpectedEdit(id);
         const rename =
+          !detail.move &&
           !detail.returnToCounter &&
           label !== undefined &&
           (label === options.store.label
@@ -890,6 +892,8 @@ export class TillCounterPlacement {
             label ?? options.store.label,
             lateSend,
             closedZoneId,
+            undefined,
+            !!detail.move,
           )) ||
             basketVisit !== options.store.loadGeneration)
         )
@@ -905,11 +909,11 @@ export class TillCounterPlacement {
           options.store.markChoiceSaved(saved.revision);
         }
         if (detail.correctName) {
-          if (current() && label) applySavedName(options, label);
+          if (current() && label) parking.applySavedName(options, label);
           return;
         }
       } else {
-        const parked = await parkBasket(options, lines, label, lateSend, closedZoneId);
+        const parked = await parking.parkBasket(options, lines, label, lateSend, closedZoneId);
         number = parked.orderNumber;
         if (
           parked.behind &&
@@ -934,11 +938,14 @@ export class TillCounterPlacement {
       } catch {
         languageUnsaved = true;
       }
-      if (session !== options.operatorSession()) return;
-      options.stationChoices.dismiss();
-      options.clearBasket();
-      if (detail.returnToCounter && number !== undefined && !label) options.sayParked(number);
-      detail.returnToCounter?.();
+      if (!current()) return;
+      await parking.finishPark(
+        options,
+        detail,
+        session,
+        !invoiceUnsaved && !languageUnsaved,
+        label ? undefined : number,
+      );
       parked = true;
     } catch (error) {
       if (session !== options.operatorSession()) return;
@@ -948,7 +955,6 @@ export class TillCounterPlacement {
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) options.openCounterLateSend(asked, retry, "save");
-      // Awaited before `finally` so `parking` stays set while the managers are read.
       else if (approval !== undefined)
         await options.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void options.customItemPinAgain(() => retry(lateSend));

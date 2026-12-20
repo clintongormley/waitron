@@ -3491,6 +3491,7 @@ export class TillApp extends LitElement {
   });
 
   readonly #loading = new TillCounterOrderLoading({
+    clearBasket: () => this.#clearBasket(),
     handOver: this.#handOver,
     counterListRefresh: this.#counterListRefresh,
     receiptLanguage: this.#receiptLanguage,

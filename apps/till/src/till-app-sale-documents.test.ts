@@ -33,7 +33,12 @@ import {
   type MockInstance,
 } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
-import { counterInvoiceAction, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
+import {
+  counterTicketMenu,
+  counterInvoiceAction,
+  mountWidget,
+  segmentedButton,
+} from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as CollectApi } from "./api/client.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -333,6 +338,24 @@ describe("till-app", () => {
         undefined,
         undefined,
       );
+    });
+
+    it("keeps Move closed if the receipt language cannot be saved", async () => {
+      const { el, c } = await counterWith({
+        setOrderReceiptLanguage: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      });
+      await choose(el, "es-ES");
+      const menu = counterTicketMenu(c);
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(menu.querySelector('[data-action="move"]')!);
+      await expect
+        .poll(() => alertShown(el)?.textContent)
+        .toContain(t("receipt_language.held_unsaved"));
+      expect(
+        c
+          .shadowRoot!.querySelector("till-held-orders")
+          ?.shadowRoot?.querySelector("[data-table-picker]"),
+      ).toBeFalsy();
     });
 
     it("keeps the language when the question is cancelled", async () => {

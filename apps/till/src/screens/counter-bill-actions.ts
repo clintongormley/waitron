@@ -1,3 +1,4 @@
+import { moveTitle } from "../widgets/held-orders.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -60,6 +61,52 @@ export function counterTitles(screen: TillCounterScreen, amount: string | null) 
   };
 }
 
+export function moveDisplayed(screen: TillCounterScreen) {
+  const { store } = screen;
+  const id = store.id;
+  const move = async () => {
+    await screen.updateComplete;
+    if (!screen.isConnected || store.id !== id) return;
+    const picker = screen.shadowRoot?.querySelector("till-held-orders");
+    const focus = () =>
+      screen.shadowRoot
+        ?.querySelector("till-basket")
+        ?.shadowRoot?.querySelector(".bill-menu")
+        ?.shadowRoot?.querySelector("button")
+        ?.focus();
+    const order = screen.heldOrders.find((row) => row.id === id);
+    picker?.openPicker({
+      id,
+      bill: order ? moveTitle(order) : counterTitles(screen, null).heading,
+      focus,
+    });
+  };
+  screen.dispatchEvent(
+    new CustomEvent("park-order", {
+      bubbles: true,
+      composed: true,
+      detail: { move, label: store.label },
+    }),
+  );
+}
+
+export function discardDisplayed(screen: TillCounterScreen) {
+  screen.dispatchEvent(
+    new CustomEvent("discard-order", {
+      bubbles: true,
+      composed: true,
+      detail: { id: screen.store.id, discarded: () => screen.returnToOverview() },
+    }),
+  );
+}
+
+export function counterMovePicker(screen: TillCounterScreen) {
+  return html`<till-held-orders
+    .tables=${screen.tables}
+    .zones=${screen.zones}
+  ></till-held-orders>`;
+}
+
 export function counterBillActions(
   basket: TillBasket,
   busy: boolean,
@@ -86,6 +133,12 @@ export function counterBillActions(
         busy,
       ),
       discount ? billActionRow("table.discount_bill", discount, { hook: "discount" }) : nothing,
+      basket.counterTicket && basket.store.lineCount
+        ? billActionRow("held.move_to_table", emit("counter-move"), {
+            action: "move",
+            disabled: busy,
+          })
+        : nothing,
       basket.canDefer
         ? billActionRow(
             "deferred_close.title",
@@ -107,6 +160,13 @@ export function counterBillActions(
       basket.canTransfer
         ? billActionRow("department_transfer.short", emit("open-transfers"), {
             action: "transfers",
+            disabled: busy,
+          })
+        : nothing,
+      basket.counterTicket && !basket.readOnly && !basket.counterRound && basket.store.lineCount
+        ? billActionRow("held.discard", emit("counter-discard"), {
+            action: "discard",
+            direct: true,
             disabled: busy,
           })
         : nothing,

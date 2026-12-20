@@ -38,7 +38,7 @@ import { newOrderItems } from "../state/new-order-count.js";
 import { portionGroups } from "../state/portion-groups.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
-import { counterTitles } from "./counter-bill-actions.js";
+import * as bill from "./counter-bill-actions.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
@@ -137,10 +137,8 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;
-  /** Each ask, so an answer for one closed since changes nothing. */
   #customItemAsk = 0;
   readonly #direct = new DirectCounterBalance(this);
-  /** The PIN the open window was approved with: it goes to the store with the line it adds. */
   #customItemPin?: CustomItemApproval["override"];
   /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
   #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
@@ -196,7 +194,6 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
-  /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
@@ -707,7 +704,7 @@ export class TillCounterScreen extends LitElement {
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
     const payAmount =
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
-    const { title, heading } = counterTitles(this, this.store.lineCount ? payAmount : null);
+    const { title, heading } = bill.counterTitles(this, this.store.lineCount ? payAmount : null);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -815,6 +812,8 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             counter-ticket
+            @counter-move=${() => bill.moveDisplayed(this)}
+            @counter-discard=${() => bill.discardDisplayed(this)}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
@@ -988,7 +987,8 @@ export class TillCounterScreen extends LitElement {
         else if (this.weigher === sender) this.weigher = null;
       }}
     >
-      ${this.#gridBody()} ${this.#customItemWindow()} ${this.#customItemPinDialog()}
+      ${this.#gridBody()} ${bill.counterMovePicker(this)} ${this.#customItemWindow()}
+      ${this.#customItemPinDialog()}
     </div>`;
   }
 }

@@ -7,7 +7,7 @@ import { galicianKitchen } from "../i18n/strings/kitchen.js";
 import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillCounterWaiting } from "../widgets/counter-waiting.js";
-import type { TillHeldOrders } from "../widgets/held-orders.js";
+import { moveTitle, type TillHeldOrders } from "../widgets/held-orders.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -113,7 +113,7 @@ it("shows a part-paid parked bill and its balance without the collection name", 
   const list = el.shadowRoot!.querySelector("till-held-orders")!;
   await list.updateComplete;
   const row = list.shadowRoot!.querySelector(".counter-list-row");
-  expect(row?.querySelector("wt-row-actions")).toBeTruthy();
+  expect(row?.querySelector("wt-row-actions")).toBeNull();
   expect(row!.textContent).toContain("438");
   expect(row!.querySelector(".amount-due")?.textContent).toContain("3.90");
   expect(row!.textContent).not.toContain("Alex");
@@ -182,7 +182,7 @@ it.each(["en-GB", "ca-ES", "ca-ES-valencia"])("sorts Counter orders in %s", asyn
   expect(pay.textContent).toContain(regional ? "Cobra 3,90" : "Pay €3.90");
   await userEvent.click(pay);
   expect(retrieved).toEqual([{ id: moved.id, ready: true, pay: true }]);
-  expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(1);
+  expect(movedList.shadowRoot!.querySelectorAll("[data-row-choice]")).toHaveLength(0);
 });
 
 it("marks only this Counter's Preparing orders as they cross their kitchen deadlines", async () => {
@@ -263,12 +263,7 @@ it("A1891 opening an order in one Counter list closes the order open in the othe
 
 async function openMovePicker(list: HTMLElementTagNameMap["till-held-orders"], orderId: string) {
   await list.updateComplete;
-  const menu = list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    `wt-row-actions[data-order-id="${orderId}"]`,
-  )!;
-  await menu.updateComplete;
-  await userEvent.click(menu.shadowRoot!.querySelector('button[part="trigger"]')!);
-  await userEvent.click(menu.querySelector("[data-row-choice]")!);
+  list.openPicker({ id: orderId, bill: moveTitle(list.orders.find((row) => row.id === orderId)!) });
   await list.updateComplete;
   return list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>("[data-table-picker]")!;
 }

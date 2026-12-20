@@ -83,9 +83,10 @@ describe("A765 visible order table names", () => {
         .getByRole("button", { name: /Former patio/ })
         .query(),
     ).toBeNull();
-    const menu = root.querySelector("wt-row-actions")!;
-    expect(menu.label).toContain(tableLabel);
-    expect(menu.label).not.toContain(base.label);
+    expect(root.querySelector("wt-row-actions")).toBeNull();
+    expect(
+      page.elementLocator(el).getByRole("button", { name: tableLabel }).query(),
+    ).not.toBeNull();
   });
 
   it("names the delivery table in Ready and in its Pay action", async () => {

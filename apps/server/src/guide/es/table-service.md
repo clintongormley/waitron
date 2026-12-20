@@ -541,7 +541,11 @@ Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
 ## Pasar un pedido aparcado a una mesa {#move-parked-order}
 
-En **Mostrador**, abre el menú de acciones junto al pedido aparcado, elige **Pasar a mesa** y selecciona una mesa. Si un pedido sin enviar de
+En **Mostrador**, abre el pedido y elige **Pasar a mesa** en el menú **⋮**.
+Waitron guarda el pedido antes de que elijas la mesa. Si cancelas, el pedido guardado sigue abierto.
+Para descartar un pedido sin enviar, elige **Descartar** en el mismo menú.
+
+Si un pedido sin enviar de
 esa mesa bloquea el traslado, elige **Tomar el pedido** en cada cuenta indicada. Cierra el aviso
 y vuelve a elegir la mesa.
 

@@ -6,10 +6,12 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import {
   cleanupWidgets,
   counterInvoiceAction,
+  counterTicketMenu,
   mountWidget,
   pickerCancel,
   servedMenus,
 } from "../widgets/test-helpers.js";
+import { catalanOrderEntry } from "../i18n/strings/order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -76,6 +78,42 @@ function shownNames(browser: TillMenuBrowser, region: string): string[] {
     ...browser.shadowRoot!.querySelectorAll(`[data-region="${region}"] wt-button[data-kind] .name`),
   ].map((name) => name.textContent!.trim());
 }
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "offers Move and Discard last on the open order in %s",
+  async (locale) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    const store = new WorkingOrderStore();
+    store.addProduct(salad, "1");
+    const { el } = await mountBrowser({ store });
+    const menu = counterTicketMenu(el);
+    await menu.updateComplete;
+    expect([...menu.querySelectorAll("wt-menu-row")].slice(-2).map((row) => row.label)).toEqual([
+      catalanOrderEntry["held.move_to_table"],
+      catalanOrderEntry["held.discard"],
+    ]);
+    let discarded = "";
+    el.addEventListener("discard-order", (event) => (discarded = (event as CustomEvent).detail.id));
+    menu.shadowRoot!.querySelector("button")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await slidIn(actionSheetPart(menu.shadowRoot!));
+    const discard = menu.querySelector('[data-action="discard"]')!;
+    expect(getComputedStyle(discard.querySelector("wt-menu-row")!).color).toBe(
+      getComputedStyle(discard).color,
+    );
+    for (
+      let i = 0;
+      i < menu.querySelectorAll("[data-row-choice]").length && !discard.matches(":focus");
+      i++
+    )
+      await userEvent.keyboard("{Tab}");
+    expect(discard.matches(":focus")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => discarded).toBe(store.id);
+  },
+);
 
 describe("fixed Counter menu browser", () => {
   it("keeps the menu available while a closed zone still has a running period", async () => {
