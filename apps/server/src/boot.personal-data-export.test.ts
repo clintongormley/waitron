@@ -65,6 +65,8 @@ describe("the personal-data downloads in a real start", () => {
       deviceId: venue.deviceId,
       provider: "stripe",
       paymentRef: "held-payment",
+      requestedBy: venue.personId,
+      createdAt: decidedAt,
       amount: 1800,
       state: "captured",
       heldAt: "2026-05-01T09:45:00.000Z",
@@ -149,6 +151,12 @@ describe("the personal-data downloads in a real start", () => {
         actions.drawerOpenings.map(({ reason, at, yourPart }) => ({ reason, at, yourPart })),
       ).toEqual([{ reason: "manual", at: "2026-05-01T09:30:00.000Z", yourPart: ["opened"] }]);
 
+      expect(JSON.parse(strFromU8(files["payment-actions.json"]!))).toEqual({
+        requests: [{ order: 41, amount: "18.00", at: decidedAt }],
+        resolutions: [],
+        refunds: [],
+      });
+      expect(strFromU8(files["README.txt"]!)).toContain("- payment-actions.json: ");
       expect(JSON.parse(strFromU8(files["payment-holds.json"]!))).toEqual({
         entries: [{ order: 41, decision: "put_on_bill", at: decidedAt }],
       });
@@ -179,6 +187,7 @@ describe("the personal-data downloads in a real start", () => {
         unknown
       >;
       expect([otherProfile.id, otherProfile.displayName]).toEqual([venue.personId, "Anna"]);
+      expect(otherFiles["payment-actions.json"]).toEqual(files["payment-actions.json"]);
       expect(otherFiles["payment-holds.json"]).toEqual(files["payment-holds.json"]);
 
       expect(otherFiles[menuFile]).toEqual(files[menuFile]);
@@ -192,6 +201,7 @@ describe("the personal-data downloads in a real start", () => {
       expect(JSON.parse(strFromU8(colleagueFiles["profile.json"]!))).toMatchObject({
         id: manager!.id,
       });
+      expect(Object.keys(colleagueFiles)).not.toContain("payment-actions.json");
       expect(Object.keys(colleagueFiles)).not.toContain("payment-holds.json");
       expect(Object.keys(colleagueFiles)).not.toContain("actions.json");
       expect(colleagueFiles).not.toHaveProperty([menuFile]);

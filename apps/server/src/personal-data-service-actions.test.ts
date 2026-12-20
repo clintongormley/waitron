@@ -36,6 +36,7 @@ const empty = {
   amendments: [],
   cancellations: [],
   counterAllergyAnswers: [],
+  parkedOrders: [],
   lateConfirmations: [],
 };
 
@@ -277,4 +278,29 @@ it("reads later pages after a concurrent edit and leaves out rows above the capt
       { partyId: "party-302", action: "closed", at: LATER },
     ],
   });
+});
+
+it("lists an order only for whoever parked it last", async () => {
+  const db = suite.db;
+  const ana = await seedPerson(db, { displayName: "Ana" });
+  const bea = await seedPerson(db, { displayName: "Bea" });
+  await seedVenue(db);
+  const order = await seedWorkingOrder(db, { orderNumber: 41 });
+  await db
+    .update(workingOrders)
+    .set({
+      allergyAnsweredBy: ana,
+      allergyAnswer: "none",
+      allergyAnsweredAt: AT,
+      parkedBy: ana,
+      parkedAt: AT,
+    })
+    .where(eq(workingOrders.id, order.id));
+  expect((await entries(ana)).parkedOrders).toEqual([{ order: 41, at: AT }]);
+  await db
+    .update(workingOrders)
+    .set({ parkedBy: bea, parkedAt: LATER })
+    .where(eq(workingOrders.id, order.id));
+  expect(await entries(ana)).toEqual({ ...empty, counterAllergyAnswers: [{ order: 41, at: AT }] });
+  expect(await entries(bea)).toEqual({ ...empty, parkedOrders: [{ order: 41, at: LATER }] });
 });

@@ -35,7 +35,10 @@ Waitron te ayuda con las solicitudes de las personas de estas formas:
 - Cada persona que inicia sesión en el panel puede descargar una copia de sus propios datos, en
   **Configuración de la cuenta**, **Tus datos**, **Copia de tus datos**. La copia incluye sus
   movimientos de efectivo y cierres de cajón, cómo intervino en los pagos de cuentas, las
-  reimpresiones de recibos que pidió y sus decisiones sobre pagos retenidos. También incluye
+  reimpresiones de recibos que pidió y sus decisiones sobre pagos retenidos. Incluye los pagos
+  con tarjeta que solicitó o resolvió, las devoluciones que autorizó o confirmó y los platos
+  con ajustes cuya venta se le atribuyó. Solo quien aparcó un pedido de mostrador por última
+  vez ve esa acción en su copia. También incluye
   las ediciones de carta que publicó, programó o canceló y, si Reservas está activado, las reservas
   que creó. Consulta
   [Descargar tus datos](staff.md#own-data).

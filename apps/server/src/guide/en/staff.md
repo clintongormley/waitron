@@ -161,6 +161,12 @@ or confirmed, and receipt reprints you requested. The `adjustments.json` file li
 item cancellations and discounts you made or approved for someone else. If you
 decided any payment holds, look for `payment-holds.json`.
 
+Check `payment-actions.json` for card payments you requested or resolved and refunds you
+authorised or confirmed. A payment or refund can also appear in `actions.json`. Look in
+`adjustment-credits.json` for adjusted dishes credited to you. You may also see the same
+dish in `staff-actions.json`.
+
+Only the last person to park a Counter order sees that park in their download.
 Check `service-actions.json` for your order and table service actions and
 `department-transfers.json` for the transfers between departments you resolved.
 

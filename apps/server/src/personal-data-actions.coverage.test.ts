@@ -51,6 +51,8 @@ const READ = [
   "parties.opened_by",
   "ticket_item_moves.moved_by_person_id",
   "working_order_lines.late_confirmed_by",
+  // personal-data-service-actions.test.ts checks the two roles independently.
+  "working_orders.parked_by",
   "working_orders.allergy_answered_by",
   "working_orders.editor_id",
   "incidents.acknowledged_by",
@@ -87,7 +89,6 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
     "bill_reopenings.authorized_by",
     "bill_reopenings.closed_by",
     "bill_reopenings.reopened_by",
-    "working_orders.parked_by",
   ].map((column) => [column, NOT_YET_REASON]),
 );
 
