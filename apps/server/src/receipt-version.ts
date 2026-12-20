@@ -65,12 +65,12 @@ export async function wasReopened(tx: Transaction, workingOrderId: string): Prom
 }
 
 /**
- * The documents a copy or email of `saleId`, bill `workingOrderId`'s own sale, gives the guest
- * before any earlier one still owed: once the bill has been reopened, its latest version
- * ({@link receiptVersionOf}) followed by each correction by differences filed after that version,
- * in the order this box filed them; otherwise `saleId` alone. With `requestKey`, a reopened bill's
- * document that already has a delivery under that key answers alone, the first such, so a request
- * sent again replays its first attempt rather than delivering what has been filed since.
+ * The documents a copy or email of `saleId`, bill `workingOrderId`'s own sale, gives the guest:
+ * once the bill has been reopened, its latest version ({@link receiptVersionOf}) followed by each
+ * correction by differences filed after that version, in the order this box filed them; otherwise
+ * `saleId` alone. With `requestKey`, a reopened bill's document that already has a delivery under
+ * that key answers alone, the first such, so a request sent again replays its first attempt rather
+ * than delivering what has been filed since.
  */
 export async function receiptDocumentsOf(
   tx: Transaction,
@@ -212,9 +212,9 @@ async function filedAfter(
 /** A document a copy of a bill prints, and how its ticket is read. */
 export type ReceiptCopy = { saleId: SaleId; readTicket: () => Promise<TillSaleResult> };
 
-/** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints before any
- * earlier one still owed, in order: each document {@link receiptDocumentsOf} names under
- * `requestKey`, its ticket as filed once the bill was reopened. */
+/** The receipts a copy of bill `workingOrderId`, whose own sale is `ownSaleId`, prints, in order:
+ * each document {@link receiptDocumentsOf} names under `requestKey`, its ticket as filed once the
+ * bill was reopened. */
 export async function receiptCopiesOf(
   backend: FiscalBackend,
   tx: Transaction,

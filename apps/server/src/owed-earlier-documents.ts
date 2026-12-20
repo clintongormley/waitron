@@ -16,7 +16,7 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 /**
  * Of `documents`, those filed before `version` that are still owed to the guest, in the order this
  * box filed them: each one {@link listableDocument} keeps, none printed, none with a print that may
- * still come out except on a printer switched off ({@link printMayStillCome}) and none with a
+ * still come out ({@link printMayStillCome}) and none with a
  * delivery that may have arrived.
  */
 export async function owedEarlierOf(

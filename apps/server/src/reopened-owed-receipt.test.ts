@@ -393,8 +393,7 @@ describe("which earlier documents a request also sends", () => {
     ).toEqual([]);
   });
 
-  // Close without paying refuses this bill (`sale.correction_history_unusable`), so core's void
-  // writer voids it.
+  // Close without paying cannot void this bill, so core's void writer voids it.
   it("does not count a voided receipt as owed", async () => {
     const { party, receipt } = await restatedBill();
     await voidInvoice(venue, party.tabId);

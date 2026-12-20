@@ -260,8 +260,8 @@ export function printMayStillCome(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
-/** The sale's receipt jobs that may still print but wait on a printer switched off and not deleted:
- * a delivery made elsewhere ends them, so switching the printer back on prints nothing more. */
+/** The sale's receipt jobs that may still print but wait on a printer switched off and not
+ * deleted. */
 export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<string[]> {
   const rows = await tx
     .select({ id: waitingPrint.id })
