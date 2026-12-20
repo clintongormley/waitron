@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   byQuantity,
-  deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
   placeBillDiscount,
@@ -327,16 +326,13 @@ function sharesIntoNewBill(
  * source and the moved lines charge, before discounts, the cent left over staying on the source.
  * Into a new bill holding only one source's lines, a percentage is copied (the source keeps it)
  * and as much of an amount's share as the new bill takes moves into a whole-bill share of it, the
- * rest staying on the source. Otherwise (an existing bill, or a new one holding lines of several
- * bills, D9) each of {@link sharingLines} takes, as an amount of its own (D8), what the discount,
- * or the amount's share, takes off it once their own discounts are off; an amount's source keeps
- * what they do not take. A copy of a percentage, and an amount made from one on a dish or set-menu
- * row, name the percentage first given ({@link percentageGiven}) while that row exists. A copy
- * arriving at a bill holding that percentage, or a copy of it, adds nothing, and such amounts on
- * the bill's dishes and set-menu rows are deleted. The moved dishes' part of a source's amount
- * that was split off an amount the destination holds goes back into that amount. First, each of
- * `arriving`, read before the destination's set menus were worked out again, goes on the row now
- * holding its dishes.
+ * rest staying on the source. Into an existing bill the moved lines take none: only that bill's
+ * own whole-bill discounts cover them (owner, 2026-12-20), except that an amount's share goes
+ * back into the amount it was shared from when `toBillId` holds it. Into a new bill holding lines
+ * of several bills (D9) each of {@link sharingLines} takes, as an amount of its own (D8), what the
+ * discount, or the amount's share, takes off it once their own discounts are off; an amount's
+ * source keeps what they do not take. First, each of `arriving`, read before the destination's set
+ * menus were worked out again, goes on the row now holding its dishes.
  */
 export async function shareMovedDiscounts(
   tx: Transaction,
@@ -348,21 +344,8 @@ export async function shareMovedDiscounts(
   const fromIds = [
     ...new Set(moves.filter(({ lineIds }) => lineIds.length > 0).map((m) => m.fromBillId)),
   ];
-  const read = await readPendingDiscounts(tx, [toBillId, ...fromIds]);
-  const held = read.filter(
-    ({ billId, lineId, setMenuId }) => billId !== toBillId && lineId === null && setMenuId === null,
-  );
-  const percentagesHeld = new Set(
-    read.flatMap((row) =>
-      row.billId === toBillId && isWholeBill(row) && row.action === "discount_percent"
-        ? [percentageGiven(row)]
-        : [],
-    ),
-  );
-  await deleteSharesOfHeldPercentages(
-    tx,
-    read.filter(({ billId }) => billId === toBillId),
-    percentagesHeld,
+  const held = (await readPendingDiscounts(tx, fromIds)).filter(
+    ({ lineId, setMenuId }) => lineId === null && setMenuId === null,
   );
   if (held.length === 0 && arriving.length === 0) return;
   const lines = await readBillDiscountLines(tx, [toBillId, ...fromIds]);
@@ -386,20 +369,26 @@ export async function shareMovedDiscounts(
               ...copy,
               action: row.action,
               percentBp: row.percentBp,
-              sharedFrom: percentageGiven(row),
             })
           : await moveShare(tx, row.id, cents, copy);
       noteDiscountOrigin(tx, id, row.id);
     }
     return;
   }
+  if (into === "into_existing") {
+    await giveSharesBackToTheirAmounts(
+      tx,
+      held,
+      onDestination,
+      lines,
+      destination,
+      moves,
+      menuRows,
+    );
+    return;
+  }
   let position = Math.max(0, ...onDestination.map(({ position }) => position)) + 1;
   const names = await billNames(tx, fromIds);
-  const amountsHeld = new Set(
-    onDestination.flatMap((row) =>
-      isWholeBill(row) && row.action === "discount_amount" ? [row.id] : [],
-    ),
-  );
   for (const fromBillId of fromIds) {
     const rows = held.filter(({ billId }) => billId === fromBillId);
     if (rows.length === 0) continue;
@@ -414,18 +403,12 @@ export async function shareMovedDiscounts(
     const own: PendingBillDiscount[] = onDestination
       .filter(({ lineId, setMenuLineId }) => sharing.has(lineId ?? setMenuLineId ?? ""))
       .map((row) => ({ ...row, target: targetOf(row) }));
-    const shares: PendingBillDiscount[] = [];
-    for (const row of rows) {
+    const shares: PendingBillDiscount[] = rows.flatMap((row) => {
       const amount =
         row.action === "discount_amount" ? byQuantity(row.amount!, [left, arrived])[1]! : null;
-      if (amount === 0) continue;
-      if (amount === null && percentagesHeld.has(percentageGiven(row))) continue;
-      if (amount !== null && row.sharedFrom !== null && amountsHeld.has(row.sharedFrom)) {
-        await moveShare(tx, row.id, amount, row.sharedFrom);
-        continue;
-      }
-      shares.push({ ...row, target: { kind: "bill" }, amount });
-    }
+      if (amount === 0) return [];
+      return [{ ...row, target: { kind: "bill" }, amount }];
+    });
     const taken = takenOffEachLine(moved, workOutBillDiscounts(moved, [...own, ...shares]));
     for (const share of shares) {
       const row = rows.find(({ id }) => id === share.id)!;
@@ -448,7 +431,6 @@ export async function shareMovedDiscounts(
             action: "discount_amount",
             percentBp: null,
             amount: cents,
-            sharedFrom: percentageGiven(row),
           });
         }
       }
@@ -456,37 +438,36 @@ export async function shareMovedDiscounts(
   }
 }
 
-const isWholeBill = ({ lineId, setMenuId }: PendingDiscount) =>
-  lineId === null && setMenuId === null;
-
-/** The percentage `row` was copied from, or made from, or `row` itself when it was given there. */
-const percentageGiven = (row: PendingDiscount): string => row.sharedFrom ?? row.id;
-
-/** What a part split off share `share` names as shared from: the percentage `share` was made
- * from, or `share` itself when it was made from an amount. */
-export const sharedFromOf = (share: PendingDiscount): string =>
-  share.sharedFromPercentBp !== null && share.sharedFrom !== null ? share.sharedFrom : share.id;
-
-/** Deletes each amount of `onBill`, the rows on one bill, made on a dish or set-menu row from a
- * percentage of `percentagesHeld`, which that bill takes off it whole. */
-async function deleteSharesOfHeldPercentages(
+/**
+ * Moves back into each whole-bill amount of `onDestination`, the rows of the bill `moves` took
+ * lines to, the moved lines' part of each amount of `held` shared from it: their part of what
+ * their source and they charge, before discounts, the cent left over staying on the source.
+ */
+async function giveSharesBackToTheirAmounts(
   tx: Transaction,
-  onBill: readonly PendingDiscount[],
-  percentagesHeld: ReadonlySet<string>,
+  held: readonly PendingDiscount[],
+  onDestination: readonly PendingDiscount[],
+  lines: ReadonlyMap<string, BillDiscountLine[]>,
+  destination: readonly BillDiscountLine[],
+  moves: readonly MovedLines[],
+  menuRows: ReadonlyMap<string, string>,
 ): Promise<void> {
-  if (percentagesHeld.size === 0) return;
-  await deletePendingDiscounts(
-    tx,
-    onBill.flatMap(({ id, lineId, origin, sharedFrom, sharedFromPercentBp }) =>
-      origin === "bill_share" &&
-      sharedFromPercentBp !== null &&
-      lineId !== null &&
-      sharedFrom !== null &&
-      percentagesHeld.has(sharedFrom)
-        ? [id]
-        : [],
+  const amounts = new Set(
+    onDestination.flatMap(({ id, action, lineId, setMenuId }) =>
+      action === "discount_amount" && lineId === null && setMenuId === null ? [id] : [],
     ),
   );
+  for (const row of held) {
+    if (row.sharedFrom === null || !amounts.has(row.sharedFrom)) continue;
+    const movedIds = new Set(
+      moves.filter(({ fromBillId }) => fromBillId === row.billId).flatMap(({ lineIds }) => lineIds),
+    );
+    const arrived = charges(sharingLines(destination, movedIds, menuRows));
+    if (arrived === 0) continue;
+    const left = charges(lines.get(row.billId) ?? []);
+    const cents = byQuantity(row.amount!, [left, arrived])[1]!;
+    if (cents > 0) await moveShare(tx, row.id, cents, row.sharedFrom);
+  }
 }
 
 /** Each bill's name as a refusal names it: its number and where it is. */

@@ -232,13 +232,6 @@ Left open:
   another group still refuses a partial move of a line with extras (`tab.transfer_modifier_line`):
   part of a weighed dish.
   **Next action:** decide whether that partial move should split extras too.
-- **A whole-bill percentage can count twice once its original is gone.** Copies of a percentage
-  on other bills, and the amounts dishes carry from it, name the original in
-  `bill_discounts.shared_from`; when the original row is deleted (removed, replaced, written to
-  its invoice, or its bill abandoned) the foreign key empties that link, and dishes that then
-  meet two copies take the percentage twice (10% off a €50 bill split three ways: 12.96 where
-  13.50 is due). **Next action:** a trigger before a row of `bill_discounts` is deleted that
-  points the rows naming it at its lowest surviving whole-bill copy (a migration).
 
 ## Task 16 (#981, counter handover; with B25, B26, B29, B30)
 

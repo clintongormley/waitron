@@ -93,16 +93,14 @@ async function amountOf(tx: Transaction, id: string): Promise<number> {
 }
 
 /**
- * Moves `cents` of amount row `from` into amount row `to`, or into a new share when `to` is a new
- * row's columns, naming `sharedFrom` as the row it was shared from; answers the row it moved into.
- * A `from` left at nothing is deleted.
+ * Moves `cents` of amount row `from` into amount row `to`, or into a new share of `from` when `to`
+ * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted.
  */
 export async function moveShare(
   tx: Transaction,
   from: string,
   cents: number,
   to: string | NewShare,
-  sharedFrom: string = from,
 ): Promise<string> {
   if (to === from) throw new RangeError(`discount ${from} cannot move into itself`);
   const held = await amountOf(tx, from);
@@ -123,7 +121,7 @@ export async function moveShare(
       action: "discount_amount",
       percentBp: null,
       amount: cents,
-      sharedFrom,
+      sharedFrom: from,
     });
   }
   if (cents === held) await deletePendingDiscounts(tx, [from]);
