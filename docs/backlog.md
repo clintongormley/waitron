@@ -325,7 +325,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A1089: setup and backup recovery must distinguish waiting from missing capability.** Separate absent callbacks/services and incompatible or refused retained artifacts from temporary work; offer a supported source, image or recovery choice and any required sign-in there.
   [Audit](backlog/self-service-refusals.md#setup-readiness).
 
-- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 lists the database refusals. The clock refusal at Provision remains open.
+- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 lists the database refusals. Provision can still stall when setup rebuilds a recovery pack after a refusal.
   [Audit](backlog/self-service-refusals.md#setup-state).
 
 - **A1159: some setup databases the box cannot read still refuse Start again.** Unreadable,

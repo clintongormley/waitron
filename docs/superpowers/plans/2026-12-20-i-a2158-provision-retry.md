@@ -3,8 +3,8 @@
 ## Reuse search
 
 - `rg 'activateFirstSetup\(|recoveryDelivery\.consume|assertReady\(' apps packages` found one fix point. Web `first-fiscal-activation.ts:139` and CLI `first-setup-command-activation.ts:60` share `activateFirstSetup`. Keep both adapters. `first-setup-command-deployment.ts:252` only checks production readiness.
-- `git blame` on activation lines 116–120 and test 272, `git log` and `docs/operations/a679-changed-checks.md:2539–45` trace the order to A679 (`4e318802f6`). Confirming you kept the pack grants one activation. Moving readiness first breaks test 200’s requirement to check permission first. Allowing repeat use by attempt ID breaks single use. Follow `first-setup-preparation.ts:150–154`’s check-then-spend pattern with the pack’s own checks.
-- Reuse the status refresh in `first-setup-session.ts`, the fiscal-test refusal in `setup-app.ts:2311` and the existing kept confirmation (`apps/server/src/first-setup-recovery-delivery.test.ts:441–477`). Test 272 reproduced a spent grant, not a browser dead end. The command checks readiness before the pack (`cli.ts:380–391`) and a later process cannot resume (provisioning README:109).
+- `git blame` on activation lines 116–120 and test 272, `git log` and `docs/operations/a679-changed-checks.md:2539–45` trace the order to A679 (`4e318802f6`). Confirming you kept the pack grants one activation. Moving readiness first breaks test 200’s requirement to check permission first. Allowing repeat use by attempt ID breaks single use.
+- Reuse the status refresh in `first-setup-session.ts`, the fiscal-test refusal in `setup-app.ts` and the existing kept confirmation (`apps/server/src/first-setup-recovery-delivery.test.ts:441–477`). Test 272 reproduced a spent grant, not a browser dead end. The command checks readiness before the pack (`cli.ts:380–391`) and a later process cannot resume (provisioning README:109).
 
 **Current design** · Keep the screens on main under DESIGN.md:2521–25. The 7 December 2026 decision is the fallback rule for screens without a drawing. It does not approve these layouts.
 
@@ -17,6 +17,8 @@ Keep A679 and both command checks. In setup-app-first-fiscal.test.ts reuse the l
 In setup-app.ts clear the old acceptance and show the existing fiscal refusal above Reconnect. Keep the existing owner refresh, recovery handling and fresh pack confirmation. Repeat the test, email and pack steps. Check two submissions on the same attempt and revision and reach Done. Leave the separate clock refusal open.
 
 Run setup-app-first-fiscal, first-setup-session, first-setup-activation, first-setup-recovery-delivery and cli-first-setup tests. Two run-it reviews and lane P before watcher landing.
+
+**Review on 20 December.** The simulated server accepted a rebuilt pack. A separate browser check found a new creation time and different document and binding digests. The server accepted a repeat registration of the identical pack and refused the changed one for the same key. The retry remains open pending watcher clearance.
 
 Land-check:
 product: 3-10
