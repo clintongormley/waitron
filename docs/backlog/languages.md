@@ -31,6 +31,7 @@ their full text.
 - **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
   AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the Departments and zones name in Invoices, after lane K's PR 11.
   Data protection is staged in Catalan and Valencian (A2150). Before release check Departments and zones and the Receipts tab against the final Dashboard labels.
+  Table service is staged in Catalan (A2150). Before release, check the floor plan editor labels against the Dashboard.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
   In Appearance and Content and images, check «Rebuts» against the department tab once both translations are available.
   Products is staged in Catalan and Valencian. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged wording in either, and the till's Add allergies, which has no staged Valencian.
