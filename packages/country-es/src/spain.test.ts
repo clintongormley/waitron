@@ -587,11 +587,19 @@ describe("receipt labels", () => {
     expect(SPAIN.receiptLabels?.["es-ES"]?.deferredPayment).toBe("Pago aplazado");
   });
 
-  it("words an advance's line by its table, else by its order number, in Spanish", () => {
+  it.each([
+    ["es-ES", "Pago a cuenta del consumo — 7"],
+    ["ca-ES", "Pagament a compte del consum — 7"],
+    ["ca-ES-valencia", "Pagament a compte del consum — 7"],
+    ["gl-ES", "Pagamento á conta do consumo — 7"],
+    ["eu-ES", "Kontsumoaren konturako ordainketa — 7"],
+  ])("keeps the saved name on an advance at a table in %s", (locale, expected) => {
+    const labels = SPAIN.receiptLabels?.[locale];
+    expect(labels?.paymentOnAccountAtTable.replace("{table}", "7")).toBe(expected);
+  });
+
+  it("words an advance by its order number in Spanish", () => {
     const labels = SPAIN.receiptLabels?.["es-ES"];
-    expect(labels?.paymentOnAccountAtTable.replace("{table}", "7")).toBe(
-      "Pago a cuenta del consumo — 7",
-    );
     expect(labels?.paymentOnAccountForOrder.replace("{number}", "123")).toBe(
       "Pago a cuenta — consumo en pedido 123",
     );
