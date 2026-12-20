@@ -70,6 +70,7 @@ import { DirectCounterBalance } from "../state/counter-owed.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { CounterPaidOrder } from "./counter-paid-order.js";
+import { counterPayRest } from "./counter-pay-rest.js";
 import { counterFloorView } from "./counter-floor-view.js";
 import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
@@ -552,14 +553,6 @@ export class TillCounterScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  #takeRest(outstanding: string): TemplateResult {
-    return html`<section class="pay-rest" data-counter-bill-payments>
-      <p>
-        ${t("table.bill_to_pay").replace("{amount}", () => formatMoney(amountToPay(outstanding), currentLocale()))}
-      </p>
-    </section>`;
-  }
-
   async #showMenu(open: boolean, restoring = false): Promise<void> {
     if (!restoring && !this.wide && open !== this.menuOpen)
       this.#emit("counter-pane", { pane: open ? "menu" : null });
@@ -895,7 +888,7 @@ export class TillCounterScreen extends LitElement {
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${
               this.payRest !== null && !heldOverpaid && totals === nothing
-                ? this.#takeRest(this.payRest)
+                ? counterPayRest(this.payRest)
                 : nothing
             }<till-tender-pay
               .payOffered=${payOffered}
