@@ -866,8 +866,11 @@ it.each([
     history.back();
     await expect.poll(() => settings(app)).toBeTruthy();
     expect(notice()?.message).toBe(words);
+    const escaped = vi.fn();
+    app.addEventListener("wt-close", escaped);
     notice()!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!.click();
     await expect.poll(notice).toBeNull();
+    expect(escaped).not.toHaveBeenCalled();
     expect(settings(app).shadowRoot!.activeElement).toBe(
       settings(app).shadowRoot!.querySelector("h1"),
     );

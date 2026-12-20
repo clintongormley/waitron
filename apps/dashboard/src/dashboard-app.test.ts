@@ -8134,6 +8134,58 @@ describe("the floor plan editor inside the real page", () => {
       return [box.left + box.width / 2, box.top + box.height / 2] as const;
     };
 
+    it.each(["editor", "printers", "devices"] as const)(
+      "leaves the %s page action reachable above a late save refusal",
+      async (name) => {
+        const { el, unmount } =
+          name === "editor"
+            ? await openEditor("en-GB", 1280)
+            : await mountInRealPage(stubApi(), 1280, 844);
+        try {
+          if (name !== "editor") {
+            (name === "printers" ? navPrinters(el) : navDevices(el))!.click();
+            await flush(el);
+          }
+          const screen = el.shadowRoot!.querySelector(
+            name === "editor" ? "dashboard-floor-plan-editor" : `dashboard-${name}-screen`,
+          )!;
+          const button = screen.shadowRoot!.querySelector(
+            {
+              editor: "[data-action=save]",
+              printers: "[data-test=open-add-printer]",
+              devices: "[data-test=open-add-device]",
+            }[name],
+          )!;
+          Object.assign(el, {
+            saveRefusal: { key: "menus.schedule_not_saved", name: "Lunch Menu" },
+          });
+          await flush(el);
+          const box = el.shadowRoot!.querySelector("[data-test=save-refusal]")!;
+          await expect
+            .poll(() => box.getBoundingClientRect().top)
+            .toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
+          expect(box.getBoundingClientRect().height).toBeGreaterThan(0);
+          expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+          expect(el.shadowRoot!.elementFromPoint(...centreOf(button))).toBe(screen);
+          if (name !== "editor") {
+            const table = [...screen.shadowRoot!.querySelectorAll("wt-data-table")].find(
+              (item) => item.getBoundingClientRect().height > 0,
+            )!.shadowRoot!;
+            const toolbar = table.querySelector('[part="toolbar"]')!;
+            expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+              toolbar.getBoundingClientRect().bottom,
+            );
+            if (name === "devices") {
+              const retry = screen.shadowRoot!.querySelector("[data-first-read-retry]")!;
+              expect(el.shadowRoot!.elementFromPoint(...centreOf(retry))).toBe(screen);
+            }
+          }
+        } finally {
+          await unmount();
+        }
+      },
+    );
+
     /** Opens the editor, then raises one alert so the toast opens, and reports another build so the
      * update bar shows. */
     const openWithNotices = async (width: number) => {

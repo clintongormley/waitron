@@ -100,6 +100,7 @@ describe("wt-qr-scanner", () => {
     expect(style.fontSize).toBe("20px");
     expect(parseFloat(style.fontSize)).toBeGreaterThan(hintSize);
     expect(style.fontWeight).toBe("800");
+    expect(style.textWrapStyle).toBe("balance");
     expect(style.fontStyle).toBe("normal");
 
     el.message = "";

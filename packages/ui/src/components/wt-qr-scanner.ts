@@ -42,6 +42,7 @@ export class WtQrScanner extends LitElement {
       }
 
       .form-message {
+        text-wrap: balance;
         --wt-form-message-margin: var(--wt-space-2) 0 var(--wt-space-3);
       }
 

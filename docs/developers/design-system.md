@@ -975,6 +975,9 @@ What each element sends, and what its code does not show at a glance:
   keeps the parent editor open and focuses the list’s direct heading, the page heading, or the
   list itself without scrolling. Call `clear()` from separate toolbar controls. Pass
   `false` as the fourth argument to `render` when the message already appeared in an alert.
+  For a save that fails after its window closed, use
+  `ListRefusalActions.closeAndFocus(event, clear, target)` to dismiss the message and focus the
+  current page heading without passing Close to the enclosing window.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window

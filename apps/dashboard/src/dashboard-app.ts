@@ -5,6 +5,7 @@ import {
   captureAppLinks,
   encodePathSegment,
   LeaveController,
+  ListRefusalActions,
   navigationGuardFor,
   type LeaveReason,
 } from "@waitron/ui";
@@ -62,7 +63,6 @@ import { dashboardAppStyles } from "./dashboard-app.styles.js";
 import { DRAWER_BREAKPOINT, FOLDED_BY_DEFAULT, readStoredFold, storeFold } from "./sidebar-fold.js";
 import { collectSearchDestinations, validSearchDestinationPath } from "./nav-destinations.js";
 import { departmentReceiptSearchDestinations } from "./department-receipt-setting-search.js";
-import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -1181,6 +1181,7 @@ export class DashboardApp extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#saveLayout?.disconnect();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
     this.#menuPeriodUsage = undefined;
@@ -1652,6 +1653,7 @@ export class DashboardApp extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    if (this.saveRefusal || this.#saveLayout) this.#watchSavePlacement();
     if (changed.has("stripPanel")) {
       this.#stopWatchingStripAnchor?.();
       const parts = this.#stripPanelParts();
@@ -2278,12 +2280,66 @@ export class DashboardApp extends LitElement {
     return report;
   }
 
-  #closeSaveRefusal(): void {
-    this.saveRefusal = null;
+  #saveLayout?: ResizeObserver;
+
+  #watchSavePlacement(): void {
+    this.#saveLayout?.disconnect();
+    this.#saveLayout = undefined;
+    const stack = this.renderRoot.querySelector<HTMLElement>(".toast-stack");
+    if (!stack) return;
+    if (!this.saveRefusal) {
+      stack.style.removeProperty("margin-block-start");
+      return;
+    }
     const screen = this.renderRoot.querySelector("main .body > *");
-    const heading = screen?.shadowRoot?.querySelector("h1");
-    if (heading) focusAsHeading(heading);
-    else void this.#focusMain();
+    if (!screen) return;
+    const place = () => {
+      const root = screen.shadowRoot;
+      const title = root?.querySelector("h1");
+      const heading = title?.closest("header, .heading, .page-heading") ?? title;
+      const tabs = root?.querySelector("wt-tabs")?.shadowRoot?.querySelector('[part="tab-row"]');
+      const list = root?.querySelector("dashboard-staff-list")?.shadowRoot ?? root;
+      const table = [...(list?.querySelectorAll("wt-data-table") ?? [])].find(
+        (item) => item.getBoundingClientRect().height > 0,
+      )?.shadowRoot;
+      const origin = (
+        stack.assignedSlot?.parentElement ?? stack.parentElement
+      )?.getBoundingClientRect().bottom;
+      if (origin === undefined) return;
+      const controls = [
+        heading,
+        tabs,
+        root?.querySelector("[data-first-read-failed]"),
+        table?.querySelector('[part="toolbar"]'),
+        table?.querySelector('[part="table-head"]'),
+        table?.querySelector("[data-first-read-failed]"),
+      ];
+      const bottom = Math.max(
+        origin,
+        ...controls.map((part) => part?.getBoundingClientRect().bottom ?? 0),
+      );
+      // On short screens leave the close button in view while the page scrolls underneath.
+      const room = window.innerHeight - origin - stack.offsetHeight;
+      stack.style.marginBlockStart = `clamp(0px, ${bottom - origin}px, calc(${room}px - 2 * var(--wt-space-2)))`;
+    };
+    this.#saveLayout = new ResizeObserver(place);
+    this.#saveLayout.observe(stack);
+    this.#saveLayout.observe(screen);
+    this.#saveLayout.observe(this.renderRoot.querySelector("main")!);
+    place();
+  }
+
+  #closeSaveRefusal(event: Event): void {
+    const screen = this.renderRoot.querySelector("main .body > *");
+    const target =
+      screen?.shadowRoot?.querySelector("h1") ?? this.renderRoot.querySelector<HTMLElement>("main");
+    ListRefusalActions.closeAndFocus(
+      event,
+      () => {
+        this.saveRefusal = null;
+      },
+      target,
+    );
   }
 
   #notices(slot?: string): TemplateResult {
