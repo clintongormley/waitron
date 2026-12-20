@@ -1288,10 +1288,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Cloud's D579 owns dependency updates, the seven-day lag check and portal/image
   qualification under the [approved simple release plan](https://github.com/waitron-io/waitron-cloud/blob/main/docs/superpowers/plans/2026-11-06-simple-private-ui-release.md). [Detail](backlog/architecture.md#clouds-shared-ui-release-still-needs-dependency-updates-and-portal-qualification)
 
-- **Loose ends left by the tenant-column removal (#378, 2026-09-16).** Index and key names that
-  still read `tenant`.
-  [Detail](backlog/architecture.md#loose-ends-left-by-the-tenant-column-removal-378-2026-09-16)
-
 - **Go-live day steps.**
   [Detail](backlog/architecture.md#go-live-day-steps).
 

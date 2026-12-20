@@ -915,7 +915,7 @@ CREATE TABLE `print_agents` (
 	`enrolled_at` text NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `print_agents_tenant_node_key` ON `print_agents` (`node_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `print_agents_node_key` ON `print_agents` (`node_id`);--> statement-breakpoint
 CREATE TABLE `printers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`kind` text DEFAULT 'receipt' NOT NULL,
@@ -1374,7 +1374,7 @@ CREATE TABLE `purchase_invoices` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `purchase_invoices_supplier_number_key` ON `purchase_invoices` (`supplier_tax_id`,`supplier_invoice_number`,cast("issued_on" as integer));--> statement-breakpoint
-CREATE INDEX `purchase_invoices_tenant_received_idx` ON `purchase_invoices` (`received_on`);--> statement-breakpoint
+CREATE INDEX `purchase_invoices_received_idx` ON `purchase_invoices` (`received_on`);--> statement-breakpoint
 CREATE TABLE `device_profiles` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

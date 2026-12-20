@@ -97,13 +97,6 @@ A box moved from fiscal-verifactu to fiscal-none still does not re-protect or wa
 fiscal set's retained tables (`verifactu_records` and other declarations).
 That fiscal protection decision remains outside A646's optional-module repair.
 
-## These index and key names still read `tenant`, and the columns they name are gone
-
-A1308 leaves these names with the slices that own their tables:
-
-- `print_agents_tenant_node_key` and `purchase_invoices_tenant_received_idx`: the devices and
-  menu areas; no slice plan names their rename yet.
-
 ## A913's fix items: general code English only
 
 **2026-11-15, A1308 vb6:** the retired venue fixture field is removed. The historical
@@ -385,10 +378,6 @@ OPEN.
   `docs/developers/conventions-data.md`); `apps/server/src/append-only-watch.ts` reads only the
   triggers' stored text. Whether anything on a running server can turn the pragma off is
   unmeasured.
-
-## Loose ends left by the tenant-column removal (#378, 2026-09-16)
-
-- [Index and key names that still read `tenant`](#these-index-and-key-names-still-read-tenant-and-the-columns-they-name-are-gone).
 
 ## A974 review assertion gaps
 
