@@ -490,8 +490,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   and returns on devices without a counter remain open.
   With one counter, Menu keeps the room’s dishes and **A name** shows the counter.
   With several counters, an order started in a room asks which counter will handle
-  collection. A changed counter price also needs a second Send. Still to come are the order
-  bar, matching dishes across menus, adding to an open bill
+  collection. A changed counter price also needs a second Send. A table or counter can take
+  a dish from another menu when one offer matches the product and variant and the published
+  allergens agree. Still to come are the order bar, adding to an open bill
   and custom items before choosing a place.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).

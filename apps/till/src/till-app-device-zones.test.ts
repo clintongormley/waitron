@@ -1,4 +1,5 @@
 import { TableDraftSend } from "./screens/table-draft-send.js";
+import { decimal } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
@@ -111,6 +112,22 @@ const floorZones: FloorZone[] = zones.map((zone) => ({
   layoutSetName: null,
   layoutDue: null,
 }));
+function otherMenu(zone: string, price: string, versionId = "v2") {
+  const offers = zoneOffers(zone);
+  offers.menus = servedMenus(
+    [{ id: "other", name: "Other", isDefault: true, versionId }],
+    [{ id: "other-coffee", menuId: "other", productId: "coffee" }],
+  );
+  offers.defaultMenuId = "other";
+  Object.assign(offers.offers[0]!, {
+    id: "other-coffee",
+    menuId: "other",
+    unitPrice: price,
+    grossPrice: price,
+  });
+  return offers;
+}
+
 const zoneOffers = (id: string): ZoneOffers => ({
   service: {
     open: true,
@@ -1487,9 +1504,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
         else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
-          const offers = zoneOffers("shop");
-          Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
-          api.listZoneOffers.mockResolvedValue(offers);
+          moved.lines = [{ menuItemId: "other-coffee", quantity: "1.000" }];
+          api.listZoneOffers.mockResolvedValue(otherMenu("shop", "3.00"));
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
         await expect.element(button("Send 1")).toBeDisabled();
@@ -1509,6 +1525,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         } else if (!start) {
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
+          expect(screen.store.lines[0]?.placementReview?.before).toEqual(decimal("2.00"));
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
@@ -2787,6 +2804,8 @@ describe("a handheld's zones", () => {
     "phone repriced",
     "held",
     "changed quantity",
+    "other menu",
+    "late repriced",
     "pay first",
     "pay first repriced",
   ];
@@ -2796,6 +2815,7 @@ describe("a handheld's zones", () => {
       const held = kind === "held";
       const changed = kind === "changed quantity";
       const payFirst = kind.startsWith("pay first");
+      const cross = kind === "other menu" || kind === "late repriced";
       const repriced = kind.endsWith("repriced");
       const phone = kind.startsWith("phone");
       if (kind !== "phone-portrait") {
@@ -2845,7 +2865,8 @@ describe("a handheld's zones", () => {
         for (const [i, id] of ["first", "later"].entries())
           screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
       }
-      if (repriced) {
+      if (cross) api.listZoneOffers.mockResolvedValue(otherMenu(zone, "2.00"));
+      else if (repriced) {
         const offers = zoneOffers(zone);
         Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
         api.listZoneOffers.mockResolvedValue(offers);
@@ -2891,7 +2912,7 @@ describe("a handheld's zones", () => {
       await page
         .elementLocator(el.shadowRoot!.querySelector("till-order-destination")!)
         .getByRole("button", {
-          name: skip ? "No guests" : payFirst || repriced || held ? "Seat" : "Send 1",
+          name: skip ? "No guests" : payFirst || (repriced && !cross) || held ? "Seat" : "Send 1",
           exact: true,
         })
         .click();
@@ -2961,11 +2982,23 @@ describe("a handheld's zones", () => {
           closesAt: "22:00",
         });
       moveBill.mockImplementationOnce(async (_id, _to, _rev, { placement }) => {
+        if (kind === "late repriced")
+          api.listZoneOffers.mockResolvedValue(otherMenu(zone, "3.00", "v3"));
         drafts.save(seated.party.id, {
           billId: id,
           draftId: null,
           revision: 0,
-          lines: changed ? [{ ...placement.lines[0], quantity: "2" }] : placement.lines,
+          lines: cross
+            ? [
+                {
+                  ...placement.lines[0],
+                  menuItemId: "other-coffee",
+                  menuVersionId: kind === "late repriced" ? "v3" : "v2",
+                },
+              ]
+            : changed
+              ? [{ ...placement.lines[0], quantity: "2" }]
+              : placement.lines,
         });
         api.getTablesState.mockImplementation(async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
@@ -3010,7 +3043,9 @@ describe("a handheld's zones", () => {
         );
         const moved = el.shadowRoot!.querySelector("till-table-order-screen")!;
         expect(moved.orderId).toBe(id);
-        expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer");
+        expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe(
+          cross ? "other-coffee" : "coffee-offer",
+        );
         if (repriced) {
           const reason = page.getByText("Room price").element();
           expect.soft(getComputedStyle(reason).fontWeight).toBe("400");
