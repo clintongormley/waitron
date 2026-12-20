@@ -756,3 +756,51 @@ it.each(["timeout", "reopened"])(
     expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
   },
 );
+
+it.each(["replace", "count-paid"] as const)(
+  "opens Counter cash only when the box confirms replacement, winning choice %s",
+  async (readerChoice) => {
+    const bill = partPaid();
+    const waiting = cardPaymentOf({
+      state: "pending",
+      submissionId: "original",
+      applied: bill.outstanding,
+      canChoose: true,
+    });
+    const held = {
+      ...bill,
+      reserved: bill.outstanding,
+      outstanding: "0.00",
+      payments: [...bill.payments, waiting],
+    };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const payment = { ...waiting, canChoose: undefined, readerChoice };
+    const balance = {
+      ...(readerChoice === "replace" ? bill : held),
+      payments: [...bill.payments, payment],
+    };
+    el.api.dropWholeBill = vi.fn();
+    el.api.checkBillReaderPayment = vi
+      .fn()
+      .mockResolvedValue({ outcome: "pending", payment, balance });
+    vi.mocked(el.api.getBillBalance).mockResolvedValue(balance);
+    const cash = tender.shadowRoot!.querySelector<
+      HTMLElement & { unavailable: boolean; loading: boolean }
+    >(".pay")!;
+    expect(cash.unavailable).toBe(false);
+    cash.click();
+    await flush(el, 10);
+    expect(el.api.checkBillReaderPayment).toHaveBeenCalledWith(id, "original", {
+      choice: "replace",
+    });
+    if (readerChoice === "replace") {
+      expect(el.api.dropWholeBill).toHaveBeenCalledWith(id, "original");
+      expect(cash.isConnected).toBe(false);
+      expect(cashScreen(tender)).not.toBeNull();
+    } else {
+      expect(cashScreen(tender)).toBeNull();
+      expect(cash.loading).toBe(false);
+      expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
+    }
+  },
+);

@@ -53,7 +53,7 @@ export function owedOf(balance: BillBalance): Owed {
   if (
     held
       ? compareDecimal(outstanding, decimal("0")) <= 0
-      : balance.payments.some((p) => p.state === "pending")
+      : balance.payments.some((p) => p.state === "pending" && p.readerChoice !== "replace")
   )
     return { refusal: "sale.payment_in_flight" };
   return balance.status === "placed" && compareDecimal(outstanding, decimal("0")) > 0

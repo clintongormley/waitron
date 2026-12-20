@@ -34,6 +34,7 @@ import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/sha
 import {
   amountOf,
   owedFrom,
+  owedOf,
   readsOwed,
   type Owed,
   type OwedReader,
@@ -590,7 +591,7 @@ export class TillTenderPay extends LitElement {
     if (!readsOwed(this)) return open();
     const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
     this.owedAsk = ask;
-    void owedFrom(this.readOwed!, ask.orderId).then((owed) => {
+    const finish = (owed: Owed) => {
       if (this.owedAsk !== ask) return;
       const current =
         ask.visit === this.store.loadGeneration &&
@@ -601,7 +602,14 @@ export class TillTenderPay extends LitElement {
         readsOwed(this);
       this.owedAsk = current ? { ...ask, owed } : undefined;
       if (current && "amount" in owed) open();
-    });
+    };
+    const replacement = this.pending.replacement;
+    if (!replacement) return void owedFrom(this.readOwed!, ask.orderId).then(finish);
+    void this.pending
+      .check(replacement.submissionId, (bill) => finish(owedOf(bill)), "replace")
+      .finally(() => {
+        if (this.owedAsk === ask) this.owedAsk = undefined;
+      });
   }
 
   @property({ type: Boolean }) hasSetMenus = false;

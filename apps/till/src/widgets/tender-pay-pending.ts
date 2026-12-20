@@ -27,10 +27,17 @@ export class TenderPayPending {
 
   constructor(private readonly host: TillTenderPay) {}
 
+  get replacement() {
+    const bill = this.host.directBalance;
+    if (!bill || compareDecimal(decimal(bill.outstanding), decimal("0")) > 0) return;
+    return bill.payments.find((p) => p.canChoose);
+  }
+
   get fullyHeld(): boolean {
     const bill = this.host.directBalance;
     return (
       bill !== undefined &&
+      !this.replacement &&
       reservedOf(bill) !== null &&
       compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
     );
@@ -80,7 +87,7 @@ export class TenderPayPending {
 
   readonly check = async (
     submissionId: string,
-    done?: () => void,
+    done?: (balance: BillBalance) => void,
     choice?: BillPaymentView["readerChoice"],
   ) => {
     const { readerApi, directBalance, store } = this.host;
@@ -121,7 +128,8 @@ export class TenderPayPending {
         return;
       }
       this.#unread = undefined;
-      if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
+      if (result.outcome !== "pending" || result.payment?.readerChoice === "replace")
+        readerApi.dropWholeBill(id, submissionId);
       const detail = this.host.cardRetryDetail;
       const reader =
         detail?.submissionId === submissionId
@@ -136,7 +144,7 @@ export class TenderPayPending {
           reader?.printsOwnSlipAutomatically ? undefined : payment.id,
         );
       else this.host.onBalance?.(balance);
-      done?.();
+      if (choice !== "replace" || payment?.readerChoice === "replace") done?.(balance);
       if (ticket)
         this.host.directPayment?.settled(
           received ? { ...ticket, payment, slipPaymentId: payment.id } : ticket,
