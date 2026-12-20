@@ -64,7 +64,8 @@ export function daySource(day: DaySource | undefined, season: string | undefined
         fact.date === day.date &&
         (fact.name === special ||
           fact.englishName === special ||
-          holidayDisplayName(fact, "gl") === special),
+          holidayDisplayName(fact, "gl") === special ||
+          holidayDisplayName(fact, "ca") === special),
     );
   const name = specialIsHoliday ? "" : (holiday ?? "");
   return {

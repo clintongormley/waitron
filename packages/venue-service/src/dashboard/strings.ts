@@ -2256,7 +2256,7 @@ const ca = {
   "month.next": "Mes següent",
   "month.rows": "Files:",
   "month.top_bar": "Barra superior:",
-  "month.bottom_bar": "A baix:",
+  "month.bottom_bar": "Barra inferior:",
   "month.department_closed": "{name} tancat",
   "month.no_orders": "Tancat",
   "month.range": "{name} {range}",
