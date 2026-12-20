@@ -51,9 +51,7 @@ import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
-const settled = async (reads: (Promise<void> | undefined)[]): Promise<void> => {
-  await Promise.allSettled(reads);
-};
+const settled = (reads: (Promise<void> | undefined)[]) => Promise.allSettled(reads).then(() => {});
 
 interface AttendanceEditor {
   kind: "request" | "disagree";

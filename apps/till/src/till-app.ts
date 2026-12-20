@@ -6564,7 +6564,7 @@ export class TillApp extends LitElement {
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-        .retryKitchen=${() => this.#boot()}
+        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.#boot())}
         .legalName=${this.issuer?.venueName ?? ""}
         .deviceId=${this.deviceId}
         .canChooseDevice=${this.devTab || this.devDevices !== undefined}

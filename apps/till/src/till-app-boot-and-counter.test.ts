@@ -710,6 +710,39 @@ describe("till-app session activity", () => {
     });
   });
 
+  it("a keyboard Try again on a kitchen read that then loads hands focus to the kitchen board's heading", async () => {
+    const getDeviceStationScreen = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue({ stations: [] });
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "station-device",
+        name: "Grill",
+        formFactor: "kds",
+        kitchenScreens: [kitchenScreen("station")],
+      }),
+      getDeviceStationScreen,
+      listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
+    });
+    const retry = await vi.waitFor(() => {
+      const button = lock(el)?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button ?? null).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(deepActiveElement()?.localName, "focus on the board's heading").toBe("h1"),
+    );
+    const heading = deepActiveElement()!;
+    expect((heading.getRootNode() as ShadowRoot).host.localName).toBe("till-kitchen-device-header");
+    expect(composedContains(el.shadowRoot!.querySelector("till-station-screen")!, heading)).toBe(
+      true,
+    );
+  });
+
   it.each([
     [["take-orders"], true],
     [[], false],

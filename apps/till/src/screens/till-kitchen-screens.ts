@@ -1,5 +1,7 @@
 import { StationScreenSettings, stationIds } from "../state/station-screen-settings.js";
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing, type LitElement, type TemplateResult } from "lit";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { readSetting, writeSetting } from "../state/local-storage.js";
 import type { BoardSize } from "../widgets/kitchen-device-header.js";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -61,6 +63,19 @@ interface KitchenHost {
   ): K | "action.back_to_floor" | "action.back";
   requestUpdate(): void;
 }
+/** The first `tag` in `host`'s shadow tree, once each Lit host on the way has drawn. */
+async function drawnDeep(host: Element, tag: string): Promise<Element | undefined> {
+  if ("updateComplete" in host) await (host as LitElement).updateComplete;
+  const root = host.shadowRoot;
+  const found = root?.querySelector(tag);
+  if (!root || found) return found ?? undefined;
+  for (const child of root.querySelectorAll("*")) {
+    const deep = child.shadowRoot ? await drawnDeep(child, tag) : undefined;
+    if (deep) return deep;
+  }
+  return undefined;
+}
+
 export class TillKitchenScreens {
   readonly #clock: TickingClock;
   #checks?: AbortController;
@@ -106,6 +121,21 @@ export class TillKitchenScreens {
     if (signal.aborted || request < this.#applied) return;
     this.#applied = request;
     if (boardKey(identity) !== this.#key) this.host.changed();
+  }
+  /** Kitchen startup's Try again on the lock screen. When it held focus and the board replaces the
+   * lock screen, focus that fell to the page goes to the board's heading. */
+  async retryFromLock(app: LitElement, boot: () => Promise<void>): Promise<void> {
+    const lock = app.renderRoot.querySelector("till-lock-screen");
+    const focused = lock !== null && composedContains(lock, deepActiveElement());
+    await boot();
+    if (!focused) return;
+    await app.updateComplete;
+    if (lock.isConnected) return;
+    const heading = (await drawnDeep(app, "till-kitchen-device-header"))?.shadowRoot?.querySelector(
+      "h1",
+    );
+    const active = deepActiveElement();
+    if (heading && (active === null || active === document.body)) focusAsHeading(heading);
   }
   #initialDeviceStation?: DeviceStationScreen;
   get initialDeviceStation() {
