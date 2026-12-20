@@ -8,7 +8,8 @@ import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   detailsHeading,
-  groupName,
+  FLOOR_JOIN_SEPARATOR,
+  normalGroupName,
   joinMembersById,
   mergeMembersOf,
   tightName,
@@ -44,7 +45,10 @@ export function orderTableHeading(
   party: TableParty | null,
 ): string {
   const table = orderMenuTable(tables, activeTableId, party);
-  const joinedName = table?.today?.joinId == null ? null : groupName(mergeMembersOf(tables, table));
+  const joinedName =
+    table?.today?.joinId == null
+      ? null
+      : (table.today.joinName ?? normalGroupName(mergeMembersOf(tables, table)));
   return table
     ? detailsHeading(table, joinedName)
     : party === null
@@ -59,7 +63,9 @@ export function orderShortTableHeading(
   fallback: string,
 ): string {
   const table = orderMenuTable(tables, activeTableId, party);
-  return table === undefined ? fallback : tightName(table, joinMembersById(tables));
+  return table === undefined
+    ? fallback
+    : tightName(table, joinMembersById(tables), FLOOR_JOIN_SEPARATOR);
 }
 
 interface TablePartyMenuOptions {
