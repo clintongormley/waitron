@@ -856,7 +856,22 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     );
     expect(await response.text()).toContain(setupPageWords.es.title);
     const words = setupPageWords[locale];
-    expect(words.lang).toBe(locale);
+    expect(words.addressFixed + words.addressReadOnly).not.toMatch(/contenidor/i);
+    const english = setupPageWords.en;
+    try {
+      setupPageWords.en = words;
+      const refused = await app.request("/setup", {
+        method: "POST",
+        body: new URLSearchParams({ serverUrl: "invalid" }),
+      });
+      expect(refused.status).toBe(400);
+      const html = await refused.text();
+      expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).toContain(words.invalidAddress);
+      expect(html).toContain(words.addressLabel);
+    } finally {
+      setupPageWords.en = english;
+    }
     expect(words.invalidAddress).toContain("https://");
     expect(words.resetting("1:23")).toContain("1:23");
   },

@@ -83,6 +83,7 @@ export const TRUST_PAGE_WORDS = {
   "ca-ES": trustCa,
   "ca-ES-valencia": {
     ...trustCa,
+    get: "Obtín el certificat",
     title: "Waitron — connecta’t a este servidor",
     heading: 'Connecta’t <span class="accent">de manera segura</span> a este servidor Waitron',
     spareLead: (link: string) =>

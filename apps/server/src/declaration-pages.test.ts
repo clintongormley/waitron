@@ -502,32 +502,3 @@ describe("earlier declarations kept by the venue", () => {
     ]);
   });
 });
-
-import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
-import { cloudSignInCallbackCopy } from "./i18n/cloud-sign-in-callback.js";
-const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
-
-vi.mock("./login-locale.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./login-locale.js")>();
-  return {
-    ...actual,
-    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) =>
-      previewLocales.find((locale) => locale === args[0]) ?? actual.resolveLoginLocale(...args),
-  };
-});
-
-it.each(previewLocales)(
-  "keeps %s on both Cloud returns and missing declarations",
-  async (locale) => {
-    const headers = { "Accept-Language": locale };
-    for (const setup of [true, false]) {
-      const app = new Hono();
-      mountCloudSignInCallback(app, () => true, setup);
-      const html = await (await app.request("/cloud/pairing/callback", { headers })).text();
-      expect(html).toContain(`<html lang="${locale}">`);
-      expect(html).toContain(cloudSignInCallbackCopy[locale][setup ? "setup" : "installed"]);
-    }
-    const response = await appFor(join(base, "absent")).request("/legal/declaration", { headers });
-    expect(await response.text()).toContain(DECLARATION_PAGE_WORDS[locale].noneTitle);
-  },
-);

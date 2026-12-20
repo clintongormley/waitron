@@ -44,7 +44,7 @@ const printCa: SetupPageWords = {
   lang: "ca-ES",
   title: "Agent d’impressió de Waitron",
   addressLabel: addressLabels.ca,
-  addressFixed: "El contenidor de l’agent fixa l’adreça del servidor i no es pot canviar aquí.",
+  addressFixed: "La configuració de l’agent fixa l’adreça del servidor i no es pot canviar aquí.",
   addressPrompt:
     "Introdueix l’adreça del servidor del local per connectar aquest agent d’impressió.",
   invalidAddress: "Introdueix l’adreça del servidor, començant per https://",
@@ -84,7 +84,7 @@ const printCa: SetupPageWords = {
     "Aquesta pàgina de configuració no està disponible a la xarxa mentre l’agent d’impressió està connectat.",
   requestFailed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   alreadyJoined: "Aquest agent d’impressió ja està vinculat a un servidor.",
-  addressReadOnly: "El contenidor de l’agent fixa l’adreça del servidor.",
+  addressReadOnly: "La configuració de l’agent fixa l’adreça del servidor.",
   resetUnavailable: "Ara no es pot restablir la connexió de xarxa.",
   noReset: "No hi ha cap restabliment de xarxa pendent per cancel·lar.",
 };
@@ -95,7 +95,7 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     ...printCa,
     lang: "ca-ES-valencia",
     addressLabel: addressLabels["ca-ES-valencia"],
-    addressFixed: "El contenidor de l’agent fixa l’adreça del servidor i no es pot canviar ací.",
+    addressFixed: "La configuració de l’agent fixa l’adreça del servidor i no es pot canviar ací.",
     addressPrompt:
       "Introduïx l’adreça del servidor del local per a connectar este agent d’impressió.",
     invalidAddress: "Introduïx l’adreça del servidor, començant per https://",

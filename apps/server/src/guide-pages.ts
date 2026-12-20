@@ -364,7 +364,7 @@ export function renderLogoBoxPage(
 }
 
 export const BOX_LANGUAGE = "box-language";
-const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
+export const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
 
 export function boxMessageLocale(c: Context): SupportedLocale {
   const choice = c.req.query(BOX_LANGUAGE);

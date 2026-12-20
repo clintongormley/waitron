@@ -40,10 +40,6 @@ const SPANISH_LEVEL_NAMES: Readonly<Record<RecoveryLevel, string>> = {
   recovery: "recuperación",
 };
 
-/**
- * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
- * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
- */
 const freeSpaceCa = (amount: string): RecoveryDetail => [
   "Espai lliure al disc del servidor",
   `${amount}.`,
@@ -57,6 +53,11 @@ export const FREE_SPACE = {
   "ca-ES": freeSpaceCa,
   "ca-ES-valencia": freeSpaceCa,
 };
+
+/**
+ * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
+ * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
+ */
 export const RECOVERY_PAGE_WORDS: Readonly<
   Record<
     SupportedLocale,

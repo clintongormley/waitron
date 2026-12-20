@@ -1,6 +1,12 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
-import { BOX_BUTTON_STYLE, formLine, boxLanguage, renderBoxPage } from "./guide-pages.js";
+import {
+  BOX_BUTTON_STYLE,
+  BOX_LANGUAGES,
+  formLine,
+  boxLanguage,
+  renderBoxPage,
+} from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { CONNECTION_TEXT, CONNECTION_DEVICES } from "./connection-bootstrap-strings.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
@@ -9,7 +15,7 @@ import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { FREE_SPACE } from "./i18n/recovery-page.js";
 import type { TrustPageInput } from "./trust-page.js";
-import { formatBytes, SUPPORTED_LOCALES } from "@waitron/shared";
+import { formatBytes } from "@waitron/shared";
 
 function escape(value: string): string {
   return value
@@ -172,7 +178,7 @@ button?.addEventListener("click", async () => {
     status.textContent = healthy && continuationRequired ? words.certificateReady : words.needed;
   } finally { button.disabled = false; check.disabled = false; stop.disabled = false; }
 });`;
-  const links = SUPPORTED_LOCALES.map(({ code }) => {
+  const links = BOX_LANGUAGES.map(({ code }) => {
     const tag = boxLanguage(code);
     return `<a href="?lang=${tag}" lang="${tag}"${locale === tag ? ' aria-current="page"' : ""}>${CONNECTION_TEXT[tag].languageName}</a>`;
   });

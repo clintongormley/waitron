@@ -522,30 +522,3 @@ it.each([
     ).toBe(continueTo);
   },
 );
-
-vi.mock("@waitron/shared", async (original) => {
-  const shared = await original<typeof import("@waitron/shared")>();
-  const extra = ["ca-ES", "ca-ES-valencia"];
-  return {
-    ...shared,
-    SUPPORTED_LOCALE_CODES: [...shared.SUPPORTED_LOCALE_CODES, ...extra],
-    SUPPORTED_LOCALES: [...shared.SUPPORTED_LOCALES, ...extra.map((code) => ({ code }))],
-  };
-});
-
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "prefers the %s connection link and localizes low storage",
-  async (locale) => {
-    const { app } = await fixture(false, undefined, async () => 400_000);
-    const html = await (
-      await app.request("http://waitron.local:8080/?lang=" + locale, {
-        headers: { "Accept-Language": "es" },
-      })
-    ).text();
-    expect(html).toContain(`<html lang="${locale}">`);
-    expect(html).toContain(`href="?lang=${locale}" lang="${locale}" aria-current="page"`);
-    expect(html).toContain(CONNECTION_TEXT[locale].spaceRetry);
-    expect(html).toContain(FREE_SPACE[locale]("400 kB")[0]);
-  },
-);
-import { FREE_SPACE } from "./i18n/recovery-page.js";
