@@ -165,8 +165,13 @@ for (const { locale, edit, remove, use } of [
         const button = el.shadowRoot!.querySelector(`[data-test=${test}]`)!;
         expect(button.textContent!.trim()).toBe(label);
         expect(
-          page.getByRole("button", { name: `${label}: ${name}`, exact: true }).query(),
-          `a button named "${label}: ${name}"`,
+          page
+            .getByRole(test.startsWith("edit-") ? "link" : "button", {
+              name: `${label}: ${name}`,
+              exact: true,
+            })
+            .query(),
+          `an action named "${label}: ${name}"`,
         ).not.toBeNull();
       }
       await userEvent.keyboard("{Escape}");
@@ -350,6 +355,14 @@ it("previews the stored image when editing", async () => {
 });
 
 it("opens Edit from the viewer and links to the photo's uses", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => {
+    push.mockRestore();
+  });
   const client = api();
   client.getImage.mockResolvedValue({
     image,
@@ -359,8 +372,13 @@ it("opens Edit from the viewer and links to the photo's uses", async () => {
   thumbnail().click();
   const viewer = await openedViewer();
   const edit = viewer.querySelector<HTMLElement>("[data-test=edit-preview]");
-  expect(edit).not.toBeNull();
+  expect(location.pathname).toBe("/images/photo/one");
+  expect(edit?.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
+    "/images/photo/one/view/edit",
+  );
   edit!.click();
+  expect(location.pathname).toBe("/images/photo/one/view/edit");
+  expect(push).toHaveBeenCalledTimes(1);
   await expect.poll(() => el.shadowRoot!.querySelector("[data-test=save]")).toBeTruthy();
   expect(el.shadowRoot!.querySelector("[data-test=image-preview]")).toBeNull();
   await expect
@@ -675,7 +693,7 @@ it("shows usage links and blocks a delete when the server reports uses", async (
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Breakfast"));
-  expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
+  expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
     "/products/product/product-1",
   );
   expect(deleteConfirm()?.disabled).toBe(true);
@@ -699,7 +717,7 @@ it("links a blocking variant use to the variant's own product page, not its pare
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Large"));
-  expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
+  expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
     "/products/product/variant-1",
   );
   expect(deleteConfirm()?.disabled).toBe(true);
@@ -1775,7 +1793,7 @@ it("clears a failed load's message once the server answers again", async () => {
 });
 
 const thumbnail = (id = "one") =>
-  el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-test=preview-${id}]`)!;
+  el.shadowRoot!.querySelector<HTMLAnchorElement>(`[data-test=preview-${id}]`)!;
 const viewer = () => el.shadowRoot!.querySelector<HTMLElement>("wt-modal[data-test=image-preview]");
 async function openedViewer(): Promise<HTMLElement> {
   await vi.waitFor(() => expect(viewer()?.shadowRoot?.querySelector("dialog")?.open).toBe(true));
@@ -1828,12 +1846,15 @@ for (const [locale, label] of [
   ["en-GB", "Preview"],
   ["es-ES", ES["image.preview_open"]],
 ]) {
-  it(`names the thumbnail's button as a preview of the image, and shows that it opens one (${locale})`, async () => {
+  it(`names the thumbnail's link as a preview of the image, and shows that it opens one (${locale})`, async () => {
     setLocale(locale);
     await mount();
     expect(thumbnail().getAttribute("aria-label")).toBe(`${label}: Pan`);
     expect(thumbnail().querySelector(".chip")).toBeNull();
-    expect(thumbnail().type).toBe("button");
+    expect(thumbnail().getAttribute("href")).toBe("/images/photo/one");
+    expect(
+      el.shadowRoot!.querySelector("[data-test=edit-one]")?.closest("a")?.getAttribute("href"),
+    ).toBe("/images/photo/one/view/edit");
   });
 }
 
@@ -1928,11 +1949,11 @@ it("keeps the library's search, sort, filter and page when following an image us
   );
   link.dispatchEvent(nativeClick);
   expect(handled).toBe(false);
-  expect(location.pathname).toBe("/images");
+  expect(location.pathname).toBe("/images/photo/one");
   expect(replace).not.toHaveBeenCalled();
   link.addEventListener("click", (event) => event.preventDefault(), { capture: true, once: true });
   link.click();
-  expect(location.pathname).toBe("/images");
+  expect(location.pathname).toBe("/images/photo/one");
   expect(replace).not.toHaveBeenCalled();
   await userEvent.click(link);
   expect(location.pathname).toBe("/products/product/toast");
@@ -2583,3 +2604,98 @@ it.each(["viewer", "editor"])(
     expect(retries()).toHaveLength(0);
   },
 );
+
+it.each(["", "/view/edit"])("opens a photo outside the page by address %s", async (suffix) => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images/photo/other" + suffix + "?image-search=bread");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const client = api();
+  client.getImage.mockResolvedValue({
+    image: { ...image, id: "other", names: { es: "Toast" } },
+    uses: [],
+  });
+  await mount(client);
+  if (suffix) {
+    await expect
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name-es]")
+            ?.value,
+      )
+      .toBe("Toast");
+    click(".photo-editor wt-button[slot=cancel]");
+  } else {
+    const modal = await openedViewer();
+    expect((modal as HTMLElement & { heading: string }).heading).toBe("Toast");
+    click("[data-test=close-preview]");
+  }
+  expect(client.getImage).toHaveBeenCalledWith("other");
+  await expect.poll(() => location.pathname + location.search).toBe("/images?image-search=bread");
+});
+
+it.each([
+  ["image.not_found", "This photo is no longer available."],
+  ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
+])("clears a refused photo link but keeps the search for %s", async (code, message) => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images/photo/other/view/edit?image-search=bread");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const client = api();
+  client.getImage.mockRejectedValueOnce({ code });
+  await mount(client);
+  expect(location.pathname + location.search).toBe("/images?image-search=bread");
+  const notice =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
+  expect(notice?.message).toBe(message);
+  const count = el.shadowRoot!.querySelector(".photo-count")!;
+  expect(notice!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    count.getBoundingClientRect().bottom,
+  );
+  notice!.dispatchEvent(new CustomEvent("wt-close"));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});
+
+it("retries a temporary photo read and ignores its late refusal after another photo opens", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images/photo/other");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const pending = deferred<never>();
+  const client = api();
+  client.getImage
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(pending.promise);
+  await mount(client);
+  click("[data-first-read-retry]");
+  expect(client.getImage).toHaveBeenNthCalledWith(2, "other");
+  thumbnail().click();
+  await openedViewer();
+  pending.reject({ code: "image.not_found" });
+  await pending.promise.catch(() => undefined);
+  await el.updateComplete;
+  expect(location.pathname).toBe("/images/photo/one");
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});
+
+it("keeps the picker's preview and editor independent of the parent address", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  const parent = "/images/photo/other/view/edit";
+  history.replaceState(null, "", parent);
+  onTestFinished(() => history.replaceState(state, "", address));
+  const client = await mount(api(), true);
+  expect(client.getImage).not.toHaveBeenCalled();
+  thumbnail().click();
+  await openedViewer();
+  expect(location.pathname).toBe(parent);
+  click("[data-test=close-preview]");
+  await el.updateComplete;
+  expect(location.pathname).toBe(parent);
+  click("[data-test=edit-one]");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
+  expect(location.pathname).toBe(parent);
+});

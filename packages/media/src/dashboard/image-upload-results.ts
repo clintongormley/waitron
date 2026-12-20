@@ -1,3 +1,4 @@
+import { photoHref, followPhoto } from "./image-address.js";
 import { codeMessage, currentLocale, formatBytes } from "@waitron/dashboard-kit";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { html, nothing } from "lit";
@@ -59,6 +60,7 @@ function outcome(item: BatchPhoto, actions: Actions) {
     return {
       kind: "reused",
       text: t("image.duplicate_reused"),
+      href: photoHref(image.id, true),
       label: t("image.edit"),
       run: () => actions.edit(image),
       disabled: actions.editDisabled,
@@ -165,7 +167,9 @@ export function renderUploadResults(
                                 variant="secondary"
                                 aria-label=${`${result.label} ${name}`}
                                 ?disabled=${"disabled" in result && result.disabled === true}
-                                @click=${result.run}
+                                ?data-own-click=${"href" in result}
+                                .href=${"href" in result ? result.href : undefined}
+                                @click=${"href" in result ? (event: MouseEvent) => followPhoto(event, result.run!) : result.run}
                                 >${result.label}</wt-button
                               >`
                             : nothing

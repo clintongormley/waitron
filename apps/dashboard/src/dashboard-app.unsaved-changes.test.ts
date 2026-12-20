@@ -1183,7 +1183,10 @@ it.each([
   },
 );
 
-it.each(["sidebar", "alert"])("restores the library on Back and resets after %s", async (exit) => {
+it.each([
+  { exit: "sidebar", source: "preview" },
+  { exit: "alert", source: "dirty editor" },
+])("Back from a $source use, then $exit", async ({ exit, source }) => {
   const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
   const image = {
     id: "bread",
@@ -1200,7 +1203,7 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
     height: 400,
   };
   const queries: URLSearchParams[] = [];
-  const { app } = await mount(
+  const mounted = await mount(
     {
       getMe: async () => ({
         personId: "p1",
@@ -1248,6 +1251,7 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
       throw new Error(`Unexpected request ${url}`);
     },
   );
+  const { app } = mounted;
   await navigationGuardFor(window)!.write("/images");
   const library = () => app.shadowRoot!.querySelector("dashboard-image-library")?.shadowRoot;
   const root = () => library()!;
@@ -1281,7 +1285,25 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
   root().querySelector<HTMLElement>("[data-test=preview-bread]")!.click();
   const use = () => root().querySelector<HTMLAnchorElement>('a[href="/products/product/bread"]');
   await expect.poll(use).toBeTruthy();
-  use()!.click();
+  if (source === "dirty editor") {
+    root().querySelector<HTMLElement>("[data-test=edit-preview]")!.click();
+    await expect.poll(() => root().querySelector("[name=name-en]")).toBeTruthy();
+    change("name-en", "Unsaved");
+    history.back();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "keep");
+    expect(location.pathname).toBe("/images/photo/bread/view/edit");
+    use()!.click();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "keep");
+    expect(location.pathname).toBe("/images/photo/bread/view/edit");
+    expect(root().querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-en]")?.value).toBe(
+      "Unsaved",
+    );
+    use()!.click();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "discard");
+  } else use()!.click();
   await expect.poll(() => location.pathname).toBe("/products/product/bread");
   const beforeBack = queries.length;
   history.back();

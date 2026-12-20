@@ -412,15 +412,23 @@ it.each([false, true])(
     )!;
     expect(resultEdit.disabled).toBe(picker);
     await resultEdit.updateComplete;
-    expect(resultEdit.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
-    for (const action of ["edit", "delete"]) {
-      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        `[data-test=${action}-existing]`,
-      )!;
-      await button.updateComplete;
-      expect(button.disabled).toBe(picker);
-      expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
+    const link = resultEdit.shadowRoot!.querySelector("a")!;
+    expect(link.getAttribute("aria-disabled")).toBe(picker ? "true" : null);
+    expect(link.hasAttribute("href")).toBe(!picker);
+    const edit = () =>
+      el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-test=edit-existing]")!;
+    expect(edit().getAttribute("aria-disabled")).toBe(picker ? "true" : null);
+    if (picker) {
+      edit().click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
     }
+    const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=delete-existing]",
+    )!;
+    await button.updateComplete;
+    expect(button.disabled).toBe(picker);
+    expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
     if (!picker) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-existing]")!.click();
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull());
@@ -432,13 +440,8 @@ it.each([false, true])(
       );
     }
     pending.resolve({ image: image("new", "New"), created: true });
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-          "[data-test=edit-existing]",
-        )!.disabled,
-      ).toBe(false),
-    );
+    await expect.poll(() => edit().getAttribute("aria-disabled")).toBeNull();
+    expect(edit().getAttribute("href")).toBe("/images/photo/existing/view/edit");
   },
 );
 it.each([
@@ -643,6 +646,10 @@ it.each([
   { created: true, width: 2400, action: "Adjust framing", framing: true },
 ])("opens the right photo from the upload result's $action action", async (result) => {
   const api = await mount(false, [image("other", "Other photo")]);
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images");
+  onTestFinished(() => history.replaceState(state, "", address));
   const uploaded = { ...image("bread", "Bread"), width: result.width };
   Object.assign(api, { getImage: vi.fn().mockResolvedValue({ image: uploaded, uses: [] }) });
   api.uploadImage.mockResolvedValue({ image: uploaded, created: result.created });
@@ -654,6 +661,10 @@ it.each([
     expect(button?.getAttribute("aria-label")).toBe(`${result.action} Bread`);
     return button!;
   });
+  if (result.action === "Edit photo")
+    expect(action.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
+      "/images/photo/bread/view/edit",
+    );
   action.click();
   await el.updateComplete;
   const editor = el.shadowRoot!.querySelector(".photo-editor");
@@ -661,6 +672,19 @@ it.each([
     "Bread",
   );
   expect(Boolean(editor?.querySelector("media-photo-framing-dialog"))).toBe(result.framing);
+  const name = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      ".photo-editor [name=name-es]",
+    )!;
+  name().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Rye" }, bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  el.remove();
+  document.body.append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
+  expect(name().value).toBe("Rye");
 });
 
 it.each([
