@@ -139,12 +139,13 @@ function filedSince(rowid: number) {
     reason: string | null;
     customer: string | null;
     total: number;
+    restatedTotal: number | null;
     tipoFactura: string;
     tipoRectificativa: string | null;
   }>(sql`
     select s.id, s.working_order_id as workingOrderId, s.corrects_sale_id as correctsSaleId,
       s.restates_sale_id as restatesSaleId, s.correction_reason as reason,
-      s.counterparty_tax_id as customer, s.total,
+      s.counterparty_tax_id as customer, s.total, s.restated_total as restatedTotal,
       r.tipo_factura as tipoFactura, r.tipo_rectificativa as tipoRectificativa
     from sales s join verifactu_records r on r.sale_id = s.id
     where s.rowid > ${rowid}
@@ -439,15 +440,19 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctsSaleId: movedId,
         reason: "other",
         customer: LIGHTHOUSE.taxId,
+        total: -1800,
+        restatedTotal: 3700,
         tipoFactura: "R4",
         tipoRectificativa: "S",
       }),
       expect.objectContaining({
         workingOrderId: other,
         customer: LIGHTHOUSE.taxId,
+        total: 1800,
         tipoFactura: "F1",
       }),
     ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
     expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
@@ -486,6 +491,8 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctsSaleId: replacementId,
         reason: "other",
         customer: customerOf(replacementId),
+        total: -1800,
+        restatedTotal: 3700,
         tipoFactura: "R4",
         tipoRectificativa: "S",
       }),
@@ -496,6 +503,7 @@ describe("closing a reopened full invoice another document replaced", () => {
         tipoFactura: "F1",
       }),
     ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
     expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
@@ -515,6 +523,8 @@ describe("closing a reopened full invoice another document replaced", () => {
         correctsSaleId: invoiceId,
         reason: "other",
         customer: fixture.CUSTOMER_TAX_ID,
+        total: -1800,
+        restatedTotal: 3700,
         tipoFactura: "R4",
         tipoRectificativa: "S",
       }),
@@ -525,6 +535,7 @@ describe("closing a reopened full invoice another document replaced", () => {
         tipoFactura: "F1",
       }),
     ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
     expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
@@ -568,6 +579,76 @@ describe("closing a reopened full invoice another document replaced", () => {
     ok(await closeReopened(party.tabId, "unchanged"));
 
     expect(filedSince(before)).toEqual([]);
+  });
+
+  it("files nothing when a receipt AEAT refused and Waitron replaced closes unchanged", async () => {
+    const { party } = await reopenedReplacedReceipt();
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(party.tabId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
+
+  it("files an R5 by substitution against the replacement, then a new receipt, when a dish moved off a replaced receipt", async () => {
+    const { party, replacementId } = await reopenedReplacedReceipt();
+    const other = await moveToNewBill(party, "Tarta");
+    const before = lastSaleRowid();
+
+    ok(await printBill(venue, party, other));
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: replacementId,
+        customer: null,
+        total: -1800,
+        restatedTotal: 3700,
+        tipoFactura: "R5",
+        tipoRectificativa: "S",
+      }),
+      expect.objectContaining({
+        workingOrderId: other,
+        correctsSaleId: null,
+        customer: null,
+        total: 1800,
+        tipoFactura: "F2",
+      }),
+    ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+    expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
+  });
+});
+
+describe("closing a reopened full invoice Change customer moved after a middle dish was given back whole", () => {
+  it("files nothing when it closes unchanged", async () => {
+    const { billId } = await movedAfterHouseSaladGivenBack();
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(billId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
+
+  it("files one R1 by substitution of the Tarta alone when the Tarta is given away", async () => {
+    const { billId, movedId } = await movedAfterHouseSaladGivenBack();
+    await giveAway(billId, "Tarta");
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(billId));
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: movedId,
+        customer: LIGHTHOUSE.taxId,
+        total: -1800,
+        tipoFactura: "R1",
+        tipoRectificativa: "S",
+      }),
+    ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
   });
 });
 
@@ -691,6 +772,36 @@ async function reopenedReplacement() {
   const replacementId = await replaceRefused(venue, await fixture.saleOf(venue, party.tabId));
   ok(await reopenInPlace(venue, party.tabId));
   return { party, billId: party.tabId, replacementId };
+}
+
+/** A paid receipt of a Steak, a House salad and a Tarta that AEAT refused and Waitron replaced,
+ * then reopened in place: `replacementId`. */
+async function reopenedReplacedReceipt() {
+  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", "Tarta"));
+  await payInCash(venue, party.tabId, "55.00");
+  const replacementId = await replaceRefused(
+    venue,
+    await fixture.saleOf(venue, party.tabId),
+    "corrective",
+  );
+  ok(await reopenInPlace(venue, party.tabId));
+  return { party, replacementId };
+}
+
+/** A paid full invoice of a Steak, a House salad and a Tarta whose House salad, its middle row, was
+ * given back whole, then moved by Change customer to Lighthouse (`movedId`, two rows: the Steak
+ * and the Tarta) and reopened in place. */
+async function movedAfterHouseSaladGivenBack() {
+  const party = await seatedWith(venue, "Steak", "House salad", "Tarta");
+  await fixture.chooseFullInvoice(venue, party.tabId);
+  await printed(venue, party);
+  await payInCash(venue, party.tabId, "55.00");
+  const saleId = await fixture.saleOf(venue, party.tabId);
+  await giveBack(saleId, "12.00", "12.00");
+  const movedId = await moveTo({ venue }, saleId);
+  expect(linesOf(movedId).map((line) => line.name)).toEqual(["Steak", "Tarta"]);
+  ok(await reopenInPlace(venue, party.tabId));
+  return { billId: party.tabId, movedId };
 }
 
 /** A paid receipt of a Steak, a House salad and a Tarta made a full invoice (`invoiceId`, Acme

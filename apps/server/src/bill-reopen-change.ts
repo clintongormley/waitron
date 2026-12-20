@@ -337,7 +337,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
  * Adds back to the rows of a full invoice reissued from the bill's own sale `ownId` (`sale_reissues`)
  * what give-backs of `ownId` took off the rows they were copied from, as goodwill, and to `figures`:
  * the reissue left that money out, or the row out when it was given back whole, while the bill
- * still charges the dish in full. A replacement repeats the full amounts, so has nothing to add.
+ * still charges the dish in full.
  */
 async function keepEarlierGivenBack(
   tx: Transaction,

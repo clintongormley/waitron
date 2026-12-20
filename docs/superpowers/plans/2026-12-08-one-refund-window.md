@@ -170,8 +170,8 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
   both: they change when a correction is filed.
 - **4a-ii:** Task 4a.3's move runs the settle check on both bills; a reopened one closes when the
   move settles it.
-- **Task 2b.2's own pull request** (moved out of 2b-i, watcher, 20 December 07:07): it also lifts Pay
-  for items' refusal on a reopened bill (+~50 code, +~100 tests).
+- **Task 2b.2's own pull request, PR 2b-i-b** (moved out of 2b-i, watcher, 20 December 07:07): it
+  also lifts Pay for items' refusal on a reopened bill (about 310 production and 1,010 test lines).
 - **2b-ii: no change.** The day close (Task 2b.3) and Finish's one press (Task 2b.4, O17) stand.
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
@@ -1655,8 +1655,11 @@ the replacement of one AEAT refused (`apps/server/src/bill-reopen-full-invoice.t
 task's cases to it). `bill.closed_at_zero` refuses only when what stands is zero, not for the move's
 credit. What is left is the close, which starts from that same document (§7). The new invoice's rows
 have no `sale_line_dishes` links (only a bill's own sale gets them, through `linkSaleDishes`), so the
-close pairs them with the receipt's by line number, as `correctionTargetLines`
-(`apps/server/src/cancelled-lines.ts`) does._
+close reads each through the row it was copied from (`copiedRowSources`,
+`apps/server/src/copied-row-dishes.ts`): a replacement's row through the same-numbered row of the
+sale it replaced, a Change-customer invoice's row through the row its credit's same-numbered line
+names, and a receipt-made-full-invoice's row through the receipt's row of the same number, or, past
+the receipt's last row, through the rows earlier corrections added, in order._
 
 - [ ] **Step 1: failing tests**: in `bill-reopen-full-invoice.test.ts`, one per row above, asserting
   record type (`R1`/`R4`), `S`/`I`, the reason stored on the corrective sale, the customer on each
