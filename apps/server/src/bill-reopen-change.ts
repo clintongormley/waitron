@@ -13,6 +13,7 @@ import {
   ownCorrectivesOf,
   saleLines,
   sales,
+  workingOrderLines,
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend, TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
@@ -58,6 +59,9 @@ export interface ReopenedBillChange {
   /** Whether closing files a correction: a split that differs at some rate, or lines at a rate
    * that come to nothing there. */
   changed: boolean;
+  /** Whether every line takes from a row whose dish lines are all on bills other than this one
+   * now; a dish cancelled but kept on the bill counts as on it. */
+  onlyMovedOff: boolean;
 }
 
 /** Money in cents of one row, as charged: its gross, its base and the divided set menu's part its
@@ -162,21 +166,49 @@ export async function changeSinceLastClose(
   ];
   settleBases(drafts, split);
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
+  const lines = drafts.map((draft, index) => ({
+    ...draft.line,
+    lineNo: index + 1,
+    parentLineNo: draft.parent === null ? null : (lineNoOf.get(draft.parent) ?? null),
+    vatRate: basisPointsToDecimal(draft.rate),
+    lineTotal: centsToDecimal(draft.base),
+    lineGross: centsToDecimal(draft.gross),
+  }));
   return {
     correctsSaleId,
     total,
-    lines: drafts.map((draft, index) => ({
-      ...draft.line,
-      lineNo: index + 1,
-      parentLineNo: draft.parent === null ? null : (lineNoOf.get(draft.parent) ?? null),
-      vatRate: basisPointsToDecimal(draft.rate),
-      lineTotal: centsToDecimal(draft.base),
-      lineGross: centsToDecimal(draft.gross),
-    })),
+    lines,
     split,
     identities: drafts.map(({ dishLineIds }) => ({ dishLineIds })),
     changed: split.length > 0,
+    onlyMovedOff: await onlyMovedOff(
+      tx,
+      billId,
+      lines.map((line) => line.correctsLineId ?? null),
+      closed.dishLines,
+    ),
   };
+}
+
+async function onlyMovedOff(
+  tx: Transaction,
+  billId: string,
+  named: readonly (string | null)[],
+  dishLinesOf: ReadonlyMap<string, string[]>,
+): Promise<boolean> {
+  if (named.length === 0 || named.includes(null)) return false;
+  const onBill = new Set(
+    (
+      await tx
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, billId))
+    ).map(({ id }) => id),
+  );
+  return named.every((row) => {
+    const dishes = dishLinesOf.get(row!) ?? [];
+    return dishes.length > 0 && dishes.every((dish) => !onBill.has(dish));
+  });
 }
 
 const ZERO = centsToDecimal(0);
@@ -346,6 +378,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     figures,
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added: [...added.values()],
+    dishLines,
   };
 }
 

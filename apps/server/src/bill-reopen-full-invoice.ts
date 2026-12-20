@@ -1,57 +1,26 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { canRestateCorrection, type RestatementRequest } from "@waitron/core";
-import {
-  billReopenings,
-  sales,
-  workingOrderLines,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
-import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 
 /**
  * What a reopened bill's correction of `request.correctsSaleId` adds when that invoice is a full
  * invoice; nothing for a receipt. A whole credit says `other` (an R4 to zero). A change that only
- * takes off rows whose dishes all moved to other bills says `other` (an R4 by substitution) when
- * core would file it as a restatement, and every other change `article_80` (an R1), so core never
- * meets `other` on a correction it would file by differences.
+ * takes off rows whose dishes all moved to other bills (`onlyMovedOff`, as
+ * `ReopenedBillChange` reads it) says `other` (an R4 by substitution) when core would file it as a
+ * restatement, and every other change `article_80` (an R1), so core never meets `other` on a
+ * correction it would file by differences.
  */
 export async function fullInvoiceCorrectionFields(
   tx: Transaction,
-  billId: string,
   request: RestatementRequest,
+  onlyMovedOff: boolean,
 ): Promise<{ fullInvoice: true; reason: "article_80" | "other" } | null> {
   if ((await invoicedCustomer(tx, request.correctsSaleId)).recipient === null) return null;
   const other =
-    request.wholeInvoice === true ||
-    ((await onlyMovedOff(tx, billId, request)) && (await canRestateCorrection(tx, request)));
+    request.wholeInvoice === true || (onlyMovedOff && (await canRestateCorrection(tx, request)));
   return { fullInvoice: true, reason: other ? "other" : "article_80" };
-}
-
-/** Whether every line of `request` takes from a row whose dish lines (`dishLinesOfRows`) are all on
- * bills other than `billId` now. */
-async function onlyMovedOff(
-  tx: Transaction,
-  billId: string,
-  request: Pick<RestatementRequest, "lines">,
-): Promise<boolean> {
-  const named = request.lines.map((line) => line.correctsLineId ?? null);
-  if (named.length === 0 || named.includes(null)) return false;
-  const [own] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, billId));
-  const dishesOf = await dishLinesOfRows(tx, brandSaleId(own!.id), named as string[]);
-  const onBill = await tx
-    .select({ id: workingOrderLines.id, billId: workingOrderLines.workingOrderId })
-    .from(workingOrderLines)
-    .where(inArray(workingOrderLines.id, [...dishesOf.values()].flat()));
-  const billOf = new Map(onBill.map((line) => [line.id, line.billId]));
-  return [...dishesOf.values()].every(
-    (dishes) => dishes.length > 0 && dishes.every((dish) => billOf.get(dish) !== billId),
-  );
 }
 
 /**

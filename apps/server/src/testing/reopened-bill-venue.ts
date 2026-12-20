@@ -257,16 +257,17 @@ export function reopenBills(current: () => ReopenVenue) {
   /** The change as the close will read it, its lines shown. */
   async function change(
     billId: string,
-  ): Promise<Omit<ReopenedBillChange, "lines" | "identities"> & { lines: ShownLine[] }> {
+  ): Promise<
+    Omit<ReopenedBillChange, "lines" | "identities" | "onlyMovedOff"> & { lines: ShownLine[] }
+  > {
     return run(async (tx) => {
-      const { lines, identities, ...rest } = await changeSinceLastClose(
-        tx,
-        specDeps(current().spec),
-        venue().cfg,
-        billId,
-      );
+      const { lines, identities, correctsSaleId, total, split, changed } =
+        await changeSinceLastClose(tx, specDeps(current().spec), venue().cfg, billId);
       return {
-        ...rest,
+        correctsSaleId,
+        total,
+        split,
+        changed,
         lines: await shown(
           tx,
           lines.map((line, i) => ({

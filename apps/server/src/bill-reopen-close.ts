@@ -84,7 +84,7 @@ export async function closeReopenedBill(
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
-        ? await fileChange(tx, deps, cfg, billId, change, reopening.id)
+        ? await fileChange(tx, deps, cfg, change, reopening.id)
         : null;
 
   // While the bill is still open, which is the only status whose revision moves.
@@ -426,7 +426,6 @@ async function fileChange(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: DeviceRequestConfig,
-  billId: string,
   change: ReopenedBillChange,
   reopeningId: string,
 ): Promise<SaleId> {
@@ -434,7 +433,6 @@ async function fileChange(
     tx,
     deps,
     cfg,
-    billId,
     {
       correctsSaleId: change.correctsSaleId,
       total: change.total,
@@ -443,6 +441,7 @@ async function fileChange(
       authz: { reopeningId },
     },
     { saleId: change.correctsSaleId },
+    change.onlyMovedOff,
   );
   await linkSaleDishes(tx, saleId, change.identities);
   return saleId;
@@ -470,7 +469,6 @@ async function fileWholeCredit(
     tx,
     deps,
     cfg,
-    billId,
     {
       correctsSaleId: target,
       ...(await wholeCreditOf(tx, target, invoice)),
@@ -478,6 +476,7 @@ async function fileWholeCredit(
       authz: { reopeningId },
     },
     { saleId: invoice.id, target },
+    false,
   );
 }
 
@@ -487,11 +486,11 @@ async function fileCorrection(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: DeviceRequestConfig,
-  billId: string,
   request: RestatementRequest & { authz: { reopeningId: string } },
   described: { saleId: SaleId; target?: SaleId },
+  onlyMovedOff: boolean,
 ): Promise<SaleId> {
-  const fullInvoice = await fullInvoiceCorrectionFields(tx, billId, request);
+  const fullInvoice = await fullInvoiceCorrectionFields(tx, request, onlyMovedOff);
   const { saleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
