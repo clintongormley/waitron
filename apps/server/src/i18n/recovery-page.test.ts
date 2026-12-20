@@ -10,6 +10,7 @@ import {
 } from "./recovery-page.js";
 
 describe("recovery page wording", () => {
+  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const;
   it.each([
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
@@ -108,33 +109,33 @@ describe("recovery page wording", () => {
       expect(text["es-ES"].action).toContain(
         "Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
       );
-      for (const lang of ["en-GB", "es-ES"] as const) {
+      for (const lang of locales) {
         expect(text[lang].action, lang).not.toMatch(
-          /whoever installed|quien instaló|support|soporte/i,
+          /whoever installed|quien instaló|support|soporte|suport|qui va instal·lar/i,
         );
       }
     },
   );
 
-  it("sends nobody to someone else on any row, in either language", () => {
+  it("sends nobody to someone else on any row, in any language", () => {
     const rows: [string, Record<string, string>][] = [
       ...Object.entries(OPERATOR_WORDS).flatMap(([code, text]) =>
-        (["en-GB", "es-ES"] as const).map(
+        locales.map(
           (lang) => [`${code} ${lang}`, { ...text![lang] }] as [string, Record<string, string>],
         ),
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [`generic ${lang}`, { ...GENERIC_WORDS[lang] }] as [string, Record<string, string>],
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [`environment ${lang}`, { ...ENVIRONMENT_RECOVERY_WORDS[lang] }] as [
             string,
             Record<string, string>,
           ],
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [
             `page words ${lang}`,
@@ -153,7 +154,7 @@ describe("recovery page wording", () => {
     for (const [label, fields] of rows) {
       for (const [field, value] of Object.entries(fields)) {
         expect(value, `${label} ${field}`).not.toMatch(
-          /whoever installed|quien instaló|support|soporte/i,
+          /whoever installed|quien instaló|support|soporte|suport|qui va instal·lar/i,
         );
       }
     }

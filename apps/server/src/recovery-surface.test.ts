@@ -266,6 +266,8 @@ describe("the caught error's own words on the page", () => {
 });
 
 // The Spanish twin of "never wipe".
+const NEVER_WIPE_CA =
+  /\besborr|\belimina|\brestableix|\brestablix|\breinicialitza|\bformata|\bbuida|\bsuprim/i;
 const NEVER_WIPE_ES = /\bborra|\bborrar|\belimina|\brestablece|\bresetea|\bformatea|\bvacía/i;
 
 /** The page as an operator sees it, for one recorded failure code. */
@@ -665,13 +667,15 @@ describe("curated operator text", () => {
     expect(spanish).not.toMatch(NEVER_WIPE_ES);
   });
 
-  it("never suggests wiping anything, in either language", () => {
+  it("never suggests wiping anything in any language", () => {
     for (const [code, text] of [
       ...Object.entries(OPERATOR_WORDS),
       ["generic", GENERIC_WORDS] as const,
     ]) {
       expect(text["en-GB"].action, code).not.toMatch(/\bwipe\b|\berase\b|\bdelete\b|\breset\b/i);
       expect(text["es-ES"].action, code).not.toMatch(NEVER_WIPE_ES);
+      for (const lang of ["ca-ES", "ca-ES-valencia"] as const)
+        expect(text[lang].action, code).not.toMatch(NEVER_WIPE_CA);
     }
   });
 
@@ -1668,8 +1672,13 @@ describe("a start refused before it began", () => {
         throttled: `${text.throttled(1)} ${text.throttled(5)}`,
         moved: text.moved("state/records/set-aside/2026-10-27T10-00-00Z"),
       });
-    const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
-    for (const lang of ["en-GB", "es-ES"] as const) {
+    const checked = {
+      "en-GB": NEVER_DELETE_EN,
+      "es-ES": NEVER_DELETE_ES,
+      "ca-ES": NEVER_WIPE_CA,
+      "ca-ES-valencia": NEVER_WIPE_CA,
+    } as const;
+    for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
       entries.push(["passwordMissing", WAITING_PAGE_WORDS[lang].carryOn.passwordMissing]);
       expect(entries.length, lang).toBe(26);

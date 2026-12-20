@@ -319,7 +319,6 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     ...regional(
       "Waitron no ha pogut llegir el manifest de la còpia de seguretat.",
       "El manifest no és vàlid o té un format que la versió instal·lada no pot llegir.",
-      { action: "El manifest no és vàlid o té un format que la versió instal·lada no pot llegir." },
     ),
     "en-GB": {
       title: "Waitron could not read this backup's manifest.",
@@ -348,11 +347,11 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "storage.disk_full": {
     ...regional(
       "El disc del servidor és ple i Waitron no pot desar res.",
-      "El servidor ha eliminat els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      "El servidor ha tret els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
       {
         title: "El disc del servidor és ple i Waitron no pot guardar res.",
         action:
-          "El servidor ha eliminat els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
+          "El servidor ha tret els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
       },
     ),
     "en-GB": {
@@ -857,7 +856,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "setup.start_again_move_unfinished": {
     ...regional(
       "«Torna a començar» no ha acabat d’apartar els fitxers.",
-      "Potser ja hi ha fitxers a la carpeta de fitxers apartats. No se n’ha eliminat cap. «Torna a provar l’inici normal» acaba de moure els fitxers i inicia una nova configuració inicial. Si tornes a instal·lar Waitron, es perd tot el contingut del servidor, inclosos els fitxers apartats.",
+      "Potser ja hi ha fitxers a la carpeta de fitxers apartats. Tots continuen al servidor. «Torna a provar l’inici normal» acaba de moure els fitxers i inicia una nova configuració inicial. Si tornes a instal·lar Waitron, es perd tot el contingut del servidor, inclosos els fitxers apartats.",
     ),
     "en-GB": {
       title: "Start again was moving files aside and has not finished.",

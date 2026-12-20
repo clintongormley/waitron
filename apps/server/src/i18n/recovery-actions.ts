@@ -118,6 +118,8 @@ export const BOOKINGS_RECOVERY_WORDS = {
   "ca-ES": bookingsCa,
   "ca-ES-valencia": {
     ...bookingsCa,
+    detail:
+      "Pots desactivar Reserves i tornar a provar d’iniciar Waitron. Les reserves guardades es conserven al servidor.",
     stop: "Para",
     secureDetail:
       "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir esta acció.",
