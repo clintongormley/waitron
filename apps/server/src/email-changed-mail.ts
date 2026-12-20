@@ -1,3 +1,4 @@
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { formatAbsoluteTime } from "@waitron/shared";
@@ -37,7 +38,7 @@ export function emailChangedMail(deps: {
     },
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
-      const copy = EMAIL_CHANGED_WORDS[words.locale === "es-ES" ? "es" : "en"];
+      const copy = mailWords(EMAIL_CHANGED_WORDS, mailLanguage(words.locale));
       const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
         subject: copy.subject,

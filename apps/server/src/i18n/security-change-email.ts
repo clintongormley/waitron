@@ -1,3 +1,16 @@
+import { catalanPrefix } from "./catalan-mail.js";
+const catalanChanges = {
+  password_changed: "Ha canviat la teva contrasenya.",
+  passkey_added: "S’ha afegit una clau d’accés al teu compte.",
+  passkey_removed: "S’ha eliminat una clau d’accés del teu compte.",
+  authenticator_set_up: "S’ha configurat un autenticador per al teu compte.",
+  authenticator_removed: "S’ha eliminat l’autenticador del teu compte.",
+  recovery_codes_regenerated: "S’han regenerat els teus codis de recuperació.",
+  email_changed: "Ha canviat la teva adreça de correu d’accés.",
+  google_connected: "S’ha connectat l’accés amb Google al teu compte.",
+  google_disconnected: "S’ha desconnectat l’accés amb Google del teu compte.",
+};
+
 export const SECURITY_CHANGE_EMAIL_WORDS = {
   en: {
     subject: "Your account security changed",
@@ -40,5 +53,25 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
     },
     text: (venue: string, change: string, when: string) =>
       `${venue}: ${change} Cambio realizado el ${when}.\n\nSi no has sido tú, entra, elimina cualquier método de acceso que no reconozcas y cambia tu contraseña; si no puedes entrar, pide a un administrador del local que restablezca tu acceso.`,
+  },
+  "ca-ES": {
+    subject: "Ha canviat la seguretat del teu compte",
+    managerPin: {
+      subject: "Ha canviat el teu PIN de Waitron",
+      text: (editorName: string, venue: string, at: string) =>
+        `${editorName} ha canviat el teu PIN a ${venue} ${catalanPrefix("el", at)}${at}.`,
+    },
+    changes: catalanChanges,
+    text: (venue: string, change: string, when: string) =>
+      `${venue}: ${change} Canvi fet ${catalanPrefix("el", when)}${when}.\n\nSi no has estat tu, accedeix al teu compte, elimina qualsevol mètode d’accés que no reconeguis i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restableixi l’accés.`,
+  },
+  "ca-ES-valencia": {
+    changes: {
+      ...catalanChanges,
+      password_changed: "Ha canviat la teua contrasenya.",
+      email_changed: "Ha canviat la teua adreça de correu d’accés.",
+    },
+    text: (venue: string, change: string, when: string) =>
+      `${venue}: ${change} Canvi fet ${catalanPrefix("el", when)}${when}.\n\nSi no has sigut tu, accedix al teu compte, elimina qualsevol mètode d’accés que no reconegues i canvia la contrasenya. Si no hi pots accedir, demana a un administrador del local que et restablisca l’accés.`,
   },
 } as const;

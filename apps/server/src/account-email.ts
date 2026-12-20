@@ -1,3 +1,4 @@
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
 import { ACCOUNT_EMAIL_WORDS } from "./i18n/account-email.js";
 import { emailRoleName } from "./i18n/role-membership-email.js";
@@ -30,7 +31,7 @@ export function composeAccountEmail(
   config: { timeZone: string; privacyNoticeUrl?: string },
 ): MailMessage {
   const spanish = message.locale.startsWith("es");
-  const copy = spanish ? ACCOUNT_EMAIL_WORDS.es : ACCOUNT_EMAIL_WORDS.en;
+  const copy = mailWords(ACCOUNT_EMAIL_WORDS, spanish ? "es" : mailLanguage(message.locale));
   const subject =
     message.purpose === "invitation"
       ? copy.invitationSubject

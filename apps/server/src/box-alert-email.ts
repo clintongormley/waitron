@@ -1,3 +1,4 @@
+import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -199,7 +200,15 @@ function wordsFor(
         typeof device === "string" ? fillTemplate(words.namedTill, { device }) : words.unnamedTill;
       text = words.staff;
     } else if (source === "setup") {
-      values["person"] = typeof name === "string" ? fillTemplate(words.setupPerson, { name }) : "";
+      values["person"] =
+        typeof name === "string"
+          ? fillTemplate(
+              language === "ca-ES" || language === "ca-ES-valencia"
+                ? catalanTemplate(words.setupPerson, { name })
+                : words.setupPerson,
+              { name },
+            )
+          : "";
       text = words.setup;
     }
     return { subject, text, values };
@@ -214,14 +223,22 @@ export function boxEmailMessage(
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string } {
   const words = wordsFor(code, language, params);
-  const values: Record<string, string> = { venue, ...words.values };
+  const values: Record<string, string> = { ...words.values };
   for (const [name, offsetName] of Object.entries(TIME_PLACEHOLDERS)) {
     const at = params?.[name];
     const offset = params?.[offsetName];
     if (typeof at === "string" && typeof offset === "number")
       values[name] = receiptDateTimeNumeric(at, "en-GB", offset);
   }
-  return { subject: fillTemplate(words.subject, values), text: fillTemplate(words.text, values) };
+  const slots = { venue, ...values };
+  const render = (template: string) =>
+    fillTemplate(
+      language === "ca-ES" || language === "ca-ES-valencia"
+        ? catalanTemplate(template, values)
+        : template,
+      slots,
+    );
+  return { subject: render(words.subject), text: render(words.text) };
 }
 
 /** The open alerts of `INCIDENT_EMAIL_CODES`, oldest first, read in one write-lock turn with no

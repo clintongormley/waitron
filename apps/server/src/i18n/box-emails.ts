@@ -5,7 +5,10 @@ type MailCopy = Record<"en" | "es" | "ca-ES", Message> & { "ca-ES-valencia"?: Pa
 
 function replacementMail(locale: "ca-ES" | "ca-ES-valencia") {
   const words = REPLACED_PAGE_WORDS[locale];
-  return { subject: "{venue}: " + words.title, text: words.body + " " + words.recovery };
+  return {
+    subject: "{venue}: " + words.title.charAt(0).toLowerCase() + words.title.slice(1),
+    text: words.body + " " + words.recovery,
+  };
 }
 
 export const BOX_EMAIL_WORDS = {

@@ -1,3 +1,4 @@
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
@@ -46,7 +47,7 @@ export function roleMembershipMail(deps: {
     },
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
-      const copy = ROLE_MEMBERSHIP_EMAIL_WORDS[words.locale === "es-ES" ? "es" : "en"];
+      const copy = mailWords(ROLE_MEMBERSHIP_EMAIL_WORDS, mailLanguage(words.locale));
       const role =
         words.builtInKey === null ? words.roleName! : emailRoleName(words.builtInKey, words.locale);
       const when = formatAbsoluteTime(words.at, words.locale, { timeZone });

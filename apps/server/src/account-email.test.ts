@@ -1,3 +1,4 @@
+import { expected } from "./testing/i18n/account-mail-words.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { PERSON_ROLE_NAMES } from "@waitron/shared";
@@ -292,6 +293,8 @@ describe("invitation roles", () => {
   ];
 
   it.each([
+    ["ca-ES", expected.roles, expected.rolesHtml],
+    ["ca-ES-valencia", expected.roles, expected.rolesHtml],
     ["en-GB", "Your roles: Staff, Bar <&.", "Your roles: Staff, Bar &lt;&amp;."],
     ["es-ES", "Tus roles: Empleado, Bar <&.", "Tus roles: Empleado, Bar &lt;&amp;."],
   ])("lists the roles an invitation gives in %s", (locale, text, html) => {

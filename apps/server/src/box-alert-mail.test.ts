@@ -1,3 +1,4 @@
+import { expected as mailText } from "./testing/i18n/account-mail-words.js";
 import { REPLACED_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -410,7 +411,7 @@ it.each([
       subject:
         expected === "es-ES"
           ? boxEmailMessage("start.replaced", "es", "Corner Bistro").subject
-          : "Corner Bistro: " + words.title,
+          : mailText.replaced[expected],
       text: words.body + " " + words.recovery,
     });
   },

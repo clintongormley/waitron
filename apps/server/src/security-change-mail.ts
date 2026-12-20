@@ -1,3 +1,4 @@
+import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { formatAbsoluteTime } from "@waitron/shared";
@@ -49,8 +50,10 @@ export function securityChangeMail(deps: {
         expiresAt: mail.notAfter,
       };
       if (change === "pin_changed_by_manager") {
-        const copy = SECURITY_CHANGE_EMAIL_WORDS[locale === "es-ES" ? "es" : "en"].managerPin;
-        const when = formatAbsoluteTime(mail.queuedAt, locale, { timeZone });
+        const local =
+          words.locale === "ca-ES" || words.locale === "ca-ES-valencia" ? words.locale : locale;
+        const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, mailLanguage(local)).managerPin;
+        const when = formatAbsoluteTime(mail.queuedAt, local, { timeZone });
         return {
           subject: copy.subject,
           text: copy.text(words.facts.editorName, words.venue, when),
@@ -64,7 +67,7 @@ export function securityChangeMail(deps: {
           },
         };
       }
-      const copy = SECURITY_CHANGE_EMAIL_WORDS[words.locale === "es-ES" ? "es" : "en"];
+      const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, mailLanguage(words.locale));
       const when = formatAbsoluteTime(mail.queuedAt, words.locale, { timeZone });
       return {
         subject: copy.subject,
