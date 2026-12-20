@@ -21,7 +21,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import "./email-settings-panel.js";
+import { emailAdminSignIn } from "./email-settings-panel.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   EmailFailures,
@@ -82,6 +82,10 @@ export class EmailScreen extends LitElement {
       }
       .pause p {
         margin: 0;
+      }
+      .list-refusal {
+        --wt-floating-refusal-position: relative;
+        margin-block-end: var(--wt-space-3);
       }
       .toolbar {
         margin: var(--wt-space-3) 0;
@@ -547,6 +551,7 @@ export class EmailScreen extends LitElement {
       </p>
       ${this.#renderInboxPanel()}
       ${this.#refusals.render(this.unavailable ? codeMessage(this.unavailable) : null, t("action.close"))}
+      ${this.unavailable === "authorization.not_permitted" ? emailAdminSignIn(this, "message-admin-sign-in") : nothing}
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
     `;
   }

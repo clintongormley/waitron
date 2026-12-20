@@ -1381,6 +1381,19 @@ describe("captured email addresses", () => {
     expect(client.getTestEmail).not.toHaveBeenCalled();
     expect(q(el, "article")).toBeNull();
     expect(location.pathname).toBe("/email");
+    const button = q(el, "[data-test=message-admin-sign-in]");
+    if (allowed) expect(button).toBeNull();
+    else {
+      expect(button?.textContent?.trim()).toBe(t("staff.sign_in_as_admin"));
+      const notice = q(el, ".list-refusal wt-banner")!;
+      expect(button!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        notice.getBoundingClientRect().bottom,
+      );
+      const signIn = vi.fn();
+      el.addEventListener("admin-sign-in", signIn);
+      button!.click();
+      expect(signIn).toHaveBeenCalledOnce();
+    }
   });
   it("clears a missing address and keeps the inbox with its reason", async () => {
     visit("/email/message/gone");

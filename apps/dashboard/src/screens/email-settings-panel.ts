@@ -20,6 +20,15 @@ import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { guideHref } from "../help-guide.js";
 
+export function emailAdminSignIn(host: HTMLElement, test: string) {
+  return html`<wt-button
+    data-test=${test}
+    variant="secondary"
+    @click=${() => host.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
+    >${t("staff.sign_in_as_admin")}</wt-button
+  >`;
+}
+
 @customElement("dashboard-email-settings-panel")
 export class EmailSettingsPanel extends LitElement {
   static override styles = [
@@ -322,16 +331,7 @@ export class EmailSettingsPanel extends LitElement {
                   @click=${() => void this.#staffEmail("check")}
                   >${t("email.cloud.check")}</wt-button
                 >
-                ${
-                  needsAdmin
-                    ? html`<wt-button
-                        data-test="cloud-admin-sign-in"
-                        variant="secondary"
-                        @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
-                        >${t("staff.sign_in_as_admin")}</wt-button
-                      >`
-                    : nothing
-                }
+                ${needsAdmin ? emailAdminSignIn(this, "cloud-admin-sign-in") : nothing}
               </div>`
           : nothing
       }
