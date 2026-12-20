@@ -49,7 +49,7 @@ import {
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { formatAbsoluteDate, formatMoney, isCalendarDate } from "@waitron/shared";
+import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName } from "./strings.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
@@ -57,6 +57,7 @@ import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
+import { paymentLine, paymentState } from "./booking-payment-row.js";
 import {
   asksBeforeClosing,
   closeBooking,
@@ -84,37 +85,10 @@ function refusalOf(error: unknown): PaymentRefusal {
     : { code: codeOf(error) };
 }
 
-const kindName = (payment: BookingPayment) =>
-  t(payment.kind === "full" ? "payment.full_invoice" : "payment.receipt");
-
 function emailHeading(payment: BookingPayment): string {
   const key =
     payment.kind === "full" ? "payment.email_heading_full" : "payment.email_heading_ticket";
   return t(key).replace("{number}", () => payment.invoiceNumber);
-}
-
-/** Each number, amount and date is kept whole, so the line breaks only between them. */
-function paymentLine(
-  payment: BookingPayment,
-  invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],
-): TemplateResult {
-  const locale = currentLocale();
-  const href = invoicePreviewHref?.(payment.issuedOn, payment.documentSaleId);
-  const parts: Record<string, string | TemplateResult> = {
-    kind: kindName(payment),
-    number: href
-      ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
-      : payment.invoiceNumber,
-    amount: formatMoney(payment.total, locale),
-    date: formatAbsoluteDate(payment.issuedOn, locale),
-  };
-  const pieces = t("payment.line").split(/(\{\w+\})/);
-  return html`${pieces.map((piece) => {
-    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-    return name === undefined
-      ? piece
-      : html`<span class="whole" part="booking-payment-word">${parts[name]}</span>`;
-  })}`;
 }
 
 type BookingLinkRefusal = "missing" | "unavailable";
@@ -728,7 +702,12 @@ export class BookingsScreen extends LitElement {
           b.tableName ?? "",
         ],
         " · ",
-      )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment, this.invoicePreviewHref)}</span>`)}`,
+      )}${b.payments.map((payment) => {
+        const state = paymentState(payment);
+        return html`<span part="booking-payment-line"
+            >${paymentLine(payment, this.invoicePreviewHref)}</span
+          >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}`;
+      })}`,
     });
     return html`<wt-data-table
       class="phone-row-table"
@@ -830,9 +809,11 @@ export class BookingsScreen extends LitElement {
       ${b.payments.map(
         (payment) =>
           html`<div class="payment">
-            <span class="payment-line" data-test="payment-line"
-              >${paymentLine(payment, this.invoicePreviewHref)}</span
-            >
+            <span class="payment-text">
+              <span class="payment-line" data-test="payment-line"
+                >${paymentLine(payment, this.invoicePreviewHref)}</span
+              >${this.#paymentState(payment)}
+            </span>
             <wt-button
               size="sm"
               variant="secondary"
@@ -843,6 +824,13 @@ export class BookingsScreen extends LitElement {
           </div>`,
       )}
     </div>`;
+  }
+
+  #paymentState(payment: BookingPayment): TemplateResult | typeof nothing {
+    const state = paymentState(payment);
+    return state === null
+      ? nothing
+      : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
   }
 
   #readPanel() {

@@ -46,13 +46,19 @@ function namedPayments(booking: Booking): ConfirmedPayment[] {
   );
 }
 
-type Choice = "no_show" | "keep" | "give_back";
+/** Keep, or Cash refund: the same answer on No-show and Cancel. */
+type Choice = "keep" | "give_back";
 
-function sendChoice(api: BookingApi, choice: Choice, booking: Booking): Promise<void> {
-  const payments = namedPayments(booking);
-  return choice === "no_show"
-    ? api.markNoShow(booking.id, { payments })
-    : api.cancelBooking(booking.id, { payments, deposit: choice });
+function sendChoice(
+  api: BookingApi,
+  action: CloseAction,
+  choice: Choice,
+  booking: Booking,
+): Promise<void> {
+  const req = { payments: namedPayments(booking), deposit: choice };
+  return action === "no_show"
+    ? api.markNoShow(booking.id, req)
+    : api.cancelBooking(booking.id, req);
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
@@ -63,11 +69,34 @@ interface CarriedChoice {
   choice: Choice;
 }
 
-function paymentSentence(key: "payment.no_show_line" | "payment.cancel_line", p: BookingPayment) {
-  const amount = formatMoney(p.total, currentLocale());
-  return t(key).replace(/\{(amount|number)\}/g, (_, name: string) =>
-    name === "amount" ? amount : p.invoiceNumber,
-  );
+function fill(text: string, values: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
+/** What the waiting payments still hold together, in the venue's money format. */
+function heldMoney(payments: readonly BookingPayment[]): string {
+  const cents = payments.reduce((sum, p) => sum + Math.round(Number(p.left ?? p.total) * 100), 0);
+  return formatMoney((cents / 100).toFixed(2), currentLocale());
+}
+
+/** What the guest paid, named once by its kind; both kinds together name none. */
+function paidLine(payments: readonly BookingPayment[], name: string, amount: string): string {
+  const kinds = new Set(payments.map((p) => p.purpose));
+  const key =
+    kinds.size > 1
+      ? "payment.paid_mixed"
+      : kinds.has("advance")
+        ? "payment.paid_advance"
+        : "payment.paid_deposit";
+  return fill(t(key), { name, amount });
+}
+
+/** How the corrected documents reach the guest: emailed only when every one is. */
+function quietLine(payments: readonly BookingPayment[]): string {
+  const full = payments.every((p) => p.kind === "full");
+  if (payments.every((p) => p.correctiveGoes === "email"))
+    return t(full ? "payment.quiet_emailed_full" : "payment.quiet_emailed_ticket");
+  return t(full ? "payment.quiet_find_bill_full" : "payment.quiet_find_bill_ticket");
 }
 
 /**
@@ -87,6 +116,9 @@ export class BookingPaymentActions extends LitElement {
       }
       p:last-child {
         margin-bottom: 0;
+      }
+      p.quiet {
+        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -159,7 +191,7 @@ export class BookingPaymentActions extends LitElement {
     this.error = "";
     this.refused = null;
     try {
-      await sendChoice(this.api, choice, this.reread ?? active.booking);
+      await sendChoice(this.api, active.action, choice, this.reread ?? active.booking);
       this.resumed = this.reread = null;
       this.#emit("booking-closed");
     } catch (error) {
@@ -206,7 +238,7 @@ export class BookingPaymentActions extends LitElement {
   #choice(choice: Choice, label: string): TemplateResult {
     const busy = this.sending ?? this.signingIn;
     return html`<wt-button
-      variant="primary"
+      variant="secondary"
       ?loading=${busy === choice}
       ?disabled=${busy !== null && busy !== choice}
       @click=${() => this.#press(choice)}
@@ -214,42 +246,36 @@ export class BookingPaymentActions extends LitElement {
     >`;
   }
 
-  #choices(noShow: boolean): TemplateResult {
-    return noShow
-      ? this.#choice("no_show", t("payment.no_show_confirm"))
-      : html`${this.#choice("keep", t("payment.keep"))}${this.#choice(
-          "give_back",
-          t("payment.give_back"),
-        )}`;
-  }
-
   override render(): TemplateResult | typeof nothing {
     const shown = this.#shown;
     if (shown === null) return nothing;
-    const noShow = shown.action === "no_show";
+    const name = shown.booking.contactName;
     const waiting = (this.reread ?? shown.booking).payments.filter((payment) => payment.waiting);
-    const line = noShow ? "payment.no_show_line" : "payment.cancel_line";
+    const amount = heldMoney(waiting);
     return html`<wt-dialog
       .open=${this.#active !== null}
       .dismissible=${this.sending === null && this.signingIn === null}
-      heading=${t(noShow ? "payment.no_show_heading" : "payment.cancel_heading")}
+      heading=${fill(
+        t(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading"),
+        { name },
+      )}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.#stop();
       }}
     >
-      ${waiting.map((payment) => html`<p>${paymentSentence(line, payment)}</p>`)}
-      ${noShow ? nothing : html`<p>${t("payment.give_back_note")}</p>`}
+      <p>${paidLine(waiting, name, amount)}</p>
+      <p class="quiet">${quietLine(waiting)}</p>
       <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.error}>
         <wt-button
-          slot=${noShow ? "cancel" : nothing}
           variant="secondary"
           data-close-stop
           ?disabled=${this.sending !== null || this.signingIn !== null}
           @click=${() => this.#stop()}
-          >${t("action.stop")}</wt-button
+          >${t("action.cancel")}</wt-button
         >
-        ${this.#choices(noShow)}
+        ${this.#choice("keep", fill(t("payment.keep"), { amount }))}
+        ${this.#choice("give_back", fill(t("payment.cash_refund"), { amount }))}
       </wt-form-actions>
     </wt-dialog>`;
   }

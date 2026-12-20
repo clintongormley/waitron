@@ -9,6 +9,7 @@ import {
   setLocale,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
+import { formatMoney } from "@waitron/shared";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment } from "./client.js";
@@ -128,26 +129,27 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [] });
   });
 
-  it("no-show with one names it and offers Mark no-show and Stop", async () => {
+  it("no-show with one names the guest and the deposit, and offers Cancel, Keep and Cash refund", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
     const open = openDialog(el)!;
     expect(open).not.toBeNull();
-    expect(open.heading).toBe("Mark as no-show?");
-    expect(open.textContent!.replace(/\s+/g, " ")).toContain(
-      "The payment of €40.00 (S/4) is kept, and S/4 is corrected to zero.",
-    );
-    expect(buttonNames(el)).toEqual(["Stop", "Mark no-show"]);
+    expect(open.heading).toBe("Mark Acme SL as a no-show?");
+    expect(open.textContent!.replace(/\s+/g, " ")).toContain("Acme SL paid a €40.00 deposit.");
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
     expect(api.markNoShow).not.toHaveBeenCalled();
 
-    await press(el, "Stop");
+    await press(el, "Cancel");
     expect(openDialog(el)).toBeNull();
     expect(api.markNoShow).not.toHaveBeenCalled();
 
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
-    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [S4_NAMED] });
+    await press(el, "Keep €40.00");
+    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", {
+      payments: [S4_NAMED],
+      deposit: "keep",
+    });
     expect(openDialog(el)).toBeNull();
   });
 
@@ -156,25 +158,130 @@ describe("closing a booking that holds a waiting payment", () => {
     const el = await mount(stubApi([ACME]));
     await click(el, "no-show-bk-acme");
     const es = BOOKINGS_STRINGS.es;
+    const fill = (text: string) =>
+      text.replace("{name}", "Acme SL").replace("{amount}", formatMoney("40.00", "es"));
+    expect(openDialog(el)!.heading).toBe(fill(es["payment.no_show_heading"]));
     expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      es["payment.no_show_line"].replace("{amount}", "40,00 €").replaceAll("{number}", "S/4"),
+      fill(es["payment.paid_deposit"]).replace(/\s+/g, " "),
     );
-    expect(buttonNames(el)).toEqual([es["action.stop"], es["payment.no_show_confirm"]]);
+    expect(buttonNames(el)).toEqual([
+      es["action.cancel"],
+      fill(es["payment.keep"]),
+      fill(es["payment.cash_refund"]),
+    ]);
   });
 
   it.each([
-    ["Keep the payment", "keep"],
-    ["Give it back", "give_back"],
+    ["Keep €40.00", "keep"],
+    ["Cash refund €40.00", "give_back"],
+  ] as const)("no-show sends the money choice pressed (%s)", async (name, deposit) => {
+    const api = stubApi([ACME]);
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    await press(el, name);
+    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [S4_NAMED], deposit });
+    expect(api.cancelBooking).not.toHaveBeenCalled();
+    expect(openDialog(el)).toBeNull();
+  });
+
+  it.each(["no-show-bk-acme", "cancel-bk-acme"])(
+    "%s draws both money answers outlined, none teal",
+    async (opener) => {
+      const el = await mount(stubApi([ACME]));
+      await click(el, opener);
+      const variants = [
+        ...openDialog(el)!.querySelectorAll<HTMLElement & { variant: string }>("wt-button"),
+      ].map((b) => b.variant);
+      expect(variants).toEqual(["secondary", "secondary", "secondary"]);
+    },
+  );
+
+  const ADVANCE: BookingPayment = {
+    ...S4,
+    saleId: "sale-s6",
+    documentSaleId: "sale-s6",
+    invoiceNumber: "S/6",
+    total: "20.00",
+    left: "20.00",
+    purpose: "advance",
+  };
+
+  it.each([
+    [[{ ...S4, purpose: "advance" as const }], "Acme SL made a €40.00 advance payment."],
+    [[S4, { ...ADVANCE, purpose: "deposit" as const }], "Acme SL paid a €60.00 deposit."],
+    [[S4, ADVANCE], "Acme SL paid €60.00."],
+  ])("names what the guest paid by its kind (%#)", async (payments, sentence) => {
+    const el = await mount(stubApi([{ ...ACME, payments }]));
+    await click(el, "cancel-bk-acme");
+    const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain(sentence);
+    expect(buttonNames(el)).toEqual([
+      "Cancel",
+      `Keep ${/€\d+\.\d\d/.exec(sentence)![0]}`,
+      `Cash refund ${/€\d+\.\d\d/.exec(sentence)![0]}`,
+    ]);
+  });
+
+  it("counts what a partly corrected payment still holds, not what it first took", async () => {
+    const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
+    await click(el, "no-show-bk-acme");
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Acme SL paid a €25.00 deposit.",
+    );
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €25.00", "Cash refund €25.00"]);
+  });
+
+  const quiet = (el: BookingsScreen) =>
+    openDialog(el)!.querySelector("p.quiet")?.textContent?.trim();
+  const FULL: BookingPayment = { ...ADVANCE, kind: "full", invoiceNumber: "F/2" };
+
+  it.each([
+    [[{ ...S4, correctiveGoes: "email" as const }], "The guest is emailed a corrected receipt."],
+    [[{ ...FULL, correctiveGoes: "email" as const }], "The guest is emailed a corrected invoice."],
+    [[S4], "The corrected receipt is in Find a bill on the till."],
+    [[FULL], "The corrected invoice is in Find a bill on the till."],
+    [
+      [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
+      "The corrected receipt is in Find a bill on the till.",
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...ADVANCE, correctiveGoes: "email" as const },
+      ],
+      "The guest is emailed a corrected receipt.",
+    ],
+  ])("says once how the corrected document reaches the guest (%#)", async (payments, line) => {
+    const el = await mount(stubApi([{ ...ACME, payments }]));
+    await click(el, "no-show-bk-acme");
+    expect(quiet(el)).toBe(line);
+    expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(2);
+  });
+
+  it.each(["no-show-bk-acme", "cancel-bk-acme"])(
+    "%s says nothing about sending the money back outside Waitron",
+    async (opener) => {
+      const el = await mount(stubApi([ACME]));
+      await click(el, opener);
+      const text = openDialog(el)!.textContent!;
+      expect(text).not.toMatch(/yourself|Waitron records|If you refund|in advance|Give it back/);
+      expect(buttonNames(el)).not.toContain("Stop");
+    },
+  );
+
+  it.each([
+    ["Keep €40.00", "keep"],
+    ["Cash refund €40.00", "give_back"],
   ] as const)(
-    "cancel offers Keep the payment, Give it back and Stop, and sends the choice (%s)",
+    "cancel offers Cancel, Keep and Cash refund, and sends the choice (%s)",
     async (name, deposit) => {
       const api = stubApi([ACME]);
       const el = await mount(api);
       await click(el, "cancel-bk-acme");
-      expect(openDialog(el)!.heading).toBe("Cancel this booking?");
-      expect(buttonNames(el)).toEqual(["Stop", "Keep the payment", "Give it back"]);
+      expect(openDialog(el)!.heading).toBe("Cancel Acme SL's booking?");
+      expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-        "The payment of €40.00 (S/4) is corrected to zero.",
+        "Acme SL paid a €40.00 deposit.",
       );
       expect(api.cancelBooking).not.toHaveBeenCalled();
       await press(el, name);
@@ -186,11 +293,11 @@ describe("closing a booking that holds a waiting payment", () => {
     },
   );
 
-  it("cancel's Stop sends nothing", async () => {
+  it("cancel's Cancel sends nothing", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Stop");
+    await press(el, "Cancel");
     expect(openDialog(el)).toBeNull();
     expect(api.cancelBooking).not.toHaveBeenCalled();
   });
@@ -202,7 +309,7 @@ describe("closing a booking that holds a waiting payment", () => {
     await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
     await page.getByRole("button", { name: "No-show", exact: true }).click();
     await flush(el);
-    expect(openDialog(el)!.heading).toBe("Mark as no-show?");
+    expect(openDialog(el)!.heading).toBe("Mark Acme SL as a no-show?");
     expect(api.markNoShow).not.toHaveBeenCalled();
   });
 
@@ -220,13 +327,13 @@ describe("closing a booking that holds a waiting payment", () => {
       });
       const el = await mount(api);
       await click(el, "no-show-bk-acme");
-      await press(el, "Mark no-show");
+      await press(el, "Keep €40.00");
       const open = openDialog(el)!;
       expect(open).not.toBeNull();
       const actions = open.querySelector<WtFormActions>("wt-form-actions")!;
       expect((await formMessageOf(actions))?.textContent?.trim()).toBe(words);
       expect(el.shadowRoot!.querySelectorAll('wt-banner[role="alert"]')).toHaveLength(0);
-      expect(buttonNames(el)).toEqual(["Stop", "Mark no-show"]);
+      expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
       expect(el.shadowRoot!.querySelector('[data-test="no-show-bk-acme"]')).not.toBeNull();
       expect(el.shadowRoot!.querySelector('[data-test="cancel-bk-acme"]')).not.toBeNull();
     },
@@ -246,19 +353,19 @@ describe("sending a choice", () => {
     const api = stubApi([ACME], { cancelBooking: pending() });
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Give it back");
-    expect(button(el, "Give it back").loading).toBe(true);
-    expect(button(el, "Give it back").disabled).toBe(false);
-    expect(button(el, "Keep the payment").loading).toBe(false);
-    expect(button(el, "Keep the payment").disabled).toBe(true);
-    expect(button(el, "Stop").disabled).toBe(true);
+    await press(el, "Cash refund €40.00");
+    expect(button(el, "Cash refund €40.00").loading).toBe(true);
+    expect(button(el, "Cash refund €40.00").disabled).toBe(false);
+    expect(button(el, "Keep €40.00").loading).toBe(false);
+    expect(button(el, "Keep €40.00").disabled).toBe(true);
+    expect(button(el, "Cancel").disabled).toBe(true);
   });
 
   it("three quick presses send once", async () => {
     const api = stubApi([ACME], { markNoShow: pending() });
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    const confirm = button(el, "Mark no-show");
+    const confirm = button(el, "Keep €40.00");
     confirm.click();
     confirm.click();
     confirm.click();
@@ -278,9 +385,9 @@ describe("sending a choice", () => {
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
     const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain("The payment of €40.00 (S/4) is corrected to zero.");
-    expect(text).not.toContain("S/5");
-    await press(el, "Keep the payment");
+    expect(text).toContain("Acme SL paid a €40.00 deposit.");
+    expect(text).not.toContain("€80.00");
+    await press(el, "Keep €40.00");
     expect(api.cancelBooking).toHaveBeenCalledWith("bk-acme", {
       payments: [S4_NAMED],
       deposit: "keep",
@@ -294,7 +401,7 @@ describe("sending a choice", () => {
     const el = await mount(api);
     expect(api.listBookings).toHaveBeenCalledOnce();
     await click(el, "cancel-bk-acme");
-    await press(el, "Give it back");
+    await press(el, "Cash refund €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     const actions = openDialog(el)!.querySelector<WtFormActions>("wt-form-actions")!;
     expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
@@ -331,18 +438,18 @@ describe("sending a choice", () => {
       .mockResolvedValue([{ ...ACME, payments: [S5] }]);
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Give it back");
+    await press(el, "Cash refund €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-        "The payment of €60.00 (S/5) is corrected to zero.",
+        "Acme SL paid a €60.00 deposit.",
       ),
     );
-    expect(openDialog(el)!.textContent).not.toContain("S/4");
+    expect(openDialog(el)!.textContent).not.toContain("€40.00");
     expect(await message(el)).toBe(changedWords);
-    expect(buttonNames(el)).toEqual(["Stop", "Keep the payment", "Give it back"]);
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €60.00", "Cash refund €60.00"]);
 
-    await press(el, "Give it back");
+    await press(el, "Cash refund €60.00");
     expect(cancelBooking).toHaveBeenLastCalledWith("bk-acme", {
       payments: [S5_NAMED],
       deposit: "give_back",
@@ -355,11 +462,13 @@ describe("sending a choice", () => {
     vi.mocked(api.listBookings).mockResolvedValueOnce([ACME]).mockResolvedValue([reloaded]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain("(S/4)");
-    expect(openDialog(el)!.textContent).not.toContain("S/5");
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Acme SL paid a €40.00 deposit.",
+    );
+    expect(openDialog(el)!.textContent).not.toContain("€60.00");
     expect(await message(el)).toBe(changedWords);
   });
 
@@ -371,7 +480,7 @@ describe("sending a choice", () => {
       .mockResolvedValue([{ ...ACME, payments: [{ ...S4, waiting: false, left: null }] }]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
 
@@ -388,7 +497,7 @@ describe("sending a choice", () => {
     const el = await mount(api);
     expect(listRefusal(el)).toBeNull();
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(listRefusal(el)?.message).toBe(changedWords));
   });
@@ -407,9 +516,9 @@ describe("sending a choice", () => {
       .mockResolvedValue([{ ...ACME, status: "no_show" }]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(markNoShow).toHaveBeenCalledTimes(2));
     reread([{ ...ACME, payments: [{ ...S4, waiting: false, left: null }] }]);
     const actions = el.shadowRoot!.querySelector<
@@ -427,7 +536,7 @@ describe("sending a choice", () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Stop");
+    await press(el, "Cancel");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await flush(el);
     expect(listRefusal(el)).toBeNull();
@@ -442,11 +551,13 @@ describe("sending a choice", () => {
       .mockResolvedValue([{ ...ACME, payments: [S5] }]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain("(S/4)");
-    expect(openDialog(el)!.textContent).not.toContain("S/5");
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Acme SL paid a €40.00 deposit.",
+    );
+    expect(openDialog(el)!.textContent).not.toContain("€60.00");
   });
 
   it("a refusal that the booking's status changed reads the list again", async () => {
@@ -456,7 +567,7 @@ describe("sending a choice", () => {
     const el = await mount(api);
     expect(api.listBookings).toHaveBeenCalledOnce();
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
   });
 });
@@ -497,19 +608,19 @@ describe("signing in for a permission the choice was refused", () => {
     )?.textContent?.trim();
 
   it.each([
-    ["Give it back", "give_back"],
-    ["Keep the payment", "keep"],
+    ["Cash refund €40.00", "give_back"],
+    ["Keep €40.00", "keep"],
   ] as const)(
-    "a refused Give it back keeps Stop and both choices under the refusal; %s then signs in and sends that choice",
+    "a refused Cash refund keeps Cancel and both choices under the refusal; %s then signs in and sends that choice",
     async (name, deposit) => {
       const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
       const api = stubApi([ACME], { cancelBooking });
       const auth = continuation("signed-in");
       const el = await mount(api, auth);
       await click(el, "cancel-bk-acme");
-      await press(el, "Give it back");
+      await press(el, "Cash refund €40.00");
       expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-      expect(buttonNames(el)).toEqual(["Stop", "Keep the payment", "Give it back"]);
+      expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
       expect(auth.signIn).not.toHaveBeenCalled();
 
       await press(el, name);
@@ -526,20 +637,23 @@ describe("signing in for a permission the choice was refused", () => {
     },
   );
 
-  it("a refused Mark no-show keeps Stop and Mark no-show, which then signs in and sends it", async () => {
+  it("a refused Keep on No-show keeps Cancel and both choices, and Keep then signs in and sends it", async () => {
     const markNoShow = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
     const api = stubApi([ACME], { markNoShow });
     const auth = continuation("signed-in");
     const el = await mount(api, auth);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-    expect(buttonNames(el)).toEqual(["Stop", "Mark no-show"]);
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
 
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(markNoShow).toHaveBeenCalledTimes(2));
     expect(auth.signIn).toHaveBeenCalledOnce();
-    expect(markNoShow).toHaveBeenLastCalledWith("bk-acme", { payments: [S4_NAMED] });
+    expect(markNoShow).toHaveBeenLastCalledWith("bk-acme", {
+      payments: [S4_NAMED],
+      deposit: "keep",
+    });
     await flush(el);
     expect(openDialog(el)).toBeNull();
   });
@@ -549,12 +663,12 @@ describe("signing in for a permission the choice was refused", () => {
     const auth = continuation("stopped");
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
-    await press(el, "Keep the payment");
-    await press(el, "Give it back");
+    await press(el, "Keep €40.00");
+    await press(el, "Cash refund €40.00");
     expect(auth.signIn).toHaveBeenCalledOnce();
     expect(api.cancelBooking).toHaveBeenCalledOnce();
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-    expect(buttonNames(el)).toEqual(["Stop", "Keep the payment", "Give it back"]);
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
   });
 
   function pendingSignIn() {
@@ -584,33 +698,33 @@ describe("signing in for a permission the choice was refused", () => {
       ),
     ].find((b) => b.textContent!.trim() === name)!;
 
-  it("while the sign-in is open, the pressed choice shows as loading, the other choice and Stop are held, and no press opens a second sign-in", async () => {
+  it("while the sign-in is open, the pressed choice shows as loading, the other choice and Cancel are held, and no press opens a second sign-in", async () => {
     const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
     const api = stubApi([ACME], { cancelBooking });
     const { auth } = pendingSignIn();
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
-    await press(el, "Give it back");
-    await press(el, "Keep the payment");
+    await press(el, "Cash refund €40.00");
+    await press(el, "Keep €40.00");
     expect(auth.signIn).toHaveBeenCalledOnce();
-    expect(button(el, "Keep the payment").loading).toBe(true);
-    expect(button(el, "Give it back").disabled).toBe(true);
-    expect(button(el, "Stop").disabled).toBe(true);
+    expect(button(el, "Keep €40.00").loading).toBe(true);
+    expect(button(el, "Cash refund €40.00").disabled).toBe(true);
+    expect(button(el, "Cancel").disabled).toBe(true);
 
-    await press(el, "Keep the payment");
-    await press(el, "Give it back");
+    await press(el, "Keep €40.00");
+    await press(el, "Cash refund €40.00");
     expect(auth.signIn).toHaveBeenCalledOnce();
     expect(cancelBooking).toHaveBeenCalledOnce();
   });
 
-  it("while the sign-in is open, Escape and Stop leave the dialog open, and signing in then sends the pressed choice once", async () => {
+  it("while the sign-in is open, Escape and Cancel leave the dialog open, and signing in then sends the pressed choice once", async () => {
     const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
     const api = stubApi([ACME], { cancelBooking });
     const { auth, finish } = pendingSignIn();
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
-    await press(el, "Give it back");
-    await press(el, "Keep the payment");
+    await press(el, "Cash refund €40.00");
+    await press(el, "Keep €40.00");
     const closes = vi.fn();
     dialog(el)!.addEventListener("wt-close", closes);
     el.shadowRoot!.querySelector("dashboard-booking-payment-actions")!.addEventListener(
@@ -621,7 +735,7 @@ describe("signing in for a permission the choice was refused", () => {
     await userEvent.keyboard("{Escape}");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(dialog(el)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
-    await press(el, "Stop");
+    await press(el, "Cancel");
     expect(closes).not.toHaveBeenCalled();
     expect(openDialog(el)).not.toBeNull();
 
@@ -645,8 +759,8 @@ describe("signing in for a permission the choice was refused", () => {
     const refused = stubApi([ACME], { cancelBooking: vi.fn().mockRejectedValue(refusal) });
     const before = await mount(refused, first);
     await click(before, "cancel-bk-acme");
-    await press(before, "Give it back");
-    await press(before, "Keep the payment");
+    await press(before, "Cash refund €40.00");
+    await press(before, "Keep €40.00");
     expect(carried).toBeDefined();
     cleanupWidgets();
 
@@ -669,9 +783,9 @@ describe("signing in for a permission the choice was refused", () => {
     const api = stubApi([ACME], { markNoShow: vi.fn().mockRejectedValue(refusal) });
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    await press(el, "Mark no-show");
-    expect(buttonNames(el)).toEqual(["Stop", "Mark no-show"]);
-    await press(el, "Mark no-show");
+    await press(el, "Keep €40.00");
+    expect(buttonNames(el)).toEqual(["Cancel", "Keep €40.00", "Cash refund €40.00"]);
+    await press(el, "Keep €40.00");
     expect(api.markNoShow).toHaveBeenCalledTimes(2);
   });
 });
@@ -686,9 +800,9 @@ describe("the buttons at phone width", () => {
     openDialog(el)!.querySelector("wt-form-actions")!.getBoundingClientRect().width;
 
   it.each([
-    ["cancel-bk-acme", ["Stop", "Keep the payment", "Give it back"]],
-    ["no-show-bk-acme", ["Stop", "Mark no-show"]],
-  ])("%s stacks full width, Stop on top, before and after a refusal", async (opener, names) => {
+    ["cancel-bk-acme", ["Cancel", "Keep €40.00", "Cash refund €40.00"]],
+    ["no-show-bk-acme", ["Cancel", "Keep €40.00", "Cash refund €40.00"]],
+  ])("%s stacks full width, Cancel on top, before and after a refusal", async (opener, names) => {
     await page.viewport(390, 900);
     const api = stubApi([ACME], {
       cancelBooking: vi.fn().mockRejectedValue({ code: "booking.failed" }),

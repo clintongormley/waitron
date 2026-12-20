@@ -42,10 +42,10 @@ afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", (theme) => {
   it.each([
-    [390, "No-show", "Mark no-show"],
-    [1280, "No-show", "Mark no-show"],
-    [390, "Cancel", "Give it back"],
-    [1280, "Cancel", "Give it back"],
+    [390, "No-show", "Cash refund €40.00"],
+    [1280, "No-show", "Cash refund €40.00"],
+    [390, "Cancel", "Cash refund €40.00"],
+    [1280, "Cancel", "Cash refund €40.00"],
   ])("asks accessibly at %i px after %s", async (width, control, choice) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);

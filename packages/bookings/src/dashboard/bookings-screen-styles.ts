@@ -87,6 +87,12 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-3);
     flex-wrap: wrap;
   }
+  .payment-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+    min-width: 0;
+  }
   .payment-line {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);

@@ -83,6 +83,22 @@ it("closes at once when nothing was entered", async () => {
   expect((await question()).open).not.toBe(true);
 });
 
+it("asks before Escape discards a chosen kind of payment", async () => {
+  const { dialog, writes } = await openDialog();
+  await chooseOption(
+    dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
+    "advance",
+  );
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  const q = await question();
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(dialog.open).toBe(true);
+  expect(writes).toEqual([]);
+});
+
 it("asks before Escape discards an amount, keeps it on Keep editing, and Cancel discards it", async () => {
   const { dialog, writes } = await openDialog();
   dialog
@@ -108,6 +124,10 @@ it("forgets the draft once the payment is recorded", async () => {
   dialog
     .shadowRoot!.querySelector("wt-price-input")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1000.00" } }));
+  await chooseOption(
+    dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
+    "deposit",
+  );
   await dialog.updateComplete;
   dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
   await expect.poll(() => dialog.open).toBe(false);
