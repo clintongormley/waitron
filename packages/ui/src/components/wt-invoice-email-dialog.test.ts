@@ -31,6 +31,17 @@ it("sizes the address field from the form width token", async () => {
   expect(getComputedStyle(field).width).toBe("260px");
 });
 
+it("links the optional delivery note to the address field", async () => {
+  const { form, field } = await open();
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.hasAttribute("aria-describedby")).toBe(false);
+  form.labels = { ...labels, note: "Delivery details" };
+  await form.updateComplete;
+  await field.updateComplete;
+  const id = input.getAttribute("aria-describedby")!;
+  expect(field.shadowRoot!.getElementById(id)?.textContent).toBe("Delivery details");
+});
+
 it("keeps Send quiet until the address changes and when it is cleared again", async () => {
   const { field, send, sent, fill, actions } = await open();
   const quiet = { variant: "secondary", disabled: true };

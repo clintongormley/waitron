@@ -18,6 +18,7 @@ import type { WtInput } from "./wt-input.js";
 export interface InvoiceEmailLabels {
   heading: string;
   address: string;
+  note?: string;
   invalid: string;
   fixFields: string;
   send: string;
@@ -178,6 +179,7 @@ export class WtInvoiceEmailDialog extends LitElement {
               required
               autocomplete="off"
               .label=${labels.address}
+              .helpText=${labels.note ?? ""}
               .value=${live(this.value)}
               .error=${fieldError}
               ?disabled=${this.busy}

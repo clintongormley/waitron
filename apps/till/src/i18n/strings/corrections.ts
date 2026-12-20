@@ -435,6 +435,8 @@ export const catalanCorrections = {
   "invoice.no_printers": "No hi ha impressores de factures disponibles.",
   "invoice.receipt_instead": "Imprimeix a la impressora de tiquets",
   "invoice.email_send": "Envia per correu electrònic",
+  "invoice.email_note":
+    "Us enviarem el tiquet a aquesta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "invoice.email_copy": "Envia’n una còpia per correu electrònic",
   "invoice.email_other": "Envia a una altra adreça",
   "invoice.email_again": "Torna a enviar el correu",
@@ -526,6 +528,8 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "invoice.email_note":
+    "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "settlement.closing_prints": "En tancar, s’imprimix el tiquet si no l’envies per correu.",
   "settlement.closing_prints_no_email": "En tancar, s’imprimix el tiquet.",
   "finish_table.collect": "Ho recolliran en el taulell",

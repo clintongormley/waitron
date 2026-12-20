@@ -620,6 +620,7 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   });
   const invoiceEmail = el.querySelector("wt-invoice-email-dialog")!;
   invoiceEmail.labels = {
+    note: "We'll email your ticket to this address. You can ask for a paper copy at any time.",
     heading: "Send by email",
     address: "Customer email",
     invalid: "Enter a valid email address.",

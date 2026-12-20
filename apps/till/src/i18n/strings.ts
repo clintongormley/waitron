@@ -795,6 +795,8 @@ export const en = {
   "invoice.print_on_copy": "Print a copy on {printer}",
   "invoice.receipt_instead": "Print on the receipt printer instead",
   "invoice.email_send": "Send by email",
+  "invoice.email_note":
+    "We'll email your ticket to this address. You can ask for a paper copy at any time.",
   "invoice.email_copy": "Send a copy by email",
   "invoice.email_other": "Send to another address",
   "invoice.email_again": "Send the email again",
@@ -3927,6 +3929,8 @@ export const es: Record<StringKey, string> = {
   "invoice.print_on_copy": "Imprimir una copia en {printer}",
   "invoice.receipt_instead": "Imprimir en la impresora de tickets en su lugar",
   "invoice.email_send": "Enviar por correo electrónico",
+  "invoice.email_note":
+    "Le enviaremos el tique a esta dirección. Puede pedir una copia en papel en cualquier momento.",
   "invoice.email_copy": "Enviar una copia por correo electrónico",
   "invoice.email_other": "Enviar a otra dirección",
   "invoice.email_again": "Volver a enviar el correo",

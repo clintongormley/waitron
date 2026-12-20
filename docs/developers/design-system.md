@@ -1165,6 +1165,8 @@ What each element sends, and what its code does not show at a glance:
   `{ value }` or `{ values }`; `wt-combobox-add` — `{ text }`.
 - `wt-address-lookup`: pass a `provider` in the `@waitron/country` shape. Each mounted street field
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
+- `wt-invoice-email-dialog` shows `labels.note` below the email address when you supply it.
+  The till uses it to explain delivery for an original ticket. Omit it for a copy.
 - `wt-invoice-recipient-fields`: it draws in light DOM, so the host includes
   `invoiceRecipientFieldsStyles`. Pass `labels` and `locale` from the app's own strings. `check()`
   marks the fields and returns nothing, or returns the recipient and the send choice; `commit()`

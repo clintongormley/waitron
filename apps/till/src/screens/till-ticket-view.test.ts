@@ -2348,12 +2348,30 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       },
     );
 
+    it("explains email delivery only for the original ticket", async () => {
+      const { el } = await mountF1(
+        { emailOpen: true, deliveries: statusOf(null, { email: emailOffer }) },
+        { invoiceType: "F2" },
+      );
+      const note = page.getByText(
+        "We'll email your ticket to this address. You can ask for a paper copy at any time.",
+      );
+      await expect.element(note).toBeVisible();
+      el.deliveries = statusOf(attempt({ status: "sent" }), {
+        email: { designation: "duplicate" },
+      });
+      await el.updateComplete;
+      expect(dialog(el)!.labels.heading).toBe(uiText("invoice.email_copy"));
+      await expect.element(note).not.toBeInTheDocument();
+    });
+
     it("shows the address form while the app has it open, headed as the offer reads", async () => {
       const { el } = await mountF1({ deliveries: statusOf(null, { email: emailOffer }) });
       expect(dialog(el)).toBeNull();
       el.emailOpen = true;
       await el.updateComplete;
       expect(dialog(el)!.labels.heading).toBe(uiText("invoice.email_send"));
+      expect(dialog(el)!.labels.note).toBeUndefined();
       expect(dialog(el)!.closest("[role=status]")).toBeNull();
       el.deliveries = statusOf(attempt({ status: "sent" }), {
         email: { designation: "duplicate" },
