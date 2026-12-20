@@ -3,6 +3,15 @@ import * as dates from "../date-time.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each([
+  ["Europe/Madrid", "hora de Europa central"],
+  ["Atlantic/Canary", "hora de Europa occidental"],
+])("writes the long zone name for %s in a Galician sentence", (zone, expected) => {
+  expect(dates.formatZoneName(new Date("2026-10-18T21:05:00Z"), "gl-ES", zone, "longGeneric")).toBe(
+    expected,
+  );
+});
+
 it("matches native Galician date layouts when the runtime lacks Galician date data", () => {
   const day = "2026-03-19";
   const instant = new Date("2026-03-18T23:15:00Z");

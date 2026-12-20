@@ -5,7 +5,18 @@ import { restoreEn } from "./strings/restore.js";
 import { shellEn } from "./strings/shell.js";
 import { startEn } from "./strings/start.js";
 import { venueEn } from "./strings/venue.js";
-import { t } from "./t.js";
+import { currentLocale, setLocale, t } from "./t.js";
+import { masterKeyFieldWords } from "./master-key-words.js";
+
+it("names the master key in the Galician preview", () => {
+  const previous = currentLocale();
+  try {
+    setLocale("gl-ES");
+    expect(masterKeyFieldWords().label).toBe("Chave mestra");
+  } finally {
+    setLocale(previous);
+  }
+});
 
 const areas: Record<string, object> = {
   shell: shellEn,

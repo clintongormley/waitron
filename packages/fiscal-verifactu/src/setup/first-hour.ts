@@ -7,6 +7,7 @@ import type {
   InitialSetupActions,
   InitialSetupRecoveryReference,
 } from "@waitron/module/src/setup-contract.js";
+import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { createRecoveryDelivery } from "../recovery-delivery.js";
 import { WAITRON_ID_SISTEMA } from "../software.js";
 import { isMinuteIdentity } from "../hour-identity.js";
@@ -20,6 +21,7 @@ import {
   ClockWait,
   clockProblem,
   clockWaitCa,
+  clockWaitGl,
   clockWaitStrings,
   clockWaitValencia,
   middle,
@@ -30,6 +32,7 @@ import {
 } from "./clock-wait.js";
 import {
   checkVenueCa,
+  checkVenueGl,
   checkVenueStrings,
   checkVenueStyles,
   checkVenueValencia,
@@ -167,6 +170,33 @@ export const firstHourValencia = {
 
 export const firstHourStrings = {
   ...shippedFirstHourStrings,
+  "gl-ES": {
+    ...clockWaitGl,
+    ...checkVenueGl,
+    place: "Local",
+    confirmWhyProceedServer:
+      "O servidor non puido comprobar a hora por internet. Comproba que a hora do servidor que se amosa é correcta antes de premer Continúa.",
+    secondClockDo:
+      "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina nun móbil ou nunha caixa da rede do local e introduce o contrasinal de configuración.",
+    secondClockEnds:
+      "A configuración continuará automaticamente cando o servidor axuste o reloxo por internet ou no móbil se continúas desde alí.",
+    next: "Paquete de recuperación",
+    packLead:
+      "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
+    packWarning: "A chave mestra só se amosa esta vez.",
+    showKey: "Amosa a chave mestra",
+    masterKey: "Chave mestra",
+    download: "Descarga",
+    print: "Imprime",
+    copy: "Copia",
+    copied: "Copiouse.",
+    copyFailed: "Non se puido copiar a chave.",
+    printFailed: "O navegador bloqueou a impresión.",
+    confirmKept: "Continúa",
+    complete: "Paquete de recuperación confirmado.",
+    keyLost: "O servidor xa non ten a chave mestra que creou.",
+    replace: "Crea unha chave mestra nova",
+  },
   "ca-ES": firstHourCa,
   "ca-ES-valencia": { ...firstHourCa, ...firstHourValencia },
 };
@@ -573,7 +603,7 @@ export class FirstSetupHour extends LitElement {
           nodeKey: { nodeId: staged.stage.nodeId, name: staged.stage.name },
         },
         { masterKey: staged.masterKey, masterKeyName: staged.masterKeyName },
-        this.locale,
+        packCoverLocaleFor(this.locale),
         async () => {
           await api.confirmRecoveryDocument!(this.#reference!);
         },

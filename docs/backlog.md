@@ -831,7 +831,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Users list sorting by role and status is staged for Catalan, Valencian and Galician.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
-  The Dashboard and till catalogues and refusals, and till help, are staged in Galician.
+  The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
   Local box alert emails have staged Catalan and Valencian wording.
   The accountant, tax-office, corrections and wrong-VAT-rates downloads, and the printed category
   sales page and drawer close ticket, have staged Catalan and Valencian wording.

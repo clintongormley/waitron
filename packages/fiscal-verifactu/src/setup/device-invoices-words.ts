@@ -17,6 +17,10 @@ export const deviceInvoicesWords = {
     heading: "Facturas vistas en este dispositivo",
     hint: "Son las últimas facturas que este navegador guardó para este contribuyente y entorno. La lista puede estar incompleta.",
   },
+  "gl-ES": {
+    heading: "Facturas vistas neste dispositivo",
+    hint: "Estas son as últimas facturas que este navegador gardou para este contribuínte e contorno. Pode que a lista estea incompleta.",
+  },
   "ca-ES": deviceInvoicesCa,
   "ca-ES-valencia": { ...deviceInvoicesCa, ...deviceInvoicesValencia },
 } satisfies Record<FiscalSetupLocale, typeof deviceInvoicesCa>;

@@ -109,6 +109,12 @@ it("keeps the mounted fiscal setup in the language selected in the wizard", asyn
     await expect.poll(fiscalHeading).toBe("Comprova este local");
     expect(fiscal.lang).toBe("ca-ES-valencia");
     expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
+
+    setLocale("gl-ES");
+    await expect.poll(fiscalHeading).toBe("Comproba este local");
+    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuración fiscal");
+    expect(fiscal.lang).toBe("gl-ES");
+    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
   } finally {
     setLocale(previous);
   }

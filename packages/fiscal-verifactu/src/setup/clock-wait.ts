@@ -182,6 +182,36 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   confirm: "Confirma l’hora",
 };
 
+export const clockWaitGl: typeof clockWaitCa = {
+  ...clockRowStrings["gl-ES"],
+  whyWait: "Agardando a que se confirme a hora para non repetir ningunha serie de facturas.",
+  nothingToDo: "Deixa esta páxina aberta.",
+  continuesIn: "Continúa dentro de",
+  whySecondClock:
+    "Para non repetir ningunha serie de facturas, o servidor comproba a hora por internet ou confírmala ti coa hora deste dispositivo.",
+  onBox: "Esta pantalla é do propio servidor e non serve para confirmar a hora.",
+  whichCorrect: "É moi importante que a hora do servidor sexa correcta. Cal é a hora correcta?",
+  theServer: "O servidor",
+  bothWrong: "Ningunha das dúas horas é correcta",
+  correctDevice: "Corrixe a hora deste dispositivo e volve conectar co servidor.",
+  later:
+    "Aínda non se poden crear as series de facturas. O reloxo do servidor marca unha hora anterior a outra que xa se usou para crear series.",
+  inUse: "Non se poden crear as series de facturas por un erro de Waitron.",
+  minuteTaken: "Este código de serie xa se usou. Waitron creará outro cando remate a conta atrás.",
+  newCodeIn: "Nova serie de facturas dentro de",
+  deviceSet: "O reloxo do servidor axustouse á hora deste dispositivo.",
+  deviceSynchronised: "O servidor axusta o reloxo por internet e a hora é correcta.",
+  deviceSameMachine: "Esta pantalla é do propio servidor e non pode axustar o seu reloxo.",
+  deviceLater:
+    "A hora do servidor non cambiou. A hora deste dispositivo é anterior a outra que xa se usou para crear series de facturas do local e probablemente sexa incorrecta.",
+  deviceFailed: "O servidor non puido axustar o reloxo á hora deste dispositivo.",
+  laterAfterSet:
+    "Non se poden crear as series de facturas. O servidor marca agora unha hora anterior a outra que xa se usou para crear series do local. Probablemente a hora deste dispositivo sexa incorrecta.",
+  confirmWhy:
+    "O servidor non puido comprobar a hora por internet. Comproba que as dúas horas que se amosan son correctas e preme Confirma a hora.",
+  confirm: "Confirma a hora",
+};
+
 export const clockWaitValencia = {
   whyWait: "S’està esperant que es confirme l’hora perquè no es repetisca cap sèrie de factures.",
   nothingToDo: "Deixa esta pàgina oberta.",
@@ -648,7 +678,7 @@ export const middle = (reading: { lowerMs: number; upperMs: number }) =>
 export function renderClockRows(
   clock: HourClockDecision,
   words: ClockRowWords,
-  locale: FiscalSetupLocale | "gl-ES",
+  locale: FiscalSetupLocale,
   timeZone: string,
   named: ZoneNaming = false,
 ) {
