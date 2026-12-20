@@ -8,8 +8,8 @@
   found the button (1407) and listener (1103). Extend both. Keep focus, selection and save.
 - `rg -n 'rename\(|#history.accept|productAddress' screens/{courses-address,products-screen}.ts navigation.ts`
   found [Courses’ inline Rename](2026-12-18-g-a1844-embedded-course-links.md). Follow its history rule
-  and Products’ category suffix. Skip `screens/products-editor-history.ts` and
-  [ItemAddress](../../developers/shared-pieces.md), which handle windows.
+  and Products’ category suffix. Keep window history in `screens/products-editor-history.ts`.
+  Use [ItemAddress](../../developers/shared-pieces.md) for the id and matching clear (watcher, 20 Dec 03:39).
 
 ## Current design
 
@@ -52,6 +52,7 @@ dragging, other actions and product and variant editors unchanged.
 ## Focused tests and size
 
 Run `pnpm --filter @waitron/dashboard exec vitest run src/<file>` red first, then each full file.
+Name each layer’s responsibility at the top of its test file. Leave Ctrl-, Cmd- and middle-click to `itemEditLink` tests.
 
 - `navigation.test.ts` — round-trip distinct encoded ids.
 - `widgets/product-list.test.ts` — exact link and menu order, ⋮ closes, keep the 3 px click check.
@@ -62,6 +63,6 @@ Run `pnpm --filter @waitron/dashboard exec vitest run src/<file>` red first, the
 
 Run `pnpm exec vitest run scripts/product-file-size.test.ts`. Update `apps/server/src/guide/{en,es}/products.md#category`
 and A1844 in `docs/backlog{,/dashboard}.md`. Try Ctrl/Cmd-click, middle-click, right-click and Copy link.
-Show both tabs at 390 and 1440 px in English and Spanish, light and dark. Keep pictures out of Git.
+Show Rename and the deleted-folder notice at 390 and 1440 px in one language and theme. Keep pictures out of Git.
 
 **Estimate** · Production +60–85/−15–25 lines. Tests +95–135 lines. Docs +6–10 lines outside this plan.
