@@ -605,7 +605,7 @@ describe("SumUpCloudProvider.resolvePending", () => {
     const owners = await ownsEveryPayment(suite.db);
     const now = new Date(Date.now() + NOT_FOUND_GRACE_MS + 1000);
     vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(null);
-    await provider.checkPayment(key.paymentRef, now, owners);
+    expect(await provider.checkPayment(key.paymentRef, now, owners)).toBe(true);
     expect(await state(key.paymentRef)).toMatchObject({ state: "attempting", externalRef: ref });
     await provider.checkPayment(key.paymentRef, now, owners);
     expect((await state(key.paymentRef)).state).toBe("captured");

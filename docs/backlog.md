@@ -525,8 +525,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   and collect the rest of the bill. At the Counter, you can also check
   the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
   The box can record a choice to count the card as paid or take another payment after the
-  reader gives up. The till controls, letting a party leave on a counted card and notices
-  for late answers remain open.
+  reader gives up. You can finish a table when received payments and cards counted as paid
+  cover a placed bill. The till controls and notices for late answers remain open.
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
   a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout

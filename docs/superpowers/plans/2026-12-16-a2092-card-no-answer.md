@@ -107,6 +107,10 @@ starts the checkout. Refresh it before SumUp retries without affiliate details.
 Check delayed intent creation, retry and the hold at 119 seconds. Rebuild both
 starting migrations. The owner lands this slice.
 
+On 20 December at 17:11 the watcher moved late-answer notices and their clearance
+tests to 3b with the till wording. Use the device-specific notice path so only
+devices allowed in the zone receive bill details.
+
 Land-check:
 product: 350-430
 tests: 300-375

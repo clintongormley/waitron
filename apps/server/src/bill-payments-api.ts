@@ -735,16 +735,16 @@ export function mountBillPaymentsApi(
         const provider = await refundProvidersOf({ simulator: deps.cardProvider, pool: deps.pool })(
           row.provider,
         );
-        checked = provider?.checkPayment !== undefined;
-        await provider?.checkPayment?.(
-          row.paymentRef,
-          deps.clock.now().instant,
-          deps.collectionOwners?.() ?? {
-            nodeId: deps.cfg.nodeId,
-            takenOverFrom: [],
-            unowned: false,
-          },
-        );
+        checked =
+          (await provider?.checkPayment?.(
+            row.paymentRef,
+            deps.clock.now().instant,
+            deps.collectionOwners?.() ?? {
+              nodeId: deps.cfg.nodeId,
+              takenOverFrom: [],
+              unowned: false,
+            },
+          )) ?? false;
       }
       const outcome = await withIssuanceTransaction(
         deps.db,

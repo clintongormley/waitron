@@ -544,8 +544,8 @@ export class SumUpCloudProvider implements PaymentProvider {
     return this.resolveAttempts(now, owners, signal);
   }
 
-  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void> {
-    await this.resolveAttempts(now, owners, undefined, paymentRef);
+  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<boolean> {
+    return (await this.resolveAttempts(now, owners, undefined, paymentRef)).checked === true;
   }
 
   private async resolveAttempts(
@@ -553,7 +553,7 @@ export class SumUpCloudProvider implements PaymentProvider {
     owners: CollectionOwners,
     signal?: AbortSignal,
     paymentRef?: string,
-  ): Promise<ForwardResult> {
+  ): Promise<ForwardResult & { checked?: true }> {
     const rows = await this.inTransaction((tx) =>
       listAttempting(tx, SUMUP_PROVIDER, owners, paymentRef),
     );
@@ -709,6 +709,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       if (failed.resolved) declined++;
     }
     return {
+      ...(paymentRef !== undefined && { checked: true as const }),
       nextDueAt: deferred ? new Date(now.getTime() + RESOLVE_RETRY_MS) : null,
       forwarded,
       declined,

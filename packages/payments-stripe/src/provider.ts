@@ -102,7 +102,7 @@ function captureOutcome(
  * 2026-09-27). */
 const IDEMPOTENCY_KEY_KEPT_MS = 24 * 60 * 60 * 1000;
 
-type Resolution = AbandonedAttemptOutcome & { incidentsRaised?: number };
+type Resolution = AbandonedAttemptOutcome & { incidentsRaised?: number; checked?: true };
 
 interface Settle {
   key: { provider: string; paymentRef: string };
@@ -281,8 +281,8 @@ export class StripeTerminalProvider implements PaymentProvider {
     }
   }
 
-  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void> {
-    await this.resolveInactiveAttempt(paymentRef, now, null, owners);
+  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<boolean> {
+    return (await this.resolveInactiveAttempt(paymentRef, now, null, owners)).checked === true;
   }
 
   async resolvePending(
@@ -456,8 +456,8 @@ export class StripeTerminalProvider implements PaymentProvider {
       if (lookup?.externalRef == null) return { outcome: "unknown", reason: "ambiguous" };
       const intent = await this.readIntent(lookup.externalRef);
       return intent === undefined
-        ? { outcome: "unknown", reason: "unreachable" }
-        : this.settleFrom(settle, lookup.amount, intent);
+        ? { outcome: "unknown", reason: "unreachable", checked: true }
+        : { ...(await this.settleFrom(settle, lookup.amount, intent)), checked: true };
     }
     const row = await this.inTransaction((tx) => getPaymentByRef(tx, key));
     if (row?.state !== "attempting") throw new AppError("payment.not_found", key);
