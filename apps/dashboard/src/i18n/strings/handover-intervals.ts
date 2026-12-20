@@ -5,7 +5,7 @@ export const catalanHandoverIntervals = {
   "handover_intervals.title": catalanSignInAndShell["nav.handover_intervals"],
   "handover_intervals.unconfirmed":
     "La recepció de l’inventari confirma els lots anunciats pel servidor anterior. Queden per confirmar l’activitat, els imports i els tancaments de caixa que falten.",
-  "handover_intervals.guide": "Llegeix la guia del traspàs",
+  "handover_intervals.guide": "Guia del traspàs",
   "handover_intervals.empty": "No hi ha intervals de traspàs d’emergència.",
   "handover_intervals.loading": "S’estan carregant els intervals del traspàs…",
   "handover_intervals.load_failed": "No s’han pogut carregar els intervals del traspàs.",

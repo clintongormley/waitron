@@ -143,7 +143,7 @@ const PURCHASE_REGIME_NAMES: NameTable = {
 const PURCHASE_VAT_KIND_NAMES: NameTable = {
   ordinary: {
     en: "Ordinary",
-    "ca-ES": "Operació corrent",
+    "ca-ES": "Corrent",
     es: "Corriente",
     "gl-ES": "Operación corrente",
   },

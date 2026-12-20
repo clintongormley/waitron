@@ -18,7 +18,7 @@ export const catalanReceiptsAndPurchases = {
     "El número de telèfon no és vàlid. Els números estrangers han de començar per + i el prefix del país.",
   "receipts.invalid_logo": "La imatge ha de ser de la biblioteca.",
   "receipts.logo_not_found": "Aquesta imatge ja no és a la biblioteca.",
-  "receipts.footer_message_hint": "S’imprimeix al peu, per exemple, un agraïment o l’horari",
+  "receipts.footer_message_hint": "S’imprimeix al peu. P. ex., un agraïment o l’horari",
   "receipts.preview": "Vista prèvia",
   "receipts.preview_language": "Idioma de la vista prèvia",
   "receipts.translation_warning": "Falta part del text del tiquet en aquest idioma.",
@@ -70,7 +70,7 @@ export const valencianReceiptsAndPurchases = {
   "receipts.venue_logo":
     "Com que ací no has triat cap logotip, els tiquets s’imprimixen amb el logotip del local del tema en ús.",
   "receipts.logo_not_found": "Esta imatge ja no està en la biblioteca.",
-  "receipts.footer_message_hint": "S’imprimix al peu, per exemple, un agraïment o l’horari",
+  "receipts.footer_message_hint": "S’imprimix al peu. P. ex., un agraïment o l’horari",
   "receipts.translation_warning": "Falta part del text del tiquet en este idioma.",
   "purchase.add": "Afig una factura",
   "purchase.new": "Afig una factura",
