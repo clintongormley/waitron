@@ -47,6 +47,7 @@ async function setup() {
     assertPrimary: async () => {},
     allowed: vi.fn().mockResolvedValue(true),
     now: () => new Date("2026-12-03T10:00:00.000Z"),
+    available: () => async () => true,
     prepare: vi.fn<PaidMailRetryDeps["prepare"]>().mockResolvedValue(message),
   } satisfies PaidMailRetryDeps;
   return { deps, send, retry: () => retryPaidMail(venue.db, deps, sourceId, recipient, actor) };

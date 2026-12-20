@@ -104,8 +104,11 @@ With **Manage staff permissions**, open **System → Email** and look under **Co
 while paid Cloud email is on. For delivery failures in the last 31 days, you'll see the address,
 message, date and time in your device's time zone, and reason.
 
-If an address now works, choose **Retry email** on the failed invoice, daily sales report or box
-alert, type the full address shown and choose **Send retry**. Cloud tells you if it queued the email,
+You can retry an invoice, daily sales report, box alert, attendance question or monthly Hours reminder.
+**Retry email** appears while the box can recreate the message for the same address. For attendance
+questions, the box first finishes processing changes for that day.
+
+If the address now works, choose **Retry email**, type the full address shown and choose **Send retry**. Cloud tells you if it queued the email,
 the address is still blocked or you need to wait. If Cloud asks you to wait, you can try again from
 the date and time shown. If Cloud cannot confirm the retry, choose **Retry email** again, type the
 address and choose **Check and send**. Waitron checks the previous attempt first. If it still cannot

@@ -13,10 +13,10 @@ import { normalizeEmail } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import type { CloudConnection } from "./cloud-client.js";
 import type { CloudEmail, PaidMailRetryOutcome } from "./cloud-email.js";
+import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
+import type { AttendanceInbox } from "@waitron/workforce";
 import "./errors.js";
 
-const kinds: readonly string[] = ["invoice", "daily_report", "box_alert"];
-export const supportsPaidMailRetry = (kind: string) => kinds.includes(kind);
 export const paidMailRetryKey = (sourceId: string) => `typed-retry:${sourceId}`;
 
 export interface PaidMailRetryDeps {
@@ -25,7 +25,57 @@ export interface PaidMailRetryDeps {
   assertPrimary(): Promise<void>;
   allowed(tx: Transaction): Promise<boolean>;
   now(): Date;
+  available(): (tx: Transaction, row: OutgoingMail) => Promise<boolean>;
   prepare(db: Database, row: OutgoingMail): Promise<CloudEmail | null>;
+}
+
+export interface RetryCache {
+  inboxes: Map<string, AttendanceInbox>;
+  counts: Map<string, number>;
+}
+
+export type RetryRead<T> = (
+  tx: Transaction,
+  mail: ClaimedMail,
+  now: Date,
+  cache?: RetryCache,
+) => ReturnType<MailKindOwner<T>["claim"]>;
+type RetryOwner = MailKindOwner & {
+  readRetry: RetryRead<unknown>;
+  readRecipient?(tx: Transaction, mail: OutgoingMail): Promise<{ email: string } | null>;
+};
+
+export function paidMailReaders(
+  owners: readonly RetryOwner[],
+  now: () => Date,
+): Pick<PaidMailRetryDeps, "available" | "prepare"> {
+  const ownerFor = (row: OutgoingMail) => owners.find(({ kind }) => kind === row.kind);
+  return {
+    available() {
+      const cache: RetryCache = { inboxes: new Map(), counts: new Map() };
+      return async (tx, row) => {
+        const owner = ownerFor(row);
+        if (!owner || !row.recipient) return false;
+        const matches = (address: string) =>
+          normalizeEmail(address) === normalizeEmail(row.recipient!);
+        if (owner.readRecipient) {
+          const recipient = await owner.readRecipient(tx, row);
+          return !!recipient && matches(recipient.email);
+        }
+        const read = await owner.readRetry(tx, row, now(), cache);
+        if (!read || "later" in read || !matches(read.recipient)) return false;
+        return row.kind !== "box_alert" || !!(await owner.compose(read.prepared, row)).staffNotice;
+      };
+    },
+    async prepare(db, row) {
+      const owner = ownerFor(row);
+      if (!owner) return null;
+      const read = await withTransaction(db, (tx) => owner.readRetry(tx, row, now()));
+      if (!read || "later" in read) return null;
+      const { staffNotice } = await owner.compose(read.prepared, row);
+      return staffNotice ? { ...staffNotice, recipient: read.recipient } : null;
+    },
+  };
 }
 
 const unavailable = () => new AppError("email.retry_unavailable", {});
@@ -57,7 +107,7 @@ export async function retryPaidMail(
     .select()
     .from(outgoingMail)
     .where(eq(outgoingMail.claimToken, sourceId));
-  if (!source?.recipient || !supportsPaidMailRetry(source.kind)) throw unavailable();
+  if (!source?.recipient) throw unavailable();
   if (normalizeEmail(source.recipient) !== normalizeEmail(recipient))
     throw new AppError("email.retry_address_mismatch", { field: "recipient" });
   const key = paidMailRetryKey(sourceId);
@@ -88,7 +138,7 @@ export async function retryPaidMail(
       personId: source.personId,
       requestedBy: actorId,
       dedupeKey: key,
-      notAfter,
+      notAfter: new Date(message.expiresAt),
       now,
       params: source.params,
     });

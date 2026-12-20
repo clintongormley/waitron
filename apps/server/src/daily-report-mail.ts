@@ -13,7 +13,7 @@ import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { summariseClosures } from "./daily-sales-figures.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { cloudEmailLocale } from "./cloud-email.js";
-import type { MailKindOwner } from "./mail-sender.js";
+import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 
 export async function queueDailyReportMail(tx: Transaction, businessDay: string, now: Date) {
   const { doc } = await readSettings(tx, DAILY_REPORT_MAIL_SETTINGS);
@@ -49,22 +49,34 @@ export function dailyReportMail(deps: {
   venueLanguage: "en" | "es";
   nodeId: string;
   managementOrigin: string;
-}): MailKindOwner<PreparedReport> {
+}): MailKindOwner<PreparedReport> & {
+  readRecipient(tx: Transaction, mail: ClaimedMail): Promise<{ email: string } | null>;
+} {
+  async function readRecipient(
+    tx: Transaction,
+    { personId, params: { businessDay } }: ClaimedMail,
+  ) {
+    if (personId === null || typeof businessDay !== "string") return null;
+    const { doc } = await readSettings(tx, DAILY_REPORT_MAIL_SETTINGS);
+    if (!doc.enabled || !doc.recipientIds.includes(personId)) return null;
+    const [recipient] = await readStaffEmailRecipients(
+      tx,
+      deps.venueLanguage,
+      "report.view",
+      personId,
+    );
+    return recipient ?? null;
+  }
   return {
     kind: "daily_report",
     deliveryRule: "venue_smtp",
     retryDelaysMs: [60_000, 120_000, 240_000, 600_000],
     longestWaitMs: 600_000,
-    async claim(tx, { personId, params: { businessDay } }) {
-      if (personId === null || typeof businessDay !== "string") return null;
-      const { doc } = await readSettings(tx, DAILY_REPORT_MAIL_SETTINGS);
-      if (!doc.enabled || !doc.recipientIds.includes(personId)) return null;
-      const [recipient] = await readStaffEmailRecipients(
-        tx,
-        deps.venueLanguage,
-        "report.view",
-        personId,
-      );
+    readRecipient,
+    async claim(tx, mail) {
+      const recipient = await readRecipient(tx, mail);
+      const businessDay = mail.params.businessDay;
+      if (typeof businessDay !== "string") return null;
       if (!recipient) return null;
       const clock = await resolveVenueClock(tx, deps.nodeId);
       const nodeIds = await readHistoryNodes(tx, nodeId(deps.nodeId));

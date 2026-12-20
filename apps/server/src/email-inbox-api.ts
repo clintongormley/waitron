@@ -7,12 +7,7 @@ import { AppError, isUuid, isValidEmail } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
-import {
-  paidMailRetryKey,
-  retryPaidMail,
-  supportsPaidMailRetry,
-  type PaidMailRetryDeps,
-} from "./paid-mail-retry.js";
+import { paidMailRetryKey, retryPaidMail, type PaidMailRetryDeps } from "./paid-mail-retry.js";
 import "./errors.js";
 
 export type EmailDeliveryMode = "local_capture" | "smtp" | "cloud" | "unconfigured";
@@ -67,11 +62,7 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
       if (!feed || feed.entries.length === 0) return c.json(feed);
       const capable = feed.typedRetry && deps.retry && (await deps.retry.allowed(deps.db));
       const rows = await deps.db
-        .select({
-          messageId: outgoingMail.claimToken,
-          recipient: outgoingMail.recipient,
-          kind: outgoingMail.kind,
-        })
+        .select()
         .from(outgoingMail)
         .where(
           inArray(
@@ -79,7 +70,7 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
             feed.entries.map((entry) => entry.messageId),
           ),
         );
-      const sources = new Map(rows.map((row) => [row.messageId, row]));
+      const sources = new Map(rows.map((row) => [row.claimToken, row]));
       const retries = capable
         ? await deps.db
             .select({ key: outgoingMail.dedupeKey, status: outgoingMail.status })
@@ -92,21 +83,26 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
             )
         : [];
       const states = new Map(retries.map(({ key, status }) => [key, status]));
+      const available = capable ? deps.retry!.available() : undefined;
+      const entries = [];
+      for (const entry of feed.entries) {
+        const source = sources.get(entry.messageId);
+        const state = states.get(paidMailRetryKey(entry.messageId));
+        const matched = source?.kind === entry.class;
+        let retry;
+        if (available && matched && source.recipient) {
+          if (state === "sent") retry = "queued";
+          else if (state === "unknown") retry = "unknown";
+          else if (await available(deps.db, source)) retry = "available";
+        }
+        entries.push({
+          ...entry,
+          recipient: matched ? source.recipient : null,
+          ...(retry && { retry }),
+        });
+      }
       return c.json({
-        entries: feed.entries.map((entry) => {
-          const source = sources.get(entry.messageId);
-          const retry = states.get(paidMailRetryKey(entry.messageId));
-          return {
-            ...entry,
-            recipient: source?.recipient ?? null,
-            ...(capable &&
-              source?.recipient &&
-              source.kind === entry.class &&
-              supportsPaidMailRetry(entry.class) && {
-                retry: retry === "sent" ? "queued" : retry === "unknown" ? "unknown" : "available",
-              }),
-          };
-        }),
+        entries,
         olderCount: feed.olderCount,
         ...(feed.pause && { pause: feed.pause }),
       });

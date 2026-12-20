@@ -7,6 +7,7 @@ import {
 } from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
 import { MONTHLY_HOURS_EMAIL_WORDS } from "./i18n/monthly-hours-email.js";
+import type { RetryRead } from "./paid-mail-retry.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { nextMonthlyHoursClose } from "./monthly-hours-close.js";
@@ -68,38 +69,42 @@ interface PreparedReminder {
 export function monthlyHoursReminderMail(deps: {
   managementOrigin: string;
   venueLanguage: "en" | "es";
-}): MailKindOwner<PreparedReminder> {
+}): MailKindOwner<PreparedReminder> & { readRetry: RetryRead<PreparedReminder> } {
+  const readRetry: RetryRead<PreparedReminder> = async (tx, { personId, params }, now, cache) => {
+    if (personId === null) return null;
+    const [recipient] = await readStaffEmailRecipients(
+      tx,
+      deps.venueLanguage,
+      "workforce.correct",
+      personId,
+    );
+    if (recipient === undefined) return null;
+    const close = await nextMonthlyHoursClose(tx);
+    if (
+      close === null ||
+      close.period.start !== params.periodStart ||
+      close.scheduledCloseAt !== params.scheduledCloseAt ||
+      now >= new Date(close.scheduledCloseAt) ||
+      now < monthlyHoursReminderAt(close)
+    )
+      return null;
+    const count =
+      cache?.counts.get(close.period.start) ?? (await countMonthlyHoursIssues(tx, close.period));
+    cache?.counts.set(close.period.start, count);
+    if (count === 0) return null;
+    return {
+      recipient: recipient.email,
+      prepared: { close, count, language: recipient.language, venue: (await readVenue(tx)).name },
+    };
+  };
   const hoursUrl = new URL("/hours", deps.managementOrigin).href;
   return {
     kind: "monthly_hours_reminder",
     deliveryRule: "venue_smtp",
     retryDelaysMs: [60_000, 120_000, 240_000, 600_000],
     longestWaitMs: 600_000,
-    async claim(tx, { personId, params }, now) {
-      if (personId === null) return null;
-      const [recipient] = await readStaffEmailRecipients(
-        tx,
-        deps.venueLanguage,
-        "workforce.correct",
-        personId,
-      );
-      if (recipient === undefined) return null;
-      const close = await nextMonthlyHoursClose(tx);
-      if (
-        close === null ||
-        close.period.start !== params.periodStart ||
-        close.scheduledCloseAt !== params.scheduledCloseAt ||
-        now >= new Date(close.scheduledCloseAt) ||
-        now < monthlyHoursReminderAt(close)
-      )
-        return null;
-      const count = await countMonthlyHoursIssues(tx, close.period);
-      if (count === 0) return null;
-      return {
-        recipient: recipient.email,
-        prepared: { close, count, language: recipient.language, venue: (await readVenue(tx)).name },
-      };
-    },
+    claim: readRetry,
+    readRetry,
     async compose({ close, count, language, venue }, mail) {
       const locale = language === "en" ? "en-GB" : "es-ES";
       const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
@@ -115,7 +120,8 @@ export function monthlyHoursReminderMail(deps: {
           displayName: venue,
           locale,
           timeZone: close.clock.timeZone,
-          expiresAt: mail.notAfter,
+          expiresAt:
+            mail.notAfter < close.scheduledCloseAt ? mail.notAfter : close.scheduledCloseAt,
           facts: {
             periodStart: close.period.start,
             scheduledCloseAt: close.scheduledCloseAt,

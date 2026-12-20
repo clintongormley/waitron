@@ -295,9 +295,7 @@ and inbox. Include consent and withdrawal, precedence for a saved mail server, t
 and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
 Production delivery also needs provider qualification and the processor terms.
 
-Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Extend the typed retry on
-**Couldn't deliver** to attendance questions and monthly Hours reminders, and include those attempts
-in the staff data export (A1785 PR 2). Add a way to resend paid mail held during a pause,
+Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Add a way to resend paid mail held during a pause,
 after **Resume sending** (A1787).
 [Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 
