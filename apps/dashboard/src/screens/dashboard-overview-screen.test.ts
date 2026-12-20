@@ -712,6 +712,11 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     expect(root.querySelector("[data-test=overdue-table]")).toBeNull();
     expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
+    const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(root.querySelector("time")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.top,
+    );
+    expect(root.querySelector(".cards")!.getBoundingClientRect().top - panel.bottom).toBe(12);
     expect((el as unknown as { overviewErrorKey: string | null }).overviewErrorKey).toBeNull();
     expect((el as unknown as { overdueErrorKey: string | null }).overdueErrorKey).toBe(
       "server.internal",

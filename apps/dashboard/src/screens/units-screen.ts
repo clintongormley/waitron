@@ -85,6 +85,9 @@ export class UnitsScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     css`
+      .read-failure {
+        margin-block-end: var(--wt-space-3);
+      }
       :host {
         display: block;
       }

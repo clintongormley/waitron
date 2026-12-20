@@ -1604,6 +1604,10 @@ describe("units-screen", () => {
     const el = await mount(api);
     const root = el.shadowRoot!;
     await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(root.querySelector("wt-data-table")!.getBoundingClientRect().top - panel.bottom).toBe(
+      12,
+    );
     expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
     expect(root.querySelector("[role=alert]")?.textContent).toContain(
       t("content_languages.load_error"),

@@ -7438,6 +7438,8 @@ describe("publishing", () => {
     await import("../dashboard-app.js");
     const pending = deferred<never>();
     const client = api({
+      getSalesOverview: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      getOverdueOrders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
       getMenuPreview: vi.fn().mockResolvedValue({ ...lunchPreview(), warnings: [] }),
       scheduleMenuPublication: vi.fn(() => pending.promise),
       getMe: async () => ({
@@ -7524,18 +7526,15 @@ describe("publishing", () => {
     onTestFinished(() => page.viewport(...size));
     await page.viewport(390, 844);
     const overview = app.shadowRoot!.querySelector("dashboard-overview-screen")!;
-    const failures = overview.shadowRoot!.querySelectorAll('[role="alert"]');
-    expect(failures).toHaveLength(2);
+    const root = overview.shadowRoot!;
+    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(root.querySelector('[data-test="overdue"]')).toBeNull();
+    const panel = root.querySelector("[data-first-read-failed]")!;
+    expect(panel.querySelector("[data-first-read-retry]")).not.toBeNull();
     const box = app.shadowRoot!.querySelector('[data-test="save-refusal"]')!;
     await expect
       .poll(() => box.getBoundingClientRect().top)
-      .toBeGreaterThanOrEqual(
-        Math.max(...[...failures].map((line) => line.getBoundingClientRect().bottom)),
-      );
-    const overdue = overview.shadowRoot!.querySelector('[data-test="overdue"]')!;
-    await expect
-      .poll(() => box.getBoundingClientRect().top)
-      .toBeGreaterThanOrEqual(overdue.getBoundingClientRect().bottom);
+      .toBeGreaterThanOrEqual(panel.getBoundingClientRect().bottom);
     expect(client.scheduleMenuPublication).toHaveBeenCalledTimes(1);
   });
 

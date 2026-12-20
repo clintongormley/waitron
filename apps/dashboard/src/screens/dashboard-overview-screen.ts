@@ -43,6 +43,9 @@ export class OverviewScreen extends LitElement {
     emptyReadMessageStyles,
     dashboardReadNoticeStyles,
     css`
+      .read-failure {
+        margin-block-end: var(--wt-space-3);
+      }
       :host {
         display: block;
       }
@@ -145,7 +148,7 @@ export class OverviewScreen extends LitElement {
     const salesError = sales && dashboardReadError(sales.error, t("overview.sales_failed"));
     const ordersError = overdue && dashboardReadError(overdue.error, t("overview.overdue_failed"));
     const showSales = panelReadFailure(salesError, ordersError) === salesError;
-    return html`<div data-test=${showSales ? "error" : "overdue-error"}>
+    return html`<div class="read-failure" data-test=${showSales ? "error" : "overdue-error"}>
       ${dashboardReadNotice(showSales ? sales?.error : overdue?.error, () => this.#load(true), t(showSales ? "overview.sales_failed" : "overview.overdue_failed"))}
     </div>`;
   }
@@ -156,7 +159,7 @@ export class OverviewScreen extends LitElement {
       hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
       <h1>${t("overview.title")}</h1>
-      ${this.#failure()} ${this.overview ? this.#renderOverview(this.overview) : nothing}
+      ${this.overview ? this.#renderOverview(this.overview) : this.#failure()}
       ${overdueOrders !== null ? this.#renderOverdue(overdueOrders) : nothing}
     `;
   }
@@ -170,6 +173,7 @@ export class OverviewScreen extends LitElement {
       <p class="business-day" data-test="business-day">
         <time datetime=${businessDay}>${dayLabel}</time>
       </p>
+      ${this.#failure()}
       <div class="cards">
         <wt-card data-test="takings">
           <h2 slot="header">${t("overview.takings_title")}</h2>
