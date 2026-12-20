@@ -57,8 +57,8 @@ function bucketLines(text: string): string[] {
   return hits(
     text
       .replace(/\{#[^}]*\}|\]\([^)]*\)/g, "~")
-      .replace(/\b(bucket\s+name|nombre\s+del\s+bucket)\b/gi, "~"),
-    /bucket/i,
+      .replace(/\b(bucket\s+name|nombre\s+del\s+bucket|nom\s+del\s+contenidor)\b/gi, "~"),
+    /bucket|contenidor/i,
   );
 }
 
@@ -91,12 +91,16 @@ describe("the user guides call the Waitron machine the box", () => {
 
 describe("the user guides' word for the backup location", () => {
   it.each(
-    ["en", "es"].flatMap((lang) => pages(lang).map(([file, text]) => [`${lang}/${file}`, text])),
+    ["en", "es", "ca", "ca-ES-valencia"].flatMap((lang) =>
+      pages(lang).map(([file, text]) => [`${lang}/${file}`, text]),
+    ),
   )("%s says bucket only for the bucket name", (_file, text) => {
     expect(bucketLines(text)).toEqual([]);
   });
 
   it("still sees bucket beside the field's name, or in a longer word", () => {
+    expect(bucketLines("El teu contenidor")).not.toEqual([]);
+    expect(bucketLines("**Nom del contenidor**")).toEqual([]);
     expect(bucketLines("Type the **Bucket name** of your bucket.")).not.toEqual([]);
     expect(bucketLines("The bucket namespace needs attention.")).not.toEqual([]);
     expect(bucketLines("Your S3bucket is full.")).not.toEqual([]);
