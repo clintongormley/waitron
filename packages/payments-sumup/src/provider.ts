@@ -168,6 +168,7 @@ export class SumUpCloudProvider implements PaymentProvider {
     // T1
     await this.inTransaction((tx) =>
       insertAttempting(tx, {
+        readerDispatchedAt: this.now(),
         origin: params.origin,
         workingOrderId: params.workingOrderId,
         nodeId: params.nodeId,
@@ -193,14 +194,16 @@ export class SumUpCloudProvider implements PaymentProvider {
       };
       created = await this.opts.client.createCheckout(checkout);
       if (!created.accepted && created.affiliateRejected === true) {
-        await this.inTransaction((tx) =>
-          this.opts.incidents(tx, {
+        const retry = await this.inTransaction(async (tx) => {
+          await this.opts.incidents(tx, {
             origin: params.origin,
             error: new AppError("payment.affiliate_rejected", { paymentRef }),
             severity: "error",
             detectedAt: this.now(),
-          }),
-        );
+          });
+          return stampAttemptingRef(tx, key, undefined, this.now());
+        });
+        if (!retry) return this.pendingResult(paymentRef);
         created = await this.opts.client.createCheckout({ ...checkout, omitAffiliate: true });
       }
     } catch {

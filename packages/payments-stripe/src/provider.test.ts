@@ -211,6 +211,28 @@ describe("StripeTerminalProvider.collect", () => {
     expect((await rowFor(result.paymentRef))?.externalRef).toMatch(/^pi_/);
   });
 
+  it("starts the wait after slow intent creation even if the reader reply is lost", async () => {
+    const fake = new FakeStripe();
+    const sent = new Date("2026-12-20T14:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(sent.getTime() - 65_000);
+      vi.spyOn(fake, "createPaymentIntent").mockImplementation(async () => {
+        vi.setSystemTime(sent);
+        return { id: "pi_slow" };
+      });
+      vi.spyOn(fake, "processPaymentIntent").mockRejectedValue(new Error("lost reply"));
+      const result = await providerFor(fake).collect(await collectParams());
+      const [saved] = await suite.db
+        .select()
+        .from(payments)
+        .where(eq(payments.paymentRef, result.paymentRef));
+      expect(saved).toMatchObject({ state: "attempting", readerDispatchedAt: sent.toISOString() });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["createPaymentIntent", "processPaymentIntent", "readerOutcome"] as const)(
     "identifies an exception from %s as no answer rather than a bank refusal",
     async (method) => {

@@ -99,3 +99,32 @@ Update both backlog files, guides and shared-piece docs.
 Two run-it reviews per branch and one fresh read of fixes. **READY FOR LANE P** with every state beside
 its drawing at 390/1024, English/Spanish, light/dark. **READY TO LAND** after design review
 and current-head checks. The owner lands it.
+
+### 3a dispatch timing · watcher clearance 20 December 14:44, lane E questions
+
+Save the send time on the provider payment when Stripe claims the intent or SumUp
+starts the checkout. Refresh it before SumUp retries without affiliate details.
+Check delayed intent creation, retry and the hold at 119 seconds. Rebuild both
+starting migrations. The owner lands this slice.
+
+Land-check:
+product: 350-430
+tests: 300-375
+files:
+- apps/server/src/bill-payment*.ts
+- apps/server/src/bill-reader-payment*.ts
+- apps/server/src/party-close*.ts
+- apps/server/src/meal-end*.ts
+- apps/server/src/unpaid-departure*.ts
+- apps/server/src/close-without-paying*.ts
+- apps/server/src/box-staff-notices*.ts
+- packages/db/src/schema/bill-payments.ts
+- packages/db/drizzle/**
+- packages/payments/src/schema/payments.ts
+- packages/payments/src/store.ts
+- packages/payments/drizzle/**
+- scripts/migration-baseline-epoch.json
+- packages/payments-stripe/src/provider*.ts
+- packages/payments-sumup/src/provider*.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md

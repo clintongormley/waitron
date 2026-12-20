@@ -271,7 +271,9 @@ export class StripeTerminalProvider implements PaymentProvider {
     piId: string,
   ): Promise<"stamped" | "held_elsewhere" | "not_attempting"> {
     try {
-      const stamped = await this.inTransaction((tx) => stampAttemptingRef(tx, key, piId));
+      const stamped = await this.inTransaction((tx) =>
+        stampAttemptingRef(tx, key, piId, new Date()),
+      );
       return stamped ? "stamped" : "not_attempting";
     } catch (error) {
       if (refusalOn(error, UNIQUE_VIOLATION, EXTERNAL_REF_KEY)) return "held_elsewhere";
