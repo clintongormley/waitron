@@ -10,6 +10,7 @@ import {
   orderEvents,
   orderGroups,
   parties,
+  sales,
   ticketItemMoves,
   withTransaction,
   workingOrderLines,
@@ -325,6 +326,11 @@ it("keeps each reopening role separate, including a close by a different person"
   const order = await bills.run(async (tx) => {
     for (const id of ["ana", "bea", "clara"]) await seedPerson(tx, { id, displayName: id });
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    const [receipt] = await tx
+      .select({ number: sales.invoiceNumber })
+      .from(sales)
+      .where(eq(sales.id, sale));
+    expect(bill!.orderNumber).not.toBe(receipt!.number);
     const base = {
       workingOrderId: billId,
       reopenedVersionId: sale,

@@ -183,9 +183,9 @@ it("writes the working-time PDF's Valencian words in Valencian forms throughout"
 
 it.each([
   ["en", "reopened bills", "one entry per role", "master key"],
-  ["es", "cuentas reabiertas", "una entrada por función", "clave maestra"],
-  ["ca-ES", "comptes reoberts", "una entrada per funció", "clau mestra"],
-  ["ca-ES-valencia", "comptes reoberts", "una entrada per funció", "clau mestra"],
+  ["es", "cuentas reabiertas", "una entrada por cada papel", "clave maestra"],
+  ["ca-ES", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
+  ["ca-ES-valencia", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
 ] as const)("explains bill roles and key creation in %s", (language, bills, roles, key) => {
   const read = (file: string) =>
     personalDataReadme({
