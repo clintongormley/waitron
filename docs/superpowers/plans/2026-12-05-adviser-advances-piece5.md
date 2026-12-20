@@ -272,6 +272,13 @@ buttons (lane P's A2172; with three buttons both languages fit at 1280, NOTES "F
   layout (the owner's "maybe the buttons should be stacked vertically" may apply to three buttons);
   if A2172 changes the layout, it is applied here before landing.
 
+**Later answers, 20 December 2026 (lane N):** the owner's 21:07 answer ("Stack, use Back
+(Recommended)") replaced the three-button row above: the dialogs are `wt-modal` at 480 px, Keep and
+Cash refund each an outlined full-width line, and **Back** («Volver») alone in the foot. The watcher
+answered both landing waits: printing a Dashboard filing is its own pull request after this one
+(piece 5a-p, 22:53), and with the answers stacked #6482 no longer waits for A2172 (22:52). Sources:
+`~/waitron-campaign-n/questions.md`.
+
 Land-check:
 product: 1000-1600
 tests: 2700-3800

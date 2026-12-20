@@ -111,7 +111,7 @@ export class BookingPaymentActions extends LitElement {
     baseStyles,
     css`
       :host {
-        --wt-modal-compact-width: 30rem;
+        --wt-modal-compact-width: calc(var(--wt-space-6) * 15);
       }
       p {
         margin: 0 0 var(--wt-space-2);

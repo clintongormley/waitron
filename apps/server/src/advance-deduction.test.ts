@@ -243,7 +243,7 @@ describe("deductAdvances — the rules", () => {
     expect(deductionLines).toEqual([]);
   });
 
-  it("a deduction line stores Payment on account, the Spanish words, and no number or date", () => {
+  it("a deduction line stores Advance payment, the Spanish words, and no number or date", () => {
     const { deductionLines } = deduct(meal([["120.00", "10.00"]]), [advance("12", "30.00")]);
     const line = deductionLines[0]!;
     expect(line.name).toBe("Advance payment");

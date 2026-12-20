@@ -13,14 +13,14 @@ import {
 } from "@waitron/db";
 import { bookings } from "./bookings.js";
 
-/** A payment issued against a booking before its day: one row per advance sale, and one per
- * dashboard submission, so a retried Record a payment answers its first row. `fingerprint` is a
- * digest of the request, so a reused submission id with other content is refused. */
 /** What the guest's payment was for: a deposit holding the booking, or an advance payment towards
  * the meal. Shown on the dashboard only; the filed sale is the same for both. */
 export const bookingAdvancePurpose = enumType(["deposit", "advance"]);
 export type BookingAdvancePurpose = (typeof bookingAdvancePurpose.enumValues)[number];
 
+/** A payment issued against a booking before its day: one row per advance sale, and one per
+ * dashboard submission, so a retried Record a payment answers its first row. `fingerprint` is a
+ * digest of the request, so a reused submission id with other content is refused. */
 export const bookingAdvances = table(
   "booking_advances",
   {

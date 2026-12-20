@@ -1062,7 +1062,7 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(await statusOf(party.bookingId)).toBe("booked");
   });
 
-  it("Give it back naming only the first payment, after a second was recorded, is refused and files nothing", async () => {
+  it("Cash refund naming only the first payment, after a second was recorded, is refused and files nothing", async () => {
     const post = bookingRoutes();
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const payments = await shownFor([party.advanceSaleId]);

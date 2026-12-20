@@ -499,7 +499,7 @@ describe("dashboard-sales-screen — category report", () => {
     );
   });
 
-  it("names Payments on account in Spanish and English, with no path", async () => {
+  it("names Advance payments in Spanish and English, with no path", async () => {
     const withAdvances: CategorySalesDto = {
       ...report,
       tree: [

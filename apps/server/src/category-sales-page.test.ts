@@ -325,7 +325,7 @@ describe("formatCategorySalesPage", () => {
     expect(es.join("\n")).not.toContain("Directamente en No registrada");
   });
 
-  it("names Payments on account, in English and in Spanish", () => {
+  it("names Advance payments, in English and in Spanish", () => {
     const report = sampleReport({
       tree: [
         node({

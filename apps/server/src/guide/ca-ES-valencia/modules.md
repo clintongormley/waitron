@@ -85,7 +85,7 @@ Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s�
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client i com li arriba el tiquet o
 la factura corregits. Tria **Quedar-se** l’import per a conservar els diners, o **Retornar** l’import
 **en efectiu** per a registrar-lo com a retornat en efectiu. En tots dos casos, Waitron rectifica a
-zero el tiquet o la factura del pagament al moment. **Cancel·la** al diàleg el tanca i deixa la
+zero el tiquet o la factura del pagament al moment. **Arrere** al diàleg el tanca i deixa la
 reserva com estava.
 
 En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i

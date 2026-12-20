@@ -86,7 +86,7 @@ Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente y cómo le llega el ticket o la
 factura corregidos. Elige **Quedarse con** el importe para conservar el dinero, o **Devolver** el
 importe **en efectivo** para registrarlo como devuelto en efectivo. En los dos casos, Waitron
-rectifica a cero el ticket o la factura del pago en ese momento. **Cancelar** en el diálogo lo
+rectifica a cero el ticket o la factura del pago en ese momento. **Volver** en el diálogo lo
 cierra y deja la reserva como estaba.
 
 En esa reserva, **No presentada** y **Cancelar** necesitan el permiso **Emitir tickets y facturas
