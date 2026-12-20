@@ -395,6 +395,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     await pageAt(390, 844);
     try {
       const el = await mountScreen(three, "wo-2");
+      el.style.setProperty("--wt-menu-row-label-size", "var(--wt-font-size-md)");
       const picker = switcher(el)!;
       await userEvent.click(picker.shadowRoot!.querySelector("button")!);
       const sheet = actionSheetPart(picker.shadowRoot!, "sheet");
@@ -414,11 +415,11 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       expect(getComputedStyle(row).fontSize).toBe("16px");
       expect(icon.getAttribute("name")).toBe("check");
       const tick = icon.getBoundingClientRect();
-      expect(tick.width).toBe(20);
+      expect(tick.width).toBe(22);
       const { left, right } = current.getBoundingClientRect();
       const labelStart = row.querySelector(".label")!.getBoundingClientRect().left;
-      expect(labelStart - left).toBe(50);
-      expect(tick.right).toBeLessThan(labelStart);
+      expect(labelStart - left).toBe(56);
+      expect(labelStart - tick.right).toBe(14);
       const value = row.querySelector(".value")!;
       expect(value.textContent).toBe("€54.00");
       expect(right - value.getBoundingClientRect().right).toBe(20);
@@ -860,7 +861,7 @@ describe("the title picker shares one line with Tables and the bill menu", () =>
   });
 });
 
-it("opens the most urgent other bill, including a paid one, and marks each affected picker row", async () => {
+async function mountLateBills() {
   const el = await mountScreen(three, "wo-1");
   const wait = {
     groupId: null,
@@ -876,6 +877,32 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
     ],
   };
   await el.updateComplete;
+  return el;
+}
+
+it("Tick, timer and New bill plus scale together", async () => {
+  const el = await mountLateBills();
+  const picker = switcher(el)!;
+  await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(picker.shadowRoot!, "sheet"));
+  const root = document.documentElement;
+  const previous = root.style.fontSize;
+  try {
+    for (const scale of [1, 2]) {
+      root.style.fontSize = `${16 * scale}px`;
+      for (const name of ["check", "floor-timer", "plus"]) {
+        const icon = picker.querySelector(`[data-row-choice] > wt-icon[name="${name}"]`)!;
+        const { width, height } = icon.getBoundingClientRect();
+        expect([width, height]).toEqual([22 * scale, 22 * scale]);
+      }
+    }
+  } finally {
+    root.style.fontSize = previous;
+  }
+});
+
+it("opens the most urgent other bill, including a paid one, and marks each affected picker row", async () => {
+  const el = await mountLateBills();
   const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
   await band.updateComplete;
   const links = band.shadowRoot!.querySelectorAll("button");

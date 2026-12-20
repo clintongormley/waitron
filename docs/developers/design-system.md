@@ -1049,7 +1049,9 @@ What each element sends, and what its code does not show at a glance:
   `{ value }` (a bin press; the count is unchanged).
 - `wt-share-list`: the marker is hidden from screen readers, so `detail` carries anything it alone
   would show.
-- `wt-switch`: `description` is read, not drawn; mark a visible hint that repeats it
+- `wt-switch` draws a 32 × 16 px track by default. For **Bill requested**, set `size="menu"`
+  for a 44 × 26 px track with a 20 px thumb inset by 3 px. Both sizes keep a 44 px tap target.
+  `description` is read, not drawn; mark a visible hint that repeats it
   `aria-hidden="true"`. `wt-change` — `{ checked }`.
 - `wt-slider`: it draws its own track and thumb, never the browser's: given an accent colour,
   Chromium picks its unfilled track from that colour's lightness alone. `wt-change` — `{ value }`, on
@@ -1109,11 +1111,14 @@ What each element sends, and what its code does not show at a glance:
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
-- `wt-menu-row`: use the `leading` slot for decorative content before the label, for example
+- `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
+  Set `--wt-menu-row-label-size` to change label size. To restore the standard size inside a
+  smaller menu, use `--wt-menu-row-default-label-size` (1rem). The till’s order and table menus
+  use the larger of that size and `--wt-font-size-md`.
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
   supplies its own inset.

@@ -55,10 +55,12 @@
   --wt-field-line-width-active: 2px;
   --wt-dropdown-row-height: 48px;
   --wt-menu-row-height: 52px;
-  --wt-menu-row-label-size: 1rem;
+  --wt-menu-row-default-label-size: 1rem;
+  --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
   --wt-font-size-till-action: var(--wt-menu-row-label-size);
   --wt-menu-row-icon-size: 20px;
   --wt-menu-row-padding-start: 20px;
+  --wt-menu-row-leading-gap: 14px;
   --wt-menu-row-gap: var(--wt-space-2);
   --wt-menu-row-value-gap: 6px;
   --wt-menu-sheet-bottom-offset: 0px;

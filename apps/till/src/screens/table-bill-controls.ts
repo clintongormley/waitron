@@ -279,9 +279,9 @@ export const billControlStyles = css`
   .bill-switcher-menu wt-menu-row::part(check) {
     color: var(--wt-color-text-muted);
   }
-  .bill-switcher-menu [data-row-check] {
-    scale: 1 1.05;
-    translate: 0 -1.25%;
+  .bill-switcher-menu [data-row-choice] > wt-icon {
+    inline-size: var(--wt-font-size-xl);
+    block-size: var(--wt-font-size-xl);
   }
   .bill-switcher-menu [data-new-bill]:not([aria-disabled="true"]) {
     color: var(--wt-color-primary-text);

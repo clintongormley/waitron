@@ -124,6 +124,7 @@ export function billRequestRow(
     ${tableActionIcon("signal.bill_requested")}
     <wt-switch
       data-bill-request
+      size="menu"
       hide-label
       label=${t("signal.bill_requested")}
       .checked=${keepPendingValue && commandBusy ? noChange : live(requested)}
@@ -146,6 +147,14 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  .bill-menu,
+  .party-menu,
+  .floor-table-menu,
+  .bill-switcher-menu,
+  [data-draft-move-to] {
+    --wt-menu-row-label-size: max(var(--wt-menu-row-default-label-size), var(--wt-font-size-md));
+  }
+
   wt-menu-row > wt-icon[slot="leading"] {
     inline-size: var(--wt-font-size-xl);
     block-size: var(--wt-font-size-xl);
@@ -174,6 +183,9 @@ export const tablePartyActionStyles = css`
   }
   .kitchen-note-value wt-icon {
     flex: none;
+  }
+  .bill-request-row {
+    --wt-menu-row-padding-end: calc(2 * var(--wt-space-5));
   }
   .bill-request-row[data-actionable] {
     cursor: pointer;

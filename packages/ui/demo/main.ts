@@ -161,6 +161,7 @@ const panel = (theme: "light" | "dark") => `
       <div class="row" style="margin-top:16px">
         <wt-switch label="Training mode"></wt-switch>
         <wt-switch label="Enabled" checked></wt-switch>
+        <wt-switch label="Bill requested" size="menu"></wt-switch>
       </div>
       <div class="row" style="margin-top:16px">
         <wt-slider label="Columns" name="columns" min="2" max="6" value="4"></wt-slider>

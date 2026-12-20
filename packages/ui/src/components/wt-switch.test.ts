@@ -478,3 +478,20 @@ test("the thumb slides, and under reduced motion it moves at once", async () => 
     await commands.emulateReducedMotion(null);
   }
 });
+
+test("Menu switch keeps a 3 px inset on and off", async () => {
+  for (const attrs of ["", "size=menu", "size=menu checked"]) {
+    const el = await mount(`<wt-switch ${attrs}></wt-switch>`);
+    const box = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    const track = box(".track");
+    const thumb = box(".thumb");
+    expect([track.width, track.height]).toEqual(attrs ? [44, 26] : [32, 16]);
+    expect([thumb.width, thumb.height]).toEqual(attrs ? [20, 20] : [16, 16]);
+    expect(thumb.top - track.top).toBe(attrs ? 3 : 0);
+    expect(attrs.includes("checked") ? track.right - thumb.right : thumb.left - track.left).toBe(
+      attrs ? 3 : 0,
+    );
+    expect([box("input").width, box("input").height]).toEqual([44, 44]);
+  }
+});
