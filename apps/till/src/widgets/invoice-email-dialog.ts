@@ -46,6 +46,7 @@ export function renderInvoiceEmailDialog(
     .labels=${{
       heading: t(copy ? "invoice.email_copy" : "invoice.email_send"),
       address: t("invoice.email"),
+      ...(copy ? {} : { note: t("invoice.email_note") }),
       invalid: t("invoice.email_invalid"),
       fixFields: "",
       send: t("action.send"),

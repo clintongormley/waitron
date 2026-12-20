@@ -18,6 +18,7 @@ import type { WtInput } from "./wt-input.js";
 export interface InvoiceEmailLabels {
   heading: string;
   address: string;
+  note?: string;
   invalid: string;
   fixFields: string;
   send: string;
@@ -42,6 +43,12 @@ export class WtInvoiceEmailDialog extends LitElement {
         display: block;
         width: var(--wt-form-max-width);
         max-width: 100%;
+      }
+      p {
+        max-width: var(--wt-form-max-width);
+        margin: var(--wt-space-2) 0 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       wt-dialog {
         --wt-field-max-width: var(--wt-form-max-width);
@@ -173,17 +180,18 @@ export class WtInvoiceEmailDialog extends LitElement {
       ${
         this.open
           ? html`<wt-input
-              name="email"
-              type="email"
-              required
-              autocomplete="off"
-              .label=${labels.address}
-              .value=${live(this.value)}
-              .error=${fieldError}
-              ?disabled=${this.busy}
-              @wt-change=${this.#change}
-              @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.sendButton)}
-            ></wt-input>`
+                name="email"
+                type="email"
+                required
+                autocomplete="off"
+                .label=${labels.address}
+                .value=${live(this.value)}
+                .error=${fieldError}
+                ?disabled=${this.busy}
+                @wt-change=${this.#change}
+                @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.sendButton)}
+              ></wt-input>
+              ${labels.note ? html`<p>${labels.note}</p>` : nothing}`
           : nothing
       }
       <wt-form-actions slot="footer" .error=${bottom}>

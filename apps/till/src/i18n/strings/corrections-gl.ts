@@ -421,6 +421,8 @@ export const galicianCorrections = {
     "Non se pode enviar por correo. O tícket desta conta non ten enderezo de correo de contacto.",
   "invoice.email_other": "Envía a outro enderezo",
   "invoice.email_send": "Envía por correo electrónico",
+  "invoice.email_note":
+    "Enviarémoslle o tícket a este enderezo. Pode pedir unha copia en papel en calquera momento.",
   "invoice.handover_confirmed": "Entrega ao cliente confirmada",
   "invoice.handover_failed": "Non se puido confirmar a entrega ao cliente.",
   "invoice.held_unsaved": "Aparcado sen os datos da factura completa",

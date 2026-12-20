@@ -63,6 +63,8 @@ async function sendState(el: InvoiceEmailFixture) {
     innerDisabled: send(el).shadowRoot!.querySelector("button")!.disabled,
   };
 }
+const deliveryNote =
+  "We'll email your ticket to this address. You can ask for a paper copy at any time.";
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
 const held = { variant: "primary", disabled: true, innerDisabled: true };
 function sends(el: InvoiceEmailFixture) {
@@ -86,6 +88,7 @@ describe("the till invoice email dialog", () => {
     await input.updateComplete;
     expect(input.shadowRoot!.querySelector("input")!.autocomplete).toBe("off");
     const dialog = el.form.shadowRoot!.querySelector("wt-dialog")!;
+    await expect.element(page.getByText(deliveryNote)).toBeVisible();
     expect(dialog.heading).toBe(t("invoice.email_send"));
     const footer = dialog.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="footer"]')!;
     expect(footer.assignedElements()).toContain(
@@ -95,6 +98,7 @@ describe("the till invoice email dialog", () => {
 
   it("is headed as a copy when the invoice was already delivered", async () => {
     const el = await mount({ copy: true });
+    expect(el.form.shadowRoot!.textContent).not.toContain(deliveryNote);
     expect(el.form.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t("invoice.email_copy"));
     setLocale("es-ES");
     el.requestUpdate();

@@ -435,6 +435,8 @@ export const catalanCorrections = {
   "invoice.no_printers": "No hi ha impressores de factures disponibles.",
   "invoice.receipt_instead": "Imprimeix a la impressora de tiquets",
   "invoice.email_send": "Envia per correu electrònic",
+  "invoice.email_note":
+    "Us enviarem el tiquet a aquesta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "invoice.email_copy": "Envia’n una còpia per correu electrònic",
   "invoice.email_other": "Envia a una altra adreça",
   "invoice.email_again": "Torna a enviar el correu",
