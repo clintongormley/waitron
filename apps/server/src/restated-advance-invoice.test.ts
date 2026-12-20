@@ -429,9 +429,9 @@ describe("a ticket restated with its payment on account backed out", () => {
       "10% 15.00 1.50 16.50",
     ]);
     expect(joined(englishLines)).toContain(
-      `Amount of the correction -€33.00 (reduction -55.00; payment on account ${advanceNumber} no longer taken off +22.00)`,
+      `Amount of the correction -€33.00 (reduction -55.00; advance payment ${advanceNumber} no longer taken off +22.00)`,
     );
-    expect(englishLines.filter((entry) => entry.includes("Payment on account"))).toEqual([]);
+    expect(englishLines.filter((entry) => entry.includes("Advance payment"))).toEqual([]);
   });
 
   it("dish-named: the salad and both bottles show their discounts under each, no payment on account and TOTAL 16,50", async () => {
@@ -479,9 +479,9 @@ describe("a ticket restated with its payment on account backed out", () => {
       "10% 15.00 1.50 16.50",
     ]);
     expect(joined(englishLines)).toContain(
-      `Amount of the correction -€33.00 (reduction -55.00; payment on account ${advanceNumber} no longer taken off +22.00)`,
+      `Amount of the correction -€33.00 (reduction -55.00; advance payment ${advanceNumber} no longer taken off +22.00)`,
     );
-    expect(englishLines.filter((entry) => entry.includes("Payment on account"))).toEqual([]);
+    expect(englishLines.filter((entry) => entry.includes("Advance payment"))).toEqual([]);
   });
 
   it("mixed rates: €60.00 off the wine case restates the takeaway ticket at €40.00, the €50.00 advance no longer taken off", async () => {

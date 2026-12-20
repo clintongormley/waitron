@@ -588,7 +588,7 @@ describe("receipt labels", () => {
   });
 
   it.each([
-    ["en-GB", "Payment on account"],
+    ["en-GB", "Advance payment"],
     ["es-ES", "Pago a cuenta"],
     ["ca-ES", "Pagament a compte"],
     ["ca-ES-valencia", "Pagament a compte"],

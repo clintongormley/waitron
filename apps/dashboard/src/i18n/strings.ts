@@ -3622,7 +3622,7 @@ export const en = {
   "sales.directly_in": "Directly in {name}",
   "sales.uncategorised": "No category",
   "sales.not_recorded": "Not recorded",
-  "sales.payments_on_account": "Payments on account",
+  "sales.payments_on_account": "Advance payments",
   "sales.set_menus": "Set menus",
   "sales.custom_items": "Custom items",
   "sales.no_category_recorded": "Category unknown",

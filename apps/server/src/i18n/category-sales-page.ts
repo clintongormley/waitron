@@ -55,7 +55,7 @@ export const CATEGORY_SALES_WORDS: Readonly<
     net: "Net",
     uncategorised: "No category",
     notRecorded: "Not recorded",
-    paymentsOnAccount: "Payments on account",
+    paymentsOnAccount: "Advance payments",
     setMenus: "Set menus",
     customItems: "Custom items",
     noCategoryRecorded: "Category unknown",

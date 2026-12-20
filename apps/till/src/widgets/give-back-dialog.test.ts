@@ -284,7 +284,7 @@ describe("the choice", () => {
       cleanupWidgets();
     }
     expect(codeMessage(paid.code, "en", paid.params)).toBe(
-      "The payment on account S/90 paid for this.",
+      "The advance payment S/90 paid for this.",
     );
     setLocale("en");
   });

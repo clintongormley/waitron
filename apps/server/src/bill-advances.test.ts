@@ -265,7 +265,7 @@ describe("a part payment whose payer wants their own receipt", () => {
         lineNo: 1,
         advanceRole: "payment_on_account",
         deductsSaleId: null,
-        name: "Payment on account",
+        name: "Advance payment",
         descriptions: { "es-ES": spanish.paymentOnAccount },
         quantity: 1000,
         vatRate: 1000,
@@ -323,7 +323,7 @@ describe("a part payment whose payer wants their own receipt", () => {
     );
     expect(lines).toEqual([
       expect.objectContaining({
-        name: "Payment on account",
+        name: "Advance payment",
         descriptions: { "es-ES": spanish.paymentOnAccount },
       }),
     ]);
