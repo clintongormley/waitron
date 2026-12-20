@@ -1,4 +1,5 @@
 import {
+  BUILT_IN_LABEL,
   PERSON_ROLE_NAMES,
   PERSON_STATUS_NAMES,
   foldForUniqueness,
@@ -185,13 +186,6 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
     "ca-ES-valencia": "Pot haver-se imprés",
     "gl-ES": "Pode que se imprimise",
   },
-};
-
-const BUILT_IN_LABEL = {
-  en: "Built in",
-  es: "Integrado",
-  "ca-ES": "Integrat",
-  "gl-ES": "Integrado",
 };
 
 export function builtInLabel(locale = currentLocale()): string {

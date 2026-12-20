@@ -1,6 +1,6 @@
 import {
   FALLBACK_LOCALE,
-  staffName,
+  pickStaffText,
   staffCatalogueText,
   type RegionalStaffText,
 } from "@waitron/shared";
@@ -82,7 +82,7 @@ export function makeT<K extends string>(): (key: K, l?: string) => string {
 type Name = { en: string; es: string } & RegionalStaffText;
 
 export function pickLocale(entry: Name, l: string = locale): string {
-  return staffName(entry, l);
+  return pickStaffText(entry, l);
 }
 
 export type NameTable = Record<string, Name>;

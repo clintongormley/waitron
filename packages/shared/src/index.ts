@@ -690,6 +690,7 @@ export { isSqlIdentifier } from "./sql-identifier.js";
 export { BUILT_IN_ROLE_NAMES } from "./i18n/access-role-names.js";
 
 export {
+  BUILT_IN_LABEL,
   PERSON_ROLE_NAMES,
   PERSON_STATUS_NAMES,
   NO_ACCESS_ROLE_NAMES,
@@ -699,7 +700,7 @@ export { normalisePrefix } from "./bucket-prefix.js";
 export { steadyNow } from "./steady-clock.js";
 
 export { matchLanguage, matchLocale, type LocalePreference } from "./language-match.js";
-export { staffName, staffCatalogueText, type RegionalStaffText } from "./staff-catalogue.js";
+export { pickStaffText, staffCatalogueText, type RegionalStaffText } from "./staff-catalogue.js";
 export { formatInvalidFieldsMessage } from "./i18n/form-counts.js";
 export {
   fitSetMenus,

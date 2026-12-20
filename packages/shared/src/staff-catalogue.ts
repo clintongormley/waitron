@@ -7,7 +7,7 @@ export function staffCatalogueText(
   return read(locale) ?? (locale === "ca-ES-valencia" ? read("ca-ES") : undefined);
 }
 
-export function staffName(
+export function pickStaffText(
   entry: { en: string; es: string } & RegionalStaffText,
   locale: string,
 ): string {

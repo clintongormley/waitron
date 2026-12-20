@@ -27,8 +27,9 @@ import {
   AppError,
   assertSupportedLocale,
   createLabelComparator,
+  BUILT_IN_LABEL,
   PERSON_ROLE_NAMES,
-  staffName,
+  pickStaffText,
   PERSON_STATUS_NAMES,
   NO_ACCESS_ROLE_NAMES,
 } from "@waitron/shared";
@@ -832,14 +833,18 @@ export async function listPersonsPage(
   });
   const roleText = sql<string>`coalesce((select group_concat(role_label, ', ') from (
     select case r.built_in_key ${sql.join(
-      Object.entries(PERSON_ROLE_NAMES).map(
-        ([key, labels]) => sql`when ${key} then ${staffName(labels, args.locale)}`,
-      ),
+      Object.entries(PERSON_ROLE_NAMES).map(([key, labels]) => {
+        const name = pickStaffText(labels, args.locale);
+        const qualified = `${name} (${pickStaffText(BUILT_IN_LABEL, args.locale)})`;
+        return sql`when ${key} then case when exists (
+          select 1 from roles where built_in_key is null and name_folded = ${foldForUniqueness(name)}
+        ) then ${qualified} else ${name} end`;
+      }),
       sql` `,
     )} else r.name end as role_label
     from person_roles pr join roles r on r.id = pr.role_id
     where pr.person_id = persons.id order by pr.role_id
-  )), ${staffName(NO_ACCESS_ROLE_NAMES, args.locale)})`;
+  )), ${pickStaffText(NO_ACCESS_ROLE_NAMES, args.locale)})`;
   const sortTexts = {
     displayName: persons.displayName,
     legalName: sql<string>`coalesce(${persons.lastNames}, '') || ', ' || coalesce(${persons.firstNames}, '')`,
@@ -847,7 +852,7 @@ export async function listPersonsPage(
     telephone: sql<string>`coalesce(${persons.telephone}, '')`,
     status: sql<string>`case ${persons.status} ${sql.join(
       Object.entries(PERSON_STATUS_NAMES).map(
-        ([key, labels]) => sql`when ${key} then ${staffName(labels, args.locale)}`,
+        ([key, labels]) => sql`when ${key} then ${pickStaffText(labels, args.locale)}`,
       ),
       sql` `,
     )} end`,
