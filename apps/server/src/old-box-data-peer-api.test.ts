@@ -25,6 +25,7 @@ import { recordHandoverRestrictionTx } from "@waitron/node-db";
 import { seedSale, seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
 import { beginHandover } from "./handover-store.js";
 import { signAsThisBox } from "./handover-signing.js";
+import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import type { Logger } from "./logger.js";
@@ -248,10 +249,11 @@ describe("POST /api/node/old-box-data on the old box", () => {
   });
 
   it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
-    "names the tabs in the request's language (%s)",
+    "matches the tab names and sale date heading in the %s catalogues",
     async (language) => {
       const answer = await answered(await send(appWith(), await query({ language })));
-      const workbook = strFromU8(files(answer)["xl/workbook.xml"]!);
+      const sheets = files(answer);
+      const workbook = strFromU8(sheets["xl/workbook.xml"]!);
       const words = OLD_BOX_DATA_WORDS[language];
       for (const name of [
         words.invoiceSheet,
@@ -261,6 +263,9 @@ describe("POST /api/node/old-box-data on the old box", () => {
         words.activitySheet,
       ])
         expect(workbook).toContain(`<sheet name="${name}"`);
+      expect(row(sheetNamed(sheets, words.invoiceSheet)!, 2)).toContain(
+        ACCOUNTANT_EXPORT_WORDS[language].saleDateColumn,
+      );
     },
   );
 
