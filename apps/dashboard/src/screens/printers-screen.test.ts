@@ -11099,6 +11099,35 @@ describe("printers-screen tabs, tables and refresh edges", () => {
       expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
     });
 
+    it.each(["agents", "queue"])("carries a busy tab retry into the %s window", async (tab) => {
+      const stations = later<PrinterStationName[]>();
+      const { el } = await mounted(
+        {
+          listPrinterStationNames: vi
+            .fn()
+            .mockRejectedValueOnce({ code: "connection.failed" })
+            .mockReturnValueOnce(stations.read),
+        },
+        tab,
+      );
+      onlyRetry(el).click();
+      await flush(el);
+      if (tab === "agents") {
+        q(el, "[data-test=open-add-agent]")!.click();
+        await flush(el);
+        q(el, "[data-test=join-review-j1]")!.click();
+      } else q(el, "[data-test=view-job-j1]")!.click();
+      await flush(el);
+      const window =
+        tab === "agents" ? q(el, "[data-test=join-dialog]")! : previewDialog(el).shadowRoot!;
+      expect(window.querySelector("[data-first-read-retry]")).toBe(onlyRetry(el));
+      expect(onlyRetry(el).loading).toBe(true);
+      stations.answer([]);
+      await flush(el);
+      await flush(el);
+      expect(readPanels(el.shadowRoot!)).toHaveLength(0);
+    });
+
     it("draws Try again busy in a printer's naming window opened over Add a printer, and frees both at the end", async () => {
       const stations = later<PrinterStationName[]>();
       const { el, api } = await mounted({

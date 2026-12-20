@@ -1102,7 +1102,7 @@ export class PrintersScreen extends LitElement {
   #retriedError: string | null = null;
   readonly #retry = new PanelRetry(
     this,
-    "wt-data-table, [data-test=printer-refresh-error], [data-test=join-dialog], dashboard-print-job-preview",
+    "wt-data-table, [data-test=printer-refresh-error], [data-test=join-dialog] [data-first-read-failed], dashboard-print-job-preview",
     () => {
       const request = this.openRequest;
       const preview = this.#preview;

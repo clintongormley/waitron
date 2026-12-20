@@ -978,6 +978,11 @@ describe("email-screen failed loads", () => {
     el.canManage = false;
     await el.updateComplete;
     expect(panels(el)).toHaveLength(0);
+    settings.mockReturnValueOnce(new Promise(() => {}));
+    el.canManage = true;
+    await el.updateComplete;
+    expect(settings).toHaveBeenCalledTimes(3);
+    expect(panels(el)).toHaveLength(0);
   });
 
   it("shows the page panel when only the failures list cannot reach the box", async () => {
