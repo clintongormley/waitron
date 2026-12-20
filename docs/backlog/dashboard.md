@@ -86,15 +86,11 @@ Printer names in the wide Print queue link to printer details over the queue.
   (right credentials, a role without the permission) and the adjustment approver's
   `adjustment.approval_required` for a right PIN whose role is too low; a signed-in person's
   re-check of their OWN password or code (`profile.ts`) still names the field. Still open:
-  - Password-reset timing (A147, #942; A159, #986; A2164): the reset route answers 202 before it
-    looks the address up (`apps/server/src/management-account-routes.ts`). A known address queues
-    one mail; an unknown one queues and deletes a decoy mail for a person nobody has
-    (`queueAccountRecovery`). The decoy's ids no longer reach the database file: every write
-    connection sets `secure_delete = fast` (`packages/store/src/index.ts`), guarded by "leaves none
-    of the unknown address's decoy ids in the database file" in
-    `packages/identity/src/account-action.test.ts`. Still open: only a known address's mail is later
-    claimed and sent (`apps/server/src/account-mail.ts`: a code row, then SMTP or the relay); whether
-    that background work slows the requester's next requests was not measured.
+  - Password-reset timing (A147, #942; A159, #986; left open by A2164): the reset route answers
+    202 before it looks the address up (`apps/server/src/management-account-routes.ts`), and an
+    unknown address queues and deletes a decoy mail (`queueAccountRecovery`). Only a known address's
+    mail is later claimed and sent (`apps/server/src/account-mail.ts`); whether that background
+    work slows the requester's next requests was not measured.
 
 ## Password-manager autofill in the confirmation window (C98, #934) — still open:
 
