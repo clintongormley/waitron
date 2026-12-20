@@ -2675,3 +2675,22 @@ it("retries a temporary photo read and ignores its late refusal after another ph
   expect(location.pathname).toBe("/images/photo/one");
   expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
 });
+
+it("keeps the picker's preview and editor independent of the parent address", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  const parent = "/images/photo/other/view/edit";
+  history.replaceState(null, "", parent);
+  onTestFinished(() => history.replaceState(state, "", address));
+  const client = await mount(api(), true);
+  expect(client.getImage).not.toHaveBeenCalled();
+  thumbnail().click();
+  await openedViewer();
+  expect(location.pathname).toBe(parent);
+  click("[data-test=close-preview]");
+  await el.updateComplete;
+  click("[data-test=edit-one]");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
+  expect(location.pathname).toBe(parent);
+});

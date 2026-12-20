@@ -324,7 +324,7 @@ export class ImageLibrary extends LitElement {
       );
   }
   #frameImage(image: LibraryImage): void {
-    this.#edit(image);
+    this.#openPhoto(image, true);
     if (this.editor?.image.id === image.id) this.framingOpen = true;
   }
   @state() private firstRead: FirstReadView = "quiet";
@@ -534,13 +534,16 @@ export class ImageLibrary extends LitElement {
     }
   }
   @state() private photoError: { error: unknown } | null = null;
-  readonly #followUse = (event: MouseEvent): void => {
+  readonly #followUse = async (event: MouseEvent): Promise<void> => {
     if (event.defaultPrevented || leftToBrowser(event)) return;
     const guard = navigationGuardFor(window);
     if (!guard) return;
     event.preventDefault();
+    const href = (event.currentTarget as HTMLAnchorElement).href;
+    // Replacing the editor address with the list closes the draft before navigation can ask.
+    if (this.#leave && !(await this.#beforeClose("navigation"))) return;
     if (!this.#saveListView(guard, true)) return;
-    void guard.write((event.currentTarget as HTMLAnchorElement).href);
+    await guard.write(href);
   };
 
   async #load(passive = false): Promise<void> {

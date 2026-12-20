@@ -646,6 +646,10 @@ it.each([
   { created: true, width: 2400, action: "Adjust framing", framing: true },
 ])("opens the right photo from the upload result's $action action", async (result) => {
   const api = await mount(false, [image("other", "Other photo")]);
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images");
+  onTestFinished(() => history.replaceState(state, "", address));
   const uploaded = { ...image("bread", "Bread"), width: result.width };
   Object.assign(api, { getImage: vi.fn().mockResolvedValue({ image: uploaded, uses: [] }) });
   api.uploadImage.mockResolvedValue({ image: uploaded, created: result.created });
@@ -668,6 +672,10 @@ it.each([
     "Bread",
   );
   expect(Boolean(editor?.querySelector("media-photo-framing-dialog"))).toBe(result.framing);
+  el.remove();
+  document.body.append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
 });
 
 it.each([

@@ -1200,7 +1200,7 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
     height: 400,
   };
   const queries: URLSearchParams[] = [];
-  const { app } = await mount(
+  const mounted = await mount(
     {
       getMe: async () => ({
         personId: "p1",
@@ -1248,6 +1248,7 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
       throw new Error(`Unexpected request ${url}`);
     },
   );
+  const { app } = mounted;
   await navigationGuardFor(window)!.write("/images");
   const library = () => app.shadowRoot!.querySelector("dashboard-image-library")?.shadowRoot;
   const root = () => library()!;
@@ -1281,7 +1282,25 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
   root().querySelector<HTMLElement>("[data-test=preview-bread]")!.click();
   const use = () => root().querySelector<HTMLAnchorElement>('a[href="/products/product/bread"]');
   await expect.poll(use).toBeTruthy();
-  use()!.click();
+  if (exit === "alert") {
+    root().querySelector<HTMLElement>("[data-test=edit-preview]")!.click();
+    await expect.poll(() => root().querySelector("[name=name-en]")).toBeTruthy();
+    change("name-en", "Unsaved");
+    history.back();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "keep");
+    expect(location.pathname).toBe("/images/photo/bread/view/edit");
+    use()!.click();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "keep");
+    expect(location.pathname).toBe("/images/photo/bread/view/edit");
+    expect(root().querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-en]")?.value).toBe(
+      "Unsaved",
+    );
+    use()!.click();
+    await expect.poll(() => mounted.question.open).toBe(true);
+    await choose(mounted, "discard");
+  } else use()!.click();
   await expect.poll(() => location.pathname).toBe("/products/product/bread");
   const beforeBack = queries.length;
   history.back();
