@@ -1,3 +1,4 @@
+import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
 import {
@@ -19,6 +20,7 @@ export const BOX_ALERT_RETRY_DELAYS_MS: readonly number[] = [
 ];
 export interface BoxAlertWords {
   code: BoxAlertCode;
+  regionalLocale?: RegionalMailLocale;
   language: "en" | "es";
   venue: string;
   timeZone: string;
@@ -119,7 +121,7 @@ function cloudFacts(
 
 export function boxAlertMail(deps: {
   previousEpisodeMailIds: ReadonlySet<string>;
-  venueLanguage: "en" | "es";
+  venueLanguage: string;
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
@@ -161,6 +163,7 @@ export function boxAlertMail(deps: {
         prepared: {
           code,
           language: recipient.language,
+          regionalLocale: recipient.regionalLocale,
           venue: venue.name,
           timeZone: venue.timeZone,
           params,
@@ -170,7 +173,12 @@ export function boxAlertMail(deps: {
     async compose(words, mail) {
       const facts = cloudFacts(words.code, words.params ?? undefined);
       return {
-        ...boxEmailMessage(words.code, words.language, words.venue, words.params),
+        ...boxEmailMessage(
+          words.code,
+          words.regionalLocale ?? words.language,
+          words.venue,
+          words.params,
+        ),
         ...(facts && {
           staffNotice: {
             class: "box_alert",

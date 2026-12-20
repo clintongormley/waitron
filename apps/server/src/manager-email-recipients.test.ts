@@ -61,3 +61,14 @@ it("uses at most two selects to find eligible email recipients", async () => {
     }
   });
 });
+
+it("keeps the venue fallback for senders without regional wording", async () => {
+  const personId = await person("Manager", {
+    role: "manager",
+    email: "manager@example.test",
+    locale: "ca-ES",
+  });
+  expect(await readManagerEmailRecipients(suite.db, "es")).toEqual([
+    { personId, email: "manager@example.test", language: "es", regionalLocale: "ca-ES" },
+  ]);
+});

@@ -1,3 +1,4 @@
+import { REPLACED_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
@@ -384,3 +385,33 @@ it("cancels an alert email left from an earlier alert episode", async () => {
   expect(await row()).toMatchObject({ status: "cancelled", attempts: 0 });
   expect(deps.send).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["ca-ES", "ca-ES-valencia", "ca-ES"],
+  ["ca-ES-valencia", "es", "ca-ES-valencia"],
+  [null, "ca-ES", "ca-ES"],
+  ["fr-FR", "ca-ES-valencia", "ca-ES-valencia"],
+  ["es-ES", "ca-ES", "es-ES"],
+] as const)(
+  "sends the replacement notice for %s at a %s venue",
+  async (locale, venueLanguage, expected) => {
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges({ locale }))
+      .where(eq(persons.id, personId));
+    await queue("start.replaced", { incident: false });
+    await runMailPass({
+      ...deps,
+      owners: [boxAlertMail({ previousEpisodeMailIds: new Set(), venueLanguage, log })],
+    });
+    const words = REPLACED_PAGE_WORDS[expected];
+    expect(deps.send).toHaveBeenCalledWith(expect.anything(), {
+      to: "manager@example.test",
+      subject:
+        expected === "es-ES"
+          ? boxEmailMessage("start.replaced", "es", "Corner Bistro").subject
+          : "Corner Bistro: " + words.title,
+      text: words.body + " " + words.recovery,
+    });
+  },
+);
