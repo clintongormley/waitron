@@ -2093,9 +2093,23 @@ it.each(["ready", "preparing", "returning", "moving"] as const)(
     );
     await flush(el);
     if (entry === "moving") {
-      const menu = counterTicketMenu(screen());
-      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-      await userEvent.click(menu.querySelector('[data-action="move"]')!);
+      const move = async () => {
+        const menu = counterTicketMenu(screen());
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        await userEvent.click(menu.querySelector('[data-action="move"]')!);
+      };
+      sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });
+      await move();
+      await expect
+        .poll(() => appRefusal(el)?.textContent)
+        .toContain(codeMessage("storage.disk_full"));
+      expect(screen().store.dirty).toBe(true);
+      expect(
+        screen()
+          .shadowRoot!.querySelector("till-held-orders")
+          ?.shadowRoot?.querySelector("[data-table-picker]"),
+      ).toBeFalsy();
+      await move();
       await expect
         .poll(() => sendCounterRound.mock.calls[0]?.[1])
         .toMatchObject({
@@ -2119,6 +2133,10 @@ it.each(["ready", "preparing", "returning", "moving"] as const)(
       await userEvent.click(none()!);
       await expect.poll(() => api.moveBill).toHaveBeenCalledOnce();
       await expect.poll(() => location.pathname).not.toContain("/collect/");
+      await expect.poll(() => screen().store.lineCount).toBe(0);
+      expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast]")?.message).toBe(
+        fill(t("counter.moved_to_table"), { table: "4" }),
+      );
       return;
     }
     const home = () => screen().backToCounter();
