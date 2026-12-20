@@ -104,11 +104,11 @@ given on 16 December 2026.
 **Bills** (§8), **More**. It replaces today's floor bar (zone dropdown, the
 button naming the other view, ☰) and is also on the order screen, where today there is no bar (this
 reverses A2043's "no bottom bar on a phone or a till" for the order screen). It stays under sheets
-that rise from the order (the menu, Where does it go?, its steps) and under the More sheet; a sheet
-never covers it.
+that rise from the order (the menu, Where does it go?, its steps) and under More. Pay covers the
+bar. Use the back arrow at the top to leave Pay.
 
 - **Tables** always opens home (§3), whatever screen you are on.
-- **Menu** opens the order you are working on with the menu up; with none, a new order with no place
+- **Menu** appears even in venues without a counter. It opens the order you are working on with the menu up; with none, a new order with no place
   (§5). On a table's order it opens the menu over that table's order.
 - **More** opens the ☰ sheet with Log out last (frame 3). It includes the selected room’s layout
   and **Choose zones** under **This device** (watcher, 19 Dec 19:26). Help, which today sits in the wide
@@ -122,8 +122,14 @@ the till's stroke: Tables a 2 × 2 grid of two squares and two circles (tables);
 Bills a receipt with a second edge; More three lines (`hamburger`). The button for where you are is
 teal, icon and label; the others are muted grey. Tables is teal on home and on any zone; Menu on any
 order; More while its sheet is open. A count badge (More's "waiting for you", as today's ☰) sits at
-the icon's top right. On a tablet or till the buttons keep their width at the left, 120 px each, and
-the signed-in person's first name sits at the bar's right end (frames 16–17).
+the icon’s top right. On wide order screens the bar fits the right-hand order column under Pay
+and Send. The signed-in name stays in More and does not appear on the bar.
+
+> **20 December 2026.** The owner replaced the full-width order bar and the bar under Pay
+> in frames 5, 13 and 14, and the name at the right in frames 16–17. The watcher relayed
+> “the Menu button should always be visible” at 10:22 and “when you click Pay, it is like a modal
+> so i think it is ok to cover the bottom bar”, “why do we have Ana on the right? That's not
+> supposed to be there” and “at the bottom of the right hand window, not the menu window on the left” at 11:13.
 
 ## 3. Home: All zones (frames 1, 1b, 16)
 

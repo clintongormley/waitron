@@ -481,7 +481,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   in the Parked list. At a counter you can pay now
   or send the order unpaid. The counter setting picks the main button. With a single
   counter or a saved counter choice, **This device** can open Menu at sign-in and after a counter
-  order. Tap **Tables** for **All zones** or **Bills** for open bills by room. **Menu** starts a new order. Opening a menu category shows its dishes together with
+  order. Tap **Tables** for
+  **All zones** or **Bills** for open bills by room. **Menu** starts an unplaced order on a device with one counter or only seating.
+  Opening a menu category shows its dishes together with
   shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
   **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.
   On an order started without a place,

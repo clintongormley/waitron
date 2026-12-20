@@ -3,10 +3,12 @@ import { expect, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApp } from "../src/till-app.js";
 
-export async function navigate(el: TillApp, label: "Tables" | "Bills") {
+export async function navigate(el: TillApp, label: "Tables" | "Bills" | "Menu") {
   const bar = el.shadowRoot!.querySelector("till-shell")!.shadowRoot!;
   const button = [...bar.querySelectorAll<HTMLButtonElement>("[data-floor-bar] > button")].find(
-    (item) => item.textContent?.trim() === t(label === "Tables" ? "tab.floor" : "floor.bills"),
+    (item) =>
+      item.textContent?.trim() ===
+      t(label === "Menu" ? "table.view_menu" : label === "Tables" ? "tab.floor" : "floor.bills"),
   );
   await userEvent.click(button!);
 }

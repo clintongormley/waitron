@@ -239,7 +239,6 @@ export function floorControls(
   shell: TillShell,
   floor: TillFloorScreen | undefined,
   menu: TemplateResult,
-  operator: TemplateResult | typeof nothing,
   now: number,
   emit: (type: string, detail?: unknown) => void,
 ): TemplateResult {
@@ -259,7 +258,7 @@ export function floorControls(
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
-    ${dots} ${navigationBar(shell, false, menu, emit, operator, bills)}
+    ${dots} ${navigationBar(shell, false, menu, emit, bills)}
   </div>`;
 }
 
@@ -268,12 +267,10 @@ export function navigationBar(
   order: boolean,
   more: TemplateResult,
   emit: (type: string, detail: unknown) => void,
-  operator: TemplateResult | typeof nothing,
   bills?: boolean,
 ) {
   const floor = (bills: boolean) => emit("screen-select", { screen: "floor", bills });
-  const menu = order || shell.showCounter;
-  return html`<footer class="floor-bar navigation" data-floor-bar ?data-with-menu=${menu}>
+  return html`<footer class="floor-bar navigation" data-floor-bar data-with-menu>
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
@@ -288,23 +285,19 @@ export function navigationBar(
       </svg>
       ${t("tab.floor")}
     </button>
-    ${
-      menu
-        ? html`<button
-            type="button"
-            ?disabled=${shell.starting || shell.openingZones}
-            aria-current=${order ? "page" : nothing}
-            @click=${() => shell.openOrderMenu()}
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24">
-              <path
-                d="M12 6c-2-1.6-5-2-8-1.6V19c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6V4.4C17 4 14 4.4 12 6zM12 6v14.6"
-              />
-            </svg>
-            ${t("table.view_menu")}
-          </button>`
-        : nothing
-    }
+    <button
+      type="button"
+      ?disabled=${shell.starting || shell.openingZones}
+      aria-current=${order ? "page" : nothing}
+      @click=${() => shell.openOrderMenu()}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path
+          d="M12 6c-2-1.6-5-2-8-1.6V19c3-.4 6 0 8 1.6 2-1.6 5-2 8-1.6V4.4C17 4 14 4.4 12 6zM12 6v14.6"
+        />
+      </svg>
+      ${t("table.view_menu")}
+    </button>
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
@@ -316,7 +309,7 @@ export function navigationBar(
       </svg>
       ${t("floor.bills")}
     </button>
-    ${more} ${operator}
+    ${more}
   </footer>`;
 }
 

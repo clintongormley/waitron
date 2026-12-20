@@ -56,7 +56,7 @@ it.each([
         expect(first.left).toBeGreaterThanOrEqual(0);
         const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
         if (width >= 800) {
-          expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex");
+          expect(bar.querySelector(".operator")).toBeNull();
           expect(more.querySelector("[data-floor-help] wt-help-switch")).not.toBeNull();
           expect(first.width).toBe(120);
         } else {

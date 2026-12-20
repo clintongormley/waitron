@@ -1,5 +1,5 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { allZones, chooseRoom } from "../test/floor-navigation.js";
+import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -1170,7 +1170,7 @@ it.each([
   ["bar", "bar"],
   ["room", "room"],
   ["room", "bar"],
-])("Menu starts Counter from %s with %s loaded", async (start, loaded) => {
+])("Menu starts an unplaced order from %s with %s loaded", async (start, loaded) => {
   await pageAt(360, 800);
   try {
     const { el, api } = await mount(
@@ -1184,12 +1184,14 @@ it.each([
       ).not.toBeNull(),
     );
     const reads = api.listZoneOffers.mock.calls.length;
-    shell(el).openOrderMenu();
+    await navigate(el, "Menu");
     await expect
       .poll(() => counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility())
       .toBe(true);
     expect(counter(el)?.selectedServiceZoneId).toBe("bar");
-    if (loaded === "bar") expect(api.listZoneOffers).toHaveBeenCalledTimes(reads);
+    expect(counter(el)?.store.unplaced).toBe(true);
+    expect(api.listZoneOffers).toHaveBeenCalledTimes(reads + 1);
+    expect(api.listZoneOffers).toHaveBeenLastCalledWith("bar");
   } finally {
     await resetPage();
   }
@@ -1490,8 +1492,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         },
         { smallScreen },
       );
-      await openZoneChooser(el);
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await allZones(el);
       await vi.waitFor(() =>
         expect(page.getByRole("button", { name: /^No\. 51/ }).query()).not.toBeNull(),
       );
@@ -2406,7 +2407,7 @@ describe("a handheld's zones", () => {
         Object.assign(offers.offers[0]!, { unitPrice: "0.00", grossPrice: "0.00" });
         api.listZoneOffers.mockResolvedValue(offers);
       }
-      el.startNewOrder();
+      await navigate(el, "Menu");
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(zone);
       expect(api.listZoneOffers).toHaveBeenCalledWith(zone);
@@ -5340,7 +5341,11 @@ describe("a handheld's zones", () => {
         });
         const drillBar = shell(el).shadowRoot!.querySelector("[data-drill-controls] footer")!;
         const buttons = [...drillBar.querySelectorAll(":scope > button")];
-        expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Tables", "Bills"]);
+        expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+          "Tables",
+          "Menu",
+          "Bills",
+        ]);
         expect(drillBar.querySelector('[data-test="more-menu"]')).toBeVisible();
         expect(drillBar.querySelector("button[aria-current]")).toBeNull();
         expect(drill.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -5352,7 +5357,7 @@ describe("a handheld's zones", () => {
         const barColour = rgb(getComputedStyle(drillBar).backgroundColor);
         expect(distance(overlay, barColour)).toBeGreaterThan(4);
         expect(distance(painted, barColour)).toBeLessThan(4);
-        await userEvent.click(buttons[1]!);
+        await userEvent.click(buttons.find((button) => button.textContent?.trim() === "Bills")!);
         await vi.waitFor(() => {
           expect(drill.hidden).toBe(true);
           expect(floor(el)?.shadowRoot?.querySelector("[data-find-bill]")).toBeVisible();

@@ -553,7 +553,6 @@ export class TillCounterScreen extends LitElement {
 
   openOrderMenu(): void {
     if (!this.#editsDraft || this.busy || this.orderInFlight) return;
-    if (this.#showsQueue()) this.#openBasket();
     if (!this.wide) void this.#showMenu(true);
   }
 

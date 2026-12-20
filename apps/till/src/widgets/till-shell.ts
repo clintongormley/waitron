@@ -39,7 +39,6 @@ import {
   counterLogo,
   floorMenu,
   helpSwitch,
-  operatorName,
   transferStatus,
   type ShellMenus,
 } from "./till-shell-menus.js";
@@ -346,14 +345,9 @@ export class TillShell extends LitElement {
         )
       : this.querySelector<
           HTMLElementTagNameMap["till-table-order-screen" | "till-counter-screen"]
-        >(
-          ":scope > till-table-order-screen, :scope > till-counter-screen:is([data-live-ticket], [data-counter-floor])",
-        );
+        >(":scope > till-table-order-screen, :scope > till-counter-screen[data-live-ticket]");
     if (order) return order.openOrderMenu();
-    if (!this.showCounter) return;
-    const zone =
-      this.counterZones.find(({ id }) => id === this.selectedCounterZoneId) ?? this.counterZones[0];
-    if (zone) this.#emit("start-counter-menu", { zoneId: zone.id });
+    this.#emit("start-new-order");
   }
 
   readonly openFloorCounter = (zoneId: string): void => {
@@ -419,9 +413,6 @@ export class TillShell extends LitElement {
       floor.openCounterFromCard = this.openFloorCounter;
     }
     const till = this.formFactor === "till";
-    const counterSession = counterFooter && till && !this.phone && this.operatorName !== "";
-    const wideFloor = bottomFloor !== null && !this.isNarrowFloor;
-    const barSession = wideFloor || counterSession || (fallbackFooter && !this.isNarrowFloor);
     const brand =
       counterFooter && till
         ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
@@ -473,14 +464,13 @@ export class TillShell extends LitElement {
         ${
           orderBar || drillFooter
             ? html`<div class="floor-controls" ?data-drill-controls=${hasDrill}>
-                ${navigationBar(this, orderBar, floorMenu(menus), menus.emit, this.operatorName ? operatorName(this) : nothing)}
+                ${navigationBar(this, orderBar, floorMenu(menus), menus.emit)}
               </div>`
             : bottomFloor || counterFooter || fallbackFooter
               ? floorControls(
                   this,
                   bottomFloor ?? undefined,
                   floorMenu(menus, bottomFloor),
-                  barSession && this.operatorName ? operatorName(this) : nothing,
                   this.#clock.now,
                   (event, detail) => this.#emit(event, detail),
                 )

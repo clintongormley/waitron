@@ -158,10 +158,6 @@ export const floorBarStyles = css`
     .floor-bar [data-floor-help] wt-help-switch {
       --wt-tap-min: var(--floor-control-size);
     }
-
-    :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
-      align-self: center;
-    }
   }
   .floor-bar::after {
     content: "";
@@ -243,12 +239,9 @@ export const floorBarStyles = css`
     display: none;
   }
   .floor-controls > .floor-bar.navigation {
-    grid-template-columns: repeat(var(--navigation-count, 3), minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding-block: 0 env(safe-area-inset-bottom);
-  }
-  .floor-bar.navigation[data-with-menu] {
-    --navigation-count: 4;
   }
   .floor-bar.navigation > button,
   .floor-bar.navigation .floor-menu::part(trigger) {
@@ -269,22 +262,9 @@ export const floorBarStyles = css`
   .navigation wt-row-actions > .more-label {
     padding: 0;
   }
-  .navigation .operator {
-    display: none;
-  }
   @media ${unsafeCSS(POS_WIDE)} {
     .floor-controls > .floor-bar.navigation {
-      grid-template-columns: repeat(var(--navigation-count, 3), 120px) minmax(0, 1fr);
-    }
-    .navigation .operator {
-      display: inline-flex;
-      justify-self: end;
-      max-width: 100%;
-    }
-    .navigation .operator-label {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      grid-template-columns: repeat(4, 120px) minmax(0, 1fr);
     }
   }
   .floor-bar.navigation:not(:has([data-bar-sheet-open])) > button[aria-current],

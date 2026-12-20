@@ -3167,15 +3167,6 @@ export class TillApp extends LitElement {
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
-  async #startCounterMenu(zoneId: string) {
-    if (zoneId === this.counterServiceZoneId && this.#canOpenCounterZone(zoneId))
-      this.#onTabSelect("counter", false, false, true);
-    else await this.#selectCounterZone(zoneId, true);
-    await this.updateComplete;
-    const counter = this.renderRoot.querySelector("till-counter-screen");
-    if (counter?.selectedServiceZoneId === zoneId && this.drill === undefined)
-      counter.openOrderMenu();
-  }
   startNewOrder(counter = this.#deviceSettings.orderStart().counter): void {
     const zone = counter ?? deviceZones.newOrderZone(this.#deviceNavigation());
     if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
@@ -6881,8 +6872,7 @@ export class TillApp extends LitElement {
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
-        @start-counter-menu=${({ detail }: CustomEvent<{ zoneId: string }>) =>
-          this.#requestLeave(() => void this.#startCounterMenu(detail.zoneId))}
+        @start-new-order=${this.startNewOrder}
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
