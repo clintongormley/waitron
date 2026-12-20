@@ -1355,7 +1355,8 @@ test("names each part it points ARIA at with its own generated id", async () => 
   expect(el.shadowRoot!.querySelector("[data-error]")!.id).toMatch(/^wt-combobox-error-\d+$/);
 });
 
-test("labels the search box and the empty list with its default wording", async () => {
+test("on an English page with no words passed, labels the search box and the empty list in English", async () => {
+  document.documentElement.lang = "en";
   const { el, trigger } = await mountWithOptions();
   await userEvent.click(trigger);
   const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
@@ -4806,6 +4807,7 @@ test("keeps the inherit row first during search and Enter picks a matching ordin
 });
 
 test("an unmatched search leaves Enter idle until the inherit row is chosen", async () => {
+  document.documentElement.lang = "en";
   const { el, trigger, popup } = await mountCombobox();
   el.options = [explicitNone, inheritNone];
   el.value = "none";
