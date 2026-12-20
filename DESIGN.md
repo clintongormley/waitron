@@ -697,7 +697,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 ### Money
 
 - **Rule:** euros with two decimals, written the language's way. English: `€9.90`, `€1,234.50`;
-  Spanish: `9,90 €`, `1234,50 €`, `12.345,60 €` (Spanish groups thousands only from five digits).
+  Spanish: `9,90 €`, `1234,50 €`, `12.345,60 €` (Spanish groups thousands only from five digits);
+  Catalan and Valencian: `1.382,50 €` (thousands grouped from four digits), on screen and paper.
   Whole-euro buttons: `€85` / `85 €`. In tables, amounts sit on the right in even-width digits.
   Produced by `formatMoney` and `formatWholeEuros` in `packages/shared/src/money-format.ts`.
 - **Owner decision:** 2 Dec 2026, two decimals once a field is left (round 8); report tables put
