@@ -322,7 +322,10 @@ export async function markOrderPlaced(
   operatorId: string,
   attendance?: AttendanceRecorder,
 ): Promise<void> {
-  await tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, id));
+  await tx
+    .update(workingOrders)
+    .set({ status: "placed", unplaced: false })
+    .where(eq(workingOrders.id, id));
 
   const now = clock.now();
   const amendment = await appendOrderAmendment(tx, {

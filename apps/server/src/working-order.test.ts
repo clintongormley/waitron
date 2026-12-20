@@ -2,6 +2,7 @@ import { ensureOperator } from "./testing/cancel-line.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
+  placeOrder,
   clearSavedOffer,
   updateHeldOrder,
   updateOrderLine,
@@ -40,6 +41,8 @@ import "./errors.js";
 import { heldRow } from "./testing/held-row.js";
 
 import {
+  stubBackend,
+  stubClock,
   setupVenue,
   secondArea,
   db,
@@ -108,6 +111,7 @@ it("lists the last person and time to park a basket, ignoring a replay", async (
 describe("getHeldOrder", () => {
   it("only asks for a destination again on reopening an unplaced basket", async () => {
     const { cfg, zoneId, coffeeOfferId } = await setupVenue();
+    await withTransaction(db, (tx) => createStation(tx, { name: "Kitchen", isDefault: true }));
     for (const unplaced of [true, false]) {
       const id = randomUUID();
       const request = {
@@ -120,6 +124,14 @@ describe("getHeldOrder", () => {
       const summary = (await listHeldOrders({ db })).find((row) => row.id === id)!;
       expect(summary.unplaced ?? false).toBe(unplaced);
       expect((await getHeldOrder({ db }, id)).unplaced ?? false).toBe(unplaced);
+      await placeOrder(
+        { admission: testTradingAdmission(), db, backend: stubBackend, clock: stubClock },
+        cfg,
+        id,
+        OPERATOR,
+      );
+      const [placed] = await db.select().from(workingOrders).where(eq(workingOrders.id, id));
+      expect(placed).toMatchObject({ status: "placed", unplaced: false });
     }
   });
 
