@@ -1,6 +1,5 @@
-import { seriesPurposeCa, type seriesPurposes, type FiscalSetupLocale } from "../setup/strings.js";
+import { seriesPurposeCa, type seriesPurposes } from "../setup/strings.js";
 
-export type CustodyLocale = FiscalSetupLocale;
 const en = {
   title: "Outside custody",
   version: "Tool / formats 1",
@@ -413,6 +412,7 @@ const valencia: typeof en = {
     "Confirme que no hi ha cap màquina anterior per a esta configuració ni cap configuració paral·lela. Això no para cap altra màquina a distància.",
 };
 const words = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
+export type CustodyLocale = keyof typeof words;
 
 export function custodyStrings(locale: CustodyLocale) {
   return words[locale];
