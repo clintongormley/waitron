@@ -65,7 +65,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { send } from "./testing/bill-venue.js";
-import { crystallised, discountRowsHeldOn, shareAsLooseDishes } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { createTable } from "./testing/live-table.js";
 import { addPortionRound } from "./testing/portion-bill.js";
@@ -73,7 +73,6 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { splitPartyBill } from "./testing/serve-line.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { updateOrderLine } from "./working-order-held-write.js";
-import { moveOrderLines } from "./working-order-transfer.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import { insertTabRound, priceTabRound, type TabRoundLine } from "./working-order-open.js";
 import { fireableLineColumns, fireLines } from "./working-order-kitchen-fire.js";
@@ -2844,13 +2843,19 @@ describe("A803 portions: the per-dish floor (plan D36)", () => {
     }
   });
 
-  it("A803 portions: a share of a whole-bill discount held on the lines counts on the part of a line asked for: Complaint's 10% off three burgers and a bread, shared onto them as they move to a steak's bill, then Crew meal €4.80 off 1 burger goes through and €4.81 and €6.00 ask, as the invoice leaves that burger at €6.00", async () => {
+  it("A803 portions: a whole-bill discount a merge left held on the lines counts on the part of a line asked for: Complaint's 10% off three burgers and a bread, merged into a steak's bill, then Crew meal €4.80 off 1 burger goes through and €4.81 and €6.00 ask, as the invoice leaves that burger at €6.00", async () => {
     const from = await groupedBill(burgers("3"));
     await adjust(from.billId, wholeBill(1000, venue.reasonId.complaint));
     const { billId } = await groupedBill([{ name: "Steak", quantity: "1" }]);
     await inTx(venue, async (tx) => {
-      const moved = await moveOrderLines(tx, venue.cfg, from.billId, billId, undefined);
-      await shareAsLooseDishes(tx, from.billId, billId, moved);
+      const expectedEdits = [];
+      for (const id of [billId, from.billId].sort())
+        expectedEdits.push(await readBillEditState(tx, id));
+      await mergeCheckedBills(tx, venue.cfg, billId, from.billId, {
+        operatorId: venue.managerId,
+        expectedEdits,
+        invoiceChoice: undefined,
+      });
     });
     const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
     expect(held.map(({ origin }) => origin)).toContain("bill_share");

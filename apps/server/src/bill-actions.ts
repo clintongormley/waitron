@@ -17,7 +17,11 @@ import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireBillEditors } from "./bill-editing.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
-import { setMenusHeldWhole, type DiscountMove } from "./bill-discounts-moves.js";
+import {
+  setMenusHeldWhole,
+  type DiscountMove,
+  type OriginalDiscounts,
+} from "./bill-discounts-moves.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
   carryMergeInvoice,
@@ -129,6 +133,7 @@ export async function mergeBills(
     expectedEdits: BillEditExpected[];
     admission: TradingAdmission;
     invoiceChoice?: unknown;
+    originalDiscounts?: OriginalDiscounts;
   },
   attendance?: OrderAttendance,
 ): Promise<void> {
@@ -146,6 +151,7 @@ export async function mergeBills(
     operatorId: command.operatorId,
     expectedEdits: command.expectedEdits,
     invoiceChoice: command.invoiceChoice,
+    originalDiscounts: command.originalDiscounts,
     ...(attendance === undefined
       ? {}
       : {
@@ -173,6 +179,7 @@ export async function mergeCheckedBills(
     expectedEdits: BillEditExpected[];
     attendance?: { recorder: AttendanceRecorder; at: string };
     invoiceChoice: unknown;
+    originalDiscounts?: OriginalDiscounts;
   },
 ): Promise<void> {
   await refuseUnansweredCopiedBill(tx, [fromBillId, intoBillId]);
@@ -184,6 +191,7 @@ export async function mergeCheckedBills(
   await moveOrderLines(tx, cfg, fromBillId, intoBillId, undefined, {
     actorId: known.operatorId,
     discounts: "into_existing",
+    originalDiscounts: known.originalDiscounts,
   });
   await moveDraftsToBill(
     tx,
@@ -361,6 +369,7 @@ export async function moveDishes(
     expectedEdits: BillEditExpected[];
     admission: TradingAdmission;
     invoiceChoice?: unknown;
+    originalDiscounts?: OriginalDiscounts;
   },
   options: { tellKitchen?: boolean } = {},
 ): Promise<{ billId: string }> {
@@ -440,6 +449,7 @@ export async function moveDishes(
   await moveCheckedDishes(tx, cfg, fromBillId, destinationId, transfers, {
     actorId: command.operatorId,
     discounts: toBillId === null ? "into_new" : "into_existing",
+    originalDiscounts: command.originalDiscounts,
   });
   await refuseMoveLeavingMoney(tx, fromBillId, empties);
   if (before !== null) await enqueueMovedSlips(tx, cfg, before, destinationId);
@@ -461,6 +471,7 @@ export async function moveCheckedDishes(
     actorId: string;
     deferTarget?: boolean;
     discounts?: DiscountMove;
+    originalDiscounts?: OriginalDiscounts;
   },
 ): Promise<string[]> {
   await refuseUnansweredCopiedBill(tx, [fromBillId, toBillId]);

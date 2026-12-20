@@ -7,7 +7,6 @@ import {
   findAdjustmentReason,
   insertPendingDiscount,
   policySnapshotOf,
-  readPendingDiscounts,
   type NewPendingDiscount,
 } from "@waitron/adjustments";
 import {
@@ -18,8 +17,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { dishOf, readRows, stageOf } from "../adjustment-rows.js";
-import { setMenuRowsOf, shareOntoLines } from "../bill-discounts-moves.js";
-import { readBillDiscountLines } from "../bill-discounts-read.js";
 import {
   crystalliseBillDiscounts,
   refuseDiscountsNotHolding,
@@ -247,29 +244,4 @@ export async function writtenAdjustments(tx: Transaction, billId: string) {
     });
   }
   return written;
-}
-
-/**
- * Gives `lineIds`, moved off `fromBillId` onto `toBillId`, the shares of `fromBillId`'s whole-bill
- * discounts that a table split's loose dishes take (D9): how a test puts a share of a bill (D8) on
- * a dish or set-menu row of a bill that already existed.
- */
-export async function shareAsLooseDishes(
-  tx: Transaction,
-  fromBillId: string,
-  toBillId: string,
-  lineIds: readonly string[],
-): Promise<void> {
-  const held = (await readPendingDiscounts(tx, [fromBillId])).filter(
-    ({ lineId, setMenuId }) => lineId === null && setMenuId === null,
-  );
-  await shareOntoLines(
-    tx,
-    toBillId,
-    [{ fromBillId, lineIds }],
-    held,
-    await readBillDiscountLines(tx, [toBillId, fromBillId]),
-    await readPendingDiscounts(tx, [toBillId]),
-    await setMenuRowsOf(tx, toBillId),
-  );
 }

@@ -59,19 +59,27 @@ export async function renamingByOrigin<T>(
 /**
  * How a move treats the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` carries them to a bill made for the move; `into_existing`, to one that was already
- * there, carries none, giving back to an amount the bill holds the moved dishes' part of their
- * bill's share of it; `undo` (a declined card putting its items back) gives back what the move
- * took ({@link giveSharesBack}). Each also carries the set menus' own discounts whose rows it took.
- * A move given none carries none: a caller passing `deferTarget` works out the destination's set
- * menus after its last move into it, then calls {@link shareMovedDiscounts} itself.
+ * there, carries them as `into_new` does into a new bill holding several bills' dishes, unless
+ * that bill holds a whole-bill percentage and the waiter did not keep them
+ * ({@link OriginalDiscounts}); `undo` (a declined card putting its items back) gives back what the
+ * move took ({@link giveSharesBack}). Each also carries the set menus' own discounts whose rows it
+ * took. A move given none carries none: a caller passing `deferTarget` works out the
+ * destination's set menus after its last move into it, then calls {@link shareMovedDiscounts}
+ * itself.
  */
 export type DiscountMove = "into_new" | "into_existing" | "undo";
 
+/** The waiter's answer, on a move into a bill holding a whole-bill percentage, on whether the
+ * moved dishes keep their shares of their old bill's whole-bill discounts. No answer discards. */
+export type OriginalDiscounts = "keep" | "discard";
+
 /** A move into a bill that already existed, as {@link shareMovedDiscounts} is told of it: with
- * what each bill it took lines off charged before the move, before discounts. */
+ * what each bill it took lines off charged before the move, before discounts, and the waiter's
+ * answer. */
 export interface IntoExisting {
   into: "into_existing";
   chargedBefore: ReadonlyMap<string, number>;
+  originalDiscounts?: OriginalDiscounts;
 }
 
 /** The lines a move took off one bill, extras included. */
@@ -174,7 +182,7 @@ export async function setMenuDiscountsArriving(
 }
 
 /** Each set-menu row of `billId` and the set menu it is. */
-export async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<string, string>> {
+async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<string, string>> {
   const rows = await tx
     .select({ id: workingOrderLines.id, setMenuId: workingOrderLines.setMenuId })
     .from(workingOrderLines)
@@ -341,12 +349,13 @@ function sharesIntoNewBill(
  * source and the moved lines charge, before discounts, the cent left over staying on the source.
  * Into a new bill holding only one source's lines, a percentage is copied (the source keeps it)
  * and as much of an amount's share as the new bill takes moves into a whole-bill share of it, the
- * rest staying on the source. Into an existing bill the moved lines take none: only that bill's
- * own whole-bill discounts cover them (owner, 2026-12-20), except that, of a source's share of an
- * amount `toBillId` holds, the part its source no longer charges for against `chargedBefore` (what
- * each source charged before the move) goes back into that amount
- * ({@link giveSharesBackToTheirAmounts}). Into a new bill holding lines of several bills (D9) the
- * moved lines take shares of their own ({@link shareOntoLines}). First, each of `arriving`, read
+ * rest staying on the source. Into a new bill holding lines of several bills (D9), or an existing
+ * bill, the moved lines take shares of their own ({@link shareOntoLines}), except that into an
+ * existing bill: a percentage it holds, or a copy of it, adds nothing; of a source's share of an
+ * amount it holds, the part its source no longer charges for against `chargedBefore` (what each
+ * source charged before the move) goes back into that amount
+ * ({@link giveSharesBackToTheirAmounts}); and when it holds a whole-bill percentage, the lines take
+ * no other share unless the waiter keeps them (owner, 2026-12-20). First, each of `arriving`, read
  * before the destination's set menus were worked out again, goes on the row now holding its
  * dishes.
  */
@@ -385,18 +394,50 @@ export async function shareMovedDiscounts(
               ...copy,
               action: row.action,
               percentBp: row.percentBp,
+              sharedFrom: percentageGiven(row),
             })
           : await moveShare(tx, row.id, cents, copy);
       noteDiscountOrigin(tx, id, row.id);
     }
     return;
   }
-  if (typeof into !== "string") {
-    await giveSharesBackToTheirAmounts(tx, held, lines, onDestination, into.chargedBefore);
+  if (typeof into === "string") {
+    await shareOntoLines(tx, toBillId, moves, held, lines, onDestination, menuRows);
     return;
   }
-  await shareOntoLines(tx, toBillId, moves, held, lines, onDestination, menuRows);
+  const amounts = wholeBillAmounts(onDestination);
+  const percentages = percentagesHeld(onDestination);
+  const home: PendingDiscount[] = [];
+  const travelling: PendingDiscount[] = [];
+  for (const row of held) {
+    if (row.action === "discount_percent") {
+      if (!percentages.has(percentageGiven(row))) travelling.push(row);
+    } else if ((await firstSharedFrom(tx, row.id, amounts)) !== null) home.push(row);
+    else travelling.push(row);
+  }
+  await giveSharesBackToTheirAmounts(tx, home, lines, amounts, into.chargedBefore);
+  if (keepsShares(percentages, into.originalDiscounts)) {
+    await shareOntoLines(tx, toBillId, moves, travelling, lines, onDestination, menuRows);
+  }
 }
+
+/** The percentage a whole-bill percentage `row` is a copy of, or `row` itself when it was given
+ * there: what each copy of it, and each amount made from one on a dish, names as shared from. */
+const percentageGiven = (row: PendingDiscount): string => row.sharedFrom ?? row.id;
+
+/** Of `rows`, one bill's, the percentages its whole-bill percentages were first given as. */
+const percentagesHeld = (rows: readonly PendingDiscount[]): Set<string> =>
+  new Set(
+    rows.flatMap((row) =>
+      row.action === "discount_percent" && row.lineId === null && row.setMenuId === null
+        ? [percentageGiven(row)]
+        : [],
+    ),
+  );
+
+/** Whether dishes moving into a bill holding `percentages` keep their old bill's shares. */
+const keepsShares = (percentages: ReadonlySet<string>, answer: OriginalDiscounts | undefined) =>
+  percentages.size === 0 || answer === "keep";
 
 /**
  * Puts on each of {@link sharingLines} of `toBillId`, the bill `moves` took lines to, as an amount
@@ -405,7 +446,7 @@ export async function shareMovedDiscounts(
  * and the moved lines charge, before discounts, and the source keeps what they do not take.
  * `lines` are both bills' lines and `menuRows` the destination's set-menu rows.
  */
-export async function shareOntoLines(
+async function shareOntoLines(
   tx: Transaction,
   toBillId: string,
   moves: readonly MovedLines[],
@@ -462,6 +503,7 @@ export async function shareOntoLines(
             action: "discount_amount",
             percentBp: null,
             amount: cents,
+            sharedFrom: percentageGiven(row),
           });
         }
       }
@@ -470,37 +512,41 @@ export async function shareOntoLines(
 }
 
 /**
- * Before `toBillId`, a bill that already existed, works its set menus out again: deletes each share
- * of a bill (D8) on `lineIds`, the lines just moved onto it, so only its own whole-bill discounts
- * cover them (owner, 2026-12-20), but gives a share of an amount it holds back into that amount.
+ * Before `toBillId`, a bill that already existed, works its set menus out again: of each share of
+ * a bill (D8) on `lineIds`, the lines just moved onto it, gives one of an amount it holds back into
+ * that amount, and deletes one of a percentage it holds, or a copy of it. Unless the waiter keeps
+ * them (`answer`) or it holds no whole-bill percentage, deletes the rest too.
  */
 export async function dropSharesMovedIn(
   tx: Transaction,
   toBillId: string,
   lineIds: readonly string[],
+  answer: OriginalDiscounts | undefined,
 ): Promise<void> {
   const moved = new Set(lineIds);
   const onBill = await readPendingDiscounts(tx, [toBillId]);
   const amounts = wholeBillAmounts(onBill);
+  const percentages = percentagesHeld(onBill);
+  const keep = keepsShares(percentages, answer);
   const gone: string[] = [];
   for (const row of onBill) {
     if (row.origin !== "bill_share" || row.lineId === null || !moved.has(row.lineId)) continue;
-    const amount = await amountSharedFrom(tx, row.id, amounts);
+    const amount = await firstSharedFrom(tx, row.id, amounts);
     if (amount !== null) await moveShare(tx, row.id, row.amount!, amount);
-    else gone.push(row.id);
+    else if (!keep || (await firstSharedFrom(tx, row.id, percentages)) !== null) gone.push(row.id);
   }
   await deletePendingDiscounts(tx, gone);
 }
 
-/** The first of `amounts` up the chain of rows `id` was shared from, each link read as it is now;
- * null when there is none. */
-async function amountSharedFrom(
+/** The first of `ids` up the chain of rows `id` was shared from, each link read as it is now; null
+ * when there is none. */
+async function firstSharedFrom(
   tx: Transaction,
   id: string,
-  amounts: ReadonlySet<string>,
+  ids: ReadonlySet<string>,
 ): Promise<string | null> {
   let at = await sharedFromOf(tx, id);
-  while (at !== null && !amounts.has(at)) at = await sharedFromOf(tx, at);
+  while (at !== null && !ids.has(at)) at = await sharedFromOf(tx, at);
   return at;
 }
 
@@ -521,8 +567,8 @@ const wholeBillAmounts = (rows: readonly PendingDiscount[]): Set<string> =>
   );
 
 /**
- * Moves back into each whole-bill amount of `onDestination` the part of each row of `held` shared
- * from it, however many shares lie between, that the move took: the row's amount shared by what
+ * Moves back into each of `amounts`, the destination's whole-bill amounts, the part of each row of
+ * `held` shared from it, however many shares lie between, that the move took: the row's amount shared by what
  * its source, holding `lines`, still charges, before discounts, against how much less it charges
  * than `chargedBefore` (nothing when it charges no less), the cent left over staying on the source;
  * all of it when the source charges nothing more. The source is measured rather than the moved
@@ -532,12 +578,11 @@ async function giveSharesBackToTheirAmounts(
   tx: Transaction,
   held: readonly PendingDiscount[],
   lines: ReadonlyMap<string, BillDiscountLine[]>,
-  onDestination: readonly PendingDiscount[],
+  amounts: ReadonlySet<string>,
   chargedBefore: ReadonlyMap<string, number>,
 ): Promise<void> {
-  const amounts = wholeBillAmounts(onDestination);
   for (const row of held) {
-    const amount = await amountSharedFrom(tx, row.id, amounts);
+    const amount = await firstSharedFrom(tx, row.id, amounts);
     if (amount === null) continue;
     const left = charges(lines.get(row.billId) ?? []);
     const gone = Math.max(0, chargedBefore.get(row.billId)! - left);

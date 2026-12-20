@@ -12,12 +12,7 @@ import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import {
-  crystallised,
-  discountRowsHeldOn,
-  holdDiscount,
-  shareAsLooseDishes,
-} from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
@@ -588,10 +583,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       await specLineId(spec, source.tabId, "Sea bass"),
     ];
     const command = await commandFor(venue, source.partyId);
-    await inTx(venue, async (tx) => {
-      await moveDishes(tx, venue.cfg, source.tabId, bill.tabId, dishes, command);
-      await shareAsLooseDishes(tx, source.tabId, bill.tabId, dishes);
-    });
+    await inTx(venue, (tx) => moveDishes(tx, venue.cfg, source.tabId, bill.tabId, dishes, command));
     // The Special (20.00) less its share of 10%, and the Water.
     expect(await totalOf(bill.tabId)).toBe("20.00");
 

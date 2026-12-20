@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { workingOrders } from "@waitron/db";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { seatTable } from "./parties.js";
@@ -20,6 +21,7 @@ import {
 } from "./testing/bill-venue.js";
 import { openTillSession } from "./testing/session-device.js";
 import { readBillEditState } from "./bill-editing.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 
@@ -230,6 +232,74 @@ describe("the bill action routes", () => {
         code: "management.request_invalid",
         params: { field: "partyId" },
       });
+    },
+  );
+
+  it.each(
+    ROUTES.flatMap((route) => ["Keep", true, null, ""].map((value) => [route, value] as const)),
+  )(
+    "%s: originalDiscounts %j is 400 management.request_invalid naming it, changing nothing",
+    async (route, originalDiscounts) => {
+      const { partyId, main, second } = await twoBills();
+      const expectedPartyRevision = await revisionOf(partyId);
+
+      const answer = await post(
+        `/api/bills/${main}/${route}`,
+        bodyFor(route, second, { expectedPartyRevision, partyId, originalDiscounts }),
+      );
+
+      expect(answer.status).toBe(400);
+      expect(answer.json).toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "originalDiscounts" },
+      });
+      expect(await revisionOf(partyId)).toBe(expectedPartyRevision);
+      expect([await statusOf(venue, main), await statusOf(venue, second)]).toEqual([
+        "open",
+        "open",
+      ]);
+    },
+  );
+
+  it.each(
+    ROUTES.flatMap((route) =>
+      (
+        [
+          ["keep", 1],
+          ["discard", 0],
+          [undefined, 0],
+        ] as const
+      ).map(([answer, shares]) => [route, answer, shares] as const),
+    ),
+  )(
+    "%s: originalDiscounts %s between two bills each holding 10% off leaves %i share of the bill the dish left",
+    async (route, originalDiscounts, shares) => {
+      const { partyId, main, second } = await twoBills();
+      await inTx(venue, async (tx) => {
+        const [reason] = await listAdjustmentReasons(tx);
+        const giver = { reasonId: { complaint: reason!.id }, staffId: venue.operatorId };
+        for (const billId of [main, second]) {
+          await holdDiscount(tx, giver, { workingOrderId: billId });
+        }
+      });
+      const into = route === "merge" ? main : second;
+
+      const answer = await post(
+        `/api/bills/${main}/${route}`,
+        bodyFor(route, second, {
+          expectedPartyRevision: await revisionOf(partyId),
+          partyId,
+          ...(originalDiscounts === undefined ? {} : { originalDiscounts }),
+        }),
+      );
+
+      expect(answer.status).toBeLessThan(300);
+      const held = venue.db.all<{ origin: string }>(sql`
+        select d.origin from bill_discounts d
+        join working_order_lines l on l.id = d.line_id
+        where l.working_order_id = ${into}
+      `);
+      expect(held.filter(({ origin }) => origin === "bill_share")).toHaveLength(shares);
     },
   );
 

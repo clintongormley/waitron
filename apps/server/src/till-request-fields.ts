@@ -4,6 +4,7 @@ import { requireBodyUuid, requireUuidParam } from "@waitron/server-kit";
 import { isUuid, AppError, isValidEmail, isValidGuestCount, int4InRange } from "@waitron/shared";
 import type { BillCommand } from "./bill-actions.js";
 import { invalid } from "./bill-allocation.js";
+import type { OriginalDiscounts } from "./bill-discounts-moves.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
 import type { MoveTarget, OtherPartyRead, MoveBillOptions } from "./move-bill.js";
 import type { SubmitDraftInput } from "./order-drafts.js";
@@ -251,6 +252,13 @@ export function moveCommand(personId: string, body: Record<string, unknown>): Mo
   }
   return { ...command, ...otherPartyRead(body) };
 }
+/** The waiter's answer to whether dishes moving into a bill keep their old bill's discounts: absent,
+ * or `keep` or `discard`. */
+export function parseOriginalDiscounts(value: unknown): OriginalDiscounts | undefined {
+  if (value === undefined || value === "keep" || value === "discard") return value;
+  throw invalid("originalDiscounts");
+}
+
 /**
  * A table action's command: the path party's revision and the party read at the target table.
  */
