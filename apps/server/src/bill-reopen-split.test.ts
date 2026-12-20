@@ -39,7 +39,7 @@ useVenueDb({
   },
 });
 
-const { corrective, discount, linesOfBill, print, reopen, run, taken, close } = reopenBills(
+const { add, corrective, discount, linesOfBill, print, reopen, run, taken, close } = reopenBills(
   () => current,
 );
 const venue = () => current.spec.venue;
@@ -331,6 +331,28 @@ describe("a dish moved off a reopened bill", () => {
       [otherReceipt, other, null],
     ]);
     expect(await reopeningOf(billId)).toEqual({ closedHow: null, corrective: null });
+    await expectNoDishOnTwoLiveReceipts(billId, other);
+  });
+
+  it("files the correction first for a dish an earlier close added, moved off the bill reopened again", async () => {
+    const { partyId, billId, receiptId } = await reopenedRiceAndWine();
+    await add(billId, "Nibble");
+    const added = (await close(billId)).saleId;
+    expect(await dishNamesLinkedBy(added!)).toEqual(["Nibble"]);
+    await reopen(billId);
+    const other = await moveToNewBill(partyId, billId, "Nibble");
+    const before = await lastSaleRowid();
+
+    const otherReceipt = await print(other);
+
+    const filed = await salesSince(before);
+    expect(filed.map((sale) => [sale.workingOrderId, sale.correctsSaleId, sale.total])).toEqual([
+      [null, receiptId, -125],
+      [other, null, 125],
+    ]);
+    expect(filed[1]!.id).toBe(otherReceipt);
+    expect(await dishNamesLinkedBy(otherReceipt)).toEqual(["Nibble"]);
+    expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     await expectNoDishOnTwoLiveReceipts(billId, other);
   });
 
