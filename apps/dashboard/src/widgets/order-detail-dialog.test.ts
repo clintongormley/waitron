@@ -892,6 +892,28 @@ it("shows shapes and retries only the current order after a failed read", async 
   expect(getOrder).toHaveBeenLastCalledWith("bill-1");
 });
 
+it("keeps a local order failure clear of a simultaneous list outage", async () => {
+  const liveData = new LiveData();
+  const getOrder = vi
+    .fn()
+    .mockResolvedValueOnce(detail)
+    .mockRejectedValue({ code: "server.internal" });
+  const api = { liveData, getOrder } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("Soup");
+  el.retryOutage = async () => {};
+  liveData.refresh();
+  const panels = () => root.querySelectorAll("[data-first-read-failed]");
+  await expect.poll(() => panels().length).toBe(2);
+  expect(panels()[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    panels()[1]!.getBoundingClientRect().top,
+  );
+});
+
 it("clears a failed load's message once the server answers again", async () => {
   setLocale("en-GB");
   const liveData = new LiveData();

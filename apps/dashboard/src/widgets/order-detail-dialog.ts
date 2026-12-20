@@ -260,6 +260,9 @@ export class OrderDetailDialog extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     css`
+      .first-read-notice + .first-read-notice {
+        margin-block-start: var(--wt-space-3);
+      }
       .read-kept-content {
         --wt-opacity-disabled: 0.8;
       }
@@ -531,7 +534,7 @@ export class OrderDetailDialog extends LitElement {
     return html`
       ${missing ? html`<p data-test="read-failed" role="alert">${codeMessage("working_order.not_found")}</p>` : nothing}
       ${offline || this.retryOutage ? dashboardReadNotice({ code: "connection.failed" }, () => Promise.all([offline && this.#load(), this.retryOutage?.()]), undefined, false, !offline || !this.detail) : nothing}
-      ${failure && !missing && !offline ? dashboardReadNotice(failure.error, () => this.#load(), t("orders.detail_load_failed"), false, !this.detail) : nothing}
+      ${failure && !missing && !offline ? dashboardReadNotice(failure.error, () => this.#load(), t("orders.detail_load_failed"), false, !this.detail || !!this.retryOutage) : nothing}
     `;
   }
 
