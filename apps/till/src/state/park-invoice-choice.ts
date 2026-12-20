@@ -16,6 +16,28 @@ export interface HeldInvoiceChoice {
   saved?: true;
 }
 
+export function placementInvoiceKey(invoiceChoice: HeldInvoiceChoice | undefined, id: string) {
+  const choice = invoiceChoice?.orderId === id ? invoiceChoice.invoice : undefined;
+  const delivery = choice?.delivery;
+  return choice === undefined
+    ? undefined
+    : JSON.stringify([
+        choice.invoiceType,
+        choice.recipient.taxId,
+        choice.recipient.identifierType ?? "tax-number",
+        choice.recipient.identifierCountryCode ?? "ES",
+        choice.recipient.legalName,
+        choice.recipient.address,
+        choice.recipient.countryCode,
+        delivery?.medium ?? null,
+        delivery?.medium === "a4"
+          ? delivery.pagePrinterId
+          : delivery?.medium === "email"
+            ? delivery.recipient
+            : null,
+      ]);
+}
+
 type ParkRequest = Parameters<TillApi["parkOrder"]>[0];
 
 /** The refusal Pay, Send and Hold show for a Counter basket over `limit` with no full-invoice

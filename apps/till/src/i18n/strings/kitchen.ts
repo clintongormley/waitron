@@ -1,6 +1,10 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanKitchen = {
+  "counter_check.one": "Envia 1 plat",
+  "counter_check.many": "Envia {n} plats",
+  "counter_check.name": "Nom per recollir",
+  "counter_check.required": "Introdueix un nom per recollir",
   "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict":
     "Algú altre té plats sense enviar en aquesta comanda aparcada.",

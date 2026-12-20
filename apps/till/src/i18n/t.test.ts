@@ -444,3 +444,16 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       expect(t(key), key).toMatch(/\.$/);
   },
 );
+
+it.each(["ca-ES", "gl-ES"] as const)(
+  "translates the collection name and send count in %s",
+  (locale) => {
+    for (const key of [
+      "counter_check.one",
+      "counter_check.many",
+      "counter_check.name",
+      "counter_check.required",
+    ] as const)
+      expect(t(key, locale)).not.toBe(t(key, "en"));
+  },
+);

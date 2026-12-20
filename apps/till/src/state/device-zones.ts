@@ -82,7 +82,9 @@ export function canOpenBasket(
   order: Event | "new" | undefined,
   held: HeldOrderSummary[],
   basket: string,
+  resume: boolean,
 ) {
+  if (resume && navigation?.floorZoneIds.includes(zoneId)) return true;
   if (order === "new") return newOrderZone(navigation) === zoneId;
   if (navigation?.counterZoneIds.includes(zoneId)) return true;
   return (

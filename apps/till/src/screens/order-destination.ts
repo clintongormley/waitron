@@ -12,9 +12,15 @@ import { trackDialog } from "../widgets/track-dialog.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
 import { counterBillEdit } from "../state/bill-edit.js";
 import { counterSaleLines } from "../state/counter-round.js";
+import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
+import { tableWarningBandStyles } from "../widgets/table-status.js";
+import { readSeatBooking, type FloorSeating } from "./floor-seating.js";
 import { shownName } from "../state/floor-today.js";
 import { toDraftLineInput } from "../state/draft-lines.js";
 import { lineProductName } from "../widgets/product-name.js";
+import { isNetworkFailure } from "../api/client.js";
+import { writeWithClosedZone } from "../widgets/late-send-prompts.js";
+import { codeMessage } from "../i18n/codes.js";
 import { tableWriteError } from "../state/refusal-errors.js";
 import type { TillCounterPlacement, CounterPlacementOptions } from "./till-counter-placement.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -23,6 +29,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 export class OrderDestination extends LitElement {
   static override styles = [
     baseStyles,
+    tableWarningBandStyles,
     actionChoiceStyles,
     tablePartyActionStyles,
     tablePickerStyles,
@@ -35,12 +42,6 @@ export class OrderDestination extends LitElement {
         font-size: var(--wt-font-size-lg);
         letter-spacing: normal;
         text-transform: none;
-      }
-      wt-step-sheet:not([modal])::part(rows) {
-        padding-inline: var(--wt-space-4);
-      }
-      wt-step-sheet::part(layer) {
-        clip-path: inset(0 var(--end) 0 var(--start));
       }
       wt-foot-button-bar {
         --wt-foot-actions-wrap: nowrap;
@@ -64,6 +65,8 @@ export class OrderDestination extends LitElement {
     `,
   ];
   @property({ attribute: false }) options!: CounterPlacementOptions;
+  @property({ type: Boolean }) seating = false;
+  @state() private bookings?: FloorSeating;
   @property() counter?: string;
   @property({ attribute: false }) placement!: TillCounterPlacement;
   @property({ attribute: false }) seated!: (tableId: string, billId: string) => Promise<void>;
@@ -122,14 +125,38 @@ export class OrderDestination extends LitElement {
       }
       const bill = await o.api().getFindBill(id);
       if (!current()) return;
-      await o
-        .api()
-        .moveBill(
-          id,
-          { tableId },
-          { partyId: null, otherPartyId: null, expectedEdits: [counterBillEdit(bill, id)] },
-          { placement: { revision: store.revision, guestCount, lines } },
+      const edit = counterBillEdit(bill, id);
+      const api = o.api();
+      try {
+        const moved = await writeWithClosedZone(
+          (closedZoneId) =>
+            api.moveBill(
+              id,
+              { tableId },
+              {
+                partyId: null,
+                otherPartyId: null,
+                expectedEdits: [edit],
+                ...(closedZoneId && { closedZoneId }),
+              },
+              { placement: { revision: store.revision, guestCount, lines } },
+            ),
+          o.presentLateSend,
+          current,
         );
+        if (!moved) return;
+      } catch (error) {
+        if (!current() || !isNetworkFailure(error)) throw error;
+        const placed = await api.getFindBill(id);
+        if (
+          !placed.partyId ||
+          placed.workingOrderId !== id ||
+          !(await api.getTablesState()).some(
+            (table) => table.id === tableId && table.party?.id === placed.partyId,
+          )
+        )
+          throw error;
+      }
     } catch (error) {
       if (!current()) return;
       const e = error as { code?: string; menuItemId?: string };
@@ -138,6 +165,7 @@ export class OrderDestination extends LitElement {
         this.refusal = fill(t("floor.destination_missing"), {
           dish: lineProductName(line.product),
         });
+      else if (e.code === "line_recall.discounted") this.refusal = codeMessage(e.code);
       else if (e.code === "meal_end.already_issued") this.refusal = t("meal_end.ticket_found");
       else {
         this.floor = undefined;
@@ -156,20 +184,22 @@ export class OrderDestination extends LitElement {
 
   #guestStep() {
     const count = Number(this.guests);
-    const busy = this.options.placing();
+    const busy = this.options.placing() || !this.bookings;
     const confirm = () => {
-      if (count > 0) void this.#seat(count);
+      if (!busy && count > 0) void this.#seat(count);
     };
-    return html`<output aria-label=${t("seat.question")}>${this.guests || "0"}</output>
-      <till-numeric-pad
-        mode="pin"
-        .value=${this.guests}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+    const booking = this.bookings?.booking;
+    return html`${booking ? bookingWarning({ ...booking, guestName: booking.name }) : nothing}
+      ${this.bookings?.warnings?.map(bookingWarning)}
+      ${this.bookings?.failed ? formMessage(t("seat.bookings_failed")) : nothing}
+      ${guestPad(
+        this.guests,
+        (e) => {
           const value = e.detail.value.replace(/^0+/, "");
           if (value.length <= 3) this.guests = value;
-        }}
-        @pad-enter=${confirm}
-      ></till-numeric-pad>
+        },
+        confirm,
+      )}
       ${this.refusal ? formMessage(this.refusal) : nothing}
       <wt-foot-button-bar layout="row"
         ><wt-button variant="secondary" ?disabled=${busy} @click=${() => void this.#seat(null)}
@@ -193,12 +223,13 @@ export class OrderDestination extends LitElement {
     return html`<wt-step-sheet
       ${trackDialog()}
       open
-      .modal=${!insets.start}
+      modal
+      focus-sheet
       heading-back
       .busy=${this.options.placing()}
       .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(picking ? "floor.destination_table" : "floor.destination_heading")}
       .backLabel=${picking ? t("action.back") : ""}
-      style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
+      style=${styleMap(orderSheetPlacement(insets))}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
         if (this.table) this.table = undefined;
@@ -225,6 +256,11 @@ export class OrderDestination extends LitElement {
                     this.guests = "";
                     this.refusal = "";
                     this.table = table;
+                    this.bookings = undefined;
+                    const seating = { table, heading: shownName(table), booking: undefined };
+                    void readSeatBooking(this.options.api(), seating).then((answer) => {
+                      if (this.table === table) this.bookings = { ...seating, ...answer };
+                    });
                   },
                   { zones, newOrder, empty: t("floor.booking_no_tables") },
                 )}`
@@ -232,7 +268,7 @@ export class OrderDestination extends LitElement {
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
                   · ${formatMoney(store.total, currentLocale())}
                 </p>
-                ${partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = ""))}
+                ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
                 ${
                   this.counter
                     ? partyActionRow("name", "floor.destination_name", this.counter, () => {

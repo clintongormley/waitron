@@ -936,10 +936,10 @@ export class TillPartyAllergyDialog extends LitElement {
       .busy=${this.busy}
       .heading=${pay || alert ? "" : title}
       .ariaLabel=${this.checkHeading ?? title}
-      .backLabel=${pay ? "" : backLabel}
+      .backLabel=${pay ? this.backLabel : backLabel}
       .backDisabled=${disabled}
       style=${styleMap(this.insets ? orderSheetPlacement(this.insets) : this.#place.style)}
-      @wt-step-sheet-back=${this.#back}
+      @wt-step-sheet-back=${pay ? () => this.dispatchEvent(new CustomEvent("check-back")) : this.#back}
       @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
         event.stopPropagation();
         if (pay) this.dispatchEvent(new CustomEvent("check-cancel"));

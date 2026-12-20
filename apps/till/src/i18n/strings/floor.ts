@@ -189,7 +189,7 @@ export const catalanFloor = {
   "floor.destination_table": "Una taula",
   "floor.destination_name": "Un nom",
   "floor.destination_search": "Cerca una taula",
-  "floor.destination_skip": "Sense comensals",
+  "floor.destination_skip": "Omet",
   "floor.destination_missing": "{dish} no és a la carta d’aquesta taula.",
   "floor.job_collect": "Recull els plats que estan a punt",
   "floor.job_collect_short": "Recull",

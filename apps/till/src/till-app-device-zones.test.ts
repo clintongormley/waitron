@@ -1159,9 +1159,24 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
     await sendNewOrder(screen);
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+    await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 1500 });
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    expect(screen.store.lines).toHaveLength(1);
   } finally {
     await resetPage();
   }
+});
+
+it("offers only a collection name for Menu on a Counter-only till", async () => {
+  const { el } = await mount(selection(["bar"], "bar"));
+  el.startNewOrder();
+  await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+  const screen = counter(el)!;
+  await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
+  screen.store.addProduct(screen.products[0]!, "1");
+  await sendNewOrder(screen);
+  await vi.waitFor(() => expect(page.getByText("A name", { exact: true }).query()).toBeTruthy());
+  expect(page.getByText("A table", { exact: true }).query()).toBeNull();
 });
 
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
@@ -2379,8 +2394,17 @@ describe("a handheld's zones", () => {
         getFindBill: vi.fn().mockResolvedValue({ workingOrderId: id, partyId: null, edit }),
         moveBill,
       });
+      Object.assign(api, {
+        getSeatBooking: vi.fn().mockResolvedValue({
+          booking: null,
+          warnings: [{ guestName: "Ada", tableLabel: "T1", time: "21:00" }],
+        }),
+      });
       await page.getByText("T1", { exact: true }).click();
       await vi.waitFor(() => expect(page.getByText("T1 · Guests").query()).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(page.getByText("Booking “Ada” starts on T1 at 21:00.").query()).toBeTruthy(),
+      );
       const skip = kind === "phone-portrait";
       if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
       await page.getByRole("button", { name: skip ? "No guests" : "Seat", exact: true }).click();
@@ -2401,6 +2425,13 @@ describe("a handheld's zones", () => {
       );
       expect(screen.store.lines).toHaveLength(1);
       expect(screen.store.unplaced).toBe(true);
+      moveBill.mockRejectedValueOnce({ code: "line_recall.discounted" });
+      await page.getByRole("button", { name: "No guests", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(
+          page.getByText("This dish has a discount, so it can't go back to New order.").query(),
+        ).toBeTruthy(),
+      );
       const seated = tableIn("T1", zone);
       seated.party.openingBillId = id;
       const drafts = draftServer(() => ({ tabId: id, revision: 1, groups: [] }));
@@ -2412,6 +2443,13 @@ describe("a handheld's zones", () => {
         getPartyBills: floorPartyBills(),
         listDrafts: drafts.listDrafts,
       });
+      if (skip)
+        moveBill.mockRejectedValueOnce({
+          code: "service_zone.closed",
+          zoneId: zone,
+          closedZoneName: "Garden",
+          closesAt: "22:00",
+        });
       moveBill.mockImplementationOnce(async (_id, _to, _rev, { placement }) => {
         drafts.save(seated.party.id, {
           billId: id,
@@ -2423,9 +2461,28 @@ describe("a handheld's zones", () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return [seated];
         });
+        if (!skip) {
+          Object.assign(api, {
+            getFindBill: vi
+              .fn()
+              .mockResolvedValue({ workingOrderId: id, partyId: seated.party.id, edit }),
+          });
+          throw new TypeError("Failed to fetch");
+        }
         return { partyId: seated.party.id, billId: id };
       });
       await page.getByRole("button", { name: "No guests", exact: true }).click();
+      if (skip) {
+        const agreed = () =>
+          el
+            .shadowRoot!.querySelector("till-late-send-dialog")
+            ?.shadowRoot?.querySelector<HTMLElement>("[data-late-agreed]");
+        await vi.waitFor(() => expect(agreed()).toBeTruthy());
+        await userEvent.click(agreed()!);
+        await vi.waitFor(() =>
+          expect(moveBill.mock.calls.at(-1)?.[2]).toMatchObject({ closedZoneId: zone }),
+        );
+      }
       const moved = () => el.shadowRoot!.querySelector("till-table-order-screen");
       await vi.waitFor(() =>
         expect(moved()?.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer"),

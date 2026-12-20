@@ -3167,8 +3167,7 @@ export class TillApp extends LitElement {
     if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
     const nav = this.#deviceNavigation();
     const resume = history && this.#store.unplaced && zoneId === this.counterServiceZoneId;
-    if (resume && nav?.floorZoneIds.includes(zoneId)) return true;
-    return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id);
+    return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
   startNewOrder(): void {
@@ -3381,6 +3380,7 @@ export class TillApp extends LitElement {
     diningChoice: () =>
       this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
     switchDining: (choice) => this.#dining.switchCounterDining(choice, true),
+    backToDestination: () => this.renderRoot.querySelector("till-order-destination")?.open(),
     insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
     removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
     navigation: this.#navigation,
@@ -7151,6 +7151,7 @@ export class TillApp extends LitElement {
         <till-order-destination
           .options=${this.#placementOptions}
           .counter=${counters.find((c) => c.id === this.counterServiceZoneId)?.name}
+          .seating=${Boolean(navigation?.floorZoneIds.length)}
           .placement=${this.#counterPlacement}
           .seated=${async (tableId: string, billId: string) => {
             const session = this.#operatorSession;

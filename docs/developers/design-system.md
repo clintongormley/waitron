@@ -3419,6 +3419,14 @@ Include `tableWarningBandStyles` in the host’s styles and wrap the strips in
 `.table-warning-bands` to space them 8 px apart. Omit the optional answers and bill link
 to keep the strip informational. See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
 
+### Guest count (till)
+
+Use `guestPad(value, change, confirm)` from `apps/till/src/widgets/seat-dialog.ts`.
+Pass the count as a string. Read the next value from `event.detail.value` in `change`.
+Handle Enter in `confirm` and check the count there. The caller supplies the action buttons.
+For each booking warning, pass the guest name, table label and time to `bookingWarning`
+from the same file and use the table warning styles above.
+
 ### The table picker (till)
 
 `tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter?, newOrder? })`

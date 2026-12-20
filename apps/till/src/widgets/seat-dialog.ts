@@ -20,6 +20,22 @@ import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { fill, t } from "../i18n/t.js";
 
+export function guestPad(
+  value: string,
+  change: (event: CustomEvent<{ value: string }>) => void,
+  confirm: () => void,
+) {
+  return html`<output class="pad-value" tabindex="-1" aria-label=${t("seat.question")}
+      >${value || "0"}</output
+    >
+    <till-numeric-pad
+      mode="pin"
+      .value=${value}
+      @wt-change=${change}
+      @pad-enter=${confirm}
+    ></till-numeric-pad>`;
+}
+
 export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   return warningStrip({
     fill: "warning",
@@ -457,15 +473,7 @@ export class TillSeatDialog extends LitElement {
           ${
             inPad
               ? html`
-                  <output class="pad-value" tabindex="-1" aria-label=${t("seat.question")}
-                    >${this.draft.pad || "0"}</output
-                  >
-                  <till-numeric-pad
-                    mode="pin"
-                    .value=${this.draft.pad}
-                    @wt-change=${this.#padChange}
-                    @pad-enter=${this.#confirm}
-                  ></till-numeric-pad>
+                  ${guestPad(this.draft.pad!, this.#padChange.bind(this), this.#confirm.bind(this))}
                 `
               : html`
                   <div role="group" aria-labelledby="seat-guests">
