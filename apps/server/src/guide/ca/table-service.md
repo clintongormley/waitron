@@ -193,7 +193,7 @@ La finestra mostra l’estat de la impressió o del correu a mesura que canvia.
 
 Quan aparegui **Envia per correu electrònic**, pots enviar un tiquet o una factura completa en PDF. Introdueix l’adreça
 electrònica del client i prem **Envia** al peu de la finestra. La impressió i l’enviament per correu són accions separades. Si la caixa diu
-**Pot ser que ja s’hagi lliurat**, pregunta-ho al client o comprova la impressora abans de tornar-lo a
+**Pot ser que la factura ja hagi arribat al client**, pregunta-ho al client o comprova la impressora abans de tornar-lo a
 enviar. Si l’enviament falla o el client no té el document, fes servir **Torna a enviar el
 correu** per tornar a provar la mateixa adreça, o tria’n una altra. L’opció desapareix si el servidor de correu
 ha rebutjat l’adreça.
@@ -258,7 +258,7 @@ El país d’emissió és el del document, independentment d’on visqui el clie
 
 Tria el país de l’adreça i introdueix el carrer i número i el municipi. En una adreça espanyola també
 cal un codi postal vàlid de cinc xifres i una província. Per a la resta de països, aquests camps són opcionals.
-Per exemple, una adreça francesa pot ser **2 Main Street**, **París**, **França**, sense codi postal
+Per exemple, una adreça francesa pot ser **2 rue de la Paix**, **París**, **França**, sense codi postal
 ni província. No afegeixis el nom del país al carrer. La factura impresa i el tiquet de caixa mostren el país
 en la llengua del tiquet. Els detalls de la comanda el mostren en la llengua de la pantalla.
 
@@ -739,7 +739,7 @@ Cerca **Amb retard** o **Oblidat** al costat del nom del torn de plats, encara q
 Si hi ha un altre compte pendent, toca la seva línia sota el nom de la taula per obrir-lo.
 
 Fes servir **Serveix-ho tot** a la capçalera d’un grup enviat quan n’hagis servit tots els plats. Cerca
-**Envia els plats principals** o un altre torn de plats en espera a **Taules**. Obre la comanda de la taula i mira just damunt
+**Envia ara: principals** o un altre torn de plats en espera a **Taules**. Obre la comanda de la taula i mira just damunt
 del torn de plats en espera. Toca **Envia ara** per enviar-lo o **Ajorna 5 min** per tornar-hi més tard.
 
 Abans de confirmar, comprova la quantitat al costat de cada plat. `Peix 1 kg` vol dir un quilo i `Peix` vol dir una ració.
@@ -870,10 +870,10 @@ Mentre algú altre pren la comanda, el llapis no es mostra fins un minut despré
 
 ## Obre Taules o la carta quan el servidor va lent {#floor-first-read}
 
-Si Taules o la carta diu **Encara esperant el servidor…**, espera un moment que es carregui.
+Si Taules o la carta diu **Esperant el servidor…**, espera un moment que es carregui.
 Toca **Torna-ho a provar** quan aparegui.
 
-Si Taules diu **No s’ha pogut connectar al servidor**, encara pots veure l’últim plànol o llista i quan s’ha
+Si Taules diu **No es pot connectar amb el servidor**, encara pots veure l’últim plànol o llista i quan s’ha
 consultat. Les accions de taula esperen fins que s’hagin actualitzat les dades.
 
 ## Pren una comanda en un mòbil {#phone-order}
@@ -895,7 +895,7 @@ deixar els segons en espera. A la demostració espanyola, Begudes s’envia dire
 en qualsevol moment. Quan hagis marcat els plats per compartir com a servits, toca **Envia ara** per als principals en espera. Els principals nous
 es podran enviar de seguida. Per canviar quan va un torn nou a la cuina, toca l’indicador **s’envia ara** o
 **en espera · s’envia més tard**. Si deixes el torn automàtic en espera, Begudes encara va directament a la seva
-estació. Per enviar un plat abans que els altres principals, mantén-lo premut, toca **Mou**, tria **+ Torn nou**,
+estació. Per enviar un plat abans que els altres principals, mantén-lo premut, toca **Mou**, tria **+ Ordre de plat nou**,
 arrossega els punts de la capçalera i deixa’ls anar quan la línia discontínua sigui sobre els altres principals. També pots
 portar el focus als punts i prémer la
 fletxa amunt o avall. L’ordre que veus és el d’enviament dels torns en espera. Toca l’indicador de temps de
@@ -905,7 +905,7 @@ toquis **Taules**.
 En una pantalla més ampla, la comanda té una columna pròpia a la dreta de la carta.
 
 En un mòbil o una tauleta, per moure un plat nou, agafa la fila pels punts de la vora esquerra
-i arrossega-la a un altre torn, a un torn en espera que ja has enviat o a **+ Torn nou**, que
+i arrossega-la a un altre torn, a un torn en espera que ja has enviat o a **+ Ordre de plat nou**, que
 apareix al final mentre arrossegues. Aixeca el dit quan es destaqui la destinació. Mantén el plat prop de la
 part superior o inferior de la llista visible per desplaçar-la mentre arrossegues.
 
@@ -1064,7 +1064,7 @@ tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna a pro
 
 Si una altra caixa fusiona el compte que tens a la pantalla amb un altre o el mou a una altra taula,
 la pantalla passa a un altre compte de la taula i t’ho indica,
-per exemple **El compte 2 ja no és en aquesta taula. Ara es mostra el compte 1.** Els plats que havies afegit al compte
+per exemple **Compte 2 ja no és en aquesta taula. Ara es mostra Compte 1.** Els plats que havies afegit al compte
 que s’ha mogut i que encara no havies enviat no passen al compte que es mostra ara. Els trobaràs a **Els canvis encara
 no s’han desat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un compte cobrat en una altra
 caixa es queda a la pantalla marcat **Pagat**. Mantén el compte obert per veure els plats que hi enviï
@@ -1291,7 +1291,7 @@ client, la caixa et pregunta abans a quin client vols facturar els plats. També
 
 Si es rebutja el moviment perquè encara hi ha un pagament amb targeta o una devolució
 en curs al compte que has triat, o perquè el compte s’ha presentat o cobrat
-mentrestant, la caixa n’indica el nom abans del motiu, per exemple **Compte 2: aquest compte està tancat**. Si
+mentrestant, la caixa n’indica el nom abans del motiu, per exemple **Compte 2: El compte ja està tancat**. Si
 algú altre té plats pendents d’enviar en algun dels dos comptes, tria **Fes-te càrrec de la comanda** al missatge.
 Tria **Revisa** per comprovar els plats i la destinació i torna a triar **Mou**.
 
@@ -1312,7 +1312,7 @@ de l’altra taula.
 
 ## Traspassa un compte del Taulell a un altre departament {#department-transfers}
 
-Obre un compte desat al **Taulell** i tria **⋮ → Traspassos → Sol·licita un traspàs**. Selecciona el
+Obre un compte desat al **Taulell** i tria **⋮ → Traspassos → Sol·licita el traspàs**. Selecciona el
 **Departament de destinació** i tria **Desa**. El teu departament continua sent-ne el responsable fins que
 l’accepta qui el rep. Per retirar una sol·licitud pendent, obre **Més** (☰) a la llista del Taulell.
 Tria **Traspassos entre departaments → Retira la sol·licitud**.
@@ -1371,7 +1371,7 @@ a punt. Toca la sala per obrir-la.
 
 Per veure els plats a punt de diverses sales, obre **Totes les zones** i tria una estació a **Cuina**.
 Si veus dues opcions, toca **Per recollir**. Cada fila indica la taula i quant de temps fa que els plats
-esperen. El temps es posa ambre quan arriba al [temps de l’**Avís de plats a punt**](kitchen-service.md#service-lifetime)
+esperen. El temps es posa ambre quan arriba al [temps de l’Avís de plats a punt](kitchen-service.md#service-lifetime)
 de l’estació. Toca la fila per obrir la taula.
 
 ## Configura els seients de barra i la recollida {#bar-seating}
@@ -1453,7 +1453,7 @@ servit tots els plats a punt de la taula, toca
 **Recollit** en qualsevol fila que ho ofereixi. Amb un toc es marquen els plats com a recollits a totes les estacions.
 Toca **Desfés** si ho has premut per error. Toca la fila per obrir la taula.
 A la llista de tasques, cada taula té una fila amb el nom i la tasca més urgent. Una fila de plats amb retard o oblidats
-indica el torn, per exemple **Principals · 12 min de retard**. Les icones grises petites al final de la fila són les altres tasques
+indica el torn, per exemple **Principals · Retard 12 min**. Les icones grises petites al final de la fila són les altres tasques
 de la taula. La **Llegenda** del plànol explica les icones **En espera** i **Sense enviar**. Una reserva que arriba a l’hora en
 una taula amb una altra tasca conserva la seva pròpia fila al peu de la llista. Una taula amb plats a
 **Per recollir** mostra aquí la tasca següent, si en té cap. Comprova el torn a la fila **Envia ara** i després toca **Envia ara** per enviar
@@ -1678,7 +1678,7 @@ Per cobrar un compte, obre **Cobra** al Taulell o al compte de la taula. En el s
 envia o treu primer els articles pendents d’enviar. **Per pagar** mostra l’import a dalt de la pantalla Cobra.
 **Cobra**, en un compte de taula sencer i impagat, imprès o no, mostra primer el compte al client. Gira la
 pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** si s’ofereix una propina) continua fins a Cobra.
-Si les propines estan activades i es pot pagar amb targeta, **Vols deixar propina?** obre **El teu compte**, amb el total i les
+Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** obre **El seu compte**, amb el total i les
 [propines suggerides](modules.md#payment-settings) del local. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
 i toca **Fet**. **Enrere** des d’**Un altre import** conserva
