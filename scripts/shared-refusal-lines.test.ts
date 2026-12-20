@@ -1,7 +1,7 @@
 /**
  * This guard reads literal .error classes in simple selectors, including comma-separated lines.
  * New uses of a counted rule, exchanges within an allowance, and complex or generated selectors
- * can pass. The toast check reads opening tags with simple bindings. Nested expressions,
+ * can pass. The toast check reads opening tags with bindings one brace pair deep. Deeper expressions,
  * generated tags and changes made through the DOM can escape it.
  */
 import { globSync, readFileSync } from "node:fs";
@@ -79,7 +79,9 @@ test("new refusal lines use the shared form message", () => {
     const path = relative(root, fullPath);
     if (shared.has(path)) continue;
     const source = readFileSync(fullPath, "utf8");
-    for (const [tag] of source.matchAll(/<wt-toast\b(?:\$\{[^}]*\}|[^>$]|\$(?!\{))*>/g)) {
+    for (const [tag] of source.matchAll(
+      /<wt-toast\b(?:\$\{(?:[^{}]|\{[^{}]*\})*\}|[^>$]|\$(?!\{))*>/g,
+    )) {
       if (
         (path === "apps/dashboard/src/widgets/alert-toast.ts" &&
           tag.includes('data-test="alert-toast"')) ||

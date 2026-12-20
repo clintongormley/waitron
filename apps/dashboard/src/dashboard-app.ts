@@ -1182,6 +1182,7 @@ export class DashboardApp extends LitElement {
 
   override disconnectedCallback(): void {
     this.#saveLayout?.disconnect();
+    this.#saveLayout = undefined;
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
     this.#menuPeriodUsage = undefined;
@@ -2280,19 +2281,26 @@ export class DashboardApp extends LitElement {
     return report;
   }
 
-  #saveLayout?: ResizeObserver;
+  #saveLayout?: { screen: Element; stack: HTMLElement; disconnect: () => void };
 
   #watchSavePlacement(): void {
+    const stack = this.renderRoot.querySelector<HTMLElement>(".toast-stack");
+    const main = this.renderRoot.querySelector("main");
+    const screen = main?.querySelector(".body > *");
+    if (
+      this.saveRefusal &&
+      this.#saveLayout?.screen === screen &&
+      this.#saveLayout?.stack === stack
+    )
+      return;
     this.#saveLayout?.disconnect();
     this.#saveLayout = undefined;
-    const stack = this.renderRoot.querySelector<HTMLElement>(".toast-stack");
     if (!stack) return;
     if (!this.saveRefusal) {
       stack.style.removeProperty("margin-block-start");
       return;
     }
-    const screen = this.renderRoot.querySelector("main .body > *");
-    if (!screen) return;
+    if (!main || !screen) return;
     const place = () => {
       const root = screen.shadowRoot;
       const title = root?.querySelector("h1");
@@ -2322,10 +2330,19 @@ export class DashboardApp extends LitElement {
       const room = window.innerHeight - origin - stack.offsetHeight;
       stack.style.marginBlockStart = `clamp(0px, ${bottom - origin}px, calc(${room}px - 2 * var(--wt-space-2)))`;
     };
-    this.#saveLayout = new ResizeObserver(place);
-    this.#saveLayout.observe(stack);
-    this.#saveLayout.observe(screen);
-    this.#saveLayout.observe(this.renderRoot.querySelector("main")!);
+    const observer = new ResizeObserver(place);
+    observer.observe(stack);
+    observer.observe(screen);
+    observer.observe(main);
+    main.addEventListener("scroll", place);
+    this.#saveLayout = {
+      screen,
+      stack,
+      disconnect: () => {
+        main.removeEventListener("scroll", place);
+        observer.disconnect();
+      },
+    };
     place();
   }
 

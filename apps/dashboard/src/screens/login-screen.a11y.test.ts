@@ -161,6 +161,7 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
       code === "management_session.expired" || code === "person.suspended"
         ? ".form-message[role=alert]"
         : ".notice[role=status]";
+    expect(el.shadowRoot!.querySelectorAll(".notice, .form-message[role=alert]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector(selector)).not.toBeNull();
     await expectNoA11yViolations(host);
   });

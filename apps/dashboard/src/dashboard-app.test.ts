@@ -8156,11 +8156,23 @@ describe("the floor plan editor inside the real page", () => {
               devices: "[data-test=open-add-device]",
             }[name],
           )!;
+          const main = el.shadowRoot!.querySelector<HTMLElement>("main")!;
+          if (name === "devices") {
+            (screen as HTMLElement).style.minHeight = "1800px";
+            main.scrollTop = 500;
+            expect(main.scrollTop).toBe(500);
+          }
           Object.assign(el, {
             saveRefusal: { key: "menus.schedule_not_saved", name: "Lunch Menu" },
           });
           await flush(el);
           const box = el.shadowRoot!.querySelector("[data-test=save-refusal]")!;
+          if (name === "devices") {
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            main.scrollTop = 0;
+          }
           await expect
             .poll(() => box.getBoundingClientRect().top)
             .toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
