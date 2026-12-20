@@ -278,6 +278,7 @@ export class TillLateSendDialog extends LitElement {
 
   @property({ attribute: false }) check?: SendCheck;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) unanswered = false;
   @property() refusal = "";
   @property({ attribute: false }) fieldRefusal: AllergyFieldRefusal | null = null;
 
@@ -405,6 +406,7 @@ export class TillLateSendDialog extends LitElement {
                 <div class="answers">
                   <wt-choice-tile
                     data-late-remove
+                    .disabled=${this.busy || this.unanswered}
                     check-position="none"
                     .label=${count === 1 ? t("late_send.remove_one") : fill(t("counter_check.remove"), { n: String(count) })}
                     @click=${() => this.#emit("wt-late-send-removed")}

@@ -461,12 +461,13 @@ signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite
 **Cocina: no admite pedidos**, con el nombre de la estación.
 
 Cuando envías el pedido de una mesa con platos marcados, **Cocina cerrada** los agrupa en una
-lista que incluye las bebidas de la barra. La comprobación del pedido en el mostrador usa la misma lista.
-Responde a la pregunta sobre alergias si aparece.
+lista que incluye las bebidas de la barra. En el mostrador se usa la misma lista.
+
+En una mesa, responde a la pregunta sobre alergias si aparece.
 Si la cocina o la barra ha dado el visto bueno, pulsa **Enviar de todos modos** y luego **Enviar**.
 **Quitar estos 3** quita las tres raciones. En una mesa, el resto queda sin enviar.
-En el mostrador, la caja vuelve a comprobar los platos que quedan. **Cancelar** deja el pedido
-tal como estaba.
+En el mostrador, la caja vuelve a comprobar los platos que quedan.
+**Cancelar** deja el pedido tal como estaba.
 
 Si el servidor detecta el cierre antes de que la caja marque el plato, otra ventana indica la
 estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**. También puedes ver esta

@@ -421,9 +421,12 @@ and **Lunch ended**. A dish whose station has stopped taking orders shows **Kitc
 the station's name.
 
 When you send a table order with marked dishes, **Kitchen closed** lists them together, including
-drinks from the bar. The Counter order check uses the same list. Answer the allergy question if it appears. If the kitchen or bar has agreed,
+drinks from the bar. The order check at the counter uses the same list.
+
+At a table, answer the allergy question if it appears. If the kitchen or bar has agreed,
 choose **Send anyway**, then **Send**. **Remove these 3** takes all three portions off the order.
-At a table the rest stays unsent. At the counter the till checks the remaining dishes again. **Cancel** keeps the order as it was.
+The rest stays unsent. At the counter the till checks the remaining dishes again.
+**Cancel** keeps the order as it was.
 
 If the box spots a closure before the till marks the dish, a separate window names the station,
 for example **Kitchen closed at 14:45**. You can also see this window at the counter when you

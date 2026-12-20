@@ -47,6 +47,7 @@ interface TableAllergyDialogState {
   command?: { fingerprint: string; value: AllergyCommand };
   review?: () => Promise<PartyAllergyRead>;
   needsReview?: boolean;
+  unanswered?: boolean;
   returnFocus?: () => void;
   current: () => boolean;
   resolve: (result: AllergySendResult) => void;
@@ -568,6 +569,7 @@ export class TableAllergy {
           result = await new Promise<AllergySendResult>((resolve) => {
             this.allergyDialog = {
               ...retained,
+              unanswered: refusal === undefined,
               busy: false,
               refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
               resolve,
@@ -602,12 +604,15 @@ export class TableAllergy {
       return html`<till-late-send-dialog
         .check=${check}
         .busy=${open.busy}
+        .unanswered=${open.unanswered ?? false}
         .fieldRefusal=${open.fieldRefusal ?? null}
         .refusal=${open.refusal ?? ""}
         .dishes=${prompt.dishes}
         @wt-late-send-cancelled=${() => this.close(open.key)}
         @wt-late-send-removed=${() => {
-          if (open.current() && this.allergyDialog === open && !open.busy) prompt.remove();
+          if (!open.current() || this.allergyDialog !== open || open.busy || open.unanswered)
+            return;
+          prompt.remove();
           this.close(open.key);
         }}
         @wt-late-send-agreed=${() => {

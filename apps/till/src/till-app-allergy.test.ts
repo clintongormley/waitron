@@ -2141,6 +2141,26 @@ it("returns a refused guest to the editor with the marked dish and name intact",
   });
 });
 
+it("keeps Remove disabled while a marked submission is unanswered and retries the same command", async () => {
+  const submitDraft = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  const send = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await send();
+  await vi.waitFor(() => expect(sheet.querySelector("wt-form-actions")?.error).toBeTruthy(), {
+    timeout: 5000,
+  });
+  const remove =
+    sheet.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-late-remove]")!;
+  expect(remove.disabled).toBe(true);
+  expect(draft(el).lines).toHaveLength(1);
+  submitDraft.mockImplementation(server.submitDraft);
+  await send();
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(4));
+  expect(submitDraft.mock.calls[3]![2]).toEqual(submitDraft.mock.calls[0]![2]);
+});
+
 it("removes the marked dish after a refused send without submitting again", async () => {
   const submitDraft = vi.fn().mockRejectedValue({ code: "allergy.out_of_date" });
   const { el } = await mountApp({ submitDraft });
@@ -2156,7 +2176,7 @@ it("removes the marked dish after a refused send without submitting again", asyn
   expect(submitDraft).toHaveBeenCalledOnce();
 });
 
-it("keeps the answer for the same party and dish when another station closes", async () => {
+it("keeps the answer for the same party and dish when the closed station changes", async () => {
   const submitDraft = vi.fn(server.submitDraft);
   const { el } = await mountApp({ submitDraft });
   const sheet = await markedSheet(el);
