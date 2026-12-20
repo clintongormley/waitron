@@ -1607,7 +1607,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     "reopens only unplaced room parks (small screen $smallScreen, zones $ids)",
     async ({ smallScreen, ids }) => {
       const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
-      const { el } = await mount(
+      const { el, api } = await mount(
         selection(ids, "room"),
         {
           listWorkingOrders: vi.fn().mockResolvedValue([
@@ -1635,6 +1635,27 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       await vi.waitFor(() => expect(counter(el)?.store.id).toBe(heldOrder.id));
       expect(counter(el)!.store.unplaced).toBe(true);
       expect(counter(el)!.selectedServiceZoneId).toBe("room");
+      if (!ids.includes("shop")) return;
+      const id = heldOrder.id;
+      const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
+      const setWorkingOrderLabel = vi.fn().mockResolvedValue({ revision: 3 });
+      const moveBill = vi.fn().mockRejectedValue({ code: "line_recall.discounted" });
+      Object.assign(api, {
+        setWorkingOrderLabel,
+        getFindBill: async () => ({ workingOrderId: id, partyId: null, edit }),
+        moveBill,
+      });
+      emit(counter(el)!, "place-order", {});
+      await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
+      await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
+      await page.getByRole("button", { name: "Shop", exact: true }).click();
+      await page.getByRole("button", { name: "Send 1" }).click({ timeout: 2000 });
+      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
+      expect(setWorkingOrderLabel).toHaveBeenCalledWith(
+        id,
+        expect.objectContaining({ label: "Sam", revision: 0 }),
+      );
+      expect(moveBill.mock.calls[0]![3].placement.revision).toBe(3);
     },
   );
 

@@ -11,6 +11,7 @@ import { pickableTables, tablePicker, tablePickerStyles } from "../widgets/table
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
 import { counterBillEdit } from "../state/bill-edit.js";
+import { saveCollectionName } from "./counter-order-check.js";
 import { counterSaleLines } from "../state/counter-round.js";
 import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
@@ -175,6 +176,7 @@ export class OrderDestination extends LitElement {
     target: { tableId: string } | { counter: { zoneId: string } },
     placed: OrderLine[],
     guestCount: number | null,
+    label?: string,
   ) {
     const o = this.options;
     const tableId = "tableId" in target ? target.tableId : undefined;
@@ -187,6 +189,7 @@ export class OrderDestination extends LitElement {
     this.refusal = "";
     o.setPlacing(true);
     try {
+      if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
       const lines = placed.map(toDraftLineInput);
       const saved = store.persisted
         ? await this.placement.syncIfDirty(
@@ -370,10 +373,9 @@ export class OrderDestination extends LitElement {
       agree: async () => {
         if (!check.counterId || floor.visit !== o.store.loadGeneration || !this.isConnected) return;
         this.floor = floor;
-        o.store.label = check.label;
         const zoneId = check.counterId;
         const placed = [...o.store.lines];
-        const id = await this.#move({ counter: { zoneId } }, placed, null);
+        const id = await this.#move({ counter: { zoneId } }, placed, null, check.label);
         if (!id || !(await this.collected(zoneId, id))) return;
         const zone = check.counters!.find((c) => c.id === zoneId)!.name;
         if (this.#unchanged(placed, o.store.lines)) {
