@@ -210,7 +210,7 @@ export class ProductsScreen extends LitElement {
     },
     unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
-    opened: (productId, field) => this.#history.push({ productId, field }),
+    opened: (productId, field) => this.#pushEditor({ productId, field }),
     closed: () => {
       this.#linkedEditor = null;
       this.#history.close();
@@ -432,10 +432,17 @@ export class ProductsScreen extends LitElement {
     this.#history.close({ replace: true });
   }
 
+  #pushEditor(address: ProductsEditorAddress): void {
+    // A blur save can finish after the editor opens. Back must return to the list.
+    const id = this.#rename.id;
+    if (id !== null) this.#rename.clear(id);
+    this.#history.push(address);
+  }
+
   #addProduct(categoryId: string | null): void {
     this.#linkedEditor = null;
     this.#editor.openNew(categoryId);
-    this.#history.push({ productId: null });
+    this.#pushEditor({ productId: null });
   }
 
   #openDelete(productId: string): void {
