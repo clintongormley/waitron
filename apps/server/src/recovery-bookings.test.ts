@@ -79,7 +79,7 @@ async function fixture(
     state,
     logDir: stateDir,
     onRetry: async () => {},
-    bookings: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: restart },
+    failedStart: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: restart },
     environment: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: async () => {} },
   });
   const request = async (

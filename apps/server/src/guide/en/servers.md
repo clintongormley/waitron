@@ -94,9 +94,11 @@ If the list fails to reload after **Remove from venue** or **Clear from list**, 
 
 Open the **Servers** page at the box’s own address and choose **Reset this box** from the menu on the **This box** row. You need **Manage boxes**. If a spare is still part of the venue, follow [Remove a spare box](servers.md#remove-a-spare).
 
+If your standalone box fails to start and the recovery page offers **Reset this box**, you can choose it there without signing in.
+
 On a Preparation box, download a [configuration export](backups.md#configuration-export) first if you want to reuse your setup. Reset erases the venue’s data, local backups and the Waitron Cloud connection. Keep the export somewhere you can reach after the reset.
 
-Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate and captured Demo email. Wait for Setup to open, then choose how you want to set up the box.
+Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate. Wait for Setup to open, then choose how you want to set up the box.
 
 ## Start here when the main box has failed {#emergency}
 

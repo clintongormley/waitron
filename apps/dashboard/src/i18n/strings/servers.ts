@@ -1,3 +1,4 @@
+import { RESET_BOX } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanServers = {
@@ -16,7 +17,7 @@ export const catalanServers = {
     "Al servidor de reserva necessitaràs la contrasenya d’administrador i el codi actual de l’autenticador, si l’has configurat. Tingues-los a mà. Amb una clau d’accés o un codi de recuperació no pots completar el traspàs.",
   "servers.handover_reconnect": "No s’ha pogut consultar el progrés del traspàs.",
   "servers.handover_check": "Consulta el progrés del traspàs",
-  "servers.handover_stop": "Atura",
+  ...RESET_BOX.ca,
   "servers.handover_sent":
     "La sol·licitud s’ha enviat. Tancar aquesta finestra no la cancel·la. Consulta el progrés abans d’iniciar un altre traspàs.",
   "servers.intro": "Els servidors que fan funcionar aquest local.",
@@ -76,14 +77,7 @@ export const catalanServers = {
     "Tria aquesta opció només si el servidor principal anterior no es tornarà a encendre amb les seves dades, per exemple perquè ja s’ha esborrat. El darrer traspàs deixa d’esperar els seus registres de facturació i les hores treballades. Els que va registrar després de la còpia amb què es va posar en marxa aquest servidor principal només són al servidor anterior. Si es torna a encendre abans que el treguis del local, encara els enviarà. Després d’un traspàs planificat no n’hi ha cap, perquè la còpia es va fer després que deixés de fer vendes.",
   "servers.abandon_confirm":
     "Deixa d’esperar els seus registres de facturació i les hores treballades",
-  "servers.self_reset": "Restableix aquest servidor",
-  "servers.self_reset_loss":
-    "S’esborraran les dades del local, les còpies de seguretat locals i la connexió amb Waitron Cloud.",
-  "servers.self_reset_keeps":
-    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obre la configuració inicial.",
   "servers.self_reset_export": "Exporta primer la configuració des de",
-  "servers.self_reset_word": "restablir",
-  "servers.self_reset_confirm": "Escriu «{word}» per confirmar-ho",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per autoritzar el restabliment.",
   "servers.self_reset_environment":
@@ -143,7 +137,7 @@ export const valencianServers = {
   "servers.handover_password":
     "En el servidor de reserva necessitaràs la contrasenya d’administrador i el codi actual de l’autenticador, si l’has configurat. Tin-los a mà. Amb una clau d’accés o un codi de recuperació no pots completar el traspàs.",
   "servers.handover_reconnect": "No s’ha pogut consultar el progrés del traspàs.",
-  "servers.handover_stop": "Para",
+  ...RESET_BOX.va,
   "servers.handover_sent":
     "La sol·licitud s’ha enviat. Tancar esta finestra no la cancel·la. Consulta el progrés abans d’iniciar un altre traspàs.",
   "servers.intro": "Els servidors que fan funcionar este local.",
@@ -179,12 +173,8 @@ export const valencianServers = {
     "S’està esperant que el servidor principal anterior retorne els seus registres de facturació i les hores treballades",
   "servers.abandon_explanation":
     "Tria esta opció només si el servidor principal anterior no es tornarà a encendre amb les seues dades, per exemple perquè ja s’ha esborrat. El darrer traspàs deixa d’esperar els seus registres de facturació i les hores treballades. Els que va registrar després de la còpia amb què es va posar en marxa este servidor principal només estan en el servidor anterior. Si es torna a encendre abans que el tragues del local, encara els enviarà. Després d’un traspàs planificat no n’hi ha cap, perquè la còpia es va fer després que deixara de fer vendes.",
-  "servers.self_reset": "Restablix este servidor",
-  "servers.self_reset_keeps":
-    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
   "servers.self_reset_environment":
     "Ací només es poden restablir servidors en mode Demostració o Preparació.",
-  "servers.self_reset_confirm": "Escriu «{word}» per a confirmar-ho",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per a autoritzar el restabliment.",
   "servers.self_reset_local": "El servidor no es pot restablir des d’esta adreça.",

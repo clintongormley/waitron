@@ -106,12 +106,14 @@ Obre **Servidors** a l’adreça pròpia del servidor. Al menú de la fila **Aqu
 tria **Restableix aquest servidor**. Et cal el permís **Gestiona els servidors**.
 Si encara tens un servidor de reserva, [retira’l](servers.md#remove-a-spare).
 
+Si el servidor independent no arrenca i la pàgina de recuperació ofereix **Restableix aquest servidor**, pots triar aquesta opció sense iniciar sessió.
+
 Si vols reutilitzar la configuració d’un servidor de preparació,
 [exporta-la](backups.md#configuration-export) abans i desa el fitxer on puguis accedir-hi després.
 El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.
 
 Escriu la paraula indicada, tria **Restableix aquest servidor** i torna a iniciar sessió si t’ho
-demana. Es conserven el certificat i el correu de demostració capturat. Espera que s’obri la
+demana. Es conserva el certificat. Espera que s’obri la
 configuració inicial i tria com vols configurar el servidor.
 
 ## Si falla el servidor principal, comença aquí {#emergency}

@@ -1,3 +1,4 @@
+import { RESET_BOX } from "@waitron/shared";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianServers = {
@@ -17,7 +18,7 @@ export const galicianServers = {
     "No servidor de reserva precisarás o teu contrasinal de administración e o código actual da aplicación de autenticación, se a tes configurada. As chaves de acceso e os códigos de recuperación non permiten completar o traspaso.",
   "servers.handover_reconnect": "Non se puido consultar o progreso do traspaso.",
   "servers.handover_check": "Comproba o progreso",
-  "servers.handover_stop": "Detén",
+  ...RESET_BOX.gl,
   "servers.handover_sent":
     "Enviouse a solicitude. Pechar esta xanela non a cancela. Comproba o progreso antes de iniciar outro traspaso.",
   "servers.intro": "Os servidores que fan funcionar este local.",
@@ -76,14 +77,7 @@ export const galicianServers = {
     "Escolle esta opción só se non se vai volver acender o servidor principal anterior cos seus datos, por exemplo, se xa se borraron. O último traspaso deixa de agardar polos seus rexistros de facturación e as horas traballadas. Os datos que rexistrou despois da copia da que arrancou este servidor quedan só nel. Se o acendes antes de retiralo, aínda os enviará. Nun traspaso planificado non quedan datos pendentes, pois a copia fíxose despois de que deixase de vender.",
   "servers.abandon_confirm":
     "Deixa de agardar polos seus rexistros de facturación e as horas traballadas",
-  "servers.self_reset": "Restablece este servidor",
-  "servers.self_reset_loss":
-    "Isto borra os datos do local, as copias de seguridade locais e a conexión con Waitron Cloud.",
-  "servers.self_reset_keeps":
-    "O servidor conserva o certificado e os correos capturados na Demostración. Reiníciase e abre a configuración inicial.",
   "servers.self_reset_export": "Exporta primeiro a configuración desde",
-  "servers.self_reset_word": "restablecer",
-  "servers.self_reset_confirm": "Escribe «{word}» para confirmar",
   "servers.self_reset_sign_in":
     "Se se che pide, volve iniciar sesión para autorizar o restablecemento.",
   "servers.self_reset_environment":

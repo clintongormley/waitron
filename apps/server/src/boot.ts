@@ -4174,6 +4174,8 @@ async function bootServer(
       listJoinRequests: () => boxJoinRequests.listed(),
       ...(seams.resetOnRestart && {
         selfReset: {
+          devMode: config.devMode,
+          demo: config.onboardingIntent === "demo",
           stateDir: config.stateDir,
           environment: config.environment,
           setupUrl: new URL("/", config.managementOrigin).href,

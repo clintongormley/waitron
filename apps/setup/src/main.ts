@@ -23,6 +23,10 @@ const transport = createInstrumentedFetch(
 installErrorCapture(window, diag);
 startWithPopover(
   () => {
+    if (document.querySelector("setup-recovery-reset")) {
+      void import("./screens/recovery-reset.js");
+      return;
+    }
     const waiting = document.querySelector<HTMLElement>("#restore-clock-waiting");
     if (waiting?.dataset.restoreClock !== undefined) {
       setLocale(document.documentElement.lang);

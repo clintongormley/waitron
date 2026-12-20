@@ -108,3 +108,12 @@ export function createMailpitClient(baseUrl: string, fetchImpl: Fetch = fetch): 
     },
   };
 }
+
+export async function clearDemoInbox(): Promise<void> {
+  const response = await fetch("http://127.0.0.1:8025/api/v1/messages", {
+    method: "DELETE",
+    signal: AbortSignal.timeout(8000),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error(`Mailpit request failed with ${response.status}`);
+}

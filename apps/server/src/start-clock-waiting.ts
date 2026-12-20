@@ -165,14 +165,8 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
     return c.json(await options.setBoxClock(request, () => Promise.resolve(null)));
   });
 
-  const setupEntry = setupEntryFile(options.setupAppDir);
-  if (setupEntry !== undefined) {
-    mountSpa(
-      app,
-      { root: options.setupAppDir!, basePath: RESTORE_CLOCK_ASSETS },
-      options.log ?? (() => {}),
-    );
-  } else {
+  const setupEntry = mountSetup(app, RESTORE_CLOCK_ASSETS, options.setupAppDir, options.log);
+  if (!setupEntry) {
     options.log?.("warn", "server.restore_clock_ui_unavailable", {
       variable: "WAITRON_SETUP_APP_DIR",
     });
@@ -211,6 +205,12 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
       if (confirmation === kept) confirmation = null;
     },
   };
+}
+
+export function mountSetup(app: Hono, basePath: string, root?: string, log?: Logger) {
+  const entry = setupEntryFile(root);
+  if (root && entry) mountSpa(app, { root, basePath }, log ?? (() => {}));
+  return entry;
 }
 
 function setupEntryFile(root: string | undefined): string | undefined {

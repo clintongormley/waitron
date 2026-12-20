@@ -1,8 +1,9 @@
+import { mountRecoveryReset } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
 import {
   mountBookingsRecovery,
   renderBookingsRecovery,
-  type BookingsRecoveryDeps,
+  type FailedStartDeps,
 } from "./recovery-bookings.js";
 import { renderEnvironmentSection } from "./recovery-administrator.js";
 import {
@@ -59,6 +60,14 @@ export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 const MAX_LOG_LINES = 200;
 const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-form">';
 const RECOVERY_STYLE = `
+.reset-offer { display: block; margin-block-start: var(--wt-space-5); }
+.reset-offer p { margin: 0 0 var(--wt-space-2); }
+.reset-offer wt-input {
+margin-block-start: var(--wt-space-4);
+max-width: var(--wt-form-max-width);
+}
+.reset-offer wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
+.reset-offer wt-form-actions { margin-top: var(--wt-space-4); }
 .recovery-details {
 display: grid;
 grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
@@ -95,7 +104,7 @@ export interface RecoveryDeps {
   log?: Logger;
   environment?: EnvironmentRecoveryDeps;
   restore?: RestoreRecoveryDeps;
-  bookings?: BookingsRecoveryDeps;
+  failedStart?: FailedStartDeps;
   /** Present when the start found files a cut-off Start again did not create. */
   startAgain?: {
     roots: { stateDir: string; venueDir: string };
@@ -413,21 +422,21 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
         ? startAgainPage
         : drawEnvironment;
 
-  const bookings = deps.state.refused ? undefined : deps.bookings;
+  const failedStart = deps.state.refused ? undefined : deps.failedStart;
   const drawBookings = async (view: EnvironmentView) => {
     if (view.message?.kind !== "moved")
       return addBookings(await drawBase({ locale: view.locale, secure: view.secure }), view);
     const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
-    const section = await renderBookingsRecovery(bookings!, view);
+    const section = await renderBookingsRecovery(failedStart!, view);
     return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
   };
   const addBookings = async (base: BoxMessage, view: EnvironmentView) => {
-    if (!bookings) return base;
+    if (!failedStart) return base;
     return {
       ...base,
       body: base.body.replace(
         RETRY_FORM,
-        `${await renderBookingsRecovery(bookings, view)}${RETRY_FORM}`,
+        `${await renderBookingsRecovery(failedStart, view)}${RETRY_FORM}`,
       ),
     };
   };
@@ -439,15 +448,22 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
     <View extends { locale: SupportedLocale }>(render: (view: View) => Promise<BoxMessage>) =>
     (view: View) =>
       renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
-  if (bookings) mountBookingsRecovery(app, bookings, formAnswer(drawBookings), deps.log);
+  const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
+  if (failedStart) mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
 
   app.get("/", async (c) => {
     const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
-    return c.html(
-      renderBoxMessage(locale, await draw({ locale, secure: isSecure(c) }), new URLSearchParams()),
-    );
+    const secure = isSecure(c);
+    const page = await draw({ locale, secure });
+    const entry = secure && (await reset?.());
+    if (entry) {
+      const offer = `<setup-recovery-reset class="reset-offer" lang="${locale}"></setup-recovery-reset>
+<script type="module" src="/recovery-ui/${entry}"></script>`;
+      page.body = page.body.replace("</form>\n<section>", `</form>${offer}<section>`);
+    }
+    return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
   });
 
   if (startAgain !== undefined)

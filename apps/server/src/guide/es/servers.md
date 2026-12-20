@@ -106,9 +106,11 @@ Si la lista no se carga después de **Retirar del local** o **Quitar de la lista
 
 Abre **Servidores** desde la dirección del propio servidor y elige **Restablecer este servidor** en el menú de la fila **Este servidor**. Necesitas el permiso **Gestionar servidores**. Si un servidor de reserva sigue formando parte del local, sigue los pasos de [Retirar un servidor de reserva](servers.md#remove-a-spare).
 
+Si tu servidor independiente no arranca y la página de recuperación ofrece **Restablecer este servidor**, puedes elegir esa opción sin iniciar sesión.
+
 En modo Preparación, descarga primero una [exportación de la configuración](backups.md#configuration-export) si quieres reutilizarla. El restablecimiento borra los datos del local, las copias de seguridad locales y la conexión con Waitron Cloud. Guarda la exportación en un lugar al que puedas acceder después del restablecimiento.
 
-Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a iniciar sesión si se te pide. El servidor conserva su certificado y los correos capturados en modo Demostración. Espera a que se abra la configuración inicial y elige cómo quieres configurar el servidor.
+Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a iniciar sesión si se te pide. El servidor conserva su certificado. Espera a que se abra la configuración inicial y elige cómo quieres configurar el servidor.
 
 ## Iniciar aquí si ha fallado el servidor principal {#emergency}
 

@@ -1,15 +1,16 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
+import {
+  resetConfirmation,
+  waitForSetup,
+} from "@waitron/ui/src/components/wt-reset-confirmation.js";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
 import type { SelfResetRefusal } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 
 const REFUSAL: Record<SelfResetRefusal, StringKey> = {
   environment: "servers.self_reset_environment",
@@ -23,14 +24,6 @@ export function resetThisBoxRefusal(reason: unknown): string {
   return typeof reason === "string" && Object.hasOwn(REFUSAL, reason)
     ? t(REFUSAL[reason as SelfResetRefusal])
     : codeMessage("server.internal");
-}
-
-async function setupIsReady(signal: AbortSignal): Promise<boolean> {
-  const response = await fetch("/setup-api/status", {
-    cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
-  });
-  return response.ok && (await response.json())?.provisioned === false;
 }
 
 @customElement("dashboard-reset-this-box-dialog")
@@ -105,14 +98,7 @@ export class ResetThisBoxDialog extends LitElement {
       this.#draft?.commit(this.word);
       this.setupUrl = setupUrl;
       this.waiting = true;
-      const deadline = performance.now() + 60_000;
-      while (!signal.aborted && performance.now() < deadline) {
-        if (await setupIsReady(signal).catch(() => false)) {
-          if (!signal.aborted) window.location.assign(setupUrl);
-          return;
-        }
-        await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-      }
+      await waitForSetup(signal, setupUrl);
       this.waiting = false;
     } catch (error) {
       if (signal.aborted) return;
@@ -127,7 +113,6 @@ export class ResetThisBoxDialog extends LitElement {
   }
 
   override render() {
-    const ready = this.word === t("servers.self_reset_word") && !this.busy;
     return html`<wt-dialog
       open
       heading=${t("servers.self_reset")}
@@ -141,48 +126,25 @@ export class ResetThisBoxDialog extends LitElement {
                 ${t(this.waiting ? "servers.self_reset_wait" : "servers.self_reset_timeout")}
               </p>
               ${this.waiting ? nothing : html`<a href=${this.setupUrl}>${t("servers.self_reset_open")}</a>`}`
-          : html`<p>${t("servers.self_reset_loss")}</p>
-              <p>${t("servers.self_reset_keeps")}</p>
-              ${
-                this.canExportConfiguration
-                  ? html`<p>
-                      ${t("servers.self_reset_export")}
-                      <a href="/backup">${t("nav.backup")}</a>.
-                    </p>`
-                  : nothing
-              }
-              <wt-input
-                name="confirmation"
-                required
-                autocomplete="off"
-                autocapitalize="none"
-                autocorrect="off"
-                label=${fill("servers.self_reset_confirm", { word: t("servers.self_reset_word") })}
-                .value=${this.word}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  this.word = event.detail.value;
-                  this.#draft?.changed();
-                }}
-              ></wt-input>
-              <p class="note">${t("servers.self_reset_sign_in")}</p>
-              <wt-form-actions slot="footer" .error=${this.error}>
-                <wt-button
-                  slot="cancel"
-                  variant="secondary"
-                  autofocus
-                  ?disabled=${this.busy}
-                  @click=${this.#close}
-                  >${t("servers.handover_stop")}</wt-button
-                >
-                <wt-button
-                  variant=${ready || this.busy ? "danger" : "secondary"}
-                  ?disabled=${!ready}
-                  .loading=${this.busy}
-                  @click=${() => void this.#reset()}
-                  >${t("servers.self_reset")}</wt-button
-                >
-              </wt-form-actions>`
+          : resetConfirmation({
+              t,
+              word: this.word,
+              busy: this.busy,
+              error: this.error,
+              change: (word) => {
+                this.word = word;
+                this.#draft?.changed();
+              },
+              stop: () => this.#close(),
+              reset: () => void this.#reset(),
+              beforeInput: this.canExportConfiguration
+                ? html`<p>
+                    ${t("servers.self_reset_export")}
+                    <a href="/backup">${t("nav.backup")}</a>.
+                  </p>`
+                : nothing,
+              afterInput: html`<p class="note">${t("servers.self_reset_sign_in")}</p>`,
+            })
       }
     </wt-dialog>`;
   }

@@ -297,7 +297,7 @@ it.each([
   ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
   [
     "servers.self_reset_keeps",
-    "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
+    "El servidor conserva el certificat. Es reinicia i obri la configuració inicial.",
   ],
   [
     "servers.self_reset_environment",

@@ -104,3 +104,13 @@ it.each([
     .toBe("Request unsuccessful, please try again.");
   expect(confirm.disabled).toBe(false);
 });
+
+it("shows the approved certificate warning and stops on Enter", async () => {
+  const { root, field, el } = await mount();
+  expect(root.textContent).toContain("The box keeps its certificate. It restarts and opens Setup.");
+  await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+  const closed = vi.fn();
+  el.addEventListener("wt-close", closed);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+});

@@ -50,7 +50,7 @@ Use the existing hint for the name of the guest who already has the dish.
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
   includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
 - Use `groupError` on a group of choices to link its error paragraph and let the first failed group take focus. [Forms](design-system.md#forms)
-- `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
+- `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**. Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
 - `wt-price-input` takes money or a decimal with a fixed unit. Set `fixed-unit`, `unit="%"` and the decimal locale for a percentage. The sign follows the entered number. Once you leave the field it uses the shared percentage format and keeps the entered value for submission. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
@@ -205,6 +205,7 @@ Use the existing hint for the name of the guest who already has the dish.
 
 - `wt-box-time-dialog` draws **Check the time** in the till, during a restore and when Setup asks you to compare two clocks. It shows two readings and asks Yes/No when they agree or which clock is right when they differ. The app supplies the readings and agreement decision and handles the answer. On restore, a timeout leaves the clock choices available with the refusal. [Source](../../packages/ui/src/components/wt-box-time-dialog.ts)
 
+- [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) shows what a box reset erases and keeps. Type the exact word shown to enable **Reset this box**. Pressing Enter in the field chooses **Stop**. On the recovery page, **Reset this box** sits beside **Stop**.
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it, or replace the refusal list with its own words and Try again. A failed preview uses the shared panel in the dialog body. Its Try again asks for the preview again while Cancel stays in the footer. Set `nameInHeading` to name the item in the question. It draws its `irreversible` sentence bold, and an optional `note` draws any other closing line plain, just before it. A close-only refusal can name a primary action with `blockedPrimary`, while the safe button gets focus. Use `confirmDescription` to give the native Delete button the same explanation that appears beside an unfinished choice. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
 - `till-supervisor-override-dialog` asks someone allowed to approve for their PIN. Drawn plain, it is
   a window over the page headed **Approval needed**, as a late send uses. With `inOrderColumn`, that
