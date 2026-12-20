@@ -13,7 +13,7 @@
     "build": "node ../../scripts/bundle-node.mjs src/credentials-bin.ts=dist/credentials-bin.js"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@waitron/country-packs": "workspace:*",
     "@waitron/credentials": "workspace:*",
     "@waitron/db": "workspace:*",
