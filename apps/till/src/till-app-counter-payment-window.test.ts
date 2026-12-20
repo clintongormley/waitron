@@ -4527,7 +4527,8 @@ async function editableCounter(saved = false, first?: Promise<BillBalance>) {
 }
 
 it("editable Counter Pay matches the window before and after Back", async () => {
-  const { el, foot } = await editableCounter();
+  const { el, foot, screen } = await editableCounter();
+  expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toContain(money("25.00"));
   expect(text(foot())).toContain(money("25.00"));
   foot().click();
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("25.00");
@@ -4557,7 +4558,8 @@ it.each([false, true])("editable Counter Pay includes unsent Beer (saved %s)", a
 
 it("editable Counter hides the figure during a slow or failed read and keeps Pay's answer", async () => {
   const first = deferred<BillBalance>();
-  const { el, foot } = await editableCounter(false, first.promise);
+  const { el, foot, screen } = await editableCounter(false, first.promise);
+  expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toBe("No. 7");
   expect(foot().querySelector(".foot-amount")).toBeNull();
   expect(foot().querySelector("[aria-hidden=true]")).toBeTruthy();
   first.reject(new Error("offline"));

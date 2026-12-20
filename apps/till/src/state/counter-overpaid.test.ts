@@ -113,17 +113,17 @@ describe("CounterBillBalanceRead", () => {
       expect(counter.balanceFor(later)).toEqual(balance("2.00", later.id));
     },
   );
-});
 
-it("keeps Pay's newer balance when the opening read answers late", async () => {
-  let resolve!: (balance: BillBalance) => void;
-  const opening = new Promise<BillBalance>((done) => (resolve = done));
-  const reader = new CounterBillBalanceRead(() => opening, vi.fn());
-  const visit = { id: "wo-1" };
-  reader.balanceFor(visit);
-  const fresh = balance("2.00");
-  expect(reader.balanceFor(visit, fresh)).toBe(fresh);
-  resolve(balance("5.00"));
-  await opening;
-  expect(reader.balanceFor(visit)).toBe(fresh);
+  it("keeps Pay's newer balance when the opening read answers late", async () => {
+    let resolve!: (balance: BillBalance) => void;
+    const opening = new Promise<BillBalance>((done) => (resolve = done));
+    const reader = new CounterBillBalanceRead(() => opening, vi.fn());
+    const visit = { id: "wo-1" };
+    reader.balanceFor(visit);
+    const fresh = balance("2.00");
+    expect(reader.balanceFor(visit, fresh)).toBe(fresh);
+    resolve(balance("5.00"));
+    await opening;
+    expect(reader.balanceFor(visit)).toBe(fresh);
+  });
 });

@@ -4891,10 +4891,7 @@ export class TillApp extends LitElement {
         app.#finishTable.refundClosed(id);
         app.#closeWithoutPaying.refundClosed(payId, balance);
       },
-      refreshCounter: () => {
-        app.#sentBalance.refresh();
-        app.#counterBillBalance.refresh();
-      },
+      refreshCounter: () => app.#counterBillBalance.refresh(),
       rereadBillPaying: (id, billId) => app.#payResults.rereadBillPaying(id, billId),
     });
   }
