@@ -112,10 +112,8 @@ export async function closeReopenedBill(
 
 /**
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
- * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
- * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
- * known, else printed where {@link correctiveReceiptPrints} says it prints, else listed as not
- * delivered and logged.
+ * sending nothing, when there is nothing to file; otherwise its correction is delivered as
+ * {@link closeAndDeliverReopenedBill} does.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -123,6 +121,26 @@ export async function closeSettledReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string | null,
+): Promise<void> {
+  await closeAndDeliverReopenedBill(tx, deps, cfg, billId, personId, (changed, emailing) =>
+    !changed ? "unchanged" : emailing ? "emailed" : "printed",
+  );
+}
+
+/**
+ * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
+ * close filed, if any: emailed to the recipient {@link readCloseDelivery} names when this box can
+ * email it now and `personId` is known, else printed where {@link correctiveReceiptPrints} says it
+ * prints, else listed as not delivered and logged.
+ */
+export async function closeAndDeliverReopenedBill(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string | null,
+  howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
+  closingAbove: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   let emailTo = null as string | null;
   const { reopeningId, correctiveSaleId } = await closeReopenedBill(
@@ -132,11 +150,11 @@ export async function closeSettledReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
-      if (!changed) return "unchanged";
-      if (personId !== null) emailTo = await readEmailTo(tx, deps, billId);
-      return emailTo === null ? "printed" : "emailed";
+      if (changed && personId !== null) emailTo = await readEmailTo(tx, deps, billId);
+      return howFor(changed, emailTo !== null);
     },
     { personId },
+    closingAbove,
   );
   if (correctiveSaleId === null) return;
   if (emailTo !== null)

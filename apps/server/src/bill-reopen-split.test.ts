@@ -6,6 +6,7 @@ import {
   billPayments,
   billReopenings,
   correctivesOf,
+  printJobs,
   saleLineDishes,
   saleLines,
   sales,
@@ -148,6 +149,21 @@ async function expectNoDishOnTwoLiveReceipts(...billIds: string[]): Promise<void
   expect(twice).toEqual([]);
 }
 
+/** The sales queued to print, oldest first, among `saleIds`. */
+async function printedOf(...saleIds: string[]): Promise<string[]> {
+  return run(async (tx) =>
+    (
+      await tx
+        .select({ saleId: printJobs.saleId })
+        .from(printJobs)
+        .where(
+          sql`${printJobs.saleId} in (select value from json_each(${JSON.stringify(saleIds)}))`,
+        )
+        .orderBy(sql`${printJobs}.rowid`)
+    ).map(({ saleId }) => saleId!),
+  );
+}
+
 /** The bill's dish lines by name, and the dish names a sale's rows link. */
 async function dishNamesLinkedBy(saleId: string): Promise<string[]> {
   return run(async (tx) =>
@@ -212,6 +228,7 @@ describe("a dish moved off a reopened bill", () => {
     });
     expect(await dishNamesLinkedBy(otherReceipt)).toEqual(["House wine"]);
     expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+    expect(await printedOf(filed[0]!.id)).toEqual([filed[0]!.id]);
     await expectNoDishOnTwoLiveReceipts(billId, other);
   });
 
@@ -230,6 +247,7 @@ describe("a dish moved off a reopened bill", () => {
     expect(filed[1]!.id).toBe(otherReceipt);
     expect(await dishNamesLinkedBy(otherReceipt)).toEqual(["Rice pot", "House wine"]);
     expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+    expect(await printedOf(filed[0]!.id)).toEqual([filed[0]!.id]);
     await expectNoDishOnTwoLiveReceipts(billId, other);
   });
 

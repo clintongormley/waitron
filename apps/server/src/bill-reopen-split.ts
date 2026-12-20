@@ -1,14 +1,15 @@
 import { sql } from "drizzle-orm";
 import { correctivesOf, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { closeReopenedBill } from "./bill-reopen-close.js";
+import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
 /**
  * Closes, as `split`, every still-reopened bill whose receipt, or a corrective of it, links a dish
- * line now on `billId`, so that dish is never on two live receipts once `billId` issues. Bills in
+ * line now on `billId`, so that dish is never on two live receipts once `billId` issues, delivering
+ * each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
  * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.
  */
@@ -25,13 +26,13 @@ export async function closeReopenedSourcesFirst(
   for (let source = await nextSource(tx, billId, excluded); source !== undefined;) {
     if (cfg.origin.source !== "device")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    await closeReopenedBill(
+    await closeAndDeliverReopenedBill(
       tx,
       deps,
       { ...cfg, origin: cfg.origin },
       source,
-      "split",
-      operator,
+      operator.personId,
+      () => "split",
       excluded,
     );
     source = await nextSource(tx, billId, excluded);
