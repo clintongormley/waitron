@@ -62,7 +62,7 @@ import {
   type Dining,
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { sellsFrom } from "../state/ended-menus.js";
@@ -1392,7 +1392,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#headBox.inert = sheetUp;
     const review = this.#draftStore?.lines.find((line) => line.placementReview)?.placementReview;
     render(
-      html`${review ? html`<wt-banner tone="warning" .message=${t("floor.destination_check").replace("{place}", review.place)}></wt-banner>` : nothing}
+      html`${review ? html`<wt-banner tone="warning" .message=${fill(t("floor.destination_check"), { place: review.place })}></wt-banner>` : nothing}
       ${this.sentSelection.selecting ? nothing : this.#topBar.warnings()}
       ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}`,
       this.#headBox,

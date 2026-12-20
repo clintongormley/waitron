@@ -2589,12 +2589,24 @@ describe("a handheld's zones", () => {
               ),
             right: header.right,
           });
-          expect(
+          const oldPrice = () =>
             page
-              .getByText(/2[.,]00/)
+              .getByText(/[26][.,]00/)
               .all()
-              .some((item) => item.element().tagName === "DEL"),
-          ).toBe(true);
+              .map((item) => item.element())
+              .find((el) => el.matches(".place-price s"));
+          expect(oldPrice()?.textContent).toMatch(/2[.,]00/);
+          expect
+            .soft(oldPrice()?.parentElement?.querySelector("[data-price-was]")?.textContent)
+            .toMatch(/Was/);
+          const store = moved.draftStore!;
+          Object.assign(store.lines[0]!.placementReview!, { place: "T$&", zone: "Room $&" });
+          store.setLineQuantity(0, "3");
+          await moved.updateComplete;
+          expect.soft(oldPrice()?.textContent).toMatch(/6[.,]00/);
+          expect(oldPrice()?.parentElement?.textContent).toMatch(/9[.,]00/);
+          expect.soft(page.getByText("Placed at T$&. Check before sending.").query()).toBeTruthy();
+          expect(page.getByText("Room $& price").query()).toBeTruthy();
         }
         if (held) expect(moved.draftStore?.lines[1]?.place?.kind).toBe("new");
         if (changed) {

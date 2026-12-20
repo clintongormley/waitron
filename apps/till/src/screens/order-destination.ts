@@ -269,8 +269,7 @@ export class OrderDestination extends LitElement {
       line.placementReview = { place, zone };
       if (was && this.#sameDish(was, line)) {
         const before = draftLinePrice(was);
-        if (compareDecimal(before, draftLinePrice(line)) !== 0)
-          line.placementReview.before = before;
+        if (compareDecimal(before, draftLinePrice(line)) !== 0) line.placementReview.before = was;
       }
     }
     draft.emit("changed");

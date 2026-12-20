@@ -9,8 +9,9 @@ import {
 } from "@waitron/ui";
 import { dragGapBorder } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { type TemplateResult, css, html, nothing } from "lit";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { draftLinePrice } from "../state/draft-layout.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import type { BlockReason } from "../state/menu-refresh.js";
 import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/working-order.js";
@@ -249,13 +250,15 @@ export function draftRow(view: DraftRowView): TemplateResult {
             withEnded: false,
           },
         )}</span
-      >${review?.before !== undefined ? html`<span class="place-reason">${t("floor.destination_price").replace("{zone}", review.zone)}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
+      >${review?.before !== undefined ? html`<span class="place-reason">${fill(t("floor.destination_price"), { zone: review.zone })}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
       review?.before !== undefined
-        ? html`<span class="row-price place-price"
-            ><del>${formatMoney(review.before, currentLocale())}</del> ${price}</span
-          >`
+        ? lineTotal(
+            draftLinePrice({ ...review.before, quantity: line.quantity }),
+            view.price,
+            "row-price place-price",
+          )
         : view.priceBefore === undefined
           ? html`<span
               class="row-price"
@@ -333,8 +336,8 @@ export const draftRowStyles = css`
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
   }
-  .place-price del {
-    color: var(--wt-color-text-muted);
+  .row-price.place-price .list-total {
+    display: inline;
     font-size: calc(var(--wt-font-size-md) * 13 / 14);
     font-weight: normal;
   }
