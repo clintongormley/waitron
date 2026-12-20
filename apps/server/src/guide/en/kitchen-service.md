@@ -223,7 +223,7 @@ You can move dishes on hold too.
 Check the names before you confirm. If the box refuses one bill, the window lists
 that bill’s dishes and any still waiting to move.
 
-A card whose dishes are all held is dashed and shows no minutes. It says **Held, not released**
+A card whose dishes are all held is dashed and shows no minutes. It says **Held by the waiter**
 until the waiter [requests cooking](kitchen-service.md#request-cooking), and **Waiting for the
 pass** once the waiter has asked for every dish on it and the pass has not yet fired it. At first it
 sits at the bottom of **Waiting**, under a **Held** heading that shows only while something is held;
@@ -314,8 +314,8 @@ waiting for the pass shown under the count as **held**.
 
 Find the table’s [short name](table-service.md#short-names) at the top, such as **T4** or **T4+T5**
 for joined tables. Find the order number below it. On a card with several bills, each order
-number sits beside its table or label. A card waiting to be fired has a dashed border. If the waiter
-has asked for it, look for **Asked 1 min ago** in the heading. **Ready 3 min** counts from the
+number sits beside its table or label. A card waiting to be fired has a dashed border. Look for **Held by the waiter**
+until the waiter asks for it, then **Asked 1 min ago** in the heading. **Ready 3 min** counts from the
 last dish’s ready time.
 Watch the whole border and the minutes label for amber and red as dishes wait. A late Ready card
 also turns red. A dish sent too long ago says

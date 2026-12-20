@@ -250,7 +250,7 @@ Comprueba los nombres antes de confirmar. Si el servidor rechaza el cambio
 de una cuenta, la ventana muestra los platos de esa cuenta y los que queden por mover.
 
 Una tarjeta cuyos platos están todos en espera tiene el borde discontinuo y no muestra minutos. Dice
-**En espera, sin marchar** hasta que el camarero [pida la
+**En espera por el camarero** hasta que el camarero [pida la
 preparación](kitchen-service.md#request-cooking), y **Esperando al pase** cuando el camarero ya ha
 pedido todos sus platos y el pase aún no la ha marchado. Al principio está al final de
 **En cola**, bajo una cabecera **En espera** que solo aparece mientras haya algo en espera; si la
@@ -351,8 +351,8 @@ esperan al pase debajo de la cantidad como **en espera**.
 
 Arriba verás el [nombre corto](table-service.md#short-names) de la mesa, como **M4** o **M4+M5**
 para mesas unidas. Debajo está el número de pedido. Si hay varias cuentas, cada número aparece
-junto a su mesa o nombre. Una tarjeta pendiente de marchar tiene el borde discontinuo. Si el
-camarero la ha pedido, fíjate en **Pedido hace 1 min** en la cabecera. **Listo 3 min**
+junto a su mesa o nombre. Una tarjeta pendiente de marchar tiene el borde discontinuo. Verás **En espera por el
+camarero** hasta que la pida. Después verás **Pedido hace 1 min** en la cabecera. **Listo 3 min**
 cuenta desde que el último plato quedó listo. Fíjate en el borde y en la etiqueta de minutos, que pasan de ámbar
 a rojo mientras esperan los platos. Una tarjeta **Listo** con retraso también pasa a rojo. Un plato enviado
 hace demasiado tiempo dice **Olvidado**. En la caja, la fila encima de las columnas cuenta las

@@ -422,9 +422,18 @@ describe("A773 pass board widget", () => {
     expect(card.querySelectorAll(".ticket-head [data-allergy-marker]")).toHaveLength(1);
   });
 
+  it("names the waiter once on a held Pass display card with allergies", async () => {
+    const card = { ...heldCard, heldAllergies: [{ who: "May", allergens: { milk: {} } }] };
+    const el = await mountBoard({ board: passBoard({ held: [card] }), mode: "monitor" });
+    const text = cardOf(el, card.key).textContent!;
+    expect(text).toContain("May: milk");
+    expect(text.match(/Held by the waiter/g)).toHaveLength(1);
+  });
+
   it("draws a held card dashed, untimed and without buttons, its dishes held", async () => {
     const el = await mountBoard({ board: passBoard({ held: [heldCard] }), showReprint: true });
     const card = cardOf(el, heldCard.key);
+    expect(card.textContent?.match(/Held by the waiter/g)).toHaveLength(1);
     expect(getComputedStyle(card).borderTopStyle).toBe("dashed");
     expect(card.querySelector(".age")).toBeNull();
     expect(card.querySelectorAll("button, wt-button")).toHaveLength(0);

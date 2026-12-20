@@ -3818,7 +3818,8 @@ export const en = {
   "device_profiles.till.lets_clock_in": "Lets staff clock in",
   "device_profiles.till.shows_schedule": "Shows staff their schedule",
   "device_profiles.till.marks_ready": "Marks dishes ready",
-  "device_profiles.till.pass_actions": "Can fire and mark orders ready",
+  "device_profiles.till.pass_actions":
+    "Marks orders ready, and fires courses that wait for the pass",
   "device_profiles.till.pass_requires_ready": "Also needs Marks dishes ready.",
   "device_profiles.till.kitchen_question": "Which kitchen screen can this till open?",
   "device_profiles.till.kitchen_none": "None",
@@ -9288,7 +9289,8 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.lets_clock_in": "Permite al personal fichar",
   "device_profiles.till.shows_schedule": "Muestra al personal su horario",
   "device_profiles.till.marks_ready": "Marca platos como listos",
-  "device_profiles.till.pass_actions": "Permite dar salida y marcar pedidos como listos",
+  "device_profiles.till.pass_actions":
+    "Marca los pedidos como listos y marcha los grupos de platos que esperan al pase",
   "device_profiles.till.pass_requires_ready": "También requiere Marca platos como listos.",
   "device_profiles.till.kitchen_question": "¿Qué pantalla de cocina puede abrir esta caja?",
   "device_profiles.till.kitchen_none": "Ninguna",

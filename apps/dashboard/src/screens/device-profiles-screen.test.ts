@@ -2139,12 +2139,16 @@ describe("device-profiles-screen kitchen screens", () => {
   );
 
   it("can turn off stored Pass actions without changing the till's Station board", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
     const { api, el } = await edit(
       { ...till, capabilities: ["show-station", "prepare-orders", "run-the-pass"] },
       { station: { stationIds: ["s1"], zoneIds: null } },
     );
     await selectProfileTab(el, "capabilities");
     const passActions = sw(el, "cap-run-the-pass");
+    expect(passActions?.label).toBe("Marks orders ready, and fires courses that wait for the pass");
     expect(passActions?.checked).toBe(true);
     passActions!.shadowRoot!.querySelector("input")!.focus();
     expect(el.shadowRoot!.activeElement).toBe(passActions);
@@ -2270,7 +2274,9 @@ describe("device-profiles-screen kitchen screens", () => {
         },
         { pass: { stationIds: null, zoneIds: null } },
       );
-      expect(shown(el, "profile-actions")).toEqual([["Can fire and mark orders ready", on]]);
+      expect(shown(el, "profile-actions")).toEqual([
+        ["Marks orders ready, and fires courses that wait for the pass", on],
+      ]);
       toggle(el, "cap-run-the-pass", !on);
       await flush(el);
       await save(el);

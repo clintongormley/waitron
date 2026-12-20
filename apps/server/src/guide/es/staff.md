@@ -287,8 +287,9 @@ secciones abiertas y pulsar **Guardar** una sola vez para todo el perfil.
 
 En un perfil de caja, elige la [zona de inicio](table-service.md#device-zones) en **Dónde atiende**.
 En **Qué puede hacer**, elige la pantalla de cocina y las estaciones o zonas que abarca. Usa
-**Se abre en** para elegir la primera pantalla. Para dar salida y marcar pedidos como listos desde
-el pase, activa **Permite dar salida y marcar pedidos como listos** y **Marca platos como listos**.
+**Se abre en** para elegir la primera pantalla. Para gestionar el pase, activa
+**Marca los pedidos como listos y marcha los grupos de platos que esperan al pase** y
+**Marca platos como listos**.
 
 En un perfil de cocina, abre **Pantalla de cocina**. Elige la pantalla y las estaciones o zonas
 que abarca. En **Qué puede hacer**, elige las acciones para **Estación** o **Pase**.

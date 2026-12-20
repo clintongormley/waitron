@@ -286,8 +286,6 @@ export const stationQueueStyles = css`
   wt-button.reprint {
     display: block;
   }
-  /* The notices strip: corrections to work a station already has, each until a cook acknowledges
-         it. The kind is always text plus an icon; the left border only repeats it. */
   .notices {
     display: flex;
     flex-direction: column;
@@ -325,13 +323,13 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-2) var(--wt-space-3);
     padding: var(--wt-space-2) var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
-    border-left: var(--wt-space-1) solid var(--wt-color-primary);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
   }
 
-  .notice.kind-void {
-    border-left-color: var(--wt-color-danger);
+  .notice-kind svg {
+    width: 1rem;
+    height: 1rem;
   }
 
   .notice-kind {

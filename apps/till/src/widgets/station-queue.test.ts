@@ -1578,6 +1578,12 @@ describe("till-station-queue — kitchen notices strip", () => {
       "kn-changed",
       "kn-moved",
     ]);
+    for (const row of rows(el)) {
+      const style = getComputedStyle(row);
+      expect(style.borderWidth).toBe("1px");
+      expect(style.borderStyle).toBe("solid");
+      expect(style.borderLeftColor).toBe(style.borderTopColor);
+    }
     const strip = el.shadowRoot!.querySelector(".notices")!;
     const firstItem = el.shadowRoot!.querySelector("[data-item]")!;
     expect(
@@ -5988,7 +5994,7 @@ describe("A773 held column", () => {
   const lineWord = (el: TillStationQueue, id: string) =>
     shadow(el).querySelector(`[data-item="${id}"] .line-state`)?.textContent?.trim();
 
-  it("a card in Held says Waiting for the pass when every dish on it is Requested, Held, not released when none is, and nothing when it holds both", async () => {
+  it("a card in Held says Waiting for the pass when every dish on it is Requested, Held by the waiter when none is, and nothing when it holds both", async () => {
     const { el } = await mountBoard(wordsScene(), APART);
     expect(ordersIn(el, "held")).toEqual(["1", "2"]);
     expect(note(el, 1)).toBe(t("pass.waiting_for_pass"));
@@ -5998,6 +6004,7 @@ describe("A773 held column", () => {
 
     const heldOnly = await mountBoard(scene(), APART);
     expect(note(heldOnly.el, 1)).toBe(t("station.group_held"));
+    expect(note(heldOnly.el, 1)).toBe("Held by the waiter");
   });
 
   it("on a released card, or a card in Held holding both, a Requested dish says Waiting for the pass and a held one Held; a dish on an all-Requested card in Held says nothing", async () => {

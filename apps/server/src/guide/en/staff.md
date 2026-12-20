@@ -267,8 +267,8 @@ press **Save** once for the whole profile.
 
 For a till profile, choose its [starting zone](table-service.md#device-zones) in **Where it serves**.
 In **What it can do**, choose the kitchen screen and the stations or zones it covers. Use
-**Opens on** to pick the first screen. To fire and mark orders ready from a Pass, switch on both
-**Can fire and mark orders ready** and **Marks dishes ready**.
+**Opens on** to pick the first screen. To run the Pass, switch on both
+**Marks orders ready, and fires courses that wait for the pass** and **Marks dishes ready**.
 
 For a kitchen profile, open **Kitchen screen**. Choose the board and the stations or zones it
 covers. Choose the actions for **Station** or **Pass** under **What it can do**.
