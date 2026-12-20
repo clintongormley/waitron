@@ -122,6 +122,7 @@ import {
   BOOKINGS_STRINGS,
   BOOKINGS_CODE_MESSAGES,
 } from "../packages/bookings/src/dashboard/strings.js";
+import { MODULE_LABELS } from "../packages/dashboard-modules/src/i18n/module-labels.js";
 import { STRIPE_STRINGS } from "../packages/payments-stripe/src/dashboard/strings.js";
 import { SUMUP_STRINGS } from "../packages/payments-sumup/src/dashboard/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
@@ -2171,18 +2172,22 @@ const topics: {
     overrides: dashboardCardReaderCodeText("ca-ES-valencia"),
   },
   {
-    name: "Catalan and Valencian SumUp reader pairing",
-    ...providerReaderTopic(
-      SUMUP_STRINGS,
-      /^payments\.sumup\.(add_reader_heading|reader_name(_required)?|pairing_\w+|pair|try_again|back|help_label|guide_link|pair_help)$/,
-    ),
+    name: "Catalan and Valencian Dashboard Modules",
+    english: MODULE_LABELS.en,
+    base: MODULE_LABELS["ca-ES"],
+    overrides: MODULE_LABELS["ca-ES-valencia"],
   },
   {
-    name: "Catalan and Valencian Stripe reader setup",
-    ...providerReaderTopic(
-      STRIPE_STRINGS,
-      /^payments\.stripe\.(add_reader_heading|reader_\w+|save|cancel)$/,
-    ),
+    name: "Catalan and Valencian SumUp",
+    english: SUMUP_STRINGS.en,
+    base: SUMUP_STRINGS["ca-ES"],
+    overrides: SUMUP_STRINGS["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian Stripe",
+    english: STRIPE_STRINGS.en,
+    base: STRIPE_STRINGS["ca-ES"],
+    overrides: STRIPE_STRINGS["ca-ES-valencia"],
   },
   {
     name: "Catalan and Valencian Dashboard Invoices",
@@ -2644,7 +2649,7 @@ function dashboardSalesAndTax(strings: Strings): Strings {
 
 function dashboardCardReaders(strings: Strings): Strings {
   const section =
-    /^other_card_machines\.|^payments\.(readers?_|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
+    /^other_card_machines\.|^payments\.(readers?_|disconnect(_confirm)?$|delete[._]|deleted$|discovery_|connect_provider|settings_|filter_(status|provider)_all|add_reader|choose_provider|check_again|already_added|change_in_device_profiles|remove_refused|details|edit_named|name_required|connection|software|last_seen|model|serial|pair_hint|pair_new|prints_own_slip|simulator_banner)/;
   const sharedKeys =
     /^(nav\.payments|help\.(badge_label|guide_link)|action\.(add|cancel|close|delete|delete_dialog|edit|edit_dialog|remove|save)|categories\.combobox_(search|no_results))$/;
   return Object.fromEntries(

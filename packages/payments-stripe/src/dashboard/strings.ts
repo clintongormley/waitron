@@ -87,6 +87,22 @@ const gl: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "payments.stripe.name": "Stripe",
+  "payments.stripe.connect_heading": "Connecta Stripe",
+  "payments.stripe.secret_key": "Clau secreta",
+  "payments.stripe.show_secret_key": "Mostra la clau secreta",
+  "payments.stripe.hide_secret_key": "Amaga la clau secreta",
+  "payments.stripe.show_webhook_secret": "Mostra el secret de signatura",
+  "payments.stripe.hide_webhook_secret": "Amaga el secret de signatura",
+  "payments.stripe.secret_shown": "Secret visible",
+  "payments.stripe.secret_hidden": "Secret ocult",
+  "payments.stripe.webhook_secret": "Secret de signatura del webhook",
+  "payments.stripe.success_url": "URL d’èxit",
+  "payments.stripe.cancel_url": "URL de cancel·lació",
+  "payments.stripe.connect": "Connecta",
+  "payments.stripe.connected_as": "Connectat com a {name}",
+  "payments.stripe.secret_key_required": "Falta la clau secreta de Stripe.",
+  "payments.stripe.connect_failed": "No s’ha acceptat la clau secreta.",
   "payments.stripe.add_reader_heading": "Afegeix un lector Stripe",
   "payments.stripe.reader_name": "Nom",
   "payments.stripe.reader_id": "ID del lector",
@@ -96,7 +112,7 @@ const ca = {
   "payments.stripe.reader_id_required": "Falta l’ID del lector Stripe.",
   "payments.stripe.save": "Desa",
   "payments.stripe.cancel": "Cancel·la",
-} satisfies Partial<Record<keyof typeof en, string>>;
+} satisfies Record<keyof typeof en, string>;
 
 const valencia = {
   "payments.stripe.add_reader_heading": "Afig un lector Stripe",

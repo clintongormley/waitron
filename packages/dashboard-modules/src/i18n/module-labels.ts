@@ -6,7 +6,7 @@ export const MODULE_LABEL_KEYS: Readonly<Record<string, string>> = {
   bookings: "modules.bookings",
   staffing: "modules.staffing",
 };
-registerCatalogue({
+export const MODULE_LABELS = {
   en: {
     "modules.loading": "Loading modules…",
     "modules.retry": "Try again",
@@ -48,6 +48,67 @@ registerCatalogue({
     "modules.workforce_es_explanation":
       "Save this change, then open Box status in System and restart when service can pause. While off, Spanish workforce checks and the Spain time-record export are unavailable. Ordinary rotas and clock records stay available. Personal-data downloads keep clock records as JSON, but omit the Spanish-format time-record PDF and Excel files while off. The tills reconnect; a station send during restart may need resending.",
     "modules.guide": "How to set up modules",
+  },
+  "ca-ES": {
+    "modules.loading": "S’estan carregant els mòduls…",
+    "modules.retry": "Torna-ho a provar",
+    "nav.modules": "Mòduls",
+    "modules.workforce": "Control horari",
+    "modules.workforce_es": "Normativa laboral espanyola",
+    "modules.bookings": "Reserves",
+    "modules.payments": "Pagaments amb targeta",
+    "modules.staffing": "Planificació de personal",
+    "modules.add": "Afegeix un mòdul",
+    "modules.category": "Categoria",
+    "modules.all_categories": "Totes les categories",
+    "modules.providers": "Proveïdors de targetes",
+    "modules.state": "Estat",
+    "modules.enabled": "Activat",
+    "modules.disabled": "Desactivat",
+    "modules.all": "Tots",
+    "modules.name": "Mòdul",
+    "modules.search": "Cerca mòduls",
+    "modules.configuration": "Configuració",
+    "modules.configuration_unavailable": "Configuració no disponible",
+    "modules.configured": "Configurat",
+    "modules.needs_setup": "Pendent de configurar",
+    "modules.configure": "Configura",
+    "modules.provider_link_unavailable":
+      "La configuració d’aquest proveïdor de targetes ja no està disponible.",
+    "modules.turn_on": "Activa",
+    "modules.turn_off": "Desactiva",
+    "modules.off_explanation":
+      "Impedeix afegir lectors d’aquest proveïdor. Les credencials desades continuen disponibles per als pagaments anteriors i els reemborsaments.",
+    "modules.on_explanation":
+      "Permet afegir lectors d’aquest proveïdor. Si cal, configura les credencials per separat.",
+    "modules.remove_readers": "Aquests lectors de targetes encara estan activats:",
+    "modules.open_readers": "Obre Lectors de targetes",
+    "modules.restart_pending": "Pendent de reinici",
+    "modules.bookings_explanation":
+      "Desa el canvi i obre Estat del servidor a Sistema. Quan puguis interrompre el servei, tria Reinicia el servidor. Les reserves es conserven. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+    "modules.payments_explanation":
+      "Primer desactiva tots els proveïdors de targetes. Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+    "modules.workforce_es_explanation":
+      "Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+    "modules.guide": "Com es configuren els mòduls",
+  },
+  "ca-ES-valencia": {
+    "modules.add": "Afig un mòdul",
+    "modules.search": "Busca mòduls",
+    "modules.provider_link_unavailable":
+      "La configuració d’este proveïdor de targetes ja no està disponible.",
+    "modules.off_explanation":
+      "Impedix afegir lectors d’este proveïdor. Les credencials guardades continuen disponibles per als pagaments anteriors i els reemborsaments.",
+    "modules.on_explanation":
+      "Permet afegir lectors d’este proveïdor. Si cal, configura les credencials per separat.",
+    "modules.remove_readers": "Estos lectors de targetes encara estan activats:",
+    "modules.open_readers": "Obri Lectors de targetes",
+    "modules.bookings_explanation":
+      "Guarda el canvi i obri Estat del servidor en Sistema. Quan pugues interrompre el servici, tria Reinicia el servidor. Les reserves es conserven. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+    "modules.payments_explanation":
+      "Primer desactiva tots els proveïdors de targetes. Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+    "modules.workforce_es_explanation":
+      "Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
   },
   "gl-ES": {
     "modules.loading": "Cargando módulos…",
@@ -135,4 +196,5 @@ registerCatalogue({
       "Guarda el cambio y abre Estado del servidor en Sistema para reiniciar cuando puedas pausar el servicio. Mientras está desactivado, no están disponibles las comprobaciones laborales españolas ni la exportación española del registro horario. Los turnos y fichajes siguen disponibles. La descarga de datos personales conserva los fichajes en JSON, pero omite los archivos PDF y Excel del registro horario en formato español mientras está desactivado. Las cajas se reconectan; puede que debas repetir un envío a una estación.",
     "modules.guide": "Cómo configurar los módulos",
   },
-});
+};
+registerCatalogue(MODULE_LABELS);

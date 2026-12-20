@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCardReaders = {
+  "payments.disconnect": "Desconnecta",
+  "payments.disconnect_confirm": "Vols desconnectar aquest proveïdor?",
   "payments.readers_search": "Cerca lectors de targetes",
   "payments.readers_search_hint": "Cerca lectors",
   "payments.filter_provider_all": "Qualsevol proveïdor",
@@ -118,6 +120,7 @@ export const catalanCardReaders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCardReaders = {
+  "payments.disconnect_confirm": "Vols desconnectar este proveïdor?",
   "payments.readers_search": "Busca lectors de targetes",
   "payments.readers_search_hint": "Busca lectors",
   "payments.add_reader": "Afig un lector de targetes",
