@@ -66,6 +66,11 @@ export class WtInput extends LitElement {
         max-width: var(--wt-field-max-width);
       }
 
+      :host > .field-label {
+        position: static;
+        margin-block-end: var(--wt-space-1);
+      }
+
       .field.has-end .field-control {
         padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
@@ -254,6 +259,7 @@ export class WtInput extends LitElement {
   @property({ type: Boolean, reflect: true }) invalid = false;
   /** Drawn as focused without having focus: the field an on-screen keypad types into. */
   @property({ type: Boolean, reflect: true }) active = false;
+  @property({ type: Boolean, attribute: "label-above" }) labelAbove = false;
   /** Names the input by `label` without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   /** Outlined is the search field look: it never draws its label, which still names the input, and
@@ -467,6 +473,7 @@ export class WtInput extends LitElement {
       </slot>
     `;
     return html`
+      ${this.labelAbove ? label : nothing}
       <div class="row">
         <div
           class=${fieldClass ? `field ${fieldClass}` : "field"}
@@ -475,7 +482,7 @@ export class WtInput extends LitElement {
           ?data-invalid=${this.invalid || hasError}
           ?data-active=${this.active}
           ?data-disabled=${this.disabled}
-          ?data-compact=${!showLabel}
+          ?data-compact=${!showLabel || this.labelAbove}
           ?data-boxed=${outlined}
           ?data-search=${search}
           ?data-empty=${this.value === ""}
@@ -486,7 +493,7 @@ export class WtInput extends LitElement {
                   >${search ? html`<wt-icon class="search-icon" name="menu-search"></wt-icon>` : nothing}</slot
                 >`
               : nothing
-          }${this.renderFieldContents(label, input, end)}
+          }${this.renderFieldContents(this.labelAbove ? nothing : label, input, end)}
         </div>
         <slot name="help"></slot>
       </div>

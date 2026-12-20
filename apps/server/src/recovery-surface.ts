@@ -62,13 +62,10 @@ const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-
 const RECOVERY_STYLE = `
 .reset-offer { display: block; margin-block-start: var(--wt-space-5); }
 .reset-offer p { margin: 0 0 var(--wt-space-2); }
-.reset-offer .reset-label {
-display: block;
-margin: var(--wt-space-4) 0 var(--wt-space-1);
-font-size: var(--wt-font-size-sm);
-color: var(--wt-color-text-muted);
+.reset-offer wt-input {
+margin-block-start: var(--wt-space-4);
+max-width: var(--wt-form-max-width);
 }
-.reset-offer wt-input { max-width: var(--wt-form-max-width); }
 .reset-offer wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
 .reset-offer wt-form-actions { margin-top: var(--wt-space-4); }
 .recovery-details {

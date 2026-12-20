@@ -34,7 +34,6 @@ export function resetConfirmation({
   return html`<p>${t("servers.self_reset_loss")}</p>
     <p>${t("servers.self_reset_keeps")}</p>
     ${beforeInput}
-    ${boxPage ? html`<span class="reset-label" aria-hidden="true">${label}</span>` : nothing}
     <wt-input
       name="confirmation"
       required
@@ -42,7 +41,7 @@ export function resetConfirmation({
       autocapitalize="none"
       autocorrect="off"
       label=${label}
-      ?hide-label=${boxPage}
+      ?label-above=${boxPage}
       .value=${word}
       ?disabled=${busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => change(event.detail.value)}

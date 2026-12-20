@@ -2001,6 +2001,8 @@ bar shows the selected board's description. Its scope starts directly below, at 
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 
+Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label.
+
 All of them associate their visible `<label>` with the control through a real `for`/`id` pair —
 not by wrapping the control inside the `<label>`. A named `wt-input` or `wt-combobox` uses that
 semantic name for its `name` and `id`. An unnamed input, an unnamed combobox, every `wt-switch` and
