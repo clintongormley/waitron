@@ -225,12 +225,7 @@ import {
 import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
-import {
-  abandonMailClaims,
-  mailSendJob,
-  type MailKindOwner,
-  type MailSenderDeps,
-} from "./mail-sender.js";
+import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
 import { securityChangeMail } from "./security-change-mail.js";
 import { emailChangedMail } from "./email-changed-mail.js";
 import { isUnset } from "./env-value.js";
@@ -339,7 +334,7 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { resolveEmailDelivery, resolveMailDeliveryIn, hasSavedSmtp } from "./email-delivery.js";
 import { paidEmailRouting } from "./paid-email-routing.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
-import { paidMailResume, type PaidMailRetryDeps } from "./paid-mail-retry.js";
+import { paidMailReaders, paidMailResume, type PaidMailRetryDeps } from "./paid-mail-retry.js";
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
@@ -3013,7 +3008,18 @@ async function bootServer(
       venueLanguage: venueLocale === "es-ES" ? "es" : "en",
       log,
     });
-    const retryOwners: readonly MailKindOwner[] = [invoiceOwner, dailyReportOwner, boxAlertOwner];
+    const workforceOwners = workforceEnabled
+      ? [
+          attendanceReminderMail({
+            nodeId: tradingContext.nodeId,
+            venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+          }),
+          monthlyHoursReminderMail({
+            managementOrigin: config.managementOrigin,
+            venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+          }),
+        ]
+      : [];
     if (cloudConnection) {
       paidMailRetry = {
         now,
@@ -3021,16 +3027,15 @@ async function bootServer(
         allowed: paidMail.paidRelayAllowed,
         open: cloudConnection.openPaidMailRetry,
         check: cloudConnection.checkPaidMailRetry,
-        async prepare(database, row) {
-          const owner = retryOwners.find(({ kind }) => kind === row.kind);
-          if (!owner) return null;
-          const prepared = await withTransaction(database, (tx) =>
-            row.kind === "invoice" ? invoiceOwner.readRetry(tx, row) : owner.claim(tx, row, now()),
-          );
-          if (!prepared || "later" in prepared) return null;
-          const { staffNotice } = await owner.compose(prepared.prepared, row);
-          return staffNotice ? { ...staffNotice, recipient: prepared.recipient } : null;
-        },
+        ...paidMailReaders(
+          [
+            invoiceOwner,
+            { ...dailyReportOwner, readRetry: dailyReportOwner.claim },
+            { ...boxAlertOwner, readRetry: boxAlertOwner.claim },
+            ...workforceOwners,
+          ],
+          now,
+        ),
       };
     }
     const owners = [
@@ -3049,18 +3054,7 @@ async function bootServer(
             }),
           ]
         : []),
-      ...(workforceEnabled
-        ? [
-            attendanceReminderMail({
-              nodeId: tradingContext.nodeId,
-              venueLanguage: venueLocale === "es-ES" ? "es" : "en",
-            }),
-            monthlyHoursReminderMail({
-              managementOrigin: config.managementOrigin,
-              venueLanguage: venueLocale === "es-ES" ? "es" : "en",
-            }),
-          ]
-        : []),
+      ...workforceOwners,
       accountActionMail({
         keyRing: ring,
         emailChangeUrl: `${config.managementOrigin}/`,

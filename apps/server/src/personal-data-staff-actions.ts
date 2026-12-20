@@ -10,7 +10,7 @@ import {
   type Database,
 } from "@waitron/db";
 import { jsonFile, type PersonalDataPart } from "@waitron/module";
-import { and, eq, ne, or } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or } from "drizzle-orm";
 import { readHistory } from "./personal-data-service-actions.js";
 
 const FILE = "staff-actions.json";
@@ -66,7 +66,7 @@ async function staffActions(db: Database, personId: string) {
       .where(
         and(
           range,
-          ne(outgoingMail.kind, "attendance_question"),
+          or(ne(outgoingMail.kind, "attendance_question"), isNotNull(outgoingMail.requestedBy)),
           or(eq(outgoingMail.personId, personId), eq(outgoingMail.requestedBy, personId)),
         ),
       )

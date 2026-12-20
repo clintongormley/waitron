@@ -81,6 +81,13 @@ it.each(["send", "resolved", "moved"])(
           /1 issue is open[\s\S]*5 Feb 2026 00:00[\s\S]*https:\/\/box\.test\/hours/,
         ),
       });
+      for (const [deadline, expiry] of [
+        ["2026-02-05T12:00:00.000Z", "2026-02-04T23:00:00.000Z"],
+        ["2026-02-04T22:00:00.000Z", "2026-02-04T22:00:00.000Z"],
+      ] as const) {
+        const retry = await owner.compose(claim.prepared, { ...mail, notAfter: deadline });
+        expect(retry.staffNotice?.expiresAt).toBe(expiry);
+      }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");
       expect(spanish.text).toMatch(/Hay 1 asunto pendiente.*5 feb 2026 00:00/);

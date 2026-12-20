@@ -4,12 +4,15 @@ import { persons } from "@waitron/identity";
 import {
   attendanceDays,
   attendanceQuestions,
+  readAttendanceInbox,
+  readObsoleteRotaQuestions,
   reconcileAttendanceResponses,
   retireObsoleteRotaQuestions,
 } from "@waitron/workforce";
 import { reconcileAttendanceDay } from "./attendance-discovery.js";
 import { ATTENDANCE_EMAIL_WORDS } from "./i18n/attendance-email.js";
 import { cloudEmailLocale } from "./cloud-email.js";
+import type { RetryCache } from "./paid-mail-retry.js";
 import type { MailKindOwner, MailMessage } from "./mail-sender.js";
 
 export interface AttendanceReminder {
@@ -40,10 +43,19 @@ export function attendanceReminderMessage(
   };
 }
 export const ATTENDANCE_RETRY_MS = 15 * 60_000;
+type Prepared = AttendanceReminder & { timeZone: string };
+
 export function attendanceReminderMail(deps: {
   nodeId: string;
   venueLanguage: "en" | "es";
-}): MailKindOwner<AttendanceReminder & { timeZone: string }> {
+}): MailKindOwner<Prepared> & {
+  readRetry(
+    tx: Transaction,
+    mail: { personId: string | null; subjectId: string | null },
+    now?: Date,
+    cache?: RetryCache,
+  ): Promise<{ recipient: string; prepared: Prepared } | null>;
+} {
   async function readQuestion(tx: Transaction, id: string | null) {
     if (id === null) return undefined;
     return (
@@ -62,6 +74,28 @@ export function attendanceReminderMail(deps: {
     question.canonicalQuestionId === null &&
     person.status === "active" &&
     !!person.email?.trim();
+  async function prepare(
+    tx: Transaction,
+    current: NonNullable<Awaited<ReturnType<typeof readQuestion>>>,
+    missingKinds: AttendanceReminder["missingKinds"],
+  ): Promise<{ recipient: string; prepared: Prepared }> {
+    const venue = await readVenue(tx);
+    return {
+      recipient: current.person.email!.trim(),
+      prepared: {
+        locale:
+          current.person.locale === "es-ES"
+            ? "es"
+            : current.person.locale === "en-GB"
+              ? "en"
+              : deps.venueLanguage,
+        businessDay: current.day.businessDay,
+        venueName: venue.name,
+        timeZone: venue.timeZone,
+        missingKinds,
+      },
+    };
+  }
   return {
     kind: "attendance_question",
     deliveryRule: "notice",
@@ -70,6 +104,24 @@ export function attendanceReminderMail(deps: {
       () => ATTENDANCE_RETRY_MS,
     ),
     longestWaitMs: ATTENDANCE_RETRY_MS,
+    async readRetry(tx, mail, _now, cache) {
+      const current = await readQuestion(tx, mail.subjectId);
+      if (!current || !eligible(current) || mail.personId !== current.person.id) return null;
+      if (current.day.dirtyRevision > current.day.evaluatedRevision) return null;
+      const obsolete = await readObsoleteRotaQuestions(tx, current.day);
+      if (obsolete.some(({ id }) => id === mail.subjectId)) return null;
+      const inbox =
+        cache?.inboxes.get(current.person.id) ?? (await readAttendanceInbox(tx, current.person.id));
+      cache?.inboxes.set(current.person.id, inbox);
+      const prompt = inbox.prompts.find(({ questionId }) => questionId === mail.subjectId);
+      return prompt
+        ? prepare(
+            tx,
+            current,
+            prompt.missingKinds.filter((kind) => kind === "in" || kind === "out"),
+          )
+        : null;
+    },
     async claim(tx, mail, now) {
       const candidate = await readQuestion(tx, mail.subjectId);
       if (!candidate) return null;
@@ -91,23 +143,11 @@ export function attendanceReminderMail(deps: {
       const current = await readQuestion(tx, mail.subjectId);
       if (!current || !eligible(current) || !latest.questionIds.includes(current.question.id))
         return later;
-      const venue = await readVenue(tx);
-      return {
-        recipient: current.person.email!.trim(),
-        prepared: {
-          locale:
-            current.person.locale === "es-ES"
-              ? "es"
-              : current.person.locale === "en-GB"
-                ? "en"
-                : deps.venueLanguage,
-          businessDay: current.day.businessDay,
-          venueName: venue.name,
-          timeZone: venue.timeZone,
-          missingKinds:
-            current.question.openEntryId === null ? current.question.missingKinds : ["out"],
-        },
-      };
+      return prepare(
+        tx,
+        current,
+        current.question.openEntryId === null ? current.question.missingKinds : ["out"],
+      );
     },
     async compose(prepared, mail) {
       return attendanceReminderMessage(prepared, {

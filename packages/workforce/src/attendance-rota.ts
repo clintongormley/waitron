@@ -7,12 +7,9 @@ import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shifts } from "./schema/shifts.js";
 
-export async function retireObsoleteRotaQuestions(
-  tx: Transaction,
-  day: AttendanceDay,
-): Promise<void> {
+export async function readObsoleteRotaQuestions(tx: Transaction, day: AttendanceDay) {
   assertAttendanceDay(day);
-  const obsolete = await tx
+  return tx
     .select({ id: attendanceQuestions.id })
     .from(attendanceQuestions)
     .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
@@ -40,6 +37,13 @@ export async function retireObsoleteRotaQuestions(
         isNull(rosterVersions.id),
       ),
     );
+}
+
+export async function retireObsoleteRotaQuestions(
+  tx: Transaction,
+  day: AttendanceDay,
+): Promise<void> {
+  const obsolete = await readObsoleteRotaQuestions(tx, day);
   for (const { id } of obsolete) {
     await tx
       .update(attendanceQuestions)

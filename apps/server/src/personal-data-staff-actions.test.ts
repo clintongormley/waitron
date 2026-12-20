@@ -184,6 +184,36 @@ it("exports only the subject's remaining non-fiscal actions after the initial wr
   await expect((await prepareStaffActions("clara"))()).resolves.toEqual([]);
 });
 
+it("shows a refused manual attendance retry to its recipient and requester only", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    for (const id of ["ana", "bea", "clara"]) await seedPerson(tx, { id, displayName: id });
+    await tx.insert(outgoingMail).values({
+      seq: 1,
+      kind: "attendance_question",
+      personId: "ana",
+      requestedBy: "bea",
+      dedupeKey: "typed-retry-refused:attempt",
+      status: "rejected",
+      finishedAt: LATER,
+      queuedAt: AT,
+      nextAttemptAt: AT,
+      notAfter: LATER,
+      recipient: "private@example.test",
+    });
+  });
+  for (const [person, role] of [
+    ["ana", "subject"],
+    ["bea", "requester"],
+  ] as const) {
+    const [file] = await (await prepareStaffActions(person))();
+    expect(file?.name).toBe(FILE);
+    expect(JSON.parse(file!.content as string).outgoingMail).toEqual([
+      { kind: "attendance_question", status: "rejected", at: AT, yourPart: [role] },
+    ]);
+  }
+  await expect((await prepareStaffActions("clara"))()).resolves.toEqual([]);
+});
+
 it("lists several actions of each kind in a fixed order, whatever order they were written in", async () => {
   await withTransaction(suite.db, async (tx) => {
     await seedPerson(tx, { id: "ana", displayName: "ana" });

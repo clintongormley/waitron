@@ -1,7 +1,8 @@
+import { paidMailReaders } from "./paid-mail-retry.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { eq, sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   appendDrawerEntry,
   devices,
@@ -110,6 +111,29 @@ it("queues a report once per day and recipient and rechecks each recipient at se
   const { deps, sent } = mailPass(venue.cfg.nodeId);
   const [owner] = deps.owners;
   const report = (await queued()).find((mail) => mail.personId === retained!.id)!;
+  const calculateReport = vi.fn(owner!.claim);
+  const available = paidMailReaders(
+    [{ ...owner!, readRetry: calculateReport }],
+    deps.now,
+  ).available();
+  expect(await available(suite.db, { ...report, recipient: "alex@example.test" })).toBe(true);
+  expect(await available(suite.db, { ...report, recipient: "previous@example.test" })).toBe(false);
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [revoked!.id] },
+      expectedRevision: 1,
+      personId: null,
+    }),
+  );
+  expect(await available(suite.db, { ...report, recipient: "alex@example.test" })).toBe(false);
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [retained!.id, revoked!.id] },
+      expectedRevision: 2,
+      personId: null,
+    }),
+  );
+  expect(calculateReport).not.toHaveBeenCalled();
   const claim = await owner!.claim(suite.db, report, now);
   if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
   const notice = (await owner!.compose(claim.prepared, report)).staffNotice;

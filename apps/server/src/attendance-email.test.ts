@@ -431,6 +431,89 @@ describe("attendance_question queue owner", () => {
     personId = person!.id;
   });
 
+  it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
+    await seedMissing("2026-01-05", true);
+    await pass();
+    const [source] = await mail();
+    const owner = attendanceReminderMail({ nodeId, venueLanguage: "en" });
+    const retry = () => owner.readRetry(suite.db, { personId, subjectId: source!.questionId });
+    expect(await retry()).toMatchObject({
+      recipient: message.recipient,
+      prepared: { missingKinds: ["out"], businessDay: message.businessDay },
+    });
+    await run((tx) => backend.clockOut(tx, event("2026-01-05T17:00:00Z")));
+    const before = await questions();
+    expect(await retry()).toBeNull();
+    expect(await questions()).toEqual(before);
+    await process();
+    expect(await retry()).toBeNull();
+  });
+
+  it.each(["rota", "activity"])(
+    "refuses the %s reminder after both times were recorded",
+    async (sourceKind) => {
+      if (sourceKind === "rota") await seedRota();
+      else await seedMissing();
+      await pass();
+      const [source] = await mail();
+      const owner = attendanceReminderMail({ nodeId, venueLanguage: "en" });
+      const retry = () => owner.readRetry(suite.db, { personId, subjectId: source!.questionId });
+      await run((tx) => enqueueAttendanceDay(tx, day()));
+      expect(await retry()).toBeNull();
+      await process();
+      expect(await retry()).toMatchObject({ prepared: { missingKinds: ["in", "out"] } });
+      await run((tx) => backend.clockIn(tx, event("2026-01-05T09:00:00Z")));
+      await run((tx) => backend.clockOut(tx, event("2026-01-05T17:00:00Z")));
+      expect(await retry()).toBeNull();
+      await process();
+      expect(await retry()).toBeNull();
+    },
+  );
+
+  it("asks the original worker only for the time still missing after a partial answer", async () => {
+    await seedRota();
+    await pass();
+    const subjectId = (await mail())[0]!.questionId;
+    const owner = attendanceReminderMail({ nodeId, venueLanguage: "en" });
+    expect(await owner.readRetry(suite.db, { subjectId, personId: randomUUID() })).toBeNull();
+    await run(async (tx) =>
+      executeAttendanceCommand(tx, {
+        nodeId,
+        requestedByPersonId: personId,
+        authorizedByPersonId: personId,
+        origin: jobOrigin("dashboard"),
+        now,
+        command: {
+          commandId: randomUUID(),
+          expectedRevision: (await readAttendanceInbox(tx, personId)).revision,
+          action: "request",
+          questionId: subjectId,
+          reason: "Missed arrival",
+          changes: [
+            { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 60 },
+          ],
+        },
+      }),
+    );
+    await process();
+    expect(await owner.readRetry(suite.db, { subjectId, personId })).toMatchObject({
+      prepared: { missingKinds: ["out"] },
+    });
+  });
+
+  it("refuses a superseded shift without retiring its question", async () => {
+    const { versionId } = await seedRota();
+    await pass();
+    const [source] = await mail();
+    await suite.db
+      .update(rosterVersions)
+      .set({ status: "superseded" })
+      .where(eq(rosterVersions.id, versionId));
+    const owner = attendanceReminderMail({ nodeId, venueLanguage: "en" });
+    expect(await owner.readRetry(suite.db, { personId, subjectId: source!.questionId })).toBeNull();
+    expect(await questions()).toMatchObject([{ active: true }]);
+  });
+
   it.each(["pending", "sending", "sent", "unknown"] as const)(
     "reopens a declined submitted pair before a split-shift claim and preserves %s mail",
     async (status) => {

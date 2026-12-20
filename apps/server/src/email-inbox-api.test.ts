@@ -1,3 +1,8 @@
+import { WorkforceBackend } from "@waitron/workforce";
+import { attendanceJob } from "./attendance-loop.js";
+import { attendanceReminderMail } from "./attendance-email.js";
+import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
+import { paidMailReaders } from "./paid-mail-retry.js";
 import { randomUUID } from "node:crypto";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 // The management-session permission gate over a migrated venue database: a real session row, a real
@@ -6,14 +11,14 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { outgoingMail, roles, withTransaction } from "@waitron/db";
+import { nodes, outgoingMail, roles, withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons, startManagementSession } from "@waitron/identity";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
 import { ALL_MODULES } from "./modules.js";
@@ -23,7 +28,7 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
 });
-const noopLog: Logger = () => {};
+const log = vi.fn<Logger>();
 let nif = 74_000_000;
 
 async function setupVenue(): Promise<{ admin: string; manager: string; staff: string }> {
@@ -133,7 +138,7 @@ function mount(
       retry,
       resumePaidMail,
     },
-    noopLog,
+    log,
   );
   return { app, mailpit };
 }
@@ -175,6 +180,113 @@ describe("mountEmailInboxApi", () => {
     expect(resume).toHaveBeenCalledExactlyOnceWith(pauseId);
   });
 
+  it.each(["attendance_question", "monthly_hours_reminder"] as const)(
+    "offers and sends %s only while the original recipient still needs it",
+    async (kind) => {
+      const { admin } = await setupVenue();
+      const [node] = await suite.db.select().from(nodes);
+      const [person] = await suite.db
+        .select()
+        .from(persons)
+        .where(eq(persons.email, "owner@example.test"));
+      const nodeId = node!.id;
+      const now = () => new Date("2026-02-04T12:00:00Z");
+      const backend = new WorkforceBackend();
+      const event = {
+        personId: person!.id,
+        nodeId,
+        offsetMinutes: 60,
+        origin: jobOrigin("dashboard"),
+      };
+      await withTransaction(suite.db, (tx) =>
+        backend.clockIn(tx, { ...event, at: "2026-01-05T10:00:00Z" }),
+      );
+      await attendanceJob({
+        db: suite.db,
+        nodeId,
+        now,
+        isPrimary: () => true,
+        clockUnconfirmed: () => false,
+        maxSleepMs: 3600000,
+      }).pass({ now: now(), signal: new AbortController().signal });
+      const messageId = randomUUID();
+      const recipient = "OWNER@example.test";
+      const failedAt = now().toISOString();
+      const [source] = await suite.db
+        .update(outgoingMail)
+        .set({
+          claimToken: messageId,
+          recipient,
+          status: "sent",
+          claimedAt: failedAt,
+          finishedAt: failedAt,
+        })
+        .where(eq(outgoingMail.kind, kind))
+        .returning();
+      expect(source?.personId).toBe(person!.id);
+      const entry = { messageId, class: kind, reason: "hard_bounce", failedAt };
+      const send = vi.fn().mockResolvedValue({ status: "refused" });
+      const { app } = mount(
+        "unconfigured",
+        inbox(),
+        vi.fn().mockResolvedValue({
+          entries: [entry],
+          olderCount: 0,
+          typedRetry: true,
+        }),
+        {
+          now,
+          allowed: async () => true,
+          assertPrimary: async () => {},
+          check: vi.fn(),
+          open: vi.fn().mockResolvedValue({ entry, send }),
+          ...paidMailReaders(
+            [
+              attendanceReminderMail({ nodeId, venueLanguage: "en" }),
+              monthlyHoursReminderMail({
+                managementOrigin: "https://box.test",
+                venueLanguage: "en",
+              }),
+            ],
+            now,
+          ),
+        },
+      );
+      const url = "/management-api/email/failures";
+      const list = async () => (await (await get(app, url, admin)).json()).entries;
+      const retry = async () =>
+        (
+          await app.request(url + "/" + messageId + "/retry", {
+            method: "POST",
+            headers: { cookie: admin, "content-type": "application/json" },
+            body: JSON.stringify({ recipient }),
+          })
+        ).json();
+      expect(await list()).toEqual([{ ...entry, recipient, retry: "available" }]);
+      expect(await retry()).toEqual({ status: "refused" });
+      const expiresAt =
+        kind === "attendance_question" ? "2026-02-05T12:00:00.000Z" : "2026-02-05T04:00:00.000Z";
+      expect(send.mock.calls[0]?.[1]).toMatchObject({ class: kind, recipient, expiresAt });
+      const [saved] = await suite.db
+        .select()
+        .from(outgoingMail)
+        .where(eq(outgoingMail.requestedBy, person!.id));
+      expect(saved?.notAfter).toBe(expiresAt);
+      if (kind === "attendance_question")
+        await withTransaction(suite.db, (tx) =>
+          backend.clockOut(tx, { ...event, at: "2026-01-05T18:00:00Z" }),
+        );
+      else
+        await suite.db
+          .update(persons)
+          .set({ email: "changed@example.test" })
+          .where(eq(persons.id, person!.id));
+      expect(await list()).toEqual([{ ...entry, recipient }]);
+      expect(await retry()).toMatchObject({ error: { code: "email.retry_unavailable" } });
+      expect(send).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each(["refused", "queued", "unknown", "paused"] as const)(
     "checks an uncertain attempt before a new send when Cloud replies %s",
     async (status) => {
@@ -210,6 +322,10 @@ describe("mountEmailInboxApi", () => {
         .mockResolvedValueOnce({ status: "queued" });
       const check = vi.fn().mockResolvedValue({ status });
       const open = vi.fn().mockResolvedValue({ entry, send });
+      const available = vi
+        .fn()
+        .mockRejectedValueOnce(new AppError("email.retry_unavailable", {}))
+        .mockResolvedValue(true);
       const { app } = mount(
         "unconfigured",
         inbox(),
@@ -224,6 +340,7 @@ describe("mountEmailInboxApi", () => {
           now: () => now,
           assertPrimary: async () => {},
           allowed: async () => true,
+          available: () => available,
           prepare: async (_db, row) => ({
             class: "invoice",
             recipient: address,
@@ -244,6 +361,14 @@ describe("mountEmailInboxApi", () => {
           headers: { cookie, "content-type": "application/json" },
           body: JSON.stringify(body),
         });
+      expect(await (await get(app, feed, venue.admin)).json()).toEqual({
+        entries: [{ ...entry, recipient: address }],
+        olderCount: 0,
+      });
+      expect(log).toHaveBeenLastCalledWith("warn", "email.retry_check_failed", {
+        kind: "invoice",
+        errorCode: "email.retry_unavailable",
+      });
       const denied = await post(retry, { recipient: address }, venue.staff);
       expect(denied.status).toBe(403);
       expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
