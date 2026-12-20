@@ -881,6 +881,9 @@ it("shows shapes and retries only the current order after a failed read", async 
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-placeholder")).toBeTruthy();
+  expect(root.querySelector(".first-content-read")!.getBoundingClientRect().width).toBeGreaterThan(
+    220,
+  );
   reject({ code: "server.internal" });
   await expect.poll(() => root.textContent).toContain("Order details could not be loaded.");
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();

@@ -584,7 +584,15 @@ describe("dashboard Orders", () => {
   it("shares the outage in the order window and returns remaining failures on close", async () => {
     history.replaceState(null, "", "/orders/order/" + ROW.id);
     const offline = { code: "connection.failed" };
-    const staff = vi.fn().mockRejectedValue(offline);
+    let failStaff!: () => void;
+    const staff = vi
+      .fn()
+      .mockRejectedValueOnce(offline)
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          failStaff = () => reject(offline);
+        }),
+      );
     const api = stubApi({
       getOrder: vi.fn().mockRejectedValue(offline),
       listOrdersPage: vi.fn().mockRejectedValue(offline),
@@ -604,7 +612,9 @@ describe("dashboard Orders", () => {
     expect(api.background.getOrder).toHaveBeenCalledTimes(1);
     expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1);
     expect(staff).toHaveBeenCalledTimes(2);
-    expect(retry()).toBeTruthy();
+    expect(retry()?.hasAttribute("loading")).toBe(true);
+    failStaff();
+    await expect.poll(() => retry()?.hasAttribute("loading")).toBe(false);
     await userEvent.keyboard("{Escape}");
     await expect
       .poll(() => root.querySelector(".staff-failure [data-first-read-retry]"))

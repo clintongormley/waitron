@@ -260,6 +260,9 @@ export class OrderDetailDialog extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     css`
+      .read-kept-content {
+        --wt-opacity-disabled: 0.8;
+      }
       .nutrition {
         font-size: var(--wt-font-size-sm);
         margin-block: var(--wt-space-1) var(--wt-space-3);
@@ -527,8 +530,8 @@ export class OrderDetailDialog extends LitElement {
     const offline = failure && isUnreachableReadError(failure.error);
     return html`
       ${missing ? html`<p data-test="read-failed" role="alert">${codeMessage("working_order.not_found")}</p>` : nothing}
-      ${this.retryOutage && !offline ? dashboardReadNotice({ code: "connection.failed" }, this.retryOutage) : nothing}
-      ${failure && !missing ? dashboardReadNotice(failure.error, () => Promise.all([this.#load(), offline && this.retryOutage?.()]), t("orders.detail_load_failed"), false, !this.detail) : nothing}
+      ${offline || this.retryOutage ? dashboardReadNotice({ code: "connection.failed" }, () => Promise.all([offline && this.#load(), this.retryOutage?.()]), undefined, false, !offline || !this.detail) : nothing}
+      ${failure && !missing && !offline ? dashboardReadNotice(failure.error, () => this.#load(), t("orders.detail_load_failed"), false, !this.detail) : nothing}
     `;
   }
 
@@ -536,6 +539,7 @@ export class OrderDetailDialog extends LitElement {
     const detail = this.detail;
     const notice = this.#notice();
     return html`<wt-dialog
+        ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
         .opener=${this.opener?.() ?? null}
