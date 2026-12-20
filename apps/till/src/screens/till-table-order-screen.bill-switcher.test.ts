@@ -417,8 +417,8 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       expect(tick.width).toBe(22);
       const { left, right } = current.getBoundingClientRect();
       const labelStart = row.querySelector(".label")!.getBoundingClientRect().left;
-      expect(labelStart - left).toBe(52);
-      expect(tick.right).toBeLessThan(labelStart);
+      expect(labelStart - left).toBe(56);
+      expect(labelStart - tick.right).toBe(14);
       const value = row.querySelector(".value")!;
       expect(value.textContent).toBe("€54.00");
       expect(right - value.getBoundingClientRect().right).toBe(20);

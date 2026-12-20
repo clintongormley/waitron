@@ -96,6 +96,7 @@ export const orderBillSheetStyles = css`
     background: var(--wt-color-surface);
   }
   .bill-menu [data-table-menu-bill] {
+    --wt-menu-row-label-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     display: flex;
     flex-direction: column;
   }

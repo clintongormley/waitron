@@ -87,6 +87,7 @@ export class WtMenuRow extends LitElement {
         flex: none;
       }
       .row ::slotted([slot="leading"]) {
+        margin-inline-end: calc(var(--wt-menu-row-leading-gap) - var(--wt-menu-row-gap));
         color: var(--wt-color-text-muted);
       }
 

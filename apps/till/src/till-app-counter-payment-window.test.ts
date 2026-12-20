@@ -4474,6 +4474,10 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       const icon = menu.querySelector('[data-choose-bill-invoice] wt-icon[slot="leading"]')!;
       const { width, height } = icon.getBoundingClientRect();
       expect([width, height]).toEqual([22, 22]);
+      const row = icon.closest("wt-menu-row")!.shadowRoot!.querySelector(".row")!;
+      expect.soft(getComputedStyle(row).fontSize).toBe("16px");
+      const label = row.querySelector(".label")!.getBoundingClientRect();
+      expect(label.left - icon.getBoundingClientRect().right).toBe(14);
       await userEvent.click(menu.querySelector("[data-choose-bill-invoice]")!);
       await expect.poll(() => vi.mocked(api.previewFullInvoice).mock.calls).toEqual([["sale-11"]]);
       return;
