@@ -347,6 +347,10 @@ ${body}
 </html>`;
 }
 
+export function boxLanguage(locale: WaitingUiLocale) {
+  return locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+}
+
 /** `renderBoxPage` for a page read in a sign-in locale. */
 export function renderLogoBoxPage(
   locale: WaitingUiLocale,
@@ -355,7 +359,7 @@ export function renderLogoBoxPage(
   extraStyle = "",
   head = "",
 ): string {
-  const lang = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+  const lang = boxLanguage(locale);
   return renderBoxPage(lang, title, body, extraStyle, { head });
 }
 

@@ -843,3 +843,21 @@ describe("createSetupApp — the word for the venue's Waitron machine", () => {
     expect(pages.filter((text) => /\bservers?\b/i.test(text))).toEqual([]);
   });
 });
+
+import { setupPageWords } from "./i18n/setup-page.js";
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "keeps %s setup and refusal copy in preview",
+  async (locale) => {
+    const app = createSetupApp(deps());
+    const response = await app.request(
+      "/",
+      { headers: { "Accept-Language": locale + ", es;q=0.9" } },
+      peer("127.0.0.1"),
+    );
+    expect(await response.text()).toContain(setupPageWords.es.title);
+    const words = setupPageWords[locale];
+    expect(words.lang).toBe(locale);
+    expect(words.invalidAddress).toContain("https://");
+    expect(words.resetting("1:23")).toContain("1:23");
+  },
+);

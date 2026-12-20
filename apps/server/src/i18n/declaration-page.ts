@@ -1,5 +1,20 @@
+const declarationCa = {
+  noneTitle: "Aquesta compilació no té declaració responsable",
+  none: "Només les versions publicades de Waitron en tenen i aquesta no ho és.",
+  damagedTitle: "No es pot mostrar la declaració responsable d’aquest servidor",
+  damaged: "Falta un dels fitxers o està malmès.",
+  notFoundTitle: "No s’ha trobat la pàgina",
+};
 /** The words of the `/legal/*` pages (`../declaration-pages.ts`). The declaration itself is Spanish only. */
 export const DECLARATION_PAGE_WORDS = {
+  "ca-ES": declarationCa,
+  "ca-ES-valencia": {
+    ...declarationCa,
+    noneTitle: "Esta compilació no té declaració responsable",
+    none: "Només les versions publicades de Waitron en tenen i esta no ho és.",
+    damagedTitle: "No es pot mostrar la declaració responsable d’este servidor",
+    damaged: "Falta un dels fitxers o està danyat.",
+  },
   en: {
     noneTitle: "This build has no declaración responsable",
     none: "Only a released version of Waitron carries one, and this build is not a release.",

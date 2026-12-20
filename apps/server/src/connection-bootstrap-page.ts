@@ -1,15 +1,15 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
-import { BOX_BUTTON_STYLE, formLine, renderBoxPage } from "./guide-pages.js";
+import { BOX_BUTTON_STYLE, formLine, boxLanguage, renderBoxPage } from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
-import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT, CONNECTION_DEVICES } from "./connection-bootstrap-strings.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
-import { DEVICE_HELP, DEVICE_ORDER, type DeviceId } from "./trust-page-devices.js";
+import { DEVICE_ORDER, type DeviceId } from "./trust-page-devices.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
-import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { FREE_SPACE } from "./i18n/recovery-page.js";
 import type { TrustPageInput } from "./trust-page.js";
-import { formatBytes } from "@waitron/shared";
+import { formatBytes, SUPPORTED_LOCALES } from "@waitron/shared";
 
 function escape(value: string): string {
   return value
@@ -19,8 +19,8 @@ function escape(value: string): string {
     .replaceAll(">", "&gt;");
 }
 
-export function connectionLocale(language: string | undefined): "en" | "es" {
-  return resolveLoginLocale(language, "en-GB").startsWith("es") ? "es" : "en";
+export function connectionLocale(language: string | undefined) {
+  return boxLanguage(resolveLoginLocale(language, "en-GB"));
 }
 
 const STYLE = `${BOX_BUTTON_STYLE}
@@ -58,7 +58,7 @@ export function renderConnectionPage(
   const words = CONNECTION_TEXT[locale];
   const labels = CERTIFICATE_WORDS[locale];
   const status = input.connection;
-  const recoveryLocale = locale === "es" ? "es-ES" : "en-GB";
+  const recoveryLocale = locale === "es" ? "es-ES" : locale === "en" ? "en-GB" : locale;
   const operator = status.repairAllowed === false;
   const retry = status.continuationRequired === true;
   const ready = status.state === "healthy" && !operator;
@@ -67,9 +67,9 @@ export function renderConnectionPage(
   const freeSpace =
     status.storageFreeBytes === undefined
       ? ""
-      : `<section data-storage-warning role="status"><h2>${words.spaceLow}</h2><p>${escape(RECOVERY_PAGE_WORDS[recoveryLocale].freeSpace(formatBytes(status.storageFreeBytes, recoveryLocale)).join(": "))}</p><p>${words.spaceAction.replace("{retry}", repairOffered ? words.spaceRetry : words.spaceCheckAgain)}</p></section>`;
+      : `<section data-storage-warning role="status"><h2>${words.spaceLow}</h2><p>${escape(FREE_SPACE[recoveryLocale](formatBytes(status.storageFreeBytes, recoveryLocale)).join(": "))}</p><p>${words.spaceAction.replace("{retry}", repairOffered ? words.spaceRetry : words.spaceCheckAgain)}</p></section>`;
   const hidden = (visible: boolean) => (visible ? "" : " hidden");
-  const help = locale === "es" ? CONNECTION_DEVICE_ES : DEVICE_HELP;
+  const help = CONNECTION_DEVICES[locale];
   const previous = status.previousCertificate;
   const details = helpOrder(input.device)
     .map((id) => {
@@ -172,7 +172,11 @@ button?.addEventListener("click", async () => {
     status.textContent = healthy && continuationRequired ? words.certificateReady : words.needed;
   } finally { button.disabled = false; check.disabled = false; stop.disabled = false; }
 });`;
-  const header = `<nav class="box-languages" aria-label="${words.language}"><a href="?lang=en" lang="en"${locale === "en" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.en.languageName}</a><a href="?lang=es" lang="es"${locale === "es" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.es.languageName}</a></nav>`;
+  const links = SUPPORTED_LOCALES.map(({ code }) => {
+    const tag = boxLanguage(code);
+    return `<a href="?lang=${tag}" lang="${tag}"${locale === tag ? ' aria-current="page"' : ""}>${CONNECTION_TEXT[tag].languageName}</a>`;
+  });
+  const header = `<nav class="box-languages" aria-label="${words.language}">${links.join("")}</nav>`;
   return renderBoxPage(
     locale,
     words.title,
