@@ -107,7 +107,7 @@ Si un nom llarg ja no hi cap, ocupa una altra línia.
 Si la [llengua principal](content-and-images.md#languages) del local és el castellà, als botons
 de producte i a les línies del compte del punt de venda, una paraula de huit lletres o més del nom
 del producte es pot partir amb guionet entre síl·labes. Les més curtes no es partixen amb guionet.
-Si el navegador no separa les síl·labes en la llengua del nom del producte, com passa amb l’anglés,
+Si el navegador no separa les síl·labes en la llengua principal del local, com passa amb l’anglés,
 les paraules que no caben al botó o a la línia es tallen sense guionet. Pot passar a qualsevol mida
 i és més freqüent amb el text gran.
 
@@ -131,7 +131,8 @@ Quan ja tens logotip, el camp mostra la imatge sobre una base blanca. Al costat 
 i, a sota, **Trau**. **Substituïx** obri la biblioteca per triar una altra imatge. **Trau** elimina
 del tema el logotip i la versió per a pantalles fosques. La imatge es queda a la biblioteca.
 
-Quan ja tens logotip, a **Per a pantalles fosques (opcional)**, tria **+ Afig una versió per a pantalles fosques**.
+Amb el logotip principal triat, a **Per a pantalles fosques (opcional)**,
+tria **+ Afig una versió per a pantalles fosques**.
 Pots triar una segona imatge, per exemple un dibuix clar del logotip, que les pantalles fosques
 mostraran en lloc del principal. Fins que n’afiges una, hi diu «Si no n’hi ha cap, les pantalles
 fosques mostren el logotip sobre una base clara.» Esta versió té els seus propis botons
@@ -189,7 +190,7 @@ pot imprimir una imatge diferent de la resta del local. Al paper sempre s’impr
 principal, mai la versió per a pantalles fosques.
 
 Canviar o traure el logotip i activar un altre tema afecta el pròxim rebut o factura, encara que
-reimprimisques una venda anterior. Només es pot imprimir el logotip del tema actiu si el departament no en té cap de propi. Si el rebut ja
+reimprimisques una venda anterior. Si el tema no està en ús, no se n’imprimix el logotip. Si el rebut ja
 era a la cua, reimprimix-lo per obtindre una còpia amb el logotip nou.
 
 Si no has triat cap logotip a **Rebuts**, la previsualització mostra el del tema. Si Waitron
@@ -323,7 +324,8 @@ Si hi ha una tonalitat que es llig bé, el botó te la proposa. Per a aquell gri
 
 Alguns colors ajustats a mà no tenen cap tonalitat amb prou contrast. Si ho impedix un altre
 color ajustat a mà, l’avís l’identifica. Per exemple, si poses `#777777` a **Pàgina** i `#888888`
-a **Text** a les pantalles clares, l’avís de **Pàgina** acaba amb «mentre Text tinga el valor #888888 fixat a mà».
+a **Text** a les pantalles clares, l’avís de **Pàgina** acaba amb
+«mentre Text tinga el valor #888888 fixat a mà».
 
 Quan dos avisos o més oferixen una correcció cadascun, sota l’editor veuràs quants colors i mides
 de text costen de llegir. **Corregix-ho tot** aplica totes les correccions alhora, incloses les
@@ -398,7 +400,7 @@ de Waitron. Selecciona un tema que hages afegit per editar-lo o obri el menú d�
 
 El tema de Waitron no es pot editar, canviar de nom ni eliminar. A la seua fila només tens
 **Fes-ne una còpia…** i, quan fas servir un altre tema, **Fes-lo servir a totes les pantalles**.
-Si eres supervisor, veuràs la llista sense **Afig un tema** ni els menús.
+Si eres **Supervisor**, veuràs la llista sense **Afig un tema** ni els menús.
 
 ## Posa un nom al tema {#names}
 
