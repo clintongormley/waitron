@@ -8,3 +8,6 @@ export const spanishDiscardQuestion = "¿Descartar los cambios sin guardar?";
 export const spanishUnit = "unidad";
 export const spanishUnitAbbreviation = "ud";
 export const spanishKilogram = "Kilogramo";
+export const spanishDeviceName = "Móvil";
+export const spanishSecondDeviceName = "Móvil 2";
+export const spanishGuestName = "Lucía";
