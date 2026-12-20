@@ -5,13 +5,14 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { deviceProfiles, devices, workingOrders } from "@waitron/db";
+import { deviceProfiles, devices, personRoles, roles, workingOrders } from "@waitron/db";
 import { payments } from "@waitron/payments";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { readBillEditState } from "./bill-editing.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { parkOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -697,6 +698,32 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     ]);
     expect(allSalesCount()).toBe(allSales + 1);
     expect(partyState(party.partyId)).not.toBe("open");
+  });
+
+  it("asks only Issue corrective receipts and invoices of a bill closed on an earlier day", async () => {
+    const party = await paidHeldTable();
+    const allSales = allSalesCount();
+    const [role] = await venue.db
+      .insert(roles)
+      .values({ name: "Rectify", nameFolded: "rectify", permissions: ["sale.rectify"] })
+      .returning({ id: roles.id });
+    await venue.db.insert(personRoles).values({ personId: venue.operatorId, roleId: role!.id });
+    const later = await clockDayAfter(venue, party.tabId);
+    const now = vi.spyOn(venue.clock, "now").mockImplementation(() => later.now());
+    gate.deny = true;
+    try {
+      const answer = await finishRefunding(party);
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(gate.calls).toContainEqual({ sessionId, permission: "sale.rectify" });
+      expect(gate.calls.map(({ permission }) => permission)).not.toContain("payment.take");
+      expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
+      expect(allSalesCount()).toBe(allSales + 1);
+    } finally {
+      now.mockRestore();
+      await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
+      await venue.db.delete(roles).where(eq(roles.id, role!.id));
+    }
   });
 });
 

@@ -35,7 +35,7 @@ import {
   readShareHolders,
 } from "./cancellation-refund-value.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
-import { reopenBill } from "./bill-reopen.js";
+import { reopenBill, type ReopenOperator } from "./bill-reopen.js";
 import { closeReopenedBillFirst } from "./bill-reopen-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -84,7 +84,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
   /** What reopening a closed bill for its dishes ticked Refund needs (spec O17). */
-  reopen?: { deps: TillSaleDeps; sessionId: string };
+  reopen?: { deps: TillSaleDeps; sessionId: string; sameDay?: ReopenOperator["sameDay"] };
 };
 
 /** `refunds` names each bill reopened for its dishes ticked Refund and what it is now overpaid. */
@@ -276,7 +276,7 @@ async function finish(
     if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
   const refunds: { billId: string; overpaid: string }[] = [];
   if (reopening !== undefined) {
-    const { deps, sessionId, cfg: deviceCfg } = reopening;
+    const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
     for (const [billId, ticked] of reopened) {
       const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
       await reopenBill(
@@ -285,7 +285,7 @@ async function finish(
         deviceCfg,
         billId,
         bill!.revision,
-        { personId: args.operatorId, sessionId, attempts: args.approver?.attempts },
+        { personId: args.operatorId, sessionId, sameDay, attempts: args.approver?.attempts },
         args.approver,
       );
       for (const dish of ticked) await cancel(dish, "remove_charge");

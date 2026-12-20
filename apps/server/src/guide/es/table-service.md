@@ -650,9 +650,10 @@ ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se
 pagados de la cuenta cuando los marcas todos.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú
-mismo; el PIN de otra persona no lo sustituye. Si el ticket de un plato marcado es de un día de trabajo anterior,
-también necesitas **Emitir tickets y facturas rectificativos**, y un plato marcado cuya preparación ha
+marcado. **Atrás** deja la mesa abierta. Para un plato marcado cuyo ticket es de este día de trabajo,
+**Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
+sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
+facturas rectificativos**, y un plato marcado cuya preparación ha
 empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
 faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**

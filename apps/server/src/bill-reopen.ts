@@ -1,7 +1,13 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
-import { billReopenings, sales, workingOrders, type Transaction } from "@waitron/db";
-import type { Override, PinAttempts } from "@waitron/identity";
+import {
+  billReopenings,
+  sales,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
+import { authorize, type Override, type Permission, type PinAttempts } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { approverOf } from "./approver-pin.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
@@ -21,6 +27,29 @@ export interface ReopenOperator {
   personId: string;
   sessionId: string;
   attempts?: PinAttempts;
+  /** The operator's own permission, with no approver standing in, that a bill closed on the
+   * current trading day asks. */
+  sameDay?: Permission;
+}
+
+/**
+ * Whether any of the bills holding `lineIds` would reopen as closed on the current trading day
+ * (or is not closed at all), so not as an earlier day's bill.
+ */
+export async function anyReopensAsToday(
+  tx: Transaction,
+  lineIds: readonly string[],
+  now: Date,
+): Promise<boolean> {
+  if (lineIds.length === 0) return false;
+  const rows = await tx
+    .select({ issuedAt: sales.issuedAt })
+    .from(workingOrderLines)
+    .leftJoin(sales, eq(sales.workingOrderId, workingOrderLines.workingOrderId))
+    .where(inArray(workingOrderLines.id, [...lineIds]));
+  for (const { issuedAt } of rows)
+    if (issuedAt === null || !(await receivedOnEarlierDay(tx, issuedAt, now))) return true;
+  return false;
 }
 
 /**
@@ -54,7 +83,10 @@ export async function reopenBill(
   // A correction opens only on a settled sale (`checkCorrectionOpenable`), never on the full invoice
   // or replacement of the bill's own. Filed while reopened, it would postdate `reopenedVersionId`.
   await refuseWhileCorrectionOpen(tx, bill.sale.id);
-  const authorizedBy = (await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant))
+  const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
+  if (!earlier && operator.sameDay !== undefined)
+    await authorize(tx, { sessionId: operator.sessionId, permission: operator.sameDay });
+  const authorizedBy = earlier
     ? await approverOf(
         tx,
         { sessionId: operator.sessionId, permission: "sale.rectify", override: approver },

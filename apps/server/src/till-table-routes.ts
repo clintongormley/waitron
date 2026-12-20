@@ -23,6 +23,7 @@ import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
+import { anyReopensAsToday } from "./bill-reopen.js";
 import { asObject } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requestBill } from "./bill-request.js";
@@ -424,13 +425,17 @@ export function mountTillTableRoutes(
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
       const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
-      // A dish ticked Refund reopens its bill, which, as Reopen bill does, asks the operator's own
-      // `payment.take`, with no approver standing in; asked again inside the write.
-      const mayReopen = async (db: Parameters<typeof authorize>[0]) => {
-        if (ticked.length > 0)
-          await authorize(db, { sessionId: session.sessionId, permission: "payment.take" });
-      };
-      await mayReopen(deps.db);
+      // A dish ticked Refund reopens its bill: one closed on the current trading day asks the
+      // operator's own `payment.take`, with no approver standing in, here before any PIN is checked
+      // and again by `reopenBill` inside the write; an earlier day's asks only `sale.rectify`.
+      if (
+        await anyReopensAsToday(
+          deps.db,
+          ticked.map((item) => item.lineId),
+          deps.clock.now().instant,
+        )
+      )
+        await authorize(deps.db, { sessionId: session.sessionId, permission: "payment.take" });
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Reopening also asks `sale.rectify` for an earlier day's bill, and taking a started dish off
       // asks `adjustment.approve`: the one approver must hold whichever of the two the operator lacks.
@@ -451,7 +456,6 @@ export function mountTillTableRoutes(
           deps.db,
           async (tx) => {
             await assertStillSignedIn(tx, session);
-            await mayReopen(tx);
             const device = await assertDeviceStillProven(tx, {
               device: session.device,
               tokenHash: null,
@@ -472,7 +476,11 @@ export function mountTillTableRoutes(
                 ...resolution,
                 admission: deps.admission,
                 approver: withCheckUnder(approver, checked, attempts),
-                reopen: { deps: saleDepsOf(deps, log), sessionId: session.sessionId },
+                reopen: {
+                  deps: saleDepsOf(deps, log),
+                  sessionId: session.sessionId,
+                  sameDay: "payment.take",
+                },
                 partyId,
                 expectedPartyRevision,
                 operatorId: personId,
