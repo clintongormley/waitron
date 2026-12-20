@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { correctivesOf, type Transaction } from "@waitron/db";
 import { rawCentsToDecimal, rawThousandthsToDecimal } from "@waitron/shared";
 import {
   issuedSalesClause,
@@ -10,10 +10,28 @@ import {
 } from "./business-day.js";
 import type { TopSeller, TopSellersInput } from "./types.js";
 
-/** Whether corrections summing to `returned` (negative for a positive line) cover `money`. */
-function reaches(money: SQL, returned: SQL): SQL {
-  return sql`(case when ${money} >= 0 then ${money} + ${returned} <= 0
-    else ${money} + ${returned} >= 0 end)`;
+// A covered dish has no price of its own. Its menu share then tracks its return.
+function lineMoney(row: SQL): SQL {
+  return sql`case
+    when il.line_gross is null then ${row}.line_total
+    when il.line_gross = il.set_menu_part and il.set_menu_part > 0
+      then coalesce(${row}.set_menu_part, 0)
+    else coalesce(${row}.line_gross, 0) - coalesce(${row}.set_menu_part, 0)
+  end`;
+}
+
+// The largest portions cost one extra cent each. Count the fewest portions covering
+// the balance, largest first. A discount worth a portion looks like a return.
+function kept(balance: SQL): SQL {
+  return sql`(case
+    when ${balance} <= 0 then 0
+    when ${balance} >= price then line_quantity
+    when unit_precision > 0 or line_quantity % 1000 != 0
+      then cast(round(1.0 * line_quantity * ${balance} / price) as integer)
+    when ${balance} <= extra * (portion + 1)
+      then sign(line_quantity) * ((${balance} + portion) / (portion + 1)) * 1000
+    else sign(line_quantity) * ((${balance} - extra + portion - 1) / portion) * 1000
+  end)`;
 }
 
 /**
@@ -26,15 +44,12 @@ function reaches(money: SQL, returned: SQL): SQL {
  * Same predicates as the VAT roll-up (`issuedSalesClause`, `reversedSalesClause`); corrections
  * other than a replacement or the credit of a full invoice reissued by Change customer are NOT
  * excluded — their negative lines net the total down. A correction line naming no line counts
- * its own quantity, signed. One naming a line takes back that
- * line's quantity only if it is the correction, in issue order
- * (time, then invoice number), at which the line's corrections first add up to its money (gross
- * where the line stored one, else net); any other counts no dishes. The sum leaves out a
- * correction voided at or before the moment the one being counted was issued, so a day's count
- * never changes after the day. It assumes a line's corrections, voided ones included, never take
- * more than its money, as the exact-split and whole-invoice paths refuse; past that, a void
- * followed by a further correction can return the dish twice. It also assumes a correction of a
- * line that stored a gross states its own, as the cancellation and the exact-split path do.
+ * its own quantity, signed. A linked correction counts the change in portions kept
+ * at issue time, excluding corrections already void then. Measured or fractional quantities
+ * round to the nearest thousandth, halves away from zero. A later void reverses that change.
+ * Voiding an earlier correction does not recalculate later ones, so their rounded changes
+ * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
+ * Outside covered dishes, a missing correction gross counts as zero against a stored gross.
  *
  * A divided takeaway set menu's dishes count at what they sold for: the net that goes with each
  * dish row's part of the set menu's price counts under the set menu it was divided from (a
@@ -54,6 +69,7 @@ export async function computeTopSellers(
     );
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
+  const originalSale = sql`case when dt.replaces_original = 1 then dt.corrects_sale_id else dt.id end`;
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
   // group); the group with no variant name carries the parent's own sales and is not a nested row.
@@ -125,18 +141,16 @@ export async function computeTopSellers(
     counted as materialized (
       select l.name, l.variant_name, l.sign, l.quantity,
         l.line_total - coalesce(m.net, 0) as line_total,
-        il.quantity as line_quantity,
-        coalesce(il.line_gross, il.line_total) as line_money,
-        case when il.line_gross is null then l.line_total else coalesce(l.line_gross, 0) end
-          as own,
+        il.quantity as line_quantity, il.unit_precision,
+        ${lineMoney(sql`il`)} as line_money,
+        ${lineMoney(sql`l`)} as own,
         case when il.id is not null then (
-          -- Null when no correction of this line came earlier.
-          select sum(case when il.line_gross is null then cl.line_total
-            else coalesce(cl.line_gross, 0) end)
+          select sum(${lineMoney(sql`cl`)})
           from sales cs
           join sale_lines cl on cl.sale_id = cs.id
           where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)
-            and cl.corrects_line_id = il.id
+            and ${correctivesOf(sql`cs`, originalSale)}
+            and (cl.corrects_line_id = il.id or cl.corrects_line_id = original.id)
             and (cs.issued_at, cs.invoice_number, cs.id, cl.line_no)
               < (ds.issued_at, ds.invoice_number, ds.id, l.line_no)
             and not exists (
@@ -147,21 +161,28 @@ export async function computeTopSellers(
       left join moved m on m.id = l.id and m.sign = l.sign
       left join sale_lines il on il.id = l.corrects_line_id
       left join sales ds on ds.id = l.sale_id
-      -- A replacement's corrections may name a line that a correction of the receipt it replaced
-      -- added.
       left join sales dt on dt.id = ds.corrects_sale_id
+      -- Only copied rows change ID. A reopening's additions keep their own IDs.
+      left join sale_lines original on dt.replaces_original = 1 and il.sale_id = dt.id
+        and original.sale_id = ${originalSale} and original.line_no = il.line_no
+    ),
+    balances as (
+      select *, abs(line_money) as price,
+        abs(line_money) / (abs(line_quantity) / 1000) as portion,
+        abs(line_money) % (abs(line_quantity) / 1000) as extra,
+        abs(line_money) + sign(line_money) * coalesce(earlier, 0) as prior,
+        abs(line_money) + sign(line_money) * (coalesce(earlier, 0) + own) as remaining
+      from counted
     ),
     scoped as (
       select name, variant_name,
         sign * case
           when line_money is null then quantity
-          when ${reaches(sql`line_money`, sql`coalesce(earlier, 0) + own`)}
-            and (earlier is null or not ${reaches(sql`line_money`, sql`earlier`)})
-            then -line_quantity
-          else 0
+          when line_money = 0 then case when earlier is null then -line_quantity else 0 end
+          else ${kept(sql`remaining`)} - ${kept(sql`prior`)}
         end as quantity,
         sign * line_total as line_total
-      from counted
+      from balances
       union all
       select name, null, 0, sign * line_total
       from shares

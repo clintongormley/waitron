@@ -966,15 +966,113 @@ describe("computeTopSellers", () => {
       expect(await toastSold()).toMatchObject({ quantity: "0.000", total: "0.00" });
     });
 
-    it("KNOWN FAULT: still counts 3 when one of 3 added in one row is cancelled (the right answer is 2)", async () => {
+    it("counts two when one of three added in one row is cancelled", async () => {
       const receipt = await receiptWithToastAdded("3.000", "8.31", "9.14");
       await correct(receipt, 3, {
         ...toast("-3.000", "-2.77", "-3.05"),
         correctsLineId: addedLine,
       });
 
-      expect(await toastSold()).toMatchObject({ quantity: "3.000", total: "5.54" });
+      expect(await toastSold()).toMatchObject({ quantity: "2.000", total: "5.54" });
     });
+
+    it("accounts for each uneven cent share once and reverses the last on its void day", async () => {
+      const receipt = await receiptWithToastAdded("3.000", "8.31", "9.14");
+      const refund = (number: number, gross: string) =>
+        correct(receipt, number, { ...toast("-3.000", "-2.77", gross), correctsLineId: addedLine });
+      await refund(3, "-3.04");
+      expect(await toastSold()).toMatchObject({ quantity: "2.000", total: "5.54" });
+      await refund(4, "-3.05");
+      expect(await toastSold()).toMatchObject({ quantity: "1.000", total: "2.77" });
+      const last = await refund(5, "-3.05");
+      await seedVoid(suite.db, { saleId: last }, "2026-08-05T10:00:00.000Z");
+      expect(await toastSold()).toMatchObject({ quantity: "0.000", total: "0.00" });
+      expect(
+        await run({ fromBusinessDay: "2026-08-05", toBusinessDay: "2026-08-05" }),
+      ).toMatchObject([{ quantity: "1.000", total: "2.77" }]);
+    });
+
+    it("keeps the last portion while one cent of an uneven price remains", async () => {
+      const receipt = await receiptWithToastAdded("3.000", "8.31", "9.14");
+      await correct(receipt, 3, {
+        ...toast("-3.000", "-8.30", "-9.13"),
+        correctsLineId: addedLine,
+      });
+      expect(await toastSold()).toMatchObject({ quantity: "1.000", total: "0.01" });
+    });
+
+    it("rounds a remaining half thousandth up for a fractional quantity", async () => {
+      const receipt = await receiptWithToastAdded("1.250", "4.00", "4.40");
+      await correct(receipt, 3, {
+        ...toast("-1.250", "-3.00", "-3.30"),
+        correctsLineId: addedLine,
+      });
+      expect(await toastSold()).toMatchObject({ quantity: "0.313", total: "1.00" });
+    });
+  });
+
+  it("combines refunds of the receipt line and its replacement on the final refund day", async () => {
+    const original = randomUUID();
+    const copy = randomUUID();
+    const line = {
+      name: toastName,
+      descriptions: toastText,
+      vatRate: "10.00",
+      lineGross: "6.50",
+      lineTotal: "5.91",
+    };
+    const receipt = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: noonUtc,
+      total: "6.50",
+      lines: [{ ...line, id: original }],
+    });
+    await seedSale(suite.db, venue, {
+      invoiceNumber: 2,
+      issuedAt: "2026-08-05T10:00:00.000Z",
+      total: "-2.00",
+      correctsSaleId: receipt,
+      lines: [
+        {
+          ...line,
+          correctsLineId: original,
+          quantity: "-1.000",
+          lineGross: "-2.00",
+          lineTotal: "-1.82",
+        },
+      ],
+    });
+    const replacement = await seedSale(suite.db, venue, {
+      invoiceNumber: 3,
+      issuedAt: "2026-08-06T10:00:00.000Z",
+      total: "6.50",
+      correctsSaleId: receipt,
+      replacesOriginal: true,
+      lines: [{ ...line, id: copy }],
+    });
+    await seedSale(suite.db, venue, {
+      invoiceNumber: 4,
+      issuedAt: "2026-08-07T10:00:00.000Z",
+      total: "-4.50",
+      correctsSaleId: replacement,
+      lines: [
+        {
+          ...line,
+          correctsLineId: copy,
+          quantity: "-1.000",
+          lineGross: "-4.50",
+          lineTotal: "-4.09",
+        },
+      ],
+    });
+    const day = (date: string) => run({ fromBusinessDay: date, toBusinessDay: date });
+    expect(await day(DAY)).toMatchObject([{ quantity: "1.000", total: "5.91" }]);
+    expect(await day("2026-08-05")).toMatchObject([{ quantity: "0.000", total: "-1.82" }]);
+    expect(await day("2026-08-06")).toEqual([]);
+    expect(await day("2026-08-07")).toMatchObject([{ quantity: "-1.000", total: "-4.09" }]);
+    expect(await run({ toBusinessDay: "2026-08-07" })).toMatchObject([
+      { quantity: "0.000", total: "0.00" },
+    ]);
   });
 
   it("returns a free dish once when two corrections name it", async () => {
@@ -1175,6 +1273,7 @@ describe("computeTopSellers", () => {
 
       await seedVoid(suite.db, { saleId: first }, "2026-08-06T10:00:00.000Z");
 
+      // Reversing only the first change leaves the combined count at zero despite money kept.
       expect(await run(day("2026-08-05"))).toEqual(closed);
       expect(await run(day("2026-08-06"))).toEqual([
         { name: coffeeName, quantity: "0.000", total: "5.50", variants: [] },
@@ -1220,7 +1319,7 @@ describe("computeTopSellers", () => {
   });
 
   it.each([
-    { gross: "3.00", net: "2.73", returned: { quantity: "0.000", total: "-2.73" } },
+    { gross: "3.00", net: "2.73", returned: { quantity: "-1.000", total: "-2.73" } },
     { gross: "6.00", net: "5.45", returned: { quantity: "-2.000", total: "-5.45" } },
   ] as const)(
     "counts a $gross refund of the full invoice's chips line on its day as it counts the same refund of an ordinary sale",
