@@ -119,6 +119,23 @@ const gl: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "payments.sumup.name": "SumUp",
+  "payments.sumup.connect_heading": "Connecta SumUp",
+  "payments.sumup.api_key": "Clau de l’API",
+  "payments.sumup.show_api_key": "Mostra la clau de l’API",
+  "payments.sumup.hide_api_key": "Amaga la clau de l’API",
+  "payments.sumup.secret_shown": "Clau de l’API visible",
+  "payments.sumup.secret_hidden": "Clau de l’API oculta",
+  "payments.sumup.connect": "Connecta",
+  "payments.sumup.connected_as": "Connectat com a {name}",
+  "payments.sumup.merchant_prompt":
+    "Aquesta clau serveix per a diversos comerços. Tria quin vols connectar.",
+  "payments.sumup.api_key_required": "Falta la clau de l’API de SumUp.",
+  "payments.sumup.merchant_required": "No s’ha triat cap comerç.",
+  "payments.sumup.merchant": "Comerç",
+  "payments.sumup.combobox_search": "Cerca",
+  "payments.sumup.combobox_no_results": "Cap resultat",
+  "payments.sumup.connect_failed": "No s’ha acceptat la clau de l’API.",
   "payments.sumup.add_reader_heading": "Aparella un lector SumUp nou",
   "payments.sumup.reader_name": "Nom",
   "payments.sumup.pairing_code": "Codi d’aparellament",
@@ -137,9 +154,12 @@ const ca = {
   "payments.sumup.help_label": "Ajuda: Aparella un lector SumUp nou",
   "payments.sumup.guide_link": "Més informació a la guia",
   "payments.sumup.pair_help": "Escriu un nom i el codi que mostra el Solo, i prem Aparella.",
-} satisfies Partial<Record<keyof typeof en, string>>;
+} satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "payments.sumup.merchant_prompt":
+    "Esta clau servix per a diversos comerços. Tria quin vols connectar.",
+  "payments.sumup.combobox_search": "Busca",
   "payments.sumup.pairing_steps":
     "Al Solo, tanca la sessió, obri Connections, Cloud API i Connect, i escriu el codi que hi ix en Codi d’aparellament. En aparellar-lo, es desactiva l’ús autònom.",
   "payments.sumup.pairing_in_progress": "S’està esperant que el lector confirme…",

@@ -824,6 +824,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   are staged in Catalan and Valencian. At release, lane K must update both the print agent’s
   language detector and its choice of wording in `apps/print-agent/src/setup-page.ts`.
   Both languages also cover Dashboard Cancellations and discounts, Adjustment report and Bookings in preview.
+  On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
   The till’s My schedule and Department transfers wording is also staged in both languages.
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
