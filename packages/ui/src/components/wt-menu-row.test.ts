@@ -23,8 +23,17 @@ test("lays decorative leading content before an action's name and description in
   const leading = row.querySelector("span")!;
   const label = row.shadowRoot!.querySelector(".label")!;
   expect(leading.getBoundingClientRect().width).toBeGreaterThan(0);
-  expect(leading.getBoundingClientRect().right).toBeLessThan(label.getBoundingClientRect().left);
+  expect(label.getBoundingClientRect().left - leading.getBoundingClientRect().right).toBe(8);
   await expect.element(action).toBeVisible();
+});
+
+test("leaves 14 px between a leading icon and its label", async () => {
+  const row = await mount(
+    '<wt-menu-row label="Guests"><wt-icon slot="leading" name="menu-guests"></wt-icon></wt-menu-row>',
+  );
+  const icon = row.querySelector("wt-icon")!.getBoundingClientRect();
+  const label = row.shadowRoot!.querySelector(".label")!.getBoundingClientRect();
+  expect(label.left - icon.right).toBe(14);
 });
 
 test("paints a full menu action from the row tokens and puts the value before its chevron", async () => {
