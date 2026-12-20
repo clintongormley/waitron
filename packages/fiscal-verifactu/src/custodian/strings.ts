@@ -1,6 +1,6 @@
-import type { seriesPurposes } from "../setup/strings.js";
+import { seriesPurposeCa, type seriesPurposes, type FiscalSetupLocale } from "../setup/strings.js";
 
-export type CustodyLocale = "en" | "es";
+export type CustodyLocale = FiscalSetupLocale;
 const en = {
   title: "Outside custody",
   version: "Tool / formats 1",
@@ -237,13 +237,180 @@ const es: typeof en = {
   noParallel:
     "Confirmo que no hay máquina anterior para esta alta ni configuración paralela. Esto no detiene otra máquina a distancia.",
 };
+const ca: typeof en = {
+  title: "Custòdia externa",
+  version: "Eina i formats, versió 1",
+  separate:
+    "Utilitza l’eina desada sense connexió a l’ordinador independent de la persona responsable de la custòdia.",
+  original: "ORIGINAL PÚBLIC",
+  snapshot: "CÒPIA PÚBLICA — pot estar desactualitzada",
+  secret: "SECRET DE SIGNATURA",
+  originalWarning:
+    "Conserva un sol original on puguis escriure. Qualsevol altra còpia reflecteix només un moment concret. L’eina no pot impedir que una còpia nova o modificada imprimeixi un altre original.",
+  snapshotWarning:
+    "Aquesta còpia pot estar desactualitzada. No pot substituir l’original vigent en paper.",
+  secretWarning: "Qui tingui aquest full pot signar.",
+  printCare:
+    "Utilitza una impressora local fora del servidor. Comprova la cua i recull totes les pàgines. Repassa els fulls fallits o malmesos i destrueix de manera segura les restes amb informació secreta. Poden quedar còpies al sistema operatiu i a la impressora.",
+  separation:
+    "Conserva el fitxer protegit i el full secret fora del servidor i de les còpies de seguretat del local, separats de l’original públic. Restringeix l’accés a qui custodia la clau de signatura.",
+  recovery:
+    "Recupera la mateixa clau i continua amb el mateix original vigent en paper. Ni la clau recuperada ni una còpia indiquen quines entrades estan lliures.",
+  exhaustion:
+    "No reutilitzis cap entrada consumida, ni tan sols si l’intent ha fallat o s’ha abandonat. Quan s’esgotin les entrades, atura’t i obtén un bloc reservat per separat.",
+  handoverCare:
+    "Atura les assignacions durant el traspàs. Designa qui et rellevarà i lliura-li aquest original, l’historial, el fitxer, l’accés a la contrasenya i el full secret. Torna a comprovar les dues vies de recuperació i el consum actual. Controla les còpies secretes de qui cedeix la custòdia, perquè no perd l’accés automàticament.",
+  loss: "Atura’t si es perd l’original mestre o totes les còpies de signatura, si no saps quin original és vigent o si hi ha una disputa sobre la custòdia. Conserva l’historial per resoldre l’incident externament. No creïs cap altre original mestre ni suposis quins noms estan lliures.",
+  unassigned: "SENSE ASSIGNAR",
+  scope: "Àmbit",
+  custodian: "Responsable de la custòdia",
+  fingerprint: "Empremta pública completa",
+  generation: "Generació",
+  block: "Bloc",
+  request: "Sol·licitud de comprovació",
+  attempt: "Intent",
+  allocation: "Assignació",
+  series: "Sèrie / finalitat",
+  history: "Reserva / consum / esdeveniment / intent / resultat / hora",
+  language: "Idioma",
+  theme: "Tema",
+  light: "Clar",
+  dark: "Fosc",
+  newMode: "Kit nou",
+  resumeMode: "Torna a obrir un kit existent",
+  recoveryMode: "Comprova el full secret",
+  hostRequest: "Sol·licitud pública de configuració",
+  kitRequest: "Sol·licitud pública de comprovació del kit",
+  loadRequest: "Carrega la sol·licitud de configuració",
+  loadKit: "Carrega la sol·licitud de comprovació",
+  existingQuestion: "Ja hi ha un original mestre vigent per a aquest àmbit?",
+  yes: "Sí, utilitza la custòdia existent",
+  no: "No, crea el primer kit",
+  create: "Crea la clau",
+  passphrase: "Contrasenya",
+  confirmation: "Repeteix la contrasenya",
+  saveFile: "Desa la clau protegida",
+  secretPrint: "Imprimeix el full secret de recuperació",
+  originalPrint: "Imprimeix l’únic original públic",
+  originalKept: "He comprovat i conservat l’únic original utilitzable",
+  originalSpoiled: "Impressió fallida, malmesa o incerta",
+  incident: "Referència del registre públic",
+  beginCheck: "Comprova el fitxer desat",
+  savedFile: "Fitxer desat de la clau protegida",
+  reopen: "Torna a obrir el fitxer triat",
+  downloadRequest: "Desa la sol·licitud pública de comprovació",
+  receipt: "Desa el comprovant de la comprovació",
+  fileReceipt: "Comprovant del fitxer desat",
+  paperReceipt: "Comprovant del full secret",
+  verifyReceipts: "Verifica tots dos comprovants",
+  paper: "Transcriu el full de recuperació imprès",
+  checkPaper: "Comprova el full",
+  actualAttestation:
+    "He comprovat el full físic en una sessió neta, conservo el mateix original vigent, n’he registrat l’emissió i accepto els límits de la custòdia.",
+  attest: "Confirma la custòdia",
+  consult:
+    "He consultat l’original vigent, he comprovat els altres sistemes i l’historial i he reservat exactament aquestes files amb tinta.",
+  reserve: "Confirma la reserva",
+  consumed:
+    "He marcat a l’original que aquesta assignació s’ha consumit per a aquest esdeveniment, origen, node i operador. Un error no l’allibera mai.",
+  consume: "Signa l’assignació consumida",
+  saveInput: "Desa l’assignació pública",
+  saveKey: "Desa la clau pública",
+  snapshotPrint: "Imprimeix una còpia",
+  successor: "Persona designada per al relleu",
+  handover: "Atura per fer el traspàs",
+  retainedCopies: "Còpies de qui cedeix la custòdia conservades o comptabilitzades",
+  handoverAttestation:
+    "Qui assumeix la custòdia té el mateix original, l’historial, el fitxer, l’accés a la contrasenya i el full secret, ha comprovat les dues vies de recuperació i ha consultat el consum actual.",
+  finishHandover: "Registra el traspàs",
+  stop: "Atura les assignacions",
+  stopReason: "Referència de la pèrdua, el dubte o la disputa",
+  saveIncident: "Desa l’historial públic",
+  close: "Tanca i esborra les dades",
+  refusal: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  unsupported: "La criptografia no està disponible.",
+  paperLimit:
+    "Un comprovant registra una comprovació de l’eina. No demostra quin full físic has utilitzat, que només tu en tinguis la custòdia ni que l’hagis destruït. Tanca totes les sessions de l’eina, obre una sessió neta només per a la recuperació i transcriu el full imprès real.",
+  originalUnknown:
+    "S’ha emès l’original i se’n desconeix el resultat d’impressió. Comprova què ha passat amb el full abans de continuar. No s’imprimeix automàticament un segon original.",
+  existingCare:
+    "Utilitza l’original vigent i el sistema de signatura de qui ja té la custòdia. No creïs un kit de substitució. Per tornar a obrir un kit creat amb aquesta eina, carrega la sol·licitud pública de comprovació i el fitxer desat.",
+  state: "Progrés",
+  bindings: "Aquesta configuració",
+  event: "Esdeveniment",
+  source: "Origen",
+  node: "Node del sistema",
+  operator: "Administrador",
+  reservation: "Reserva / consum",
+  eventAttempt: "Esdeveniment / intent",
+  result: "Resultat",
+  time: "Hora",
+  originalIssue: "Emissió de l’original / responsable de la custòdia / data / resultat d’impressió",
+  saveBlock: "Desa el bloc signat",
+  paperChecked: "S’ha comprovat la clau en paper",
+  ready: "A punt",
+  required: "Completa aquest camp.",
+  invalid: "Comprova aquest camp.",
+  correct: "Alguns camps no són vàlids.",
+  selected: "Seleccionat",
+  noParallel:
+    "Confirmo que no hi ha cap màquina anterior per a aquesta configuració ni cap configuració paral·lela. Això no atura cap altra màquina a distància.",
+};
+const valencia: typeof en = {
+  ...ca,
+  separate:
+    "Utilitza l’eina guardada sense connexió a l’ordinador independent de la persona responsable de la custòdia.",
+  snapshotWarning:
+    "Esta còpia pot estar desactualitzada. No pot substituir l’original vigent en paper.",
+  secretWarning: "Qui tinga este full pot signar.",
+  exhaustion:
+    "No reutilitzes cap entrada consumida, ni tan sols si l’intent ha fallat o s’ha abandonat. Quan s’esgoten les entrades, para’t i obtén un bloc reservat per separat.",
+  handoverCare:
+    "Para les assignacions durant el traspàs. Designa qui et rellevarà i lliura-li este original, l’historial, el fitxer, l’accés a la contrasenya i el full secret. Torna a comprovar les dues vies de recuperació i el consum actual. Controla les còpies secretes de qui cedeix la custòdia, perquè no perd l’accés automàticament.",
+  loss: "Para’t si es perd l’original mestre o totes les còpies de signatura, si no saps quin original és vigent o si hi ha una disputa sobre la custòdia. Conserva l’historial per resoldre l’incident externament. No crees cap altre original mestre ni suposes quins noms estan lliures.",
+  existingQuestion: "Ja hi ha un original mestre vigent per a este àmbit?",
+  saveFile: "Guarda la clau protegida",
+  beginCheck: "Comprova el fitxer guardat",
+  savedFile: "Fitxer guardat de la clau protegida",
+  downloadRequest: "Guarda la sol·licitud pública de comprovació",
+  receipt: "Guarda el comprovant de la comprovació",
+  fileReceipt: "Comprovant del fitxer guardat",
+  consult:
+    "He consultat l’original vigent, he comprovat els altres sistemes i l’historial i he reservat exactament estes files amb tinta.",
+  consumed:
+    "He marcat a l’original que esta assignació s’ha consumit per a este esdeveniment, origen, node i operador. Un error no l’allibera mai.",
+  saveInput: "Guarda l’assignació pública",
+  saveKey: "Guarda la clau pública",
+  handover: "Para per fer el traspàs",
+  stop: "Para les assignacions",
+  saveIncident: "Guarda l’historial públic",
+  paperLimit:
+    "Un comprovant registra una comprovació de l’eina. No demostra quin full físic has utilitzat, que només tu en tingues la custòdia ni que l’hages destruït. Tanca totes les sessions de l’eina, obre una sessió neta només per a la recuperació i transcriu el full imprès real.",
+  existingCare:
+    "Utilitza l’original vigent i el sistema de signatura de qui ja té la custòdia. No crees un kit de substitució. Per tornar a obrir un kit creat amb esta eina, carrega la sol·licitud pública de comprovació i el fitxer guardat.",
+  bindings: "Esta configuració",
+  saveBlock: "Guarda el bloc signat",
+  required: "Completa este camp.",
+  invalid: "Comprova este camp.",
+  noParallel:
+    "Confirme que no hi ha cap màquina anterior per a esta configuració ni cap configuració paral·lela. Això no para cap altra màquina a distància.",
+};
+const words = { en, es, "ca-ES": ca, "ca-ES-valencia": valencia };
+
 export function custodyStrings(locale: CustodyLocale) {
-  return locale === "es" ? es : en;
+  return words[locale];
 }
+const regionalValues = {
+  ...seriesPurposeCa,
+  production: "Producció",
+  preproduction: "Preproducció",
+};
 const valueLabels: Record<
   CustodyLocale,
   Readonly<Record<(typeof seriesPurposes)[number] | "production" | "preproduction", string>>
 > = {
+  "ca-ES": regionalValues,
+  "ca-ES-valencia": regionalValues,
   en: {
     standard: "Simplified invoices (tickets)",
     full: "Full invoices",
@@ -265,7 +432,22 @@ export function custodyValueLabel(value: string, locale: CustodyLocale): string 
   const labels: Readonly<Record<string, string>> = valueLabels[locale];
   return labels[value] ?? value;
 }
+const regionalStates = {
+  new: "Sense comprovar",
+  "file-saved-unchecked": "Comprova el fitxer desat",
+  "file-checked": "Recuperacions verificades",
+  "paper-check-pending": "Comprova el full imprès",
+  ready: "A punt per reservar",
+  handover: "Assignacions en pausa pel traspàs",
+  stopped: "Assignacions aturades",
+};
 const stateLabels = {
+  "ca-ES": regionalStates,
+  "ca-ES-valencia": {
+    ...regionalStates,
+    "file-saved-unchecked": "Comprova el fitxer guardat",
+    stopped: "Assignacions parades",
+  },
   en: {
     new: "Not checked",
     "file-saved-unchecked": "Check the saved file",

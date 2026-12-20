@@ -1,3 +1,4 @@
+import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
   AEAT_CERTIFICATE_CODE_MESSAGES,
@@ -1067,6 +1068,24 @@ const topics: {
     english: initialOwnerStrings.en,
     base: initialOwnerWords("ca-ES"),
     overrides: initialOwnerValencia,
+  },
+  {
+    name: "Catalan and Valencian fiscal filing and certificates",
+    english: AEAT_CERTIFICATE_STRINGS.en,
+    base: AEAT_CERTIFICATE_STRINGS["ca-ES"],
+    overrides: AEAT_CERTIFICATE_STRINGS["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian certificate refusals",
+    english: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "en"),
+    base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "ca-ES"),
+  },
+  {
+    name: "Catalan and Valencian outside custody",
+    english: custodyStrings("en"),
+    base: custodyStrings("ca-ES"),
+    overrides: custodyStrings("ca-ES-valencia"),
+    sameAsEnglish: [],
   },
   {
     name: "Catalan and Valencian fiscal setup prompts",
