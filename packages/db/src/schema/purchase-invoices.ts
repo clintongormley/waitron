@@ -54,7 +54,7 @@ export const purchaseInvoices = table(
       sql`cast(${t.issuedOn} as integer)`,
     ),
     // Supports the monthly deducible aggregate's `received_on` bucketing.
-    index("purchase_invoices_tenant_received_idx").on(t.receivedOn),
+    index("purchase_invoices_received_idx").on(t.receivedOn),
     check("purchase_invoices_regime_ck", enumCheck(t.regime)),
     check(
       "purchase_invoices_deductible_proportion_ck",

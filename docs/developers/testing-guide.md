@@ -379,12 +379,13 @@ Read the header comment of `packages/db/src/testing/schema-conformance.ts`, and
 
 Two other checks in the tree look at the schema, and knowing what they leave out is how to see what
 this one is for. `scripts/schema-constraints.test.ts` holds every set's built database to three
-hand-written lists and only notices an entry the schema is MISSING; note that only two of the three
+hand-written lists, noticing only an entry the schema is MISSING, and fails any schema object whose
+SQL text contains "tenant"; note that only two of the three
 match by name — its foreign-key list is `[child table, child columns, parent table]`, not a name,
 while its unique indexes and its check constraints are matched by name. The
 `schema-ownership.test.ts` several packages carry checks the table names a barrel exports against a
 hand-written list of the tables that package owns. Neither of them reads a column's own definition
-or what an object SAYS, in any systematic way. So a retyped column, a nullability or a default that
+or what an object SAYS, in any systematic way, beyond that one word. So a retyped column, a nullability or a default that
 moved, a referential action dropped, a foreign key pointing at the wrong parent column, an index's
 columns or its filter, or a changed check-constraint body went unnoticed until a query failed at
 runtime. Those are what the factory compares. The one narrow exception, so nobody reads "unnoticed"

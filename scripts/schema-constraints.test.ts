@@ -12,8 +12,8 @@ import { modulesWithSets, packageDirOf } from "../packages/module/src/module.js"
  *
  * A constraint that lives only in hand-written migration SQL disappears the moment a set is
  * regenerated from the TypeScript schema, and nothing else in the tree notices. The lists below are
- * the contract, checked one way only: a listed constraint missing from the built schema fails, and
- * a constraint nobody listed passes unseen.
+ * the contract: a listed constraint missing from the built schema fails, and a constraint nobody
+ * listed passes unseen. Separately, any schema object whose SQL text contains "tenant" fails.
  *
  * WHAT IT DOES NOT COVER. It reads the schema the migrations build; it does not try an offending
  * INSERT, so it cannot tell a constraint SQLite records from one SQLite enforces — `foreign_keys`
@@ -21,7 +21,7 @@ import { modulesWithSets, packageDirOf } from "../packages/module/src/module.js"
  * `packages/store/src/index.test.ts`. It matches a unique index and a check constraint by NAME, so
  * one renamed and left otherwise intact fails here, while one whose COLUMNS or PREDICATE changed
  * under a kept name passes. It reads a check's name out of the built schema's `CREATE TABLE` TEXT.
- * And it says nothing about indexes that are not unique.
+ * Apart from that "tenant" check, it says nothing about indexes that are not unique.
  *
  * TWO KEYS ARE ABSENT from the foreign-key list: `products(image)` and `sections(image)`, both
  * naming a `media_images` filename, are held by triggers instead.
@@ -429,7 +429,7 @@ const EXPECTED_UNIQUE_INDEXES = [
   "routing_cells_no_category_zone_key",
   "routing_cell_periods_cell_period_key",
   "printers_endpoint_uq",
-  "print_agents_tenant_node_key",
+  "print_agents_node_key",
   "printers_local_key_key",
   "product_modifiers_product_extra_uq",
   "product_modifiers_product_option_uq",
@@ -992,6 +992,26 @@ function checkConstraintNamesIn(connection) {
   return names;
 }
 
+function schemaObjectsMentioning(connection, pattern) {
+  return connection
+    .prepare(`select name, sql from sqlite_master`)
+    .all()
+    .filter((row) => pattern.test(String(row.sql ?? "")))
+    .map((row) => String(row.name));
+}
+
+describe("schemaObjectsMentioning, on a hand-built schema", () => {
+  it("finds an index and a constraint by their SQL text", () => {
+    const connection = new DatabaseSync(":memory:");
+    connection.exec(`
+      CREATE TABLE indexed (a INTEGER);
+      CREATE INDEX tenant_x ON indexed (a);
+      CREATE TABLE checked (a INTEGER, CONSTRAINT 'tenant_s' CHECK (a > 0));
+    `);
+    expect(schemaObjectsMentioning(connection, /tenant/i).sort()).toEqual(["checked", "tenant_x"]);
+  });
+});
+
 describe("the schema the migrations build", () => {
   const connection = buildSchema();
 
@@ -1020,5 +1040,9 @@ describe("the schema the migrations build", () => {
   it("carries every check constraint the product declares", () => {
     const found = checkConstraintNamesIn(connection);
     expect(EXPECTED_CHECK_CONSTRAINTS.filter((name) => !found.has(name))).toEqual([]);
+  });
+
+  it("has no schema object whose SQL mentions the removed tenant column", () => {
+    expect(schemaObjectsMentioning(connection, /tenant/i)).toEqual([]);
   });
 });

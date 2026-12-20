@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f53e7915-c884-445b-ad88-f2e923c47781",
+  "id": "20b0614a-2d9e-4af7-8cbd-d425b826690b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5914,8 +5914,8 @@
         }
       },
       "indexes": {
-        "print_agents_tenant_node_key": {
-          "name": "print_agents_tenant_node_key",
+        "print_agents_node_key": {
+          "name": "print_agents_node_key",
           "columns": [
             "node_id"
           ],
@@ -8886,8 +8886,8 @@
           ],
           "isUnique": true
         },
-        "purchase_invoices_tenant_received_idx": {
-          "name": "purchase_invoices_tenant_received_idx",
+        "purchase_invoices_received_idx": {
+          "name": "purchase_invoices_received_idx",
           "columns": [
             "received_on"
           ],

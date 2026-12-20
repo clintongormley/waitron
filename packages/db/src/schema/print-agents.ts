@@ -26,6 +26,6 @@ export const printAgents = table(
   },
   (t) => [
     // At most one self-enrolled agent per node; NULLs are distinct, so agents with no node are unconstrained.
-    unique("print_agents_tenant_node_key").on(t.nodeId),
+    unique("print_agents_node_key").on(t.nodeId),
   ],
 );
