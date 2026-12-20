@@ -163,6 +163,14 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
     isNull(sales.correctsSaleId),
     neitherVoidedNorReissued(q, saleId),
     not(leftUnpaid(q, saleId)),
+    noDeliveryUnderway(q, saleId),
+  )!;
+}
+
+/** No original print of the sale printed or still trying, and no delivery of it that may have
+ * arrived. `saleId` names `sales.id` or a column equal to it. */
+export function noDeliveryUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
+  return and(
     notExists(
       q
         .select({ one: sql`1` })

@@ -32,6 +32,7 @@ import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
+import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
 import {
   receiptCopiesOf,
   receiptDocumentsOf,
@@ -302,14 +303,12 @@ export function mountTillSaleReceiptRoutes(
             recipient,
             transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
           });
-        const [version, ...corrections] = await receiptDocumentsOf(
-          tx,
-          id,
-          await zonedOwnSale(tx, session, id),
-          requestKey,
-        );
+        const ownSaleId = await zonedOwnSale(tx, session, id);
+        const owed = await owedEarlierDocumentsOf(tx, id, ownSaleId, requestKey);
+        const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId, requestKey);
         const attempt = await email(version!);
         for (const saleId of corrections) await email(saleId);
+        await deliverOwedEarlier(tx, owed, session.personId, email);
         return attempt;
       });
       return c.json(attempt);

@@ -54,6 +54,7 @@ import {
   requestEmailDelivery,
   retryEmailDelivery,
 } from "./invoice-delivery-actions.js";
+import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
 import { receiptCopiesOf, receiptDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
 
 const STATUS: Record<string, ContentfulStatusCode> = {
@@ -341,9 +342,11 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               recipient,
               transport: () => Promise.resolve(transport),
             });
+          const owed = await owedEarlierDocumentsOf(tx, id, ownSaleId, requestKey);
           const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId, requestKey);
           const attempt = await email(version!);
           for (const saleId of corrections) await email(saleId);
+          await deliverOwedEarlier(tx, owed, personId, email);
           return attempt;
         });
         return c.json(attempt);

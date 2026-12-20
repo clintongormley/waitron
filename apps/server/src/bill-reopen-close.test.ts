@@ -799,7 +799,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
     const [correction] = await correctivesOf(receiptId);
     const [ticket, ...more] = await ticketsSince(was.jobs);
-    expect(more).toEqual([]);
+    expect(more.map(({ saleId }) => saleId)).toEqual([receiptId]);
     expect(ticket!.saleId).toBe(correction!.id);
     expect(await statusOf(venue, id)).toBe("placed");
   });
