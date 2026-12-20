@@ -2805,32 +2805,37 @@ describe("menu-screen", () => {
     expect(updateCategory).toHaveBeenCalledExactlyOnceWith("c1", { name: "Starters" });
   });
 
-  it("does not reopen folder Rename on Back after opening a product during a save", async () => {
-    const before = location.href;
-    onTestFinished(() => history.replaceState(null, "", before));
-    history.replaceState(null, "", "/products/rename-folder/c1/category/c1");
-    const save = deferred<CategorySummary>();
-    const updateCategory = vi.fn().mockReturnValue(save.promise);
-    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
-      api: stubApi({ updateCategory }),
-    });
-    const table = await productTable(el);
-    await expect
-      .poll(() => table.shadowRoot!.activeElement?.getAttribute("name"))
-      .toBe("category-name");
-    await userEvent.keyboard("Starters{Tab}");
-    expect(updateCategory).toHaveBeenCalledExactlyOnceWith("c1", { name: "Starters" });
-    table
-      .shadowRoot!.querySelector<HTMLAnchorElement>('tr[data-row-key="p1"] a.row-activate')!
-      .click();
-    await expect.poll(() => editor(el).open).toBe(true);
-    save.resolve({ ...categories[0]!, name: "Starters" });
-    await flush(el);
-    history.back();
-    await expect.poll(() => editor(el).open).toBe(false);
-    expect(location.pathname).toBe("/products/category/c1");
-    expect(list(el).renameId).toBeNull();
-  });
+  it.each(["Edit", "Add"])(
+    "Back after %s during a save leaves folder Rename closed",
+    async (action) => {
+      const before = location.href;
+      onTestFinished(() => history.replaceState(null, "", before));
+      history.replaceState(null, "", "/products/rename-folder/c1/category/c1");
+      const save = deferred<CategorySummary>();
+      const updateCategory = vi.fn().mockReturnValue(save.promise);
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+        api: stubApi({ updateCategory }),
+      });
+      const table = await productTable(el);
+      await expect
+        .poll(() => table.shadowRoot!.activeElement?.getAttribute("name"))
+        .toBe("category-name");
+      await userEvent.keyboard("Starters{Tab}");
+      expect(updateCategory).toHaveBeenCalledExactlyOnceWith("c1", { name: "Starters" });
+      if (action === "Add") emit(list(el), "add-product", { categoryId: "c1" });
+      else
+        table
+          .shadowRoot!.querySelector<HTMLAnchorElement>('tr[data-row-key="p1"] a.row-activate')!
+          .click();
+      await expect.poll(() => editor(el).open).toBe(true);
+      save.resolve({ ...categories[0]!, name: "Starters" });
+      await flush(el);
+      history.back();
+      await expect.poll(() => editor(el).open).toBe(false);
+      expect(location.pathname).toBe("/products/category/c1");
+      expect(list(el).renameId).toBeNull();
+    },
+  );
 
   it.each(["product/p1", "editor/new"])("opens %s ahead of folder Rename", async (route) => {
     const before = location.href;

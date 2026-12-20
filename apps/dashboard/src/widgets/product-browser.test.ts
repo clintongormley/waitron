@@ -165,7 +165,6 @@ it("keeps the next folder Rename address when the first save finishes", async ()
 it.each(["List", "Add category"])("clears folder Rename when choosing %s", async (action) => {
   const changeRename = vi.fn();
   const el = await mountBrowser({ renameId: "d", changeRename });
-  // A blur save must not clear the address on the view switch’s behalf.
   vi.mocked(el.api.updateCategory).mockReturnValue(new Promise(() => {}));
   await nameBox(el);
   if (action === "List") await chooseView(el, "List");
