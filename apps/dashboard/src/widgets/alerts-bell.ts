@@ -67,7 +67,14 @@ export class AlertsBell extends LitElement {
         scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
       .refusal-slot[data-empty] {
+        margin-block-end: var(--wt-space-1);
         --wt-floating-refusal-position: static;
+      }
+      [data-keep-open] + .refusal-slot[data-empty] {
+        margin-block-start: var(--wt-space-1);
+      }
+      [data-keep-open] + .refusal-slot:not([data-empty]) {
+        --wt-floating-refusal-offset: var(--wt-space-1);
       }
       .refusal-slot:not([data-empty]) {
         /* Cancel the popup's gap so the floating message never moves the first alert. */

@@ -88,6 +88,10 @@ export class CloudServicesScreen extends LitElement {
       [data-test="cloud-error"]:focus-visible {
         outline: none;
       }
+      [data-test="cloud-error"] + wt-form-actions {
+        /* The line already leaves the full gap. Offset the sticky bar's padding and border. */
+        margin-block-start: calc(-1 * var(--wt-space-2) - 1px);
+      }
       p,
       dl {
         margin-block: var(--wt-space-4);

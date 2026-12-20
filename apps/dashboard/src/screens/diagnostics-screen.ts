@@ -89,6 +89,9 @@ export class DiagnosticsScreen extends LitElement {
         flex: 1 1 calc(var(--wt-tap-min) * 5.5);
         min-width: 0;
       }
+      [data-first-read-failed] + :is(.log, .log-frame) {
+        margin-block-start: var(--wt-space-2);
+      }
       .log,
       .log-frame {
         margin: 0;
