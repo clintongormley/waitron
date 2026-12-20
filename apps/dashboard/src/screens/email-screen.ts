@@ -83,7 +83,7 @@ export class EmailScreen extends LitElement {
       .pause p {
         margin: 0;
       }
-      .list-refusal {
+      .list-refusal:has(+ [data-test="message-admin-sign-in"]) {
         --wt-floating-refusal-position: relative;
         margin-block-end: var(--wt-space-3);
       }
@@ -192,7 +192,9 @@ export class EmailScreen extends LitElement {
       if (id)
         this.#refuse(
           id,
-          this.canReadCaptured ? "email.test_inbox_unavailable" : "authorization.not_permitted",
+          this.inbox.mode !== "local_capture"
+            ? "email.test_inbox_unavailable"
+            : "authorization.not_permitted",
         );
     } else if (id !== this.#reading) void this.#open(id);
   }
@@ -472,8 +474,7 @@ export class EmailScreen extends LitElement {
       this.message = message;
       this.messageFailure = undefined;
       await this.updateComplete;
-      if (current())
-        this.renderRoot.querySelector("article h2")?.scrollIntoView({ block: "nearest" });
+      if (current()) this.renderRoot.querySelector("article")?.scrollIntoView({ block: "nearest" });
     } catch (error) {
       if (!current()) return;
       this.message = undefined;
@@ -550,6 +551,15 @@ export class EmailScreen extends LitElement {
         ${t(`email.${inbox.mode}`)}
       </p>
       ${this.#renderInboxPanel()}
+      ${
+        local && this.canReadCaptured
+          ? html`<div class="toolbar">
+              <wt-button variant="secondary" data-test="refresh" @click=${() => void this.#load()}>
+                ${t("email.refresh")}
+              </wt-button>
+            </div>`
+          : nothing
+      }
       ${this.#refusals.render(this.unavailable ? codeMessage(this.unavailable) : null, t("action.close"))}
       ${this.unavailable === "authorization.not_permitted" ? emailAdminSignIn(this, "message-admin-sign-in") : nothing}
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
@@ -559,11 +569,6 @@ export class EmailScreen extends LitElement {
   #renderLocal(inbox: EmailInbox): TemplateResult {
     const { messageFailure } = this;
     return html`
-      <div class="toolbar">
-        <wt-button variant="secondary" data-test="refresh" @click=${() => void this.#load()}>
-          ${t("email.refresh")}
-        </wt-button>
-      </div>
       ${
         inbox.messages.length === 0
           ? html`<div class="empty-list" data-test="inbox-empty">

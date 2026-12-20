@@ -1316,20 +1316,23 @@ describe("captured email addresses", () => {
     onTestFinished(() => history.replaceState(state, "", address));
   }
 
-  it("opens an older message outside the list and keeps its account link", async () => {
-    visit("/email/message/mail-1");
-    const messages = Array.from({ length: 50 }, (_, i) => ({
-      ...LOCAL.messages[0]!,
-      id: "recent-" + i,
-    }));
-    const { el, api: client } = await mount({ ...LOCAL, count: 51, messages });
-    await expect
-      .poll(() => q(el, "article h2")?.getBoundingClientRect().top)
-      .toBeLessThan(innerHeight);
-    expect(client.getTestEmail).toHaveBeenCalledWith("mail-1");
-    expect(q(el, "[data-test=message-body]")?.textContent).toContain("token=secret");
-    expect(q(el, "[data-test=message-link]")).not.toBeNull();
-  });
+  it.each([0, 50])(
+    "opens an older message outside %i rows with its account link",
+    async (length) => {
+      visit("/email/message/mail-1");
+      const messages = Array.from({ length }, (_, i) => ({
+        ...LOCAL.messages[0]!,
+        id: "recent-" + i,
+      }));
+      const { el, api: client } = await mount({ ...LOCAL, count: length + 1, messages });
+      await expect
+        .poll(() => q(el, "[data-test=message-body]")?.getBoundingClientRect().top)
+        .toBeLessThan(innerHeight);
+      expect(client.getTestEmail).toHaveBeenCalledWith("mail-1");
+      expect(q(el, "[data-test=message-body]")?.textContent).toContain("token=secret");
+      expect(q(el, "[data-test=message-link]")).not.toBeNull();
+    },
+  );
 
   it("retries the same message link after a temporary failure", async () => {
     visit("/email");
@@ -1370,6 +1373,7 @@ describe("captured email addresses", () => {
   it.each([
     [false, "local_capture"],
     [true, "smtp"],
+    [false, "smtp"],
   ] as const)("does not read a message with permission %s in %s", async (allowed, mode) => {
     visit("/email/message/mail-1");
     const client = api({ mode, count: 0, messages: [] });
@@ -1382,7 +1386,7 @@ describe("captured email addresses", () => {
     expect(q(el, "article")).toBeNull();
     expect(location.pathname).toBe("/email");
     const button = q(el, "[data-test=message-admin-sign-in]");
-    if (allowed) expect(button).toBeNull();
+    if (mode !== "local_capture") expect(button).toBeNull();
     else {
       expect(button?.textContent?.trim()).toBe(t("staff.sign_in_as_admin"));
       const notice = q(el, ".list-refusal wt-banner")!;
@@ -1405,6 +1409,11 @@ describe("captured email addresses", () => {
     });
     await expect.poll(() => q(el, ".message-list")).toBeTruthy();
     expect(location.pathname).toBe("/email");
+    const notice = q(el, ".list-refusal wt-banner")!;
+    expect(getComputedStyle(notice).position).toBe("absolute");
+    expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      q(el, "[data-test=refresh]")!.getBoundingClientRect().bottom,
+    );
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner")
         ?.message,
