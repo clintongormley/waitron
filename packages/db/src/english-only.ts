@@ -123,6 +123,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 5,
   },
+  "apps/server/src/testing/stream-loop-scenario.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 18,
+  },
   "apps/till/src/state/printer-order.test.ts": { reason: ACCENTED_INPUTS, findings: 6 },
   "packages/venue-service/src/configuration-transfer.test.ts": {
     reason: REAL_HOLIDAY_NAMES,

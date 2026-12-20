@@ -369,7 +369,7 @@ export async function runStreamLoopScenario(fixture: StreamLoopFixture): Promise
     const saleA = await fixtureSale(dirsA.venue, {
       nodeId: a.nodeId,
       seriesId: a.seriesId,
-      description: "Café",
+      description: "Coffee",
       baseAmount: "1.50",
       vatRate: "10.00",
     });
@@ -642,7 +642,7 @@ export async function runStreamLoopScenario(fixture: StreamLoopFixture): Promise
     const saleB = await fixtureSale(dirsB.venue, {
       nodeId: tradingB.WAITRON_NODE_ID!,
       seriesId: seriesB,
-      description: "Agua",
+      description: "Water",
       baseAmount: "2.00",
       vatRate: "10.00",
     });
