@@ -1,4 +1,5 @@
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { updateProduct } from "@waitron/menu";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { discountsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -1080,9 +1081,51 @@ describe("move a counter order into a party", () => {
     },
   );
 
-  it("keeps a room order parked when the chosen counter lacks its offer", async () => {
+  it("uses the counter offer and price for a room dish on another menu", async () => {
     const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Water", "2.00");
+    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Tarta", "12.00");
+    const lines = [{ menuItemId, quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.tables.zoneId,
+      lines,
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+    await move(
+      id,
+      { counter: { zoneId: v.counter.zoneId } },
+      { partyId: null, otherPartyId: null, placement },
+    );
+    expect(await lineRows(id)).toMatchObject([
+      { menuItemId: v.counterItem("Tarta"), unitPriceGross: 1500 },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
+  });
+
+  it("seats a counter dish under the table menu entry without sending it", async () => {
+    const id = randomUUID();
+    const tableId = await v.table("Another menu");
+    const lines = [{ menuItemId: counterBeer, quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId: v.item("Caña"), menuVersionId: expect.any(String) }] },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
+  });
+
+  it("keeps a room order parked when two counter offers match", async () => {
+    const id = randomUUID();
+    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Caña", "2.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1098,15 +1141,17 @@ describe("move a counter order into a party", () => {
       move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement }),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId, menuItemId },
+      params: { zoneId, menuItemId, reason: "ambiguous" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
   });
 
-  it("keeps the table free and the basket parked when the table lacks the original offer", async () => {
+  it("keeps the table free and the basket parked when published allergens differ", async () => {
     const tableId = await v.table("Table with another menu");
     const id = randomUUID();
-    const lines = [{ menuItemId: counterBeer, quantity: "1" }];
+    await inTx(v, (tx) => updateProduct(tx, v.productId("Water"), { allergens: { milk: {} } }));
+    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Water", "2.00");
+    const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
       unplaced: true,
@@ -1120,7 +1165,7 @@ describe("move a counter order into a party", () => {
       move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId: v.tables.zoneId, menuItemId: counterBeer },
+      params: { zoneId: v.tables.zoneId, menuItemId, reason: "allergens" },
     });
     expect(await snapshot([], [id], [tableId])).toEqual(before);
   });

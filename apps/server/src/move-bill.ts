@@ -11,14 +11,8 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import type { AllergyLineTick, AllergyMoveRead, AllergyPatch } from "@waitron/module";
-import {
-  AppError,
-  isUuid,
-  partyDisplayName,
-  decimalToThousandths,
-  stringToThousandths,
-} from "@waitron/shared";
+import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
+import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
@@ -32,16 +26,8 @@ import {
   refusePaymentInFlight,
   requireEditableOrder,
 } from "./working-order-edit-state.js";
-import { readContentLanguages } from "@waitron/menu";
-import { offerModifiers } from "./working-order-pricing.js";
-import { requireDishSelection } from "./line-recall.js";
-import {
-  draftPricingLine,
-  moveBillDraftsToParty,
-  parseDraftLines,
-  saveDraft,
-  type DraftLineInput,
-} from "./order-drafts.js";
+import { placementLines } from "./placement-lines.js";
+import { draftPricingLine, moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
   readBillEditState,
@@ -252,7 +238,6 @@ async function moveBillOnce(
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
-  const choices = new Map<string, ReturnType<typeof offerModifiers>["options"]>();
   if (placement) {
     if (
       path.partyId !== null ||
@@ -284,23 +269,6 @@ async function moveBillOnce(
         workingOrderId: billId,
         lineId: discounted.id,
       });
-    const menuItemIds = parents.flatMap(({ menuItemId }) => menuItemId ?? []);
-    const { offers } = await VENUE_SERVICE.listZoneOffers(tx, destination.zoneId, {
-      menuItemIds,
-      withDefault: false,
-    });
-    if (parents.some((dish) => dish.optionSnapshots.length)) {
-      const languages = await readContentLanguages(tx, cfg.locale);
-      for (const offer of offers) choices.set(offer.id, offerModifiers(offer, languages).options);
-    }
-    const offered = new Set(offers.map((offer) => offer.id));
-    for (const menuItemId of menuItemIds) {
-      if (!offered.has(menuItemId))
-        throw new AppError("service_zone.offer_not_allowed", {
-          zoneId: destination.zoneId,
-          menuItemId,
-        });
-    }
   }
   const affected = [
     billId,
@@ -370,38 +338,6 @@ async function moveBillOnce(
     );
     await enqueueKitchenAllergyChanges(tx, cfg, changes);
   };
-  const draftLines: DraftLineInput[] = [];
-  const assignments: { guestId: string; index: number }[] = [];
-  const checkPlacement = (lines: unknown, ticks: AllergyLineTick[] = []) => {
-    const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
-    const mismatch = () => new AppError("management.request_invalid", { field: "placement.lines" });
-    // One basket row can represent several portions, each assigned to a different guest.
-    let next = 0;
-    for (const input of parseDraftLines(lines)) {
-      let remaining = stringToThousandths(input.quantity);
-      while (remaining > 0) {
-        const dish = parked[next++];
-        if (
-          !dish ||
-          dish.menuItemId !== input.menuItemId ||
-          (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
-          dish.setMenuId !== (input.setMenuId ?? null)
-        )
-          throw mismatch();
-        requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
-        remaining -= decimalToThousandths(dish.quantity);
-        if (remaining < 0) throw mismatch();
-        const guestId = guests.get(dish.id);
-        if (guestId) assignments.push({ guestId, index: draftLines.length });
-        draftLines.push({
-          ...input,
-          quantity: dish.quantity,
-          noMerge: ticks.length > 0 || input.noMerge,
-        });
-      }
-    }
-    if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
-  };
   if (destination.kind === "counter" && placement && destination.zoneId !== null) {
     await refusePaymentInFlight(tx, [billId]);
     const context = await VENUE_SERVICE.resolveZoneContext(tx, destination.zoneId);
@@ -409,7 +345,14 @@ async function moveBillOnce(
       throw new AppError("management.request_invalid", { field: "counter.zoneId" });
     const owner = { orderId: billId };
     const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, owner);
-    checkPlacement(placement.lines, ticks);
+    const { draftLines, assignments } = await placementLines(
+      tx,
+      cfg.locale,
+      destination.zoneId,
+      parked,
+      placement.lines,
+      ticks,
+    );
     await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     await adoptZone(tx, cfg, billId, destination.zoneId, {
       takesOrders: true,
@@ -508,9 +451,17 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
-    if (placement) {
-      const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
-      checkPlacement(placement.lines, ticks);
+    const placed = placement
+      ? await placementLines(
+          tx,
+          cfg.locale,
+          destination.zoneId,
+          parked,
+          placement.lines,
+          (await VENUE_SERVICE.readPartyAllergy(tx, partyId)).ticks,
+        )
+      : undefined;
+    if (placed) {
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }
@@ -520,7 +471,8 @@ async function moveBillOnce(
     });
     await VENUE_SERVICE.allocateBillNumber(tx, billId, partyId);
     await moveBillDraftsToParty(tx, billId, partyId, expectedEdit);
-    if (placement) {
+    if (placed) {
+      const { draftLines, assignments } = placed;
       const saved = await saveDraft(
         tx,
         partyId,

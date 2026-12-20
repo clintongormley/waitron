@@ -1,14 +1,14 @@
-import type { LiveOffer, ProductAllergens } from "@waitron/shared";
+import type { FrozenOffer, LiveOffer, ProductAllergens } from "@waitron/shared";
 
 type Extra = { listId: string; productId: string };
 type Offer = Pick<LiveOffer, "id" | "menuId" | "productId" | "available" | "allergens"> & {
-  variants: Pick<LiveOffer["variants"][number], "id" | "available" | "allergens">[];
-  offeredModifiers: (
+  variants: readonly Pick<LiveOffer["variants"][number], "id" | "available" | "allergens">[];
+  offeredModifiers: readonly (
     | { kind: "options" }
     | {
         kind: "extras";
         id: string;
-        items: { productId: string; addAllergens: ProductAllergens | null }[];
+        items: readonly { productId: string; addAllergens: ProductAllergens | null }[];
       }
   )[];
 };
@@ -22,7 +22,7 @@ function declarations(value: ProductAllergens | null | undefined) {
   );
 }
 
-function extraAllergens(offer: Offer, extra: Extra) {
+function extraAllergens(offer: Offer | FrozenOffer, extra: Extra) {
   for (const list of offer.offeredModifiers) {
     if (list.kind === "extras" && list.id === extra.listId)
       return declarations(
@@ -32,19 +32,21 @@ function extraAllergens(offer: Offer, extra: Extra) {
 }
 
 export function placementOffer(
-  source: Offer,
+  source: Offer | FrozenOffer,
   variantId: string | null,
   extras: readonly Extra[],
   offers: readonly Offer[],
   orderableVersions: ReadonlyMap<string, string>,
 ) {
-  const variant = (offer: Offer) => offer.variants.find((entry) => entry.id === variantId);
+  const variant = (offer: Offer | FrozenOffer) =>
+    offer.variants.find((entry) => entry.id === variantId);
   const candidates = offers.filter(
     (offer) =>
       offer.productId === source.productId &&
       offer.available &&
       orderableVersions.has(offer.menuId) &&
-      (variantId === null || variant(offer)?.available),
+      (variantId === null ||
+        offer.variants.some((entry) => entry.id === variantId && entry.available)),
   );
   const original = candidates.find((offer) => offer.id === source.id);
   if (!original && candidates.length > 1) return "ambiguous";
