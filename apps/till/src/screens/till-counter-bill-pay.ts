@@ -15,6 +15,7 @@ import type { CounterPlacementOptions, TillCounterPlacement } from "./till-count
 
 interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPaying"> {
   placement: Pick<TillCounterPlacement, "parkForPayment" | "syncIfDirty" | "askCounterDeadEnds">;
+  defer(billId: string, visit: number): Promise<void>;
   basketHeld(): boolean;
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
@@ -41,6 +42,8 @@ export class TillCounterBillPay {
       (this.options.store.lines.length === 0 && this.host.basketPaidInPart() === undefined)
     )
       return;
+    const defer = (event as CustomEvent<{ defer?: boolean }>).detail?.defer;
+    if (defer && !this.options.capabilities().includes("close-deferred")) return;
     if (this.options.refuseOverLimit(false)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.onCounterBillPay(event, false, joinedAgreement(lateSend, confirmed), zoneId);
@@ -112,6 +115,7 @@ export class TillCounterBillPay {
         (await this.options.reloadCounterOrder(id, session)) !== "read"
       )
         return;
+      if (defer) return await this.host.defer(id, session);
     } catch (error) {
       refused = true;
       if (this.options.askChangedDish(error, "pay", () => retry(lateSend))) return;

@@ -7,6 +7,7 @@ import {
   dishAndExtraLineIds,
 } from "./bill-discount-row.js";
 import "./modifier-picker.js";
+import { counterBillActions, counterNameDialog } from "../screens/counter-bill-actions.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -15,7 +16,6 @@ import { counterAddition } from "../state/counter-round.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
-import { billNoteMenu } from "./bill-note-menu.js";
 import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
@@ -49,6 +49,7 @@ import { adjustableListing, billGross, storedListing } from "../state/adjust-tar
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
   basketBillAdjust,
+  discountBill,
   basketExtraActions,
   basketLineActions,
   emitBasketAdjustment,
@@ -88,7 +89,10 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true }) stacked = false;
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
   @property({ type: Boolean }) compactRows = false;
+  @property() counterHeading = "";
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
+  @property({ type: Boolean }) canDefer = false;
+  @property({ type: Boolean }) paymentUnconfirmed = false;
   @property({ type: Boolean }) canTransfer = false;
   @property() counterName = "";
   @property({ attribute: false }) counterBack?: () => void;
@@ -128,6 +132,9 @@ export class TillBasket extends LitElement {
   #listedExtras = new Map<number, TabLine[]>();
   #listedTotal: Decimal = decimal("0");
   @property({ attribute: false }) makeAtStations: Station[] = [];
+
+  @state() private namingVisit?: number;
+  #nameRetry?: { visit: number; label: string; base: string | undefined };
 
   /** The line whose note editor is open, by the line itself rather than its place: other lines move
    * under it (a remove elsewhere, another basket showing the same order), and a note, which can
@@ -531,16 +538,29 @@ export class TillBasket extends LitElement {
       ? store.label || t("floor.unsent_bill_unnumbered")
       : "";
     const kitchenNote = this.#kitchenNote(billLabel, busy);
+    const listing = storedListing(store, this.storedLines);
+    const adjustable =
+      this.readOnly || this.counterRound
+        ? null
+        : adjustableListing(this.store, listing, this.orderInFlight);
     const noteMenu =
       billLabel && !this.hideKitchenNote
-        ? billNoteMenu(
-            billLabel,
-            store.kitchenNote,
+        ? counterBillActions(
+            this,
             busy,
-            this.placeOrderPanels,
-            () => this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
-            this.counterInvoice,
-            this.canTransfer,
+            this.counterTicket && adjustable
+              ? () => discountBill(this, this.#listedTotal)
+              : undefined,
+            this.counterTicket &&
+              !this.readOnly &&
+              !this.counterRound &&
+              store.label?.trim() &&
+              (!store.persisted ||
+                listing?.lines.every(
+                  (row) => row.sentAt === null && row.firedAt === null && row.state === null,
+                ))
+              ? () => (this.namingVisit = store.loadGeneration)
+              : undefined,
           )
         : nothing;
     const beforeLines = this.counterTicket
@@ -555,7 +575,24 @@ export class TillBasket extends LitElement {
       : billLabel
         ? noteMenu
         : kitchenNote;
-    const afterLines = billLabel ? kitchenNote : nothing;
+    const afterLines = html`${billLabel ? kitchenNote : nothing}
+    ${
+      this.namingVisit === store.loadGeneration
+        ? counterNameDialog(
+            this,
+            billLabel,
+            this.#nameRetry?.visit === store.loadGeneration && this.#nameRetry.base === store.label
+              ? this.#nameRetry.label
+              : undefined,
+            (label) => {
+              this.#nameRetry = label
+                ? { visit: store.loadGeneration, label, base: store.label }
+                : undefined;
+              this.namingVisit = undefined;
+            },
+          )
+        : nothing
+    }`;
     if (lines.length === 0) {
       return html`${beforeLines} ${this.#pausedNote()}
       ${this.counterTicket ? nothing : emptyReadMessage(t("basket.empty"))} ${afterLines}`;
@@ -566,12 +603,7 @@ export class TillBasket extends LitElement {
       const line = lines[index];
       return line === undefined ? [] : [[line, index] as const];
     });
-    const listing = storedListing(this.store, this.storedLines);
     const recordedLine = this.modifierLine ? this.#sentLine(this.modifierLine) : undefined;
-    const adjustable =
-      this.readOnly || this.counterRound
-        ? null
-        : adjustableListing(this.store, listing, this.orderInFlight);
     const rows = shown.map(([line, index]) => {
       const listed = this.#listed(line, listing);
       const recorded = listed ?? this.#sentLine(line);
@@ -776,7 +808,8 @@ export class TillBasket extends LitElement {
         })}
       </div>
       ${this.discounts === null ? nothing : discountFoot(this.discounts)}
-      ${adjustable === null ? nothing : basketBillAdjust(this, this.#listedTotal)} ${afterLines}
+      ${(this.counterTicket && noteMenu !== nothing) || adjustable === null ? nothing : basketBillAdjust(this, this.#listedTotal)}
+      ${afterLines}
       ${leavingSheet(
         this.modifierLine && this.#modifierSelection
           ? html`<till-modifier-picker

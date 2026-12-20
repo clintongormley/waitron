@@ -1,0 +1,115 @@
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, t } from "../i18n/t.js";
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { namedOrderNumber } from "../widgets/order-number.js";
+import { kitchenNoteActionRow } from "../widgets/table-party-actions.js";
+import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
+import type { TillCounterScreen } from "./till-counter-screen.js";
+import { html, nothing } from "lit";
+import "../widgets/bill-name-dialog.js";
+import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
+import type { TillBasket } from "../widgets/basket.js";
+
+export function counterNameDialog(
+  basket: TillBasket,
+  billLabel: string,
+  retry: string | undefined,
+  close: (label?: string) => void,
+) {
+  const { store } = basket;
+  const visit = store.loadGeneration;
+  return html`<till-bill-name-dialog
+    counter
+    .bill=${billLabel}
+    .value=${retry ?? store.label}
+    .savedValue=${store.label}
+    .panelInset=${basket.readOrderSheetInsets?.().start ?? 0}
+    @bill-name-cancel=${() => close()}
+    @bill-name-confirm=${(event: CustomEvent<BillNameDetail>) => {
+      const label = event.detail.name;
+      if (!label || visit !== store.loadGeneration) return;
+      close(label);
+      if (!store.persisted) store.label = label;
+      else
+        basket.dispatchEvent(
+          new CustomEvent("park-order", {
+            bubbles: true,
+            composed: true,
+            detail: { label, correctName: true },
+          }),
+        );
+    }}
+  ></till-bill-name-dialog>`;
+}
+
+export function counterTitles(screen: TillCounterScreen, amount: string | null) {
+  const number = screen.heldOrderNumber ?? screen.roundNumber;
+  const name = screen.heldOrderName;
+  const listing = [...screen.heldOrders, ...screen.counterWaiting].find(
+    (o) => o.id === screen.store.id,
+  );
+  return {
+    title: namedOrderNumber(number, name, listing) ?? t("counter.floor_new"),
+    heading: [
+      number === undefined ? t("counter.floor_new") : orderLabelFor(number),
+      name,
+      amount === null ? null : formatMoney(amount, currentLocale()),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
+export function counterBillActions(
+  basket: TillBasket,
+  busy: boolean,
+  discount?: () => void,
+  rename?: () => void,
+) {
+  const invoice = basket.counterInvoice;
+  const emit = (name: string) => (event: Event) =>
+    event.currentTarget?.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
+  return orderBillSheet({
+    heading: basket.counterHeading,
+    place: basket.placeOrderPanels,
+    items: [
+      invoice
+        ? billActionRow("invoice.full", emit("choose-invoice"), {
+            action: "full-invoice",
+            disabled: busy || invoice.disabled,
+          })
+        : nothing,
+      rename ? billActionRow("counter.name_order", rename, { disabled: busy }) : nothing,
+      kitchenNoteActionRow(
+        basket.store.kitchenNote,
+        () => basket.shadowRoot?.querySelector("till-order-kitchen-note")?.openEditor("menu"),
+        busy,
+      ),
+      discount ? billActionRow("table.discount_bill", discount, { hook: "discount" }) : nothing,
+      basket.canDefer
+        ? billActionRow(
+            "deferred_close.title",
+            () =>
+              basket.dispatchEvent(
+                new CustomEvent("counter-bill-pay", {
+                  bubbles: true,
+                  composed: true,
+                  detail: { defer: true },
+                }),
+              ),
+            {
+              action: "defer",
+              disabled: busy || basket.paymentUnconfirmed,
+              description: basket.paymentUnconfirmed ? t("deferred_close.payment_unconfirmed") : "",
+            },
+          )
+        : nothing,
+      basket.canTransfer
+        ? billActionRow("department_transfer.short", emit("open-transfers"), {
+            action: "transfers",
+            disabled: busy,
+          })
+        : nothing,
+    ],
+  });
+}

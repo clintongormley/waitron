@@ -148,7 +148,7 @@ export function counterTicketMenu(screen: HTMLElement) {
   return screen
     .shadowRoot!.querySelector("till-basket")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      "wt-row-actions.bill-actions",
+      "wt-row-actions.bill-menu",
     )!;
 }
 

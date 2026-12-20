@@ -54,6 +54,7 @@ import {
 } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   cleanupWidgets,
+  counterTicketMenu,
   loadPhoneFont,
   mountWidget,
   PHONE_FONT,
@@ -274,6 +275,7 @@ it.each(["fresh", "parked"])(
       await price("22.00").toBeVisible();
       counter.store.removeLine(2);
       counter.store.removeLine(1);
+      await flushCounter(el);
     } else {
       counter.store.addProduct(setMenuProduct({ ...folder, offer: soup }), "1", {
         setMenu: { id: copy.menuId },
@@ -641,7 +643,7 @@ it.each([
 );
 
 it.each([undefined, "F1/7"])(
-  "asks for an own receipt as before when Pay is opened again from deferred payment (invoice %s)",
+  "asks for an own receipt as before when staff open Pay after cancelling Defer payment (invoice %s)",
   async (invoiceNumber) => {
     const id = "placed-takeaway";
     const { el, counter, pay, toTakePart } = await takeawaySetMenuOnCounter(id, invoiceNumber, {
@@ -650,12 +652,16 @@ it.each([undefined, "F1/7"])(
         .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "close-deferred"] }),
     });
     emit(counter(), "pay-waiting-order", { id });
-    await pay();
-    await press(el, "[data-pay-deferred]");
-    expect(dialog(el)).toBeNull();
-    emit(el.shadowRoot!.querySelector("till-deferred-close-dialog")!, "deferred-close-cancel");
-    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await vi.waitFor(() => expect(counter().store.id).toBe(id));
     await flushCounter(el);
+    counterTicketMenu(counter()).querySelector<HTMLButtonElement>('[data-action="defer"]')!.click();
+    const closing = () => el.shadowRoot!.querySelector("till-deferred-close-dialog");
+    await vi.waitFor(() => expect(closing()).not.toBeNull());
+    expect(dialog(el)).toBeNull();
+    emit(closing()!, "deferred-close-cancel");
+    await vi.waitFor(() => expect(closing()).toBeNull());
+    expect(dialog(el)).toBeNull();
+    await pay();
     expect((await toTakePart()) !== null).toBe(invoiceNumber === undefined);
   },
 );

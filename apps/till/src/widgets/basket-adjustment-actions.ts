@@ -230,20 +230,23 @@ function adjustActions(
   </div>`;
 }
 
+export function discountBill(basket: EventTarget, total: Decimal) {
+  emitBasketAdjustment(basket, "discount", {
+    lineId: null,
+    name: t("adjust.whole_bill"),
+    quantity: null,
+    total,
+    unitTotal: null,
+  });
+}
+
 export function basketBillAdjust(basket: EventTarget, total: Decimal) {
   return html`<div class="bill-adjust">
     <wt-button
       size="sm"
       variant="secondary"
       data-discount-bill
-      @click=${() =>
-        emitBasketAdjustment(basket, "discount", {
-          lineId: null,
-          name: t("adjust.whole_bill"),
-          quantity: null,
-          total,
-          unitTotal: null,
-        })}
+      @click=${() => discountBill(basket, total)}
     >
       ${t("table.discount_bill")}
     </wt-button>

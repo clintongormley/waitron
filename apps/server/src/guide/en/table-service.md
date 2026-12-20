@@ -8,7 +8,7 @@ To discount a dish already sent, tap the dish and choose **Discount…** in its 
 table bill, choose **Discount the bill** from **⋮** at the top of the
 order. For a set menu, choose **Discount a set menu…** from the same **⋮**, then pick the set menu.
 At the Counter, once you open a parked order or a
-table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
+table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or open **⋮** at the top of the order and choose **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
 comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
@@ -79,7 +79,7 @@ Correct the payment amount and try again, or park the order to save the edits wi
 ## Add a note for a Counter bill {#counter-kitchen-note}
 
 To give the kitchen one instruction for the bill you have open, tap **⋮** above the basket and
-choose **Note for the kitchen**. Write the note and tap **Save**. To edit it, tap the note below
+choose **Kitchen note**. Write the note and tap **Save**. To edit it, tap the note below
 the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
 ## Ring up something not on the menu {#counter-custom-item}
@@ -1629,6 +1629,8 @@ on that till. It also keeps the basket there if it can’t confirm the save.
 
 Look for the order number under **Parked**. If the order needs a name for collection,
 Waitron asks when you choose **Pay** or **Send**.
+To correct that name before you send the order, open **⋮**, choose **Name this order**
+and tap **Save** after editing it. The order stays open.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
@@ -1933,8 +1935,10 @@ when the money the bill has already received covers the meal.
 
 ## Defer payment {#deferred-payment}
 
-Use this when the customer will pay the bill later, outside Waitron. Open **Pay** on the bill
-and choose **Defer payment** (where **Whole bill** is offered, choose it first).
+Use this when the customer will pay the bill later, outside Waitron. On a Counter order, open **⋮** at the top and choose **Defer payment**.
+If a payment on the order is still unconfirmed, the menu shows why you can’t defer payment.
+On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked Counter order, choose **Defer payment** there.
+On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.

@@ -599,7 +599,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const back = top.shadowRoot!.querySelector(".back wt-button")!;
   expect(back.querySelector('wt-icon[name="home"]')).toBeVisible();
   expect(back).toHaveAttribute("aria-label", "Bar de abajo");
-  expect(top.querySelector(".bill-actions")).toBeVisible();
+  expect(top.querySelector(".bill-menu")).toBeVisible();
   expect(screen.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
   const title = screen.shadowRoot!.querySelector("#counter-title")!;
   expect(title.textContent!.trim()).toBe(es["counter.floor_new"]);
@@ -706,7 +706,7 @@ it.each([
       expect(sheet.width).toBe(420);
       expect(sheet.left).toBeGreaterThanOrEqual(area.left - 0.5);
       expect(sheet.right).toBeLessThanOrEqual(area.right + 0.5);
-      expect(sheet.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+      expect(sheet.bottom).toBeCloseTo(height, 0);
     }
   },
 );

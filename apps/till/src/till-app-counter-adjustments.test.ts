@@ -1434,13 +1434,14 @@ describe("till-app: comping a stored counter order", () => {
 
   it("leaves focus on a control the person moved to while the basket looked for that Remove", async () => {
     const { el, remove, giveCheeseAway } = await freeDishWithCheese();
-    const discountBill = () => inBasket(el, "[data-discount-bill]")!;
+    const menuTrigger = () =>
+      inBasket(el, ".bill-menu")!.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
     const looked = basket(el).discountedControl.bind(basket(el));
     const looking = vi
       .spyOn(basket(el), "discountedControl")
       .mockImplementation(async (given, row) => {
         const control = await looked(given, row);
-        discountBill().focus();
+        menuTrigger().focus();
         return control;
       });
     await giveCheeseAway();
@@ -1448,7 +1449,7 @@ describe("till-app: comping a stored counter order", () => {
     await expect.poll(remove).not.toBeNull();
     await flush(el);
     await frames();
-    expect(holds(discountBill(), focused())).toBe(true);
+    expect(holds(menuTrigger(), focused())).toBe(true);
   });
 
   it("tells two Cheese extras of a dish apart in its Discount sheet by their prices, and sends each one's line", async () => {
@@ -1597,7 +1598,12 @@ describe("till-app: comping a stored counter order", () => {
 
   it("comps the whole stored order free", async () => {
     const el = await retrieved();
-    await press(el, inBasket(el, "[data-discount-bill]")!);
+    expect(inBasket(el, ".bill-adjust")).toBeNull();
+    await press(
+      el,
+      inBasket(el, ".bill-menu")!.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!,
+    );
+    await press(el, inBasket(el, ".bill-menu [data-discount-bill]")!);
     await expect.poll(() => sheet(el)).not.toBeNull();
     await chooseReason(el, "Complaint");
     expect(discountKindRadio(sheet(el)!, "free").getAttribute("aria-checked")).toBe("true");
@@ -5451,6 +5457,7 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       { listAdjustmentReasons: vi.fn().mockResolvedValue([onTheHouse, complaint]), ...overrides },
       { automaticZone: true },
     );
+    if (selector === "[data-discount-bill]") await userEvent.click(inBasket(el, ".bill-menu")!);
     const choice =
       selector === '[data-comp-line="1"]' ? await openedDiscount(el, 1) : inBasket(el, selector);
     const opener =

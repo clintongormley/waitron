@@ -1591,12 +1591,9 @@ export class TillApp extends LitElement {
     setError: (error) => (this.errorKey = error),
     refresh: (key) => this.#refreshAfterWrite("waiting", key),
   });
-  /** Each pay, card payment, place, collect or hold sent from the counter basket, and each request to
-   * open a bill payment on it that {@link TillCounterBillPay.onCounterBillPay} does not ignore outright, whether
-   * or not the dialog then opens. */
+  /** Count a Counter payment or deferral request even when its window never opens. */
   #counterSends = 0;
   #counterBillEdit?: CounterBillEdit;
-
   #canAddCounterRound(): boolean {
     const read = this.#counterBillEdit;
     return (
@@ -1999,6 +1996,7 @@ export class TillApp extends LitElement {
     counterExpectedEdit: (...args) => this.#counterExpectedEdit(...args),
     payLinesOnScreen: () => this.#paymentChecks.payLinesOnScreen(),
     counterPayLines: () => this.#paymentChecks.counterPayLines(),
+    goOn: (id, here) => !this.#paymentsPaused() && this.#copiedBills.goOn(id, "counter", here),
     saidInDialog: () => this.#saidInDialog(),
     paymentUnconfirmed: (...args) => this.#paymentUnconfirmed(...args),
     openBillPaying: (...args) => this.#paymentChecks.openBillPaying(...args),
@@ -3441,12 +3439,13 @@ export class TillApp extends LitElement {
     reloadCounterOrder: (...args) => this.#loading.reloadCounterOrder(...args),
     refreshListsAfterWrite: (...args) => this.#refreshListsAfterWrite(...args),
     afterVersionRefusal: (...args) => this.#afterVersionRefusal(...args),
-    counterBillName: () => this.#counterBillName(),
+    shownCounterBill: () => this.#shownCounterBill(),
     clearBasket: () => this.#clearBasket(),
   };
   readonly #counterPlacement = new TillCounterPlacement(this.#placementOptions);
   readonly #counterBillPay = new TillCounterBillPay(this.#placementOptions, {
     placement: this.#counterPlacement,
+    defer: (id, visit) => this.#deferredClose.openCounter(id, visit),
     basketHeld: () => this.basketHeld,
     basketPaidInPart: () => this.#basketPaidInPart(),
     billPaying: () => this.billPaying,
@@ -6353,6 +6352,7 @@ export class TillApp extends LitElement {
       payPrinter: () => this.#payPrinter,
       payResults: () => this.#payResults,
       paymentChecks: () => this.#paymentChecks,
+      paymentUnconfirmed: this.#paymentUnconfirmed.bind(this),
       paymentSent: this.#paymentSent.bind(this),
       paymentsOut: () => this.#paymentsOut,
       printPaymentSlip: this.#printPaymentSlip.bind(this),

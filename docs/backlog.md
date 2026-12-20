@@ -508,13 +508,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** Finish the Counter’s
-  unpaid order footer and bill menu.
+  unpaid order footer and move **Move to a table** and **Discard** from parked rows to the bill menu.
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
   [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
-
-- **A2043. The Counter and the zones on a phone: one way in and out (owner, 2026-12-13).**
-  Let staff correct a collection name in the Counter bill menu in A1988-2 PR 6.
-  [Detail](backlog/till.md#a2043-the-counter-and-the-zones-on-a-phone).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**

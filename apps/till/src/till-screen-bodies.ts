@@ -32,7 +32,7 @@ export class TillScreenBodies {
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
         .roundNumber=${this.options.placement.canAddCounterRound() ? this.options.counterBillEdit()?.roundNumber : undefined}
         .heldOrderNumber=${this.options.shownCounterBill()?.orderNumber}
-        .heldOrderName=${this.options.shownCounterBill() && (this.options.placement.counterBillName() ?? this.options.placement.store.label)}
+        .heldOrderName=${this.options.shownCounterBill() && (this.options.shownCounterBill()?.name ?? this.options.placement.store.label)}
         .sumUpConnected=${this.options.sumUpConnected()}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}
@@ -57,6 +57,8 @@ export class TillScreenBodies {
         .ordersReadFailed=${this.options.counterListRefresh().ordersReadFailed}
         .counterFloor=${this.options.showCounterFloor()}
         .incomingTransfers=${transfers ?? []}
+        .paymentUnconfirmed=${this.options.paymentUnconfirmed(this.options.placement.store.id)}
+        .canDefer=${this.options.bill.capabilities.includes("close-deferred")}
         .canTransfer=${canRequestTransfer(this.options.transfers().currentTabId, this.options.transferSnapshot()?.sent)}
         .live=${this.options.box().live}
         .refreshFloorOrders=${this.options.counterListRefresh().refreshOrders}

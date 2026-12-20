@@ -478,8 +478,11 @@ const closingTill = {
   capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
 };
 
-/** A held Counter order read back with `fromCopy` as given, and its Pay pressed. */
-async function payHeldCounterOrder(fromCopy: boolean, over: Record<string, unknown> = {}) {
+async function payHeldCounterOrder(
+  fromCopy: boolean,
+  over: Record<string, unknown> = {},
+  defer = false,
+) {
   api = stubApi({
     getTill: vi.fn().mockResolvedValue(closingTill),
     readCurrentOrders: vi.fn().mockResolvedValue(noOrders),
@@ -503,7 +506,12 @@ async function payHeldCounterOrder(fromCopy: boolean, over: Record<string, unkno
   const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
   emit(counter, "retrieve-order", { id: "wo-9" });
   await flush(el);
-  emit(counter, "counter-bill-pay", {});
+  if (defer)
+    counter
+      .shadowRoot!.querySelector("till-basket")!
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-action="defer"]')!
+      .click();
+  else emit(counter, "counter-bill-pay", {});
   await flush(el, 6);
   return el;
 }
@@ -530,18 +538,39 @@ it("asks before Pay on a Counter order from the copy, naming an unnamed one Coun
 const closing = (el: TillApp) => el.shadowRoot!.querySelector("till-deferred-close-dialog");
 
 async function confirmClose(el: TillApp): Promise<void> {
-  dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-deferred]")!.click();
-  await flush(el);
+  if (dialog(el)) {
+    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-deferred]")!.click();
+    await flush(el);
+  }
   expect(closing(el)).not.toBeNull();
   closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-confirm]")!.click();
   await flush(el, 8);
 }
 
+it("asks about a copied Counter order before opening Defer payment", async () => {
+  const el = await payHeldCounterOrder(true, {}, true);
+  expect(sheet(el)).not.toBeNull();
+  expect(closing(el)).toBeNull();
+  vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({
+    ...counterOrder(false),
+    revision: 3,
+  } as never);
+  await inSheet(el, "[data-copied-normal]");
+  await expect.poll(() => closing(el)?.bill?.total).toBe("30.00");
+  expect(answers()).toEqual([
+    ["wo-9", { expectedRevision: 2, expectedEdit: null, answer: "normal" }],
+  ]);
+});
+
 it("asks when Close as paid later on a Counter order is refused for an unanswered copied bill, and closes that window", async () => {
-  const el = await payHeldCounterOrder(false, {
-    closeDeferred: vi.fn().mockRejectedValue(unanswered("wo-9")),
-  });
-  expect(dialog(el)).not.toBeNull();
+  const el = await payHeldCounterOrder(
+    false,
+    {
+      closeDeferred: vi.fn().mockRejectedValue(unanswered("wo-9")),
+    },
+    true,
+  );
+  expect(closing(el)).not.toBeNull();
   vi.mocked(api.retrieveWorkingOrder).mockResolvedValue(counterOrder(true) as never);
   await confirmClose(el);
   await vi.waitFor(() => expect(sheet(el)).not.toBeNull());

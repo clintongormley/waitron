@@ -524,3 +524,106 @@ it("widening the Counter removes the phone Menu step and keeps the basket", asyn
   await settledAt(page.index + 1, page.pathname);
   expect(basketNames(el)).toEqual(["Lunch"]);
 });
+
+async function collectionOrder(label: string | null, sentAt: string | null) {
+  const setWorkingOrderLabel = vi.fn().mockResolvedValue({ revision: 1 });
+  const { el, api } = await retrievedCounterOrder(null, {
+    setWorkingOrderLabel,
+    retrieveWorkingOrder: vi.fn().mockResolvedValue({
+      ...placed,
+      id: "wo-1",
+      label,
+      billName: label,
+      serviceMode: "ticket_then_pay",
+    }),
+    getTabLines: vi.fn(async () => ({
+      revision: setWorkingOrderLabel.mock.calls.length,
+      lines: [
+        line({
+          id: "dish-1",
+          name: "Lunch",
+          unitPriceGross: "30.00",
+          sentAt,
+          firedAt: null,
+          state: null,
+        }),
+      ],
+    })),
+  });
+  return { el, api, setWorkingOrderLabel };
+}
+
+it.each([
+  ["unnamed", null, null],
+  ["sent", "Alex", "2026-12-19T13:00:00Z"],
+] as const)("omits Name this order when the Counter order is %s", async (_, label, sentAt) => {
+  const { el } = await collectionOrder(label, sentAt);
+  const rows = inCounter(el, "till-basket")[0]!.shadowRoot!.querySelectorAll("wt-menu-row");
+  const names = Array.from(rows, (row) => row.label);
+  expect(names.length).toBeGreaterThan(0);
+  expect(names).not.toContain("Name this order");
+});
+
+it("keeps a refused collection correction for retry without changing the saved name", async () => {
+  const { el, setWorkingOrderLabel } = await collectionOrder("Aelx", null);
+  setWorkingOrderLabel.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const edit = async () => {
+    const menu = counter(el)
+      .shadowRoot!.querySelector("till-basket")!
+      .shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await flush(el);
+    await userEvent.click(
+      [...menu.querySelectorAll("wt-menu-row")].find((row) => row.label === "Name this order")!,
+    );
+    await flush(el);
+    return inCounter(el, 'wt-input[name="billName"]')[0]!.shadowRoot!.querySelector("input")!;
+  };
+  await userEvent.fill(await edit(), "Alex");
+  await flush(el);
+  await press(el, "[data-name-save]");
+  expect(counter(el).store.label).toBe("Aelx");
+  expect((await edit()).value).toBe("Alex");
+  await press(el, "[data-name-save]");
+  expect(counter(el).store.label).toBe("Alex");
+  expect(setWorkingOrderLabel).toHaveBeenCalledTimes(2);
+  counter(el).store.label = "Sam";
+  await flush(el);
+  expect((await edit()).value).toBe("Sam");
+});
+
+it("corrects a stored collection name from the Counter bill menu after Back from Pay", async () => {
+  const { el, api, setWorkingOrderLabel } = await collectionOrder("Aelx", null);
+  await openCounterPay(el);
+  await pageEntry(/\/payment\/pay$/);
+  await pressBack(el);
+  await expect.poll(() => dialog(el)).toBeNull();
+  const basket = counter(el).shadowRoot!.querySelector("till-basket")!;
+  const menu = basket.shadowRoot!.querySelector("wt-row-actions")!;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await flush(el);
+  const rename = Array.from(menu.querySelectorAll("wt-menu-row")).find(
+    (row) => row.label === "Name this order",
+  );
+  expect(menu.querySelectorAll("wt-menu-row").length).toBeGreaterThan(0);
+  expect(menu.getAttribute("sheet-heading")).toBe("No. 7 · Aelx · €30.00");
+  expect(rename, "Name this order").toBeDefined();
+  await userEvent.click(rename!);
+  await flush(el);
+  expect(inCounter(el, "till-bill-name-dialog")[0]).toHaveProperty("value", "Aelx");
+  const input = inCounter(el, 'wt-input[name="billName"]')[0]!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "Alex");
+  await flush(el);
+  await press(el, "[data-name-save]");
+  expect(setWorkingOrderLabel).toHaveBeenCalledExactlyOnceWith("wo-1", {
+    label: "Alex",
+    revision: 0,
+    expectedEdit: null,
+  });
+  expect(basketNames(el)).toEqual(["Lunch"]);
+  expect(counter(el).store.label).toBe("Alex");
+  expect(counter(el).shadowRoot!.querySelector(".order-title")!.textContent).toContain("Alex");
+  await openCounterPay(el);
+  expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
+  expect(dialog(el)).toHaveProperty("billName", "Alex");
+});

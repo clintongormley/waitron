@@ -363,7 +363,7 @@ it.each([390, 700, 1024])(
     );
 
     const { basket } = await counterAt(width);
-    const more = basket.shadowRoot!.querySelector("wt-top-bar .bill-actions")!;
+    const more = basket.shadowRoot!.querySelector("wt-top-bar .bill-menu")!;
     expect(fromRight(more)).toBe(tableGap);
   },
 );
