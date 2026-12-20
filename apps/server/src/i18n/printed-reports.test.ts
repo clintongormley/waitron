@@ -63,3 +63,22 @@ describe("category sales wording", () => {
     },
   );
 });
+
+describe("regional category sales wording", () => {
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "fills the %s range, category path and singular/plural warning",
+    async (locale) => {
+      const { CATEGORY_SALES_WORDS } = await import("./category-sales-page.js");
+      const words = CATEGORY_SALES_WORDS[locale];
+      const spanish = CATEGORY_SALES_WORDS["es-ES"];
+      expect(words.range("first", "last")).toMatch(/^.+ first .+ last$/);
+      expect(words.day("first")).toMatch(/ first$/);
+      expect(words.directlyIn("Drinks")).toMatch(/ Drinks$/);
+      expect(words.incomplete(1)).toContain(" 1 ");
+      expect(words.incomplete(2)).toContain(" 2 ");
+      expect(words.incomplete(2).replace(" 2 ", " 1 ")).not.toBe(words.incomplete(1));
+      expect(words.range("first", "last")).not.toBe(spanish.range("first", "last"));
+      expect(words.incomplete(2)).not.toBe(spanish.incomplete(2));
+    },
+  );
+});

@@ -32,7 +32,7 @@ import {
   renderSaleCopy,
   type SaleCopy,
 } from "./orders-invoice-pdf.js";
-import { toLanguage } from "./personal-data-export-api.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import { resolveSessionLocale } from "./session-locale.js";
 import { taxOfficeMonthEntries, type TaxOfficeMonth } from "./tax-office-export.js";
 import { TAX_OFFICE_ROOM_BYTES, type TaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
@@ -298,7 +298,7 @@ export function mountTaxOfficeApi(app: Hono, deps: TaxOfficeApiDeps, log: Logger
         const month: TaxOfficeMonth = {
           month: raw,
           issued,
-          language: toLanguage(locale),
+          language: outputLanguage(locale),
           venue,
           at: new Date(),
         };

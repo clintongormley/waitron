@@ -6,6 +6,7 @@ import { civilDateOf } from "@waitron/reporting";
 import { codeOf, type Logger } from "@waitron/server-kit";
 import { decimal, toScale, type Decimal } from "@waitron/shared";
 import { TAX_OFFICE_EXPORT_WORDS } from "./i18n/tax-office-export.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { uniquePdfPath } from "./invoice-customer-data.js";
 import { copyOfSale, rememberedReceiptPrinters, type SaleCopy } from "./orders-invoice-pdf.js";
 import {
@@ -20,7 +21,7 @@ import type { TradingContext } from "./trading-context.js";
 export interface TaxOfficeMonth {
   month: string;
   issued: TaxOfficeFilter["issued"];
-  language: "en" | "es";
+  language: OutputLanguage;
   venue: string | null;
   at: Date;
 }
@@ -41,20 +42,20 @@ function csvCell(value: string): string {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
-function amountCell(value: Decimal, language: "en" | "es"): string {
+function amountCell(value: Decimal, language: OutputLanguage): string {
   return rateCell(toScale(value, 2), language);
 }
 
 const DECIMAL = /^-?\d+(\.\d+)?$/;
 
-function rateCell(text: string, language: "en" | "es"): string {
+function rateCell(text: string, language: OutputLanguage): string {
   if (!DECIMAL.test(text)) return csvCell(text);
-  return `"${language === "es" ? text.replace(".", ",") : text}"`;
+  return `"${language === "en" ? text : text.replace(".", ",")}"`;
 }
 
 export function renderTaxOfficeCsv(
   rows: readonly TaxOfficeInvoice[],
-  language: "en" | "es",
+  language: OutputLanguage,
   timeZone: string,
 ): Uint8Array {
   const w = TAX_OFFICE_EXPORT_WORDS[language].columns;

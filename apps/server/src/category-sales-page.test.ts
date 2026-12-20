@@ -3,6 +3,8 @@ import type { CategoryReport, CategoryTotal } from "@waitron/reporting";
 import { decimal } from "@waitron/shared";
 import { formatCategorySalesPage, type CategorySalesPageInput } from "./category-sales-page.js";
 import { printedCommands, printedLines } from "./testing/decode-ticket.js";
+import { CATEGORY_SALES_WORDS } from "./i18n/category-sales-page.js";
+import { prepareText } from "@waitron/printing";
 
 function node(
   over: Partial<Omit<CategoryTotal, "gross" | "net" | "direct">> & {
@@ -450,6 +452,34 @@ describe("formatCategorySalesPage", () => {
       }
     }
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "prints %s's words and money, no line wider than the paper",
+    (locale) => {
+      const words = CATEGORY_SALES_WORDS[locale];
+      const lines = page({ locale, extrasIntoDish: true });
+      expect(lines[0]).toBe(prepareText(words.heading.at_time_of_sale));
+      expect(words.heading.at_time_of_sale).not.toBe(
+        CATEGORY_SALES_WORDS["es-ES"].heading.at_time_of_sale,
+      );
+      expect(lines).toContain(prepareText(words.range("2026-06-10", "2026-06-11")));
+      expect(lines).toContain(prepareText(words.extrasIntoDish));
+      expect(lineFor(lines, "Drinks")).toMatch(/^Drinks +5,50 € +5,00 €$/);
+      expect(lineFor(lines, prepareText(words.uncategorised))).toMatch(/1,21 € +1,00 €$/);
+      for (const [paperWidth, columns] of [
+        ["58mm", 30],
+        ["80mm", 42],
+      ] as const) {
+        const printed = page({
+          locale,
+          extrasIntoDish: true,
+          printer: { paperWidth, resolution: "203dpi" },
+        });
+        expect(printed.join("\n")).toContain(prepareText(words.total));
+        for (const line of printed) expect(line.length, line).toBeLessThanOrEqual(columns);
+      }
+    },
+  );
 
   it("replaces what the glyph table cannot draw, and measures what it draws", () => {
     const bytes = formatCategorySalesPage({

@@ -9,6 +9,7 @@ import {
 } from "./corrections-report.js";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { row, worksheetRows } from "./testing/xlsx-rows.js";
 import type { WrongVatRateBlock, WrongVatRateLine } from "./wrong-vat-rates.js";
 
@@ -23,7 +24,7 @@ function xmlText(text: string): string {
 
 async function sheets(
   corrections: VatCorrections,
-  language: "en" | "es",
+  language: OutputLanguage,
   free: FreeItem[] = [],
   wrong: WrongVatRateBlock[] = [],
   periodKind: "quarter" | "month" = "quarter",
@@ -164,6 +165,39 @@ describe("corrections workbook", () => {
     expect(row((await sheets(data, "en")).rows, 2)[1]).toBe(english);
     expect(row((await sheets(data, "es")).rows, 2)[1]).toBe(spanish);
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names the sheets, columns, kinds and directions in %s",
+    async (language) => {
+      const words = CORRECTIONS_REPORT_WORDS[language];
+      const { workbook, summary, rows, free } = await sheets(LATE, language, FREE);
+      expect(workbook).toMatch(
+        new RegExp(
+          `<sheet name="${words.summarySheet}"[^>]*/><sheet name="${words.rowsSheet}"[^>]*/><sheet name="${words.freeSheet}"`,
+        ),
+      );
+      expect(words.summarySheet).not.toBe(CORRECTIONS_REPORT_WORDS.es.summarySheet);
+      expect(row(summary, 1)).toEqual(words.summaryColumns.map(xmlText));
+      expect(row(summary, 2)).toEqual([
+        "2026-2T",
+        "2026-1T",
+        "10.00",
+        xmlText(words.directions.addition),
+        "11.00",
+        "1.10",
+      ]);
+      expect(row(rows, 1)).toEqual(words.rowColumns.map(xmlText));
+      expect(row(rows, 2)[1]).toBe(xmlText(words.kinds.issued_late));
+      expect(row(rows, 3)[1]).toBe(xmlText(words.kinds.void));
+      expect(row(rows, 3)[9]).toBe(xmlText(words.directions.reduction));
+      expect(row(free, 1)).toEqual(words.freeColumns.map(xmlText));
+      expect(row(free, 2)[4]).toBe(xmlText(words.freeKinds.comp));
+      expect(row(free, 3)[2]).toBe(xmlText(words.wholeBill));
+      expect(
+        row((await sheets({ madeIn: "2026-2T", summary: [], rows: [] }, language)).summary, 2),
+      ).toEqual([xmlText(words.nothing)]);
+    },
+  );
 
   it.each([
     ["en", "No corrections"],
@@ -328,7 +362,7 @@ const PICTURE: WrongVatRateBlock = {
   direction: "short",
 };
 
-async function wrongSheet(blocks: WrongVatRateBlock[], language: "en" | "es") {
+async function wrongSheet(blocks: WrongVatRateBlock[], language: OutputLanguage) {
   const files = unzipSync(await renderWrongVatRatesWorkbook(blocks, language));
   return {
     workbook: strFromU8(files["xl/workbook.xml"]!),
@@ -417,6 +451,27 @@ describe("the Wrong VAT rates sheet", () => {
     expect(rows[5]![1]).toBe(words.wrongLines(1));
     expect(rows[11]![1]).toBe(words.wrongLines(5));
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names the sheet and its words in %s, with rates written as in Spanish",
+    async (language) => {
+      const { workbook, sheet } = await wrongSheet([PICTURE], language);
+      const words = CORRECTIONS_REPORT_WORDS[language];
+      expect(workbook).toContain(`<sheet name="${xmlText(words.wrongSheet)}"`);
+      const rows = worksheetRows(sheet);
+      expect(rows[0]).toEqual([xmlText(words.wrongTitle("Bottle of house red"))]);
+      expect(rows[1]![0]).toContain(`15 ${words.wrongMonths[8]} 2026`);
+      expect(words.wrongMonths).toHaveLength(12);
+      expect(rows[3]).toEqual(
+        [words.wrongQuarter, ...words.wrongColumns, words.wrongShort, words.wrongNote].map(xmlText),
+      );
+      expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
+      expect(words.wrongPercent("5.5")).toBe(CORRECTIONS_REPORT_WORDS.es.wrongPercent("5.5"));
+      expect(rows[5]![1]).toBe(words.wrongLines(1));
+      expect(rows[11]![1]).toBe(words.wrongLines(5));
+      expect(words.wrongLines(5)).not.toBe(CORRECTIONS_REPORT_WORDS.es.wrongLines(5));
+    },
+  );
 
   it("heads an overpaid block's last column VAT overpaid and says the accountant decides on a return already filed", async () => {
     const overpaid: WrongVatRateBlock = {

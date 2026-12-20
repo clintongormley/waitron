@@ -1,5 +1,6 @@
 import type { CategoryReportMode } from "@waitron/reporting";
 import type { SupportedLocale } from "@waitron/shared";
+import type { RegionalMailLocale } from "./output-language.js";
 
 interface CategorySalesWords {
   heading: Record<CategoryReportMode, string>;
@@ -20,7 +21,31 @@ interface CategorySalesWords {
   incomplete: (lines: number) => string;
 }
 
-export const CATEGORY_SALES_WORDS: Readonly<Record<SupportedLocale, CategorySalesWords>> = {
+const catalan: CategorySalesWords = {
+  heading: {
+    at_time_of_sale: "Categories en el moment de la venda",
+    current: "Categories actuals",
+  },
+  range: (from, to) => `Des de ${from} fins a ${to}`,
+  day: (day) => `Dia ${day}`,
+  extrasIntoDish: "Extres comptats amb el seu plat",
+  gross: "Brut",
+  net: "Net",
+  uncategorised: "Sense categoria",
+  notRecorded: "No registrada",
+  paymentsOnAccount: "Pagaments a compte",
+  setMenus: "Menús",
+  customItems: "Articles lliures",
+  noCategoryRecorded: "Categoria desconeguda",
+  directlyIn: (name) => `Directament a ${name}`,
+  total: "Total",
+  incomplete: (n) =>
+    `Total brut incomplet: ${n} ${n === 1 ? "línia registrada" : "línies registrades"} abans que comencés la classificació`,
+};
+
+export const CATEGORY_SALES_WORDS: Readonly<
+  Record<SupportedLocale | RegionalMailLocale, CategorySalesWords>
+> = {
   "en-GB": {
     heading: { at_time_of_sale: "Categories at time of sale", current: "Current categories" },
     range: (from, to) => `From ${from} to ${to}`,
@@ -59,5 +84,11 @@ export const CATEGORY_SALES_WORDS: Readonly<Record<SupportedLocale, CategorySale
     total: "Total",
     incomplete: (n) =>
       `Total bruto incompleto: ${n} ${n === 1 ? "línea registrada" : "líneas registradas"} antes de que empezara la clasificación`,
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    incomplete: (n) =>
+      `Total brut incomplet: ${n} ${n === 1 ? "línia registrada" : "línies registrades"} abans que començara la classificació`,
   },
 };

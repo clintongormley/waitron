@@ -403,7 +403,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         await renderCorrectionsWorkbook(
           corrections,
           free,
-          toLanguage(deps.venueLocale),
+          outputLanguage(deps.venueLocale),
           wrong,
           period.kind,
         ),
@@ -424,7 +424,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         throw new AppError("management.request_invalid", { field: "recording" });
       }
       return c.body(
-        await renderWrongVatRatesWorkbook(blocks, toLanguage(deps.venueLocale)),
+        await renderWrongVatRatesWorkbook(blocks, outputLanguage(deps.venueLocale)),
         200,
         workbookDownloadHeaders(`wrong-vat-rates-${blocks[0]!.recordedOn}.xlsx`),
       );

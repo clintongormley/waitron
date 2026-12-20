@@ -29,6 +29,10 @@ import { REMOVED_SPARE_WORDS } from "../apps/server/src/i18n/removed-spare.js";
 import { SPARE_WORDS } from "../apps/server/src/i18n/spare.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "../apps/server/src/i18n/accountant-export.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "../apps/server/src/i18n/deferred-payment-export.js";
+import { TAX_OFFICE_EXPORT_WORDS } from "../apps/server/src/i18n/tax-office-export.js";
+import { CORRECTIONS_REPORT_WORDS } from "../apps/server/src/i18n/corrections-report.js";
+import { CATEGORY_SALES_WORDS } from "../apps/server/src/i18n/category-sales-page.js";
+import { DRAWER_CLOSE_TICKET_WORDS } from "../apps/server/src/i18n/drawer-close-ticket.js";
 import {
   BUCKET_WAIT_WORDS,
   REPLACED_PAGE_WORDS,
@@ -1040,6 +1044,18 @@ const topics: {
       accountantWorkbookText("ca-ES"),
       accountantWorkbookText("ca-ES-valencia"),
     ),
+  },
+  {
+    name: "Catalan and Valencian tax-office month and corrections workbooks",
+    english: officeExportText("en"),
+    base: officeExportText("ca-ES"),
+    overrides: differingFrom(officeExportText("ca-ES"), officeExportText("ca-ES-valencia")),
+  },
+  {
+    name: "Catalan and Valencian printed category sales and drawer close",
+    english: printedReportText("en-GB"),
+    base: printedReportText("ca-ES"),
+    overrides: differingFrom(printedReportText("ca-ES"), printedReportText("ca-ES-valencia")),
   },
   {
     name: "Spanish till order counts",
@@ -3171,6 +3187,63 @@ function accountantWorkbookText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
     ...textLeaves("accountant", ACCOUNTANT_EXPORT_WORDS[locale]),
     ...textLeaves("deferred", DEFERRED_PAYMENT_EXPORT_WORDS[locale]),
   ]);
+}
+
+function officeExportText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries([
+    ...calledLeaves("taxOffice", TAX_OFFICE_EXPORT_WORDS[locale]),
+    ...calledLeaves("corrections", CORRECTIONS_REPORT_WORDS[locale]),
+  ]);
+}
+
+function printedReportText(locale: "en-GB" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries([
+    ...calledLeaves("categorySales", CATEGORY_SALES_WORDS[locale]),
+    ...calledLeaves("drawerClose", DRAWER_CLOSE_TICKET_WORDS[locale]),
+  ]);
+}
+
+/** Each word function's sample calls, by its own name: placeholders stand in for what it fills. */
+function sampleCalls(name: string): readonly (readonly unknown[])[] | undefined {
+  const story = {
+    charged: "{charged}",
+    right: "{right}",
+    startsOn: "{startsOn}",
+    recordedOn: "{recordedOn}",
+    recordedBy: "{recordedBy}",
+    rateFrom: "{rateFrom}",
+  };
+  const readme = { venue: "{venue}", month: "{month}", timeZone: "{timeZone}", date: "{date}" };
+  const calls: Readonly<Record<string, readonly (readonly unknown[])[]>> = {
+    readme: [[readme], [{ ...readme, venue: null }]],
+    failed: [[["{number}"]]],
+    wrongTitle: [["{product}"]],
+    wrongPercent: [["{rate}"]],
+    wrongRates: [[["{first}"]], [["{first}", "{second}"]], [["{first}", "{second}", "{third}"]]],
+    wrongStory: [[story], [{ ...story, charged: null }]],
+    wrongLines: [[1], [2]],
+    wrongShare: [["{menu}"]],
+    wrongCheckByHand: [["{menu}"]],
+    wrongMenuPrice: [["{price}"]],
+    range: [["{from}", "{to}"]],
+    day: [["{day}"]],
+    directlyIn: [["{name}"]],
+    incomplete: [[1], [2]],
+  };
+  return calls[name];
+}
+
+function calledLeaves(key: string, value: unknown): [string, string][] {
+  if (typeof value === "function") {
+    const calls = sampleCalls(key.split(".").at(-1)!);
+    if (calls === undefined) throw new Error(`${key} has no sample call`);
+    return calls.flatMap((args, index) =>
+      textLeaves(`${key}(${index})`, (value as (...args: unknown[]) => unknown)(...args)),
+    );
+  }
+  if (typeof value === "object" && value !== null)
+    return Object.entries(value).flatMap(([part, text]) => calledLeaves(`${key}.${part}`, text));
+  return textLeaves(key, value);
 }
 
 function differingFrom(base: Strings, localized: Strings): Strings {
