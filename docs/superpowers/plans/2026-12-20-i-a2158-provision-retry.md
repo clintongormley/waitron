@@ -8,7 +8,7 @@
 
 **Current design** · Keep the screens on main under DESIGN.md:2521–25. The 7 December 2026 decision is the fallback rule for screens without a drawing. It does not approve these layouts.
 
-**Pieces used** · Keep `apps/setup/src/screens/{fiscal-test,email,review,initial-setup}-screen.ts`, their existing fields and buttons, the pack confirmation and the refusal above actions (`packages/ui-core/src/components/wt-form-actions.ts`). No new words or layout.
+**Pieces used** · Keep `apps/setup/src/screens/{fiscal-test,email,review,initial-setup}-screen.ts`, their existing fields and buttons, the pack confirmation and the refusal above actions (`packages/ui-core/src/components/wt-form-actions.ts`). Reuse the existing kept button with an explicit “I kept the recovery pack” label on retry.
 
 ## One PR · watcher clearance on 20 December at 16:19
 
@@ -18,14 +18,19 @@ In setup-app.ts clear the old acceptance and show the existing fiscal refusal ab
 
 Run setup-app-first-fiscal, first-setup-session, first-setup-activation, first-setup-recovery-delivery and cli-first-setup tests. Two run-it reviews and lane P before watcher landing.
 
-**Review on 20 December.** The simulated server accepted a rebuilt pack. A separate browser check found a new creation time and different document and binding digests. The server accepted a repeat registration of the identical pack and refused the changed one for the same key. The retry remains open pending watcher clearance.
+**Review on 20 December.** The simulated server accepted a rebuilt pack. A separate browser check found a new creation time and different document and binding digests. The server accepted a repeat registration of the identical pack and refused the changed one for the same key. The watcher cleared this extension at 16:31. Keep only the public reference after successful confirmation in FirstSetupSession, scoped to module, attempt, revision and owner generation. Pass it through InitialSetupActions to first-hour. On return ask for fresh kept confirmation and password against that reference. Never regenerate the pack or reuse permission. Check one registration and two matching confirmations in Chromium and a spent grant followed by fresh confirmation and activation on the server. No reload recovery or server rule changes.
 
 Land-check:
-product: 3-10
-tests: 45-80
+product: 35-90
+tests: 70-120
 files:
 - apps/setup/src/setup-app.ts
 - apps/setup/src/setup-app-first-fiscal.test.ts
 - docs/backlog.md
 - docs/backlog/self-service-refusals.md
 - docs/superpowers/plans/2026-12-20-i-a2158-provision-retry.md
+- apps/setup/src/first-setup-session.ts
+- apps/setup/src/screens/initial-setup-screen.ts
+- packages/module/src/setup-contract.ts
+- packages/fiscal-verifactu/src/setup/first-hour.ts
+- apps/server/src/first-setup-recovery-delivery.test.ts
