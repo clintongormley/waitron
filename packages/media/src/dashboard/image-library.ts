@@ -1,3 +1,17 @@
+import {
+  photoHref,
+  imagePath,
+  previewOnSpace,
+  followPhoto,
+  SHOW_OPTIONS,
+  usageHref,
+  readListView,
+  saveListView,
+  PAGE_SIZE,
+  SORT_OPTIONS,
+  type ImageSort,
+} from "./image-address.js";
+export { IMAGE_VIEW_QUERY } from "./image-address.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
@@ -13,6 +27,9 @@ import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  UrlStateController,
+  DialogEntryHistory,
+  itemEditLink,
   rowActionTail,
   baseStyles,
   ChangeObserver,
@@ -69,21 +86,6 @@ import { sameFraming } from "./photo-framing-dialog.js";
 import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
 import { isLowResolution } from "../image-quality.js";
 
-/** Where a blocking use sends the operator: a variant opens its own product page. */
-function usageHref(use: ImageUsage): string {
-  if (use.kind === "customer_menu_style") return "/menus";
-  if (use.kind === "theme_logo") return "/appearance";
-  if (use.kind === "department_receipt")
-    return `/venue-operations/department/${encodeURIComponent(use.id)}/view/receipt`;
-  if (use.kind === "section")
-    return `/menus/menu/${encodeURIComponent(use.ownerMenuId)}/view/structure`;
-  if (use.kind === "menu_include")
-    return `/menus/menu/${encodeURIComponent(use.menuId)}/view/structure`;
-  if (use.kind === "menu_version" || use.kind === "scheduled_menu_version")
-    return `/menus/menu/${encodeURIComponent(use.menuId)}`;
-  return `/products/product/${encodeURIComponent(use.id)}`;
-}
-
 function usageName(use: ImageUsage, kindShown: boolean): string {
   switch (use.kind) {
     case "department_receipt":
@@ -134,26 +136,6 @@ interface ImageDraft {
 }
 
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
-const PAGE_SIZE = 24;
-const SHOW_OPTIONS = ["all", "unused", "low_resolution"] as const;
-
-export const IMAGE_VIEW_QUERY = {
-  search: "image-search",
-  show: "image-show",
-  sort: "image-sort",
-  page: "image-page",
-} as const;
-
-const SORT_OPTIONS = {
-  "date-desc": { sort: "date", direction: "desc", label: "image.newest_first" },
-  "date-asc": { sort: "date", direction: "asc", label: "image.oldest_first" },
-  "name-asc": { sort: "name", direction: "asc", label: "image.name_ascending" },
-  "name-desc": { sort: "name", direction: "desc", label: "image.name_descending" },
-  relevance: { sort: "relevance", direction: undefined, label: "image.relevance" },
-} as const;
-
-type ImageSort = keyof typeof SORT_OPTIONS;
-
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
   static override styles = [
@@ -338,12 +320,26 @@ export class ImageLibrary extends LitElement {
           this.batchDismissed = true;
         },
         retry: (item) => this.#retryUpload(item),
-        edit: (image) => this.#edit(image),
+        edit: (image) => this.#openPhoto(image, true),
         frame: (image) => this.#frameImage(image),
         editDisabled: this.picker && this.batchRunning,
         canFrame: !this.picker,
       },
     );
+  }
+  #openPhoto(image: LibraryImage, edit = false): void {
+    const preview = this.viewing;
+    if (edit) {
+      this.#viewGeneration++;
+      this.viewing = null;
+      this.#edit(image, preview?.uses);
+    } else void this.#view(image);
+    if (!this.picker && this.#address.read("screen") === "images")
+      void this.#history.writeStep(
+        image.id,
+        { view: edit ? "edit" : null },
+        { start: true, replace: !!preview },
+      );
   }
   #frameImage(image: LibraryImage): void {
     this.#edit(image);
@@ -450,7 +446,7 @@ export class ImageLibrary extends LitElement {
       this.offset = 0;
       void this.#load(true);
     });
-    if (!this.picker) this.#restoreListView();
+    if (!this.picker) Object.assign(this, readListView());
     void this.#load();
   }
   override disconnectedCallback(): void {
@@ -508,39 +504,44 @@ export class ImageLibrary extends LitElement {
     >`;
   }
 
-  #restoreListView(): void {
-    const url = new URL(navigationGuardFor(window)?.href ?? location.href);
-    const query = url.searchParams;
-    const search = query.get(IMAGE_VIEW_QUERY.search) ?? "";
-    const show = query.get(IMAGE_VIEW_QUERY.show);
-    const sort = query.get(IMAGE_VIEW_QUERY.sort);
-    const page = Number(query.get(IMAGE_VIEW_QUERY.page));
-    const offset = (page - 1) * PAGE_SIZE;
-    this.search = search.length <= 500 ? search : "";
-    this.show = SHOW_OPTIONS.find((value) => value === show) ?? "all";
-    this.sort =
-      sort !== null && Object.hasOwn(SORT_OPTIONS, sort) ? (sort as ImageSort) : "relevance";
-    this.offset =
-      Number.isInteger(page) && Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
-  }
   #saveListView(
     guard: NavigationGuard | undefined = navigationGuardFor(window),
     followingUse = false,
   ): boolean {
     if (this.picker || !guard) return true;
-    const url = new URL(guard.href);
-    const view = url.searchParams;
-    if (url.pathname !== "/images") return true;
-    if (!followingUse && !Object.values(IMAGE_VIEW_QUERY).some((key) => view.has(key))) return true;
-    view.set(IMAGE_VIEW_QUERY.search, this.search);
-    view.set(IMAGE_VIEW_QUERY.show, this.show);
-    view.set(IMAGE_VIEW_QUERY.sort, this.sort);
-    view.set(
-      IMAGE_VIEW_QUERY.page,
-      String(this.#searchTimer === undefined ? this.offset / PAGE_SIZE + 1 : 1),
+    return saveListView(
+      guard,
+      {
+        search: this.search,
+        show: this.show,
+        sort: this.sort,
+        offset: this.#searchTimer === undefined ? this.offset : 0,
+      },
+      followingUse,
     );
-    return url.href === guard.href || guard.rewrite(url) === "proceeded";
   }
+  readonly #address = new UrlStateController(this, () => void this.#restorePhoto(), imagePath);
+  readonly #history = new DialogEntryHistory(this.#address, "photo");
+  async #restorePhoto(): Promise<void> {
+    if (this.picker) return;
+    this.photoError = null;
+    const id = this.#address.read("photo");
+    const edit = this.#address.read("view") === "edit";
+    if (id && (edit ? this.editor?.image.id : this.viewing?.image.id) === id) return;
+    const generation = ++this.#viewGeneration;
+    this.viewing = null;
+    if (this.editor) this.#closeEditor(false);
+    if (!id) return;
+    try {
+      const { image, uses } = await this.api.getImage(id);
+      if (generation !== this.#viewGeneration) return;
+      if (edit) this.#edit(image, uses);
+      else this.viewing = { image, uses, failure: null };
+    } catch (error) {
+      if (generation === this.#viewGeneration) this.photoError = { error };
+    }
+  }
+  @state() private photoError: { error: unknown } | null = null;
   readonly #followUse = (event: MouseEvent): void => {
     if (event.defaultPrevented || leftToBrowser(event)) return;
     const guard = navigationGuardFor(window);
@@ -695,7 +696,8 @@ export class ImageLibrary extends LitElement {
     this.#scope = draft.scope;
     this.#scope.commit(this.#baseline!);
   }
-  #closeEditor(): void {
+  #closeEditor(closeAddress = true): void {
+    const id = this.editor?.image.id;
     if (this.busy) return;
     this.#editorGeneration++;
     this.#scope?.dispose();
@@ -703,6 +705,7 @@ export class ImageLibrary extends LitElement {
     this.#leave = undefined;
 
     this.editor = null;
+    if (closeAddress && id && !this.picker) void this.#history.close(id, ["view"]);
     this.#baseline = undefined;
     this.framingOpen = false;
     this.#releaseReplacement();
@@ -830,6 +833,7 @@ export class ImageLibrary extends LitElement {
       this.#leave = undefined;
 
       this.editor = null;
+      if (!this.picker) void this.#history.close(editor.image.id, ["view"]);
       this.#baseline = undefined;
       this.#releaseReplacement();
     } catch (error) {
@@ -871,6 +875,7 @@ export class ImageLibrary extends LitElement {
   async #closeViewer(id: string): Promise<void> {
     this.#viewGeneration++;
     this.viewing = null;
+    if (!this.picker) void this.#history.close(id, ["view"]);
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>(`[data-test="preview-${CSS.escape(id)}"]`)?.focus();
   }
@@ -957,11 +962,9 @@ export class ImageLibrary extends LitElement {
             : html`<wt-button
                 data-test="edit-preview"
                 variant="secondary"
-                @click=${() => {
-                  this.#viewGeneration++;
-                  this.viewing = null;
-                  this.#edit(viewing.image, viewing.uses);
-                }}
+                data-own-click
+                .href=${photoHref(viewing.image.id, true)}
+                @click=${(event: MouseEvent) => followPhoto(event, () => this.#openPhoto(viewing.image, true))}
                 >${t("action.edit")}</wt-button
               >`
         }</wt-form-actions
@@ -1393,6 +1396,7 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
+      ${this.photoError ? imageReadFailure(this.photoError.error, t("image.photo_load_error"), () => this.#restorePhoto()) : nothing}
       ${this.loadError && !this.#bothOffline() ? imageReadFailure(this.loadError.error, t("image.load_error"), () => this.#load()) : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="photo-status" role="status" data-test="photo-status">
@@ -1414,18 +1418,19 @@ export class ImageLibrary extends LitElement {
           const name = this.#text(image.names);
           return html`<article data-image=${image.id}>
             <div class="thumbnail">
-              <button
-                type="button"
+              <a
+                data-own-click
+                href=${photoHref(image.id)}
                 class="thumb"
                 data-test=${`preview-${image.id}`}
                 aria-label=${`${t("image.preview_open")}: ${name}`}
-                @click=${() => void this.#view(image)}
+                @keydown=${previewOnSpace}
+                @click=${(event: MouseEvent) => followPhoto(event, () => this.#openPhoto(image))}
               >
                 <img
                   src=${liveMediaImage(image.filename, "square")}
                   alt=${name}
-                  loading="lazy"
-                /></button
+                  loading="lazy" /></a
               >${this.#createdIds.has(image.id) ? html`<span data-new>${t("image.new")}</span>` : nothing}
             </div>
             <div class="tile-title">
@@ -1437,14 +1442,7 @@ export class ImageLibrary extends LitElement {
                 ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
               </div>
               <wt-row-actions label=${`${t("image.actions")}: ${name}`}>
-                <wt-button
-                  icon="menu-edit"
-                  data-test=${`edit-${image.id}`}
-                  ?disabled=${this.picker && this.batchRunning}
-                  aria-label=${`${t("action.edit")}: ${name}`}
-                  @click=${() => this.#edit(image)}
-                  >${t("action.edit")}</wt-button
-                >
+                ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, swatchLabel: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, true) })}
                 ${
                   this.picker
                     ? nothing

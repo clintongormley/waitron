@@ -60,9 +60,10 @@ Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units
 Access roles, Prep stations, Print agents, Menus, Set menus and the dishes in a set menu support
 dragging their row links to another browser tab. In Products you can also drag product and variant
 links to another tab. In Tree with Select on, dragging a product moves it within the tree instead.
-Other tables and
-item mentions are still open. No image in the image library has an address of its own, so an
-image row's Open link on Translations opens the whole library (C122). A saved invoice address opens its preview over the dated Invoices
+Other tables and item mentions are still open. In Image library, each photo has a link to
+its preview and another to its editor. On Translations, **Open** on an image row still opens
+the whole library. It can now link to the photo itself (C122).
+A saved invoice address opens its preview over the dated Invoices
 list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
 numbers in Order details and invoice rows in customer search open the preview for their issue
 day. Filing case rows, the shared › chevron and invoice links in the conflict notice open the

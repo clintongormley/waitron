@@ -412,15 +412,23 @@ it.each([false, true])(
     )!;
     expect(resultEdit.disabled).toBe(picker);
     await resultEdit.updateComplete;
-    expect(resultEdit.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
-    for (const action of ["edit", "delete"]) {
-      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        `[data-test=${action}-existing]`,
-      )!;
-      await button.updateComplete;
-      expect(button.disabled).toBe(picker);
-      expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
+    const link = resultEdit.shadowRoot!.querySelector("a")!;
+    expect(link.getAttribute("aria-disabled")).toBe(picker ? "true" : null);
+    expect(link.hasAttribute("href")).toBe(!picker);
+    const edit = () =>
+      el.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-test=edit-existing]")!;
+    expect(edit().getAttribute("aria-disabled")).toBe(picker ? "true" : null);
+    if (picker) {
+      edit().click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
     }
+    const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=delete-existing]",
+    )!;
+    await button.updateComplete;
+    expect(button.disabled).toBe(picker);
+    expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
     if (!picker) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-existing]")!.click();
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull());
@@ -432,13 +440,8 @@ it.each([false, true])(
       );
     }
     pending.resolve({ image: image("new", "New"), created: true });
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-          "[data-test=edit-existing]",
-        )!.disabled,
-      ).toBe(false),
-    );
+    await expect.poll(() => edit().getAttribute("aria-disabled")).toBeNull();
+    expect(edit().getAttribute("href")).toBe("/images/photo/existing/view/edit");
   },
 );
 it.each([
@@ -654,6 +657,10 @@ it.each([
     expect(button?.getAttribute("aria-label")).toBe(`${result.action} Bread`);
     return button!;
   });
+  if (result.action === "Edit photo")
+    expect(action.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
+      "/images/photo/bread/view/edit",
+    );
   action.click();
   await el.updateComplete;
   const editor = el.shadowRoot!.querySelector(".photo-editor");
