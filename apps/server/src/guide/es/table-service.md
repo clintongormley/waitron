@@ -650,8 +650,8 @@ ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se
 pagados de la cuenta cuando los marcas todos.
 
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. Para marcar **Devolución** necesitas **Cobrar pagos** tú mismo; el
-PIN de otra persona no lo sustituye. Si el ticket de un plato marcado es de un día de negocio anterior,
+marcado. **Atrás** deja la mesa abierta. **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú
+mismo; el PIN de otra persona no lo sustituye. Si el ticket de un plato marcado es de un día de trabajo anterior,
 también necesitas **Emitir tickets y facturas rectificativos**, y un plato marcado cuya preparación ha
 empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
 faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
@@ -659,7 +659,7 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
 Cuando la mesa se cierra, a cada cuenta pagada con platos marcados se le quitan esos platos, y su
 ticket corregido se imprime, o se envía por correo si el ticket de la cuenta se envió así y el servidor
-puede enviar correo. Una ventana **Devolución** muestra cada cuenta pagada de más; elige una para
+puede enviar correo. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está pagada de más; elige una para
 devolver la diferencia. Si solo hay una, se abre directamente.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el

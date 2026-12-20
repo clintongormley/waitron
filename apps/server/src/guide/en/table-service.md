@@ -626,7 +626,7 @@ free** has no tick of its own: its money is refunded with the bill's paid dishes
 all.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. To tick **Refund** you need **Take payments** yourself; nobody
+**Back** leaves the table open. **Cancel and refund** needs **Take payments** of your own; nobody
 else's PIN can stand in for it. If a ticked dish's receipt is from an earlier business day you also
 need **Issue corrective receipts and invoices**, and a ticked dish whose preparation has started needs
 **Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
