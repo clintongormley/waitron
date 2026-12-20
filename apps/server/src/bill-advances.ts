@@ -7,7 +7,6 @@ import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
-  orderTableLabels,
   saleReissues,
   sales,
   refunds,
@@ -51,38 +50,6 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 type PaymentRow = typeof billPayments.$inferSelect;
-
-/** The advance line's words in `language`: the bill's table, else its order number. */
-function advanceLineText(language: string, table: string | null, orderNumber: number): string {
-  const labels = receiptLabelsFor(language);
-  return table === null || table === ""
-    ? labels.paymentOnAccountForOrder.replace("{number}", () => String(orderNumber))
-    : labels.paymentOnAccountAtTable.replace("{table}", () => table);
-}
-
-/* What `@waitron/verifactu`'s `validate` refuses in `DescripcionOperacion`: more than 500 code
- * points (`DESCRIPCION_LENGTH`) or a control character XML forbids (`CONTROL_CHAR`); the
- * code-point edge cases in ./bill-advances.test.ts run that check over the filed record. */
-const OPERATION_DESCRIPTION_MAX = 500;
-// eslint-disable-next-line no-control-regex -- deliberately matching control characters
-const CONTROL_CHARACTER = /[\x00-\x08\x0B\x0C\x0E-\x1F]/;
-
-/**
- * The advance's operation description: its line's Spanish words, by the bill's order number where
- * the table's name would make AEAT's record check refuse them; empty where the regime takes none,
- * which `configured`, the table's invoice's own description, shows as empty.
- */
-function advanceOperationDescription(
-  configured: string,
-  table: string | null,
-  orderNumber: number,
-): string {
-  if (configured === "") return "";
-  const words = advanceLineText("es-ES", table, orderNumber);
-  return Array.from(words).length <= OPERATION_DESCRIPTION_MAX && !CONTROL_CHARACTER.test(words)
-    ? words
-    : advanceLineText("es-ES", null, orderNumber);
-}
 
 /**
  * One "payment on account" line of `amount` at the venue's dine-in rate on `on`, named by
@@ -155,10 +122,6 @@ export async function issueAdvance(
   const [order] = await tx
     .select({
       receiptLocale: workingOrders.receiptLocale,
-      orderNumber: workingOrders.orderNumber,
-      partyId: workingOrders.partyId,
-      deliveryTableId: workingOrders.deliveryTableId,
-      deliveryTableLabel: workingOrders.deliveryTableLabel,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
@@ -166,20 +129,7 @@ export async function issueAdvance(
     log: deps.log,
     workingOrderId,
   });
-  // A null label leaves only the bill's tables: a bill's own name is not a table.
-  const table =
-    (
-      await orderTableLabels(tx, [
-        {
-          id: workingOrderId,
-          partyId: order!.partyId,
-          deliveryTableId: order!.deliveryTableId,
-          deliveryTableLabel: order!.deliveryTableLabel,
-          label: null,
-        },
-      ])
-    ).get(workingOrderId) ?? null;
-  const lineText = (locale: string) => advanceLineText(locale, table, order!.orderNumber);
+  const lineText = (locale: string) => receiptLabelsFor(locale).paymentOnAccount;
   const priced = await paymentOnAccountLines(
     tx,
     lineText,
@@ -202,12 +152,11 @@ export async function issueAdvance(
         paymentInvoiceChoice(payment, order!.receiptLocale),
       )
     ).sale,
-    // Read for its refusals too: an advance is refused where the table's invoice would be.
-    operationDescription: advanceOperationDescription(
-      await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId }),
-      table,
-      order!.orderNumber,
-    ),
+    operationDescription:
+      (await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId })) ===
+      ""
+        ? ""
+        : lineText("es-ES"),
     ...language,
     total: priced.total,
     lines: priced.lines,

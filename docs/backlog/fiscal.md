@@ -95,6 +95,11 @@ the adviser is still to confirm the details:
   (owner, 2026-11-19 20:30). So a part payment during the meal is an advance only when its payer
   wants their own receipt.
 
+On 20 December 2026 the owner explained why the line and its Spanish filing description
+omit the table and order number (A2109, #6514). “The bill may be reopened and corrected later.
+The advance isn't going to change because the later invoice changes (unless the advance itself
+is affected). So we should name nothing”. The ticket header can still identify the bill.
+
 Built: on a part payment that leaves something owed on a bill with no invoice yet, the till offers
 an own receipt or invoice. The choice starts on **Part payment** for each payer. The separate option reads
 **Separate invoice** while full invoice details apply to the payment and **Separate receipt** otherwise.
@@ -102,7 +107,7 @@ an own receipt or invoice. The choice starts on **Part payment** for each payer.
 (`separateDocumentLabel` in `apps/till/src/widgets/pay-own-invoice.ts`).
 Choosing the separate option issues the payer a ticket of one line, or a full invoice as they choose in Pay
 (below),
-«Pago a cuenta — consumo en mesa 7», at the dine-in rate of the day it was paid
+«Pago a cuenta», at the dine-in rate of the day it was paid
 (`issueAdvance` in `apps/server/src/bill-advances.ts`). After selecting the separate option, on a device
 that takes orders where the box issues full invoices, Pay shows that payer's own invoice line, starting from the bill's choice, and the payment
 row keeps the ticket or full invoice to any customer they choose, sent the way they choose, for

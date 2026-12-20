@@ -17,7 +17,6 @@ import {
   sales,
   tenders,
   withTransaction,
-  workingOrders,
 } from "@waitron/db";
 import {
   filedInvoicesOf,
@@ -117,8 +116,6 @@ async function serveOnly(zoneId: string): Promise<void> {
 
 const MEAL = ["Seafood rice", "Steak", "Red wine bottle", "House salad", "Tarta"];
 
-/** A €120.00 bill at a fresh table, its dishes sent. Tables are labelled with a bare number, as the
- * Spain demo floor labels them; a label no other table in the file has unless one is given. */
 async function bill120(
   tableLabel = `7${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`,
 ): Promise<{ billId: string; tableLabel: string }> {
@@ -195,13 +192,7 @@ function recordsOf(saleId: string) {
   );
 }
 
-const english = receiptLabelsFor("en-GB");
 const spanish = receiptLabelsFor("es-ES");
-/** The advance line `labels` words for a bill at table 7 (the label set's own wording). */
-const atTable7 = (labels: typeof english) => labels.paymentOnAccountAtTable.replace("{table}", "7");
-/** The advance line `labels` words for a bill with no table and order number `number`. */
-const forOrder = (labels: typeof english, number: number) =>
-  labels.paymentOnAccountForOrder.replace("{number}", String(number));
 
 function jobsSince(before: number) {
   return inTx(venue, async (tx) =>
@@ -274,8 +265,8 @@ describe("a part payment whose payer wants their own receipt", () => {
         lineNo: 1,
         advanceRole: "payment_on_account",
         deductsSaleId: null,
-        name: "Payment on account for the meal — 7",
-        descriptions: { "es-ES": atTable7(spanish) },
+        name: "Payment on account",
+        descriptions: { "es-ES": spanish.paymentOnAccount },
         quantity: 1000,
         vatRate: 1000,
         lineTotal: 2727,
@@ -304,12 +295,12 @@ describe("a part payment whose payer wants their own receipt", () => {
       expect.objectContaining({ saleId: advance.advanceSaleId, receiptCopy: false }),
     ]);
     const printed = printedLines(documents[0]!.payload).join(" ").replace(/\s+/g, " ");
-    expect(printed).toContain(atTable7(spanish));
+    expect(printed).toContain(`${spanish.paymentOnAccount} 30,00`);
     expect(printed).toContain("10 % 27,27 2,73 30,00");
     expect(printed).toMatch(new RegExp(` 7 ${spanish.order} \\d+`));
   });
 
-  it("an advance on a bill with no table names the bill's order number", async () => {
+  it("an advance on a bill with no table omits the order number", async () => {
     const billId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: billId,
@@ -325,25 +316,19 @@ describe("a part payment whose payer wants their own receipt", () => {
     });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [order] = await inTx(venue, (tx) =>
-      tx
-        .select({ orderNumber: workingOrders.orderNumber })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, billId)),
-    );
     const advance = await onlyAdvance(billId);
     const lines = await inTx(venue, (tx) =>
       tx.select().from(saleLines).where(eq(saleLines.saleId, advance.advanceSaleId)),
     );
     expect(lines).toEqual([
       expect.objectContaining({
-        name: forOrder(english, order!.orderNumber),
-        descriptions: { "es-ES": forOrder(spanish, order!.orderNumber) },
+        name: "Payment on account",
+        descriptions: { "es-ES": spanish.paymentOnAccount },
       }),
     ]);
     const [document] = (await jobsSince(before)).filter((job) => job.kind === "document");
     expect(printedLines(document!.payload).join(" ").replace(/\s+/g, " ")).toContain(
-      forOrder(spanish, order!.orderNumber),
+      `${spanish.paymentOnAccount} 30,00`,
     );
   });
 
@@ -630,7 +615,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
     expect(originalLines.join("\n")).toContain(tableLabel);
   });
 
-  it("a duplicate printed after table 7 is renamed still heads the ticket with table 7, as its line does", async () => {
+  it("a duplicate printed after table 7 is renamed still heads the ticket with table 7", async () => {
     const before = await jobCount();
     const { tableLabel, saleId } = await advanceAt();
     await allowPrintReceipt();
@@ -746,7 +731,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
     });
   };
 
-  it("a correction of the advance printed after table 7 is renamed is headed with table 7, as its line is", async () => {
+  it("a correction of the advance printed after table 7 is renamed is headed with table 7", async () => {
     const { tableLabel, saleId } = await advanceAt();
     const correction = await fileCorrection(saleId);
     const renamed = await renameTable(tableLabel);
@@ -945,39 +930,26 @@ describe("an advance's record to AEAT", () => {
     return records[0]!.description;
   }
 
-  async function orderNumberOf(billId: string): Promise<number> {
-    const [order] = await inTx(venue, (tx) =>
-      tx
-        .select({ orderNumber: workingOrders.orderNumber })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, billId)),
-    );
-    return order!.orderNumber;
-  }
-
   it("describes the operation in its line's Spanish words", async () => {
-    const { billId, tableLabel } = await bill120();
+    const { billId } = await bill120();
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(await filedDescription(billId)).toBe(
-      spanish.paymentOnAccountAtTable.replace("{table}", tableLabel),
-    );
+    expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
   });
 
-  it("names a table whose name holds a dollar sign as it is written", async () => {
+  it("omits a table name containing a dollar sign", async () => {
     const tableLabel = `Terraza $& 2 ${randomUUID().slice(0, 8)}`;
     const { billId } = await bill120(tableLabel);
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [before, after] = spanish.paymentOnAccountAtTable.split("{table}");
-    expect(await filedDescription(billId)).toBe(`${before}${tableLabel}${after}`);
+    expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
   });
 
-  it("on a bill with no table, describes it by the bill's order number", async () => {
+  it("on a bill with no table, files only the payment label", async () => {
     const billId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: billId,
@@ -992,51 +964,41 @@ describe("an advance's record to AEAT", () => {
     });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(await filedDescription(billId)).toBe(forOrder(spanish, await orderNumberOf(billId)));
+    expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
   });
 
-  it("at a table whose name would take the description past AEAT's 500 characters, describes it by the bill's order number", async () => {
+  it("at a table whose name would take the description past AEAT's 500 characters, files only the payment label", async () => {
     const { billId } = await bill120(`7${"x".repeat(480)}${randomUUID()}`);
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(await filedDescription(billId)).toBe(forOrder(spanish, await orderNumberOf(billId)));
+    expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
   });
 
-  // The words count in code points: each 🍷 is one code point but two UTF-16 units, and it and the
-  // em dash are more than one UTF-8 byte, so a copy counting either misplaces the edge.
-  it.each([
-    { points: 500, describedBy: "table" },
-    { points: 501, describedBy: "order" },
-  ])(
-    "at a table whose name makes the description $points code points, describes it by the $describedBy, and AEAT's record check refuses nothing",
-    async ({ points, describedBy }) => {
-      const words = (table: string) => spanish.paymentOnAccountAtTable.replace("{table}", table);
+  it.each([500, 501])(
+    "keeps a table name of %i code points out of the validated record",
+    async (points) => {
       const suffix = `7${randomUUID()}`;
-      const fill = points - [...words(suffix)].length;
+      const fill = points - [...suffix].length;
       const tableLabel = `${"🍷".repeat(fill)}${suffix}`;
-      expect([...words(tableLabel)]).toHaveLength(points);
+      expect([...tableLabel]).toHaveLength(points);
       const { billId } = await bill120(tableLabel);
 
       const paid = await cash(billId, "30.00", { ownReceipt: true });
 
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-      expect(await filedDescription(billId)).toBe(
-        describedBy === "table"
-          ? words(tableLabel)
-          : forOrder(spanish, await orderNumberOf(billId)),
-      );
+      expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
     },
   );
 
-  it("at a table whose name holds a control character AEAT refuses, describes it by the bill's order number", async () => {
+  it("at a table whose name holds a control character AEAT refuses, files only the payment label", async () => {
     // Written straight to the table's row; the floor plan's save only trims a label.
     const { billId } = await bill120(`7\u0007${randomUUID()}`);
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect(await filedDescription(billId)).toBe(forOrder(spanish, await orderNumberOf(billId)));
+    expect(await filedDescription(billId)).toBe(spanish.paymentOnAccount);
   });
 });
