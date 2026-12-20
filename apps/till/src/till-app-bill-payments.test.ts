@@ -106,7 +106,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
-import { invalidFieldsMessage, currentLocale, setLocale, t } from "./i18n/t.js";
+import { clockTime, invalidFieldsMessage, currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -7914,6 +7914,24 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(line()).toBe(t("bill_pay.unconfirmed"));
     await check();
     expect(line()).toBeFalsy();
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("shows the last check and a decision made on another till without charging again", async () => {
+    const { el, held } = await lateContribution();
+    const row = () => text(inDialog(el, '[data-payment="pay-1"]'));
+    expect(row()).not.toContain("Last checked");
+    const at = "2026-12-16T19:14:00.000Z";
+    const payment = { ...held.payment, readerCheckedAt: at, readerChoice: "count-paid" };
+    api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+      ...held,
+      payment,
+      balance: { ...held.balance, payments: [payment] },
+    });
+    await press(el, '[data-payment="pay-1"] [data-check-pending]');
+    expect(row()).toContain(`Last checked ${clockTime(Date.parse(at))}.`);
+    expect(row()).toContain("Pending: no answer yet");
+    expect(inDialog(el, '[data-payment="pay-1"] [data-check-pending]')).not.toBeNull();
     expect(sent()).toHaveLength(1);
   });
 

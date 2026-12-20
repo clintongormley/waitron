@@ -176,6 +176,8 @@ export const catalanPay = {
   "bill_pay.share_back": "Divideix a parts iguals",
   "bill_pay.state_declined": "Rebutjat",
   "bill_pay.state_failed": "Ha fallat",
+  "bill_pay.last_checked": "Última comprovació: {time}.",
+  "bill_pay.counted_pending": "Pendent: encara sense resposta",
   "bill_pay.state_pending": "Encara sense resposta",
   "bill_pay.state_received": "Cobrat",
   "bill_pay.stop_refused": "No s’ha pogut aturar el lector.",

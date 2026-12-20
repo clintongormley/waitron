@@ -2,7 +2,7 @@ import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
-import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
@@ -262,7 +262,7 @@ function paymentRow(
           .replace("{method}", () => method)}
         ·
         <span ?data-no-answer=${payment.state === "pending"}
-          >${t(PAYMENT_STATES[payment.state])}</span
+          >${t(payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
         >
       </span>
       ${
@@ -283,6 +283,13 @@ function paymentRow(
       <p>
         ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
       </p>
+      ${
+        payment.state === "pending" && payment.readerCheckedAt
+          ? html`<p class="muted">
+              ${fill(t("bill_pay.last_checked"), { time: clockTime(Date.parse(payment.readerCheckedAt)) })}
+            </p>`
+          : nothing
+      }
       ${timeout ? formMessage(t("card.payment_unconfirmed")) : nothing}
       ${
         payment.givenBack !== undefined &&
