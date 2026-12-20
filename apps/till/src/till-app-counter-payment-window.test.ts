@@ -8,7 +8,7 @@ import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtFormActions, WtToast } from "@waitron/ui";
+import type { WtFormActions } from "@waitron/ui";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { COUNTER_PAID_PANES } from "../test/counter-paid-pane.js";
 import { TillApp } from "./till-app.js";
@@ -2134,9 +2134,7 @@ it.each(["ready", "preparing", "returning", "moving"] as const)(
       await expect.poll(() => api.moveBill).toHaveBeenCalledOnce();
       await expect.poll(() => location.pathname).not.toContain("/collect/");
       await expect.poll(() => screen().store.lineCount).toBe(0);
-      expect(el.shadowRoot!.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.message).toBe(
-        fill(t("counter.moved_to_table"), { table: "4" }),
-      );
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       return;
     }
     const home = () => screen().backToCounter();
