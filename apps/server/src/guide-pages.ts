@@ -383,14 +383,14 @@ const languageLabel = (locale: WaitingUiLocale) => (locale === "en-GB" ? "Langua
 
 // Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
 const SWITCH_ANSWER = `<script>
-const alternate = document.querySelector("#box-alternate");
+const answerFor = lang => document.getElementById("answer-" + lang).content;
 const nav = document.querySelector(".box-languages");
 const languages = nav.querySelectorAll("button");
 for (const button of languages) button.addEventListener("click", () => {
   if (button.lang === document.documentElement.lang) return;
   const shown = document.querySelector("#box-answer");
-  shown.replaceWith(alternate.content.firstElementChild);
-  alternate.content.append(shown);
+  shown.replaceWith(answerFor(button.lang).firstElementChild);
+  answerFor(document.documentElement.lang).append(shown);
   document.documentElement.lang = button.lang;
   nav.setAttribute("aria-label", button.dataset.navLabel);
   document.title = document.querySelector("#box-answer h1").textContent;
@@ -411,7 +411,7 @@ document.addEventListener("submit", ({ target: form }) => {
 export function renderBoxMessage(
   locale: WaitingUiLocale,
   message: BoxMessage,
-  choice: URLSearchParams | BoxMessage,
+  choice: URLSearchParams | ReadonlyMap<SupportedLocale, BoxMessage>,
 ): string {
   const links = choice instanceof URLSearchParams;
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
@@ -425,7 +425,10 @@ export function renderBoxMessage(
   });
   const body = links
     ? messageBody(message)
-    : `<div id="box-answer">${messageBody(message)}</div><template id="box-alternate"><div id="box-answer">${messageBody(choice)}</div></template>${SWITCH_ANSWER}`;
+    : `<div id="box-answer">${messageBody(message)}</div>${BOX_LANGUAGES.map(({ code }) => {
+        const answer = choice.get(code);
+        return `<template id="answer-${code}">${answer ? `<div id="box-answer">${messageBody(answer)}</div>` : ""}</template>`;
+      }).join("")}${SWITCH_ANSWER}`;
   return renderBoxPage(locale, message.title, body, message.style, {
     head: POST_LANGUAGE,
     documentTitle: message.title,
@@ -437,9 +440,12 @@ export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
 ): Promise<string> {
-  const other = locale === "en-GB" ? "es-ES" : "en-GB";
   const current = await message(locale);
-  return renderBoxMessage(locale, current, await message(other));
+  const alternatives = new Map<SupportedLocale, BoxMessage>();
+  for (const { code } of BOX_LANGUAGES) {
+    if (code !== locale) alternatives.set(code, await message(code));
+  }
+  return renderBoxMessage(locale, current, alternatives);
 }
 
 export function boxPageAnswer(
