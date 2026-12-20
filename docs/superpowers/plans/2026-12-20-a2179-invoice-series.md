@@ -28,12 +28,28 @@ Use every existing translation, including Galician where present. Run each group
 
 **Decision.** In [setup decisions](../../backlog/setup.md#decisions-and-deliberate-limits) supersede recovery wording at 400–411 and 460–469. Quote the owner (Lane G queue, 20 Dec 2026) “That removal should have covered all occurrences” and “no invoice series anywhere. it isn't useful info”.
 
-**Watcher boundaries.** Keep purpose alone on both printouts? [Paper custody](../../developers/paper-custodian.md) is historical (19 Oct 2026). Recommend keeping full numbers on receipts, invoices, searches, device evidence, alerts and reports (session interpretation), installation IDs, explicit flags, raw diagnostics (`formatAppError`, hook codes, log tail), recovery preview/download, filing JSON, signed data, `emergency-attempt.ts` printout and `register-pdf.ts` title/rows (only test callers found). Leave Your shop, Fiscal setup, Review, Setup complete and First setup status to A2158. No changes to fiscal operations.
+**Watcher boundary.** Record separately in setup decisions. Lane G questions.md, watcher 20 Dec 2026 22:16, “keep purposes on both custodian printouts and offline rows, drop the series codes, keep full invoice numbers, raw evidence, signing inputs, diagnostic logs and explicit CLI overrides.” Keep the four flags working for scripts. Help and confirmation omit the codes even with overrides because both are displayed to people. Preserve installation IDs, recovery downloads, filing JSON and raw print evidence. Leave the register PDF (only test callers found) to the PR discussion.
 
-**Size and landing.** Added lines below. Repeat search, inspect English and Spanish in both themes at phone and desktop widths, obtain Lane P picture review and route to the owner through the watcher.
+**First setup stays with A2158.** Leave Your shop, Fiscal setup, Review, Setup complete, First setup status, shell and initial-owner strings, the setup defaults file and first-live-fiscal-setup.md alone. The defaults guard compares values. Keep release.md’s internal description of installation changes. Leave shared first-setup words intact. In recovery reuse the matching fields of `emergencyClockWords` (whySecondClock, later, deviceLater, laterAfterSet, inUse) and existing automatic waits. Check the effective recovery words in all five locales for standalone series wording, including inherited text.
+
+### Draft wording for recovery and correction
+
+| Key | English | Spanish |
+| --- | --- | --- |
+| Controlled whyWait / minuteTaken / newCodeIn | Waiting to confirm the box’s time. / This minute has already been used. Waitron will try again when the countdown ends. / Trying again in | Esperando a confirmar la hora del servidor. / Ya se ha usado este minuto. Waitron volverá a intentarlo cuando termine la cuenta atrás. / Nuevo intento en |
+| rangeBlocked / restoreInUse | This date is outside the range Waitron supports. / Waitron could not restore this box. | Esta fecha está fuera del intervalo que admite Waitron. / Waitron no ha podido restaurar este servidor. |
+| done.clock_needed / waiting_for_clock opening | The box needs you to confirm its time again. | El servidor necesita que confirmes la hora de nuevo. |
+| Start later / recovery title | This device’s time is earlier than the time chosen for this restore. / The box could not finish starting. | La hora de este dispositivo es anterior a la elegida para esta restauración. / El servidor no ha podido completar el arranque. |
+| conflict_recovery.complete | Identity switched. | Identidad cambiada. |
+| no_corrective_series / no_full_corrective_series | Waitron could not issue the corrective receipt [invoice]. Nothing was sent. The case stays open. | Waitron no ha podido emitir el ticket rectificativo [la factura rectificativa]. No se ha enviado nada. El caso sigue abierto. |
+| Till no_corrective_for_node | Waitron could not record the correction to the simplified invoice. | Waitron no ha podido registrar la rectificación de la factura simplificada. |
+
+Delete the recovery chosen heading and list, conflict codes, redundant recovery action sentence and history.not_issued.series. Keep guide actions and remove explanations of codes.
+
+**Size and landing.** Estimate 250–400 product and 100–220 test additions, 300–500 product and 50–150 test deletions including translated guides. Repeat search, inspect English and Spanish in both themes at phone and desktop widths, obtain Lane P picture review and route to the owner through the watcher.
 
 Land-check:
-product: 85-170
+product: 250-400
 tests: 100-220
 files:
 - packages/fiscal-verifactu/src/setup/recovery-hour*.ts
