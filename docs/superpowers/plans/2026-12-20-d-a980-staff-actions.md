@@ -1,0 +1,64 @@
+# A980 · Staff actions in a personal data download
+
+## Reuse search
+
+`rg -n 'readHistory|personalDataServerParts|byTime' apps/server/src` found
+`personal-data-workforce-decisions.ts`. Follow its enabled-module check. After the initial lock
+and before rechecking access (`personal-data-export-api.ts:90–105`), use `readHistory` on
+payments, refunds and adjustments separately. Yield every 100 source rows even for sparse
+matches to limit each read turn (S2c decision 4).
+
+`rg -n 'creditedTo|credited_to' packages/db/src/schema packages/adjustments/src` led to
+`packages/db/src/schema/adjustments/adjustments.ts:114–117`. Only requester and approver
+have person indexes. Separate credits preserve the no-scan test for `adjustments.json`
+and keep dish names and reasons private for someone who only received credit.
+
+## Finish line
+
+Under [revision 2, s12 and O5](../specs/2026-10-22-a980-data-protection-design.md) (22 October
+answers), staff can see payments they requested or resolved, refunds they approved, orders
+they last parked and adjusted dishes credited to them. An authorised admin gets the same copy.
+New rows give only order number, applicable amounts and time. No invoice numbers, internal IDs,
+notes, card details, fiscal reads, schema, permission or screen changes. No pictures.
+One PR of about **175 production lines, 290 test lines and 35 guide/backlog lines**.
+
+## Tests first, by layer
+
+Paths below start at `apps/server/src/` unless given from the root. For each behaviour run
+`pnpm exec vitest run src/<file>.test.ts --reporter=default` in its package. Watch the named
+case fail on missing data or wording, implement just that change, then rerun the file green.
+
+- [ ] **Payment reads.** In new `personal-data-order-actions.test.ts`, “keeps each person's
+  payment roles separate” uses `useVenueDb`, prepares the export, then inserts rows before
+  building. Assert exact arrays for split and overlapping roles, different requested and
+  captured amounts, a null actor, a match past row 100 and failed and successful refunds. In new
+  `personal-data-order-actions.ts`, register through `personalDataServerParts` in
+  `personal-data-export-api.ts`. Page payments once. In `payment-actions.json`, filter
+  `requests` by `payments.requested_by` (`requestedAmount ?? amount`, `createdAt`) and
+  `resolutions` by `payments.resolved_by` (`amount`, `resolvedAt`). For `refundApprovals`
+  filter `payment_refunds.authorized_by`, take the refund's own amount and creation time
+  and join through `paymentId` to the payment. Join orders by `workingOrderId`. Sort each
+  list with `byTime` before projecting only `order, amount, at` using `centsToDecimal`.
+- [ ] **Credit reads.** Same new pair, “keeps credit when the dish is gone” checks
+  `adjustments.credited_to` independently of requester, approver and guest attribution.
+  Write `adjustment-credits.json` entries from the adjustment and order alone. Assert
+  `order, listValue, takenOff, at` from order number, nominal value, reduction and creation
+  time with distinct amounts. Test each module off independently and omit empty files.
+  Remove the stale credit comment in `packages/adjustments/src/personal-data.ts`.
+- [ ] **Counter.** In `personal-data-service-actions.test.ts`, “lists an order only for
+  whoever parked it last” changes who parked it and when, keeping the first person's allergy answer.
+  Extend the existing orders read in `personal-data-service-actions.ts`. Filter roles separately.
+  Add `parkedOrders` to `service-actions.json` with only order number and `parkedAt` as `at`
+  for `working_orders.parked_by`, regardless of current order status.
+- [ ] **Coverage.** Move those five columns from `NOT_YET` to `READ` in
+  `packages/{payments,adjustments}/src/personal-data.coverage.test.ts` and
+  `personal-data-actions.coverage.test.ts`. Move the newly read fields into each package's
+  included list and point the guard comments to the server tests. Run all three
+  classification suites and both packages' existing `src/personal-data.test.ts` files.
+- [ ] **ZIP and wording.** Extend the primary-mode case in `boot.personal-data-export.test.ts`
+  for matching self/admin payment files, README listing and colleague omission.
+  In `i18n/personal-data-readme.test.ts`, “describes payments, credits and the last park” checks
+  English and Spanish. Update `i18n/personal-data-readme.ts` and
+  `guide/{en,es}/{staff,data-protection}.md`. Explain that only the latest park survives
+  and refund approval does not imply success. Run `personal-data-readme.test.ts` and
+  `guide-content.test.ts`. Remove only the five covered gaps from [A980](../../backlog/data-protection.md).
