@@ -97,8 +97,8 @@ Copia i adapta el paràgraf següent.
 adreça per emetre esta factura i complir les obligacions fiscals, inclòs l’enviament a l’Agència
 Tributària d’un registre de la factura amb el vostre nom i NIF. Si els suggeriments d’adreces
 estaven activats, és possible que Waitron Cloud enviara a Google Maps l’adreça que va escriure el
-personal i el suggeriment que va triar, si en va triar cap. ontact: "Drets i més informació:
-_correu electrònic de privacitat_ i _adreça de la pàgina de privacitat_.
+personal i el suggeriment que va triar, si en va triar cap. Drets i més informació:
+_correu electrònic de privacitat_, _adreça de la pàgina de privacitat_.
 
 Quan Waitron envia una factura completa per correu, hi inclou l’avís amb la raó social i el correu i
 la pàgina de la targeta **Privacitat**. Si fas servir un servidor de correu propi, l’avís seguix
@@ -118,8 +118,8 @@ hages posat les teues dades.
 
 Copia i adapta el paràgraf següent.
 
-**Protecció de dades.** _Raó social del local_ tracta el vostre nom, el vostre NIF i la vostra adreça per emetre la
-factura. Drets i més informació a _adreça de la pàgina de privacitat_.
+**Protecció de dades.** _Raó social del local_ tracta el vostre nom, NIF i adreça per emetre la
+factura. Drets i més informació: _adreça de la pàgina de privacitat_.
 
 Consulta amb l’assessor si la llei exigix una línia sobre privacitat a la factura mateixa.
 
@@ -193,8 +193,8 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiques els p
 
 Per començar la pàgina, copia i adapta este paràgraf.
 
-**Qui és responsable de les vostres dades.** _Raó social del local_ (_NIF_), _adreça_. Per a qualsevol
-qüestió sobre les vostres dades, escriviu a _correu electrònic de privacitat_.
+**Qui és responsable de les vostres dades.** _Raó social del local_ (_NIF_), _adreça_.
+Per a qualsevol qüestió sobre les vostres dades, escriviu a _correu electrònic de privacitat_.
 
 ## La pàgina i el correu de privacitat a Waitron {#privacy-settings}
 
