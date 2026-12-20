@@ -424,6 +424,11 @@ be found is solid teal from the start.
   changes size or place. Where it is too narrow for the spinner and the digits side by side, the
   spinner goes above the digits. Only Printers' numbers show a spinner (A1799, #6196; watcher, 16
   Dec 2026; not approved by the owner).
+- **Amount not yet known:** while a till order's Pay is waiting for its amount (the table's bill
+  while its amount is being worked out, a sent Counter order while its balance is read or after the
+  read fails), Pay shows its label alone, centred, and still opens Pay, which reads its own balance;
+  the amount appears when it arrives, with no spinner (lane P's reading, A2151 reads 1 and 2, built
+  in #6592; not an owner decision).
 - **Narrow side padding:** on a screen up to 440 px wide, the Fire button («Marchar») in a sent
   held course's heading keeps 8 px at each side, so the course title and Fire share one line at
   390 px in Spanish (A1984, #5990, landed 14 Dec 2026).
@@ -877,8 +882,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Rule:** a staff member shows their saved display name, which starts as first given name and
   first surname (`Alba Ruiz`) and can be changed (`deriveDisplayName`); initials are the first
   letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
-  party shows its name, otherwise its tables with a shared first word written once: `Table 4, 5`
-  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`. Everywhere else a single table is
+  party shows its name, otherwise each of its tables' saved names in full, joined by a comma:
+  `Table 4, Table 5` (`partyDisplayName`); paper adds both, `Ana · Table 4, Table 5`. A bill
+  advance's line names nothing: "Payment on account" / «Pago a cuenta», the same Spanish words
+  being its filing description, and its receipt's header names no table or order, on paper and on
+  its A4 copy; a booking payment keeps its date and guests. Everywhere else a single table is
   its long name exactly as the venue saved it, with no word for table added in any language: the
   Bookings row ("13:30 · 4 guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor
   plan."), the zone, department and payment refusals ("Table 12 has open work: Anna."), the floor
@@ -891,17 +899,18 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   on the till). Drawn alone, it may then run over its ring, centred, with an outline in the table's
   colour where it crosses the ring, but never past the table's own box; a longer name, or one
   beside a cue or job, is cut with "…". The floor plan editor names its tables the same way, one
-  form per room and down to 0.6, where the text is 7 px. A party at tables pushed together is named in the room's form, joined by a
-  spaced `+` with a shared first word written once: `T4 + T5 + T7`, `Terrace 4 + 5 + 7`; at tables
+  form per room and down to 0.6, where the text is 7 px. A party at tables pushed together is named in the room's form, each table's name
+  in full, joined by a spaced `+`: `T4 + T5 + T7`, `Terrace 4 + Terrace 5 + Terrace 7`, the same on
+  the table's details heading, the name-for-today placeholder, Station and the Pass; at tables
   linked but not pushed together, each table shows its own name (`wt-floor-map`). The order
-  screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + 5 + 7`); with two or
+  screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + Terrace 5 + Terrace 7`); with two or
   more, the short form, `·`, then the bill's name or number (`T4 · Ana`, `T4 + T5 + T7 · Bill 2`).
   Too long, it is cut with "…", the bill's part first; the short table name and the ⌄ never are.
   A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
   on its list's row and as its order screen's title (`New order` until it has a number); a long
   name is cut with "…", the number never is. While the order is parked, its list row leaves out the
   typed name and keeps only the table its bill came from, if any.
-- **Owner decision:** a name kept inside its table's box, and shrinking to 0.6, 11 Dec 2026; the outline, lane P's; one form per room, 9 Dec 2026 (A1969, the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 and A1988 boards `c1`, `c3`; no typed name on a parked row, 13 Dec 2026, A2043; its table kept, the watcher, 15 Dec 2026; the rest, none recorded ([receipts](docs/developers/design-decisions.md#peoples-names)).
+- **Owner decision:** a name kept inside its table's box, and shrinking to 0.6, 11 Dec 2026; the outline, lane P's; one form per room, 9 Dec 2026 (A1969, the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 and A1988 boards `c1`, `c3`; no typed name on a parked row, 13 Dec 2026, A2043; its table kept, the watcher, 15 Dec 2026; each saved name in full, owner, 19 Dec 2026 21:05, relayed by the watcher in lane E's questions (A2109, built in #6514, landed by the owner 20 Dec 2026); the advance line naming nothing, owner, 20 Dec 2026 ("So we should name nothing"), and its header naming no table or order, owner, 20 Dec 2026 16:31, both in #6514; booking payments left alone, the watcher, 20 Dec 2026 12:23; the rest, none recorded ([receipts](docs/developers/design-decisions.md#peoples-names)).
 
 ### Device, box and printer names
 
@@ -1290,7 +1299,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
 - **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
-- **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed) uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
+- **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed, This device's Starts on) uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
 - **Exception:** the till's guest allergy group ("Allergic to" / «Alergia a») draws the 14 allergens with `allergenChoices` and `allergenGridStyles`, the buttons' edges lined up with the Who field and the note, and the window's contents 25 px from its edge at every width. Each button is at least 44 px tall, with the allergen's 22 px mark first and its name starting just after it. Names wrap only between whole words, pressed or not. Off is pale grey with no outline. On is filled in the text colour, with bold text and the ✓ at the end, about 16 px in, centred top to bottom. The mark and the ✓ stay at least 8 px from the button's rounded edge. The group draws two equal columns when they hold the longest word of every allergen name in bold beside its mark and ✓ at the current text size, and one column otherwise; at 390 px with standard text that means two columns, at the table and at the Counter, as frames 3 and 10 draw. Turning on Cereals containing gluten or Nuts opens its kinds directly under that allergen's row, indented, as pills with the ✓ at the start and the same pale-grey off look. At least one kind is required, and a missing one is refused as "No kind is chosen for <allergen>." The Dashboard product picker and the till's menu filter keep the outlined pill with the ✓ at the start. (Board a1 frames 3–4 of `mockups/2026-12-14-allergy-window/`, owner, 14 Dec 2026; the one-column rule and the restored margins, the watcher, 22:19 and 22:55 on 14 Dec 2026; built in #6072, the table's sheet in #6105, the Counter's in #6170.)
 - **Exception:** Theme in the dashboard's account menu is three separate, equal, rounded buttons under its label, each with its icon (sun, moon, screen) before its word, drawn by `themeChoices` with `layout: "buttons"`. The chosen one has a pale fill, a 2 px teal outline and words in the text colour. The till's menu and the kitchen header keep the joined bar with the black choice. (Frame `d1` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; as a layout of the shared piece, the watcher, 16 Dec 2026; built in #6169.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026, and the build, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#tabs-pick-one-bar-and-onoff-pills)).
@@ -1433,6 +1442,17 @@ file alone is in `docs/superpowers/specs/`.
   at the same size as Help's question mark, in line with the other rows' arrows, and its spoken name
   says it opens in a new tab. Owner decision: placement and icon, 13 Dec 2026, 16:02 (lane D's
   questions, A2038, #5952).
+- **This device's first rows:** This device opens with Starts on, two side-by-side
+  `wt-choice-tile`s, Tables or Menu («Mesas» or «Carta»), both clear until one is chosen (frame 15,
+  `o5`, of `mockups/2026-12-16-order-first/`), then, with two or more counters, Counter for named
+  orders, a `wt-menu-row` naming the saved counter or "Ask each time" («Preguntar cada vez») with an
+  arrow, then the rows listed under Use. Counter for named orders opens a step of `wt-choice-tile`
+  rows, Ask each time first and the current choice marked; Back returns to This device. After a
+  counter order's Send or Pay, a device that starts on Menu opens a fresh order and one that starts
+  on Tables opens the counter list, with no message (the owner's A2143 "Remove every such message",
+  over frame 9's confirmation, the watcher, 20 Dec 2026 13:24). Starts on and the landing: owner,
+  16 Dec 2026, A2084 spec §1, §5.8 and §7; the counter step, the watcher, 20 Dec 2026 13:24
+  (not an owner decision); built in #6556.
 - **This device's second line** reads "Theme, settings, report a problem" / "Tema, ajustes, informar
   de un problema".
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
