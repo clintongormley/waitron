@@ -1,3 +1,4 @@
+// Rota connects addresses, permissions and navigation to Week, Month and the editors.
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -39,6 +40,9 @@ async function mount(path: string, permissions = managers, weekRead = rotaWeek, 
     if (url.pathname.endsWith("/staffing/month"))
       return staffingMonth(url.searchParams.get("month")!);
     if (url.pathname.endsWith("/staffing/rota")) return weekRead(url.searchParams.get("week")!);
+    if (url.pathname.endsWith("/staffing/seasons/gone")) throw { code: "season.not_found" };
+    if (url.pathname.endsWith("/staffing/special-days/gone"))
+      throw { code: "special_day.not_found" };
     if (url.pathname.includes("/staffing/seasons/")) return seasonStaffing();
     if (url.pathname.includes("/staffing/special-days/")) return specialDayStaffing();
     if (url.pathname.endsWith("/staff-roles")) return { staffRoles: [] };
@@ -259,6 +263,11 @@ it("opens the current season's staffing from a week in a different season", asyn
   await expect
     .poll(() => screen.renderRoot.querySelector<HTMLElement>("[data-test=staffing-needs]"))
     .toBeTruthy();
+  const needs = screen.renderRoot.querySelector("[data-test=staffing-needs]")!;
+  expect(needs.hasAttribute("data-own-click")).toBe(true);
+  expect(needs.shadowRoot!.querySelector("a")?.pathname).toBe(
+    "/rota/view/month/area/station%3Akitchen/month/2026-12/painter/season/season/autumn",
+  );
   await userEvent.click(
     screen.renderRoot.querySelector<HTMLElement>("[data-test=staffing-needs]")!,
   );
@@ -302,6 +311,13 @@ it.each(["roles", "holders", "paint"] as const)(
     expect(current.querySelector("wt-button")?.variant).toBe("primary");
     expect(week(screen)?.renderRoot.querySelector("rota-by-area")).toBeNull();
     expect(week(screen)?.renderRoot.querySelector("[data-test=publish-week]")).toBeNull();
+    if (step === "paint") {
+      const paint = current.querySelector("wt-button")!;
+      expect(paint.hasAttribute("data-own-click")).toBe(true);
+      expect(paint.shadowRoot!.querySelector("a")?.pathname).toBe(
+        "/rota/view/month/month/2026-11/painter/season/season/winter",
+      );
+    }
     await userEvent.click(current.querySelector<HTMLElement>("wt-button")!);
     if (step !== "paint") {
       expect(location.pathname).toBe(step === "roles" ? "/staff-roles" : "/staff");
@@ -439,4 +455,28 @@ it("replaces a missing shift notice when Change week fails", async () => {
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.poll(() => linked()?.message).toBe("This week is already published.");
   expect(view.shadowRoot!.querySelector("wt-banner")).toBeNull();
+});
+
+it.each([
+  ["season", "This season is no longer available."],
+  ["special-day", "This special day is no longer available."],
+])("replaces a deleted %s with Month and a reason", async (kind, message) => {
+  const origin = "/rota/view/month/month/2026-12/area/station%3Akitchen";
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => {
+    replace.mockRestore();
+  });
+  const { screen } = await mount(origin + "/painter/" + kind + "/" + kind + "/gone");
+  await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(message);
+  expect(location.pathname + location.search).toBe(origin);
+  expect(replace.mock.calls.at(-1)?.[2]).toBe(origin);
+  expect(month(screen)).toBeTruthy();
+  expect(screen.shadowRoot!.querySelector("staffing-" + kind + "-painter")).toBeNull();
+  const headings = () => month(screen)?.shadowRoot?.querySelector("thead");
+  await expect.poll(headings).toBeTruthy();
+  const banner = screen.shadowRoot!.querySelector("wt-banner")!;
+  await expect.element(page.elementLocator(banner)).toBeVisible();
+  expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    headings()!.getBoundingClientRect().bottom,
+  );
 });

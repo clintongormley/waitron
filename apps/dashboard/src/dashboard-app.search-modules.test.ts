@@ -1,3 +1,4 @@
+// Dashboard search and navigation connect available modules to screens and browser history.
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1175,3 +1176,48 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
     }
   },
 );
+
+it("goes Back from a staffing day link to the same Month and area", async () => {
+  const season = deferred<void>();
+  const origin = "/rota/view/month/month/2026-12/area/department%3Arestaurant";
+  const { el } = await mount({
+    path: origin,
+    waitForScreen: "dashboard-rota-screen",
+    request: (async (url: string) => {
+      if (url.includes("/staffing/seasons/spring")) return season.promise;
+      if (!url.includes("/staffing/month?")) return request(url, "GET");
+      return {
+        month: "2026-12",
+        today: "2026-12-14",
+        seasons: model.seasons,
+        weekStatus: {},
+        areas: [{ area: { kind: "department", id: "restaurant" }, name: "Restaurant" }],
+        days: Array.from({ length: 7 }, (_, i) => ({
+          date: "2026-12-" + (14 + i),
+          inMonth: true,
+          seasonId: "spring",
+          specialDay: null,
+          closedAllDay: false,
+          areas: [],
+        })),
+      };
+    }) as DashboardRequest,
+  });
+  const rota = () => el.shadowRoot!.querySelector("dashboard-rota-screen")?.shadowRoot;
+  const month = () => rota()?.querySelector("staffing-month")?.shadowRoot;
+  const day = () => month()?.querySelector<HTMLElement>('[data-date="2026-12-14"] button.day');
+  await expect.poll(day).toBeTruthy();
+  await userEvent.click(day()!);
+  const link = () =>
+    month()?.querySelector("calendar-day-box wt-button")?.shadowRoot?.querySelector("a");
+  await expect.poll(link).toBeTruthy();
+  await userEvent.click(link()!);
+  await expect.poll(() => location.pathname).toBe(origin + "/painter/season/season/spring");
+  expect(rota()?.querySelector("staffing-season-painter")).toBeTruthy();
+  history.back();
+  await expect.poll(() => location.pathname + location.search).toBe(origin);
+  await expect.poll(() => rota()?.querySelector("staffing-season-painter")).toBeNull();
+  season.reject({ code: "season.not_found" });
+  await new Promise(requestAnimationFrame);
+  expect(rota()?.querySelector("wt-banner")).toBeNull();
+});

@@ -1,3 +1,4 @@
+// The special day editor loads, edits and saves staffing for one date.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";
@@ -535,7 +536,7 @@ it("says it is loading, then why the special day could not be read", async () =>
   expect(frame(painter).heading).toBe("Special day");
   await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
-  fail({ code: "special_day.not_found" });
+  fail({ code: "server.internal" });
   await settle(painter);
   expect(byTest(painter, "loading")).toBeNull();
   expect(byTest(painter, "load-error")!.textContent).toContain("The staffing could not be loaded.");

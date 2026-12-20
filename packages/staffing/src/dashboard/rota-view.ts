@@ -1,3 +1,5 @@
+import { placeRotaNotice } from "./rota-notice.js";
+import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
@@ -337,10 +339,7 @@ export class RotaView extends LitElement {
     if (!notice) return;
     const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
-    const offset = heading
-      ? heading.getBoundingClientRect().bottom - notice.getBoundingClientRect().top
-      : 0;
-    notice.style.setProperty("--wt-floating-refusal-offset", `${Math.max(0, offset)}px`);
+    placeRotaNotice(notice, heading);
   }
   /** The target each count button last focused, to step on from. */
   #stepped: Partial<Record<"unfilled" | "partly" | "over", Target>> = {};
@@ -836,18 +835,18 @@ export class RotaView extends LitElement {
       <div class="actions">
         ${
           target && this.canOpenStaffing
-            ? html`<wt-button
-                variant="primary"
-                data-test="paint"
-                @click=${() =>
-                  this.open("staffing", {
-                    month: this.week.slice(0, 7),
-                    area: show.key,
-                    painter: target.painter,
-                    [target.painter === "season" ? "season" : "special-day"]: target.id,
-                  })}
-                >${tf(label, { season: target.name, name: target.name })}</wt-button
-              >`
+            ? staffingLink(
+                {
+                  month: this.week.slice(0, 7),
+                  area: show.key,
+                  painter: target.painter,
+                  [target.painter]: target.id,
+                },
+                this.open,
+                tf(label, { season: target.name, name: target.name }),
+                "primary",
+                "paint",
+              )
             : nothing
         }
         <wt-button
@@ -1029,13 +1028,18 @@ export class RotaView extends LitElement {
                 : undefined,
               users: this.canOpenUsers ? () => this.openSetupPage?.("/staff") : undefined,
               paint: this.canWriteStaffing
-                ? (target) =>
-                    this.open("staffing", {
-                      ...this.params,
-                      month: this.week.slice(0, 7),
-                      painter: target.painter,
-                      [target.painter]: target.id,
-                    })
+                ? (target, variant) =>
+                    staffingLink(
+                      {
+                        ...this.params,
+                        month: this.week.slice(0, 7),
+                        painter: target.painter,
+                        [target.painter]: target.id,
+                      },
+                      this.open,
+                      tf("staffing.setup.set_needs", { name: target.name }),
+                      variant,
+                    )
                 : undefined,
             })
           : nothing

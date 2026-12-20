@@ -1,3 +1,4 @@
+// Week shows shifts, staffing gaps and actions for managing the rota.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
@@ -1283,6 +1284,10 @@ describe("the Rota's empty weeks", () => {
     const button = paint(el)!;
     expect(normal(button.textContent!)).toBe("Paint Winter's standard week");
     expect(button.variant).toBe("primary");
+    expect(button.hasAttribute("data-own-click")).toBe(true);
+    expect(button.shadowRoot!.querySelector("a")?.pathname).toBe(
+      "/rota/view/month/month/2026-11/area/station%3Akitchen/painter/season/season/winter",
+    );
     button.click();
     expect(el.open).toHaveBeenCalledWith("staffing", {
       month: "2026-11",

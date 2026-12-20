@@ -1,3 +1,5 @@
+import { placeRotaNotice } from "./rota-notice.js";
+import { staffingLink } from "./staffing-link.js";
 import {
   formatCalendarCellParts,
   formatDayNumber,
@@ -310,7 +312,15 @@ export class StaffingMonthView extends LitElement {
     if (this.month && this.month !== this.#watching) this.#watch();
   }
 
+  #placeNotice() {
+    const notice = this.querySelector<HTMLElement>(".list-refusal");
+    if (notice) placeRotaNotice(notice, this.renderRoot.querySelector("thead"));
+  }
+
+  readonly #resizes = new ResizeObserver(() => this.#placeNotice());
+
   override connectedCallback(): void {
+    this.#resizes.observe(this);
     super.connectedCallback();
     this.#watching = undefined;
     this.requestUpdate();
@@ -318,6 +328,7 @@ export class StaffingMonthView extends LitElement {
 
   override disconnectedCallback(): void {
     this.#stopFirstRead?.();
+    this.#resizes.disconnect();
     super.disconnectedCallback();
   }
 
@@ -348,21 +359,12 @@ export class StaffingMonthView extends LitElement {
     this.open("staffing", rest);
   }
 
-  #openPainter(painter: { season: string } | { "special-day": string }): void {
-    const area = this.params.area;
-    this.open("staffing", {
-      month: this.month,
-      ...(area ? { area } : {}),
-      painter: "season" in painter ? "season" : "special-day",
-      ...painter,
-    });
-  }
-
   #dayButton(date: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] button.day`);
   }
 
   override updated(changed: Map<PropertyKey, unknown>): void {
+    this.#placeNotice();
     if (this.boxDate && (changed.has("boxDate") || changed.has("read")))
       void this.#placeBox(this.boxDate);
   }
@@ -424,6 +426,7 @@ export class StaffingMonthView extends LitElement {
         })}
         ${this.read ? this.#picker(this.read.areas) : nothing}
       </div>
+      <slot @slotchange=${this.#placeNotice}></slot>
       ${
         this.loadError
           ? html`<div class="load-error" data-test="load-error">
@@ -554,6 +557,17 @@ export class StaffingMonthView extends LitElement {
       this.#afterBox = run;
       box.hide();
     };
+    const link = (painter: string, id: string, label: string) =>
+      staffingLink(
+        {
+          month: this.month,
+          ...(this.params.area ? { area: this.params.area } : {}),
+          painter,
+          [painter]: id,
+        },
+        (view, params) => act(() => this.open(view, params))(),
+        label,
+      );
     const monday = month.days[index - (index % 7)]!.date;
     const status = month.weekStatus[monday] ?? "draft";
     return html`<calendar-day-box
@@ -568,24 +582,22 @@ export class StaffingMonthView extends LitElement {
     >
       ${
         special
-          ? html`<wt-button
-              variant="secondary"
-              @click=${act(() => this.#openPainter({ "special-day": special.id }))}
-              >${tf(this.canWrite ? "staffing.day.edit_special" : "staffing.day.show_special", {
+          ? link(
+              "special-day",
+              special.id,
+              tf(this.canWrite ? "staffing.day.edit_special" : "staffing.day.show_special", {
                 name: special.name,
-              })}</wt-button
-            >`
+              }),
+            )
           : nothing
       }
       ${
         season && (!special || !this.canWrite)
-          ? html`<wt-button
-              variant="secondary"
-              @click=${act(() => this.#openPainter({ season: day.seasonId! }))}
-              >${tf(this.canWrite ? "staffing.day.edit_week" : "staffing.day.show_week", {
-                season,
-              })}</wt-button
-            >`
+          ? link(
+              "season",
+              day.seasonId!,
+              tf(this.canWrite ? "staffing.day.edit_week" : "staffing.day.show_week", { season }),
+            )
           : nothing
       }
       ${

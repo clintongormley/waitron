@@ -11,6 +11,7 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
   QueryController,
+  codeOf,
   panelReadFailure,
   readFailure,
   currentLocale,
@@ -61,6 +62,8 @@ export abstract class StaffingPainterBase<
   @property({ type: Boolean }) readOnly = false;
   /** Moves to another editor or back to the view underneath. */
   @property({ attribute: false }) open!: CalendarViewHost["open"];
+
+  @property({ attribute: false }) missing?: () => void;
 
   protected viewSwitch(openHours: () => void) {
     return painterViewSwitch(
@@ -201,6 +204,14 @@ export abstract class StaffingPainterBase<
       (error: unknown) => {
         if (token !== this.latestRead) return;
         this.#stopFirstRead?.();
+        const code = codeOf(error);
+        if (
+          this.isConnected &&
+          !this.read &&
+          this.missing &&
+          (code === "season.not_found" || code === "special_day.not_found")
+        )
+          return this.missing();
         this.loadError = () =>
           readFailure(
             error,
