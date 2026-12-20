@@ -57,6 +57,7 @@ export class TillScreenBodies {
         .ordersReadFailed=${this.options.counterListRefresh().ordersReadFailed}
         .counterFloor=${this.options.showCounterFloor()}
         .incomingTransfers=${transfers ?? []}
+        .paymentUnconfirmed=${this.options.paymentUnconfirmed(this.options.placement.store.id)}
         .canDefer=${this.options.bill.capabilities.includes("close-deferred")}
         .canTransfer=${canRequestTransfer(this.options.transfers().currentTabId, this.options.transferSnapshot()?.sent)}
         .live=${this.options.box().live}

@@ -97,7 +97,11 @@ export function counterBillActions(
                   detail: { defer: true },
                 }),
               ),
-            { action: "defer", disabled: busy },
+            {
+              action: "defer",
+              disabled: busy || basket.paymentUnconfirmed,
+              description: basket.paymentUnconfirmed ? t("deferred_close.payment_unconfirmed") : "",
+            },
           )
         : nothing,
       basket.canTransfer

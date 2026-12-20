@@ -12,12 +12,14 @@ export function billActionRow(
     action,
     hook,
     disabled = false,
+    description = "",
     direct = false,
     value = "",
   }: {
     action?: string;
     hook?: "discount" | "invoice" | "receipt" | "reopen";
     disabled?: boolean;
+    description?: string;
     direct?: boolean;
     value?: string;
   },
@@ -33,7 +35,7 @@ export function billActionRow(
     ?disabled=${disabled}
     @click=${choose}
   >
-    <wt-menu-row label=${t(key)} .value=${value} ?chevron=${!direct}
+    <wt-menu-row label=${t(key)} .description=${description} .value=${value} ?chevron=${!direct}
       >${tableActionIcon(key)}</wt-menu-row
     >
   </button>`;

@@ -92,6 +92,7 @@ export class TillBasket extends LitElement {
   @property() counterHeading = "";
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
   @property({ type: Boolean }) canDefer = false;
+  @property({ type: Boolean }) paymentUnconfirmed = false;
   @property({ type: Boolean }) canTransfer = false;
   @property() counterName = "";
   @property({ attribute: false }) counterBack?: () => void;

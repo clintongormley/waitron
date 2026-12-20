@@ -760,7 +760,8 @@ When an open section disappears, the menu sends `menu-section-missing`. The orde
 the event to show the message above its buttons. Otherwise the menu shows a dismissible box.
 A press on the order or a change in the menu, including a search, clears the line.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
-rows and placement callback. You can put a nested menu before the rows. Include
+rows and placement callback. Pass `description` to `billActionRow` to put a reason below the label.
+You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.
 For a collection name, use `till-bill-name-dialog` with `counter` and the current name in
 `value`. This keeps Save unavailable for a blank name. A table bill can still lose its name.

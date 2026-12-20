@@ -967,6 +967,17 @@ it("offers Defer payment on the order only with permission and never in Counter 
   expect(payDialog(el)!.shadowRoot!.querySelector("[data-pay-deferred]")).toBeNull();
 });
 
+it("disables Defer payment and explains an unconfirmed payment in the Counter menu", async () => {
+  const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(true);
+  onTestFinished(() => payment.mockRestore());
+  const { el } = await storedCounterOrder("F2");
+  const button = deferredButton(el)!;
+  expect(button.disabled).toBe(true);
+  expect(button.querySelector("wt-menu-row")!.shadowRoot!.querySelector("small")?.textContent).toBe(
+    t("deferred_close.payment_unconfirmed"),
+  );
+});
+
 it("hides Defer payment without the capability", async () => {
   const other = await counterOrder({
     getTill: vi.fn().mockResolvedValue({

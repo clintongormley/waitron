@@ -6352,6 +6352,7 @@ export class TillApp extends LitElement {
       payPrinter: () => this.#payPrinter,
       payResults: () => this.#payResults,
       paymentChecks: () => this.#paymentChecks,
+      paymentUnconfirmed: this.#paymentUnconfirmed.bind(this),
       paymentSent: this.#paymentSent.bind(this),
       paymentsOut: () => this.#paymentsOut,
       printPaymentSlip: this.#printPaymentSlip.bind(this),

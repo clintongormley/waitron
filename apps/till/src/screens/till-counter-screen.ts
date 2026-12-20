@@ -164,6 +164,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property() selectedServiceZoneId = "";
   @property({ type: Boolean }) canDefer = false;
+  @property({ type: Boolean }) paymentUnconfirmed = false;
   @property({ type: Boolean }) canTransfer = false;
   @property({ type: Boolean }) counterFloor = false;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
@@ -217,7 +218,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) cardRetryDetail?: CollectCardDetail;
   @property({ attribute: false }) cardAttemptsOver = 0;
   @property({ type: Boolean }) sumUpConnected = false;
-
   @property({ attribute: false }) activeReaders: TillActiveReader[] = [];
   @property() defaultReaderId?: string;
   @property({ attribute: false }) receiptLanguages: string[] = [];
@@ -816,6 +816,7 @@ export class TillCounterScreen extends LitElement {
             stacked
             counter-ticket
             .counterHeading=${heading}
+            .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
             .canTransfer=${this.canTransfer}
             .counterName=${this.zoneName}
