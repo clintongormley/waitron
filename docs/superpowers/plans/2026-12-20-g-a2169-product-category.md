@@ -8,6 +8,8 @@ At `3ced5f5b3f`, repository-wide `git grep -n primaryCategoryId` and `git grep -
 
 Lane G, F2, one PR. Products and editor requests and replies use only `categoryId`. Variants submit null and display their parent’s category. No visible, database, classification or fiscal change. F2 explicitly includes the editor request rename. Skip compatibility code and tell users to reload open Dashboard tabs before editing products after the update.
 
+**2026-12-20, 20:09 update.** The watcher cleared a refusal for `primaryCategoryId` even when the editor also sends `categoryId`. An older tab can send both. Accepting that request could discard the person’s choice. The parser and its refusal test also retain the old name, as does the developer guide.
+
 ## Steps
 
 1. **Watch steps 1–2 fail before editing product code.** Add “Product has one category key” in `packages/shared/src/menu-document/product-types.test.ts`. Use `expectTypeOf` to assert the literal `"primaryCategoryId"` does not extend `keyof Product` and `Product["categoryId"]` equals `string | null`. Require `pnpm --filter @waitron/shared typecheck` to fail on the first assertion. Vitest alone skips type checking.

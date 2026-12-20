@@ -1044,7 +1044,7 @@ so a course id the venue does not have rolls the whole product back, and you can
 The product write body carries `name` (required, plain text), `customerName` (a language map or
 `null`), `description`, `kitchenName`, `image`, `unitPrice`, `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused) and `takeawayVatRateWas` (above), `categoryId` (the
 main reporting category; on a variant it must be `null`, and any other value is refused with
-`product.invalid`; a body carrying the retired `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
+`product.invalid`; a body carrying the retired `primaryCategoryId` or `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
 `options` and a list id — it replaced the flat `modifierIds` on 2026-09-19), the allergen and
 dietary declarations, the required `active` flag and optional save-only `available` (below), the required
 `ordering` (a body carrying the retired `soldAlone` is refused), and `variants`
