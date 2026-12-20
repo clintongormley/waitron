@@ -283,9 +283,106 @@ export const valencianSignInAndShell = {
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const catalanProfile = {
+  "action.confirm": "Confirma",
+  "action.replace": "Substitueix",
+  "action.setup": "Configura",
+  "email.unconfigured":
+    "El correu electrònic no està configurat. No es poden enviar invitacions ni correus per restablir la contrasenya.",
+  "profile.details": "Les teves dades",
   "profile.security": "Inici de sessió",
   "profile.missing": "Falta",
   "profile.pin_set": "Configurat",
   "profile.pin_unset": "Sense configurar",
   "profile.password_set": "Configurada",
+  "profile.saved": "S’han desat els canvis.",
+  "profile.email_sent":
+    "S’ha enviat el correu de confirmació. Introdueix el codi que rebràs a la nova adreça.",
+  "profile.email_captured":
+    "La confirmació s’envia a la safata d’entrada del servidor. Els responsables i els administradors la poden llegir.",
+  "profile.email_unconfigured":
+    "No s’ha pogut enviar la confirmació perquè el correu electrònic no està configurat.",
+  "profile.email_admin_help":
+    "Per obrir la safata d’entrada o canviar la configuració del correu, cal iniciar la sessió com a administrador. Primer es tancarà la sessió actual.",
+  "profile.reload": "Torna a carregar el perfil",
+  "profile.change_password": "Canvia la contrasenya",
+  "profile.add_password": "Estableix una contrasenya",
+  "profile.change_pin": "Canvia el PIN",
+  "profile.pending_email": "Nova adreça electrònica pendent de confirmació",
+  "profile.confirm_email": "Confirma la nova adreça",
+  "profile.email_code": "Codi de confirmació del correu",
+  "profile.email_code_hint": "Introdueix el codi de sis dígits enviat a la nova adreça.",
+  "profile.email_code_required": "Introdueix el codi del correu",
+  "profile.email_code_refused": "Aquest codi és incorrecte o ja no és vàlid.",
+  "profile.authenticator": "Aplicació d’autenticació",
+  "profile.authenticator_enabled": "Configurada",
+  "profile.authenticator_hint": "Sense configurar",
+  "profile.setup_authenticator": "Configura l’aplicació d’autenticació",
+  "profile.authenticator_scan":
+    "Escaneja aquest codi QR amb l’aplicació d’autenticació i introdueix el codi de sis dígits que hi apareix.",
+  "profile.authenticator_secret": "Clau de configuració",
+  "profile.authenticator_qr_alt": "Codi QR per afegir Waitron a l’aplicació d’autenticació",
+  "profile.authenticator_cannot_scan": "No pots escanejar el codi QR?",
+  "profile.replace_recovery_codes": "Substitueix els codis de recuperació",
+  "profile.recovery_codes": "Codis de recuperació",
+  "profile.recovery_codes_once":
+    "Desa aquests codis ara. Cada codi només es pot fer servir una vegada i no es tornaran a mostrar.",
+  "profile.google_login": "Inici de sessió amb Google",
+  "profile.google_linked": "El teu compte de Google està vinculat.",
+  "profile.google_hint":
+    "Vincula el teu compte de Google per tenir una altra manera d’iniciar la sessió.",
+  "profile.setup_google": "Configura l’inici de sessió amb Google",
+  "profile.passkeys": "Claus d’accés",
+  "profile.no_passkeys": "Encara no has afegit cap clau d’accés.",
+  "profile.remove_passkey": "Vols treure {name}?",
+  "profile.totp": "Codi d’autenticació",
+  "profile.code_required": "Introdueix el codi d’autenticació",
+  "profile.passkey_added": "Afegida el {date}",
+  "profile.passkey_number": "Clau d’accés {number}",
+  "profile.remove_passkey_name": "Treu {name}",
+  "profile.passkey_last_used": "Últim ús: {time}",
+  "profile.passkey_never_used": "No s’ha fet servir mai",
+  "profile.data_copy": "Còpia de les teves dades",
+  "profile.data_copy_hint": "Un fitxer ZIP amb les teves dades i la finalitat de cada ús.",
+  "profile.data_copy_busy": "S’està preparant…",
+  "profile.data_copy_help_label": "Què conté la còpia",
+  "profile.data_copy_holds":
+    "El teu perfil, les dades d’inici de sessió, els registres de treball que es conservin aquí i algunes accions que has fet o aprovat. El document README.txt explica els fitxers i els teus drets.",
+  "profile.data_copy_help_guide": "Més informació sobre les teves dades",
+  "profile.disable_authenticator": "Desactiva l’aplicació d’autenticació",
+  "profile.disable_authenticator_button": "Desactiva",
+  "profile.unlink_google": "Treu l’inici de sessió amb Google",
 } satisfies Partial<Record<StringKey, string>>;
+
+export const valencianProfile = {
+  "action.replace": "Substituïx",
+  "email.unconfigured":
+    "El correu electrònic no està configurat. No es poden enviar invitacions ni correus per a restablir la contrasenya.",
+  "profile.details": "Les teues dades",
+  "profile.saved": "S’han guardat els canvis.",
+  "profile.email_sent":
+    "S’ha enviat el correu de confirmació. Introduïx el codi que rebràs a la nova adreça.",
+  "profile.email_admin_help":
+    "Per a obrir la safata d’entrada o canviar la configuració del correu, cal iniciar la sessió com a administrador. Primer es tancarà la sessió actual.",
+  "profile.add_password": "Establix una contrasenya",
+  "profile.email_code_hint": "Introduïx el codi de sis dígits enviat a la nova adreça.",
+  "profile.email_code_required": "Introduïx el codi del correu",
+  "profile.email_code_refused": "Este codi és incorrecte o ja no és vàlid.",
+  "profile.authenticator_scan":
+    "Escaneja este codi QR amb l’aplicació d’autenticació i introduïx el codi de sis dígits que hi apareix.",
+  "profile.authenticator_qr_alt": "Codi QR per a afegir Waitron a l’aplicació d’autenticació",
+  "profile.replace_recovery_codes": "Substituïx els codis de recuperació",
+  "profile.recovery_codes_once":
+    "Guarda estos codis ara. Cada codi només es pot usar una vegada i no es tornaran a mostrar.",
+  "profile.google_hint":
+    "Vincula el teu compte de Google per a tindre una altra manera d’iniciar la sessió.",
+  "profile.code_required": "Introduïx el codi d’autenticació",
+  "profile.remove_passkey": "Vols traure {name}?",
+  "profile.remove_passkey_name": "Trau {name}",
+  "profile.unlink_google": "Trau l’inici de sessió amb Google",
+  "profile.passkey_never_used": "No s’ha usat mai",
+  "profile.data_copy": "Còpia de les teues dades",
+  "profile.data_copy_hint": "Un fitxer ZIP amb les teues dades i la finalitat de cada ús.",
+  "profile.data_copy_holds":
+    "El teu perfil, les dades d’inici de sessió, els registres de treball que es conserven ací i algunes accions que has fet o aprovat. El document README.txt explica els fitxers i els teus drets.",
+  "profile.data_copy_help_guide": "Més informació sobre les teues dades",
+} satisfies Partial<Record<keyof typeof catalanProfile, string>>;
