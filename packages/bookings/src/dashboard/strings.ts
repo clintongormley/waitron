@@ -1,3 +1,4 @@
+import type { RegionalStaffText } from "@waitron/shared";
 import {
   currentLocale,
   makeT,
@@ -302,53 +303,194 @@ const gl: Record<keyof typeof en, string> = {
   "action.close": "Pecha",
 };
 
-export const BOOKINGS_STRINGS = { en, es, "gl-ES": gl, "ca-ES": { "nav.bookings": "Reserves" } };
+const ca = {
+  "nav.bookings": "Reserves",
+  "booking.title": "Reserves",
+  "booking.actions": "Accions de la reserva",
+  "booking.guests": "{count} comensals",
+  "booking.one_guest": "1 comensal",
+  "booking.seat_name": "Fes seure {name}",
+  "booking.add": "Afegeix una reserva",
+  "booking.load_failed": "No s’han pogut carregar les reserves.",
+  "booking.tables_load_failed": "No s’han pogut carregar les taules.",
+  "booking.empty": "No hi ha reserves per a aquest dia.",
+  "booking.date": "Data",
+  "booking.new": "Afegeix una reserva",
+  "booking.edit": "Edita la reserva",
+  "booking.edit_unavailable": "Aquesta reserva ja no es pot editar.",
+  "booking.time": "Hora",
+  "booking.party_size": "Comensals",
+  "booking.party_decrease": "Redueix el nombre de comensals",
+  "booking.party_increase": "Augmenta el nombre de comensals",
+  "booking.contact_name": "Nom",
+  "booking.contact_phone": "Telèfon",
+  "booking.notes": "Notes",
+  "booking.table": "Taula",
+  "booking.table_none": "Sense taula",
+  "booking.table_off_layout": "La taula {table} no és al plànol «{layout}».",
+  "booking.table_off_layout_unlabelled": "Aquesta taula no és al plànol «{layout}».",
+  "booking.combobox_search": "Cerca",
+  "booking.combobox_no_results": "Cap resultat",
+  "booking.seat": "Fes-los seure",
+  "booking.confirm_seat": "Confirma la taula",
+  "booking.complete": "Completa",
+  "booking.no_show": "No s’ha presentat",
+  "booking.cancel": "Cancel·la",
+  "booking.date_required": "Falta la data",
+  "booking.time_required": "Falta l’hora",
+  "booking.name_required": "Falta el nom",
+  "payment.record": "Registra un pagament",
+  "payment.record_action": "Registra el pagament",
+  "payment.amount": "Import",
+  "payment.received_on": "Data de cobrament",
+  "payment.invoice_kind": "Tipus de factura",
+  "payment.receipt": "Tiquet",
+  "payment.full_invoice": "Factura completa",
+  "payment.guests_one": "{count} comensal",
+  "payment.guests_other": "{count} comensals",
+  "payment.line": "Pagat abans del dia de la reserva: {kind} {number} · {amount} · {date}",
+  "payment.email": "Correu electrònic",
+  "payment.email_heading_full": "Envia la factura completa {number} per correu electrònic",
+  "payment.email_heading_ticket": "Envia el tiquet {number} per correu electrònic",
+  "payment.email_address": "Correu electrònic del client",
+  "payment.email_invalid": "L’adreça electrònica ha de tenir el format nom@example.com.",
+  "payment.email_send": "Envia",
+  "payment.amount_required": "Falta l’import rebut.",
+  "payment.amount_invalid": "L’import ha de ser superior a zero.",
+  "payment.received_on_required": "Falta la data de cobrament.",
+  "payment.received_on_future": "La data és posterior a avui.",
+  "payment.over_limit": "Aquest pagament supera el límit de {limit} per a un tiquet.",
+  "payment.already_recorded": "Aquest pagament ja consta amb altres dades.",
+  "invoice.tax_id": "NIF, NIE o CIF del client",
+  "invoice.document_number": "Número de document",
+  "invoice.identifier_type": "Tipus d’identificador",
+  "invoice.identifier_country": "País emissor",
+  "invoice.identifier.tax-number": "NIF espanyol",
+  "invoice.identifier.vat-number": "Número d’IVA",
+  "invoice.identifier.passport": "Passaport",
+  "invoice.identifier.residence-country-id": "Document d’identitat del país de residència",
+  "invoice.identifier.residence-certificate": "Certificat de residència",
+  "invoice.identifier.other-document": "Altre document",
+  "invoice.legal_name": "Nom o raó social del client",
+  "invoice.country": "País del client",
+  "invoice.address_lookup.unavailable": "No s’ha pogut emplenar l’adreça.",
+  "invoice.address_lookup.other_country": "L’adreça no correspon a {country}.",
+  "invoice.street_address": "Carrer i número del client",
+  "invoice.postal_code": "Codi postal del client",
+  "invoice.locality": "Municipi del client",
+  "invoice.province": "Província del client",
+  "invoice.identifier_required":
+    "La factura completa requereix un NIF espanyol o el tipus, el país emissor i el número del document.",
+  "invoice.tax_id_invalid": "El NIF espanyol no és vàlid.",
+  "invoice.document_number_invalid":
+    "El número del document ha de coincidir amb l’original i tenir com a màxim 20 caràcters.",
+  "invoice.document_type_invalid":
+    "El país emissor no admet aquest tipus de document. Espanya admet el passaport.",
+  "invoice.document_country_required": "Falta el país emissor del document.",
+  "invoice.country_required": "Falta el país de l’adreça.",
+  "invoice.name_required": "Falta el nom o la raó social complets del client.",
+  "invoice.street_address_required": "Falten el carrer i el número del client.",
+  "invoice.postal_code_invalid": "El codi postal espanyol ha de tenir cinc xifres.",
+  "invoice.locality_required": "Falta el municipi del client.",
+  "invoice.locality_comma": "El municipi no pot contenir comes.",
+  "invoice.province_required": "Falta la província del client.",
+  "invoice.province_comma": "La província no pot contenir comes.",
+  "action.cancel": "Cancel·la",
+  "action.save": "Desa",
+  "action.edit": "Edita",
+  "action.close": "Tanca",
+} satisfies Record<keyof typeof en, string>;
 
-export const BOOKINGS_CODE_MESSAGES: Record<string, { en: string; es: string; "gl-ES": string }> = {
+const valencia = {
+  "booking.add": "Afig una reserva",
+  "booking.empty": "No hi ha reserves per a este dia.",
+  "booking.new": "Afig una reserva",
+  "booking.edit_unavailable": "Esta reserva ja no es pot editar.",
+  "booking.party_decrease": "Reduïx el nombre de comensals",
+  "booking.table_off_layout_unlabelled": "Esta taula no és al plànol «{layout}».",
+  "booking.combobox_search": "Busca",
+  "payment.email_invalid": "L’adreça electrònica ha de tindre el format nom@example.com.",
+  "payment.received_on_future": "La data és posterior a hui.",
+  "payment.over_limit": "Este pagament supera el límit de {limit} per a un tiquet.",
+  "payment.already_recorded": "Este pagament ja consta amb altres dades.",
+  "invoice.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
+  "invoice.identifier_required":
+    "La factura completa requerix un NIF espanyol o el tipus, el país emissor i el número del document.",
+  "invoice.document_number_invalid":
+    "El número del document ha de coincidir amb l’original i tindre com a màxim 20 caràcters.",
+  "invoice.document_type_invalid":
+    "El país emissor no admet este tipus de document. Espanya admet el passaport.",
+  "invoice.postal_code_invalid": "El codi postal espanyol ha de tindre cinc xifres.",
+  "invoice.locality_comma": "El municipi no pot contindre comes.",
+  "invoice.province_comma": "La província no pot contindre comes.",
+  "action.save": "Guarda",
+} satisfies Partial<Record<keyof typeof en, string>>;
+
+export const BOOKINGS_STRINGS = { en, es, "gl-ES": gl, "ca-ES": ca, "ca-ES-valencia": valencia };
+
+export const BOOKINGS_CODE_MESSAGES: Record<
+  string,
+  { en: string; es: string; "gl-ES": string } & RegionalStaffText
+> = {
   "booking.not_found": {
     en: "That booking could not be found.",
     es: "No se ha encontrado esa reserva.",
+    "ca-ES": "No s’ha trobat aquesta reserva.",
+    "ca-ES-valencia": "No s’ha trobat esta reserva.",
     "gl-ES": "Non se atopou esa reserva.",
   },
   "booking.invalid": {
     en: "Check the party size, from 1 to 999, and the contact name",
     es: "Revisa el número de comensales, de 1 a 999, y el nombre de contacto",
+    "ca-ES": "El nombre de comensals o el nom de contacte no són vàlids.",
     "gl-ES": "O número de comensais ou o nome de contacto non son válidos.",
   },
   "booking.invalid_transition": {
     en: "This booking's status changed while this page was open, so that change can't be made.",
     es: "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
+    "ca-ES":
+      "L’estat de la reserva ha canviat mentre la pàgina era oberta. No s’ha pogut fer el canvi.",
     "gl-ES":
       "O estado da reserva cambiou mentres a páxina estaba aberta. Non se puido facer o cambio.",
   },
   "booking.table_required": {
     en: "There is no table to seat this booking.",
     es: "No hay ninguna mesa para sentar esta reserva.",
+    "ca-ES": "No hi ha cap taula per als comensals d’aquesta reserva.",
+    "ca-ES-valencia": "No hi ha cap taula per als comensals d’esta reserva.",
     "gl-ES": "Falta a mesa para sentar os comensais desta reserva.",
   },
   "booking.party_invalid": {
     en: "Party size must be a whole number from 1 to 999",
     es: "Los comensales deben ser un número entero de 1 a 999",
+    "ca-ES": "El nombre de comensals ha de ser un enter entre 1 i 999.",
     "gl-ES": "O número de comensais debe ser un enteiro entre 1 e 999.",
   },
   "table.not_found": {
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
+    "ca-ES": "Aquesta taula ja no existeix",
+    "ca-ES-valencia": "Esta taula ja no existix",
     "gl-ES": "Esa mesa xa non existe.",
   },
   "table.booked": {
     en: "This table has an upcoming booking. Move the booking first",
     es: "Esta mesa tiene una reserva próxima. Mueve primero la reserva",
+    "ca-ES": "Aquesta taula té una reserva pròxima.",
+    "ca-ES-valencia": "Esta taula té una reserva pròxima.",
     "gl-ES": "Esta mesa ten unha reserva próxima.",
   },
   "invoice.recipient_invalid": {
     en: "The customer's invoice details are invalid.",
     es: "Los datos de facturación del cliente no son válidos.",
+    "ca-ES": "Les dades de facturació del client no són vàlides.",
     "gl-ES": "Os datos de facturación do cliente non son válidos.",
   },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",
+    "ca-ES":
+      "Falta el domicili fiscal del negoci. No es pot emetre ni corregir una factura completa.",
     "gl-ES":
       "Falta o domicilio fiscal do negocio. Non se pode emitir nin corrixir unha factura completa.",
   },
@@ -361,11 +503,16 @@ export const t = makeT<keyof typeof en>();
 
 // The Spanish agrees in the feminine, with "reserva".
 const BOOKING_STATUS_NAMES: NameTable = {
-  booked: { en: "Booked", es: "Reservada", "gl-ES": "Reservada" },
-  seated: { en: "Seated", es: "Sentada", "gl-ES": "Sentada" },
-  completed: { en: "Completed", es: "Completada", "gl-ES": "Completada" },
-  no_show: { en: "No-show", es: "No presentada", "gl-ES": "Non se presentou" },
-  cancelled: { en: "Cancelled", es: "Cancelada", "gl-ES": "Cancelada" },
+  booked: { en: "Booked", es: "Reservada", "ca-ES": "Reservada", "gl-ES": "Reservada" },
+  seated: { en: "Seated", es: "Sentada", "ca-ES": "A taula", "gl-ES": "Sentada" },
+  completed: { en: "Completed", es: "Completada", "ca-ES": "Completada", "gl-ES": "Completada" },
+  no_show: {
+    en: "No-show",
+    es: "No presentada",
+    "ca-ES": "No s’ha presentat",
+    "gl-ES": "Non se presentou",
+  },
+  cancelled: { en: "Cancelled", es: "Cancelada", "ca-ES": "Cancel·lada", "gl-ES": "Cancelada" },
 };
 
 export function bookingStatusName(value: string, locale: string = currentLocale()): string {

@@ -155,6 +155,13 @@ const dashboardAccountCodes = {
 };
 
 it.each([
+  ["before firing", stageName, "beforeFiring", "Abans d’enviar"],
+  ["after firing", stageName, "afterFiring", "Després d’enviar"],
+] as const)("resolves the Catalan and Valencian label for %s", (_label, read, key, expected) => {
+  for (const locale of ["ca-ES", "ca-ES-valencia"]) expect(read(key, locale)).toBe(expected);
+});
+
+it.each([
   ["the free option", actionChoice, "comp", "De balde (100 %)"],
   ["the percentage option", actionChoice, "discount_percent", "Unha porcentaxe"],
   ["the amount option", actionChoice, "discount_amount", "Un importe"],
@@ -1910,6 +1917,30 @@ const topics: {
     english: dashboardCloudAndEmail(dashboardEnglish),
     base: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Adjustments",
+    english: ADJUSTMENTS_STRINGS.en,
+    base: ADJUSTMENTS_STRINGS["ca-ES"] ?? {},
+    overrides: ADJUSTMENTS_STRINGS["ca-ES-valencia"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Adjustments refusals",
+    english: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian dashboard Bookings",
+    english: BOOKINGS_STRINGS.en,
+    base: BOOKINGS_STRINGS["ca-ES"] ?? {},
+    overrides: BOOKINGS_STRINGS["ca-ES-valencia"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Bookings refusals",
+    english: localizedCodeText(BOOKINGS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(BOOKINGS_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(BOOKINGS_CODE_MESSAGES, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian dashboard Staffing",
