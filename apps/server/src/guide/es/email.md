@@ -123,8 +123,8 @@ de asistencia o un recordatorio mensual de Horas. **Reintentar envío** aparece 
 pueda volver a preparar el mensaje para la misma dirección. Para las preguntas de asistencia, el
 servidor termina primero de procesar los cambios de ese día.
 
-Si la dirección ya funciona, elige **Reintentar envío**, escribe la dirección completa que se muestra y
-pulsa **Enviar de nuevo**. Cloud te indica si ha puesto el correo en cola, si la dirección sigue
+Si la dirección ya funciona, elige **Reintentar envío**, escribe la dirección completa que se muestra
+y pulsa **Enviar de nuevo**. Cloud te indica si ha puesto el correo en cola, si la dirección sigue
 bloqueada o si tienes que esperar. Si Cloud te pide que esperes, puedes volver a intentarlo desde la
 fecha y la hora que se muestran. Si Cloud no puede confirmar el reintento, pulsa **Reintentar envío**,
 vuelve a escribir la dirección y pulsa **Comprobar y enviar**. Waitron consulta primero el intento
