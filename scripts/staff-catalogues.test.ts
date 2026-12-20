@@ -2926,7 +2926,7 @@ function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
 
 function dashboardCloudAndEmail(strings: Strings): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) => /^(cloud|members|email)\./.test(key)),
+    Object.entries(strings).filter(([key]) => /^(cloud|email)\./.test(key)),
   );
 }
 

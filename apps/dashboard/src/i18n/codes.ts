@@ -1418,6 +1418,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "email.retry_address_mismatch": {
     "ca-ES": "L’adreça no coincideix amb la de l’error de lliurament.",
+    "ca-ES-valencia": "L’adreça no coincidix amb la de l’error de lliurament.",
     en: "Type the same address shown on this delivery failure.",
     es: "Escribe la misma dirección que aparece en este fallo de entrega.",
     "gl-ES": "O enderezo non coincide co que figura neste fallo de entrega.",

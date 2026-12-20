@@ -234,7 +234,7 @@ export const catalanCloudAndEmail = {
   "email.daily_report.hint":
     "Després del tancament automàtic, el correu mostra els totals del dia i un enllaç a l’informe complet de Vendes i cobraments.",
   "email.daily_report.enabled": "Envia l’informe diari per correu",
-  "email.daily_report.recipients": "Destinataris (obligatori)",
+  "email.daily_report.recipients": "Destinataris (obligatoris)",
   "email.daily_report.pick_recipient": "Cal almenys una persona amb accés a Vendes i cobraments.",
   "email.daily_report.stale": "Aquests paràmetres han canviat en un altre lloc.",
   "email.settings.guide": "Ajuda sobre la configuració del correu",
@@ -321,7 +321,7 @@ export const valencianCloudAndEmail = {
   "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar ací",
   "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar ací",
   "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedeix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si compartixes cartes públiques.",
+    "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si compartixes cartes públiques.",
   "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud.",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":
