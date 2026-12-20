@@ -660,8 +660,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Loose ends left by W97 (#1311).**
   - A disabled device's profile approvals come back when a join enables it again (unchecked
     whether that is wanted).
-  - The profile editor's Edit and Duplicate fail when its departments and zones read fails, and
-    its lists do not update while it is open.
+  - The profile editor's Edit and Duplicate fail when its departments and zones read fails.
     [Detail](backlog/till.md#the-profile-editor-reads-the-venues-departments-and-zones)
 
 - **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an

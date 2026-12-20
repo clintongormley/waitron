@@ -337,8 +337,7 @@ empty, before any press. In every form, **Who approves** is marked as required.
 
 Left open by W97 (#1311), found in its review and not fixed on the branch:
 
-- Edit and Duplicate fail with a read error when the departments and zones read fails, and the
-  editor's lists do not update while it is open.
+- Edit and Duplicate fail with a read error when the departments and zones read fails.
 
 ## The till's home page (Task 9, #729)
 
