@@ -232,15 +232,13 @@ describe("the season under the paint", () => {
     const { painter } = await mountFailing();
     part(painter, "add-dates")!.click();
     await settle(painter);
-    painter
-      .shadowRoot!.querySelector("add-dates-calendar")!
-      .dispatchEvent(
-        new CustomEvent("remove-dates", {
-          detail: { dates: [DEC_14, DEC_15, DEC_25] },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+    painter.shadowRoot!.querySelector("add-dates-calendar")!.dispatchEvent(
+      new CustomEvent("remove-dates", {
+        detail: { dates: [DEC_14, DEC_15, DEC_25] },
+        bubbles: true,
+        composed: true,
+      }),
+    );
     await settle(painter);
     expect(part(painter, "season-error")).toBeNull();
   });
