@@ -24,7 +24,7 @@ import type { PublishedSetMenu, SetMenuLine, SetMenuProblem } from "@waitron/sha
 import { batches } from "./batches.js";
 import { allTopLevelProducts } from "./categories.js";
 import { reachableMenuItem, requireMenuRoot, syncMenuOffers } from "./menu-structure.js";
-import { isProductPrice } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import { listMenus, type Menu } from "./operations.js";
 import { priceOrNull } from "./offer-price.js";
 import { loadSectionGraph, menusContaining, type SectionGraph } from "./section-graph.js";

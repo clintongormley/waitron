@@ -519,7 +519,7 @@ it("refuses a price the product-price rule does not accept", async () => {
   const { el, host } = await mount({ value: addons });
   const submitted = record(host);
 
-  // `isProductPrice` (packages/menu/src/modifier-limits.ts) allows no leading zero and at most
+  // `isProductPrice` (packages/menu/src/price-limits.ts) allows no leading zero and at most
   // two decimals, so both of these are refused where `1.50` and `0.80` are not.
   await type(el, "item-0-price", "007");
   await click(el, "save");

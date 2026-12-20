@@ -8,7 +8,8 @@ import {
   isRegionalContentLanguage,
   languageDisplayName,
 } from "@waitron/shared";
-import { MAX_MODIFIER_INTEGER, isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { MAX_MODIFIER_INTEGER } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";

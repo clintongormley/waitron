@@ -13,7 +13,7 @@ import {
   stringToBasisPoints,
   type ProductOrdering,
 } from "@waitron/shared";
-import { isProductPrice } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import { validateOptionalTranslations } from "./optional-translations.js";
 import { isModifierListKind } from "./product-modifiers.js";
 import type { ProductEditorSaveBody, ProductModifierRef } from "@waitron/shared";

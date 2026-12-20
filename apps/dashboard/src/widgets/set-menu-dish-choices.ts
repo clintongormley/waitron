@@ -12,7 +12,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import { MAX_SET_MENU_AMOUNT_CENTS, stringToCents } from "@waitron/shared";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import type { DashboardApi, Product, SetMenuDetails } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";

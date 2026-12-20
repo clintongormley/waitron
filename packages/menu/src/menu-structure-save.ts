@@ -20,7 +20,7 @@ import {
 import { batches } from "./batches.js";
 import { readContentLanguages } from "./content-languages.js";
 import { checkedOverrides, columnsFromOverrides } from "./include-folder.js";
-import { isProductPrice } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import { mergeOptionalTranslations } from "./optional-translations.js";
 import {
   loadSectionGraph,

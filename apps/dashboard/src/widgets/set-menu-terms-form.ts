@@ -18,7 +18,7 @@ import {
   stringToCents,
   type ContentLanguages,
 } from "@waitron/shared";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
