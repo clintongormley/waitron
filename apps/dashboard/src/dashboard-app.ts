@@ -2603,6 +2603,12 @@ export class DashboardApp extends LitElement {
             false,
             removeQuery,
           );
+        case "products":
+          return this.#url.write(
+            { dashboard: destination, "rename-folder": null },
+            false,
+            removeQuery,
+          );
         case "menus":
           return this.#url.write(
             {

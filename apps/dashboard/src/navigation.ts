@@ -39,8 +39,16 @@ export function devicesAddress(profileId: string | null, deviceId?: string): str
 }
 
 export function productAddress(productId: string, categoryId: string | null = null): string {
-  const product = `/products/product/${encodePathSegment(productId)}`;
-  return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
+  return productsPath("product", productId, categoryId);
+}
+
+export function productsPath(
+  kind: "product" | "rename-folder",
+  id: string,
+  categoryId: string | null,
+) {
+  const item = `/products/${kind}/${encodePathSegment(id)}`;
+  return categoryId === null ? item : `${item}/category/${encodePathSegment(categoryId)}`;
 }
 
 export function requestProductEdit(target: EventTarget, productId: string): void {
@@ -137,6 +145,7 @@ export const dashboardPath: UrlPathConfig = {
     products: {
       product: "product",
       editor: "editor",
+      "rename-folder": "rename-folder",
       category: "category",
       "edit-variant": "edit-variant",
     },

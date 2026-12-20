@@ -1,3 +1,5 @@
+// Folder Rename checks navigation, selection and failed reads.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LeaveController, NavigationGuard } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -2750,6 +2752,77 @@ describe("menu-screen", () => {
     expect(editor(el).open).toBe(true);
     expect(editor(el).fieldErrors).toEqual({ modifier: t("editor.field_rejected") });
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("opens nested folder Rename from List and discards typing on Back", async () => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    localStorage.setItem("waitron.products.view", "list");
+    history.replaceState(null, "", "/products");
+    const address = "/products/rename-folder/child?dev=1#here";
+    history.pushState(null, "", address);
+    const updateCategory = vi.fn();
+    const api = stubApi({
+      updateCategory,
+      listCategories: vi
+        .fn()
+        .mockResolvedValue([
+          ...categories,
+          { id: "child", name: "Soup", parentId: "c1", color: null },
+        ]),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    const table = await productTable(el);
+    const field = () =>
+      table
+        .shadowRoot!.querySelector('wt-input[name="category-name"]')
+        ?.shadowRoot?.querySelector("input");
+    await expect.poll(() => field()?.value).toBe("Soup");
+    expect(field()!.selectionStart).toBe(0);
+    expect(field()!.selectionEnd).toBe(4);
+    expect(localStorage.getItem("waitron.products.view")).toBe("list");
+    await userEvent.keyboard("Draft");
+    expect(field()!.value).toBe("Draft");
+    history.back();
+    await expect.poll(field).toBeUndefined();
+    expect(location.pathname).toBe("/products");
+    history.forward();
+    await expect.poll(() => field()?.value).toBe("Soup");
+    expect(updateCategory).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => location.pathname + location.search + location.hash)
+      .toBe("/products?dev=1#here");
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
+    table.shadowRoot!.querySelector<HTMLElement>('[data-test="rename-c1"]')!.click();
+    await expect.poll(() => location.pathname).toBe("/products/rename-folder/c1");
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.keyboard("Starters{Enter}");
+    await expect.poll(() => location.pathname).toBe("/products");
+    expect(updateCategory).toHaveBeenCalledExactlyOnceWith("c1", { name: "Starters" });
+  });
+
+  it("keeps folder Rename through failed loading and reports a deleted folder after Retry", async () => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    const address = "/products/rename-folder/gone/category/c1";
+    history.replaceState(null, "", address);
+    const api = stubApi({
+      listCategories: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(categories),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await vi.waitFor(() => expect(retry()).not.toBeNull());
+    expect(location.pathname).toBe(address);
+    retry()!.click();
+    await expect.poll(() => pageRefusal(el)).toBe(codeMessage("category.not_found"));
+    expect(location.pathname).toBe("/products/category/c1");
   });
 
   function pageRefusal(el: ProductsScreen) {

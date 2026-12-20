@@ -1,3 +1,5 @@
+// Folder Rename checks late saves against the next address.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -136,6 +138,30 @@ async function menuAction(el: ProductBrowser, test: string) {
   (await tableOf(el)).shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`)!.click();
   await el.updateComplete;
 }
+it("keeps the next folder Rename address when the first save finishes", async () => {
+  const addresses: (string | null)[] = [];
+  const el = await mountBrowser({ changeRename: (id, open) => addresses.push(open ? id : null) });
+  let finish!: () => void;
+  vi.mocked(el.api.updateCategory).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(folder("d", "Beverages", null));
+      }),
+  );
+  await menuAction(el, "rename-d");
+  await nameBox(el);
+  await userEvent.keyboard("Beverages{Enter}");
+  await menuAction(el, "rename-f");
+  const box = await nameBox(el);
+  finish();
+  await vi.mocked(el.api.updateCategory).mock.results[0]!.value;
+  await el.updateComplete;
+  expect(box.value).toBe("Food");
+  expect(addresses).toEqual(["d", "f"]);
+  await userEvent.keyboard("{Escape}");
+  expect(addresses).toEqual(["d", "f", null]);
+});
+
 async function nameBox(el: ProductBrowser) {
   const table = await tableOf(el);
   await vi.waitFor(() =>

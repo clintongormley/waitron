@@ -1,8 +1,30 @@
+import type { CalendarColour } from "@waitron/shared";
+import type { CategoryNameDraft } from "./product-list.js";
 import type { CategorySummary } from "../api/catalog-api.js";
-import type { Product } from "../api/client.js";
+import type { DashboardApi, Product } from "../api/client.js";
 import { compareLabels } from "@waitron/shared";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
+
+export function renamedCategory(draft: CategoryNameDraft | null, categories: CategorySummary[]) {
+  return draft?.kind === "rename"
+    ? categories.find(({ id }) => id === draft.categoryId)
+    : undefined;
+}
+
+export function saveCategoryName(
+  api: DashboardApi,
+  draft: CategoryNameDraft,
+  name: string,
+  color: CalendarColour | null | undefined,
+  categories: CategorySummary[],
+) {
+  const current = renamedCategory(draft, categories)?.color ?? null;
+  const colored = color !== undefined && color !== current ? { color } : {};
+  return draft.kind === "create"
+    ? api.createCategory({ name, parentId: draft.parentId, ...colored })
+    : api.updateCategory(draft.categoryId, { name, ...colored });
+}
 
 export function byLabel(a: string, b: string): number {
   return compareLabels(a, b, currentLocale());

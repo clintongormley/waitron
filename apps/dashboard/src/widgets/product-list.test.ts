@@ -1,3 +1,5 @@
+// Folder Rename checks the menu link and dismissal.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { useLocale } from "../testing/locale-setup.js";
 import { setContentLanguages } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -3717,6 +3719,12 @@ describe("the product list as a tree", () => {
 
   it("closes a category's menu when Rename is chosen from it", async () => {
     const { el, root } = await mountTree();
+    el.addressCategoryId = "other/branch";
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    expect(root.querySelector('a[data-test="rename-d"]')?.getAttribute("href")).toBe(
+      "/products/rename-folder/d/category/other%2Fbranch",
+    );
     const renames: unknown[] = [];
     el.addEventListener("rename-folder", (event) => renames.push((event as CustomEvent).detail));
     const menu = root.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(

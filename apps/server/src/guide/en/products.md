@@ -148,6 +148,9 @@ uncategorised. To create a category while editing, type its name and choose **Ad
 top of the list. Choose where it goes in **Inside**, pick a colour if you want one and select
 **Add category**. You can cancel the product edit and the new category stays saved.
 
+In **Tree**, open the category’s ⋮ menu and choose **Rename**. To edit the name in a new tab,
+Ctrl-click **Rename** (Cmd-click on a Mac).
+
 On the Products screen, turn on **Select** and choose **Move to…** to move products. To drag products
 into a category, switch to **Tree** first. The main category also helps choose the prep station a
 dish goes to, as described below.

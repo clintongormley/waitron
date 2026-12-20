@@ -1,3 +1,4 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -169,6 +170,23 @@ export class ProductsScreen extends LitElement {
     },
     dashboardPath,
   );
+  readonly #rename = new ItemAddress(this.#url, "products", "rename-folder");
+  get #renameId() {
+    return this.productsLoaded &&
+      this.#url.read("product") === null &&
+      this.#url.read("editor") !== "new"
+      ? this.#rename.id
+      : null;
+  }
+
+  override updated(): void {
+    const id = this.#renameId;
+    if (id !== null && !this.categories.some((category) => category.id === id)) {
+      this.#rename.clear(id);
+      this.#showError("category.not_found");
+    }
+  }
+
   readonly #history = new ProductsEditorHistory(this.#url);
   readonly #variants = new ProductVariantAddress(this.#url, "product");
 
@@ -646,6 +664,11 @@ export class ProductsScreen extends LitElement {
         .tableLoading=${tableHidden && readError === null}
         .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error, t("products.load_error")), retry }}
         .api=${this.api}
+        .renameId=${this.#renameId}
+        .changeRename=${(id: string, open: boolean) => {
+          if (open) this.#url.write({ "rename-folder": id }, true);
+          else this.#rename.clear(id);
+        }}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {
           event.stopPropagation();

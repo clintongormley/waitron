@@ -1,3 +1,5 @@
+// Folder Rename checks the Products side menu.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
@@ -2043,6 +2045,15 @@ describe("Products browser history", () => {
       .toBe(false);
     return { ...m, products: screen, editor };
   }
+
+  it("clears folder Rename when selecting Products again", async () => {
+    const m = await onProducts("/products/rename-folder/drinks", {
+      listCategories: async () => [{ id: "drinks", name: "Drinks", parentId: null, color: null }],
+    });
+    expect(location.pathname).toBe("/products/rename-folder/drinks");
+    m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-products]")!.click();
+    await expect.poll(() => location.pathname).toBe("/products");
+  });
 
   async function editBurger(m: Awaited<ReturnType<typeof onProducts>>) {
     m.products()

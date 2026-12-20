@@ -1,3 +1,5 @@
+// Folder Rename checks address encoding.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import { UrlStateController } from "@waitron/ui";
@@ -14,6 +16,19 @@ afterEach(() => {
   hosts.splice(0).forEach((host) => host.remove());
   vi.restoreAllMocks();
   history.replaceState(null, "", before);
+});
+
+it("round-trips the folder Rename target separately from the open category", () => {
+  const address = "/products/rename-folder/a%2Fb/category/c%2Fd";
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("rename-folder")).toBe("a/b");
+  expect(url.read("category")).toBe("c/d");
+  url.write({ dashboard: "products" }, true);
+  expect(location.pathname).toBe(address);
 });
 
 it.each([

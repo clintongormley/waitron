@@ -21,6 +21,7 @@ Owner, 2026-12-04, "i agree". Ctrl-, Cmd- or middle-click, or the right-click li
 that item's window open. Each table row becomes one link; item windows without an address get
 one, and Back closes them. In Modules, card provider rows and Configure open from a link.
 In Print queue, **View printout** links to the preview. New deliveries can move a finished job off the linked page.
+In Products, **Rename** links to the category name in Tree without changing the saved view.
 Rota links to staffing for seasons and special days from Month, Week and setup.
 In Calendar, **Set hours** and the read-only season name link to the standard week.
 **Edit name, colour and dates** opens the saved season over the same Calendar view.
