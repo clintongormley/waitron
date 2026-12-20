@@ -80,6 +80,7 @@ export class RecoveryReset extends LitElement {
       return html`<wt-button variant="danger" @click=${() => this.show("")}>${title}</wt-button>`;
     return html`<h2>${title}</h2>
       ${resetConfirmation({
+        boxPage: true,
         t: (key) => words[key],
         word: this.word,
         busy: this.busy,

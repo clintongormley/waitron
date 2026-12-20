@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import type { RESET_BOX } from "@waitron/shared";
 import "./wt-input.js";
 import "./wt-form-actions.js";
@@ -13,6 +13,7 @@ export function resetConfirmation({
   change,
   stop,
   reset,
+  boxPage = false,
   beforeInput,
   afterInput,
 }: {
@@ -23,21 +24,25 @@ export function resetConfirmation({
   change: (word: string) => void;
   stop: () => void;
   reset: () => void;
+  boxPage?: boolean;
   beforeInput?: unknown;
   afterInput?: unknown;
 }) {
   const expected = t("servers.self_reset_word");
+  const label = t("servers.self_reset_confirm").replace("{word}", expected);
   const ready = word === expected && !busy;
   return html`<p>${t("servers.self_reset_loss")}</p>
     <p>${t("servers.self_reset_keeps")}</p>
     ${beforeInput}
+    ${boxPage ? html`<span class="reset-label" aria-hidden="true">${label}</span>` : nothing}
     <wt-input
       name="confirmation"
       required
       autocomplete="off"
       autocapitalize="none"
       autocorrect="off"
-      label=${t("servers.self_reset_confirm").replace("{word}", expected)}
+      label=${label}
+      ?hide-label=${boxPage}
       .value=${word}
       ?disabled=${busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => change(event.detail.value)}
@@ -54,6 +59,7 @@ export function resetConfirmation({
         >${t("servers.handover_stop")}</wt-button
       >
       <wt-button
+        slot=${boxPage ? "cancel" : nothing}
         variant=${ready || busy ? "danger" : "secondary"}
         ?disabled=${!ready}
         .loading=${busy}
