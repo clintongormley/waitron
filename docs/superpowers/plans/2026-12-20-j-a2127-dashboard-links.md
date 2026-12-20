@@ -1,0 +1,39 @@
+# A2127 · Open special days, photos and captured emails in another tab
+
+## Reuse search
+
+- `rg -n 'rowHref|rowActivate|itemEditLink|ItemAddress' packages/ui/src -g '!*.test.ts'` found the shared row link. Email uses a list. Reuse the same `rowActivate` that backs `rowHref`.
+- `rg -n 'followDayLink|withCalendarOrigin|specialUrl' packages/venue-service/src/dashboard/opening-hours-{day,screen}.ts` found Calendar’s click handler and return address. Keep both.
+- `rg -n 'getImage|picker|#followUse' packages/media/src/dashboard/image-library.ts` found a lookup by ID and separate picker behaviour. Keep both.
+- `rg -n 'canReadCaptured|getTestEmail' apps/dashboard/src/screens/email-screen.ts` found the guarded reader. Reuse it even for messages outside the first 50.
+
+## Current design
+
+[Current drawings](../../../DESIGN.md#current-drawings) give [Calendar s4 S4b §4.9](../specs/2026-11-29-calendar-redesign-design.md#49-the-day-pop-up-s4-s4b) (29 Nov 2026) and [Image library f1–f3, f8–f10 §§4.1–4.3](../specs/2026-11-28-image-library-design.md) (28 Nov 2026). Keep Preview, the picker and Email’s list as built. The owner approved [real links](../specs/2026-12-04-items-open-as-links-design.md) in words on 4 Dec 2026. Follow [List rows](../../../DESIGN.md#list-rows) and the [rollout](2026-12-04-d-a1844-dashboard-item-links.md) for §4.4.
+
+## Pieces used
+
+In `packages/ui/src/` reuse `row-activate.ts` and its styles, `item-edit-link.ts` for menus, `app-links.ts` for modified clicks, `url-state.ts` for encoded IDs and `list-refusal-actions.ts` for notices. Give `packages/ui-core/src/components/wt-button.ts` links `href` and `data-own-click`. None of these items needs its own drag or hold. Keep both browser gestures.
+
+## Three pull requests
+
+The combined estimate exceeds 400 lines. Run each named test first to see the missing link or failed direct entry, then rerun after wiring it.
+
+**Calendar · 65 production lines, 90 test lines** in `packages/venue-service/src/dashboard/`
+
+- In `opening-hours-day.ts` use `followDayLink` for saved Edit. Close the day box before opening. Share `openSpecialPainter`’s `/opening-hours/view/special-day/special-day/<id>` and encoded `back`. Move return handling from `opening-hours-screen.ts` (1,750/1,750) to `opening-hours-paths.ts`. Have `special-day-painter.ts` report missing or denied opening reads to Calendar.
+- In `opening-hours-screen.special-day.test.ts` check “Edit returns to the filtered Month”, a deleted day and read-only entry from Periods. Run `opening-hours-screen.unsaved.test.ts` for drafts.
+
+**Photos · 180 production lines, 165 test lines** in `packages/media/src/dashboard/`
+
+- Move list query handling from `image-library.ts` (1,499/1,500) into new `image-address.ts`. Use module-local `UrlStateController` and UI’s `dialog-entry-history.ts` for `/images/photo/<id>` and its `/view/edit` suffix. Keep `menu.manage`. Link thumbnails, menu Edit, Preview’s Edit and Edit photo in `image-upload-results.ts`. Replace Preview on Edit. Picker clicks keep the parent address. New tabs open the library. **Use image** stays a button.
+- Check “Off-page photo opens by ID”, Space, focus and picker isolation in `image-library.test.ts`, batch Edit in `image-library.batch.test.ts`. Save the list before opening and replace Preview when following a use. In `apps/dashboard/src/dashboard-app.unsaved-changes.test.ts` check draft protection and Back from Used in to the filtered, sorted page.
+
+**Email · 95 production lines, 125 test lines** in `apps/dashboard/src/`
+
+- Register `/email/message/<id>` in `navigation.ts`. In `screens/email-screen.ts` (625/1,000) position one named link per row. Use UI’s `item-address.ts` for history. Pending watcher clearance, keep the current inline body and account link on both entry paths, with Back clearing the message. A new window needs a design decision first. Require `local_capture` and `canReadCaptured` (`person.admin`) before reading and displaying.
+- In `screens/email-screen.test.ts` check “Older message opens by ID”, no read when denied, late replies after permission loss and retry. Check accessibility in `screens/email-screen.a11y.test.ts` and manager versus admin in `dashboard-app.test.ts`. Rebase if D’s A1799 lands first.
+
+**Each PR** · Check one push on click or Enter, Back to close, Forward to reopen and Close on fresh entry replacing the address with the list. Ignore late replies. Missing or forbidden items leave the permitted list with one localized reason from each module’s `strings.ts` or Email’s `i18n/codes.ts`. Keep temporary failures retryable. Show local English and Spanish phone and desktop screenshots in both themes. Try Ctrl/Cmd-click, middle-click and the right-click menu. The new tab shows the item with its list and the original stays put.
+
+Update the matching `apps/server/src/guide/{en,es}/{opening-hours,content-and-images,email}.md` and A1844 in `docs/{backlog,backlog/dashboard}.md`. Leave day selection, Add, delivery retries, Products and Translations alone.
