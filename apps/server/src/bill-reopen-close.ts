@@ -12,6 +12,7 @@ import {
 import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
 import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
@@ -83,7 +84,7 @@ export async function closeReopenedBill(
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id)
+        ? await fileChange(tx, deps, cfg, billId, change, reopening.id)
         : null;
 
   // While the bill is still open, which is the only status whose revision moves.
@@ -425,9 +426,17 @@ async function fileChange(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: DeviceRequestConfig,
+  billId: string,
   change: ReopenedBillChange,
   reopeningId: string,
 ): Promise<SaleId> {
+  const request = {
+    correctsSaleId: change.correctsSaleId,
+    total: change.total,
+    lines: change.lines,
+    partialVatBreakdown: change.split,
+    authz: { reopeningId },
+  };
   const { saleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
@@ -439,11 +448,8 @@ async function fileChange(
     nodeId: cfg.nodeId,
     seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
     clock: await prepareIssueClock(tx, cfg, deps.clock),
-    correctsSaleId: change.correctsSaleId,
-    total: change.total,
-    lines: change.lines,
-    partialVatBreakdown: change.split,
-    authz: { reopeningId },
+    ...request,
+    ...(await fullInvoiceCorrectionFields(tx, cfg.nodeId, billId, request)),
   });
   await linkSaleDishes(tx, saleId, change.identities);
   return saleId;
@@ -467,6 +473,12 @@ async function fileWholeCredit(
 ): Promise<SaleId> {
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
+  const request = {
+    correctsSaleId: target,
+    ...(await wholeCreditOf(tx, target, invoice)),
+    wholeInvoice: true as const,
+    authz: { reopeningId },
+  };
   const { saleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
@@ -479,10 +491,8 @@ async function fileWholeCredit(
     nodeId: cfg.nodeId,
     seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
     clock: await prepareIssueClock(tx, cfg, deps.clock),
-    correctsSaleId: target,
-    ...(await wholeCreditOf(tx, target, invoice)),
-    wholeInvoice: true,
-    authz: { reopeningId },
+    ...request,
+    ...(await fullInvoiceCorrectionFields(tx, cfg.nodeId, billId, request)),
   });
   return saleId;
 }
