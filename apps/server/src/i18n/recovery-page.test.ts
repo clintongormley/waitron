@@ -10,6 +10,8 @@ import {
 } from "./recovery-page.js";
 
 describe("recovery page wording", () => {
+  const redirect =
+    /whoever installed|quien instaló|support|soporte|suport|(?:qui|persona que) (?:l[’'])?(?:va|ha) instal·l/i;
   const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const;
   it.each([
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
@@ -19,6 +21,10 @@ describe("recovery page wording", () => {
   ] as const)("provides the %s heading and retry button", (locale, heading, retry) => {
     expect(RECOVERY_PAGE_WORDS[locale].heading).toBe(heading);
     expect(RECOVERY_PAGE_WORDS[locale].retry).toBe(retry);
+    const action = OPERATOR_WORDS["setup.start_again_move_unfinished"]![locale].action;
+    expect(action).toContain(retry);
+    if (locale.startsWith("ca"))
+      expect(action).toMatch(/es perd tot .*inclosos els fitxers apartats/);
   });
 
   it.each([
@@ -110,9 +116,7 @@ describe("recovery page wording", () => {
         "Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
       );
       for (const lang of locales) {
-        expect(text[lang].action, lang).not.toMatch(
-          /whoever installed|quien instaló|support|soporte|suport|qui va instal·lar/i,
-        );
+        expect(text[lang].action, lang).not.toMatch(redirect);
       }
     },
   );
@@ -153,9 +157,7 @@ describe("recovery page wording", () => {
     expect(rows.length).toBeGreaterThan(6);
     for (const [label, fields] of rows) {
       for (const [field, value] of Object.entries(fields)) {
-        expect(value, `${label} ${field}`).not.toMatch(
-          /whoever installed|quien instaló|support|soporte|suport|qui va instal·lar/i,
-        );
+        expect(value, `${label} ${field}`).not.toMatch(redirect);
       }
     }
   });

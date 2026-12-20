@@ -3688,12 +3688,7 @@ import { DECLARATION_PAGE_WORDS } from "../apps/server/src/i18n/declaration-page
 import { cloudSignInCallbackCopy } from "../apps/server/src/i18n/cloud-sign-in-callback.js";
 
 import * as recoveryActions from "../apps/server/src/i18n/recovery-actions.js";
-import {
-  GENERIC_WORDS,
-  OPERATOR_WORDS,
-  RECOVERY_PAGE_WORDS,
-  holderStalledText,
-} from "../apps/server/src/i18n/recovery-page.js";
+import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
 import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
@@ -3727,7 +3722,7 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
     },
   });
   const locale = lang === "en" ? "en-GB" : lang;
-  const page = RECOVERY_PAGE_WORDS[locale];
+  const page = recoveryPage.RECOVERY_PAGE_WORDS[locale];
   const start = START_AGAIN_PAGE_WORDS[locale];
   collect("recovery", {
     page: {
@@ -3749,12 +3744,12 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
       many: start.throttled(2),
       moved: start.moved("{folder}"),
     },
-    generic: GENERIC_WORDS[locale],
+    generic: recoveryPage.GENERIC_WORDS[locale],
     failures: Object.fromEntries(
-      Object.entries(OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
+      Object.entries(recoveryPage.OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
     ),
     holders: (["server", "restore", "rejoin", "provisioning", "script"] as const).map(
-      (kind) => holderStalledText(kind)[locale],
+      (kind) => recoveryPage.holderStalledText(kind)[locale],
     ),
     environment: recoveryActions.ENVIRONMENT_RECOVERY_WORDS[locale],
     restore: recoveryActions.RESTORE_DISCARD_WORDS[locale],

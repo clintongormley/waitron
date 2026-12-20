@@ -265,7 +265,6 @@ describe("the caught error's own words on the page", () => {
   });
 });
 
-// The Spanish twin of "never wipe".
 const NEVER_WIPE_CA =
   /\besborr|\belimina|\brestableix|\brestablix|\breinicialitza|\bformata|\bbuida|\bsuprim/i;
 const NEVER_WIPE_ES = /\bborra|\bborrar|\belimina|\brestablece|\bresetea|\bformatea|\bvacía/i;
@@ -1659,6 +1658,7 @@ describe("a start refused before it began", () => {
   });
 
   it("never suggests deleting in the Start again choices, except the one owner-approved sentence", () => {
+    const NEVER_DELETE_CA = new RegExp(`${NEVER_WIPE_CA.source}|\\btre[tu]|\\btrau`, "i");
     const NEVER_DELETE_EN = /\bwipe\b|\berase\b|\bdelet|\breset\b|\bremov/i;
     const NEVER_DELETE_ES = new RegExp(`${NEVER_WIPE_ES.source}|\\bquit|\\bquít|\\bsuprim`, "i");
     expect(NEVER_DELETE_EN.test("The files were deleted.")).toBe(true);
@@ -1672,22 +1672,18 @@ describe("a start refused before it began", () => {
         throttled: `${text.throttled(1)} ${text.throttled(5)}`,
         moved: text.moved("state/records/set-aside/2026-10-27T10-00-00Z"),
       });
-    const checked = {
-      "en-GB": NEVER_DELETE_EN,
-      "es-ES": NEVER_DELETE_ES,
-      "ca-ES": NEVER_WIPE_CA,
-      "ca-ES-valencia": NEVER_WIPE_CA,
-    } as const;
+    const checked = { "en-GB": NEVER_DELETE_EN, "es-ES": NEVER_DELETE_ES } as const;
     for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
+      const pattern = lang === "en-GB" || lang === "es-ES" ? checked[lang] : NEVER_DELETE_CA;
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
       entries.push(["passwordMissing", WAITING_PAGE_WORDS[lang].carryOn.passwordMissing]);
       expect(entries.length, lang).toBe(26);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
         if (key === "moveDetail") continue;
-        expect(value, `${lang} ${key}`).not.toMatch(checked[lang]);
+        expect(value, `${lang} ${key}`).not.toMatch(pattern);
       }
-      expect(START_AGAIN_PAGE_WORDS[lang].moveDetail, lang).toMatch(checked[lang]);
+      expect(START_AGAIN_PAGE_WORDS[lang].moveDetail, lang).toMatch(pattern);
     }
     expect(START_AGAIN_PAGE_WORDS["en-GB"].moveDetail).toBe(
       "The files are moved, unchanged, into a new folder on the box, and the rest of the interrupted setup is removed. The box then starts a new first setup, where you can recover from a backup or set up again.",
