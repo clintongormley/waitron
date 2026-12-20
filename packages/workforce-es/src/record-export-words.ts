@@ -267,7 +267,7 @@ const catalan: RecordExportWords = {
   notes: {
     paidBreaks:
       "Els totals pagats poden incloure descansos; les pauses registrades continuen visibles.",
-    period: "Des de està inclòs; Abans de està exclòs. Els noms són els actuals.",
+    period: "«Des de» està inclòs; «Abans de» està exclòs. Els noms són els actuals.",
     automatic:
       "Les sortides automàtiques compten immediatament. La confirmació de la persona es mostra per separat.",
     representatives:

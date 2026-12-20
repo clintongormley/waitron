@@ -756,7 +756,7 @@ it.each([
   expect(exported.title).toBe("Registre de jornada");
   expect(exported.notes).toEqual([
     "Els totals pagats poden incloure descansos; les pauses registrades continuen visibles.",
-    "Des de està inclòs; Abans de està exclòs. Els noms són els actuals.",
+    "«Des de» està inclòs; «Abans de» està exclòs. Els noms són els actuals.",
     words.automatic,
     words.representatives,
   ]);

@@ -170,7 +170,9 @@ describe("working-time PDF", () => {
       const text = output.text.replace(/\s+/gu, " ");
       expect(text).toContain("Pàgina 1 / 1");
       expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
-      expect(text).toContain("Caràcters no disponibles en la font: es mostren com a [U+XXXX].");
+      expect(text).toContain(
+        `Caràcters no disponibles ${locale === "ca-ES" ? "a" : "en"} la font: es mostren com a [U+XXXX].`,
+      );
       expect(text).not.toContain("Page 1 / 1");
       expect(text).not.toContain("Página 1 / 1");
       expect(output.metadata.info).toMatchObject({ Title: "Registre de jornada" });
