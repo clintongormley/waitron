@@ -108,6 +108,15 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
 }
 
 /**
+ * A full invoice, or a receipt {@link neitherVoidedNorReissued} keeps: the documents Alerts lists
+ * as not delivered. `saleId` names `sales.id` or a column equal to it, and the caller's query has
+ * `sales` in its FROM.
+ */
+export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
+  return or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(q, saleId))!;
+}
+
+/**
  * Whether an unpaid departure left the sale's bill owing. `saleId` names `sales.id` or a column
  * equal to it, and the caller's query has `sales` in its FROM.
  */

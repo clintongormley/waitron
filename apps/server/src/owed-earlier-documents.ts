@@ -3,14 +3,15 @@ import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from 
 import { printJobs, sales, type Transaction } from "@waitron/db";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { optionalDocument } from "./optional-document.js";
-import { noCompletedPrint, noDeliveryUnderway } from "./owed-receipts.js";
+import { listableDocument, noCompletedPrint, noDeliveryUnderway } from "./owed-receipts.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { firstDeliveredUnder, wasReopened } from "./receipt-version.js";
 
 /**
  * The documents of bill `billId`, whose own sale is `ownSaleId`, filed before its latest version
- * that are still owed to the guest, in the order this box filed them: none printed, none being
- * printed and none with a delivery that may have arrived. None when the bill was never reopened,
+ * that are still owed to the guest, in the order this box filed them: each one Alerts would list
+ * ({@link listableDocument}), none printed, none being printed and none with a delivery that may
+ * have arrived. None when the bill was never reopened,
  * or when a delivery under `requestKey` already exists, so a request sent again replays its first
  * attempt. Read it before the request delivers its own documents.
  */
@@ -32,6 +33,7 @@ export async function owedEarlierDocumentsOf(
       and(
         inArray(sales.id, documents),
         sql`${sales}.rowid < (select v.rowid from ${sales} v where v.id = ${version})`,
+        listableDocument(tx, sales.id),
         noCompletedPrint(tx),
         noDeliveryUnderway(tx, sales.id),
         notExists(

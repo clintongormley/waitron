@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { invoiceDeliveries, printJobs, receiptReprints, sales } from "@waitron/db";
+import { invoiceDeliveries, printJobs, receiptReprints, sales, taxpayer } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -13,9 +13,10 @@ import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-docum
 import { enqueueReceiptReprint } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { fiscalRecordCount, inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
-import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { provisionOrderVenue, voidInvoice, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
   printBill,
@@ -368,6 +369,25 @@ describe("which earlier documents a request also sends, read through the till's 
     expect((await ordersReprint(party.tabId)).status).toBe(202);
 
     expect((await jobsSince(before)).map(({ saleId }) => saleId)).toEqual([correction, receipt]);
+  });
+
+  // Orders' and the till's Reprint refuse this bill, and the till's Email sends the full invoice
+  // in its place, so the helper is asked directly.
+  it("does not count a receipt made a full invoice as owed", async () => {
+    const { party, receipt } = await restatedBill();
+    await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+    const admin = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+    await makeFullInvoice(venue.app, admin, receipt);
+
+    expect(await inTx(venue, (tx) => owedEarlierDocumentsOf(tx, party.tabId, receipt))).toEqual([]);
+  });
+
+  // No route voids a receipt a correction restates; core's void writer does.
+  it("does not count a voided receipt as owed", async () => {
+    const { party, receipt } = await restatedBill();
+    await voidInvoice(venue, party.tabId);
+
+    expect(await inTx(venue, (tx) => owedEarlierDocumentsOf(tx, party.tabId, receipt))).toEqual([]);
   });
 
   it("does not send a receipt already emailed again", async () => {
