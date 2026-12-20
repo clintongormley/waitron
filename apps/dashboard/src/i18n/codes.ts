@@ -273,43 +273,59 @@ export const CODE_MESSAGES: Readonly<
     es: "Los extras no se pueden pasar por separado",
   },
   "cloud.owner_recovery_admin_required": {
+    "ca-ES":
+      "Cal una sessió d’administrador del servidor per carregar una sol·licitud de recuperació o decidir sobre la sol·licitud.",
     en: "Loading or deciding a recovery request requires a signed-in box administrator.",
     es: "Solo un administrador del servidor con sesión iniciada puede cargar o decidir una solicitud de recuperación.",
     "gl-ES":
       "Para cargar ou resolver unha solicitude de recuperación, cómpre iniciar sesión como administrador do servidor.",
   },
   "cloud.owner_recovery_not_available": {
+    "ca-ES": "La recuperació del compte del titular encara no està disponible a Cloud.",
     en: "Owner recovery is not available in Cloud yet.",
     es: "La recuperación de propietarios aún no está disponible en Cloud.",
     "gl-ES": "A recuperación da conta da persoa propietaria aínda non está dispoñible en Cloud.",
   },
   "cloud.unavailable": {
+    "ca-ES": "Waitron no ha pogut contactar amb Cloud o verificar-ne la resposta.",
     en: "Waitron could not reach Cloud or verify its reply.",
     es: "Waitron no pudo conectar con Cloud o verificar su respuesta.",
     "gl-ES": "Waitron non puido contactar con Cloud ou verificar a súa resposta.",
   },
   "cloud.tunnel_unavailable": {
+    "ca-ES": "No s’ha pogut configurar el túnel del personal en aquest servidor.",
+    "ca-ES-valencia": "No s’ha pogut configurar el túnel del personal en este servidor.",
     en: "The staff tunnel could not be configured on this box.",
     es: "No se pudo configurar el túnel del personal en este servidor.",
     "gl-ES": "Non se puido configurar o acceso remoto do persoal neste servidor.",
   },
   "cloud.tunnel_conflict": {
+    "ca-ES":
+      "La configuració del túnel entra en conflicte amb una connexió desada a Cloud. S’han aturat els intents automàtics. Les vendes locals continuen.",
+    "ca-ES-valencia":
+      "La configuració del túnel entra en conflicte amb una connexió guardada a Cloud. S’han aturat els intents automàtics. Les vendes locals continuen.",
     en: "This tunnel setup conflicts with a connection already saved in Cloud. Automatic attempts have stopped. Local trading continues.",
     es: "Esta configuración del túnel entra en conflicto con una conexión ya guardada en Cloud. Los intentos automáticos se han detenido. Las ventas locales siguen funcionando.",
     "gl-ES":
       "Esta configuración de acceso remoto entra en conflito cunha conexión xa gardada en Cloud. Detivéronse os intentos automáticos. O local segue funcionando.",
   },
   "cloud.tunnel_plan_required": {
+    "ca-ES": "L’accés remot requereix un pla de Cloud que l’inclogui.",
+    "ca-ES-valencia": "L’accés remot requerix un pla de Cloud que l’incloga.",
     en: "Remote access needs a Cloud plan that includes it.",
     es: "El acceso remoto requiere un plan de Cloud que lo incluya.",
     "gl-ES": "O acceso remoto require un plan de Cloud que o inclúa.",
   },
   "cloud.tunnel_refused": {
+    "ca-ES": "Waitron Cloud ha rebutjat l’accés remot d’aquest servidor.",
+    "ca-ES-valencia": "Waitron Cloud ha rebutjat l’accés remot d’este servidor.",
     en: "Waitron Cloud refused remote access for this box.",
     es: "Waitron Cloud rechazó el acceso remoto para este servidor.",
     "gl-ES": "Waitron Cloud rexeitou o acceso remoto para este servidor.",
   },
   "cloud.request_unavailable": {
+    "ca-ES": "Aquesta sol·licitud no està disponible.",
+    "ca-ES-valencia": "Esta sol·licitud no està disponible.",
     en: "This request is unavailable.",
     es: "Esta solicitud no está disponible.",
     "gl-ES": "Esta solicitude non está dispoñible.",
@@ -322,16 +338,19 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
   "cloud.menu_changed": {
+    "ca-ES": "La carta {menu} ha canviat des de la importació.",
     en: "{menu} has changed since import.",
     es: "La carta {menu} ha cambiado desde la importación.",
     "gl-ES": "A carta {menu} cambiou desde a importación.",
   },
   "cloud.binding_conflict": {
+    "ca-ES": "Les dades de connexió han canviat o la sol·licitud anterior continua activa.",
     en: "The connection details changed or the previous request is still active.",
     es: "Los datos de conexión han cambiado o la solicitud anterior sigue activa.",
     "gl-ES": "Os datos da conexión cambiaron ou a solicitude anterior segue activa.",
   },
   "cloud.busy": {
+    "ca-ES": "Hi ha una operació de connexió en curs.",
     en: "A connection operation is in progress.",
     es: "Hay una operación de conexión en curso.",
     "gl-ES": "Hai unha operación de conexión en curso.",
@@ -351,28 +370,39 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": galicianCloudServices["cloud.not_configured"],
   },
   "cloud.request_invalid": {
+    "ca-ES": "La sol·licitud de Cloud no era vàlida.",
     en: "The Cloud request was not valid.",
     es: "La solicitud a Cloud no era válida.",
     "gl-ES": "A solicitude a Cloud non era válida.",
   },
   "cloud.request_not_found": {
+    "ca-ES": "Aquest servidor no té cap sol·licitud de connexió a Cloud pendent.",
+    "ca-ES-valencia": "Este servidor no té cap sol·licitud de connexió a Cloud pendent.",
     en: "This box has no Cloud connection request waiting to finish.",
     es: "Este servidor no tiene ninguna solicitud de conexión con Cloud pendiente de terminar.",
     "gl-ES":
       "Este servidor non ten ningunha solicitude de conexión con Cloud pendente de completar.",
   },
   "cloud.replacement_not_restored": {
+    "ca-ES":
+      "Aquest servidor no ha acabat de restaurar la instantània aprovada de Cloud i comunicar-ne el resultat.",
+    "ca-ES-valencia":
+      "Este servidor no ha acabat de restaurar la instantània aprovada de Cloud i comunicar-ne el resultat.",
     en: "This box has not finished restoring and reporting the approved Cloud snapshot.",
     es: "Este servidor no ha terminado de restaurar la instantánea aprobada de Cloud ni de informar de la restauración.",
     "gl-ES":
       "Este servidor aínda non acabou de restaurar a copia de Cloud aprobada e de informar da restauración.",
   },
   "cloud.replacement_state_invalid": {
+    "ca-ES": "No s’ha pogut llegir la sol·licitud de reconnexió a Cloud desada en aquest servidor.",
+    "ca-ES-valencia":
+      "No s’ha pogut llegir la sol·licitud de reconnexió a Cloud guardada en este servidor.",
     en: "The saved Cloud reconnection request on this box cannot be read.",
     es: "No se puede leer la solicitud guardada de reconexión con Cloud de este servidor.",
     "gl-ES": "Non se pode ler a solicitude de reconexión con Cloud gardada neste servidor.",
   },
   "cloud.replacement_refused": {
+    "ca-ES": "Cloud ha rebutjat la sol·licitud de substitució.",
     en: "Cloud refused the replacement request.",
     es: "Cloud rechazó la solicitud de sustitución.",
     "gl-ES": "Cloud rexeitou a solicitude de substitución.",
@@ -1276,93 +1306,125 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Demasiados intentos. Os novos intentos están bloqueados temporalmente.",
   },
   "email.test_host_not_found": {
+    "ca-ES": "No hi ha cap servidor de correu amb aquest nom.",
+    "ca-ES-valencia": "No hi ha cap servidor de correu amb este nom.",
     en: "No mail server has this name.",
     es: "No hay ningún servidor de correo con este nombre.",
     "gl-ES": "Non se atopou un servidor de correo con ese nome.",
   },
   "email.test_connection_refused": {
+    "ca-ES": "Aquest servidor de correu ha rebutjat la connexió en aquest port.",
+    "ca-ES-valencia": "Este servidor de correu ha rebutjat la connexió en este port.",
     en: "This mail server refused the connection on this port.",
     es: "El servidor de correo ha rechazado la conexión en este puerto.",
     "gl-ES": "Este servidor de correo rexeitou a conexión neste porto.",
   },
   "email.test_starttls_refused": {
+    "ca-ES": "Aquest servidor de correu ha rebutjat iniciar el xifratge en aquest port.",
+    "ca-ES-valencia": "Este servidor de correu ha rebutjat iniciar el xifratge en este port.",
     en: "This mail server would not start encryption on this port.",
     es: "El servidor de correo no ha iniciado el cifrado en este puerto.",
     "gl-ES": "Este servidor de correo non iniciou o cifrado neste porto.",
   },
   "email.test_tls_refused": {
+    "ca-ES": "Aquest port no inicia la connexió amb TLS.",
+    "ca-ES-valencia": "Este port no inicia la connexió amb TLS.",
     en: "This port does not start with TLS.",
     es: "Este puerto no inicia la conexión con TLS.",
     "gl-ES": "Este porto non inicia a conexión con TLS.",
   },
   "email.test_certificate_untrusted": {
+    "ca-ES":
+      "El certificat d’aquest servidor de correu no és de confiança. Waitron no hi enviarà la teva contrasenya.",
+    "ca-ES-valencia":
+      "El certificat d’este servidor de correu no és de confiança. Waitron no hi enviarà la teua contrasenya.",
     en: "This mail server's certificate is not trusted, so Waitron will not send it your password.",
     es: "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
     "gl-ES":
       "Waitron non confía no certificado deste servidor de correo e non lle enviará o teu contrasinal.",
   },
   "email.test_login_refused": {
+    "ca-ES": "El servidor de correu ha rebutjat l’usuari i la contrasenya.",
     en: "The mail server refused this user and password.",
     es: "El servidor de correo ha rechazado este usuario y contraseña.",
     "gl-ES": "O servidor de correo rexeitou este usuario e contrasinal.",
   },
   "email.test_login_required": {
+    "ca-ES": "Aquest servidor de correu requereix usuari i contrasenya.",
+    "ca-ES-valencia": "Este servidor de correu requerix usuari i contrasenya.",
     en: "This mail server needs a user and password.",
     es: "Este servidor de correo necesita un usuario y una contraseña.",
     "gl-ES": "Este servidor de correo require un usuario e un contrasinal.",
   },
   "email.test_timeout": {
+    "ca-ES": "El servidor de correu no ha respost a temps.",
     en: "The mail server did not answer in time.",
     es: "El servidor de correo no ha respondido a tiempo.",
     "gl-ES": "O servidor de correo non respondeu a tempo.",
   },
   "email.test_refused": {
+    "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
   "mail.relay_refused": {
+    "ca-ES": "Waitron Cloud no ha pogut acceptar aquest correu.",
+    "ca-ES-valencia": "Waitron Cloud no ha pogut acceptar este correu.",
     "gl-ES": "Waitron Cloud non puido aceptar este correo.",
     en: "Waitron Cloud could not accept this email.",
     es: "Waitron Cloud no ha podido aceptar este correo.",
   },
   "mail.relay_unknown": {
+    "ca-ES": "Waitron Cloud no ha pogut confirmar si s’ha enviat el correu. Encara pot arribar.",
     "gl-ES": "Waitron Cloud non puido confirmar se se enviou este correo. Aínda pode chegar.",
     en: "Waitron Cloud could not confirm whether this email was sent. It may still arrive. Request a new email if you need another link or code.",
     es: "Waitron Cloud no ha podido confirmar si se ha enviado este correo. Aún puede llegar. Solicita un correo nuevo si necesitas otro enlace o código.",
   },
   "email.settings_invalid": {
+    "ca-ES": "La configuració del servidor de correu no és vàlida.",
     en: "The mail server settings are invalid.",
     es: "La configuración del servidor de correo no es válida.",
     "gl-ES": "A configuración do servidor de correo non é válida.",
   },
   "email.test_recipient_missing": {
+    "ca-ES": "El teu compte no té cap adreça electrònica on enviar la prova.",
     en: "Your account has no email address to send the test to.",
     es: "Tu cuenta no tiene una dirección de correo a la que enviar la prueba.",
     "gl-ES": "A túa conta non ten un enderezo de correo ao que enviar a proba.",
   },
   "email.settings_not_allowed": {
+    "ca-ES": "No es pot canviar la configuració del correu en mode de demostració o de preparació.",
     en: "You cannot change mail settings in Demo or Prepare mode.",
     es: "No puedes cambiar el correo en modo Demo o Preparación.",
     "gl-ES": "A configuración do correo non se pode cambiar en Demostración nin en Preparación.",
   },
   "email.test_inbox_unavailable": {
+    "ca-ES":
+      "La safata d’entrada no està disponible perquè els correus dels comptes no es desen localment.",
+    "ca-ES-valencia":
+      "La safata d’entrada no està disponible perquè els correus dels comptes no es guarden localment.",
     en: "The email inbox is unavailable because account email is not using local capture",
     es: "La bandeja de correo no está disponible porque el correo de cuentas no usa la captura local",
     "gl-ES":
       "A caixa de entrada de probas non está dispoñible porque os correos das contas non quedan gardados neste servidor.",
   },
   "email.message_not_found": {
+    "ca-ES": "Aquest correu ja no és a la safata de proves.",
+    "ca-ES-valencia": "Este correu ja no és a la safata de proves.",
     en: "That email is no longer in the test inbox",
     es: "Ese correo ya no está en el buzón de prueba",
     "gl-ES": "Ese correo xa non está na caixa de entrada de probas.",
   },
   "email.retry_address_mismatch": {
+    "ca-ES": "L’adreça no coincideix amb la de l’error de lliurament.",
+    "ca-ES-valencia": "L’adreça no coincidix amb la de l’error de lliurament.",
     en: "Type the same address shown on this delivery failure.",
     es: "Escribe la misma dirección que aparece en este fallo de entrega.",
     "gl-ES": "O enderezo non coincide co que figura neste fallo de entrega.",
   },
   "email.retry_unavailable": {
+    "ca-ES": "El servidor no ha pogut tornar a enviar el correu. No s’ha enviat res.",
     en: "The box could not retry this email. Nothing was sent.",
     es: "El servidor no ha podido reintentar este envío y no ha enviado nada.",
     "gl-ES": "O servidor non puido volver tentar o envío. Non se enviou nada.",

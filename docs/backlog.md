@@ -817,6 +817,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording. Both previews include Account settings,
   email confirmation, authenticator setup and recovery codes.
+  Cloud services and Email have staged Dashboard wording in both previews.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Dashboard and till catalogues and refusals, and till help, are staged in Galician.

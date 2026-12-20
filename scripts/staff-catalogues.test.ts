@@ -1789,7 +1789,13 @@ const topics: {
     overrides: valencianBackupRecovery,
   },
   {
-    name: "Catalan and Valencian dashboard Servers and Backups refusals",
+    name: "Catalan and Valencian dashboard Cloud services and Email",
+    english: dashboardCloudAndEmail(dashboardEnglish),
+    base: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Servers, Backups, Cloud services and Email refusals",
     english: dashboardBoxCodeText("en"),
     base: dashboardBoxCodeText("ca-ES"),
     overrides: dashboardBoxCodeText("ca-ES-valencia"),
@@ -2918,9 +2924,15 @@ function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
   );
 }
 
+function dashboardCloudAndEmail(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(cloud|email)\./.test(key)),
+  );
+}
+
 function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const sections =
-    /^(membership|mirror|backup|handover)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
+    /^(membership|mirror|backup|handover|cloud|email|mail)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
   return Object.fromEntries(
     Object.entries(dashboardCodes)
       .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
