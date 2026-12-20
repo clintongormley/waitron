@@ -2,18 +2,25 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { invoiceDeliveries, printJobs, receiptReprints, sales, taxpayer } from "@waitron/db";
+import {
+  invoiceDeliveries,
+  printers,
+  printJobs,
+  receiptReprints,
+  sales,
+  taxpayer,
+} from "@waitron/db";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readBillEditState } from "./bill-editing.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
 import { enqueueReceiptReprint } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
-import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { adminTillCookie, makeFullInvoice, saleOf } from "./testing/full-invoice-give-back.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { fiscalRecordCount, inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
 import { provisionOrderVenue, voidInvoice, type OrderVenue } from "./testing/order-venue.js";
@@ -25,6 +32,7 @@ import {
   revisionOf,
   serve,
 } from "./testing/split-after-print-fixture.js";
+import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -68,9 +76,6 @@ const closeReopened = async (billId: string, how: string, more: object = {}) =>
 /** Every print job so far printed. */
 const printAll = () => venue.db.update(printJobs).set({ status: "done" });
 
-const ownSaleOf = async (billId: string) =>
-  (await venue.db.select().from(sales).where(eq(sales.workingOrderId, billId)))[0]!.id;
-
 /** A bill whose receipt went out no way and is listed as not delivered; `printedReceipt`, a bill
  * whose receipt printed. */
 async function listedBill({ printedReceipt = false } = {}): Promise<{
@@ -79,7 +84,7 @@ async function listedBill({ printedReceipt = false } = {}): Promise<{
 }> {
   const party = await seatedWith(venue, "Tarta", "Croquettes");
   await printed(venue, party);
-  const receipt = await ownSaleOf(party.tabId);
+  const receipt = await saleOf(venue, party.tabId);
   if (printedReceipt) await printAll();
   else {
     await forgetDelivery(receipt);
@@ -98,7 +103,7 @@ async function forgetDelivery(saleId: string) {
 /** The bill reopened in place, a dish added and closed with Print, only the correction printed, as
  * before a close sent the documents still owed; the correction. */
 async function restate(party: Party): Promise<string> {
-  const own = await ownSaleOf(party.tabId);
+  const own = await saleOf(venue, party.tabId);
   const before = (await venue.db.select().from(sales).where(eq(sales.correctsSaleId, own))).length;
   ok(await reopenInPlace(venue, party.tabId));
   await order(party, "Croquettes");
@@ -137,11 +142,7 @@ async function jobsSince(after: number) {
 const jobCount = async () =>
   (await venue.db.select().from(printJobs).where(eq(printJobs.kind, "document"))).length;
 
-/** The ids of the sales Alerts lists as not delivered. */
-const listed = async () =>
-  (await inTx(venue, (tx) => readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }))).map(
-    ({ sale }) => sale.id,
-  );
+const listed = () => undeliveredSaleIds(venue);
 
 const ordersReprint = (billId: string) =>
   send(venue.orders, venue.adminDashboard, "POST", `/management-api/orders/${billId}/reprint`, {
@@ -211,8 +212,10 @@ describe("each way of sending the bill again also sends its earlier receipt stil
   const sentAgain = async (send: (billId: string) => Promise<Answer>) => {
     const { party, receipt, correction } = await restatedBill();
     const before = await jobCount();
+    const filed = fiscalRecordCount(venue);
     const answer = await send(party.tabId);
     expect(answer.status, JSON.stringify(answer.json)).toBeLessThan(300);
+    expect(fiscalRecordCount(venue)).toBe(filed);
     return { party, receipt, correction, jobs: await jobsSince(before) };
   };
   const printedAgain = async (send: (billId: string) => Promise<Answer>) => {
@@ -267,6 +270,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
     ok(await reopenInPlace(venue, party.tabId));
     await order(party, "Croquettes");
     const before = await jobCount();
+    const filed = fiscalRecordCount(venue);
     ok(
       await send(
         how === "email" ? tillEmailing() : venue.app,
@@ -284,6 +288,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
       .select()
       .from(sales)
       .where(eq(sales.correctsSaleId, receipt));
+    expect(fiscalRecordCount(venue)).toBe(filed + 1);
     return { receipt, correction: correction!.id, jobs: await jobsSince(before) };
   };
 
@@ -304,7 +309,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
     const party = await seatedWith(venue, "Tarta", "Croquettes");
     ok(await serve(venue, party, party.tabId, "Tarta"));
     ok(await printBill(venue, party, party.tabId, true));
-    const receipt = await ownSaleOf(party.tabId);
+    const receipt = await saleOf(venue, party.tabId);
     await forgetDelivery(receipt);
     await inTx(venue, (tx) => recordReceiptUndelivered(tx, receipt, venue.operatorId));
     ok(await reopenInPlace(venue, party.tabId));
@@ -325,6 +330,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
       .from(sales)
       .where(eq(sales.correctsSaleId, receipt));
     const before = await jobCount();
+    const filed = fiscalRecordCount(venue);
 
     expect((await ordersReprint(party.tabId)).status).toBe(202);
 
@@ -332,6 +338,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
       correction!.id,
       receipt,
     ]);
+    expect(fiscalRecordCount(venue)).toBe(filed);
   });
 });
 
@@ -413,12 +420,51 @@ describe("which earlier documents a request also sends, read through the till's 
     expect(await emailed([receipt])).toEqual([]);
   });
 
+  it.each([
+    ["failed with an attempt left, which the print worker retries", false, 1],
+    ["used up its attempts", true, MAX_DELIVERY_ATTEMPTS],
+  ])("a receipt whose copy %s is copied again: %s", async (_, copiedAgain, attempts) => {
+    const { party, receipt, correction } = await restatedBill();
+    expect((await ordersReprint(party.tabId)).status).toBe(202);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts })
+      .where(eq(printJobs.saleId, receipt));
+    const before = await jobCount();
+
+    expect((await ordersReprint(party.tabId)).status).toBe(202);
+
+    expect((await jobsSince(before)).map(({ saleId }) => saleId)).toEqual(
+      copiedAgain ? [correction, receipt] : [correction],
+    );
+  });
+
+  it("emails a receipt whose copy waits on a switched-off printer, and ends that copy there", async () => {
+    const { party, receipt } = await restatedBill();
+    expect((await ordersReprint(party.tabId)).status).toBe(202);
+    await venue.db.update(printers).set({ active: false }).where(eq(printers.id, venue.printerId));
+    expect(await listed()).toEqual([receipt]);
+
+    ok(await email(party.tabId));
+
+    expect(await emailed([receipt])).toEqual([receipt]);
+    expect(
+      await venue.db
+        .select({ status: printJobs.status, lastError: printJobs.lastError })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, receipt)),
+    ).toEqual([{ status: "failed", lastError: PRINT_JOB_MOVED }]);
+  });
+
   it("answers the same request sent again with its first attempt, sending nothing owed since", async () => {
     const { party, receipt, correction } = await restatedBill();
     expect((await ordersReprint(party.tabId)).status).toBe(202);
     const requestKey = randomUUID();
     ok(await email(party.tabId, requestKey));
-    await venue.db.update(printJobs).set({ status: "failed" }).where(eq(printJobs.saleId, receipt));
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, receipt));
 
     ok(await email(party.tabId, requestKey));
 

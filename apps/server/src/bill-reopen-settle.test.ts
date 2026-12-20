@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
@@ -785,12 +785,12 @@ describe("where a settle close sends the corrected receipt", () => {
   });
 
   /** Pays the €6.50 a dish added owes while `change`'s state holds; the payment's id. */
-  async function payWhile(tabId: string, change: { set: string; undo: string }) {
-    venue().db.run(sql.raw(change.set));
+  async function payWhile(tabId: string, change: { set: SQL; undo: SQL }) {
+    venue().db.run(change.set);
     try {
       return await pay(tabId, "cash", "6.50");
     } finally {
-      venue().db.run(sql.raw(change.undo));
+      venue().db.run(change.undo);
     }
   }
 
@@ -801,12 +801,12 @@ describe("where a settle close sends the corrected receipt", () => {
       sql`select p.id as profile, p.capabilities from devices d
         join device_profiles p on p.id = d.device_profile_id where d.id = ${venue().deviceId}`,
     );
-    const profile = `'${device!.profile}'`;
+    const { profile, capabilities } = device!;
 
     const id = await payWhile(tabId, {
-      set: `update device_profiles set capabilities = (select json_group_array(value)
+      set: sql`update device_profiles set capabilities = (select json_group_array(value)
         from json_each(capabilities) where value <> 'print-receipt') where id = ${profile}`,
-      undo: `update device_profiles set capabilities = '${device!.capabilities}' where id = ${profile}`,
+      undo: sql`update device_profiles set capabilities = ${capabilities} where id = ${profile}`,
     });
 
     const [corrective] = correctivesOf(saleId);
@@ -821,8 +821,8 @@ describe("where a settle close sends the corrected receipt", () => {
     await sendDish(partyId, tabId);
 
     const id = await payWhile(tabId, {
-      set: `update printers set active = 0 where id = '${v.printer1}'`,
-      undo: `update printers set active = 1 where id = '${v.printer1}'`,
+      set: sql`update printers set active = 0 where id = ${v.printer1}`,
+      undo: sql`update printers set active = 1 where id = ${v.printer1}`,
     });
 
     const [corrective] = correctivesOf(saleId);

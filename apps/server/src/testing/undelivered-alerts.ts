@@ -12,3 +12,11 @@ export async function alertsOf(
   );
   return rows.filter(({ sale }) => sale.id === saleId).map(({ found }) => found.kind);
 }
+
+/** The ids of the sales the dashboard's undelivered alerts list. */
+export async function undeliveredSaleIds(venue: Pick<BillVenue, "db">): Promise<string[]> {
+  const rows = await withTransaction(venue.db, (tx) =>
+    readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
+  );
+  return rows.map(({ sale }) => sale.id);
+}

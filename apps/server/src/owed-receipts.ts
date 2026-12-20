@@ -6,6 +6,7 @@ import {
   isNotNull,
   exists,
   isNull,
+  lt,
   not,
   notExists,
   notInArray,
@@ -62,6 +63,8 @@ const completedPrint = alias(printJobs, "owed_completed_print");
 const completedPrinter = alias(printers, "owed_completed_printer");
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
 const reissueCredit = alias(sales, "owed_reissue_credit");
+const waitingPrint = alias(printJobs, "owed_waiting_print");
+const waitingPrinter = alias(printers, "owed_waiting_printer");
 
 /** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
 export const UNDELIVERED_KEY = "undelivered:";
@@ -199,6 +202,83 @@ export function noDeliveryUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
         ),
     ),
   )!;
+}
+
+/** A receipt job, or with `a4` an A4 one, queued or printing, or a receipt job that failed with an
+ * attempt left, which the print worker tries again. */
+function mayStillPrint(jobs: typeof waitingPrint, a4: boolean): SQL {
+  return and(
+    inArray(jobs.kind, a4 ? ["document", "a4"] : ["document"]),
+    or(
+      inArray(jobs.status, ["queued", "printing"]),
+      and(
+        eq(jobs.kind, "document"),
+        eq(jobs.status, "failed"),
+        lt(jobs.attempts, MAX_DELIVERY_ATTEMPTS),
+      ),
+    ),
+  )!;
+}
+
+/** A receipt job no agent holds, waiting on a printer switched off and not deleted: a reprint may
+ * end it there, as `isStuckJob` allows. */
+function movable(q: Transaction, jobs: typeof waitingPrint): SQL {
+  return and(
+    eq(jobs.kind, "document"),
+    inArray(jobs.status, ["queued", "failed"]),
+    exists(
+      q
+        .select({ one: sql`1` })
+        .from(waitingPrinter)
+        .where(
+          and(
+            eq(waitingPrinter.id, jobs.printerId),
+            eq(waitingPrinter.active, false),
+            isNull(waitingPrinter.deletedAt),
+          ),
+        ),
+    ),
+  )!;
+}
+
+/**
+ * Whether a receipt print of the sale, original or copy, may still come out; with `a4`, an A4 page
+ * too. `saleId` names `sales.id` or a column equal to it. With `exceptMovable`, a job
+ * {@link movablePrintsOf} reads does not count.
+ */
+export function printMayStillCome(
+  q: Transaction,
+  saleId: SQLiteColumn,
+  { a4 = false, exceptMovable = false } = {},
+): SQL {
+  return exists(
+    q
+      .select({ one: sql`1` })
+      .from(waitingPrint)
+      .where(
+        and(
+          eq(waitingPrint.saleId, saleId),
+          mayStillPrint(waitingPrint, a4),
+          exceptMovable ? not(movable(q, waitingPrint)) : undefined,
+        ),
+      ),
+  );
+}
+
+/** The sale's receipt jobs that may still print but wait on a printer switched off and not deleted:
+ * a delivery made elsewhere ends them, so switching the printer back on prints nothing more. */
+export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: waitingPrint.id })
+    .from(waitingPrint)
+    .where(
+      and(
+        eq(waitingPrint.saleId, saleId),
+        mayStillPrint(waitingPrint, false),
+        movable(tx, waitingPrint),
+      ),
+    );
+  return rows.map(({ id }) => id);
 }
 
 export async function owesOriginal(tx: Transaction, saleId: string): Promise<boolean> {
