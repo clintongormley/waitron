@@ -540,14 +540,9 @@ construct a friendly computer name from a printer label.
 - **At 203 dpi a line could hold 32 columns on 58 mm paper (384 ÷ 12) and 48 on 80 mm (576 ÷ 12); it
   keeps 30 and 42.** Left open by C107 (#974).
 
-- **The 28-dot line cuts letters: by the generator's own report, 67 of its characters lose at least
-  one dot that was half inside the letter, most of them accented capitals losing the top of the
-  accent.** Measured 2026-10-01 with a copy of the generator: a 30-dot line with the baseline 24
-  dots down leaves 3 (ď, ĥ, ŉ), and 31 or 32 dots still leave those 3. Left open by C107 (#974).
-
-- **The preview reads at most 4 MiB of a job and shows at most 2,048 blocks (one per printed line,
-  feed, cut or QR code, among others), so a job of more than about 2,040 lines is cut short at any
-  width.** The deep-tree case in `apps/server/src/category-sales-page.test.ts` printed about 14,500
+- **Long printouts can exceed the preview’s 4 MiB input or 2,048 blocks.** At 80 mm and 203 dpi,
+  1,934 plain lines fit and 1,935 exceed the byte limit. At 80 mm and 180 dpi, 2,000 fit.
+  A feed, cut or QR code also takes a block. The deep-tree case in `apps/server/src/category-sales-page.test.ts` printed about 14,500
   lines on 58mm paper once rows carried their whole path (W73). Left open by C107 (#974).
 
 - **What a printer narrower than 576 dots does with the part of the ruler beyond its head is not

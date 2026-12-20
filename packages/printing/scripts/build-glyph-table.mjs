@@ -2,8 +2,8 @@
 //
 //   node packages/printing/scripts/build-glyph-table.mjs <IosevkaTerm-Bold.ttf> packages/printing/src/glyphs.ts
 //
-// Each character becomes a 12 x 28 dot bitmap: the font drawn at 24 px (Iosevka Term's 500-unit
-// advance on a 1000-unit em is then exactly 12 dots), its baseline 22 dots below the top of the cell.
+// Each character becomes a 12 x 30 dot bitmap: the font drawn at 24 px (Iosevka Term's 500-unit
+// advance on a 1000-unit em is then exactly 12 dots), its baseline 24 dots below the top of the cell.
 // A dot is set when at least half of its area is inside the outline, the area counted on a fixed
 // 16 x 16 grid of sample points per dot under the non-zero winding rule, so the same font file
 // always gives the same bytes. The report on stderr names every character the font lacks and every
@@ -14,8 +14,8 @@ import process from "node:process";
 import opentype from "opentype.js";
 
 const CELL_WIDTH = 12;
-const CELL_HEIGHT = 28;
-const BASELINE = 22;
+const CELL_HEIGHT = 30;
+const BASELINE = 24;
 const FONT_PX = 24;
 const SAMPLES = 16;
 const CURVE_STEPS = 32;
@@ -170,6 +170,7 @@ export const GLYPH_HEIGHT = ${CELL_HEIGHT};
  * One entry per character: its code point, then its ${CELL_HEIGHT} rows top to bottom, three hex digits
  * a row, the most significant of the row's ${CELL_WIDTH} bits being the leftmost dot.
  */
+// prettier-ignore
 export const GLYPHS: readonly (readonly [number, string])[] = [
 ${entries.join("\n")}
 ];

@@ -115,7 +115,7 @@ it.each(["printer", "reader"] as const)(
     });
     const qr = preview.blocks.find(
       (block: { kind: string; width: number; height: number }) =>
-        block.kind === "image" && block.width === block.height && block.height > 56,
+        block.kind === "image" && block.width === block.height && block.height > 60,
     );
     expect(qr).toBeDefined();
     const pixels = new Uint8ClampedArray(qr.width * qr.height * 4).fill(255),
@@ -130,9 +130,9 @@ it.each(["printer", "reader"] as const)(
     expect(preview.text.replaceAll(/\s/g, "")).toContain(formatEquipmentCode(kind, id));
     const commands = printedCommands(job!.payload);
     const heading = commands.find((c) => c.name === "GS v 0")!;
-    expect(heading.heightDots).toBe(56);
+    expect(heading.heightDots).toBe(60);
     expect(heading.widthDots).toBe(384);
-    const bands = commands.filter((c) => c.name === "GS v 0" && c.heightDots === 56);
+    const bands = commands.filter((c) => c.name === "GS v 0" && c.heightDots === 60);
     const words = bands
       .map((band) => {
         expect(band.widthDots).toBe(384);

@@ -9,7 +9,7 @@ it.each(SETTING_WIDTHS)("keeps the name and QR readable within $widthDots dots",
   const name = "Café Portable With A Long Name";
   const payload = formatEquipmentLabel(printer, { kind: "printer", id: ID, name });
   const commands = printedCommands(payload);
-  const bands = commands.filter((c) => c.name === "GS v 0" && c.heightDots === 56);
+  const bands = commands.filter((c) => c.name === "GS v 0" && c.heightDots === 60);
   expect(bands.length).toBeGreaterThan(0);
   const decoded = bands
     .map((band) => {
@@ -19,7 +19,7 @@ it.each(SETTING_WIDTHS)("keeps the name and QR readable within $widthDots dots",
     })
     .join(" ");
   expect(decoded).toBe(name);
-  const qr = commands.find((c) => c.name === "GS v 0" && c.heightDots! > 56)!;
+  const qr = commands.find((c) => c.name === "GS v 0" && c.heightDots! > 60)!;
   expect(qr.widthDots).toBeLessThanOrEqual(printer.widthDots);
   const rgba = new Uint8ClampedArray(qr.widthDots! * qr.heightDots! * 4).fill(255),
     bits = qr.bytes.subarray(8);

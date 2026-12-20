@@ -3533,7 +3533,7 @@ describe("mountPrintApi — management: recent jobs", () => {
         {
           kind: "image",
           width: 384,
-          height: 28,
+          height: 30,
           data: Buffer.from(narrowPayload.subarray(10)).toString("base64"),
           text: "Café 12,50 €",
         },

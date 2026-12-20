@@ -216,9 +216,9 @@ describe("A773 waiter request: send", () => {
         pass: await payloadHashes(tx, venue.printers.pass),
         kitchen: await payloadHashes(tx, venue.printers.kitchen),
       }).toEqual({
-        grill: ["4f89441aee7c66f26dce10060f14a4b9bf46ee0ce49791aa6927a57a876b66a1"],
-        pass: ["4f89441aee7c66f26dce10060f14a4b9bf46ee0ce49791aa6927a57a876b66a1"],
-        kitchen: ["ac704c62461278d742af44ca4acfc899429deec5e1813b17eb848cb20970ebcf"],
+        grill: ["15ca4eb02ef25df412d6863ef05b9d5ee7dce35160ec23a2e3a7eb7160aa6445"],
+        pass: ["15ca4eb02ef25df412d6863ef05b9d5ee7dce35160ec23a2e3a7eb7160aa6445"],
+        kitchen: ["f7ec2e0ff1052954c96bf134a997df451b78203d2db3c0b412895e27dc0d94a3"],
       });
     });
   });

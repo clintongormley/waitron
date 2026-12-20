@@ -52,17 +52,17 @@ describe("styled elements on the roll", () => {
       PLAIN,
     ]);
     expect(lines.map((line) => [line.text!.trimEnd(), line.heightDots])).toEqual([
-      ["Gracias", 28],
-      ["Grande", 56],
-      [expect.stringMatching(/^Base +1,00 €$/u), 28],
-      [expect.stringMatching(/^Base +1,00 €$/u), 28],
-      ["Gracias", 28],
+      ["Gracias", 30],
+      ["Grande", 60],
+      [expect.stringMatching(/^Base +1,00 €$/u), 30],
+      [expect.stringMatching(/^Base +1,00 €$/u), 30],
+      ["Gracias", 30],
     ]);
     expect(ink(lines[0]!)).toBeGreaterThan(ink(lines[4]!) * 1.1);
     expect(ink(lines[2]!)).toBeGreaterThan(ink(lines[3]!) * 1.1);
   });
 
-  it("wraps a double text line at half of 58 mm's 30 columns, each line 56 dots high", () => {
+  it("wraps a double text line at half of 58 mm's 30 columns, each line 60 dots high", () => {
     const lines = drawn([
       {
         kind: "text",
@@ -76,7 +76,7 @@ describe("styled elements on the roll", () => {
       "visita, hasta",
       "pronto",
     ]);
-    expect(lines.map((line) => line.heightDots)).toEqual([56, 56, 56]);
+    expect(lines.map((line) => line.heightDots)).toEqual([60, 60, 60]);
   });
 
   it("measures a double line's hanging indent against the half width it is drawn in", () => {

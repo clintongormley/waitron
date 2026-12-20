@@ -33,8 +33,8 @@ export interface PrintJobPreview {
 }
 
 /**
- * A line is an image of 8 + W/8 × 28 bytes, 2,024 at 576 dots, so 4 MiB holds about 2,000 lines. A
- * very deep category report can print more than that, and its preview comes back `truncated`.
+ * At 576 dots across, each plain line takes 8 header bytes and 30 rows of 72 bytes.
+ * The input limit fits 1,934 such lines. A deep category report can exceed it.
  */
 const MAX_INPUT_BYTES = 4_194_304;
 const MAX_IMAGE_BYTES = 4_194_304;

@@ -3678,7 +3678,7 @@ describe("TOTAL drawn double size", () => {
     return printedCommands(
       formatReceipt({ result, issuer: ISSUER, receipt: {}, invoiceLocale: "es-ES", printer }),
     )
-      .filter((command) => command.heightDots === 56)
+      .filter((command) => command.heightDots === 60)
       .map((command) => (command.text ?? "<not text>").trim().replace(/\s+/g, " "));
   }
 
@@ -3700,7 +3700,7 @@ describe("TOTAL drawn double size", () => {
         invoiceLocale: "es-ES",
         printer: PRINTER_58,
       }),
-    ).filter((command) => command.heightDots === 56)[1]!;
+    ).filter((command) => command.heightDots === 60)[1]!;
     expect(amountLine.text).toBe(`${" ".repeat(4)}10.000,00 €`);
   });
 
