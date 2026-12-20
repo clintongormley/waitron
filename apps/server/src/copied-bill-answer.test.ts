@@ -481,6 +481,10 @@ describe("answerCopiedBill", () => {
   });
 
   describe("a copied bill settled while its table's payment was unanswered, then reopened", () => {
+    function salesCount(): number {
+      return venue.db.all<{ n: number }>(sql`select count(*) as n from sales`)[0]!.n;
+    }
+
     async function reopenedCopy() {
       const billId = await copiedBill();
       const paymentId = await strandedPending(venue, billId, 3500);
@@ -527,9 +531,10 @@ describe("answerCopiedBill", () => {
       expect(error.params).toEqual({ workingOrderId: billId });
     });
 
-    it("takes the answer normal, clearing the mark", async () => {
+    it("takes the answer normal, clearing the mark and closing the reopening unchanged", async () => {
       const billId = await reopenedCopy();
       const request = await requestFor(billId, { answer: "normal" });
+      const salesBefore = salesCount();
 
       await answer(billId, request);
 
@@ -538,6 +543,13 @@ describe("answerCopiedBill", () => {
         expect.objectContaining({ answer: "normal", workingOrderId: billId }),
       ]);
       expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toBeNull();
+      expect(await statusOf(venue, billId)).toBe("settled");
+      expect(
+        venue.db.all(
+          sql`select closed_how as how from bill_reopenings where working_order_id = ${billId}`,
+        ),
+      ).toEqual([{ how: "unchanged" }]);
+      expect(salesCount()).toBe(salesBefore);
     });
   });
 });
