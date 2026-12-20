@@ -156,6 +156,7 @@ export const catalanOrders = {
   "orders.view": "Mostra els detalls",
   "orders.detail_unavailable": "Aquesta comanda ja no està disponible.",
   "orders.loading": "S’estan carregant les comandes",
+  "orders.detail_load_failed": "No s’han pogut carregar els detalls de la comanda.",
   "orders.load_failed": "No s’han pogut carregar les comandes.",
   "orders.staff_load_failed": "No s’ha pogut carregar la llista de personal.",
   "orders.refused.status": "L’estat no és a la llista.",

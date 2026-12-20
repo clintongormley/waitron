@@ -251,8 +251,8 @@ export class OrdersScreen extends LitElement {
 
   readonly #retry = new PanelRetry(this, "wt-data-table, .staff-failure", () =>
     Promise.all([
-      !this.refusal && this.#queries.failing("listOrdersPage") && this.#pages.reload(),
-      this.#queries.failing("listOrderStaff") && this.#watchStaff(),
+      !this.refusal && this.#queries.failure("listOrdersPage") && this.#pages.reload(),
+      this.#queries.failure("listOrderStaff") && this.#watchStaff(),
     ]),
   );
 
@@ -692,12 +692,11 @@ export class OrdersScreen extends LitElement {
       refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
     const orders = !refusal && this.#queries.failure("listOrdersPage");
     const staff = this.#queries.failure("listOrderStaff");
-    const failure = orders
-      ? panelReadFailure(
-          dashboardReadError(orders.error, t("orders.load_failed")),
-          staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
-        )
-      : undefined;
+    const inWindow = detailOrderId !== null;
+    const failure = panelReadFailure(
+      orders ? dashboardReadError(orders.error, t("orders.load_failed")) : undefined,
+      staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
+    );
     const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
@@ -714,10 +713,10 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
+      ${!inWindow && staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
-        noMatchesMessage=${tableNoMatches()}
+        noMatchesMessage=${orders ? "" : tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"
         filtersLabel=${t("table.filters")}
@@ -765,13 +764,15 @@ export class OrdersScreen extends LitElement {
         }}
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
-        .emptyMessage=${tableNoMatches()}
+        .emptyMessage=${orders ? "" : tableNoMatches()}
         .errorMessage=${listError}
         .readError=${
-          failure && {
-            ...failure,
-            retry: this.#retry.start,
-          }
+          !inWindow && orders && failure
+            ? {
+                ...failure,
+                retry: this.#retry.start,
+              }
+            : undefined
         }
         >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}
         ${this.#savedLinkRefusal.render(
@@ -783,6 +784,7 @@ export class OrdersScreen extends LitElement {
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
+        .listFailure=${inWindow && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
         .mayExport=${this.canExport}

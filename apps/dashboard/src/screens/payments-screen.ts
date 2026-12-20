@@ -78,6 +78,8 @@ import {
   equipmentLabelWindow,
   type EquipmentLabelWindow,
 } from "../widgets/equipment-label-menu.js";
+import { PanelRetry } from "./panel-retry.js";
+import type { BackupAudit } from "../widgets/backup-audit.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
@@ -430,8 +432,12 @@ export class PaymentsScreen extends LitElement {
     return this.#checkLists.some(({ rows, failure }) => rows === null && failure === null);
   }
 
-  readonly #retryUnreachable = (): Promise<unknown> =>
-    Promise.all(this.#checkLists.filter((list) => list.unreachable).map((list) => list.retry()));
+  readonly #retryUnreachable = new PanelRetry(this, "[data-test=bill-load-error]", () =>
+    Promise.all([
+      ...this.#checkLists.filter((list) => list.unreachable).map((list) => list.retry()),
+      this.renderRoot.querySelector<BackupAudit>("dashboard-backup-audit")?.retryConnectionRead(),
+    ]),
+  );
 
   #billLeave?: LeaveCoordinator;
   #billScope?: DraftScope<BillDraft>;
@@ -2315,17 +2321,32 @@ export class PaymentsScreen extends LitElement {
   }
 
   @state() private backupAudit?: symbol;
+  @state() private auditUnreachable = false;
+  readonly #auditConnection = (failed: boolean) => {
+    this.auditUnreachable = failed;
+  };
+
+  override willUpdate(): void {
+    if (!this.canManageHardware) {
+      this.backupAudit = undefined;
+      this.auditUnreachable = false;
+    }
+  }
 
   async #toggleBackupAudit(event: CustomEvent<{ open: boolean }>): Promise<void> {
     const section = event.currentTarget as HTMLElementTagNameMap["wt-disclosure"];
     if (event.target !== section) return;
     if (event.detail.open) {
+      this.auditUnreachable = false;
       this.backupAudit = Symbol();
       return;
     }
     const audit = this.backupAudit;
     await section.whenSettled();
-    if (!section.open && this.backupAudit === audit) this.backupAudit = undefined;
+    if (!section.open && this.backupAudit === audit) {
+      this.backupAudit = undefined;
+      this.auditUnreachable = false;
+    }
   }
 
   override render(): TemplateResult {
@@ -2344,7 +2365,7 @@ export class PaymentsScreen extends LitElement {
     const unreachable = lists.filter((list) => list.unreachable);
     const shapes = this.#checksWaiting ? this.#checksFirstRead.render("checks-loading") : nothing;
     const anything = this.billResult || lists.some(({ rows, failure }) => failure || rows?.length);
-    if (shapes !== nothing && !anything) return shapes;
+    if (shapes !== nothing && !anything && !this.auditUnreachable) return shapes;
     const abandoned = this.#renderCheckList(this.#abandonedRefunds, {
       subject: "payments.abandoned.load_failed",
       heading: html`<h2>${t("payments.abandoned.title")}</h2>`,
@@ -2362,13 +2383,13 @@ export class PaymentsScreen extends LitElement {
     });
     return html`
       ${
-        unreachable.length
+        unreachable.length || this.auditUnreachable
           ? html`<div class="load-error" data-test="bill-load-error">
               ${dashboardReadNotice(
                 { code: "connection.failed" },
-                this.#retryUnreachable,
+                this.#retryUnreachable.start,
                 undefined,
-                unreachable.some(({ loading }) => loading),
+                this.#retryUnreachable.out || unreachable.some(({ loading }) => loading),
               )}
             </div>`
           : nothing
@@ -2388,7 +2409,17 @@ export class PaymentsScreen extends LitElement {
               heading=${t("payments.backup.title")}
               @wt-toggle=${this.#toggleBackupAudit}
             >
-              ${this.backupAudit === undefined ? nothing : keyed(this.backupAudit, html`<dashboard-backup-audit .api=${this.api}></dashboard-backup-audit>`)}
+              ${
+                this.backupAudit === undefined
+                  ? nothing
+                  : keyed(
+                      this.backupAudit,
+                      html`<dashboard-backup-audit
+                        .onConnectionFailure=${this.#auditConnection}
+                        .api=${this.api}
+                      ></dashboard-backup-audit>`,
+                    )
+              }
             </wt-disclosure>`
           : nothing
       }

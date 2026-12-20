@@ -16,7 +16,7 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { formatVenueZone } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -55,6 +55,9 @@ export class BackupAudit extends LitElement {
         margin-block: var(--wt-space-2);
       }
       :is([data-test="audit-loading"], [data-test="audit-read-error"]),
+      [data-page-outage] .read-kept-content {
+        opacity: var(--wt-opacity-disabled);
+      }
       .read-kept > .first-read-notice.inline {
         margin-block-start: var(--wt-space-2);
       }
@@ -104,7 +107,18 @@ export class BackupAudit extends LitElement {
       )
       .catch(() => undefined);
   }
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
+
+  override updated(): void {
+    this.onConnectionFailure?.(isUnreachableReadError(this.readFailure?.error));
+  }
+
+  retryConnectionRead() {
+    if (isUnreachableReadError(this.readFailure?.error)) return this.#load();
+  }
+
   #readNotice() {
+    if (this.onConnectionFailure && isUnreachableReadError(this.readFailure?.error)) return nothing;
     return this.readFailure
       ? dashboardReadNotice(
           this.readFailure.error,
@@ -281,7 +295,10 @@ export class BackupAudit extends LitElement {
   }
   override render() {
     const audit = this.audit;
-    return html`<section aria-label=${t("payments.backup.title")}>
+    return html`<section
+      ?data-page-outage=${this.onConnectionFailure && isUnreachableReadError(this.readFailure?.error)}
+      aria-label=${t("payments.backup.title")}
+    >
       <p>${t("payments.backup.note")}</p>
       <wt-input
         type="date"

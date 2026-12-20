@@ -2548,24 +2548,129 @@ it("keeps readers unknown while pending, then shows a successful empty list", as
 const receivedLocale = currentLocale();
 afterEach(() => setLocale(receivedLocale));
 
+const comparison = {
+  day: "2026-07-01",
+  timeZone: "Europe/Madrid",
+  complete: false,
+  backupMatches: [],
+  backupUnmatched: [],
+  pairedAudit: { complete: false, matched: 0, toCheck: 0, rows: [] },
+  refundAudit: {
+    complete: false,
+    checkedAt: [],
+    matches: [],
+    agreements: [],
+    exceptions: [],
+    outside: [],
+  },
+};
+
+it.each([true, false])(
+  "retries the chosen SumUp day at the heading with a failed list: %s",
+  async (listFailed) => {
+    const offline = { code: "connection.failed" };
+    let finish!: () => void;
+    const getBackupAudit = vi
+      .fn()
+      .mockResolvedValueOnce(comparison)
+      .mockRejectedValueOnce(offline)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ ...comparison, day: "2026-07-02" });
+        }),
+      );
+    const listHeldPayments = vi.fn().mockResolvedValue([]);
+    if (listFailed) listHeldPayments.mockRejectedValueOnce(offline);
+    const api = stubApi({ getBackupAudit, listHeldPayments });
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api,
+      panels: [],
+      surface: "checks",
+    });
+    await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+    const root = el.shadowRoot!;
+    const audit = root.querySelector("dashboard-backup-audit")!.shadowRoot!;
+    await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+    audit
+      .querySelector("wt-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-07-02" } }));
+    await expect.poll(() => audit.querySelector("[data-test=audit-read-error]")).toBeTruthy();
+    expect(audit.querySelector("[data-first-read-failed]")).toBeNull();
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(retry.closest("[data-test=bill-load-error]")).toBeTruthy();
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBackupAudit.mock.calls.length).toBe(3);
+    expect(retry.hasAttribute("loading")).toBe(true);
+    finish();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+    expect(getBackupAudit.mock.calls.map(([day]) => day)).toEqual([
+      undefined,
+      "2026-07-02",
+      "2026-07-02",
+    ]);
+    expect(listHeldPayments).toHaveBeenCalledTimes(listFailed ? 2 : 1);
+    expect(api.listStuckBillPayments).toHaveBeenCalledTimes(1);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  },
+);
+
+it("dims the last SumUp comparison while the page offers retry", async () => {
+  const getBackupAudit = vi
+    .fn()
+    .mockResolvedValueOnce(comparison)
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue(comparison);
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api: stubApi({ getBackupAudit }),
+    panels: [],
+    surface: "checks",
+  });
+  await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+  const root = el.shadowRoot!;
+  const audit = root.querySelector("dashboard-backup-audit")!.shadowRoot!;
+  const opacity = () => getComputedStyle(audit.querySelector(".read-kept-content")!).opacity;
+  await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+  await page.getByRole("button", { name: t("payments.backup.retry"), exact: true }).click();
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(opacity()).toBe("0.5");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(opacity).toBe("1");
+});
+
+it("drops the SumUp outage when the comparison is no longer available", async () => {
+  const api = stubApi({ getBackupAudit: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api,
+    panels: [],
+    surface: "checks",
+  });
+  await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeTruthy();
+  const audit =
+    root.querySelector<import("../widgets/backup-audit.js").BackupAudit>("dashboard-backup-audit")!;
+  const redraw = vi.spyOn(audit, "render");
+  el.requestUpdate();
+  await el.updateComplete;
+  await audit.updateComplete;
+  expect(redraw).not.toHaveBeenCalled();
+  const toggle = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
+  await toggle.click();
+  await expect.poll(() => root.querySelector("dashboard-backup-audit")).toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  await toggle.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeTruthy();
+  el.canManageHardware = false;
+  await el.updateComplete;
+  expect(root.querySelector("dashboard-backup-audit")).toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
 it("keeps the backup comparison mounted through collapse and starts fresh on reopening", async () => {
   const api = stubApi({
-    getBackupAudit: vi.fn().mockResolvedValue({
-      day: "2026-07-01",
-      timeZone: "Europe/Madrid",
-      complete: false,
-      backupMatches: [],
-      backupUnmatched: [],
-      pairedAudit: { complete: false, matched: 0, toCheck: 0, rows: [] },
-      refundAudit: {
-        complete: false,
-        checkedAt: [],
-        matches: [],
-        agreements: [],
-        exceptions: [],
-        outside: [],
-      },
-    }),
+    getBackupAudit: vi.fn().mockResolvedValue(comparison),
   });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
