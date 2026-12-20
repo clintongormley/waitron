@@ -15,8 +15,11 @@ and keep dish names and reasons private for someone who only received credit.
 
 ## Finish line
 
+The watcher specified “Order numbers, amounts and times only, never invoice numbers” in
+Lane D’s queue, A980-WHO-DID-WHAT (20 December, 01:57), with measurement or separate read turns.
+
 Under [revision 2, s12 and O5](../specs/2026-10-22-a980-data-protection-design.md) (22 October
-answers), staff can see payments they requested or resolved, refunds they approved, orders
+answers), staff can see payments they requested or resolved, refunds they authorised or confirmed, orders
 they last parked and adjusted dishes credited to them. An authorised admin gets the same copy.
 New rows give only order number, applicable amounts and time. No invoice numbers, internal IDs,
 notes, card details, fiscal reads, schema, permission or screen changes. No pictures.
@@ -31,11 +34,12 @@ case fail on missing data or wording, implement just that change, then rerun the
 - [ ] **Payment reads.** In new `personal-data-order-actions.test.ts`, “keeps each person's
   payment roles separate” uses `useVenueDb`, prepares the export, then inserts rows before
   building. Assert exact arrays for split and overlapping roles, different requested and
-  captured amounts, a null actor, a match past row 100 and failed and successful refunds. In new
+  captured amounts, a null actor, a match past row 100, failed and successful resolutions and refunds. In new
   `personal-data-order-actions.ts`, register through `personalDataServerParts` in
   `personal-data-export-api.ts`. Page payments once. In `payment-actions.json`, filter
   `requests` by `payments.requested_by` (`requestedAmount ?? amount`, `createdAt`) and
-  `resolutions` by `payments.resolved_by` (`amount`, `resolvedAt`). For `refundApprovals`
+  `resolutions` by `payments.resolved_by` (`amount`, `resolvedAt`). For `refunds`
+  use the import from `bill-payment-settlement.ts` (`@waitron/payments/src/schema/payment-refunds.js`), then
   filter `payment_refunds.authorized_by`, take the refund's own amount and creation time
   and join through `paymentId` to the payment. Join orders by `workingOrderId`. Sort each
   list with `byTime` before projecting only `order, amount, at` using `centsToDecimal`.
@@ -52,13 +56,19 @@ case fail on missing data or wording, implement just that change, then rerun the
   for `working_orders.parked_by`, regardless of current order status.
 - [ ] **Coverage.** Move those five columns from `NOT_YET` to `READ` in
   `packages/{payments,adjustments}/src/personal-data.coverage.test.ts` and
-  `personal-data-actions.coverage.test.ts`. Move the newly read fields into each package's
-  included list and point the guard comments to the server tests. Run all three
+  `personal-data-actions.coverage.test.ts`. Include `credited_to` in adjustments and
+  `requested_by, resolved_by, amount, requested_amount, created_at, resolved_at` in payments.
+  Keep the existing actor check for refunds without adding a field inventory. Point the guards
+  to the order and service action tests. Run all three
   classification suites and both packages' existing `src/personal-data.test.ts` files.
 - [ ] **ZIP and wording.** Extend the primary-mode case in `boot.personal-data-export.test.ts`
   for matching self/admin payment files, README listing and colleague omission.
   In `i18n/personal-data-readme.test.ts`, “describes payments, credits and the last park” checks
   English and Spanish. Update `i18n/personal-data-readme.ts` and
-  `guide/{en,es}/{staff,data-protection}.md`. Explain that only the latest park survives
-  and refund approval does not imply success. Run `personal-data-readme.test.ts` and
-  `guide-content.test.ts`. Remove only the five covered gaps from [A980](../../backlog/data-protection.md).
+  `guide/{en,es}/{staff,data-protection}.md`. Explain that only the latest park survives.
+  The refund list includes people who confirmed a refund as well as those who authorised it
+  (`payments-resolution-routes.ts:155–160`, `tender-refund-sends.ts:319–328`). Resolutions
+  include failed payments and omit the outcome. A payment or refund can appear in both
+  `actions.json` and `payment-actions.json`, so counting both can double count it.
+  Run `i18n/personal-data-readme.test.ts`, `personal-data-readme.test.ts` (both files need
+  English and Spanish entries), `personal-data-export-api.*.test.ts` and `guide-content.test.ts`. Remove only the five covered gaps from [A980](../../backlog/data-protection.md).
