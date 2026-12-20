@@ -1117,13 +1117,22 @@ it.each([
 ] as const)(
   "opens Menu on the starting counter or first selected counter (start %s)",
   async (start, expected) => {
-    const { el } = await mount(selection(["bar", "shop"], start));
+    const { el, api } = await mount(selection(["bar", "shop"], start));
     el.startNewOrder();
     await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
     expect(counter(el)!.selectedServiceZoneId).toBe(expected);
     await vi.waitFor(() =>
       expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
     );
+    if (start) {
+      const screen = counter(el)!;
+      screen.store.addProduct(screen.products[0]!, "1");
+      Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
+      await sendNewOrder(screen);
+      await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
+      await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+      expect(page.getByText("Which counter?").query()).toBeNull();
+    }
   },
 );
 
@@ -1444,6 +1453,55 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("primary");
         expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("secondary");
       });
+      emit(screen, "place-order", {});
+      await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+      await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
+      await vi.waitFor(() => expect(page.getByText("Which counter?").query()).toBeTruthy());
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      if (start === "room") {
+        for (const name of ["Bar", "Shop"]) expect(button(name).query()).toBeTruthy();
+        await button("Back").click();
+        await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+        await browserBack(el);
+      } else {
+        const id = screen.store.id;
+        const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
+        const code = "service_zone.offer_not_allowed";
+        const moveBill = vi.fn().mockRejectedValue({ code, menuItemId: "coffee-offer" });
+        const moved = { ...heldOrder, id, revision: 1, zoneId: "shop", label: "Sam" };
+        Object.assign(api, {
+          getFindBill: async () => ({ workingOrderId: id, partyId: null, edit }),
+          retrieveWorkingOrder: async () => moved,
+          getTabLines: async () => ({ lines: [], revision: 1 }),
+          moveBill,
+        });
+        if (!start) {
+          moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
+          const offers = zoneOffers("shop");
+          Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
+          api.listZoneOffers.mockResolvedValue(offers);
+        }
+        await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
+        await button("Shop").click();
+        await button("Send 1").click({ timeout: 1500 });
+        await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
+        expect(moveBill.mock.calls[0]).toEqual([
+          id,
+          { counter: { zoneId: "shop" } },
+          expect.objectContaining({ expectedEdits: [edit] }),
+          expect.objectContaining({ placement: expect.objectContaining({ revision: 0 }) }),
+        ]);
+        if (!start) {
+          const warning = page.getByText("Placed at Shop. Check before sending.");
+          await expect.element(warning).toBeVisible();
+          expect(counter(el)?.selectedServiceZoneId).toBe("shop");
+          expect(screen.store.unplaced).toBe(false);
+        } else {
+          expect(page.getByText("Coffee is not on this counter’s menu.").query()).toBeTruthy();
+          expect(screen.store.unplaced).toBe(true);
+          await browserBack(el);
+        }
+      }
       emit(shell(el), "screen-select", { screen: "floor" });
       await vi.waitFor(() => expect(counter(el)).toBeNull());
       expect(parkOrder).toHaveBeenCalledExactlyOnceWith(

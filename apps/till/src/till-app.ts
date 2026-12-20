@@ -7154,10 +7154,29 @@ export class TillApp extends LitElement {
         }
         <till-order-destination
           .options=${this.#placementOptions}
-          .counter=${counters.find((c) => c.id === this.counterServiceZoneId)?.name}
+          .counters=${counters}
           .seating=${Boolean(navigation?.floorZoneIds.length)}
           .placement=${this.#counterPlacement}
           .courses=${this.courses}
+          .collected=${async (zoneId: string, id: string) => {
+            const session = this.#operatorSession;
+            const visit = this.#store.loadGeneration;
+            const left = () =>
+              session !== this.#operatorSession || visit !== this.#store.loadGeneration;
+            try {
+              const offers = await this.#menuOffers.readZoneOffers(zoneId);
+              if (left()) return false;
+              this.counterServiceZoneId = zoneId;
+              this.api.setServiceZone(zoneId);
+              this.#menuOffers.loadCounterOffers(offers);
+              this.orderFlow =
+                offers.context.serviceMode === "table_tab" ? "prepay" : offers.context.serviceMode;
+              return (await this.#loading.loadHeldOrder(id, left)) === true;
+            } catch {
+              if (!left()) this.errorKey = "held.reread_failed";
+              return false;
+            }
+          }}
           .seated=${async (tableId: string, billId: string) => {
             const session = this.#operatorSession;
             this.#onTabSelect("floor");

@@ -54,6 +54,8 @@ export interface SendCheck {
   allergy?: Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
   patch?: AllergyPatch;
   askName?: boolean;
+  counters?: readonly { id: string; name: string }[];
+  counterId?: string;
   label?: string;
   dining?: Dining;
   numberedSend?: boolean;
@@ -351,6 +353,7 @@ export class TillLateSendDialog extends LitElement {
     const shownError = this.#feedback.attempted ? error : "";
     const ready =
       !this.busy &&
+      (!check.counters || !!check.counterId) &&
       (!check.allergy || !!check.patch) &&
       !shownError &&
       (!this.dishes.length || this.agreed);
@@ -376,6 +379,26 @@ export class TillLateSendDialog extends LitElement {
                   this.requestUpdate();
                 }}
               ></wt-input>`
+            : nothing
+        }
+        ${
+          check.counters
+            ? html`<div>
+                <h3>${t("floor.destination_counter")}</h3>
+                <div class="answers">
+                  ${check.counters.map(
+                    ({ id, name }) =>
+                      html`<wt-choice-tile
+                        .label=${name}
+                        .selected=${check.counterId === id}
+                        @click=${() => {
+                          check.counterId = id;
+                          this.requestUpdate();
+                        }}
+                      ></wt-choice-tile>`,
+                  )}
+                </div>
+              </div>`
             : nothing
         }
         ${

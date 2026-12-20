@@ -198,7 +198,7 @@ Menu opens a new order titled **New order**, with the menu up. A device set to s
 (§7) opens here after sign-in. Dishes are added and grouped under their courses as on any order, but
 a course heading shows no "sends now" or "held" until the order has a place, because that depends on
 the place (§5.6). On a phone the foot is **Pay** and **Send**, no Menu button (the bar's Menu
-replaces it); which of the two is the main button follows the device's default counter (§5.9).
+replaces it); the starting zone determines the main button (§5.9).
 
 ### 5.2 The menu (frames 4, 9)
 
@@ -313,8 +313,10 @@ other stays beside it, smaller:
   payment and keeps it open to pay later. Anyone may use it.
 - **A counter paid afterwards:** **Send n** is the main button; **Pay €x** beside it settles at once.
 
-For an order with no place, "the counter" is the device's default counter (§7). Pay takes the usual
-payment, with Eat here or take away? first where the counter asks it.
+**20 December 2026, A2110.** For an order with no place, Menu and Pay use the starting zone
+or the first selected zone. A room puts **Pay** first. With just one counter, Menu still starts
+there until dishes can be matched across menus. This keeps collection available when the room
+and counter serve different dishes.
 
 **How it looks.** The foot's two 52 px buttons: the secondary one at the left, the main teal one at
 the right and wider (1 : 1.3).
@@ -326,9 +328,8 @@ question** (tapping Floor, Menu, the third button or More, or a device going to 
 
 - an order with a table keeps its unsent dishes on that table, unsent, as the floor's "not sent" mark
   shows today;
-- [The 20 December decision](#58-after-send-or-pay-frame-9) supersedes the note in this step. An order with no place is parked on the device's default counter, with a number, and the note
-  "Parked as No. 31 at Downstairs bar";
-- in a venue with no counter, it is parked under Parked on home, belonging to no counter.
+- an order with no place gets a number and stays in the zone where it started (§5.9).
+  Room orders appear under Parked on home.
 
 A parked order shows under Parked on home (§3) and in its counter's Parked list. Opening it brings it
 back as it was; Send then asks where (§5.3) if it still has no place. **Discard** stays in the order's
@@ -341,9 +342,13 @@ In More › This device, two settings join the existing ones:
 
 - **Starts on**: **Floor** or **Menu** — where the device opens after sign-in and lands after Send or
   Pay (§5.8).
-- **Counter for named orders** — the device's default counter (§5.3, §5.7, §5.9, §6). Not shown when the
+- **Counter for named orders** — the device's default for collection (§5.7). Not shown when the
   venue has one counter: that counter is always the default. With several counters and none chosen,
   A name asks Which counter? each time.
+
+Until the setting is available, a starting counter handles collection. With several counters
+and a room start, choose one under **Which counter?**. If a dish costs a different amount
+there, check the price and tap **Send** again.
 
 A device profile can limit both choices, as for the device's other settings (choices live on the
 device; the profile sets limits).

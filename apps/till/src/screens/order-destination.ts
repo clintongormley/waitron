@@ -26,6 +26,7 @@ import { ZoneOfferIndex } from "../state/zone-offer-index.js";
 import { fromDraftLine, lineKey, toDraftLineInput } from "../state/draft-lines.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { isNetworkFailure } from "../api/client.js";
+import type { SendCheck } from "../widgets/late-send-dialog.js";
 import { writeWithClosedZone } from "../widgets/late-send-prompts.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { tableWriteError } from "../state/refusal-errors.js";
@@ -82,13 +83,14 @@ export class OrderDestination extends LitElement {
   @property({ attribute: false }) options!: CounterPlacementOptions;
   @property({ type: Boolean }) seating = false;
   @state() private bookings?: FloorSeating;
-  @property() counter?: string;
+  @property({ attribute: false }) counters: NonNullable<SendCheck["counters"]> = [];
   @property({ attribute: false }) placement!: TillCounterPlacement;
   @property({ attribute: false }) courses: TillCourse[] = [];
   @property({ attribute: false }) seated!: (
     tableId: string,
     billId: string,
   ) => Promise<TillTableOrderScreen | null | undefined>;
+  @property({ attribute: false }) collected!: (zoneId: string, id: string) => Promise<boolean>;
   @state() private immediate = false;
 
   #placed(table: TableState) {
@@ -150,6 +152,7 @@ export class OrderDestination extends LitElement {
 
   async open() {
     const o = this.options;
+    this.refusal = "";
     const visit = o.store.loadGeneration;
     const api = o.api();
     if (o.placing() || o.refuseUnreadBasket(false) || o.refuseOverLimit(true)) return;
@@ -168,15 +171,13 @@ export class OrderDestination extends LitElement {
     }
   }
 
-  async #seat(guestCount: number | null) {
+  async #move(
+    target: { tableId: string } | { counter: { zoneId: string } },
+    placed: OrderLine[],
+    guestCount: number | null,
+  ) {
     const o = this.options;
-    if (!this.table || !this.floor || o.placing()) return;
-    const tableId = this.table.id;
-    const place = shownName(this.table);
-    const destination = this.#destinationZone;
-    const zone = destination?.name ?? place;
-    const placed = this.#placed(this.table);
-    const immediate = this.immediate;
+    const tableId = "tableId" in target ? target.tableId : undefined;
     const { store } = o;
     const { id, loadGeneration } = store;
     const session = o.operatorSession();
@@ -209,7 +210,7 @@ export class OrderDestination extends LitElement {
           (closedZoneId) =>
             api.moveBill(
               id,
-              { tableId },
+              target,
               {
                 partyId: null,
                 otherPartyId: null,
@@ -223,7 +224,7 @@ export class OrderDestination extends LitElement {
         );
         if (!moved) return;
       } catch (error) {
-        if (!current() || !isNetworkFailure(error)) throw error;
+        if (!tableId || !current() || !isNetworkFailure(error)) throw error;
         const placed = await api.getFindBill(id);
         if (
           !placed.partyId ||
@@ -239,7 +240,7 @@ export class OrderDestination extends LitElement {
       const e = error as { code?: string; menuItemId?: string };
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
       if (e.code === "service_zone.offer_not_allowed" && line)
-        this.refusal = fill(t("floor.destination_missing"), {
+        this.refusal = fill(t(tableId ? "floor.destination_missing" : "floor.counter_missing"), {
           dish: lineProductName(line.product),
         });
       else if (e.code === "line_recall.discounted") this.refusal = t("floor.destination_discount");
@@ -255,6 +256,20 @@ export class OrderDestination extends LitElement {
     }
     if (!current()) return;
     this.floor = undefined;
+    return id;
+  }
+
+  async #seat(guestCount: number | null) {
+    const o = this.options;
+    if (!this.table || !this.floor || o.placing()) return;
+    const tableId = this.table.id;
+    const place = shownName(this.table);
+    const destination = this.#destinationZone;
+    const zone = destination?.name ?? place;
+    const placed = this.#placed(this.table);
+    const immediate = this.immediate;
+    const id = await this.#move({ tableId }, placed, guestCount);
+    if (!id) return;
     o.clearBasket();
     const screen = await this.seated(tableId, id);
     if (!screen) return;
@@ -265,7 +280,12 @@ export class OrderDestination extends LitElement {
       if (!destination?.tablePayFirst) screen.sendPlacedOrder();
       return;
     }
-    for (const [i, line] of draft.lines.entries()) {
+    this.#review(placed, draft.lines, place, zone);
+    draft.emit("changed");
+  }
+
+  #review(placed: OrderLine[], lines: readonly OrderLine[], place: string, zone: string) {
+    for (const [i, line] of lines.entries()) {
       const was = placed[i];
       line.placementReview = { place, zone };
       if (was && this.#sameDish(was, line)) {
@@ -273,7 +293,6 @@ export class OrderDestination extends LitElement {
         if (compareDecimal(before, draftLinePrice(line)) !== 0) line.placementReview.before = was;
       }
     }
-    draft.emit("changed");
   }
 
   async #readBookings(table: TableState) {
@@ -328,11 +347,51 @@ export class OrderDestination extends LitElement {
       >`;
   }
 
+  #collection(counter?: string) {
+    const floor = this.floor!;
+    this.floor = undefined;
+    if (counter) return void this.placement.place();
+    const o = this.options;
+    const n = newOrderItems(o.store.lines);
+    const check: SendCheck = {
+      heading: n === 1 ? t("counter_check.one") : fill(t("counter_check.many"), { n: String(n) }),
+      action: fill(t("table.foot_send"), { n: String(n) }),
+      askName: true,
+      counters: this.counters,
+      insets: o.insets(),
+      back: () => void this.open(),
+    };
+    o.presentLateSend({
+      check,
+      purpose: "send",
+      periodNames: [],
+      dishes: [],
+      remove: () => {},
+      agree: async () => {
+        if (!check.counterId || floor.visit !== o.store.loadGeneration || !this.isConnected) return;
+        this.floor = floor;
+        o.store.label = check.label;
+        const zoneId = check.counterId;
+        const placed = [...o.store.lines];
+        const id = await this.#move({ counter: { zoneId } }, placed, null);
+        if (!id || !(await this.collected(zoneId, id))) return;
+        const zone = check.counters!.find((c) => c.id === zoneId)!.name;
+        if (this.#unchanged(placed, o.store.lines)) {
+          await this.placement.place();
+          return;
+        }
+        this.#review(placed, o.store.lines, zone, zone);
+        o.store.emit("changed");
+      },
+    });
+  }
+
   override render() {
     const { store } = this.options;
     if (!this.floor || !store.unplaced || this.floor.visit !== store.loadGeneration) return nothing;
     const { tables, zones } = this.floor;
     const newOrder = { ownZoneId: this.options.counterZone(), query: this.query ?? "" };
+    const counter = this.counters.find((c) => c.id === newOrder.ownZoneId);
     const free = pickableTables(tables, zones, newOrder).length;
     const picking = this.query !== undefined;
     const search = t("floor.destination_search");
@@ -381,13 +440,13 @@ export class OrderDestination extends LitElement {
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
                   · ${formatMoney(store.total, currentLocale())}
                 </p>
+                ${this.refusal ? formMessage(this.refusal) : nothing}
                 ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
                 ${
-                  this.counter
-                    ? partyActionRow("name", "floor.destination_name", this.counter, () => {
-                        this.floor = undefined;
-                        void this.placement.place();
-                      })
+                  this.counters.length
+                    ? partyActionRow("name", "floor.destination_name", counter?.name ?? null, () =>
+                        this.#collection(counter?.id),
+                      )
                     : nothing
                 }`
       }

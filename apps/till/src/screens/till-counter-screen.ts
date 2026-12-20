@@ -657,6 +657,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   #gridBody(): TemplateResult {
+    const review = this.store.lines.find((line) => line.placementReview)?.placementReview;
     const { hasSetMenus, placedPrice, ungroupedPrice, total } = counterSetMenuPrices(
       this.setMenuBill,
       this.store,
@@ -802,7 +803,12 @@ export class TillCounterScreen extends LitElement {
         menuOpen: menuUp,
         counter: { headScrolls, round },
         label: this.zoneName || nothing,
-        top: nothing,
+        top: review
+          ? html`<wt-banner
+              tone="warning"
+              .message=${t("floor.destination_check").replace("{place}", review.place)}
+            ></wt-banner>`
+          : nothing,
         menu: () => menu,
         rows: html`
           <till-basket
