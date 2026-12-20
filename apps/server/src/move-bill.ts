@@ -28,11 +28,13 @@ import { firedQuantity } from "./kitchen-ticket-state.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
+import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
 import { readContentLanguages } from "@waitron/menu";
 import { offerModifiers } from "./working-order-pricing.js";
 import { requireDishSelection } from "./line-recall.js";
 import {
+  draftPricingLine,
   moveBillDraftsToParty,
   parseDraftLines,
   saveDraft,
@@ -398,8 +400,49 @@ async function moveBillOnce(
     }
     if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
   };
-  if (destination.kind === "counter") {
-    if (placement) checkPlacement(placement.lines);
+  if (destination.kind === "counter" && placement && destination.zoneId !== null) {
+    const owner = { orderId: billId };
+    const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+    checkPlacement(placement.lines, ticks);
+    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await adoptZone(tx, cfg, billId, destination.zoneId, {
+      takesOrders: true,
+      zoneConfirmation: options.zoneConfirmation,
+    });
+    const round = await priceTabRound(
+      tx,
+      cfg,
+      billId,
+      draftLines.map((line, index) =>
+        draftPricingLine(
+          { ...line, id: parked[index]!.id, source: null, unavailable: false },
+          index,
+        ),
+      ),
+      "checked",
+      undefined,
+      undefined,
+      options.zoneConfirmation,
+    );
+    await insertTabRound(tx, cfg, round, round.rows);
+    if (assignments.length) {
+      const dishes = round.rows.filter((row) => row.parentLineId === null);
+      await VENUE_SERVICE.setAllergyLineTicks(
+        tx,
+        owner,
+        assignments.map(({ guestId, index }) => ({
+          guestId,
+          workingLineId: dishes[index]!.id,
+        })),
+      );
+    }
+    await tx
+      .update(workingOrders)
+      .set({ revision: movedRevision, unplaced: false })
+      .where(eq(workingOrders.id, billId));
+    await relocateBillEditor(tx, billId, expectedEdit);
+    result = { partyId: null, billId };
+  } else if (destination.kind === "counter") {
     if (source === null) throw new AppError("management.request_invalid", { field: "to" });
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { workingOrderId: billId }, "copy");

@@ -1021,7 +1021,7 @@ describe("move a counter order into a party", () => {
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
   });
 
-  it("refuses a changed quantity when placing a room order at a counter", async () => {
+  it("refuses a changed quantity then reprices the room order at a counter", async () => {
     const id = randomUUID();
     const menuItemId = v.item("Tarta");
     await parkOrder({ db: v.db }, v.cfg, {
@@ -1031,6 +1031,12 @@ describe("move a counter order into a party", () => {
       zoneId: v.tables.zoneId,
       lines: [{ menuItemId, quantity: "1" }],
     });
+    await inTx(v, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ unitPriceGross: 1200 })
+        .where(eq(workingOrderLines.workingOrderId, id)),
+    );
     const before = await snapshot([], [id], []);
     const placement = {
       revision: (await billRow(v, id)).revision,
@@ -1048,6 +1054,15 @@ describe("move a counter order into a party", () => {
       params: { field: "placement.lines" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
+    placement.lines[0].quantity = "1";
+    await move(
+      id,
+      { counter: { zoneId: v.counter.zoneId } },
+      { partyId: null, otherPartyId: null, placement },
+    );
+    expect(await zoneOf(v, id)).toBe(v.counter.zoneId);
+    expect((await linesOf(v, id)).map((line) => line.unitPriceGross)).toEqual([1500]);
+    expect((await billRow(v, id)).revision).toBe(placement.revision + 1);
   });
 
   it("keeps a room order parked when the chosen counter lacks its offer", async () => {
