@@ -46,7 +46,7 @@ export const catalanReceiptsAndPurchases = {
   "purchase.note": "Nota",
   "purchase.lines": "Desglossament de l’IVA",
   "purchase.line_rate": "Tipus d’IVA",
-  "purchase.line_base": "Base imposable",
+  "purchase.line_base": "Base",
   "purchase.line_tax": "Quota d’IVA",
   "purchase.line_kind": "Classe",
   "purchase.add_line": "Afegeix una línia",
