@@ -3,7 +3,7 @@
 ## Reuse search
 
 - `rg -n 'translationEditorHref|photoHref|reasonHref|unitAddress|courseAddress' apps/dashboard/src packages` found one link builder for rows and suggestion notes. Extend it. Keep the native links and `packages/ui/src/app-links.ts` for ordinary clicks, unsaved edits and browser gestures.
-- **Keep the module href at list level.** Media’s `module.ts:40–49` and Adjustments’ `operations.ts:75–82` supply one address per kind. `packages/menu/src/content-translation-pages.ts:222` copies it onto rows. Suggestion notes carry `itemId` and no address (`content-suggestion-store.ts:361–369`). Build both links from the item ID in Dashboard. Leave the server contract alone.
+- **Keep the module href at list level.** Media’s `module.ts:40–49` and Adjustments’ `operations.ts:75–82` supply one address per kind. `packages/menu/src/content-translation-pages.ts:222` copies it onto rows. Suggestion notes carry `itemId` and no address (`content-suggestion-store.ts:361–369`). Build both links from the item ID in Dashboard. Keep the server contract. A new dashboard callback per module would add an interface for two helpers already available.
 
 ## Current design
 
@@ -22,12 +22,14 @@
 | course | `courses-address.ts` · `courseAddress("names", id)` | Customer-facing names in `course-names-dialog.ts` |
 | adjustment_reason | `reasons-address.ts` · `reasonHref(id)` | Cancel or discount editor in `reasons-screen.ts` |
 
-## One pull request after clearance
+## One pull request after watcher clearance
+
+Recommend Preview because the queue names `photoHref(id)` and Open shows the saved photo. Edit there opens the name fields (`photoHref(id, true)` would skip Preview). Keep each destination’s existing missing-item and permission notices.
 
 - [ ] In `content-translations-dialog.test.ts`, extend “retains every editor address” and “shows the kinds” to check each named link against `/images/photo/photo`, `/units/unit/unit-1`, `/courses/names/first`, `/adjustment-reasons/reason/breakage`. Extend “keeps a %s note’s exact editor link” in the fixes suite to all four kinds without a supplied href. Check a space becomes `%20` once.
 - [ ] In `dashboard-app.test.ts`, “opens the translated %s in a fresh dashboard” sets each generated address before mounting with `stubApi` and the existing module requests. Check the selected item over its list and that closing leaves the list. Exercise both reason types.
-- [ ] Run `pnpm --filter @waitron/dashboard exec vitest run content-translations-dialog dashboard-app.test.ts`. Expect list or empty links first. Re-export `photoHref` and `reasonHref` through their respective public `./dashboard` entries and `@waitron/dashboard-modules`, following `filingAlertCaseHref`. Use all four helpers in `translationEditorHref`. Preserve other destinations, permissions and history. Rerun to green.
-- [ ] Update the four guides and replace A1844’s C122 sentence. Run Playwright “Open keeps my translation draft” on the lane demo. Ctrl/Cmd-click each link, verify the named window in the new tab and the draft in the first, then check an ordinary click. Attach English and Spanish phone and desktop screenshots in both themes to the PR. Request lane P review and file a landing request when finish-branch opens the PR.
+- [ ] Run `pnpm --filter @waitron/dashboard exec vitest run content-translations-dialog dashboard-app.test.ts courses-screen.test.ts`. Expect list or empty links first. Keep “shows the list and a notice for %s” green for a missing course’s names and a refused rename (courses-screen.test.ts:235–250). Re-export `photoHref` and `reasonHref` through their respective public `./dashboard` entries and `@waitron/dashboard-modules` using public exports throughout. Use all four helpers in `translationEditorHref`. Preserve other destinations, permissions and history. Rerun to green.
+- [ ] Update the four guides and replace A1844’s C122 sentence. Manually check with Playwright that Open keeps the translation draft on the lane demo. Ctrl/Cmd-click each link, verify the named window in the new tab and the draft in the first, then check an ordinary click. Attach English and Spanish phone and desktop screenshots in both themes to the PR. Request lane P review and file a landing request when finish-branch opens the PR.
 
 ```
 Land-check:
