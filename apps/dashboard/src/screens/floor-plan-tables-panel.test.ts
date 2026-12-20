@@ -458,6 +458,20 @@ it("shows the list in Spanish", async () => {
   ).toBe("Añadir mesa unida");
 });
 
+it("separates the Galician headings and keeps a joined name together on a phone", async () => {
+  setLocale("gl-ES");
+  const el = await open({ draft: joined });
+  el.style.width = "390px";
+  const [, seats, parts] = el.shadowRoot!.querySelectorAll("[data-head]");
+  const text = document.createRange();
+  text.selectNodeContents(seats!);
+  expect
+    .soft(parts!.getBoundingClientRect().left - text.getBoundingClientRect().right)
+    .toBeGreaterThanOrEqual(6);
+  text.selectNodeContents(row(el, "Counter 4").querySelector("[data-made-of]")!);
+  expect(text.getClientRects()).toHaveLength(1);
+});
+
 it("starts the Made of head where each row's Made of starts", async () => {
   const el = await open({ draft: joined });
   const madeOfHead = [...el.shadowRoot!.querySelectorAll("[data-head]")].at(-1)!;

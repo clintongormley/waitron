@@ -3,7 +3,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.layout_title": "{zone} · {set}",
   "floor_plan_editor.booking_warnings": "Avisos de reservas",
   "floor_plan_editor.booking_warning":
-    "A reserva de «{guestName}» en {tableLabel} comeza ás {time}.",
+    "A reserva de «{guestName}» comeza en {tableLabel} ás {time}.",
   "floor_plan_editor.shared_tables":
     "Todos os conxuntos comparten as mesas. Se engades unha mesa, lle cambias o nome ou a eliminas aquí, o cambio aplícase a todos os conxuntos.",
   "floor_plan_editor.undo": "Desfai",

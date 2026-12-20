@@ -28,7 +28,15 @@ export class FloorPlanTablesPanel extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
-        --columns: var(--wt-tap-min) minmax(0, 2fr) var(--wt-space-6) minmax(0, 1fr);
+        container-type: inline-size;
+        --columns: var(--wt-tap-min) minmax(0, 2.5fr) calc(var(--wt-space-6) + var(--wt-space-2))
+          minmax(0, 1fr);
+      }
+      @container (width >= 350px) {
+        .columns,
+        .row {
+          --columns: var(--wt-tap-min) minmax(0, 1fr) var(--wt-tap-min) minmax(0, 1fr);
+        }
       }
       .title {
         display: flex;

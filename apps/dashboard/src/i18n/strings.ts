@@ -7668,7 +7668,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.layout_title": "{zone} · {set}",
   "floor_plan_editor.booking_warnings": "Avisos de reservas",
   "floor_plan_editor.booking_warning":
-    "La reserva «{guestName}» empieza en {tableLabel} a las {time}.",
+    "La reserva de «{guestName}» empieza en {tableLabel} a las {time}.",
   "floor_plan_editor.shared_tables":
     "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
   "floor_plan_editor.undo": "Deshacer",

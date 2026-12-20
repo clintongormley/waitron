@@ -108,8 +108,7 @@ it.each([
     await userEvent.click(input);
     await userEvent.click(button("save-editor"));
     const error = () => el.shadowRoot!.querySelector("wt-form-actions")!.error;
-    if (tableName) await expect.poll(error).toBe(notice);
-    else await expect.poll(error).toContain(notice);
+    await expect.poll(error).toBe(notice);
     expect(writes).toMatchObject([{ tablePayFirst: false }]);
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
     expect(button("save-editor").disabled).toBe(false);

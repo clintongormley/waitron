@@ -2222,13 +2222,13 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       ] as const)(`keeps the saved name in a late %s change (${locale})`, async (_, error) => {
         const { el, settle } = await changeThenOpenTable3({
           ...openTable,
-          label: "Patio",
+          label: "Interior 2",
           shortName: "P",
         });
         setLocale(locale);
         settle.reject(error);
         await flush(el);
-        expect(banner(el)!.textContent).toContain("Burger de Patio.");
+        expect(banner(el)!.textContent).toContain("Burger (Interior 2).");
       });
 
     it("names the station when a change is refused after the waiter opens another table", async () => {

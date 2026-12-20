@@ -81,6 +81,8 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
 
 ## Bundle: Regional languages
 
+- Check Basque guest bill dates and money on venue tablets. Playwright Chromium 160.0.8195.19 returned no `eu-ES` support from `Intl.DateTimeFormat.supportedLocalesOf` or `Intl.NumberFormat.supportedLocalesOf` and showed €43.50 (A2109).
+
 - **Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all
   four (C125) — off hold (owner, 2026-11-08); Valencian is a variant of Catalan.**
   [Detail](languages.md#catalan-valencian-galician-and-basque--the-receipts-words-checked-and-the-whole-app-in-all-four-c125-owner-2026-10-02-off-hold-2026-11-08)

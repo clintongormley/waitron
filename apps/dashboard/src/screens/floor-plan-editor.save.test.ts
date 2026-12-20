@@ -205,10 +205,10 @@ it.each([
   ["en-GB", "Booking “Garcia” starts on 4 at 21:30.", "Booking “Lee” starts on Patio at 21:45."],
   [
     "es-ES",
-    "La reserva «Garcia» empieza en 4 a las 21:30.",
-    "La reserva «Lee» empieza en Patio a las 21:45.",
+    "La reserva de «Garcia» empieza en 4 a las 21:30.",
+    "La reserva de «Lee» empieza en Patio a las 21:45.",
   ],
-  ["gl-ES", "«Garcia» en 4 comeza", "«Lee» en Patio comeza"],
+  ["gl-ES", "«Garcia» comeza en 4", "«Lee» comeza en Patio"],
 ] as const)(
   "shows a booking warning in the save status (%s)",
   async (locale, singleLine, joinedLine) => {

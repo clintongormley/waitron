@@ -782,7 +782,7 @@ it("a refused Add zone keeps its exact submitted department and name", async () 
 
 it.each([
   ["en", "Table 12", "Table 12 belongs to an open party."],
-  ["gl-ES", "Patio", "Patio segue en uso."],
+  ["gl-ES", "Patio", "Patio pertence a un grupo cunha conta aberta."],
 ])(
   "names the occupied table as saved when moving a zone (%s)",
   async (locale, tableName, message) => {

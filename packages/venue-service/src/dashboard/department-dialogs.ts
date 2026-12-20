@@ -435,10 +435,12 @@ export class DepartmentDialogs extends LitElement {
     }
   }
   private deleteCopy(dialog: DepartmentDialog) {
-    return serviceDeleteCopy(
+    const copy = serviceDeleteCopy(
       dialog.kind === "delete-department" ? "department" : "zone",
       this.impact?.target.name ?? ("row" in dialog ? dialog.row.name : ""),
     );
+    if (this.impact?.refusals.length) delete copy.irreversible;
+    return copy;
   }
   override render(): unknown {
     const dialog = this.dialog;

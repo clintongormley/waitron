@@ -589,8 +589,7 @@ const en = {
   "venue.table_pay_first_hint":
     "Dishes go to the kitchen once the bill is paid. Use Finish table to free the seats.",
   "venue.table_payment_waiting": "{tableName} has dishes waiting for payment.",
-  "venue.bill_payment_waiting":
-    "Bill {orderNumber} has dishes waiting for payment. Pay it to send them to the kitchen, or remove those dishes, then switch this off.",
+  "venue.bill_payment_waiting": "Bill {orderNumber} has dishes waiting for payment.",
   "venue.table_service": "Table service",
   "venue.counter_service": "Counter service",
   "venue.counter_paid_when": "When counter service is used",
@@ -1659,8 +1658,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.table_pay_first_hint":
     "Los platos se envían a cocina al cobrar la cuenta. Pulsa Cerrar mesa para liberar los sitios.",
   "venue.table_payment_waiting": "{tableName} tiene platos pendientes de cobro.",
-  "venue.bill_payment_waiting":
-    "La cuenta {orderNumber} tiene platos pendientes de cobro. Cóbrala para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
+  "venue.bill_payment_waiting": "La cuenta {orderNumber} tiene platos pendientes de cobro.",
   "venue.table_service": "Servicio de mesa",
   "venue.counter_service": "Servicio en mostrador",
   "venue.counter_paid_when": "Cuando se usa el servicio en mostrador",
@@ -3128,7 +3126,7 @@ const gl = {
     "Hai perfís que aínda usan este departamento.",
   "venue.business_day_hours_conflict": "Hai horarios incompatibles.",
   "venue.department_last_active": "Non se pode eliminar o último departamento.",
-  "venue.table_in_use": "{table} segue en uso.",
+  "venue.table_in_use": "{table} pertence a un grupo cunha conta aberta.",
   "venue.edit": "Edita",
   "venue.transfers": "Traspasos",
   "venue.receiving_profile": "Perfil do mostrador receptor",
