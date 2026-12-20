@@ -4,7 +4,7 @@ import { unpaidDepartures, workingOrderLines, workingOrders, type Transaction } 
 import { AppError, centsToDecimal, stringToThousandths, sumDecimals } from "@waitron/shared";
 import { familyAt, familyOf, type Row } from "./adjustment-rows.js";
 import type { DishComingOff } from "./close-without-paying.js";
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import type { DishKitchenItem } from "./dish-kitchen.js";
 import type { UnservedBillDish } from "./meal-end.js";
 import type { FamilyBill } from "./parties.js";
@@ -24,7 +24,6 @@ export async function readCounterBill(tx: Transaction, billId: string): Promise<
       workingOrderId: workingOrders.id,
       status: workingOrders.status,
       beforeRestore: workingOrders.beforeRestore,
-      reopened: reopenedColumn,
       leftUnpaid: sql<boolean>`${unpaidDepartures.id} is not null`.mapWith(Boolean),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })

@@ -92,6 +92,7 @@ import { priceOrderInvoice, filedLines } from "./working-order-invoice.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import { readBillTicket, wasReopened } from "./receipt-version.js";
 import { settleReopenedBill } from "./reopened-bill-settle.js";
+import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
 import "./errors.js";
 
 /** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
@@ -524,6 +525,10 @@ async function issueOrSettleWhenFullyPaid(
     selected.sale.counterparty,
     options.guestCount,
   );
+  // A refusal rolls back with the issue: a captured card stays pending, as when the issue is refused.
+  await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
+    personId: operatorId ?? null,
+  });
   const { saleId, fiscal } = await recordSale(tx, deps.backend, {
     receipt,
     origin: cfg.origin,

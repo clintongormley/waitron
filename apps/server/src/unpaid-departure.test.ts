@@ -765,7 +765,7 @@ describe("a bill reopened in place", () => {
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
-  it("is refused when another bill leaves unpaid and the reopened bill has no dishes left", async () => {
+  it("closes the reopened bill once every dish moves off it, so the bill they went to leaves unpaid", async () => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -775,6 +775,8 @@ describe("a bill reopened in place", () => {
     );
     const reopened = await reopenInPlace(venue, party.tabId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const [receipt] = await salesOf(party.tabId);
+    const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
     const path = `/api/bills/${party.tabId}/move-dishes`;
     const lineIds = (await dishesOf(venue, party.tabId)).map((line) => line.id);
     const moved = await send(
@@ -792,6 +794,11 @@ describe("a bill reopened in place", () => {
     const billId = moved.json.billId as string;
     const served = await serve(venue, party, billId);
     expect(served.status, JSON.stringify(served.json)).toBe(200);
+    expect(
+      venue.db.all(
+        sql`select closed_how as how from bill_reopenings where working_order_id = ${party.tabId}`,
+      ),
+    ).toEqual([{ how: "printed" }]);
     const revision = revisionOf(party.partyId);
 
     const answer = await depart(party.partyId, {
@@ -800,15 +807,23 @@ describe("a bill reopened in place", () => {
       reason: REASON,
     });
 
-    expect({ status: answer.status, json: answer.json }).toEqual({
-      status: 409,
-      json: { code: "bill.reopened", params: { workingOrderId: party.tabId } },
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      state: "closed",
+      departures: [{ workingOrderId: billId, amount: "3.00" }],
     });
-    expect(await departuresOf(billId)).toEqual([]);
-    expect(fiscalRecordCount(venue, billId)).toBe(0);
-    expect(await statusOf(venue, party.tabId)).toBe("open");
-    expect(revisionOf(party.partyId)).toBe(revision);
-    expect((await partyState(party.partyId)).state).toBe("open");
+    const filed = venue.db.all<{ workingOrderId: string | null; correctsSaleId: string | null }>(
+      sql`select working_order_id as workingOrderId, corrects_sale_id as correctsSaleId, total
+        from sales where rowid > ${salesBefore} order by rowid`,
+    );
+    expect(filed).toEqual([
+      { workingOrderId: null, correctsSaleId: receipt!.id, total: -300 },
+      { workingOrderId: billId, correctsSaleId: null, total: 300 },
+    ]);
+    expect(await departuresOf(billId)).toHaveLength(1);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect((await partyState(party.partyId)).state).toBe("closed");
   });
 });
 

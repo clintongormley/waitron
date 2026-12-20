@@ -1111,13 +1111,17 @@ describe("a bill reopened in place", () => {
       inTx(venue, async (tx) =>
         issueUnpaidInvoice(
           tx,
-          venue.backend,
+          {
+            db: venue.db,
+            backend: venue.backend,
+            clock: venue.clock,
+            admission: testTradingAdmission(),
+          },
           venue.cfg,
           await priceForIssuance(tx, venue.clock, venue.backend, venue.cfg, party.tabId, {
             asked: true,
           }),
           venue.operatorId,
-          testTradingAdmission(),
         ),
       ),
     ).rejects.toMatchObject({ code: "bill.reopened", params: { workingOrderId: party.tabId } });

@@ -382,11 +382,17 @@ describe("the new bill a dish moved to off a bill reopened in a closed party", (
     expect(await partyState(party.partyId)).toBe("closed");
   });
 
-  it("prints that bill", async () => {
+  it("refuses to print that bill while the reopened bill's close is refused", async () => {
     const newBill = await movedOff("Tarta");
     const printedBill = await printBill(venue, { partyId: party.partyId }, newBill);
-    ok(printedBill);
-    expect(await statusOf(venue, newBill)).toBe("placed");
+    expect(refusal(printedBill)).toEqual({
+      status: 409,
+      code: "sale.correction_history_unusable",
+      params: {},
+    });
+    expect(filedNow(venue)).toEqual(filed);
+    expect(await statusOf(venue, newBill)).toBe("open");
+    expect(await statusOf(venue, party.reopened)).toBe("open");
     expect(await partyState(party.partyId)).toBe("closed");
   });
 

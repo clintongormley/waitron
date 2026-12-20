@@ -121,11 +121,15 @@ function issue(tx: Transaction, orderId: string) {
     (invoice) =>
       issueUnpaidInvoice(
         tx,
-        venue.backend,
+        {
+          db: venue.db,
+          backend: venue.backend,
+          clock: venue.clock,
+          admission: testTradingAdmission(),
+        },
         venue.cfg,
         invoice,
         venue.operatorId,
-        testTradingAdmission(),
       ),
   );
 }

@@ -165,14 +165,7 @@ export async function endMeal(
         throw new AppError("bill.overpaid", { workingOrderId: req.billId });
       if (standing === "nothing_owed")
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
-      const { saleId } = await issueUnpaidInvoice(
-        tx,
-        deps.backend,
-        cfg,
-        invoice,
-        operatorId,
-        deps.admission,
-      );
+      const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
       if (used !== null && used.medium !== "receipt")
         await assertDeliveryQueued(tx, req.billId, used.medium, saleId);
       if (bill.status === "open")

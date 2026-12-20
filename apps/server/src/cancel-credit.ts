@@ -134,19 +134,7 @@ export async function creditToZero(
   const seriesId = brandSeriesId(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
-  const { total, lines } =
-    (await earlierCorrectionsOf(tx, target)).corrections.length > 0
-      ? await standingCredit(tx, target)
-      : {
-          total: centsToDecimal(-(await totalOf(tx, target, invoice))),
-          lines: reversedLines(
-            await tx
-              .select()
-              .from(saleLines)
-              .where(eq(saleLines.saleId, target))
-              .orderBy(saleLines.lineNo),
-          ),
-        };
+  const { total, lines } = await wholeCreditOf(tx, target, invoice);
   const operationDescription = await filedOrCurrentOperationDescription(
     tx,
     deps.backend,
@@ -180,6 +168,28 @@ export async function creditToZero(
     },
   );
   return corrective.saleId;
+}
+
+/** What a whole credit of `target`, the correction target of `invoice`, files: what is left of it
+ * (`standingCredit`), or each of its own lines reversed whole while no correction changes what it
+ * owes. */
+export async function wholeCreditOf(
+  tx: Transaction,
+  target: SaleId,
+  invoice: IssuedInvoice,
+): Promise<Pick<RecordCorrectionInput, "total" | "lines">> {
+  return (await earlierCorrectionsOf(tx, target)).corrections.length > 0
+    ? await standingCredit(tx, target)
+    : {
+        total: centsToDecimal(-(await totalOf(tx, target, invoice))),
+        lines: reversedLines(
+          await tx
+            .select()
+            .from(saleLines)
+            .where(eq(saleLines.saleId, target))
+            .orderBy(saleLines.lineNo),
+        ),
+      };
 }
 
 async function totalOf(tx: Transaction, saleId: SaleId, known: IssuedInvoice): Promise<number> {

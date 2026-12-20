@@ -197,14 +197,7 @@ export async function issueOwing(
     { asked: true, ...(mealEndedAt === undefined ? {} : { mealEndedAt }) },
     deps.log,
   );
-  const { saleId } = await issueUnpaidInvoice(
-    tx,
-    deps.backend,
-    cfg,
-    invoice,
-    operatorId,
-    deps.admission,
-  );
+  const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
   if (bill.status === "open")
     await markOrderPlaced(tx, deps.clock, cfg, bill.workingOrderId, operatorId, deps.attendance);
   return { saleId, amountDue: invoice.priced.total };

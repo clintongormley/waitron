@@ -2271,8 +2271,12 @@ describe("a party holding a bill reopened in place", () => {
     expect(lineIdsOf(anna.tabId)).toHaveLength(2);
   });
 
-  it("Finish table with the reopened bill emptied onto a paid bill is refused", async () => {
+  it("Finish table works once the reopened bill, emptied onto a paid bill, has closed", async () => {
     const anna = await reopened("Small beer");
+    const [receipt] = venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${anna.tabId}`,
+    );
+    const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
     const path = `/api/bills/${anna.tabId}/move-dishes`;
     const moved = await post(
       path,
@@ -2289,11 +2293,27 @@ describe("a party holding a bill reopened in place", () => {
     const total = await withTransaction(venue.db, (tx) => storedOrderTotal(tx, billId));
     await payInCash(venue, billId, total);
     expect(await statusOf(venue, billId)).toBe("settled");
-    await expectReopenedRefusal(anna.tabId, [anna.partyId], () =>
-      post(`/api/parties/${anna.partyId}/finish`, {
-        expectedPartyRevision: revisionOf(anna.partyId),
-      }),
-    );
+    expect(
+      venue.db.all(
+        sql`select working_order_id as bill, corrects_sale_id as corrects from sales
+          where rowid > ${salesBefore} order by rowid`,
+      ),
+    ).toEqual([
+      { bill: null, corrects: receipt!.id },
+      { bill: billId, corrects: null },
+    ]);
+    expect(
+      venue.db.all(
+        sql`select closed_how as how from bill_reopenings where working_order_id = ${anna.tabId}`,
+      ),
+    ).toEqual([{ how: "printed" }]);
+
+    const finished = await post(`/api/parties/${anna.partyId}/finish`, {
+      expectedPartyRevision: revisionOf(anna.partyId),
+    });
+
+    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+    expect(finished.json).toMatchObject({ state: "closed" });
   });
 
   it("Move guests onto a seated table is refused", async () => {

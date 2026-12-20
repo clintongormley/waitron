@@ -134,14 +134,7 @@ export async function issueBillAtClose(
   const total = invoice.priced.total;
   // Unlike Print the bill, a staged delivery that fails or cannot be reserved does not stop the
   // close: nobody is there to hand it to.
-  const { saleId } = await issueUnpaidInvoice(
-    tx,
-    deps.backend,
-    cfg,
-    invoice,
-    bill.openedBy,
-    deps.admission,
-  );
+  const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, bill.openedBy);
   await recordReceiptUndelivered(tx, saleId, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
   if (!overpaid && decimalToCents(total) === 0)

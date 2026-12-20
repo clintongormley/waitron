@@ -1,4 +1,4 @@
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import {
   persons,
@@ -341,7 +341,6 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
       countryCode: workingOrders.recipientCountryCode,
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
-      reopened: reopenedColumn,
       collectedAt: workingOrders.collectedAt,
       hasSetMenus: exists(
         tx

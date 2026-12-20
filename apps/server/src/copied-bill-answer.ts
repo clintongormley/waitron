@@ -53,7 +53,9 @@ export async function answerCopiedBill(
       workingOrderId: billId,
       revision: order.revision,
     });
-  if (order.status === "open") await refuseReopenedBills(tx, [billId]);
+  // A reopened bill may be answered "normal"; ending it as paid on the old box is refused.
+  if (order.status === "open" && request.answer !== "normal")
+    await refuseReopenedBills(tx, [billId]);
   if ((order.status !== "open" && order.status !== "placed") || !order.beforeRestore)
     throw new AppError("copied_bill.not_marked", { workingOrderId: billId });
   await requireOrderBillEditor(tx, billId, {

@@ -165,7 +165,7 @@ export async function closeBillDeferredTx(
   const saleId =
     invoice === undefined
       ? (issued!.id as SaleId)
-      : (await issueUnpaidInvoice(tx, deps.backend, cfg, invoice, actorId, deps.admission)).saleId;
+      : (await issueUnpaidInvoice(tx, deps, cfg, invoice, actorId)).saleId;
   if (invoice === undefined)
     await linkCardBillPayments(
       tx,
@@ -291,8 +291,7 @@ async function refuseUndeferrableBill(
       reason: "sold_by_old_box",
       ...sold,
     });
-  // Refused above when open; a bill of any other status holds no open reopening.
-  if (isUnansweredCopy({ ...order, reopened: false }))
+  if (isUnansweredCopy(order))
     throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);

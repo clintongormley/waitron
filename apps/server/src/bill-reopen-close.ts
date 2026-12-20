@@ -1,10 +1,11 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { recordCorrection } from "@waitron/core";
+import { correctionTargetFor, recordCorrection } from "@waitron/core";
 import {
   billReopenings,
   invoiceDeliveries,
   readLiveSeriesIdTx,
   sales,
+  workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -12,6 +13,9 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
+import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
@@ -46,6 +50,9 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
+ * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`).
+ * A bill holding no dish files a whole credit of its invoice. Every other reopened bill a dish on
+ * this one came from closes first ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -57,17 +64,27 @@ export async function closeReopenedBill(
   billId: string,
   closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
+  closingAbove: ReadonlySet<string> = new Set(),
 ): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
-  const change = await changeSinceLastClose(tx, deps, cfg, billId);
-  const how = typeof closing === "function" ? await closing(change.changed) : closing;
-  if (how === "unchanged" && change.changed)
-    throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
-  const correctiveSaleId = change.changed
-    ? await fileChange(tx, deps, cfg, change, reopening.id)
+  await refuseUnansweredCopiedBill(tx, [billId]);
+  await closeReopenedSourcesFirst(tx, deps, cfg, billId, operator, closingAbove);
+  // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
+  const change = (await holdsADish(tx, billId))
+    ? await changeSinceLastClose(tx, deps, cfg, billId)
     : null;
+  const changed = change === null || change.changed;
+  const how = typeof closing === "function" ? await closing(changed) : closing;
+  if (how === "unchanged" && changed)
+    throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
+  const correctiveSaleId =
+    change === null
+      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
+      : change.changed
+        ? await fileChange(tx, deps, cfg, change, reopening.id)
+        : null;
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -411,5 +428,43 @@ async function fileChange(
     authz: { reopeningId },
   });
   await linkSaleDishes(tx, saleId, change.identities);
+  return saleId;
+}
+
+async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
+  const [dish] = await tx
+    .select({ id: workingOrderLines.id })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId))
+    .limit(1);
+  return dish !== undefined;
+}
+
+async function fileWholeCredit(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  reopeningId: string,
+): Promise<SaleId> {
+  const invoice = (await readOrderInvoice(tx, billId))!;
+  const target = await correctionTargetFor(tx, invoice.id);
+  const { saleId } = await recordCorrection(tx, deps.backend, {
+    operationDescription: await filedOrCurrentOperationDescription(
+      tx,
+      deps.backend,
+      cfg,
+      invoice.id,
+      target,
+    ),
+    origin: cfg.origin,
+    nodeId: cfg.nodeId,
+    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
+    clock: await prepareIssueClock(tx, cfg, deps.clock),
+    correctsSaleId: target,
+    ...(await wholeCreditOf(tx, target, invoice)),
+    wholeInvoice: true,
+    authz: { reopeningId },
+  });
   return saleId;
 }

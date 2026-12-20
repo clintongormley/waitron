@@ -53,11 +53,16 @@ import {
   priceStoredOrderForIssuance,
 } from "./stored-order-lines.js";
 import { refusePlacedPaymentInFlight } from "./till-sale.js";
-import { type TradingAdmission, requireEconomicWrite } from "./trading-admission.js";
+import { requireEconomicWrite } from "./trading-admission.js";
 import type { OriginConfig, TradingContext, SaleOriginConfig } from "./trading-context.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
 import { readOfferedReceiptLanguages, saleLanguageFor } from "./venue-locale.js";
-import { type OrderAttendance, captureOrderEdit } from "./working-order-context.js";
+import {
+  type OrderAttendance,
+  type TillSaleDeps,
+  captureOrderEdit,
+} from "./working-order-context.js";
 import {
   refusePaymentInFlight,
   refusePendingItemsPayment,
@@ -449,20 +454,23 @@ export interface IssuedInvoice {
  * issued under. A placed order's label can change
  * only in the update that moves it to settled or abandoned (`working_orders_enforce_transition`).
  * Refuses a copied bill still awaiting staff's answer, which the old box may already have invoiced.
+ * A reopened bill a dish on this one came from closes first ({@link closeReopenedSourcesFirst}),
+ * dated by the invoice's own clock.
  */
 export async function issueUnpaidInvoice(
   tx: Transaction,
-  backend: FiscalBackend,
+  deps: TillSaleDeps,
   cfg: SaleOriginConfig,
   invoice: PricedInvoice,
   operatorId: string,
-  admission: TradingAdmission,
 ): Promise<IssuedInvoice> {
-  await requireEconomicWrite(tx, cfg, admission);
+  const { backend } = deps;
+  await requireEconomicWrite(tx, cfg, deps.admission);
   const { id, priced, meal, clock, operationDate, language } = invoice;
   await refuseReopenedBills(tx, [id]);
   await refuseUnansweredCopiedBill(tx, [id]);
   await backend.refuseNewIssuance(tx, cfg.nodeId);
+  await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, id, { personId: operatorId });
   const selected = await selectOrderInvoice(tx, backend, cfg, id, meal.total, invoice.choice);
   const operationDescription = await readSaleOperationDescription(tx, cfg, {
     kind: "order",

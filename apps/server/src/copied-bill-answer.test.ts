@@ -494,7 +494,7 @@ describe("answerCopiedBill", () => {
       return billId;
     }
 
-    it("no longer asks whether its table paid", async () => {
+    it("still asks whether its table paid", async () => {
       const billId = await reopenedCopy();
       const { partyId } = await bill(billId);
 
@@ -505,23 +505,39 @@ describe("answerCopiedBill", () => {
         (row) => row.workingOrderId === billId,
       )!;
       expect(found.status).toBe("open");
-      expect(found).not.toHaveProperty("fromCopy");
-      expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toBeNull();
+      expect(found.fromCopy).toBe(true);
+      expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toMatchObject({
+        code: "copied_bill.unanswered",
+        params: { workingOrderId: billId },
+      });
       const listed = await inTx(venue, (tx) => readCopiedBills(tx, venue.cfg.nodeId));
-      expect(listed.find((row) => row.billId === billId)?.ending).toBe("open");
+      expect(listed.find((row) => row.billId === billId)?.ending).toBe("not_answered");
     });
 
-    it.each([{ answer: "normal" }, { answer: "paid_on_old_box", oldInvoiceNumber: null }] as const)(
-      "refuses the answer $answer as reopened, writing nothing",
-      async (choice) => {
-        const billId = await reopenedCopy();
-        const request = await requestFor(billId, choice);
+    it("refuses the answer paid_on_old_box as reopened, writing nothing", async () => {
+      const billId = await reopenedCopy();
+      const request = await requestFor(billId, {
+        answer: "paid_on_old_box",
+        oldInvoiceNumber: null,
+      });
 
-        const error = await refusedWithNothingWritten(() => answer(billId, request));
+      const error = await refusedWithNothingWritten(() => answer(billId, request));
 
-        expect(error.code).toBe("bill.reopened");
-        expect(error.params).toEqual({ workingOrderId: billId });
-      },
-    );
+      expect(error.code).toBe("bill.reopened");
+      expect(error.params).toEqual({ workingOrderId: billId });
+    });
+
+    it("takes the answer normal, clearing the mark", async () => {
+      const billId = await reopenedCopy();
+      const request = await requestFor(billId, { answer: "normal" });
+
+      await answer(billId, request);
+
+      expect((await bill(billId)).beforeRestore).toBe(false);
+      expect(await answerRow(billId)).toEqual([
+        expect.objectContaining({ answer: "normal", workingOrderId: billId }),
+      ]);
+      expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toBeNull();
+    });
   });
 });

@@ -155,11 +155,10 @@ describe("saved-zone payment transactions", () => {
       if (issue)
         await issueUnpaidInvoice(
           tx,
-          backend,
+          { db: zoneDb.db, backend: backend, clock: clock, admission: testTradingAdmission() },
           zoneVenue.cfg,
           await priceForIssuance(tx, clock, backend, zoneVenue.cfg, req.id, { asked: true }),
           zoneVenue.operatorId,
-          testTradingAdmission(),
         );
       await markOrderPlaced(tx, clock, zoneVenue.cfg, req.id, zoneVenue.operatorId);
     });
