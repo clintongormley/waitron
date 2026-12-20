@@ -8,7 +8,7 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 import type { TillSaleDeps, WorkingOrderStatus } from "./working-order-context.js";
@@ -28,7 +28,7 @@ function oldInvoiceNumber(value: string | null): string | null {
 }
 
 /** Records a copied bill's answer to "Has this table paid?": `normal` clears its mark and issues
- * the bill if it is already paid, and `paid_on_old_box` ends it, keeping any receipt it holds. */
+ * the bill if it is already paid and not reopened, and `paid_on_old_box` ends it, keeping any receipt it holds. */
 export async function answerCopiedBill(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -80,7 +80,9 @@ export async function answerCopiedBill(
       .where(eq(workingOrders.id, billId));
     await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);
-    await issueIfFullyPaid(tx, deps, cfg, billId, personId);
+    // Whoever reopened the bill closes the reopening; the answer only clears the question.
+    if (!(await isReopenedIn(tx, null, billId)))
+      await issueIfFullyPaid(tx, deps, cfg, billId, personId);
     return { revision: await billRevision(tx, billId) };
   }
 

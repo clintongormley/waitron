@@ -531,7 +531,7 @@ describe("answerCopiedBill", () => {
       expect(error.params).toEqual({ workingOrderId: billId });
     });
 
-    it("takes the answer normal, clearing the mark and closing the reopening unchanged", async () => {
+    it("takes the answer normal, clearing the mark and leaving the bill reopened", async () => {
       const billId = await reopenedCopy();
       const request = await requestFor(billId, { answer: "normal" });
       const salesBefore = salesCount();
@@ -543,12 +543,12 @@ describe("answerCopiedBill", () => {
         expect.objectContaining({ answer: "normal", workingOrderId: billId }),
       ]);
       expect(await inTx(venue, (tx) => unansweredCopiedBillRefusal(tx, [billId]))).toBeNull();
-      expect(await statusOf(venue, billId)).toBe("settled");
+      expect(await statusOf(venue, billId)).toBe("open");
       expect(
         venue.db.all(
-          sql`select closed_how as how from bill_reopenings where working_order_id = ${billId}`,
+          sql`select closed_at as at, closed_how as how from bill_reopenings where working_order_id = ${billId}`,
         ),
-      ).toEqual([{ how: "unchanged" }]);
+      ).toEqual([{ at: null, how: null }]);
       expect(salesCount()).toBe(salesBefore);
     });
   });

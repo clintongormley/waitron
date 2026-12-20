@@ -1412,16 +1412,11 @@ treats an `open` bill as "no receipt yet" must learn about it.
     replacement filed meanwhile changes the document the close must correct, and
     `bill_reopenings_guard_update` then refuses the close (run by PR 2a-ii-a's review). One case for
     the replacement, one for the corrective remedy.
-  - **A copied bill** (2026-12-12): a bill settled while its "Has this table paid?" was unanswered (a
-    card payment under way can do that) asks it again once reopened. The answer "paid on the old box"
-    is refused `bill.payments_received` while the bill holds that payment (run by PR 2a-ii-a's
-    review); holding no money it would reach `endCopiedBillAsPaid`
-    (`apps/server/src/copied-bill-answer.ts:119`), whose abandon the trigger refuses (read, not run).
-    A reopened bill does not ask (`isUnansweredCopy`,
-    `apps/server/src/copied-bill-mark.ts`, which every reader of the mark must then agree with), and
-    `endCopiedBillAsPaid` and its other caller, `closeBillsSoldOnOldBox`
-    (`apps/server/src/copied-bill-return.ts:161`), leave it alone: the answer refuses
-    `bill.reopened`. One case reopening such a bill, one sending the answer.
+  - **A copied bill** (2026-12-12; as built, watcher, 20 Dec 04:32): every reopened bill carrying a
+    restore mark asks "Has this table paid?" again, whichever came first, since the database
+    cannot tell the order. The answer "normal" clears the question and leaves the bill reopened,
+    its reopening still open, so whoever reopened it carries on. "Paid on the old box" stays
+    refused `bill.reopened`, and the till's sheet does not offer it on a reopened table bill.
 - Modify (2026-12-12, found building Task 2a.3): `heldDiscountBillRevision`
   (`apps/server/src/bill-discounts-give.ts:160`) refuses any bill that has a sale with
   `tab.not_open`, so removing a discount from a reopened bill is refused; it accepts a reopened one.
