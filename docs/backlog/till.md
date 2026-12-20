@@ -28,6 +28,10 @@ bill after the day close closes the bill. The server still needs to connect refu
 [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
 and deliver both receipts. Finish still needs the two-payment refund. Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
+Owner, 20 December 2026: Keep as tip shows on every overpaid bill, cash or card, records the tip at
+once, and lists the bill under the Overpaid filter as a Tip row. The owner can refund it in cash
+or to the card from there the next morning, and a cash refund of a kept tip needs Give cash refunds
+whatever the day. [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
 Remove the last-dish and below-advance refusals. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show

@@ -60,7 +60,7 @@ The owner then set out one model:
 Unchanged and relied on: corrections by substitution, naming the latest version, and to zero by
 differences ([28 November design](2026-11-28-corrections-by-substitution-design.md) D1–D3, built by
 A1642); a served dish taken off stays on as a discount of up to 100% (owner, 2 December); Keep as
-tip takes card money only (owner, 7 December 20:45, built by #5501 and #5568); who may refund what
+tip takes card money only (owner, 7 December 20:45, built by #5501 and #5568) (replaced on 20 December 2026: Keep as tip takes cash too, see [§13 of the 2 December design](2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026)); who may refund what
 was overpaid during service (anyone who takes payments, no PIN: today's rule).
 
 ## 1. Why

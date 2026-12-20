@@ -9,12 +9,17 @@ This replaces the separate till group described in §§6, 9 and 11 and drawn in 
 Use the edge-to-edge results in `till/be` from [the current drawings](../../../DESIGN.md#current-drawings)
 and keep the settlement sheet in 6b. See the [plan amendment](../plans/2026-12-03-f-overpaid-bills-simpler.md#find-a-bill-amendment-7-december-2026).
 
-**8 December 2026, Keep as tip on card payments only.** Following the owner's 4 December rule that a
+**8 December 2026, Keep as tip on card payments only** (replaced on 20 December, §13). Following the owner's 4 December rule that a
 tip is never recorded on a cash payment, Keep as tip moves the extra into the tips of the bill's card
 payments only. The button offers what those card payments can hold, and is not shown when they can
 hold none; the rest stays overpaid, to be given back. With no card payment to hold any of it the box
 refuses `bill.tip_needs_card`. "Either one closes Bill N" shows only when Keep as tip would keep the
 whole extra.
+
+**20 December 2026, Keep as tip on every bill, recorded at once, reviewed later.** The owner
+read the frames listed below and said "ok let's go with this". This replaces the 8 December "card
+payments only" note above, and the parts of §§3, 5, 5a, 6, 8, 9 and 12 that disagree with it.
+See [§13](#13-keep-as-tip-on-every-bill-20-december-2026).
 
 **8 December 2026, who may refund.** §8 is replaced by §2.6 of
 [the one refund window design](2026-12-08-one-refund-window-design.md): cash back for a card payment
@@ -516,3 +521,93 @@ refunds for card payments" line, label left and amount right in bold, with its n
 text under it. Then a section headed "Overpaid, not yet settled" in the report's existing section
 heading style, a table in the report's existing table style with columns Bill, Day and Overpaid
 (amounts right-aligned) and a bold Total row, and its note under the table in small muted text.
+
+## 13. Keep as tip on every bill (20 December 2026)
+
+The owner's reasoning, 20 December: a tip kept in Waitron is recorded and taxed, while a cash
+refund takes the money out of Waitron. A refund in cash is also how a waiter could take money, which
+is why it needs a permission. So staff should always be able to say what the guest wants, and the
+owner should be able to look at every overpaid bill the next morning and refund it in cash there.
+On how it is recorded, the owner asked: "why do we record the manager's keep-as-tip but not the
+waiter's? … if we do keep it in the system then we need to record it." The owner chose the button
+name **Refund in cash**, not "take it out", so that it does not look like a way round tax.
+
+**At the table.** Keep as tip is offered wherever Refund is offered for overpaid money: on the bill,
+at Finish and at Handed over. It shows on every bill, whether the guests paid in cash or by card,
+and whether or not the venue takes tips. Pressing it:
+
+- records the whole overpaid amount as a tip at once, taken from the bill's payments in the order
+  §7 gives (payments without their own receipt first, newest first), cash payments included;
+- records who pressed it and when;
+- closes the bill at its total and issues its receipt, as today, and finishes the table.
+
+"Either one closes Bill N" now always shows, because Keep as tip always keeps the whole amount.
+`bill.tip_needs_card` goes. The owner's 4 December rule still holds for change from a cash payment:
+that money never enters the takings, so nothing is recorded. Overpaid money is already in the
+takings, so where it went must be recorded, as a tip or as a refund.
+
+**The Overpaid filter in Find a bill** lists two kinds of row:
+
+- **Tip** (a neutral `wt-lozenge`): overpaid money kept as a tip at the table. The second line
+  reads "Tue 1 Dec · Kept as tip by Ana". Nothing needs doing, so the dashboard alert does not
+  count these rows.
+- **Overpaid** (the money-back tone, as on 7 December): a bill the day close closed while still
+  overpaid. The second line reads "Mon 30 Nov · Not decided, closed at the end of the day". The
+  alert counts these until each is settled.
+
+**Opening a Tip row** shows Total, Paid and **Tip**, the line "Kept as tip at the table by Ana,
+22:41.", the bill's payments, and the buttons **Refund €X in cash** and, when a card paid,
+**Refund €X to the card**. There is no Keep as tip button, because the money already is one.
+
+- A refund reverses the tip with a second entry. The tip that was kept is never deleted or edited
+  away: the bill's history shows both, "Ana kept €10.00 as tip, 22:41" and "Clinton refunded €10.00
+  in cash", with the refund's time. How this is stored is the builder's choice.
+- The tip counts in tips on the day it was kept, and the refund is taken off on the day it is made,
+  as §6 already does for settling.
+- A tip is not part of any receipt or filed record (the filing code in `packages/fiscal-verifactu`
+  has no tip), so reversing one changes no receipt and files nothing, except where §7's advance
+  correction applies.
+- **A cash refund of money kept as a tip needs Give cash refunds, or a holder's PIN, whatever day
+  the money was paid** (owner, 20 December). Without this, a waiter could mark a cash bill as a tip
+  and refund it to themselves the same evening with no PIN. A refund to the card needs only what it
+  needs today.
+
+**Opening an Overpaid row** (not decided) shows "Not decided at the table." and the buttons
+**Refund €X in cash**, **Refund €X to the card** when a card paid, and **Keep €X as tip**. Keep as
+tip there records the tip as at the table, on cash payments too, and the row becomes a Tip row.
+A cash refund here needs Give cash refunds already, because the payment was received on an earlier
+day (§2.6 of the one refund window design).
+
+**Words.**
+
+| Where | English | Spanish |
+| --- | --- | --- |
+| Buttons on a list row | Refund €10.00 in cash · Refund €10.00 to the card · Keep €10.00 as tip | Devolver 10,00 € en efectivo · Devolver 10,00 € a la tarjeta · Dejar 10,00 € de propina |
+| Badge and totals line | Tip | Propina |
+| Second line of a Tip row | Tue 1 Dec · Kept as tip by Ana | mar 1 dic · Dejado de propina por Ana |
+| Second line of an Overpaid row | Mon 30 Nov · Not decided, closed at the end of the day | lun 30 nov · Sin decidir, cerrada al cerrar el día |
+| In the opened row | Kept as tip at the table by Ana, 22:41. · Not decided at the table. | Dejado de propina en la mesa por Ana, 22:41. · Sin decidir en la mesa. |
+| Under the buttons | A cash refund needs Give cash refunds, or a PIN from someone who has it. | Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga. |
+| Finish, a bill answered with Keep as tip | Bill 3 · €46.00 … €4.00 kept as tip ✓ | Cuenta 3 · 46,00 € … 4,00 € de propina ✓ |
+
+**Drawings**, approved with this section, are web pages in
+`~/waitron-campaign-shared/mockups/2026-12-20-keep-as-tip-always/html/`, with pictures beside
+them: `1-finish`, `2-find-bill`, `3-settle-tip` (a card bill kept as a tip), `4-settle-not-decided`
+and `5-settle-tip-cash` (a cash bill kept as a tip), in English at 1024 and 390 pixels, Spanish at
+390, and dark at 1024. They are not committed. Where they and this text disagree, the text wins.
+
+**For the builder.** This changes built behaviour and is fiscal-adjacent, so it takes the full
+review and the owner lands it. At least:
+
+- `keepOverpaidAsTip` (`apps/server/src/bill-overpaid.ts`) takes cash payments too and keeps the
+  whole amount; `bill.tip_needs_card` and its till wording go.
+- The database guard `bill_payments_guard_update` (`packages/db/triggers/core.sql`) lets a tip grow
+  only on a payment with no recorded tender. It must allow overpaid money to become a tip on a cash
+  payment, and a refund to take a kept tip back out, while still refusing a tip from change.
+- The refund permission rule (`apps/server/src/refund-permission.ts`) adds: cash out of money kept
+  as a tip needs `sale.refund` whatever the day.
+- The till shows Keep as tip on every overpaid bill; the guides (`apps/server/src/guide/{en,es}`)
+  drop "card payments only".
+- The list, the day close's `held` money and the alert are still to build (§§6 and 11); build them
+  with this section.
+
