@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
   DialogEntryHistory,
@@ -32,6 +32,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-toast.js";
+import { PanelRetry } from "./panel-retry.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { type DashboardApi } from "../api/client.js";
 import {
@@ -41,7 +42,11 @@ import {
   type OrdersPageQuery,
   type OrderStatusFilter,
 } from "../api/orders-api.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -91,6 +96,7 @@ export class OrdersScreen extends LitElement {
 
   static override styles = [
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -98,6 +104,9 @@ export class OrdersScreen extends LitElement {
     css`
       :host {
         display: block;
+      }
+      .staff-failure {
+        margin-block-end: var(--wt-space-3);
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -239,6 +248,13 @@ export class OrdersScreen extends LitElement {
     super.connectedCallback();
     void this.#watchStaff();
   }
+
+  readonly #retry = new PanelRetry(this, "wt-data-table, .staff-failure", () =>
+    Promise.all([
+      !this.refusal && this.#queries.failing("listOrdersPage") && this.#pages.reload(),
+      this.#queries.failing("listOrderStaff") && this.#watchStaff(),
+    ]),
+  );
 
   #watchStaff() {
     return this.#queries
@@ -670,7 +686,6 @@ export class OrdersScreen extends LitElement {
   }
 
   override render() {
-    const rows = this.page?.rows ?? [];
     const detailOrderId = this.linkedOrder;
     const refusal = this.refusal;
     const listError =
@@ -678,8 +693,12 @@ export class OrdersScreen extends LitElement {
     const orders = !refusal && this.#queries.failure("listOrdersPage");
     const staff = this.#queries.failure("listOrderStaff");
     const failure = orders
-      ? dashboardReadError(orders.error, t("orders.load_failed"))
-      : staff && dashboardReadError(staff.error, t("staff.load_error"));
+      ? panelReadFailure(
+          dashboardReadError(orders.error, t("orders.load_failed")),
+          staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
+        )
+      : undefined;
+    const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
         ${
@@ -695,6 +714,7 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
+      ${staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
         noMatchesMessage=${tableNoMatches()}
@@ -724,7 +744,8 @@ export class OrdersScreen extends LitElement {
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
           this.#savedLinkRefusal.clear();
-          if (orders && this.#pages.page === event.detail.page) void this.#pages.reload();
+          if (this.#queries.failing("listOrdersPage") && this.#pages.page === event.detail.page)
+            void this.#pages.reload();
           else this.#pages.move(event.detail.page);
         }}
         .rows=${rows}
@@ -749,7 +770,7 @@ export class OrdersScreen extends LitElement {
         .readError=${
           failure && {
             ...failure,
-            retry: () => Promise.all([orders && this.#pages.reload(), staff && this.#watchStaff()]),
+            retry: this.#retry.start,
           }
         }
         >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}
