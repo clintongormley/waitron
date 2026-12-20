@@ -78,9 +78,22 @@ it("keeps each person's payment roles separate", async () => {
     },
     { ...base, paymentRef: "other", requestedBy: ana, amount: 900, createdAt: LATER },
     { ...base, paymentRef: "automatic" },
+    {
+      ...base,
+      id: "colleague",
+      paymentRef: "colleague",
+      requestedBy: bea,
+      state: "partially_refunded",
+    },
   ]);
   await db.insert(paymentRefunds).values([
-    { paymentId: "first", authorizedBy: ana, state: "succeeded", amount: 300, createdAt: LATER },
+    {
+      paymentId: "colleague",
+      authorizedBy: ana,
+      state: "succeeded",
+      amount: 300,
+      createdAt: LATER,
+    },
     { paymentId: "first", authorizedBy: ana, state: "failed", amount: 200, createdAt: AT },
     { paymentId: "first", authorizedBy: bea, state: "failed", amount: 100, createdAt: AT },
   ]);

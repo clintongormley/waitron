@@ -31,10 +31,10 @@ Waitron helps with requests from people in these ways:
 - Each person who signs in to the dashboard can download a copy of their own data, under
   **Account settings**, **Your details**, **Copy of your data**. This includes their recorded cash
   movements and drawer closes, their part in bill payments, the receipt reprints they requested
-  and any decisions they made about payment holds. It lists card payments they
-  requested or resolved, refunds they authorised or confirmed and adjusted dishes credited
-  to them. For each Counter order, only the last person to park it sees that action.
-  It also includes the menu editions they
+  and any decisions they made about payment holds. With Payments on, the copy lists card
+  payments they requested or resolved and refunds they authorised or confirmed. The copy also lists
+  adjusted dishes credited to them. For each Counter order, only
+  the last person to park it sees that action. The copy also includes the menu editions they
   published, scheduled or cancelled and, if Bookings is on, the bookings they created. See
   [Download your data](staff.md#own-data).
 - An admin can download another person's copy from **Users**, with **Download their data** in

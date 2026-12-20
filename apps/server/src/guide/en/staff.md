@@ -166,8 +166,8 @@ authorised or confirmed. A payment or refund can also appear in `actions.json`. 
 `adjustment-credits.json` for adjusted dishes credited to you. You may also see the same
 dish in `staff-actions.json`.
 
-Only the last person to park a Counter order sees that park in their download.
-Check `service-actions.json` for your order and table service actions and
+Check `service-actions.json` for your order and table service actions. It lists a Counter
+order you parked only if you were the last person to park it. Check
 `department-transfers.json` for the transfers between departments you resolved.
 
 Look in `staff-actions.json` for bills, drafts and lines attributed to you, alerts you handled,

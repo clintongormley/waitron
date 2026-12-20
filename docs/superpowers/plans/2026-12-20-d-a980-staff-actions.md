@@ -14,8 +14,11 @@ have person indexes. Separate credits preserve the no-scan test for `adjustments
 and keep dish names and reasons private for someone who only received credit.
 
 Keep the paged reads separate from `packages/payments/src/personal-data.ts`, which reads
-holds in one locked turn. Credits need their own file because adjustments can be switched
-off independently of staff actions.
+holds in one locked turn. The separate credits file follows the adjustments module's presence and
+keeps the paged credit read independent of the indexed request and approval read.
+Correction, 20 December: Adjustments is mandatory in this build
+(`packages/composition/src/modules.ts:380–383`). The absent-module test supplies a reduced
+module list. Only Payments has a switch of the two.
 
 ## Finish line
 
@@ -51,7 +54,7 @@ case fail on missing data or wording, implement just that change, then rerun the
   `adjustments.credited_to` independently of requester, approver and guest attribution.
   Write `adjustment-credits.json` entries from the adjustment and order alone. Assert
   `order, listValue, takenOff, at` from order number, nominal value, reduction and creation
-  time with distinct amounts. Test each module off independently and omit empty files.
+  time with distinct amounts. Test each module absent independently and omit empty files.
   Remove the stale credit comment in `packages/adjustments/src/personal-data.ts`.
 - [ ] **Counter.** In `personal-data-service-actions.test.ts`, “lists an order only for
   whoever parked it last” changes who parked it and when, keeping the first person's allergy answer.

@@ -178,8 +178,9 @@ devoluciones que autorizaste o confirmaste. También pueden aparecer en `actions
 En `adjustment-credits.json` verás los platos con ajustes cuya venta se te atribuyó.
 Un plato también puede aparecer en `staff-actions.json`.
 
-Solo quien aparcó un pedido de mostrador por última vez ve esa acción en su copia.
-Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas, y
+Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas.
+Solo verás cuándo aparcaste un pedido de mostrador si fuiste la última persona en hacerlo.
+Consulta
 `department-transfers.json` para ver los traspasos entre departamentos que resolviste.
 
 Busca en `staff-actions.json` las cuentas, los borradores y las líneas que se te atribuyen,
