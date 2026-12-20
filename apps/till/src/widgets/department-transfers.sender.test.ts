@@ -137,7 +137,7 @@ it("a heading takes focus neither when the window opens nor when Request transfe
 it.each([
   ["pending", "A transfer is already pending for this bill."],
   ["tab_unavailable", "This bill is no longer available for transfer."],
-])("explains a refused transfer request above Save (%s)", async (reason, message) => {
+])("explains a refused transfer request (%s)", async (reason, message) => {
   const { el } = await mount();
   vi.spyOn(el.api, "requestDepartmentTransfer").mockRejectedValueOnce({
     code: `department_transfer.${reason}`,
