@@ -78,12 +78,16 @@ Shorten [A1799](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-
 - [ ] **“One retry for lists and the chosen day”** (`payments-screen.test.ts`, `backup-audit.test.ts`, cleared row). One “Can't reach the box.” with **Try again** under the heading, even for SumUp alone. Retry affected reads once. Keep lists usable. Preserve the existing `keptRead` treatment for local comparison failures.
 - [ ] **“Retry the open order”** (`order-detail-dialog.test.ts`). Use `FirstListRead` (grey shapes at 300 ms, waiting at 5 s) and `dashboardReadNotice` inside the window. Use `keptRead` over retained details. As in Printers, show one outage panel in the open window, retry the current `getOrder` and any unreachable list reads together, and restore remaining list failures on close. Ignore late replies after switching orders. Keep delivery refusals separate (`order-detail-dialog.delivery.test.ts`). Preserve the `working_order.not_found` message without retry and linked orders’ `order-unavailable` handling (`orders-screen.test.ts`).
 
+Design rule change: Payments shows one panel under the heading even for SumUp alone. As in Printers, the open order takes the page’s outage panel and returns it on close.
+
 ```
 Land-check:
 product: 75-130
 tests: 140-230
 files:
 - apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/orders.ts
+- apps/dashboard/src/i18n/strings/orders-gl.ts
 - apps/dashboard/src/screens/orders-screen.ts
 - apps/dashboard/src/screens/orders-screen.test.ts
 - apps/dashboard/src/screens/payments-screen.ts
@@ -100,9 +104,11 @@ files:
 ### A2147 PR 2 · Overview, Units and special-day hours
 
 - [ ] **“Sales and overdue orders recover independently”** (`dashboard-overview-screen.test.ts`). One outage panel under the heading retries only failed reads. Keep figures and the other error when one recovers.
-- [ ] **“Retry the failed Units read”** (`units-screen.test.ts`). Follow `orders-screen.ts` for the table’s `readError` or a panel above it when the list succeeded. Retry failed units, languages or linked Products without adding history. Reset `#productsAddressRead` before retrying a link. Keep Close focus on opening Products. Remove the obsolete read flag and line. Check Save, Delete and Move errors in their own controls.
+- [ ] **“Retry the failed Units read”** (`units-screen.test.ts`). Follow `orders-screen.ts` for the table’s `readError` or a panel above it when the list succeeded. Retry failed units, languages or linked Products without adding history. Reset `#productsAddressRead` before retrying a link. Keep Close focus on opening Products. Remove the obsolete read flag and line.
 - [ ] **“Retry keeps painted hours”** (`special-day-painter.paint.test.ts`). Use `readFailure` and `firstReadNotice` above the grid. Keep the error for outage detection and retain `season-error` for the painter and save suites. Clear `seasonAsked` and return `readSeasonDays` for current dates. Ignore late replies. Restore season hours behind edits without saving.
 - [ ] Remove only these three `.error` rules and exemptions. Verify with `pnpm exec vitest run scripts/shared-refusal-lines.test.ts scripts/product-file-size.test.ts`.
+
+Design rule change: Overview shows one panel under the heading. Units shows read failures in the table or above a loaded list. Season hours shows the panel above the grid.
 
 ```
 Land-check:
@@ -110,6 +116,8 @@ product: 100-175
 tests: 155-260
 files:
 - apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/overview.ts
+- apps/dashboard/src/i18n/strings/overview-gl.ts
 - apps/dashboard/src/screens/dashboard-overview-screen.ts
 - apps/dashboard/src/screens/dashboard-overview-screen.test.ts
 - apps/dashboard/src/screens/units-screen.ts
@@ -118,4 +126,5 @@ files:
 - packages/venue-service/src/dashboard/special-day-painter.paint.test.ts
 - scripts/shared-refusal-lines.test.ts
 - docs/backlog/architecture.md
+- docs/superpowers/plans/2026-12-18-d-a1799-final-retries.md
 ```
