@@ -45,8 +45,8 @@ export interface BookingPayment {
   /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
   /** While it is waiting on a booking No-show or Cancel can still close, whether that corrective
-   * would be emailed to the guest; null otherwise. */
-  correctiveGoes: "email" | "none" | null;
+   * would be emailed to the guest or printed on the named venue printer; null otherwise. */
+  correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none). */
   usedOn: { table: string | null } | null;
 }

@@ -48,6 +48,7 @@ import {
   type OriginConfig,
   type SaleOriginConfig,
 } from "./trading-context.js";
+import { venueInvoicePrinter } from "./venue-printers.js";
 
 export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
@@ -209,13 +210,15 @@ async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, 
  * this box can email the corrective now (`emailable`, asked only then); on that way's printer, A4 or
  * receipt, when `cfg`'s device may print receipts and is offered it now; on the device's own A4
  * printer when that way was A4 and the device has one; otherwise on the device's receipt printer
- * when its profile may print receipts. Null when none of these is there.
+ * when its profile may print receipts. With no device and `venuePrints`, on the venue's invoice
+ * printer when one is set. Null when none of these is there.
  */
 async function defaultCorrectiveWay(
   tx: Transaction,
   cfg: SaleOriginConfig,
   way: OriginalWay | null,
   emailable: () => Promise<boolean>,
+  venuePrints = false,
 ): Promise<DefaultWay | null> {
   if (
     way?.medium === "email" &&
@@ -223,7 +226,13 @@ async function defaultCorrectiveWay(
     (cfg.origin.deviceId === null || (await emailable()))
   )
     return { medium: "email", recipient: way.recipient };
-  if (!isDeviceConfig(cfg)) return null;
+  if (!isDeviceConfig(cfg)) {
+    const venue = venuePrints ? await venueInvoicePrinter(tx) : undefined;
+    if (venue === undefined) return null;
+    return venue.kind === "a4"
+      ? { medium: "a4", printerId: venue.id, printerName: venue.name }
+      : { medium: "receipt", printerId: venue.id };
+  }
   let mayPrint: Promise<boolean> | undefined;
   const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, cfg.origin.deviceId));
   if (way?.printerId != null && (await mayPrintNow())) {
@@ -336,20 +345,22 @@ async function readDefaultWay(
   originalSaleId: string,
   emailable: () => Promise<boolean>,
   targetId?: SaleId,
+  venuePrints = false,
 ): Promise<{ way: DefaultWay | null; previous: OriginalWay | null; customerName: string | null }> {
   const target = await readWayOf(
     tx,
     targetId ?? (await correctionTargetFor(tx, brandSaleId(originalSaleId))),
   );
   return {
-    way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
+    way: await defaultCorrectiveWay(tx, cfg, target.way, emailable, venuePrints),
     previous: target.way,
     customerName: target.customerName,
   };
 }
 
 /** The default way, marked `byDefault`, for the corrective full invoice of `originalSaleId` from
- * `cfg`'s origin: on a device, the way the give-back form would show now; null when there is none.
+ * `cfg`'s origin: on a device, the way the give-back form would show now; with no device and
+ * `venuePrints`, the venue's invoice printer stands where no email goes; null when there is none.
  * `targetId`, when given, is `originalSaleId`'s `correctionTargetFor`. */
 export async function readShownCorrectiveDelivery(
   tx: Transaction,
@@ -357,6 +368,7 @@ export async function readShownCorrectiveDelivery(
   cfg: SaleOriginConfig,
   originalSaleId: string,
   targetId?: SaleId,
+  { venuePrints = false }: { venuePrints?: boolean } = {},
 ): Promise<CorrectiveDelivery | null> {
   const { way } = await readDefaultWay(
     tx,
@@ -364,6 +376,7 @@ export async function readShownCorrectiveDelivery(
     originalSaleId,
     async () => (await readEmailNow(tx, deps, originalSaleId)).emailAvailable,
     targetId,
+    venuePrints,
   );
   if (way === null) return null;
   return way.medium === "email"
@@ -590,7 +603,8 @@ export async function sendFiledInvoice(
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
   cfg: OriginConfig,
   request: {
-    operation: "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement";
+    operation:
+      "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement" | "printOnVenuePrinter";
     requestKey: string;
     personId: string;
   },

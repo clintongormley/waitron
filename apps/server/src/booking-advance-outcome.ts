@@ -82,7 +82,7 @@ export async function creditBookingAdvances(
       cfg,
       { id: advance, total: documents.get(saleId)!.total },
       req.authz,
-      { reason: "article_80", personId: req.personId, askedAt: null },
+      { reason: "article_80", personId: req.personId, askedAt: null, venuePrints: true },
     );
     await tx.insert(advanceOutcomes).values({
       advanceSaleId: saleId,

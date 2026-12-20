@@ -17,6 +17,7 @@ import {
 } from "@waitron/core";
 import type { RecordCorrectionInput, RecordSaleLine } from "@waitron/core";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import type { CorrectiveGoes } from "@waitron/module";
 import {
   basisPointsToDecimal,
   centsToDecimal,
@@ -30,6 +31,7 @@ import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { correctiveReceiptEmail, deliverPartialCorrective } from "./partial-corrective.js";
 import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
+import { venueInvoicePrinter, venueReceiptPrinter } from "./venue-printers.js";
 
 /** The invoice a working order issued, as {@link creditWholeInvoice} credits it. */
 export interface IssuedInvoice {
@@ -120,12 +122,15 @@ export async function creditToZero(
     personId: string;
     /** The device of the person at a till waiting on this filing; null for a background pass. */
     askedAt: DeviceOrigin | null;
+    /** With no device, the corrective prints on the venue's printers where it is not emailed. */
+    venuePrints?: boolean;
   },
 ): Promise<SaleId> {
   const target = await correctionTargetFor(tx, invoice.id);
   const fullInvoice = await correctiveIsFullInvoice(tx, deps, cfg, target);
+  const venuePrints = credit.venuePrints === true;
   const way = fullInvoice
-    ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id, target)
+    ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id, target, { venuePrints })
     : null;
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(
@@ -162,6 +167,7 @@ export async function creditToZero(
       requestedBy: credit.personId,
       delivery: way,
       personAsked: credit.askedAt !== null,
+      venuePrints,
     },
   );
   return corrective.saleId;
@@ -206,31 +212,44 @@ async function correctiveIsFullInvoice(
 }
 
 /**
- * Whether the corrective {@link creditToZero} would file now for `invoiceId`, with no person
- * asking at a device, is queued by email: a full invoice's when the way it is sent by default
- * (`readShownCorrectiveDelivery`) is email and this box can email it now, a receipt's when
- * `correctiveReceiptEmail` finds an address and this box can email it now. False when the regime
- * admits no corrective of it. `target` is `invoiceId`'s `correctionTargetFor`.
+ * How the corrective {@link creditToZero} would file now for `invoiceId`, with no person asking at
+ * a device and `venuePrints`, goes: `"email"` when it is queued by email (a full invoice's when the
+ * way it is sent by default, `readShownCorrectiveDelivery`, is email and this box can email it now,
+ * a receipt's when `correctiveReceiptEmail` finds an address and this box can email it now); the
+ * venue printer's name when it prints there instead; `"none"` otherwise, and when the regime admits
+ * no corrective of it. `target` is `invoiceId`'s `correctionTargetFor`.
  */
-export async function wholeCreditEmails(
+export async function wholeCreditGoes(
   tx: Transaction,
   deps: CreditDeps,
   cfg: SaleOriginConfig,
   invoiceId: SaleId,
   target: SaleId,
-): Promise<boolean> {
+): Promise<CorrectiveGoes> {
   let fullInvoice: boolean;
   try {
     fullInvoice = await correctiveIsFullInvoice(tx, deps, cfg, target);
   } catch (error) {
-    if (error instanceof AppError && error.code === "sale.correction_not_admitted") return false;
+    if (error instanceof AppError && error.code === "sale.correction_not_admitted") return "none";
     throw error;
   }
   if (fullInvoice) {
-    const way = await readShownCorrectiveDelivery(tx, deps, cfg, invoiceId, target);
-    return way?.medium === "email" && (await readEmailNow(tx, deps, invoiceId)).emailAvailable;
+    const way = await readShownCorrectiveDelivery(tx, deps, cfg, invoiceId, target, {
+      venuePrints: true,
+    });
+    if (way?.medium === "print") {
+      const printer = await venueInvoicePrinter(tx);
+      return printer === undefined ? "none" : { kind: "print", printer: printer.name };
+    }
+    return way?.medium === "email" && (await readEmailNow(tx, deps, invoiceId)).emailAvailable
+      ? "email"
+      : "none";
   }
-  return (await correctiveReceiptEmail(tx, deps, target, invoiceId))?.emailAvailable === true;
+  const email = await correctiveReceiptEmail(tx, deps, target, invoiceId);
+  // An address found while this box cannot email is recorded as an unsent email, not printed.
+  if (email !== null) return email.emailAvailable ? "email" : "none";
+  const printer = await venueReceiptPrinter(tx);
+  return printer === undefined ? "none" : { kind: "print", printer: printer.name };
 }
 
 async function totalOf(tx: Transaction, saleId: SaleId, known: IssuedInvoice): Promise<number> {

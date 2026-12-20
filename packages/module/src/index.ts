@@ -49,6 +49,7 @@ export type {
   CreditedAdvance,
   BookingPayments,
   WaitingBookingPayment,
+  CorrectiveGoes,
   DescribedAdvance,
   InvoiceRecipientInput,
   IssueBookingAdvanceRequest,

@@ -16,7 +16,8 @@ type SaleDocument =
   | "enqueueDepartureReceipt"
   | "deliverReissue"
   | "deliverReissueCredit"
-  | "deliverOwedEarlier";
+  | "deliverOwedEarlier"
+  | "printOnVenuePrinter";
 
 export type OptionalDocumentDiagnostic = {
   operation: SaleDocument;

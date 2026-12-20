@@ -24,6 +24,7 @@ import { liveResourceTypesForModules } from "./live-resources.js";
 
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { ALL_MODULES, MODULES_SETTINGS } from "./modules.js";
+import { VENUE_PRINTERS } from "./venue-printers.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -162,6 +163,31 @@ it("a saved pack reaches a subscriber of settings.recovery_pack", async () => {
     );
     expect(await readWithin(reader)).toBe(
       `event: change\ndata: [{"type":"settings.recovery_pack"}]\nid: ${bus.position}\n\n`,
+    );
+  } finally {
+    await reader.cancel();
+    unsubscribe();
+    bus.close();
+  }
+});
+
+it("a save of the venue's printers reaches a subscriber of settings.venue_printers", async () => {
+  const { app, bus, cookie } = await fixture(liveResourceTypesForModules(ALL_MODULES));
+  const unsubscribe = subscribeToChanges(changeSubscriber(bus, () => {}));
+  const response = await app.request(path("settings.venue_printers"), { headers: { cookie } });
+  expect(response.status).toBe(200);
+  const reader = response.body!.getReader();
+  try {
+    expect(await readWithin(reader)).toContain("event: ready");
+    await withTransaction(suite.db, (tx) =>
+      saveSettings(tx, VENUE_PRINTERS, {
+        doc: { receiptPrinterId: null, invoicePrinterId: null },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    expect(await readWithin(reader)).toBe(
+      `event: change\ndata: [{"type":"settings.venue_printers"}]\nid: ${bus.position}\n\n`,
     );
   } finally {
     await reader.cancel();

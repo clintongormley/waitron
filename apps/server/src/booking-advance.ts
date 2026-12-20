@@ -27,7 +27,7 @@ import {
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
-import { wholeCreditEmails } from "./cancel-credit.js";
+import { wholeCreditGoes } from "./cancel-credit.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { creditBookingAdvances } from "./booking-advance-outcome.js";
@@ -39,6 +39,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { saleLanguageFor } from "./venue-locale.js";
+import { printOnVenueInvoicePrinter, printOnVenueReceiptPrinter } from "./venue-print.js";
 import { recipientColumns } from "./working-order-invoice.js";
 
 export interface BookingAdvanceDeps {
@@ -143,6 +144,8 @@ export async function issueBookingAdvance(
       ],
     },
   });
+  if (recipient === null) await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, req.operatorId);
+  else await printOnVenueInvoicePrinter(tx, deps, cfg, saleId, req.operatorId);
   return { saleId };
 }
 
@@ -201,7 +204,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
 
 /** Each advance by its current document: a ticket made a full invoice reads as that invoice. A
  * waiting one's corrective way, when `correctiveFor` holds it or is absent, is read from `cfg`'s
- * origin as {@link wholeCreditEmails} reads it. */
+ * origin as {@link wholeCreditGoes} reads it. */
 export async function describeAdvances(
   tx: Transaction,
   deps: BookingAdvanceDeps,
@@ -238,9 +241,7 @@ export async function describeAdvances(
       correctiveGoes:
         target === undefined
           ? null
-          : (await wholeCreditEmails(tx, deps, cfg, brandSaleId(saleId), target))
-            ? "email"
-            : "none",
+          : await wholeCreditGoes(tx, deps, cfg, brandSaleId(saleId), target),
       usedOn: billTables.has(saleId) ? { table: billTables.get(saleId)! } : null,
     });
   }

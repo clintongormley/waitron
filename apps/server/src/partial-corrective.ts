@@ -40,6 +40,7 @@ import {
   type SaleOriginConfig,
 } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { printOnVenueReceiptPrinter } from "./venue-print.js";
 
 /**
  * Files the corrective of `saleId` for the amounts `preview` worked out, in the series its kind
@@ -96,8 +97,9 @@ export async function correctiveReceiptPrints(
  * A receipt's corrective filed with no person asking (`personAsked` false) has an email queued
  * where {@link emailCorrectiveReceipt} finds one can go, or, with no device, recorded as an unsent
  * email when it cannot go now; otherwise, when `cfg`'s device may print receipts, its original is
- * queued on that device's receipt printer when one resolves. Never both; with no device, never
- * printed.
+ * queued on that device's receipt printer when one resolves. With no device, it is printed only
+ * under `venuePrints`, on the venue's receipt printer, and recorded as not delivered when none is
+ * set. Never both.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
@@ -110,6 +112,7 @@ export async function deliverPartialCorrective(
     delivery: InvoiceCorrectionDelivery | null;
     /** A person at a till is waiting on this filing, rather than a background pass. */
     personAsked: boolean;
+    venuePrints?: boolean;
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
@@ -129,7 +132,11 @@ export async function deliverPartialCorrective(
       )) === true
     )
       return;
-    if (!isDeviceConfig(cfg)) return;
+    if (!isDeviceConfig(cfg)) {
+      if (request.venuePrints === true)
+        await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, request.requestedBy);
+      return;
+    }
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
       if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
       await enqueueOriginalReceipt(
