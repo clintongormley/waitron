@@ -8,7 +8,7 @@ To discount a dish already sent, tap the dish and choose **Discount…** in its 
 table bill, choose **Discount the bill** from **⋮** at the top of the
 order. For a set menu, choose **Discount a set menu…** from the same **⋮**, then pick the set menu.
 At the Counter, once you open a parked order or a
-table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
+table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or open **⋮** at the top of the order and choose **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
 comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
@@ -1935,8 +1935,8 @@ when the money the bill has already received covers the meal.
 
 ## Defer payment {#deferred-payment}
 
-Use this when the customer will pay the bill later, outside Waitron. Open **Pay** on the bill
-and choose **Defer payment** (where **Whole bill** is offered, choose it first).
+Use this when the customer will pay the bill later, outside Waitron. On a Counter order, open **⋮** at the top and choose **Defer payment**.
+On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.
 If the bill already holds a payment, Waitron keeps it, and the total shown is what is still owed.

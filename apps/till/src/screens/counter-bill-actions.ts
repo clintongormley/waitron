@@ -54,7 +54,12 @@ export function counterTitles(screen: TillCounterScreen, amount: string | null) 
   };
 }
 
-export function counterBillActions(basket: TillBasket, busy: boolean, rename?: () => void) {
+export function counterBillActions(
+  basket: TillBasket,
+  busy: boolean,
+  discount?: () => void,
+  rename?: () => void,
+) {
   const invoice = basket.counterInvoice;
   const emit = (name: string) =>
     basket.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
@@ -74,6 +79,21 @@ export function counterBillActions(basket: TillBasket, busy: boolean, rename?: (
         () => basket.shadowRoot?.querySelector("till-order-kitchen-note")?.openEditor("menu"),
         busy,
       ),
+      discount ? billActionRow("table.discount_bill", discount, { hook: "discount" }) : nothing,
+      basket.canDefer
+        ? billActionRow(
+            "deferred_close.title",
+            () =>
+              basket.dispatchEvent(
+                new CustomEvent("counter-bill-pay", {
+                  bubbles: true,
+                  composed: true,
+                  detail: { defer: true },
+                }),
+              ),
+            { action: "defer", disabled: busy },
+          )
+        : nothing,
       basket.canTransfer
         ? billActionRow("department_transfer.short", () => emit("open-transfers"), {
             action: "transfers",

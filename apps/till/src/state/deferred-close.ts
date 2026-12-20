@@ -35,7 +35,7 @@ export function deferredOffered(input: DeferredOfferInput): DeferredOffer {
   return { state: "offered" };
 }
 
-/** A Counter bill, offered from the balance its Pay window read. */
+/** Only the balance of the selected Counter order can authorise a close. */
 export function counterDeferredOffered(input: {
   capabilities: readonly CapabilityFlag[];
   billId: string;
@@ -158,7 +158,6 @@ export interface DeferredClosing {
   expectedEdit?: BillEditExpected | null;
   /** Find a bill's: the bill selection it was opened from (`FoundDeferredClose.selected`). */
   selection?: number;
-  counterPayPanel?: boolean;
   billId: string;
   visit: number;
   label: string;
@@ -192,7 +191,7 @@ export async function sentClosure(
 export function openedDeferred(
   open: Pick<
     DeferredClosing,
-    "id" | "from" | "counterPayPanel" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
+    "id" | "from" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
   >,
 ): DeferredClosing {
   return {

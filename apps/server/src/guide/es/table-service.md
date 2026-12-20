@@ -8,7 +8,7 @@ Para aplicar un descuento a un plato ya enviado, toca el plato y elige **Descuen
 Para toda la cuenta de una mesa, elige **Descuento en la
 cuenta** en **⋮** en la parte superior del pedido. Para un menú, elige **Descuento en un menú…** en
 el mismo **⋮** y luego el menú. En el mostrador, cuando abres en la cesta un pedido aparcado o la cuenta de una mesa, elige
-**Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
+**Descuento…** junto a un plato (la hoja también ofrece sus extras), o abre **⋮** en la parte superior del pedido y elige **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, elige **Gratis**,
 **%** o **€**. El botón indica lo que se descuenta. En un plato sin extras, un motivo que solo permite
@@ -2050,8 +2050,8 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 
 ## Aplazar el pago {#deferred-payment}
 
-Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. Abre **Cobrar** en
-la cuenta y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
+Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. En un pedido de mostrador, abre **⋮** en la parte superior y elige **Aplazar el pago**.
+En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
 **Pago aplazado** desde entonces.

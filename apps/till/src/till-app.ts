@@ -1591,9 +1591,7 @@ export class TillApp extends LitElement {
     setError: (error) => (this.errorKey = error),
     refresh: (key) => this.#refreshAfterWrite("waiting", key),
   });
-  /** Each pay, card payment, place, collect or hold sent from the counter basket, and each request to
-   * open a bill payment on it that {@link TillCounterBillPay.onCounterBillPay} does not ignore outright, whether
-   * or not the dialog then opens. */
+  /** Count a Counter payment or deferral request even when its window never opens. */
   #counterSends = 0;
   #counterBillEdit?: CounterBillEdit;
   #canAddCounterRound(): boolean {
@@ -1997,7 +1995,7 @@ export class TillApp extends LitElement {
     partyComposition: (...args) => this.#tableChecks.partyComposition(...args),
     counterExpectedEdit: (...args) => this.#counterExpectedEdit(...args),
     payLinesOnScreen: () => this.#paymentChecks.payLinesOnScreen(),
-    counterPayLines: () => this.#paymentChecks.counterPayLines(),
+    goOn: (id, here) => !this.#paymentsPaused() && this.#copiedBills.goOn(id, "counter", here),
     saidInDialog: () => this.#saidInDialog(),
     paymentUnconfirmed: (...args) => this.#paymentUnconfirmed(...args),
     openBillPaying: (...args) => this.#paymentChecks.openBillPaying(...args),
@@ -3446,6 +3444,7 @@ export class TillApp extends LitElement {
   readonly #counterPlacement = new TillCounterPlacement(this.#placementOptions);
   readonly #counterBillPay = new TillCounterBillPay(this.#placementOptions, {
     placement: this.#counterPlacement,
+    defer: (id, visit) => this.#deferredClose.openCounter(id, visit),
     basketHeld: () => this.basketHeld,
     basketPaidInPart: () => this.#basketPaidInPart(),
     billPaying: () => this.billPaying,

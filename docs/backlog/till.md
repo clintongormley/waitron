@@ -638,7 +638,7 @@ match the handheld design". Six boards approved the same evening; every decision
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
 - Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§4) with its
-  own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
+  own footer and the remaining ⋮ rows (§4.4). Save the displayed order before choosing a table. Remove the parked row menus. Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
 
 ## Decisions and deliberate limits

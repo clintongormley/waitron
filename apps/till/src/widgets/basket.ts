@@ -49,6 +49,7 @@ import { adjustableListing, billGross, storedListing } from "../state/adjust-tar
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
   basketBillAdjust,
+  discountBill,
   basketExtraActions,
   basketLineActions,
   emitBasketAdjustment,
@@ -90,6 +91,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) compactRows = false;
   @property() counterHeading = "";
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
+  @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) canTransfer = false;
   @property() counterName = "";
   @property({ attribute: false }) counterBack?: () => void;
@@ -535,11 +537,18 @@ export class TillBasket extends LitElement {
       : "";
     const kitchenNote = this.#kitchenNote(billLabel, busy);
     const listing = storedListing(store, this.storedLines);
+    const adjustable =
+      this.readOnly || this.counterRound
+        ? null
+        : adjustableListing(this.store, listing, this.orderInFlight);
     const noteMenu =
       billLabel && !this.hideKitchenNote
         ? counterBillActions(
             this,
             busy,
+            this.counterTicket && adjustable
+              ? () => discountBill(this, this.#listedTotal)
+              : undefined,
             this.counterTicket &&
               !this.readOnly &&
               !this.counterRound &&
@@ -581,10 +590,6 @@ export class TillBasket extends LitElement {
       return line === undefined ? [] : [[line, index] as const];
     });
     const recordedLine = this.modifierLine ? this.#sentLine(this.modifierLine) : undefined;
-    const adjustable =
-      this.readOnly || this.counterRound
-        ? null
-        : adjustableListing(this.store, listing, this.orderInFlight);
     const rows = shown.map(([line, index]) => {
       const listed = this.#listed(line, listing);
       const recorded = listed ?? this.#sentLine(line);
@@ -789,7 +794,8 @@ export class TillBasket extends LitElement {
         })}
       </div>
       ${this.discounts === null ? nothing : discountFoot(this.discounts)}
-      ${adjustable === null ? nothing : basketBillAdjust(this, this.#listedTotal)} ${afterLines}
+      ${(this.counterTicket && noteMenu !== nothing) || adjustable === null ? nothing : basketBillAdjust(this, this.#listedTotal)}
+      ${afterLines}
       ${leavingSheet(
         this.modifierLine && this.#modifierSelection
           ? html`<till-modifier-picker
