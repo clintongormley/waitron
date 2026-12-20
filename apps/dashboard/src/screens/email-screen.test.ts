@@ -103,6 +103,10 @@ describe("email-screen", () => {
       await expect
         .poll(() => q(el, "[data-test=email-failures-loading] wt-placeholder")?.checkVisibility())
         .toBe(true);
+      expect(
+        q(el, "[data-test=email-failures-loading]")!.closest("section")?.querySelector("h2")
+          ?.textContent,
+      ).toBe(t("email.failures.title"));
       expect(q(el, "[data-test=smtp]")).not.toBeNull();
     } finally {
       answer(null);
@@ -613,9 +617,7 @@ describe("email-screen message and inbox edge cases", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
 
     q(el, "[data-test=message-mail-1]")!.click();
-    await vi.waitFor(() =>
-      expect(panelWords(el, "message-read-error")).toBe("Can't reach the box."),
-    );
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
     expect(q(el, "[data-test=message-body]")).toBeNull();
 
     q(el, "[data-test=message-mail-1]")!.click();
@@ -742,14 +744,14 @@ describe("email-screen failed loads", () => {
   }
 
   /**
-   * Waits until both reads have failed to reach the box and the inbox's panel speaks for both.
+   * Waits until both reads have failed to reach the box and the page panel speaks for both.
    * `section` is every word of the Couldn't deliver section; without it, no section may be drawn.
    */
   const bothUnreachable = (el: EmailScreen, client: DashboardApi, section?: string) =>
     vi.waitFor(() => {
       for (const read of [client.getEmailInbox, client.getEmailFailures])
         expect(vi.mocked(read).mock.settledResults.at(-1)?.type).toBe("rejected");
-      expect(panelWords(el, "inbox-read-error")).toBe("Can't reach the box.");
+      expect(panelWords(el, "connection-error")).toBe("Can't reach the box.");
       expect(q(el, "[data-test=email-failures-loading]")).toBeNull();
       expect(panels(el)).toHaveLength(1);
       expect(q(el, "section")?.textContent?.replace(/\s+/g, " ").trim()).toBe(section);
@@ -884,7 +886,7 @@ describe("email-screen failed loads", () => {
     await bothUnreachable(el, client);
     expect(el.shadowRoot!.textContent).not.toContain("Couldn't deliver");
 
-    await pressTryAgain(el, "inbox-read-error");
+    await pressTryAgain(el, "connection-error");
 
     await vi.waitFor(() => {
       expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
@@ -896,29 +898,103 @@ describe("email-screen failed loads", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
   });
 
-  it("moves focus to the heading once the inbox answers Try again, while the failures list is still being read", async () => {
+  it("waits for the last reply before returning focus to Email", async () => {
+    let finish!: (feed: EmailFailures) => void;
     const client = api();
     vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
     vi.mocked(client.getEmailFailures)
       .mockRejectedValueOnce(UNREACHABLE)
-      .mockReturnValue(new Promise(() => undefined));
+      .mockReturnValue(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      );
     const el = await mountApi(client);
     await bothUnreachable(el, client);
 
-    await pressTryAgain(el, "inbox-read-error");
+    await pressTryAgain(el, "connection-error");
 
     await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
     expect(client.getEmailFailures).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.activeElement).not.toBe(heading(el));
+    finish(FEED);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading(el)));
   });
 
-  it("shows the failures list's own panel when only that list cannot reach the box", async () => {
+  it("retries all four disconnected reads above the guide and ignores a late message after switching", async () => {
+    const liveData = new LiveData();
+    const settings = vi
+      .fn()
+      .mockRejectedValueOnce(UNREACHABLE)
+      .mockResolvedValue({ mode: "smtp", editable: false });
+    const client = Object.assign(api(TWO), { liveData, getEmailSettings: settings });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+      canManage: true,
+    });
+    await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
+    let fail!: () => void;
+    vi.mocked(client.getTestEmail)
+      .mockRejectedValueOnce(UNREACHABLE)
+      .mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = () => reject(UNREACHABLE);
+        }),
+      );
+    q(el, "[data-test=message-mail-2]")!.click();
+    vi.mocked(client.getEmailInbox).mockRejectedValueOnce(UNREACHABLE);
+    vi.mocked(client.getEmailFailures).mockRejectedValueOnce(UNREACHABLE);
+    liveData.refresh();
+    await bothUnreachable(el, client);
+    expect(heading(el).nextElementSibling).toBe(q(el, "[data-test=connection-error]"));
+    expect(
+      q(el, "dashboard-email-settings-panel")!.shadowRoot!.querySelector(
+        "[data-first-read-failed]",
+      ),
+    ).toBeNull();
+    expect(q(el, "dashboard-email-settings-panel")!.shadowRoot!.querySelector(".card")).toBeNull();
+    await pressTryAgain(el, "connection-error");
+    expect(vi.mocked(client.getTestEmail).mock.calls).toEqual([["mail-2"], ["mail-2"]]);
+    expect(settings).toHaveBeenCalledTimes(2);
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(3);
+    expect(client.getEmailFailures).toHaveBeenCalledTimes(3);
+    q(el, "[data-test=message-mail-1]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=message-body]")).not.toBeNull());
+    fail();
+    await vi.mocked(client.getTestEmail).mock.results[1]!.value.catch(() => undefined);
+    await el.updateComplete;
+    expect(panels(el)).toHaveLength(0);
+    expect(q(el, "[data-test=message-body]")).not.toBeNull();
+  });
+
+  it("retries settings alone without captured access and drops its panel on lost access", async () => {
+    const settings = vi.fn().mockRejectedValue(UNREACHABLE);
+    const client = Object.assign(api(), { getEmailSettings: settings });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canManage: true,
+    });
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
+    await pressTryAgain(el, "connection-error");
+    expect(settings).toHaveBeenCalledTimes(2);
+    expect(client.getEmailInbox).toHaveBeenCalledTimes(1);
+    expect(client.getEmailFailures).not.toHaveBeenCalled();
+    el.canManage = false;
+    await el.updateComplete;
+    expect(panels(el)).toHaveLength(0);
+    settings.mockReturnValueOnce(new Promise(() => {}));
+    el.canManage = true;
+    await el.updateComplete;
+    expect(settings).toHaveBeenCalledTimes(3);
+    expect(panels(el)).toHaveLength(0);
+  });
+
+  it("shows the page panel when only the failures list cannot reach the box", async () => {
     const client = api();
     vi.mocked(client.getEmailFailures).mockRejectedValue(UNREACHABLE);
     const el = await mountApi(client);
-    await vi.waitFor(() =>
-      expect(panelWords(el, "failures-read-error")).toBe("Can't reach the box."),
-    );
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
     await vi.waitFor(() => expect(q(el, "[data-test=message-mail-1]")).not.toBeNull());
     expect(panels(el)).toHaveLength(1);
   });
@@ -929,14 +1005,14 @@ describe("email-screen failed loads", () => {
     vi.mocked(client.getEmailFailures).mockRejectedValue({ code: "cloud.unavailable" });
     const el = await mountApi(client);
     await vi.waitFor(() => expect(panels(el)).toHaveLength(2));
-    await pressTryAgain(el, "inbox-read-error");
+    await pressTryAgain(el, "connection-error");
     await vi.waitFor(() => expect(client.getEmailInbox).toHaveBeenCalledTimes(2));
     expect(client.getEmailFailures).toHaveBeenCalledTimes(1);
   });
 
   it.each([
     ["for its own reason", { code: "cloud.unavailable" }, "failures-read-error"],
-    ["because the box cannot be reached", UNREACHABLE, "inbox-read-error"],
+    ["because the box cannot be reached", UNREACHABLE, "connection-error"],
   ])(
     "keeps the failed deliveries and an open Retry email usable when they fail to load again %s",
     async (_why, error, panel) => {

@@ -425,27 +425,38 @@ export class EmailScreen extends LitElement {
     }
   }
 
-  /** Whether the inbox's panel speaks for the failures list too, as neither can reach the box. */
-  get #bothUnreachable(): boolean {
-    return (["getEmailInbox", "getEmailFailures"] as const).every((name) =>
-      isUnreachableReadError(this.#queries.failure(name)?.error),
-    );
+  @state() private retrySettings?: () => Promise<unknown>;
+  readonly #settingsFailure: import("./venue-settings-screen.js").VenueConnectionFailure = (
+    failed,
+    retry,
+  ) => {
+    this.retrySettings = failed ? retry : undefined;
+  };
+
+  #connectionPanel() {
+    const retries: Array<() => Promise<unknown>> = [];
+    if (this.canManage && this.retrySettings) retries.push(this.retrySettings);
+    if (isUnreachableReadError(this.#queries.failure("getEmailInbox")?.error))
+      retries.push(() => this.#load());
+    if (this.canReadCaptured) {
+      if (isUnreachableReadError(this.#queries.failure("getEmailFailures")?.error))
+        retries.push(() => this.#observeFailures());
+      const message = this.messageFailure;
+      if (message && isUnreachableReadError(message.error))
+        retries.push(() => this.#open(message.id));
+    }
+    return retries.length
+      ? html`<div data-test="connection-error">
+          ${dashboardReadNotice({ code: "connection.failed" }, () => Promise.all(retries.map((retry) => retry())))}
+        </div>`
+      : nothing;
   }
 
   #renderInboxPanel(): TemplateResult | typeof nothing {
     const failure = this.#queries.failure("getEmailInbox");
-    if (!failure) return nothing;
+    if (!failure || isUnreachableReadError(failure.error)) return nothing;
     return html`<div data-test="inbox-read-error">
-      ${dashboardReadNotice(
-        failure.error,
-        () => {
-          if (this.#bothUnreachable) void this.#observeFailures();
-          // Only the inbox's read: this panel goes when that read succeeds, and the notice places
-          // focus when the returned read ends.
-          return this.#load();
-        },
-        t("email.load_failed"),
-      )}
+      ${dashboardReadNotice(failure.error, () => this.#load(), t("email.load_failed"))}
     </div>`;
   }
 
@@ -496,7 +507,7 @@ export class EmailScreen extends LitElement {
             </ol>`
       }
       ${
-        messageFailure
+        messageFailure && !isUnreachableReadError(messageFailure.error)
           ? html`<div class="load-error" data-test="message-read-error">
               ${dashboardReadNotice(
                 messageFailure.error,
@@ -532,15 +543,18 @@ export class EmailScreen extends LitElement {
     const feed = this.failures;
     const pause = failed ? undefined : feed?.pause;
     const feedback = this.resumeFeedback;
-    const spokenFor = this.#bothUnreachable;
+    const spokenFor = isUnreachableReadError(failed?.error);
     if (spokenFor && !feed?.entries.length && !feedback) return nothing;
+    const heading = html`<h2>${t("email.failures.title")}</h2>`;
     if (!failed && !feed && !feedback) {
       return this.failures === undefined
-        ? this.#failuresRead.render("email-failures-loading", !this.#inboxPending)
+        ? html`<section>
+            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}
+          </section>`
         : nothing;
     }
     return html`<section>
-      <h2>${t("email.failures.title")}</h2>
+      ${heading}
       ${
         pause
           ? html`<div class="status pause">
@@ -611,8 +625,9 @@ export class EmailScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1>${t("email.title")}</h1>
+      ${this.#connectionPanel()}
       ${this.canManage ? html`<p><a class="guide" href=${guideHref("email.set-up")}>${t("email.settings.guide")}</a></p>` : nothing}
-      ${this.canManage ? html`<dashboard-email-settings-panel .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
+      ${this.canManage ? html`<dashboard-email-settings-panel .onConnectionFailure=${this.#settingsFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
       ${this.#renderInbox()} ${this.#renderFailures()}
     `;
   }

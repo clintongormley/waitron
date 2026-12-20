@@ -1,3 +1,4 @@
+import { printerWindowNotice } from "../widgets/print-job-preview.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
@@ -65,6 +66,7 @@ import {
   wrappedBluetoothAddress,
 } from "./discovered-printer-agent-details.js";
 import {
+  printAgentNumbers,
   agentLocation,
   printAgentColumns,
   printAgentEditLink,
@@ -105,7 +107,7 @@ import {
   pairingRequestCard,
   pairingRequestStyles,
 } from "../widgets/pairing-request-card.js";
-import { pairNumberStyles, renderPairNumbersLoading } from "../widgets/device-pairing-fields.js";
+import { pairNumberStyles } from "../widgets/device-pairing-fields.js";
 import {
   equipmentLabelItems,
   equipmentLabelWindow,
@@ -1100,20 +1102,33 @@ export class PrintersScreen extends LitElement {
   #retriedError: string | null = null;
   readonly #retry = new PanelRetry(
     this,
-    "wt-data-table, [data-test=printer-refresh-error]",
-    async () => {
-      this.armedDenyId = null;
-      this.#retriedError = this.#shownRefreshError;
-      this.refreshErrorKey = null;
-      void this.#watchLists(this.#startReads(this.#jobsPageAsked));
-      await this.#testPages.readAgain();
-      // An action's reload replaces these reads, which then settle at once.
-      let waited;
-      do await (waited = this.#listReads);
-      while (waited !== this.#listReads);
-      this.#retriedError = null;
+    "wt-data-table, [data-test=printer-refresh-error], [data-test=join-dialog] [data-first-read-failed], dashboard-print-job-preview",
+    () => {
+      const request = this.openRequest;
+      const preview = this.#preview;
+      return Promise.all([
+        this.#shownRefreshError && this.#retryLists(),
+        request &&
+          !this.challenges[request.id] &&
+          this.numbersFailure &&
+          this.#readNumbers(request.id),
+        preview.job && preview.failure && preview.show(preview.job, this.api),
+      ]);
     },
   );
+
+  async #retryLists() {
+    this.armedDenyId = null;
+    this.#retriedError = this.#shownRefreshError;
+    this.refreshErrorKey = null;
+    void this.#watchLists(this.#startReads(this.#jobsPageAsked));
+    await this.#testPages.readAgain();
+    // An action's reload replaces these reads, which then settle at once.
+    let waited;
+    do await (waited = this.#listReads);
+    while (waited !== this.#listReads);
+    this.#retriedError = null;
+  }
 
   /** The found printers' read, then the rest. */
   #startReads(jobsPage: number): Promise<void>[] {
@@ -2486,59 +2501,25 @@ export class PrintersScreen extends LitElement {
     });
   }
 
-  #renderNumbers(request: JoinRequestRow, choices: string[]): TemplateResult {
-    return html`<div class="choices" role="group" aria-labelledby="join-match-prompt">
-      ${choices.map(
-        // `size="lg"`: the number has to be legible across the room, against the agent's setup
-        // page — that is the whole job of a two-digit code.
-        (number) =>
-          html`<wt-button
-            variant="secondary"
-            size="lg"
-            data-choice=${number}
-            ?disabled=${this.submitting}
-            ?loading=${this.acceptingChoice === number}
-            aria-label=${fill("printers.join_choice_label", { number })}
-            @click=${() => void this.#accept(request, number)}
-            >${number}</wt-button
-          >`,
-      )}
-    </div>`;
-  }
-
-  /** Tapping a number is the accept, so there is no separate Accept control; a wrong tap denies the
-   * request. */
-  #renderAcceptDialog(): TemplateResult | typeof nothing {
+  #renderAcceptDialog() {
     const request = this.openRequest;
-    if (request === null) return nothing;
-    const choices = this.challenges[request.id];
-    return html`<wt-modal
-      class="pairing-dialog"
-      size="standard"
-      data-test="join-dialog"
-      heading=${t("printers.join_dialog_title")}
-      .open=${true}
-      @wt-close=${this.#closeRequest}
-    >
-      <p class="label" data-test="join-dialog-label">${request.label}</p>
-      ${
-        choices === undefined && this.numbersFailure
-          ? dashboardReadNotice(
-              this.numbersFailure.error,
-              () => this.#readNumbers(request.id),
-              t("devices.numbers_load_failed"),
-            )
-          : choices === undefined && this.joinError !== null
-            ? nothing
-            : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-                ${choices === undefined ? renderPairNumbersLoading(this.#numbersRead.view) : this.#renderNumbers(request, choices)}`
-      }
-      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.joinError))}
-        ><wt-button slot="cancel" data-test="join-cancel" @click=${this.#closeRequest}
-          >${t("action.cancel")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-modal>`;
+    if (!request) return nothing;
+    return printAgentNumbers({
+      label: request.label,
+      choices: this.challenges[request.id],
+      loading: this.numbersFailure || this.joinError !== null ? null : this.#numbersRead.view,
+      submitting: this.submitting,
+      acceptingChoice: this.acceptingChoice,
+      refusal: this.#bluetoothRefusal(this.joinError),
+      notice: printerWindowNotice(
+        this.challenges[request.id] ? null : this.numbersFailure,
+        t("devices.numbers_load_failed"),
+        this.#shownRefreshError,
+        this.#retry.start,
+      ),
+      accept: (number) => void this.#accept(request, number),
+      close: this.#closeRequest,
+    });
   }
 
   #agentColumnLocale = "";
@@ -4272,7 +4253,10 @@ export class PrintersScreen extends LitElement {
   get #windowShowsRefreshError(): boolean {
     return (
       this.#shownRefreshError !== null &&
-      (this.#dialogShowsRefreshError || this.selectedPrinterId !== null)
+      (this.#preview.job !== null ||
+        this.openRequest !== null ||
+        this.#dialogShowsRefreshError ||
+        this.selectedPrinterId !== null)
     );
   }
 
@@ -4298,7 +4282,7 @@ export class PrintersScreen extends LitElement {
 
   #renderRefreshError(): TemplateResult | typeof nothing {
     const code = this.#shownRefreshError;
-    if (!code) return nothing;
+    if (!code || this.openRequest || this.#preview.job) return nothing;
     return html`<div data-test="printer-refresh-error">
       ${dashboardReadNotice({ code }, this.#retry.start, t("printers.refresh_failed"))}
     </div>`;
@@ -5236,6 +5220,8 @@ export class PrintersScreen extends LitElement {
         this.#preview.job ? this.#jobPrinterName(this.#preview.job) : "",
         (job) => this.#reprint(job),
         this.reprintsSending,
+        this.#shownRefreshError,
+        this.#retry.start,
         this.#preview.job ? reprinted : nothing,
       )}${this.#renderReprint()}`;
   }

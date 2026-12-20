@@ -1,3 +1,6 @@
+import type { FirstReadView } from "@waitron/ui/src/first-read.js";
+import { renderPairNumbersLoading } from "../widgets/device-pairing-fields.js";
+import { bottomMessage } from "../i18n/form-message.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -387,5 +390,63 @@ export function printAgentForm(
         >${t("action.save")}</wt-button
       >
     </wt-form-actions>
+  </wt-modal>`;
+}
+
+interface NumbersView {
+  label: string;
+  choices: string[] | undefined;
+  loading: FirstReadView | null;
+  submitting: boolean;
+  acceptingChoice: string | null;
+  refusal: string | null;
+  notice: TemplateResult | typeof nothing;
+  accept: (number: string) => void;
+  close: () => void;
+}
+
+function renderNumbers(view: NumbersView, choices: string[]) {
+  return html`<div class="choices" role="group" aria-labelledby="join-match-prompt">
+    ${choices.map(
+      // `size="lg"`: the number has to be legible across the room, against the agent's setup
+      // page — that is the whole job of a two-digit code.
+      (number) =>
+        html`<wt-button
+          variant="secondary"
+          size="lg"
+          data-choice=${number}
+          ?disabled=${view.submitting}
+          ?loading=${view.acceptingChoice === number}
+          aria-label=${fill("printers.join_choice_label", { number })}
+          @click=${() => void view.accept(number)}
+          >${number}</wt-button
+        >`,
+    )}
+  </div>`;
+}
+
+export function printAgentNumbers(view: NumbersView) {
+  const { choices } = view;
+  return html`<wt-modal
+    class="pairing-dialog"
+    size="standard"
+    data-test="join-dialog"
+    heading=${t("printers.join_dialog_title")}
+    .open=${true}
+    @wt-close=${view.close}
+  >
+    <p class="label" data-test="join-dialog-label">${view.label}</p>
+    ${view.notice}
+    ${
+      choices === undefined && view.loading === null
+        ? nothing
+        : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
+            ${choices !== undefined ? renderNumbers(view, choices) : view.loading ? renderPairNumbersLoading(view.loading) : nothing}`
+    }
+    <wt-form-actions slot="footer" .error=${bottomMessage(view.refusal)}
+      ><wt-button slot="cancel" data-test="join-cancel" @click=${view.close}
+        >${t("action.cancel")}</wt-button
+      ></wt-form-actions
+    >
   </wt-modal>`;
 }
