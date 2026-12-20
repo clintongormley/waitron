@@ -1,3 +1,4 @@
+import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { kitchenNoteLine } from "./row-text.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
@@ -60,10 +61,9 @@ import { stationQueueStyles } from "./station-queue-styles.js";
 import { alsoOnThisOrder, alsoOnThisOrderStyles } from "./also-on-this-order.js";
 import type { TicketState } from "../api/kitchen-api.js";
 
-const NOTICE_ICONS: Record<`notice-${KitchenNoticeKind}`, string> = {
+const NOTICE_ICONS: Record<`notice-${Exclude<KitchenNoticeKind, "allergy_changed">}`, string> = {
   "notice-recalled": "M6 2 1.5 6 6 10V7h4a2.5 2.5 0 0 1 0 5H6v2h4a4.5 4.5 0 0 0 0-9H6Z",
   "notice-void": CLOSE_ICON_PATH,
-  "notice-allergy_changed": "M7 1H9V10H7ZM7 12H9V14H7Z",
   "notice-allergy_removed": CLOSE_ICON_PATH,
   "notice-changed": "M11.3 1.9 14.1 4.7 5.8 13H3V10.2ZM2 14.5H14V15.5H2Z",
   "notice-moved": "M2 7H10.6L7.3 3.7 8.7 2.3 14.4 8 8.7 13.7 7.3 12.3 10.6 9H2Z",
@@ -551,7 +551,9 @@ export class TillStationQueue extends LitElement {
           : t("station.notice.moved_to").replace("{table}", () => movedTo);
     const station = this.stationNames?.get(notice.stationId);
     return html`<li class="notice kind-${notice.kind}" data-notice=${notice.id}>
-      <span class="notice-kind"><wt-icon name=${`notice-${notice.kind}`}></wt-icon>${kind}</span>
+      <span class="notice-kind"
+        >${notice.kind === "allergy_changed" ? dangerIcon("warning") : html`<wt-icon name=${`notice-${notice.kind}`}></wt-icon>`}${kind}</span
+      >
       <span class="notice-body">
         ${
           dishes === undefined

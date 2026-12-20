@@ -170,6 +170,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
 - `wt-notice` displays a short message near the affected content. See **Unpaired**.
 - `wt-toast` announces a short, dismissible message such as a saved result or Undo. Its notice action moves below the message when the two would squeeze the text. An info notice has a thin border all round and no coloured edge. See **2 new alerts**.
+- Station gives each change the thin border of an info toast. Keep the row in `apps/till/src/widgets/station-queue.ts` because each change needs room for dishes, notes, allergy details and its own **Got it** button. `wt-notice` draws no panel and `wt-toast` takes a text message and an action.
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**. The Demo card reader uses its still decorative ring while staff choose a result.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
 - `wt-count-badge` shows a count in a small badge with an optional status colour. The shared table puts its notice badge beside the funnel inside the Filters button. See **3**, **12**, **120** and **5** below the spinners.

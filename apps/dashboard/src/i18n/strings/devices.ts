@@ -249,7 +249,7 @@ export const catalanDevices = {
   "device_profiles.till.shows_schedule": "Mostra al personal el seu horari",
   "device_profiles.till.marks_ready": "Marca els plats com a preparats",
   "device_profiles.till.pass_actions":
-    "Permet donar sortida a les comandes i marcar-les com a preparades",
+    "Marca les comandes com a preparades i envia els ordres de plat pendents del passe",
   "device_profiles.till.pass_requires_ready": "També cal «Marca els plats com a preparats».",
   "device_profiles.till.kitchen_question": "Quina pantalla de cuina pot obrir aquesta caixa?",
   "device_profiles.till.kitchen_none": "Cap",
@@ -412,7 +412,7 @@ export const valencianDevices = {
   "device_profiles.till.prints_receipts": "Imprimix tiquets i comprovants de pagament",
   "device_profiles.till.opens_drawer": "Obri el calaix de caixa",
   "device_profiles.till.pass_actions":
-    "Permet donar eixida a les comandes i marcar-les com a preparades",
+    "Marca les comandes com a preparades i envia els ordres de plat pendents del passe",
   "device_profiles.till.kitchen_question": "Quina pantalla de cuina pot obrir esta caixa?",
   "device_profiles.till.kitchen_hint.station":
     "Mostra els plats de les seues estacions. Durant el servici, s’obri en un dispositiu de mà.",

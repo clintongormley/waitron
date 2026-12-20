@@ -250,7 +250,8 @@ export const galicianDevices = {
   "device_profiles.till.lets_clock_in": "Permite ao persoal fichar a entrada",
   "device_profiles.till.shows_schedule": "Amosa ao persoal o seu horario",
   "device_profiles.till.marks_ready": "Marca pratos como listos",
-  "device_profiles.till.pass_actions": "Pode mandar preparar pedidos e marcalos como listos",
+  "device_profiles.till.pass_actions":
+    "Marca os pedidos como listos e envía as quendas de pratos que agardan polo pase",
   "device_profiles.till.pass_requires_ready": "Tamén precisa «Marca pratos como listos».",
   "device_profiles.till.kitchen_question": "Que pantalla de cociña pode abrir este punto de venda?",
   "device_profiles.till.kitchen_none": "Ningunha",

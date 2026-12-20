@@ -45,6 +45,8 @@ describe("A669 boards station", () => {
     };
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", { groups: [order] });
     const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-group-held]")).toHaveLength(1);
+    expect(root.querySelector("[data-group-held]")?.textContent).toContain("Held by the waiter");
     expect(root.querySelector(".table-allergy")?.textContent).toContain("May: milk");
     expect(root.querySelector("[data-kitchen-allergy]")?.textContent).toContain(allergyBlock.who);
     el.groups = [{ ...order, items: [held, group.items[1]!] }];
@@ -267,6 +269,11 @@ describe("A669 boards station", () => {
     expect(changed.textContent!.indexOf("Dish's own note")).toBeLessThan(
       changed.textContent!.indexOf(correctedBlock.who),
     );
+    const warning = changed.querySelector(".notice-kind svg[data-danger-icon]");
+    expect(warning?.getBoundingClientRect().width).toBe(16);
+    el.textScale = 1.3;
+    await el.updateComplete;
+    expect(warning?.getBoundingClientRect().width).toBeCloseTo(16 * 1.3, 1);
     expect(changed.textContent).toContain("Allergy changed");
     expect(changed.textContent).toContain(correctedBlock.who);
     expect(changed.textContent).not.toContain(allergyBlock.who);

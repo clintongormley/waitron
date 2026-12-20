@@ -339,11 +339,13 @@ export class TillPassBoard extends LitElement {
       groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
       course: [...courses].join(" + "),
       note:
-        askedTimes.length > 0
-          ? html`<span class="ticket-status"
-              >${fill(t("pass.asked_ago"), { ago: elapsedAgo(Math.min(...askedTimes), this.now) })}</span
-            >`
-          : nothing,
+        view.column === "held"
+          ? html`<span class="ticket-status">${t("station.group_held")}</span>`
+          : askedTimes.length > 0
+            ? html`<span class="ticket-status"
+                >${fill(t("pass.asked_ago"), { ago: elapsedAgo(Math.min(...askedTimes), this.now) })}</span
+              >`
+            : nothing,
       allergy: view.allergy,
       held: view.column === "held",
       asked,
