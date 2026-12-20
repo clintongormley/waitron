@@ -63,7 +63,7 @@ Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentres la reserva estiga **Reservada**.
-Introduïx l’**Import** i, a **Rebut el**, la data en què va arribar la transferència.
+Introduïx l’**Import** i, a **Data de cobrament**, la data en què va arribar la transferència.
 No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la reserva, o
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
 en tries un. Tria **Tiquet** o bé **Factura completa** i indica el nom,
