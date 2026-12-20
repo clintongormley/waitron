@@ -860,6 +860,44 @@ it("a lost POST checks its command receipt before any retry and never sends auto
   expect(m.reads.some((r) => r.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(true);
 });
 
+it("the queue's own Retry read clears the list refusal and hands keyboard focus to the screen's heading", async () => {
+  const m = await mount();
+  m.refuse("lost");
+  m.receipt(null, true);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
+  Object.assign(m.el, { addressRefusal: "The attendance record changed." });
+  await expect.poll(() => rowMessage(m)).toBe("The attendance record changed.");
+  m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
+  m.view.querySelector<HTMLElement>("[data-retry-read]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => rowMessage(m)).toBe("");
+  const heading = m.root.querySelector("h1")!;
+  await expect.poll(() => m.root.activeElement).toBe(heading);
+});
+
+it("the correction window's own keyboard Retry read clears the list refusal too and hands focus to the window's heading", async () => {
+  const m = await mount();
+  const dialog = await openEditor(m);
+  await change(dialog.shadowRoot!, "attendanceReason", "The real end");
+  await change(dialog.shadowRoot!, "attendanceTime0", "19:00");
+  m.refuse("lost");
+  m.receipt(null);
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
+  await expect.poll(() => dialog.shadowRoot!.querySelector("[data-retry-read]")).not.toBeNull();
+  Object.assign(m.el, { addressRefusal: "The attendance record changed." });
+  await expect.poll(() => rowMessage(m)).toBe("The attendance record changed.");
+  const retryRead =
+    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-retry-read]")!;
+  await expect.poll(() => retryRead.disabled).toBe(false);
+  retryRead.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => rowMessage(m)).toBe("");
+  const frame = dialog.shadowRoot!.querySelector("wt-dialog")!;
+  const heading = frame.shadowRoot!.querySelector("h2")!;
+  await expect.poll(() => frame.shadowRoot!.activeElement).toBe(heading);
+});
+
 it("a known absent receipt offers an explicit retry of only the original command", async () => {
   const m = await mount();
   m.refuse("lost");

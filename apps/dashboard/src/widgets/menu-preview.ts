@@ -83,7 +83,8 @@ export function publishFailure(menu: string, status: MenuStatus | null, reason: 
  * came from, the warnings that do not stop it, the button that publishes the menu, and the whole menu
  * read-only as the publish would make it live, or as it is live when there is nothing to publish. The
  * host reads the preview and performs the publish: the button asks for it as `wt-menu-publish` with
- * the hash the preview showed, and a failed read offers `wt-preview-retry`. Scheduling reads and
+ * the hash the preview showed, and a failed read's Try again calls `retryRead`, or with none sends
+ * `wt-preview-retry`. Scheduling reads and
  * dialogs belong to the publications widget composed alongside that publish control.
  */
 @customElement("dashboard-menu-preview")
@@ -275,6 +276,7 @@ export class MenuPreviewPanel extends LitElement {
   @property({ attribute: false }) preview: MenuPreview | null = null;
   @property({ type: Boolean }) active = true;
   @property({ type: Boolean }) failed = false;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ attribute: false }) connectionShown = false;
   @property({ attribute: false }) previewUnreachable = false;
   readonly #firstRead = new FirstListRead(
@@ -434,7 +436,8 @@ export class MenuPreviewPanel extends LitElement {
     return this.renderRoot.querySelector("dashboard-menu-publications")?.retryConnectionRead();
   }
 
-  #retryPreview(): void {
+  #retryPreview(): Promise<void> | undefined {
+    if (this.retryRead) return this.retryRead();
     this.dispatchEvent(
       new CustomEvent("wt-preview-retry", { detail: {}, bubbles: true, composed: true }),
     );
@@ -444,16 +447,15 @@ export class MenuPreviewPanel extends LitElement {
     if (this.previewUnreachable)
       return this.connectionShown
         ? nothing
-        : dashboardReadNotice({ code: "connection.failed" }, () => {
-            this.#retryPreview();
-            return this.retryPublicationConnection();
-          });
+        : dashboardReadNotice({ code: "connection.failed" }, () =>
+            Promise.allSettled([this.#retryPreview(), this.retryPublicationConnection()]),
+          );
     if (this.failed)
       return dashboardReadNotice(
         undefined,
         (event) => {
           event.stopPropagation();
-          this.#retryPreview();
+          return this.#retryPreview();
         },
         this.failureReason || t("menu_preview.error"),
       );

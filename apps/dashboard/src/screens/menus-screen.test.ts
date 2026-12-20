@@ -2058,6 +2058,24 @@ describe("the menus list's Status column and its changes link", () => {
     });
   });
 
+  it("hands keyboard focus to the Menus heading once a Try again on the states reads them", async () => {
+    await at([1280, 900], "en-GB", async () => {
+      const client = mixed({
+        getMenuStatuses: vi
+          .fn()
+          .mockRejectedValueOnce(new Error("offline"))
+          .mockResolvedValue(statuses()),
+      });
+      const el = await mount(client);
+      await vi.waitFor(() => expect(q(el, '[data-test="statuses-retry"]')).not.toBeNull());
+      q<HTMLElement>(el, '[data-test="statuses-retry"]')!.focus();
+      await userEvent.keyboard("{Enter}");
+      await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).toBeNull());
+      const heading = el.shadowRoot!.querySelector("h1")!;
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
+    });
+  });
+
   it("says only that the states could not be read when the failure names no reason, in Spanish too", async () => {
     await at([1280, 900], "es-ES", async () => {
       const el = await mount(
@@ -8988,6 +9006,22 @@ describe("publishing", () => {
     panel(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() => expect(inPanel(el, "changes")).not.toBeNull());
     expect(previewReadAlert(el)).toBeNull();
+  });
+
+  it("hands keyboard focus to the menu's heading once a Try again on the changes reads them", async () => {
+    const client = api({
+      getMenuPreview: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(lunchPreview()),
+    });
+    const el = await mount(client, PREVIEW_PATH);
+    await vi.waitFor(() => expect(previewReadAlert(el)).not.toBeNull());
+    panel(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(inPanel(el, "changes")).not.toBeNull());
+    const heading = el.shadowRoot!.querySelector("h1")!;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
   });
 });
 

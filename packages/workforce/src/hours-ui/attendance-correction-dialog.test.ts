@@ -670,6 +670,22 @@ describe("attendance correction time and reason", () => {
     expect(retries).toHaveLength(1);
   });
 
+  it("a keyboard Retry read given retryRead sends no event and hands focus to the window's heading once it reads", async () => {
+    const { el } = await mount({ blocked: true, recovery: "uncertain" });
+    const reads: Event[] = [];
+    el.addEventListener("retry-attendance", (event) => reads.push(event));
+    el.retryRead = async () => {
+      await Promise.resolve();
+      Object.assign(el, { blocked: false, recovery: null });
+    };
+    el.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    const heading = dialog.shadowRoot!.querySelector("h2")!;
+    await expect.poll(() => dialog.shadowRoot!.activeElement).toBe(heading);
+    expect(reads).toEqual([]);
+  });
+
   it("leaves Save pale without a spinner while it only reads whether the last send arrived", async () => {
     const { el } = await mount({
       blocked: true,

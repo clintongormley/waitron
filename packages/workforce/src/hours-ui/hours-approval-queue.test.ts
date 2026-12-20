@@ -708,6 +708,23 @@ it("draws an uncertain answer and an unanswered one, each with its own retry", a
   expect(root.querySelector("[role=status]")?.textContent).toBe("No response was recorded.");
 });
 
+it("a keyboard Retry read given retryRead sends no event and hands focus to the screen's heading once it reads", async () => {
+  const { el } = await mount({ items: [requested], finishedDays: [] }, { recovery: "uncertain" });
+  const heading = document.createElement("h1");
+  heading.textContent = "To approve";
+  el.after(heading);
+  const read = vi.fn();
+  el.addEventListener("retry-attendance", read);
+  el.retryRead = async () => {
+    await Promise.resolve();
+    el.recovery = null;
+  };
+  el.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(read).not.toHaveBeenCalled();
+});
+
 it("keeps a pressed action inside the queue and ignores it while busy, reading or awaiting an answer", async () => {
   const { el, root } = await mount({
     items: [requested],

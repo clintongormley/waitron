@@ -67,15 +67,12 @@ Account settings uses the shared panel for profile and Google settings failures.
 Sign-in keeps its own Read again.
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
-wherever Try again's handler returns the read; the own Retry read buttons of the attendance
-questions, the Hours view and the day window do the same, and Kitchen startup's moves focus to the
-kitchen board's heading. The approval queue's and the correction window's own Retry read buttons
-still send an event instead of handing back the read, so nothing puts focus back after them: on the
-Dashboard's To approve, the screen's answer to that event also clears its list refusal, which its
-`retryRead` does not. The menu preview's retry
-still drops focus to the page body, and so does Menus' publish-status table, whose Try again does
-not hand back the read. On a wide till, a Try again on the menu read while a table opens does too:
-the order screen replaces the loading screen whose top bar the panel would focus.
+wherever Try again's handler returns the read, as the menu preview's and Menus' publish-status
+table's do; the own Retry read buttons of the attendance questions, the Hours view, the day window,
+the approval queue and the correction window do the same, and Kitchen startup's moves focus to the
+kitchen board's heading. On a wide till, a Try again on the menu read while a table opens still
+drops focus to the page: the order screen replaces the loading screen whose top bar the panel would
+focus.
 Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
 Counter and menu search use the common empty state. The alerts bell, Device home search, held
 orders and their Move to table picker, station queues and the station chooser, table and bill

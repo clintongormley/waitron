@@ -413,7 +413,7 @@ export class TillOwnTime {
         void this.#hours?.refresh();
         this.#lastAttendanceResultId = snapshot.result.commandId;
         this.#attendanceRefreshClock = true;
-        this.attendanceEditor = null;
+        void this.#closeAttendanceEditor();
         queueMicrotask(async () => {
           if (!current()) return;
           await controller.refresh();
@@ -511,10 +511,6 @@ export class TillOwnTime {
       return attendanceConnectionRefusal(this.callbacks.router(), snapshot?.actionError != null);
     return error ? codeMessage(error.code) : clockMessage(this.clockSnapshot);
   }
-  #onRetryAttendance = (event: Event) => {
-    event.stopPropagation();
-    void this.#retryAttendance();
-  };
   #onRetryAttendanceCommand = (event: Event) => {
     event.stopPropagation();
     void this.#retryAttendanceCommand();
@@ -574,6 +570,16 @@ export class TillOwnTime {
     const inbox = this.attendanceSnapshot?.inbox;
     if (!inbox) return;
     await controller.readDay(this.attendanceDayDate);
+  }
+
+  async #closeAttendanceEditor(): Promise<void> {
+    const editor = this.attendanceEditor;
+    // A day window still drawn busy refuses the focus the closing window hands back.
+    await this.host.updateComplete;
+    await this.host.renderRoot.querySelector("till-attendance-day-dialog")?.updateComplete;
+    if (this.attendanceEditor !== editor) return;
+    await this.host.renderRoot.querySelector("till-attendance-correction-dialog")?.closeWindow();
+    if (this.attendanceEditor === editor) this.attendanceEditor = null;
   }
 
   #closeAttendanceDay(): void {
@@ -721,7 +727,7 @@ export class TillOwnTime {
               .recovery=${recovery}
               .error=${this.attendanceMessage()}
               .reasonRefusal=${snapshot?.actionError?.params?.field === "reason" ? t("attendance.check_reason") : ""}
-              @retry-attendance=${this.#onRetryAttendance}
+              .retryRead=${() => this.#retryAttendance()}
               @retry-attendance-command=${this.#onRetryAttendanceCommand}
               @correction-save=${(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) => this.#saveAttendanceCorrection(event)}
               @correction-cancel=${(event: Event) => {

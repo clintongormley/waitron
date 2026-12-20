@@ -903,7 +903,7 @@ export class MenusScreen extends LitElement {
 
   async #load(): Promise<void> {
     this.loadError = null;
-    this.#followStatus();
+    void this.#followStatus();
     try {
       await Promise.all([
         this.#watchMenus(),
@@ -1070,7 +1070,7 @@ export class MenusScreen extends LitElement {
     if (again) await this.#menuReads.refresh();
   }
 
-  #followStatus(again = false): void {
+  #followStatus(again = false): Promise<unknown> {
     const menuId = this.menuId;
     if (menuId !== null) {
       this.#statusFor = menuId;
@@ -1078,21 +1078,20 @@ export class MenusScreen extends LitElement {
         this.#statusQueries.release("getMenuStatuses");
         this.#includedStatusesFor = null;
       }
-      if (again && (this.view === "preview" || this.view === "home"))
-        void this.#watchPreview(menuId);
-      else void this.#watchMenu(again);
-      return;
+      return again && (this.view === "preview" || this.view === "home")
+        ? this.#watchPreview(menuId)
+        : this.#watchMenu(again);
     }
-    if (!again && this.#statusFor === null) return;
+    if (!again && this.#statusFor === null) return Promise.resolve();
     this.#statusFor = null;
     this.statuses = null;
     this.statusesError = false;
     this.statusesResetRequired = false;
-    this.#watchListStatuses();
+    return this.#watchListStatuses();
   }
 
-  #watchListStatuses(): void {
-    void this.#statusQueries
+  #watchListStatuses(): Promise<unknown> {
+    return this.#statusQueries
       .watch("getMenuStatuses", [], (value) => {
         this.statuses = value;
         this.statusesError = false;
@@ -1128,7 +1127,7 @@ export class MenusScreen extends LitElement {
 
   #showView(view: Tab): void {
     this.view = view;
-    this.#followStatus();
+    void this.#followStatus();
     if (view !== "preview" && view !== "home") this.#releasePreview();
     if (view !== "home") this.#releaseHome();
   }
@@ -1242,7 +1241,7 @@ export class MenusScreen extends LitElement {
     // An open menu's state waits for `#showView`, which each caller opening a menu runs next and
     // which knows whether the preview carries it, so no query starts only to be released.
     if (menuId === null) {
-      this.#followStatus();
+      void this.#followStatus();
     }
   }
 
@@ -1443,7 +1442,7 @@ export class MenusScreen extends LitElement {
     // The empty table's Add menu is gone once the menu it made is listed.
     if (opener?.isConnected === false)
       this.renderRoot.querySelector<HTMLElement>('.header [data-test="add-menu"]')?.focus();
-    this.#followStatus(true);
+    void this.#followStatus(true);
   }
 
   // ── Publishing ───────────────────────────────────────────────────────────────────────────────
@@ -1486,7 +1485,7 @@ export class MenusScreen extends LitElement {
     this.publishResult = result;
     if (result.kind === "failed") return;
     // A publish that succeeded is never reported as a failed one: a failure here is a load failure.
-    if (result.kind === "published") this.#followStatus(true);
+    if (result.kind === "published") void this.#followStatus(true);
     else if (this.view === "preview") void this.#watchPreview(menuId);
   }
 
@@ -2114,7 +2113,7 @@ export class MenusScreen extends LitElement {
           event.stopPropagation();
           this.copyingMenu = null;
           await this.#watchMenus().catch(() => undefined);
-          this.#followStatus(true);
+          void this.#followStatus(true);
         }}
       ></dashboard-menu-copy-dialog>
       ${
@@ -2132,7 +2131,7 @@ export class MenusScreen extends LitElement {
                 await this.#watchMenus().catch((error) => {
                   this.loadError = { error };
                 });
-                this.#followStatus(true);
+                void this.#followStatus(true);
               }}
             ></dashboard-menu-delete-dialog>`
           : nothing
@@ -2142,7 +2141,7 @@ export class MenusScreen extends LitElement {
   #retryLoad(): Promise<unknown> {
     if (this.editFailure && this.#editOffline) this.editFailure.retry();
     if (this.menuId === null || !this.#editorConnection) {
-      this.#followStatus(true);
+      void this.#followStatus(true);
       return this.#load();
     }
     this.retryingConnection = true;
@@ -2701,6 +2700,7 @@ export class MenusScreen extends LitElement {
         event.stopPropagation();
         void this.#publish(event.detail.hash);
       }}
+      .retryRead=${() => this.#watchPreview(this.menuId!)}
       @wt-preview-retry=${(event: Event) => {
         event.stopPropagation();
         void this.#watchPreview(this.menuId!);
@@ -2944,7 +2944,7 @@ export class MenusScreen extends LitElement {
       }}
       @wt-menu-patched=${(event: Event) => {
         event.stopPropagation();
-        if (this.menuId === null) this.#watchListStatuses();
+        if (this.menuId === null) void this.#watchListStatuses();
       }}
     ></dashboard-menu-patch-dialog>`;
   }

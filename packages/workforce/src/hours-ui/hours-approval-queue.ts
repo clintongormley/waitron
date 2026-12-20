@@ -7,6 +7,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   firstReadNotice,
   firstReadNoticeStyles,
+  holdRetryFocus,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import {
@@ -491,6 +492,15 @@ export class HoursApprovalQueue extends LitElement {
       return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.#emit(event, "retry-attendance");
+    event.stopPropagation();
+    if (!this.isConnected || this.busy) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
+  }
 
   #name(personId: string): string {
     return this.#names.get(personId) ?? personId;
@@ -699,7 +709,7 @@ export class HoursApprovalQueue extends LitElement {
                 data-retry-read
                 variant="secondary"
                 .disabled=${this.busy}
-                @click=${(event: Event) => this.#emit(event, "retry-attendance")}
+                @click=${(event: Event) => this.#retryRead(event)}
                 >${this.#t("attendance.retry_read")}</wt-button
               >`
         }`;
