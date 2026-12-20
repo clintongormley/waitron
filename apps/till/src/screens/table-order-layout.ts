@@ -108,6 +108,14 @@ export const orderLayoutStyles = css`
     margin-block-start: calc(-1 * var(--wt-space-4));
     margin-inline: calc(-1 * var(--order-end-reach));
   }
+  .screen:not(.columns)
+    .screen-head
+    > wt-banner[tone="warning"]:is(
+      :last-child,
+      :has(+ till-table-warning-band:not([data-warning-visible]):last-child)
+    ) {
+    margin-block-end: calc(-1 * var(--wt-space-4));
+  }
   .screen-head > wt-banner[tone="warning"] {
     border-block-end: 1px solid var(--wt-color-border);
   }

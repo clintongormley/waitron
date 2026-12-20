@@ -2380,21 +2380,21 @@ describe("a handheld's zones", () => {
     await floor(el).updateComplete;
   }
 
-  it.each(["phone-portrait", "till", "repriced", "held", "changed quantity"])(
+  it.each(["phone-portrait", "till", "repriced", "phone repriced", "held", "changed quantity"])(
     "opens an unplaced basket in the selected seating area on %s",
     async (kind) => {
       const held = kind === "held";
       const changed = kind === "changed quantity";
-      const repriced = kind === "repriced";
+      const repriced = kind.endsWith("repriced");
+      const phone = kind.startsWith("phone");
       if (kind !== "phone-portrait") {
-        await pageAt(1180, 820);
+        await pageAt(phone ? 390 : 1180, phone ? 844 : 820);
         onTestFinished(resetPage);
       }
       const chosen = selection(["room", "garden"], kind !== "phone-portrait" ? null : "garden");
-      const { el, api } =
-        kind !== "phone-portrait"
-          ? await mount(chosen, {}, {}, repriced || held || changed ? ["payment.take"] : [])
-          : await mountHandheld(chosen);
+      const { el, api } = !phone
+        ? await mount(chosen, {}, {}, repriced || held || changed ? ["payment.take"] : [])
+        : await mountHandheld(chosen, "phone-portrait", {}, repriced ? ["payment.take"] : []);
       const zone = kind !== "phone-portrait" ? "room" : "garden";
       api.getTablesState.mockResolvedValue([
         {
@@ -2432,7 +2432,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
       expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
       expect(page.getByText("A name").query()).toBeNull();
-      if (kind !== "phone-portrait") {
+      if (!phone) {
         const search = screen
           .shadowRoot!.querySelector("till-menu-browser")!
           .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
@@ -2574,9 +2574,12 @@ describe("a handheld's zones", () => {
           const header = moved
             .shadowRoot!.querySelector("[data-order-top-bar]")!
             .getBoundingClientRect();
-          const strip = moved
-            .shadowRoot!.querySelector('wt-banner[tone="warning"]')!
-            .getBoundingClientRect();
+          const banner = moved.shadowRoot!.querySelector('wt-banner[tone="warning"]')!;
+          const strip = banner.getBoundingClientRect();
+          const pane = moved.shadowRoot!.querySelector(".draft-pane")!.getBoundingClientRect();
+          expect(
+            pane.top - strip.bottom + parseFloat(getComputedStyle(banner).borderBottomWidth),
+          ).toBe(1);
           expect(strip).toMatchObject({
             top: header.bottom,
             left:

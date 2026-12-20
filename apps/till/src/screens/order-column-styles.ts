@@ -132,7 +132,12 @@ export const orderColumnStyles = css`
   }
 
   /* Last in the head, it sits on the head's own line. */
-  .columns .screen-head > .print-problem:last-child {
+  .columns
+    .screen-head
+    > :is(.print-problem, wt-banner[tone="warning"]):is(
+      :last-child,
+      :has(+ till-table-warning-band:not([data-warning-visible]):last-child)
+    ) {
     margin-block-end: calc(-1 * var(--wt-space-2));
     border-bottom: none;
   }
