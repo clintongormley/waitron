@@ -441,7 +441,7 @@ export function printAgentNumbers(view: NumbersView) {
       choices === undefined && view.loading === null
         ? nothing
         : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-            ${choices === undefined ? renderPairNumbersLoading(view.loading!) : renderNumbers(view, choices)}`
+            ${choices !== undefined ? renderNumbers(view, choices) : view.loading ? renderPairNumbersLoading(view.loading) : nothing}`
     }
     <wt-form-actions slot="footer" .error=${bottomMessage(view.refusal)}
       ><wt-button slot="cancel" data-test="join-cancel" @click=${view.close}

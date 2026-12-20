@@ -3746,7 +3746,7 @@ describe("printers-screen", () => {
     expect(q(el, "[data-test=join-numbers-loading]")).toBeNull();
   });
 
-  it.each([false, true])("shows loading numbers with list failure %s", async (failed) => {
+  it.each([false, true])("draws grey number shapes with list failure %s", async (failed) => {
     const api = stubApi({ joinChallenge: vi.fn().mockReturnValue(new Promise(() => {})) });
     if (failed) vi.mocked(api.listAgents).mockRejectedValue({ code: "connection.failed" });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -3756,6 +3756,7 @@ describe("printers-screen", () => {
     q(el, "[data-test=join-review-j1]")!.click();
     await flush(el);
 
+    expect(readPanels(q(el, "[data-test=join-dialog]")!)).toHaveLength(failed ? 1 : 0);
     expect(q(el, "[data-test=join-dialog] [data-test=join-numbers-loading]")).not.toBeNull();
     await vi.waitFor(() => expect(numberShapesSeen(el)).toBe(3));
     expect(q(el, "[data-test=join-numbers-loading] [role=group]")).toBeNull();
