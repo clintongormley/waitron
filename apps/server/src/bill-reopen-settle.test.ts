@@ -10,6 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
 import { settleFromProviderRow, type BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readBillEditState } from "./bill-editing.js";
 import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
@@ -1057,6 +1058,13 @@ describe("a card payment completing on a reopened bill", () => {
   });
 });
 
+/** No record filed since `filed`, and the bill still reopened and open. */
+async function expectLeftReopened(tabId: string, filed: number) {
+  expect(fiscalRecordCount(venue())).toBe(filed);
+  expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  expect(await statusOf(venue(), tabId)).toBe("open");
+}
+
 describe("money on a reopened bill whose receipt was replaced after it was reopened, whose close is refused", () => {
   /** {@link settledCardBill}, reopened in place, then its receipt refused by AEAT and replaced. */
   async function reopenedThenReplaced() {
@@ -1064,12 +1072,6 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
     ok(await reopenInPlace(venue(), bill.tabId));
     await replaceRefused(venue(), await ownSale(bill.tabId), "corrective");
     return bill;
-  }
-
-  async function expectLeftReopened(tabId: string, filed: number) {
-    expect(fiscalRecordCount(venue())).toBe(filed);
-    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-    expect(await statusOf(venue(), tabId)).toBe("open");
   }
 
   it("keeps the cash taken for a dish added", async () => {
@@ -1082,11 +1084,26 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
     expect(paymentState(id)).toBe("received");
     await expectLeftReopened(tabId, filed);
   });
+});
+
+describe("money under way on a reopened bill when a restore leaves it for staff, whose close is refused", () => {
+  /** {@link settledCardBill}, reopened in place. */
+  async function reopened() {
+    const bill = await settledCardBill();
+    ok(await reopenInPlace(venue(), bill.tabId));
+    return bill;
+  }
+
+  /** What a restore's start does to every open bill: the box refuses to close one until staff
+   * answer for it (`copied_bill.unanswered`). */
+  const leftForStaffByRestore = () =>
+    withTransaction(venue().db, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
 
   it("keeps a captured card payment the background pass completes", async () => {
-    const { tabId, partyId } = await reopenedThenReplaced();
+    const { tabId, partyId } = await reopened();
     await sendDish(partyId, tabId);
     const id = await capturedPendingPayment(venue(), tabId, 650);
+    await leftForStaffByRestore();
     const filed = fiscalRecordCount(venue());
 
     expect(await completeCard(id)).toMatchObject({ settled: "received" });
@@ -1096,7 +1113,7 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
   });
 
   it("keeps a card refund the provider completed", async () => {
-    const { tabId, cardId } = await reopenedThenReplaced();
+    const { tabId, cardId } = await reopened();
     ok(await discountDish(tabId, "Octopus", "9.50"));
     venue().card.scriptNextRefund({
       made: "completed",
@@ -1107,6 +1124,7 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
       json: { refund: { state: "pending" } },
     });
     const [pending] = tenderRefundsOf(tabId);
+    await leftForStaffByRestore();
     const filed = fiscalRecordCount(venue());
 
     const resolved = await resumeTenderRefund(
