@@ -830,6 +830,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   and the list of bills from before a switch or restore.
   Users list sorting by role and status is staged for Catalan, Valencian and Galician.
   The Catalan and Valencian previews include Calendar, opening hours and Periods.
+  The Periods message for a missing floor plan set still uses English until the floor plan wording lands.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Dashboard and till catalogues and refusals, and till help, are staged in Galician.
