@@ -2466,14 +2466,38 @@ describe("a parked counter bill from Find a bill", () => {
       await choosePayWay(el, "contribution");
       expect(inDialog(el, "[data-amount-pay] till-numeric-pad")).not.toBeNull();
       await type(el, "amount", "3.50");
+      const receipt = () => inDialog(el, "[data-amount-receipt] wt-segmented-control")!;
+      emit(receipt(), "wt-change", { value: "separate" });
       await reviewAmount(el);
       expect(text(inDialog(el, "[data-pay-scope]"))).toContain(money("3.50"));
       expect(inDialog(el, '[name="amount"]')).toBeNull();
       await choosePayWay(el, "contribution");
       expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "3.50");
+      expect(receipt()).toHaveProperty("value", "separate");
+      emit(receipt(), "wt-change", { value: "part" });
       await pressBack(el);
       await expect.poll(() => inDialog(el, "[data-pay-way]")).not.toBeNull();
+      expect(inDialog(el, 'input[name="way"]:checked')).toHaveProperty("value", "contribution");
+      expect(dialog(el)?.shadowRoot?.activeElement).toBe(
+        inDialog(el, 'input[value="contribution"]'),
+      );
+      await choosePayWay(el, "contribution");
+      expect(receipt()).toHaveProperty("value", "separate");
       expect(api.takeBillPayment).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(devices)(
+    "on %s, one Back after accepting the parked keypad amount leaves Pay",
+    async (_, device) => {
+      const el = await openRow(parked, device);
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "3.50");
+      await reviewAmount(el);
+      await expect.poll(() => inDialog(el, "[data-pay-way]")).not.toBeNull();
+      await pressBack(el);
+      expect(dialog(el)).toBeNull();
     },
   );
 
@@ -2481,10 +2505,13 @@ describe("a parked counter bill from Find a bill", () => {
     const el = await openRow(parked, onPhone());
     await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
     await choosePayWay(el, "contribution");
+    await type(el, "amount", "3.50");
     emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
     await expect
       .poll(() => inDialog(el, 'input[name="way"]:checked'))
       .toHaveProperty("value", "whole");
+    await choosePayWay(el, "contribution");
+    expect(inDialog(el, '[data-amount-pay] [name="amount"]')).not.toHaveProperty("value", "3.50");
   });
 
   it("keeps Defer payment in handheld Pay from Find a bill and returns there on Cancel", async () => {

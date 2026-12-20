@@ -518,9 +518,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The box can record a choice to count the card as paid or take another payment after the
   reader gives up. You can finish a table when received payments and cards counted as paid
   cover a placed bill. The till controls and notices for late answers remain open.
+  Wide Counter weighing stays inline until there is a drawing for the
+  [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
-  a payment in another dialog and a reader timeout
+  a payment in another dialog, unprinted parked Counter bills (except the amount keypad) and a reader timeout
   or a second card on a wide Counter till. The phone still offers Take the next in the old window.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 

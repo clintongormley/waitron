@@ -107,6 +107,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
 import { BillPayEntry, type EntryOptions } from "./bill-pay-entry.js";
 
+type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
+
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
@@ -148,11 +150,9 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
-  /** The full invoice the bill holds, offered or not: what a payer's own one is and how it goes. */
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
-  /** A part payer's own receipt, the bill's until they choose otherwise; null leaves it the bill's. */
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) simplifiedLimit: string | null = null;
   @property({ attribute: false }) printedCustomer: string | null = null;
@@ -162,14 +162,12 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
-  /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
   @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) counter = false;
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** With `none`, staff key in payments taken on a separate terminal. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;
@@ -257,10 +255,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private nextOffered = false;
   @state() private splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
-  @property({ attribute: false }) qrHistory?: Pick<
-    PayHistory,
-    "enterPayChild" | "backFromPayChild" | "retirePayChild"
-  >;
+  @property({ attribute: false }) qrHistory?: SeparatePayHistory;
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
@@ -272,7 +267,6 @@ export class TillBillPayDialog extends LitElement {
    * table's tip while this still shows the bill replaced. */
   #shownBill: string | undefined;
   #guestUp = false;
-  /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
   #afterTaken: "next" | "editing" | null = null;
   /** Pay returns to Whole bill while a card is pending. Paid still belongs to the original choice. */
@@ -374,8 +368,11 @@ export class TillBillPayDialog extends LitElement {
     quietTip: () => this.quietTip,
     rowOpen: () => this.rowOpen,
     selectedAmount: () => this.selectedAmount,
-    setAmountStep: (value) => {
-      this.amountStep = value;
+    reviewAmount: () => {
+      if (this.unpaidPark) {
+        this.#entry?.commit((this.#entryBaseline = this.#draft()));
+        this.#backFromChild("amount");
+      } else this.amountStep = "amount-review";
     },
     setCardTip: (value) => {
       this.cardTip = value;
@@ -1350,7 +1347,8 @@ export class TillBillPayDialog extends LitElement {
         return;
       }
       this.amountStep = null;
-      if (this.unpaidPark) return;
+      if (this.unpaidPark)
+        return this.#payEntry.leaveParkedAmount(this.#entryBaseline?.amount ?? this.amount);
       if (this.#afterTaken === "editing") this.#afterTaken = null;
       this.chosenWay = "whole";
       this.typedAmountValue = this.cardTip = "";

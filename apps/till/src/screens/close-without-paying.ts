@@ -426,20 +426,21 @@ export class CloseWithoutPaying {
     }
     if (closing.partyId === null) {
       if (!this.#current(closing)) return;
-      if (state === "closed") {
-        this.host.releaseCounterOrder(closing.billId);
-        await this.host.refreshAfterWrite("held", "refresh.held_after_sale");
-      } else if (holdsMoney(closing.view)) {
+      // The box reports the party state. A Counter order has no party even while a refund is due.
+      if (holdsMoney(closing.view)) {
         await this.#refund(closing.view.paid, {
           surface: "counter",
           billId: closing.billId,
           visit: closing.composition.session,
         });
+      } else {
+        this.host.releaseCounterOrder(closing.billId);
+        await this.host.refreshAfterWrite("held", "refresh.held_after_sale");
       }
       return;
     }
     if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
-    else if (closing.partyId !== null && !this.host.hasLeftParty(closing.partyId, sent)) {
+    else if (!this.host.hasLeftParty(closing.partyId, sent)) {
       await this.host.rereadAmounts(closing.billId, visit);
       if (holdsMoney(closing.view) && this.host.activeTabId === closing.billId) {
         void this.host.rereadBillDraftNow();

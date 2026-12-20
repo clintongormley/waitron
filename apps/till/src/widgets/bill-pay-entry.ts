@@ -1,3 +1,4 @@
+import { focusIn } from "./focus-in.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
 import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
@@ -71,7 +72,7 @@ export interface EntryOptions extends ChargeOptions {
   quietTip(): boolean;
   rowOpen(): boolean;
   selectedAmount(): PayAmountName | null;
-  setAmountStep(value: "amount" | "amount-review" | null): void;
+  reviewAmount(): void;
   setCardTip(value: string): void;
   setItemsReview(value: boolean): void;
   setMethod(value: Method): void;
@@ -85,6 +86,14 @@ export interface EntryOptions extends ChargeOptions {
 }
 
 export class BillPayEntry {
+  #parkedReceipt: boolean | null = null;
+
+  leaveParkedAmount(amount: string): void {
+    this.opts.setTypedAmountValue(amount);
+    this.opts.setOwnReceipt(this.#parkedReceipt);
+    void focusIn(this.pay, 'input[value="contribution"]');
+  }
+
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
@@ -412,13 +421,11 @@ export class BillPayEntry {
       review: () => {
         this.opts.feedback().attempted = false;
         if (this.pay.unpaidPark) {
+          this.#parkedReceipt = this.opts.ownReceipt();
           this.opts.chooseWay("contribution");
-          this.opts.setAmountStep(null);
-          this.pay.qrHistory?.retirePayChild("amount", "pay");
-          void this.opts.focusButton('input[value="contribution"]');
-          return;
         }
-        this.opts.setAmountStep("amount-review");
+        this.opts.reviewAmount();
+        if (this.pay.unpaidPark) return;
         this.pay.payHistory?.enterPayChild("amount-review");
         void this.opts.focusButton("wt-top-bar");
       },
@@ -555,7 +562,10 @@ export class BillPayEntry {
         );
       },
       amountClicked: () => {
-        if (this.pay.unpaidPark && !this.pay.busy) this.opts.openParkedAmount();
+        if (this.pay.unpaidPark && !this.pay.busy) {
+          this.#parkedReceipt = this.opts.ownReceipt();
+          this.opts.openParkedAmount();
+        }
       },
       shareClicked: () => {
         if (this.opts.splitsOnScreen() && this.opts.chosenWay() === "share") this.opts.openSplit();

@@ -4598,6 +4598,16 @@ it("editable Counter hides the figure during a slow or failed read and keeps Pay
   await expect.poll(() => text(foot())).toContain(money("25.00"));
 });
 
+it("Counter close is disabled while a card payment is unconfirmed", async () => {
+  const { screen } = await editableCounter();
+  const counter = screen();
+  counter.paymentUnconfirmed = true;
+  await counter.updateComplete;
+  expect(
+    counterTicketMenu(counter).querySelector('[data-action="close-without-paying"]'),
+  ).toHaveProperty("disabled", true);
+});
+
 it.each(["cancel", "unpaid", "changed"])(
   "Counter close preserves the bill on Back and handles the box response (%s)",
   async (scenario) => {
@@ -4712,7 +4722,7 @@ it("Counter close offers a refund when cancelling a printed order holding money"
       }),
       closeWithoutPaying: vi.fn(async () => {
         cancelled = true;
-        return { state: "open", departures: [] };
+        return { state: "closed", departures: [] };
       }),
     },
     "ready-printed",
