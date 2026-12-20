@@ -1021,6 +1021,35 @@ describe("move a counter order into a party", () => {
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
   });
 
+  it("refuses a changed quantity when placing a room order at a counter", async () => {
+    const id = randomUUID();
+    const menuItemId = v.item("Tarta");
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.tables.zoneId,
+      lines: [{ menuItemId, quantity: "1" }],
+    });
+    const before = await snapshot([], [id], []);
+    const placement = {
+      revision: (await billRow(v, id)).revision,
+      guestCount: null,
+      lines: [{ menuItemId, quantity: "2" }],
+    };
+    await expect(
+      move(
+        id,
+        { counter: { zoneId: v.counter.zoneId } },
+        { partyId: null, otherPartyId: null, placement },
+      ),
+    ).rejects.toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "placement.lines" },
+    });
+    expect(await snapshot([], [id], [])).toEqual(before);
+  });
+
   it("keeps a room order parked when the chosen counter lacks its offer", async () => {
     const id = randomUUID();
     const menuItemId = await pricedInZone(v, v.tables.zoneId, "Water", "2.00");

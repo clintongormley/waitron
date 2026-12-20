@@ -12,7 +12,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
+import type { AllergyLineTick, AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import {
   AppError,
   isUuid,
@@ -366,7 +366,40 @@ async function moveBillOnce(
     );
     await enqueueKitchenAllergyChanges(tx, cfg, changes);
   };
+  const draftLines: DraftLineInput[] = [];
+  const assignments: { guestId: string; index: number }[] = [];
+  const checkPlacement = (lines: unknown, ticks: AllergyLineTick[] = []) => {
+    const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
+    const mismatch = () => new AppError("management.request_invalid", { field: "placement.lines" });
+    // One basket row can represent several portions, each assigned to a different guest.
+    let next = 0;
+    for (const input of parseDraftLines(lines)) {
+      let remaining = stringToThousandths(input.quantity);
+      while (remaining > 0) {
+        const dish = parked[next++];
+        if (
+          !dish ||
+          dish.menuItemId !== input.menuItemId ||
+          (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
+          dish.setMenuId !== (input.setMenuId ?? null)
+        )
+          throw mismatch();
+        requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
+        remaining -= decimalToThousandths(dish.quantity);
+        if (remaining < 0) throw mismatch();
+        const guestId = guests.get(dish.id);
+        if (guestId) assignments.push({ guestId, index: draftLines.length });
+        draftLines.push({
+          ...input,
+          quantity: dish.quantity,
+          noMerge: ticks.length > 0 || input.noMerge,
+        });
+      }
+    }
+    if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
+  };
   if (destination.kind === "counter") {
+    if (placement) checkPlacement(placement.lines);
     if (source === null) throw new AppError("management.request_invalid", { field: "to" });
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { workingOrderId: billId }, "copy");
@@ -426,39 +459,9 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
-    const draftLines: DraftLineInput[] = [];
-    const assignments: { guestId: string; index: number }[] = [];
     if (placement) {
       const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
-      const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
-      const mismatch = () =>
-        new AppError("management.request_invalid", { field: "placement.lines" });
-      // One basket row can represent several portions, each assigned to a different guest.
-      let next = 0;
-      for (const input of parseDraftLines(placement.lines)) {
-        let remaining = stringToThousandths(input.quantity);
-        while (remaining > 0) {
-          const dish = parked[next++];
-          if (
-            !dish ||
-            dish.menuItemId !== input.menuItemId ||
-            (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
-            dish.setMenuId !== (input.setMenuId ?? null)
-          )
-            throw mismatch();
-          requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
-          remaining -= decimalToThousandths(dish.quantity);
-          if (remaining < 0) throw mismatch();
-          const guestId = guests.get(dish.id);
-          if (guestId) assignments.push({ guestId, index: draftLines.length });
-          draftLines.push({
-            ...input,
-            quantity: dish.quantity,
-            noMerge: ticks.length > 0 || input.noMerge,
-          });
-        }
-      }
-      if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
+      checkPlacement(placement.lines, ticks);
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }
