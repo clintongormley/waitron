@@ -16,7 +16,10 @@ export const BOX_EMAIL_WORDS = {
     },
     "ca-ES": {
       subject: "{venue}: queda poc espai al disc del servidor",
-      text: "Al servidor de {venue} queden uns 2 GB lliures o menys. Tot continua funcionant, però si el disc s’omple no es podrà desar res. Al tauler, a Sistema → Estat del servidor, pots veure què ocupa espai.",
+      text: "{venue} — Al servidor queden uns 2 GB lliures o menys. Tot continua funcionant, però si el disc s’omple no es podrà desar res. Al tauler, a Sistema → Estat del servidor, pots veure què ocupa espai.",
+    },
+    "ca-ES-valencia": {
+      text: "{venue} — Al servidor queden uns 2 GB lliures o menys. Tot continua funcionant, però si el disc s’omple no es podrà guardar res. Al tauler, a Sistema → Estat del servidor, pots veure què ocupa espai.",
     },
     es: {
       subject: "{venue}: al servidor le queda poco espacio en disco",
@@ -30,7 +33,11 @@ export const BOX_EMAIL_WORDS = {
     },
     "ca-ES": {
       subject: "{venue}: el disc del servidor és ple i no es pot desar res",
-      text: "El disc del servidor de {venue} és ple. No es poden desar comandes, cobraments ni fitxatges. Al tauler, a Sistema → Estat del servidor, el botó Allibera només elimina els fitxers que el servidor ja no necessita. Si no n’hi ha prou, Waitron no pot alliberar més espai tot sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers que no són de Waitron.",
+      text: "{venue} — El disc del servidor és ple. No es poden desar comandes, cobraments ni fitxatges. Al tauler, a Sistema → Estat del servidor, el botó Allibera només elimina els fitxers que el servidor ja no necessita. Si no n’hi ha prou, Waitron no pot alliberar més espai tot sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers que no són de Waitron.",
+    },
+    "ca-ES-valencia": {
+      subject: "{venue}: el disc del servidor està ple i no es pot guardar res",
+      text: "{venue} — El disc del servidor està ple. No es poden guardar comandes, cobraments ni fitxatges. Al tauler, a Sistema → Estat del servidor, el botó Allibera només elimina els fitxers que el servidor ja no necessita. Si no n’hi ha prou, Waitron no pot alliberar més espai tot sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers que no són de Waitron.",
     },
     es: {
       subject: "{venue}: el servidor no tiene espacio en disco y no puede guardar nada",
@@ -44,10 +51,10 @@ export const BOX_EMAIL_WORDS = {
     },
     "ca-ES": {
       subject: "{venue}: no es poden registrar vendes perquè l’hora del servidor és incorrecta",
-      text: "El rellotge del servidor de {venue} marca una data anterior al 28 d’octubre de 2024. Fins que l’hora no sigui correcta, no es poden registrar vendes a Hisenda. Si el servei d’hora funciona, corregeix l’hora quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servei no funciona, normalment un administrador pot ajustar l’hora des del mòbil o l’ordinador al tauler, a Sistema → Estat del servidor. Si el servidor ha arrencat amb l’hora incorrecta, qualsevol membre del personal pot fer-ho des d’una caixa amb «Comprova l’hora».",
+      text: "{venue} — El rellotge del servidor marca una data anterior al 28 d’octubre de 2024. Fins que l’hora no sigui correcta, no es poden registrar vendes a Hisenda. Si el servei d’hora funciona, corregeix l’hora quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servei no funciona, normalment un administrador pot ajustar l’hora des del mòbil o l’ordinador al tauler, a Sistema → Estat del servidor. Si el servidor ha arrencat amb l’hora incorrecta, qualsevol membre del personal pot fer-ho des d’una caixa amb «Comprova l’hora».",
     },
     "ca-ES-valencia": {
-      text: "El rellotge del servidor de {venue} marca una data anterior al 28 d’octubre de 2024. Fins que l’hora no siga correcta, no es poden registrar vendes a Hisenda. Si el servici d’hora funciona, corregix l’hora quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servici no funciona, normalment un administrador pot ajustar l’hora des del mòbil o l’ordinador al tauler, a Sistema → Estat del servidor. Si el servidor ha arrencat amb l’hora incorrecta, qualsevol membre del personal pot fer-ho des d’una caixa amb «Comprova l’hora».",
+      text: "{venue} — El rellotge del servidor marca una data anterior al 28 d’octubre de 2024. Fins que l’hora no siga correcta, no es poden registrar vendes a Hisenda. Si el servici d’hora funciona, corregix l’hora quan contacta amb un servidor d’hora per internet. Mentrestant, o si el servici no funciona, normalment un administrador pot ajustar l’hora des del mòbil o l’ordinador al tauler, a Sistema → Estat del servidor. Si el servidor ha arrancat amb l’hora incorrecta, qualsevol membre del personal pot fer-ho des d’una caixa amb «Comprova l’hora».",
     },
     es: {
       subject: "{venue}: no se pueden registrar ventas porque la hora del servidor es incorrecta",
@@ -63,7 +70,7 @@ export const SHUTDOWN_PAUSED_EMAIL_WORDS = {
   },
   "ca-ES": {
     subject: "{venue}: apagada en pausa durant la comprovació de l’última còpia",
-    text: "No s’ha acabat de comprovar l’última còpia de seguretat de {venue}. Si l’apagada continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots consultar el motiu i decidir què fer a Estat del servidor.",
+    text: "{venue} — No s’ha acabat de comprovar l’última còpia de seguretat. Si l’apagada continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots consultar el motiu i decidir què fer a Estat del servidor.",
   },
   es: {
     subject: "{venue}: el apagado se detuvo durante la comprobación de la última copia",
@@ -78,10 +85,10 @@ export const SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS = {
   },
   "ca-ES": {
     subject: "{venue}: s’ha interromput l’enviament de l’última còpia de seguretat",
-    text: "S’ha esgotat el temps per enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
+    text: "{venue} — S’ha esgotat el temps per enviar l’última còpia de seguretat i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
   },
   "ca-ES-valencia": {
-    text: "S’ha esgotat el temps per a enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
+    text: "{venue} — S’ha esgotat el temps per a enviar l’última còpia de seguretat i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
   },
   es: {
     subject: "{venue}: se detuvo el envío de la última copia de seguridad",
@@ -140,7 +147,7 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
   "ca-ES": {
     subject: "{venue}: s’ha ajustat l’hora del servidor",
     admin:
-      "S’ha ajustat el rellotge del servidor amb l’hora del dispositiu de {person}. {step}, de {before} a {after}.",
+      "{person} ha fet servir el seu dispositiu. S’ha ajustat el rellotge del servidor. {step}, de {before} a {after}.",
     setup:
       "S’ha ajustat el rellotge del servidor des del dispositiu que mostrava la pàgina de configuració o restauració{person}. {step}, de {before} a {after}.",
     setupPerson: ", per part de {name}",
@@ -187,10 +194,10 @@ export const BACKUP_DELETED_EMAIL_WORDS = {
   },
   "ca-ES": {
     subject: "{venue}: s’han eliminat còpies antigues per falta d’espai al disc",
-    one: "Falta espai al disc. El servidor ha eliminat la còpia de seguretat més antiga ({date}).",
-    text: "Falta espai al disc. El servidor ha eliminat les {count} còpies més antigues ({date}).",
+    one: "Poc espai al disc: el servidor ha esborrat la còpia de seguretat més antiga ({date}).",
+    text: "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues ({date}).",
     severalDays:
-      "Falta espai al disc. El servidor ha eliminat les {count} còpies més antigues (del {date} al {lastDate}).",
+      "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues (entre {date} i {lastDate}).",
   },
   es: {
     subject: "{venue}: Copias antiguas borradas: poco espacio en disco",
@@ -208,7 +215,7 @@ export const BACKUP_REFUSED_EMAIL_WORDS = {
   },
   "ca-ES": {
     subject: "{venue}: no s’ha fet la còpia per falta d’espai al disc",
-    text: "No s’ha fet la còpia de seguretat. Calen {needed} lliures i al disc en queden {available}.",
+    text: "Còpia no feta: calen {needed} lliures i el disc en té {available}.",
   },
   es: {
     subject: "{venue}: Copia no hecha: poco espacio en disco",
@@ -226,7 +233,8 @@ export const SELLING_UNCONFIRMED_EMAIL_WORDS = {
     text: "En arrencar, el servidor no ha pogut confirmar a la ubicació de la còpia de seguretat que encara era el principal. Ha arrencat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servei a un altre servidor, fes servir l’altre i deixa aquest apagat.",
   },
   "ca-ES-valencia": {
-    text: "En arrencar, el servidor no ha pogut confirmar a la ubicació de la còpia de seguretat que encara era el principal. Ha arrencat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servici a un altre servidor, fes servir l’altre i deixa este apagat.",
+    subject: "{venue}: el servidor ha arrancat sense confirmació de la còpia",
+    text: "En arrancar, el servidor no ha pogut confirmar a la ubicació de la còpia de seguretat que encara era el principal. Ha arrancat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servici a un altre servidor, fes servir l’altre i deixa este apagat.",
   },
   es: {
     subject: "{venue}: el servidor arrancó sin confirmación de la copia",
@@ -262,7 +270,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
       "If you do not recognise this change, check it in Venue settings → Business before issuing any more invoices.",
   },
   "ca-ES": {
-    subject: "S’ha canviat el compte bancari de {venue}",
+    subject: "{venue}: s’ha canviat el compte bancari",
     changed:
       "{editorName} ha canviat el compte bancari de les factures de pagament ajornat el {changedAt}.",
     previous: "Abans: {previousAccount}",

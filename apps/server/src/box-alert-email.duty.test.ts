@@ -1476,3 +1476,13 @@ describe("box email queue episodes", () => {
     expect(d.send).not.toHaveBeenCalled();
   });
 });
+
+it("sends a full-disk alert directly in the manager's regional language", async () => {
+  const d = duty();
+  d.state.recipients = [{ ...ANNA, regionalLocale: "ca-ES-valencia" }];
+  d.state.diskSince = at(0);
+  await d.check();
+  expect(d.sent()).toEqual([
+    { recipient: ANNA.email, ...boxEmailMessage("storage.disk_full", "ca-ES-valencia", VENUE) },
+  ]);
+});
