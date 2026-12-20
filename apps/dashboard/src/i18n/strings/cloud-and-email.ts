@@ -290,8 +290,11 @@ export const catalanCloudAndEmail = {
 export const valencianCloudAndEmail = {
   "cloud.intro":
     "Connecta este local al teu compte de Waitron Cloud. Si has restaurat una còpia anterior a la connexió, torna a connectar-lo.",
+  "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":
     "Torna a connectar este servidor de prova restaurat al seu local de Cloud.",
+  "cloud.replacement_warning":
+    "Mantín fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",
   "cloud.replacement_pending": "S’ha guardat la sol·licitud. Consulta’n el resultat a Cloud.",
   "cloud.recovery_help":
@@ -305,6 +308,7 @@ export const valencianCloudAndEmail = {
   "cloud.code": "Si Cloud et demana un codi, introduïx este.",
   "cloud.confirm": "Connecta este local",
   "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar este local.",
+  "cloud.cancel_stop": "Mantín l’accés a Cloud",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.ended": "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
   "cloud.takeover_unconfirmed":
@@ -321,7 +325,7 @@ export const valencianCloudAndEmail = {
   "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar ací",
   "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar ací",
   "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si compartixes cartes públiques.",
+    "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantín l’accés remot activat si compartixes cartes públiques.",
   "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud.",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":
