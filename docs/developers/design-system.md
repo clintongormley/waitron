@@ -577,7 +577,8 @@ event. Set the notice's `retrying` argument
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
 `readUnreachable`. Pass the queue a `retryRead` callback that returns the read promise, as the
-Dashboard and the till both do; the Dashboard also passes one to the correction dialog. The queue's
+Dashboard and the till both do; the Dashboard and the till's own time (`TillOwnTime`) also pass one
+to the correction dialog. The queue's
 own Retry read button uses it too, and dispatches `retry-attendance` only without it. Pass `finishedDayHref(day)` to draw
 an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
 an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app

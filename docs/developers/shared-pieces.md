@@ -387,8 +387,9 @@ take-the-worker's-time buttons, and **Finished days** with each day's worked tot
 connection failure. The dashboard supplies `finishedDayHref` so eligible Finished days rows
 open the worker’s day over **To approve**, with the shared `rowLinkChevron`. The dashboard’s
 `row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
-to **To approve**. On the Dashboard, pass `retryRead` to the queue and the correction dialog
-so the panel can restore focus after the read. Without it, the panel sends `retry-attendance`.
+to **To approve**. Pass the queue a `retryRead` that returns the read, as both apps do, and pass one to the
+correction dialog too, so the panel and their own **Retry read** buttons can restore focus after
+the read. Without it, both send `retry-attendance`.
 Use `onApprovalEvents` for that event and `retry-attendance-command` on both components. The till's
 `till-hours-approval-screen` and the dashboard's `dashboard-hours-approval-screen` own the reads.
 The till's screen also owns its commands and day editor; the dashboard's uses
