@@ -2475,13 +2475,16 @@ describe("a parked counter bill from Find a bill", () => {
       expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "3.50");
       expect(receipt()).toHaveProperty("value", "separate");
       emit(receipt(), "wt-change", { value: "part" });
+      await type(el, "amount", "5.00");
       await pressBack(el);
+      await discardUnsavedLeave(el);
       await expect.poll(() => inDialog(el, "[data-pay-way]")).not.toBeNull();
       expect(inDialog(el, 'input[name="way"]:checked')).toHaveProperty("value", "contribution");
       expect(dialog(el)?.shadowRoot?.activeElement).toBe(
         inDialog(el, 'input[value="contribution"]'),
       );
       await choosePayWay(el, "contribution");
+      expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "3.50");
       expect(receipt()).toHaveProperty("value", "separate");
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     },
@@ -2511,7 +2514,7 @@ describe("a parked counter bill from Find a bill", () => {
       .poll(() => inDialog(el, 'input[name="way"]:checked'))
       .toHaveProperty("value", "whole");
     await choosePayWay(el, "contribution");
-    expect(inDialog(el, '[data-amount-pay] [name="amount"]')).not.toHaveProperty("value", "3.50");
+    expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "");
   });
 
   it("keeps Defer payment in handheld Pay from Find a bill and returns there on Cancel", async () => {

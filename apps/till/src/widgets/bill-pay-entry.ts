@@ -88,7 +88,7 @@ export interface EntryOptions extends ChargeOptions {
 export class BillPayEntry {
   #parkedReceipt: boolean | null = null;
 
-  leaveParkedAmount(amount: string): void {
+  leaveParkedAmount(amount = this.pay.amount): void {
     this.opts.setTypedAmountValue(amount);
     this.opts.setOwnReceipt(this.#parkedReceipt);
     void focusIn(this.pay, 'input[value="contribution"]');
@@ -425,7 +425,7 @@ export class BillPayEntry {
           this.opts.chooseWay("contribution");
         }
         this.opts.reviewAmount();
-        if (this.pay.unpaidPark) return;
+        if (this.pay.unpaidPark) return void this.opts.backFromChild("amount");
         this.pay.payHistory?.enterPayChild("amount-review");
         void this.opts.focusButton("wt-top-bar");
       },
