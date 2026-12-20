@@ -246,7 +246,7 @@ export async function refuseGoodwillGivenAway(
 
 /**
  * The dish lines the reopened bill `billId` charges as last closed, read as
- * {@link changeSinceLastClose} reads them: those of a row its closing could still take money off.
+ * {@link changeSinceLastClose} reads them: those of a row still charged above 0.00.
  * Throws as it does for a bill whose invoice it cannot read.
  */
 export async function dishLinesStillCharged(tx: Transaction, billId: string): Promise<Set<string>> {

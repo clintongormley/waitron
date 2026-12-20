@@ -58,7 +58,8 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`).
  * A bill holding no dish files a whole credit of its invoice. Every other reopened bill a dish on
- * this one came from closes first ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
+ * this one came from, while it still charges that dish, closes first
+ * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -522,7 +523,7 @@ async function fileCorrection(
 
 /**
  * Closes, as `split`, every still-reopened bill that, as last closed, still charges a dish line now
- * on `billId` (`dishLinesStillCharged`), so that dish is never on two live receipts once `billId` issues, delivering
+ * on `billId` (`dishLinesStillCharged`), so that dish is never charged on two live receipts once `billId` issues, delivering
  * each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
  * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.

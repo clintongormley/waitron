@@ -4,8 +4,8 @@ import { expect, it } from "vitest";
 
 /**
  * Every server file that files a sale with core's `recordSale` is listed here. A file that issues a
- * bill calls `closeReopenedSourcesFirst` before it, so a dish moved off a reopened bill is never on
- * two live receipts; an advance ticket links no dish and need not. Weaker than its name: it reads
+ * bill calls `closeReopenedSourcesFirst` before it, so a dish moved off a reopened bill is never
+ * charged on two live receipts; an advance ticket links no dish and need not. Weaker than its name: it reads
  * text, finding `recordSale(` and `closeReopenedSourcesFirst(` in non-test `.ts` files under
  * `apps/server/src` (not `testing/`). It does not see a call through another name, and it checks
  * only that the first `closeReopenedSourcesFirst(` comes before the first `recordSale(` in the file,

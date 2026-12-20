@@ -1531,7 +1531,8 @@ then Close → `copied_bill.unanswered`, nothing filed; answered "normal" → Cl
   issue is kept: the payment stays pending, and the next completion pass issues both bills.
 - Two reopened bills that each took a dish of the other: the bill closed first is filed first, so
   until the second is filed, in the same transaction, the dish it took is charged on both bills'
-  documents.
+  documents. Whether to accept that order or refuse the exchange is with the watcher
+  (lane L's questions, 20 December); not decided.
 
 ### Task 2b.2: Pay for items on a printed bill becomes reopen and move
 
