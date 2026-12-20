@@ -18,11 +18,11 @@ export const ATTENDANCE_EMAIL_WORDS = {
     missingIn: "fitxar l’entrada",
     missingOut: "fitxar la sortida",
     subject: "Fitxatges pendents: {businessDay}",
-    text: "El {businessDay}, a {venueName}, et va faltar {missing}. Corregeix les hores quan tornis a fitxar l’entrada.",
+    text: "El {businessDay}, a {venueName}, no vas {missing}. Corregeix les hores quan tornis a fitxar l’entrada.",
   },
   "ca-ES-valencia": {
     missingBoth: "fitxar l’entrada o l’eixida",
     missingOut: "fitxar l’eixida",
-    text: "El {businessDay}, a {venueName}, et va faltar {missing}. Corregix les hores quan tornes a fitxar l’entrada.",
+    text: "El {businessDay}, a {venueName}, no vas {missing}. Corregix les hores quan tornes a fitxar l’entrada.",
   },
 } as const;

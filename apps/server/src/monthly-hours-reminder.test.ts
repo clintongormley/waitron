@@ -106,11 +106,12 @@ it.each(["send", "resolved", "moved"])(
           },
           mail,
         );
-        expect(april.subject).toBe("Revisa les hores · abril del 2026");
+        expect(april.subject).toBe("Revisa les hores d’abril del 2026");
+        expect(april.text).toContain("Les hores d’abril del 2026 es tanquen");
         expect(april.text).toContain("tria abril del 2026");
-        expect(reminder.subject).toBe("Revisa les hores · gener del 2026");
+        expect(reminder.subject).toBe("Revisa les hores de gener del 2026");
         expect(reminder.text).toBe(
-          `Hi ha ${issue}. Les hores es tanquen el 5 de febr. 2026 00:00.\n\n${action} Hores i tria gener del 2026\nhttps://box.test/hours`,
+          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00.\n\n${action} Hores i tria gener del 2026\nhttps://box.test/hours`,
         );
       }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);

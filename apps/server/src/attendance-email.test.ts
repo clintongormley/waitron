@@ -126,10 +126,10 @@ it.each([
 ] as const)("names missing starts and both missing times in %s", (regionalLocale, finish) => {
   const reminder = { ...message, regionalLocale };
   expect(attendanceReminderMessage({ ...reminder, missingKinds: ["in"] }).text).toContain(
-    "et va faltar fitxar l’entrada.",
+    "no vas fitxar l’entrada.",
   );
   expect(attendanceReminderMessage(reminder).text).toContain(
-    `et va faltar fitxar l’entrada o ${finish}.`,
+    `no vas fitxar l’entrada o ${finish}.`,
   );
 });
 function decode(message: string) {
@@ -456,7 +456,7 @@ describe("attendance_question queue owner", () => {
     expect(sent()[0]).toMatchObject({
       to: message.recipient,
       subject: "Fitxatges pendents: 2026-01-05",
-      text: `El 2026-01-05, a Madrid, et va faltar ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
+      text: `El 2026-01-05, a Madrid, no vas ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
     });
   });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {

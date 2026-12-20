@@ -1,3 +1,4 @@
+import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { fillTemplate } from "./fill-template.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
@@ -122,15 +123,17 @@ export function monthlyHoursReminderMail(deps: {
         timeZone: close.clock.timeZone,
       });
       const words = mailWords(MONTHLY_HOURS_EMAIL_WORDS, regionalLocale ?? language);
-      return {
-        subject: fillTemplate(words.subject, { month }),
-        text: fillTemplate(words.text, {
+      const render = (template: string) =>
+        fillTemplate(regionalLocale ? catalanTemplate(template, { month, date }) : template, {
           count: String(count),
           issue: count === 1 ? words.one : words.many,
           month,
           date,
           url: hoursUrl,
-        }),
+        });
+      return {
+        subject: render(words.subject),
+        text: render(words.text),
         staffNotice: {
           class: "monthly_hours_reminder",
           displayName: venue,

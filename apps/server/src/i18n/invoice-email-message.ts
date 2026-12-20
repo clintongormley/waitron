@@ -1,10 +1,12 @@
+import { catalanPrefix } from "./catalan-mail.js";
+
 type Sentence = (title: string, number: string, total: string, name: string) => string;
 
 const spanish: Sentence = (title, number, total, name) =>
   `Adjuntamos la ${title} ${number}, de ${total}. ${name}`;
 
 const catalan: Sentence = (title, number, total, name) =>
-  `Us adjuntem la ${title} ${number}, per un import de ${total}. ${name}`;
+  `Us adjuntem la ${title} ${number}, per un import ${catalanPrefix("de", total)}${total}. ${name}`;
 
 const sentences: Readonly<Partial<Record<string, Sentence>>> = {
   "es-ES": spanish,

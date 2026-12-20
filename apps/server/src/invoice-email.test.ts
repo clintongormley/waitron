@@ -1,3 +1,4 @@
+import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
 import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
@@ -934,4 +935,14 @@ describe("readInvoiceEmailPrivacy reads the privacy facts", () => {
     ).toEqual(expected);
     expect(asked).toEqual([saleId]);
   });
+});
+
+it.each([
+  ["ca-ES", "1,50 €", "d’1,50 €"],
+  ["ca-ES-valencia", "11,20 €", "d’11,20 €"],
+  ["ca-ES", "19,69 €", "de 19,69 €"],
+])("uses the article for %s and %s", (locale, total, amount) => {
+  expect(invoiceEmailSentence(locale, "F1", "FF/1", total, "Bistro")).toContain(
+    `per un import ${amount}.`,
+  );
 });
