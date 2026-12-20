@@ -2487,7 +2487,7 @@ export const en = {
   "table.move_bill_heading": "Move {bill} to:",
   "table.move_bill_destination_unreadable": "Could not read the destination's bills.",
   "table.to_counter": "The counter",
-  "held.move_to_table": "Move to table",
+  "held.move_to_table": "Move to a table",
   "held.no_tables": "There are no tables to move it to",
   "counter.moved_to_table": "Moved to {table}",
   "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
@@ -5592,7 +5592,7 @@ export const es: Record<StringKey, string> = {
   "table.move_bill_destination_unreadable":
     "No se pudieron cargar las cuentas de la mesa de destino.",
   "table.to_counter": "El mostrador",
-  "held.move_to_table": "Pasar a mesa",
+  "held.move_to_table": "Mover a una mesa",
   "held.no_tables": "No hay mesas a las que pasarlo",
   "counter.moved_to_table": "Pasado a {table}",
   "counter.held_move_draft_conflict":

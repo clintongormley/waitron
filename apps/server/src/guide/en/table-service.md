@@ -517,7 +517,7 @@ If you keep a cancelled dish's charge, pay the bill.
 
 ## Move a parked order to a table {#move-parked-order}
 
-On **Counter**, open the order and choose **Move to table** from its **⋮** menu.
+On **Counter**, open the order and choose **Move to a table** from its **⋮** menu.
 Waitron saves the order before you pick a table. If you cancel, the saved order stays open.
 To discard an unsent order, choose **Discard** from the same menu.
 
