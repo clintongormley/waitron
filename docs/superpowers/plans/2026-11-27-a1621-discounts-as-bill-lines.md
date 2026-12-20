@@ -215,6 +215,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   name and policy snapshot as `adjustments` copies them (`adjustments.ts:56-60`); `requested_by`,
   `approved_by`, `note`, `given_at`. CHECKs pin one target shape per row and the action/percent/amount
   pairing. Indexes on each foreign key column.
+  _2026-12-20 (found during lane L's A1950 work): `shared_from` on a copied percentage and on each
+  amount made from one names the percentage first given while that row exists; spec 6.4's note of
+  that date._
 - **D4. An abandoned bill's pending rows are deleted by a trigger.** Spec 6.4 says "deleted with the
   bill's other open state", but nothing deletes a bill: abandoning only sets its status, and lines of
   a bill that is not open can be neither deleted nor written (`packages/db/triggers/core.sql:132-150`,

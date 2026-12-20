@@ -37,7 +37,7 @@ import {
 import { keptCancelledAmong } from "./kept-cancelled-dishes.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
-import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
+import { keptOf, noteDiscountOrigin, sharedFromOf } from "./bill-discounts-moves.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
@@ -265,7 +265,7 @@ async function keepSharesOfRegroupedLines(
     for (const [lineId, amount] of rest) {
       noteDiscountOrigin(
         tx,
-        await moveShare(tx, share.id, amount, { ...keptOf(share), lineId }),
+        await moveShare(tx, share.id, amount, { ...keptOf(share), lineId }, sharedFromOf(share)),
         share.id,
       );
     }

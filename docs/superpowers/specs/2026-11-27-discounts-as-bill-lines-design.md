@@ -258,6 +258,22 @@ transferred to a new bill, the 10% discount goes with them").
 - A **card declined** in Pay for items puts the items back (`putItemsBack`,
   `apps/server/src/bill-payments.ts:2343`); their share of an amount goes back with them and the copied percentage is dropped (**builder's call**).
 
+_2026-12-20 (builder's extension of the watcher's call, `~/waitron-campaign-l/questions.md`,
+"WATCHER 2026-12-20 10:31", which cleared only a share returning to its source bill; found during
+lane L's A1950 work): while the percentage first given is held, it counts once wherever its
+copies and the dishes carrying it meet again. A copied percentage, and each amount made from one on a dish or set-menu
+row, keeps the id of the percentage first given. Copies stop recognising each other once that
+percentage is deleted (staff remove or replace it, its bill's invoice is written, or its bill is
+abandoned): the foreign key on `shared_from` (ON DELETE SET NULL) empties the link, and dishes that
+then meet two copies take the percentage twice. A copy arriving at a bill that holds that percentage, or another copy of it,
+adds nothing, and the amounts made from it on that bill's dishes and set-menu rows are deleted.
+Dishes leaving a bill whose amount was split off an amount the destination holds give their part
+of it back into that amount. A percentage given on the destination itself is a separate discount:
+what the dishes bring still combines with it. Reopen to split gives a printed bill's discounts
+again with no link to anything. Pinned by `apps/server/src/bill-discounts-moves.test.ts`, "dishes
+moving back to the bill holding the discount their share came from", and the "drops" cases in
+`apps/server/src/bill-discounts-moves.set-menus.test.ts`._
+
 **A set-menu discount when every dish placed in its set menu moves**: it moves with them and
 attaches to the set menu the destination's grouping forms from those dishes, if one of that type
 holds them; otherwise it is flagged there (**watcher's proposal**, carrying over plan D51).

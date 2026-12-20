@@ -390,6 +390,23 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     ]);
   });
 
+  it("names the row given as the one a new share was shared from", async () => {
+    const source = await bill();
+    const target = await bill();
+    const percent = await give({ workingOrderId: source });
+    const from = await give({ workingOrderId: source, ...amountOff(1000), position: 2 });
+    const columns = await values({
+      lineId: await burger(target),
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+    });
+    const share = await inTx((tx) => moveShare(tx, from, 300, columns, percent));
+    expect((await held([target])).find(({ id }) => id === share)).toMatchObject({
+      amount: 300,
+      sharedFrom: percent,
+    });
+  });
+
   it("sets an amount row to a new total, refusing a row that is not an amount and a total of nothing or of more than it holds", async () => {
     const order = await bill();
     const percent = await give({ workingOrderId: order });
