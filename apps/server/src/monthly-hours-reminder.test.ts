@@ -1,4 +1,4 @@
-import { monthlyReminderCases } from "./i18n/report-mail-expected-words.js";
+import { monthlyReminderCases } from "./testing/i18n/report-mail-expected-words.js";
 import { expect, it } from "vitest";
 import { CORE_MIGRATIONS, dayCutoverChanges, outgoingMail, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";

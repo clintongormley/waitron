@@ -1,4 +1,4 @@
-import { regionalNotice } from "./i18n/report-mail-expected-words.js";
+import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { createServer, type Socket, type AddressInfo } from "node:net";

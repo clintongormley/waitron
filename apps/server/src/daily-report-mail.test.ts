@@ -1,4 +1,4 @@
-import { expectedDailyReport } from "./i18n/report-mail-expected-words.js";
+import { expectedDailyReport } from "./testing/i18n/report-mail-expected-words.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
