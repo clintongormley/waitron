@@ -2360,6 +2360,10 @@ describe("a handheld's zones", () => {
   it.each(["phone-portrait", "till"])(
     "opens an unplaced basket in the selected seating area on %s",
     async (kind) => {
+      if (kind === "till") {
+        await pageAt(1180, 820);
+        onTestFinished(resetPage);
+      }
       const chosen = selection(["room", "garden"], kind === "till" ? null : "garden");
       const { el, api } = kind === "till" ? await mount(chosen) : await mountHandheld(chosen);
       const zone = kind === "till" ? "room" : "garden";
@@ -2384,6 +2388,13 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
       expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
       expect(page.getByText("A name").query()).toBeNull();
+      if (kind === "till") {
+        const search = screen
+          .shadowRoot!.querySelector("till-menu-browser")!
+          .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
+        await userEvent.click(search, { timeout: 1500 });
+        expect(search.matches(":focus-within")).toBe(true);
+      }
       await page.getByText("A table", { exact: true }).click();
       const id = screen.store.id;
       const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
@@ -2395,13 +2406,17 @@ describe("a handheld's zones", () => {
         moveBill,
       });
       Object.assign(api, {
-        getSeatBooking: vi.fn().mockResolvedValue({
-          booking: null,
-          warnings: [{ guestName: "Ada", tableLabel: "T1", time: "21:00" }],
-        }),
+        getSeatBooking: vi
+          .fn()
+          .mockRejectedValueOnce(new TypeError())
+          .mockResolvedValue({
+            booking: null,
+            warnings: [{ guestName: "Ada", tableLabel: "T1", time: "21:00" }],
+          }),
       });
       await page.getByText("T1", { exact: true }).click();
       await vi.waitFor(() => expect(page.getByText("T1 · Guests").query()).toBeTruthy());
+      await page.getByRole("button", { name: "Try again" }).click({ timeout: 1500 });
       await vi.waitFor(() =>
         expect(page.getByText("Booking “Ada” starts on T1 at 21:00.").query()).toBeTruthy(),
       );
@@ -2429,7 +2444,7 @@ describe("a handheld's zones", () => {
       await page.getByRole("button", { name: "No guests", exact: true }).click();
       await vi.waitFor(() =>
         expect(
-          page.getByText("This dish has a discount, so it can't go back to New order.").query(),
+          page.getByText("Moving this order to a table would lose a dish discount.").query(),
         ).toBeTruthy(),
       );
       const seated = tableIn("T1", zone);

@@ -29,6 +29,8 @@ import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
+import { readContentLanguages } from "@waitron/menu";
+import { offerModifiers } from "./working-order-pricing.js";
 import { requireDishSelection } from "./line-recall.js";
 import {
   moveBillDraftsToParty,
@@ -245,6 +247,8 @@ async function moveBillOnce(
   await refuseReopenedBills(tx, [billId]);
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
+  let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
+  const choices = new Map<string, ReturnType<typeof offerModifiers>["options"]>();
   if (placement) {
     if (path.partyId !== null || destination.kind !== "free" || options.allergy !== undefined)
       throw new AppError("management.request_invalid", { field: "placement" });
@@ -258,6 +262,7 @@ async function moveBillOnce(
     if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
       throw new AppError("management.request_invalid", { field: "placement" });
     const { lines, parents } = await readEditableOrder(tx, billId);
+    parked = parents;
     if (
       lines.some(
         (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
@@ -275,6 +280,10 @@ async function moveBillOnce(
       menuItemIds,
       withDefault: false,
     });
+    if (parents.some((dish) => dish.optionSnapshots.length)) {
+      const languages = await readContentLanguages(tx, cfg.locale);
+      for (const offer of offers) choices.set(offer.id, offerModifiers(offer, languages).options);
+    }
     const offered = new Set(offers.map((offer) => offer.id));
     for (const menuItemId of menuItemIds) {
       if (!offered.has(menuItemId))
@@ -415,7 +424,6 @@ async function moveBillOnce(
     const draftLines: DraftLineInput[] = [];
     const assignments: { guestId: string; index: number }[] = [];
     if (placement) {
-      const { parents } = await readEditableOrder(tx, billId);
       const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
       const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
       const mismatch = () =>
@@ -425,7 +433,7 @@ async function moveBillOnce(
       for (const input of parseDraftLines(placement.lines)) {
         let remaining = stringToThousandths(input.quantity);
         while (remaining > 0) {
-          const dish = parents[next++];
+          const dish = parked[next++];
           if (
             !dish ||
             dish.menuItemId !== input.menuItemId ||
@@ -433,7 +441,7 @@ async function moveBillOnce(
             dish.setMenuId !== (input.setMenuId ?? null)
           )
             throw mismatch();
-          await requireDishSelection(tx, cfg, partyId, dish, input);
+          requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
           remaining -= decimalToThousandths(dish.quantity);
           if (remaining < 0) throw mismatch();
           const guestId = guests.get(dish.id);
@@ -445,7 +453,7 @@ async function moveBillOnce(
           });
         }
       }
-      if (next !== parents.length || assignments.length !== ticks.length) throw mismatch();
+      if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }

@@ -20,7 +20,7 @@ import { toDraftLineInput } from "../state/draft-lines.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { isNetworkFailure } from "../api/client.js";
 import { writeWithClosedZone } from "../widgets/late-send-prompts.js";
-import { codeMessage } from "../i18n/codes.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { tableWriteError } from "../state/refusal-errors.js";
 import type { TillCounterPlacement, CounterPlacementOptions } from "./till-counter-placement.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -30,12 +30,20 @@ export class OrderDestination extends LitElement {
   static override styles = [
     baseStyles,
     tableWarningBandStyles,
+    ...firstReadNoticeStyles,
     actionChoiceStyles,
     tablePartyActionStyles,
     tablePickerStyles,
     css`
       :host {
         display: contents;
+      }
+      wt-step-sheet:not([modal])::part(rows) {
+        padding-inline: var(--wt-space-4);
+      }
+      wt-step-sheet::part(layer) {
+        inset-inline: var(--start) var(--end);
+        --wt-row-actions-sheet-inline-inset: 0px;
       }
       wt-step-sheet::part(heading) {
         color: var(--wt-color-text);
@@ -165,7 +173,7 @@ export class OrderDestination extends LitElement {
         this.refusal = fill(t("floor.destination_missing"), {
           dish: lineProductName(line.product),
         });
-      else if (e.code === "line_recall.discounted") this.refusal = codeMessage(e.code);
+      else if (e.code === "line_recall.discounted") this.refusal = t("floor.destination_discount");
       else if (e.code === "meal_end.already_issued") this.refusal = t("meal_end.ticket_found");
       else {
         this.floor = undefined;
@@ -182,6 +190,13 @@ export class OrderDestination extends LitElement {
     await this.seated(tableId, id);
   }
 
+  async #readBookings(table: TableState) {
+    this.bookings = undefined;
+    const seating = { table, heading: shownName(table), booking: undefined };
+    const answer = await readSeatBooking(this.options.api(), seating);
+    if (this.table === table) this.bookings = { ...seating, ...answer };
+  }
+
   #guestStep() {
     const count = Number(this.guests);
     const busy = this.options.placing() || !this.bookings;
@@ -189,9 +204,16 @@ export class OrderDestination extends LitElement {
       if (!busy && count > 0) void this.#seat(count);
     };
     const booking = this.bookings?.booking;
-    return html`${booking ? bookingWarning({ ...booking, guestName: booking.name }) : nothing}
-      ${this.bookings?.warnings?.map(bookingWarning)}
-      ${this.bookings?.failed ? formMessage(t("seat.bookings_failed")) : nothing}
+    const warnings = this.bookings?.warnings ?? [];
+    return html`${
+        booking || warnings.length
+          ? html`<div class="table-warning-bands">
+              ${booking ? bookingWarning({ ...booking, guestName: booking.name }) : nothing}
+              ${warnings.map(bookingWarning)}
+            </div>`
+          : nothing
+      }
+      ${this.bookings?.failed ? firstReadNotice({ failed: "seat.bookings_failed" }, () => this.#readBookings(this.table!), true) : nothing}
       ${guestPad(
         this.guests,
         (e) => {
@@ -223,13 +245,13 @@ export class OrderDestination extends LitElement {
     return html`<wt-step-sheet
       ${trackDialog()}
       open
-      modal
+      .modal=${!insets.start}
       focus-sheet
       heading-back
       .busy=${this.options.placing()}
       .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(picking ? "floor.destination_table" : "floor.destination_heading")}
       .backLabel=${picking ? t("action.back") : ""}
-      style=${styleMap(orderSheetPlacement(insets))}
+      style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
         if (this.table) this.table = undefined;
@@ -256,11 +278,7 @@ export class OrderDestination extends LitElement {
                     this.guests = "";
                     this.refusal = "";
                     this.table = table;
-                    this.bookings = undefined;
-                    const seating = { table, heading: shownName(table), booking: undefined };
-                    void readSeatBooking(this.options.api(), seating).then((answer) => {
-                      if (this.table === table) this.bookings = { ...seating, ...answer };
-                    });
+                    void this.#readBookings(table);
                   },
                   { zones, newOrder, empty: t("floor.booking_no_tables") },
                 )}`

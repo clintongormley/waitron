@@ -1,3 +1,5 @@
+import { VENUE_SERVICE } from "./modules.js";
+import { addOptionList, addExtraList } from "./testing/working-order.test-support.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -692,6 +694,20 @@ it.each([false, "unasked"] as const)(
 
 it("takes the guest count and draft from the till when seating an unplaced order", async () => {
   const { app, headers, tableId } = await fixture();
+  const { extras, options } = await inTx(v, async (tx) => {
+    const burger = v.productId("Burger");
+    const option = await addOptionList(tx, burger, "Bread", ["White", "Brown"]);
+    const extra = await addExtraList(tx, burger, "Side salad");
+    await publishWorkingMenu(tx, v.counter.menuId);
+    return {
+      options: [{ listId: option.listId, labelId: option.labelIds[1]! }],
+      extras: [{ listId: extra.listId, picks: [{ productId: extra.productId, quantity: 1 }] }],
+    };
+  });
+  const lines = [
+    { menuItemId: v.counterItem("Burger"), quantity: "2", options, extras },
+    { menuItemId: v.counterItem("Tarta"), quantity: "1" },
+  ];
   const id = randomUUID();
   const parked = await app.request("/api/working-orders", {
     method: "POST",
@@ -701,32 +717,42 @@ it("takes the guest count and draft from the till when seating an unplaced order
       unplaced: true,
       dining: "eat_in",
       zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: v.counterItem("Burger"), quantity: "1" }],
+      lines,
     }),
   });
   expect(parked.status).toBe(200);
-  const guestId = await inTx(v, async (tx) => {
+  const guestIds = await inTx(v, async (tx) => {
     const owner = { orderId: id };
     await writePartyAllergy(
       tx,
       owner,
       {
         answer: "allergies",
-        guests: [{ who: "Guest", allergens: { milk: {} } }],
+        guests: [
+          { who: "Guest", allergens: { milk: {} } },
+          { who: "Second guest", allergens: { eggs: {} } },
+        ],
       },
       OPERATOR,
     );
-    const guest = (await readPartyAllergy(tx, owner)).guests[0]!;
-    const [dish] = await tx
+    const { guests } = await readPartyAllergy(tx, owner);
+    const dishes = await tx
       .select()
       .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, id));
-    await setAllergyLineTicks(tx, owner, [{ guestId: guest.id, workingLineId: dish!.id }]);
-    return guest.id;
+      .where(eq(workingOrderLines.workingOrderId, id))
+      .orderBy(workingOrderLines.lineNo);
+    const burgers = dishes.filter((dish) => dish.parentLineId === null);
+    await setAllergyLineTicks(
+      tx,
+      owner,
+      guests.map((guest, index) => ({ guestId: guest.id, workingLineId: burgers[index]!.id })),
+    );
+    return guests.map((guest) => guest.id);
   });
   const reopened = await app.request(`/api/working-orders/${id}`, { headers });
   const held = (await reopened.json()) as { revision: number; unplaced?: boolean };
   expect(held.unplaced).toBe(true);
+  const offersRead = vi.spyOn(VENUE_SERVICE, "listZoneOffers");
   const response = await app.request(`/api/bills/${id}/move`, {
     method: "POST",
     headers,
@@ -738,7 +764,7 @@ it("takes the guest count and draft from the till when seating an unplaced order
       placement: {
         revision: held.revision,
         guestCount: 2,
-        lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+        lines,
       },
     }),
   });
@@ -746,7 +772,19 @@ it("takes the guest count and draft from the till when seating an unplaced order
   expect(result).toMatchObject({ billId: id, partyId: expect.any(String) });
   const [draft] = await inTx(v, (tx) => readDrafts(tx, result.partyId));
   const allergy = await inTx(v, (tx) => readPartyAllergy(tx, result.partyId));
-  expect(allergy.ticks).toEqual([
-    { guestId, draftLineId: draft!.lines[0]!.id, workingLineId: null },
+  expect(offersRead.mock.calls.filter((call) => call[2]?.menuItemIds?.length === 1)).toHaveLength(
+    0,
+  );
+  expect(draft!.lines).toMatchObject([
+    { menuItemId: v.item("Burger"), options, extras },
+    { menuItemId: v.item("Burger"), options, extras },
+    { menuItemId: v.item("Tarta") },
   ]);
+  expect(allergy.ticks).toHaveLength(2);
+  for (const [index, guestId] of guestIds.entries())
+    expect(allergy.ticks).toContainEqual({
+      guestId,
+      draftLineId: draft!.lines[index]!.id,
+      workingLineId: null,
+    });
 });

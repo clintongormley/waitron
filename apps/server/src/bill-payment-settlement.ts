@@ -550,7 +550,7 @@ async function issueOrSettleWhenFullyPaid(
   const receiptOrder = await readReceiptOrder(tx, workingOrderId, { atIssuance: true });
   await tx
     .update(workingOrders)
-    .set({ label: receiptOrder.orderLabel, status: "settled", settledAt })
+    .set({ label: receiptOrder.orderLabel, status: "settled", unplaced: false, settledAt })
     .where(eq(workingOrders.id, workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
   await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
