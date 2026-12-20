@@ -45,7 +45,8 @@ it("exports each transfer sent or resolved once, including their own withdrawal"
       await tx.insert(departmentTransferRequests).values([
         {
           ...pair,
-          id: "a",
+          id: "z",
+          createdAt: "2026-11-21T17:00:00.000Z",
           status: "accepted",
           senderId: "bea",
           resolvedBy: "ana",
