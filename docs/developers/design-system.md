@@ -1114,6 +1114,9 @@ What each element sends, and what its code does not show at a glance:
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
+  Set `--wt-menu-row-label-size` to change label size. To restore the standard size inside a
+  smaller menu, use `--wt-menu-row-default-label-size` (1rem). The till’s order and table menus
+  use the larger of that size and `--wt-font-size-md`.
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
   supplies its own inset.

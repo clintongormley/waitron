@@ -147,6 +147,14 @@ export function finishTableButton(finish: () => void, disabled = false) {
 }
 
 export const tablePartyActionStyles = css`
+  .bill-menu,
+  .party-menu,
+  .floor-table-menu,
+  .bill-switcher-menu,
+  [data-draft-move-to] {
+    --wt-menu-row-label-size: max(var(--wt-menu-row-default-label-size), var(--wt-font-size-md));
+  }
+
   wt-menu-row > wt-icon[slot="leading"] {
     inline-size: var(--wt-font-size-xl);
     block-size: var(--wt-font-size-xl);

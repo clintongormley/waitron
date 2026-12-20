@@ -395,6 +395,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     await pageAt(390, 844);
     try {
       const el = await mountScreen(three, "wo-2");
+      el.style.setProperty("--wt-menu-row-label-size", "var(--wt-font-size-md)");
       const picker = switcher(el)!;
       await userEvent.click(picker.shadowRoot!.querySelector("button")!);
       const sheet = actionSheetPart(picker.shadowRoot!, "sheet");
