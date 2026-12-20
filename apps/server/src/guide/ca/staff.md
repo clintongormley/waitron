@@ -178,7 +178,10 @@ pots veure el mateix plat a `staff-actions.json`.
 
 Consulta `service-actions.json` per a les teves accions en comandes i en el servei de taula. Hi
 apareix una comanda de taulell aparcada només si vas ser l’última persona que la va aparcar.
-Consulta `department-transfers.json` per als traspassos entre departaments que vas resoldre.
+Consulta `department-transfers.json` per als traspassos entre departaments que vas demanar
+o resoldre. Si vas retirar una sol·licitud teva, veuràs quan la vas enviar i quan la vas retirar.
+En `handover-activations.json` veuràs quan vas canviar de servidor i si el canvi va ser
+controlat o d’emergència.
 
 Mira `staff-actions.json` per als comptes, els esborranys i les línies que se t’atribueixen, les
 alertes que vas atendre, l’activitat registrada, els correus relacionats amb tu, els tiquets que vas

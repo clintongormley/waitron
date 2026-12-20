@@ -150,9 +150,13 @@ const catalanReadme: ReadmeWords = {
         "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
+    "handover-activations.json": {
+      holds: "quan vas canviar de servidor i si el canvi va ser controlat o d’emergència.",
+      use: "Permet seguir els canvis de servidor principal.",
+    },
     "department-transfers.json": {
       holds:
-        "els traspassos entre departaments que vas resoldre, inclosos els que vas retirar, amb el número de comanda, els identificadors dels departaments, el resultat i la data i l’hora de la resolució.",
+        "els traspassos entre departaments que vas demanar o resoldre, inclosos els que vas retirar. Cada entrada indica el número de comanda, els identificadors dels departaments i l’estat. El camp createdAt indica quan vas enviar la sol·licitud i resolvedAt, quan la vas resoldre. Si la vas enviar i resoldre, hi veuràs tots dos moments.",
       use: "Serveix per seguir les comandes que passen d’un departament a un altre.",
     },
     "payment-actions.json": {
@@ -331,9 +335,14 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when.",
         use: "Used to account for workforce decisions at the venue.",
       },
+      "handover-activations.json": {
+        holds:
+          "when you switched to another box and whether the switch was controlled or an emergency.",
+        use: "Used to track changes of the main box.",
+      },
       "department-transfers.json": {
         holds:
-          "the department transfers you resolved, including those you withdrew, with the order number, department IDs, outcome and when you resolved each one.",
+          "the department transfers you requested or resolved, including withdrawals. Each entry gives the order number, department IDs and status. createdAt shows when you sent the request and resolvedAt shows when you resolved it. If you did both, you see both times.",
         use: "Used to track how orders move between departments.",
       },
       "payment-actions.json": {
@@ -511,9 +520,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
+      "handover-activations.json": {
+        holds: "cuándo cambiaste de servidor y si el cambio fue controlado o de emergencia.",
+        use: "Se usa para seguir los cambios de servidor principal.",
+      },
       "department-transfers.json": {
         holds:
-          "los traspasos entre departamentos que resolviste, incluidos los que retiraste, con el número de pedido, los identificadores de los departamentos, el resultado y la fecha y hora de la resolución.",
+          "los traspasos entre departamentos que solicitaste o resolviste, incluidos los que retiraste. Cada entrada indica el número de pedido, los identificadores de los departamentos y el estado. En createdAt verás cuándo enviaste la solicitud y en resolvedAt, cuándo la resolviste. Si hiciste ambas cosas, verás las dos fechas y horas.",
         use: "Se usa para seguir los pedidos que pasan de un departamento a otro.",
       },
       "payment-actions.json": {

@@ -183,7 +183,9 @@ Solo verás cuándo aparcaste un pedido de mostrador si fuiste la última person
 En las cuentas reabiertas, las salidas sin pagar, los cierres con pago aplazado y las
 respuestas sobre cuentas copiadas, verás el número de pedido, tu papel y la hora.
 Consulta `department-transfers.json` para ver los traspasos entre departamentos que
-resolviste.
+solicitaste o resolviste. Si retiraste tu propia solicitud, verás cuándo la enviaste y cuándo la retiraste.
+En `handover-activations.json` verás cuándo cambiaste de servidor y si el cambio fue
+controlado o de emergencia.
 
 Busca en `staff-actions.json` las cuentas, los borradores y las líneas que se te atribuyen,
 las alertas que atendiste, tu actividad registrada, los correos relacionados contigo,

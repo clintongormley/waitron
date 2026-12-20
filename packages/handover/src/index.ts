@@ -46,3 +46,4 @@ export type {
 } from "./envelope.js";
 
 import "./errors.js";
+export { HANDOVER_PERSONAL_DATA } from "./personal-data.js";
