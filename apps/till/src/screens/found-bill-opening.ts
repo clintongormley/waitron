@@ -42,7 +42,7 @@ import type {
   HistoricalReceiptOpening,
   TillDocumentDelivery,
 } from "./till-document-delivery.js";
-import { standsAsFullInvoice } from "./ticket-delivery.js";
+import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { NO_RECEIPT_PRINTER } from "../widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
@@ -203,7 +203,7 @@ export class FoundBillOpening {
   }
 
   async openHistoricalReceipt(
-    row: HistoricalReceiptOpening,
+    row: HistoricalReceiptOpening & { useInvoiceBill?: boolean },
     cancellation?: CancellingItem | (() => boolean),
     fill?: GiveBackFill,
   ): Promise<void> {
@@ -261,11 +261,16 @@ export class FoundBillOpening {
       } else {
         const result = await api.getTransactionReceipt(saleId, { signal: controller.signal });
         if (!current()) return;
+        const billId =
+          workingOrderId ??
+          (row.useInvoiceBill && deliversAsFullInvoice(result)
+            ? (result.workingOrderId ?? null)
+            : null);
         this.host.setResult(result);
-        this.host.showTicket(workingOrderId ?? undefined, {
+        this.host.showTicket(billId ?? undefined, {
           kind: "invoice",
           saleId,
-          workingOrderId,
+          workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
           found: row.found,
         });
@@ -309,6 +314,7 @@ export class FoundBillOpening {
     await this.openHistoricalReceipt({
       saleId: receipt.saleId,
       workingOrderId: null,
+      useInvoiceBill: true,
       refundId: null,
     });
   }
@@ -375,7 +381,12 @@ export class FoundBillOpening {
     if (this.host.drill?.kind !== "find-bill") return;
     this.host.deferredClose().foundSelectionChanged();
     const { saleId } = event.detail;
-    await this.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+    await this.openHistoricalReceipt({
+      saleId,
+      workingOrderId: null,
+      refundId: null,
+      useInvoiceBill: true,
+    });
     if (
       this.host.historicalReceipt?.kind === "invoice" &&
       this.host.historicalReceipt.saleId === saleId

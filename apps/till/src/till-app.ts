@@ -418,7 +418,12 @@ export class TillApp extends LitElement {
     invoiceNumber: () => this.result?.invoiceNumber ?? "",
     openInvoice: async (saleId) => {
       const before = this.historicalReceipt;
-      await this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+      await this.#opening.openHistoricalReceipt({
+        saleId,
+        workingOrderId: null,
+        refundId: null,
+        useInvoiceBill: true,
+      });
       const now = this.historicalReceipt;
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },

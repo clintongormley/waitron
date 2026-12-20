@@ -340,6 +340,24 @@ describe("Change customer from Find a bill", () => {
     return { el, ticket, control, getTransactionDeliveries };
   }
 
+  it("Corrected details keep bill delivery and separate corrective retry", async () => {
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
+    const { control, getTransactionDeliveries } = await filed(failedDetails, {
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        invoiceNumber: "FF-0007",
+        invoiceType: "F1",
+        workingOrderId: "wo-4",
+      }),
+      getInvoiceDeliveries,
+    });
+    await vi.waitFor(() =>
+      expect(control("send-again")?.textContent?.trim()).toBe("Send R/2 again"),
+    );
+    expect(getTransactionDeliveries).toHaveBeenCalledWith("corrective-2");
+    expect(getInvoiceDeliveries).toHaveBeenCalledWith("wo-4");
+  });
+
   it("sends the corrective that could not be sent again from beside the end line, through Find a bill's retry", async () => {
     const retryTransactionEmail = vi.fn().mockResolvedValue({
       ...failedDetails.corrective.sent,

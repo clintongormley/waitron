@@ -9,18 +9,20 @@ Read at `61f95850d7`. The request is in `docs/backlog.md:691` and `docs/backlog/
 
 ## Current design
 
-- `DESIGN.md:2182–2186` → Current drawings → After payment. Owner approved `till/be`, `bf` and till redesign §§7.12–7.13 on 26 Nov 2026. Use `7-receipt` from `2026-12-08-one-refund-window-design.md` §4 for actions, approved 8 Dec, superseding `bf`’s actions.
+- `DESIGN.md:2182–2186` → Current drawings → After payment. `till/be`, `bf` and till redesign §§7.12–7.13 listed as approved in DESIGN.md:2182–2186; no owner quote found. Use `7-receipt` from `2026-12-08-one-refund-window-design.md` §4 for actions, approved 8 Dec, superseding `bf`’s actions.
 
 ## Pieces used
 
 - Keep `till-refund-acknowledgment.ts` for amounts, time and Original, `till-receipt-screen.ts` and `till-receipt-preview.ts` for the panel, number, tables and footer, and `../widgets/ticket-actions.ts` for rows.
 - Keep `till-ticket-view.ts` for status and buttons, `till-receipt-screen.ts` for refusals, `../widgets/invoice-email-dialog.ts` for the address and `print-again-sheet.ts` for printer choice. Formats and Patterns stay unchanged.
 
-## Which document is sent (watcher decision pending)
+## Which document is sent (watcher clearance, 20 December at 22:27)
 
-Proposed default for Original and corrections is the same delivery as opening the bill in Find a bill. A never-reopened bill sends its own full invoice. After reopening, the bill can send the latest version and accompanying documents even though the ticket shows the original (`receipt-version.ts:28–34,69–109`). A details correction can then appear in both the panel and the correction retry line. Confirm this choice before building. Changing which documents a bill sends or combining the controls is outside this proposal.
+Use the same delivery for all three openings because Find a bill already passes the bill ID for that sale’s row (found-bill-opening.ts:192–201). A never-reopened bill sends its own full invoice. After reopening, the bill can send the latest version and accompanying documents even though the ticket shows the original (`receipt-version.ts:28–34,69–109`). A details correction can then appear in both the panel and the correction retry line. Changing which documents a bill sends or combining the controls is outside this proposal.
 
 ## One pull request
+
+Keep till-app.ts growth below 27 lines (7,168 of 7,195 at planning).
 
 - [ ] First add **Refund Original shows billed F1 delivery and sends Email and Print** in `till-app-find-bill.test.ts`. Return the bill ID in the receipt fixture. Click Original with distinct refund, sale and bill IDs. Watch transaction reads fail the bill assertions. Check the sent email on screen, then separately email a copy and use `printAgain` for A4. Expect `getReceiptPrintStatus` and `getInvoiceDeliveries` before and after each action, `requestEmailDelivery` and `requestPrintDelivery` with bill ID, address or printer and fresh key.
 - [ ] In `transaction-receipt-api.test.ts` add **Receipt names only its own bill**. Compare `testing/full-invoice-give-back.ts`’s `fullInvoice` with `seedReissuedReceipt`. Watch the billed F1 fail for missing ID. The reissue must omit it even with one related bill. Keep `sale.not_found` on billed transaction delivery.

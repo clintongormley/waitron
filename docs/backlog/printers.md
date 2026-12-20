@@ -205,11 +205,9 @@ venue at commit `30c1c1c564` with 250 bills a day and seed 1.
 
 <a id="reprint-kitchen-tickets-and-other-printouts-laid-out-again-for-any-printer"></a>
 
-## A4 layouts and full invoice delivery status
+## A4 layouts
 
 - **A4.** Decide whether kitchen tickets, payment slips and reports need an A4 layout.
-
-- A billed full invoice opened from a refund’s original or an open correction cannot load its delivery status. The till opens it without the bill ID and the transaction route refuses billed sales.
 
 ## Share printed logo dots per library photo (A1308 dv16 M3)
 
