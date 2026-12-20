@@ -128,7 +128,10 @@ export class VenueSettingsScreen extends LitElement {
       ${repeat(
         panels,
         (panel) => panel.key,
-        (panel) => panel.render(this.#reportConnection(panel.key)),
+        (panel) =>
+          panel.render(
+            tab === "venue" || tab === "business" ? this.#reportConnection(panel.key) : undefined,
+          ),
       )}
     </div>`;
   }
