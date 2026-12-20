@@ -626,14 +626,17 @@ free** has no tick of its own: its money is refunded with the bill's paid dishes
 all.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. If a ticked dish's bill was paid on an earlier day and you do not
-have **Issue corrective receipts and invoices**, someone who has it enters their PIN. A ticked dish
-whose preparation has started also needs **Approve discounts**. When a payment was taken in a way this device does not take, the window says
+**Back** leaves the table open. To tick **Refund** you need **Take payments** yourself; nobody
+else's PIN can stand in for it. If a ticked dish's receipt is from an earlier business day you also
+need **Issue corrective receipts and invoices**, and a ticked dish whose preparation has started needs
+**Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
+When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
 Once the table is finished, each paid bill with ticked dishes has them taken off, and its corrected
-receipt prints, or is emailed when the bill's receipt was. A **Refund** window lists each such bill;
-choose one to refund what it is now overpaid. When there is only one, it opens straight away.
+receipt prints, or is emailed when the bill's receipt was and the box can send email. A **Refund**
+window lists each bill now paid over; choose one to refund the difference. When there is only one,
+it opens straight away.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is

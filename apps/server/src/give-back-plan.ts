@@ -65,7 +65,7 @@ export interface GiveBackRequest {
   /** `"cash"` or a card's tender id, as the read's `ways` name them. */
   way: string;
   cashInstead?: true;
-  /** The cancels the window filled in after Cancel and refund or Finish table was opened with. */
+  /** The cancels the window filled in after Cancel and refund was opened with. */
   fromCancel?: string[];
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
    * only for a give-back that files one. */

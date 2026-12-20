@@ -326,7 +326,8 @@ function readExtras(tx: Transaction, dishId: string) {
 }
 /**
  * {@link removeFromLine} for several whole dish portions of one till row at once, each with its
- * extras (plan D32): the kitchen is told in one correction, as for one grouped line of them.
+ * extras (plan D32): the kitchen is told in one correction, as for one grouped line of them, unless
+ * `kitchenTold`.
  */
 export async function removePortions(
   tx: Transaction,
