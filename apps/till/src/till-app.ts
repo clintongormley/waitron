@@ -2424,13 +2424,8 @@ export class TillApp extends LitElement {
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    return deviceScreen(
-      this.formFactor,
-      this.#deviceNavigation(),
-      this.counterServiceZoneId,
-      requested,
-      this.floorAllZones,
-    );
+    const { formFactor, counterServiceZoneId: counter, floorAllZones } = this;
+    return deviceScreen(formFactor, this.#deviceNavigation(), counter, requested, floorAllZones);
   }
 
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
