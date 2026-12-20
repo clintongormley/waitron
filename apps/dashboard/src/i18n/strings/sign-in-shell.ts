@@ -196,8 +196,7 @@ export const catalanSignInAndShell = {
   "permission_sign_in.stop_explanation":
     "Amb «Atura» es tanca aquest inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
   "permission_sign_in.stop": "Atura",
-  "permission_sign_in.unresolved":
-    "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per continuar.",
+  "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "permission_sign_in.read_again": "Torna a comprovar",
   "person.email": "Correu electrònic",
   "profile.data_copy_download": "Descarrega una còpia de les teves dades",
@@ -269,8 +268,7 @@ export const valencianSignInAndShell = {
   "permission_sign_in.stop_explanation":
     "Amb «Para» es tanca este inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
   "permission_sign_in.stop": "Para",
-  "permission_sign_in.unresolved":
-    "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per a continuar.",
+  "permission_sign_in.unresolved": "No s’ha confirmat el compte del tauler.",
   "staff.add_passkey": "Afig una clau d’accés",
   "tax_office.notice_ready": "Pots guardar les factures corresponents a {month} fins a les {time}.",
   "tax_office.notice_restarted":

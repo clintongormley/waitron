@@ -136,6 +136,8 @@ dashboard dialog holding staged input. Top to bottom:
   - Nothing on a required language.
   - On a base language that still has regional versions, Remove is disabled, with a muted hint
     under the row: "Remove {regional names} first." This is today's rule (`content_languages.remove_versions`).
+    _2026-12-20, A2183: the hint now says only what failed, "Can't be removed with {languages} in
+    use.", under CLAUDE.md §3's refusal rule._
 
   A regional version's row adds a muted "· blank names use {base}".
   Removing a row strikes its name through in muted text and turns its button into **Undo** (`undo`
