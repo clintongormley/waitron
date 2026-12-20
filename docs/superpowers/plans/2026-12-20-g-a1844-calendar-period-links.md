@@ -11,8 +11,9 @@ Start in `packages/venue-service/src/dashboard/`.
   over your week or special day. Open the pencil in another tab to edit on **Periods**
   without losing unsaved hours.
 - Reuse `data-own-click` as in `season-chips.ts` and `followDayLink` from
-  `opening-hours-day.ts`. Skip `packages/ui/src/item-edit-link.ts` because it keeps
-  a disabled link’s address and lacks the pencil’s title.
+  `opening-hours-day.ts`. This keeps the Calendar link handler, title and
+  accessible name together without extending the shared menu link `itemEditLink`
+  (it has no title input and its label sets swatch styling).
 
 ## Current design
 
@@ -24,13 +25,17 @@ Start in `packages/venue-service/src/dashboard/`.
 - [A1844 §§2 and 4.4](../specs/2026-12-04-items-open-as-links-design.md), owner, 4 Dec 2026 ·
   “all edit-items should be actual links”.
 
+The Periods destination and unchanged Back behaviour need watcher clearance.
+If cleared, record the decision in [§2](../specs/2026-12-04-items-open-as-links-design.md)
+with the other exceptions and link it here.
+
 ## Pieces used
 
 - Keep `painter-frame.ts`, `paint-row.ts`, `period-colour-styles.ts` and `paint-grid.ts`
   for controls, swatches and hours, `packages/ui/src/components/wt-choice-tile.ts`
   for selection and `period-dialog.ts` for the window and page.
-- Both screens require `venue.configure` to edit (`index.ts`, `../routes.ts` lines 349–363
-  and 1110). With only `venue.view` you get no pencil.
+- Both screens require `venue.configure` to edit (`index.ts:165–197`).
+  Saving a period calls `gated` at `../routes.ts:1110` (permission at line 356). With only `venue.view` you get no pencil.
 
 ## One pull request
 
@@ -38,7 +43,8 @@ Start in `packages/venue-service/src/dashboard/`.
    expect links to `/periods/period/p1` and `/periods/period/p2` respectively. Use
    `captureAppLinks` as in `season-chips.test.ts`. Click and Enter open the right period
    once. Ctrl-click reaches the browser without opening it here. Check Calendar’s
-   address, selection and draft stay put. In `special-day-painter.test.ts` expect a
+   address, selection and draft stay put. Cancel returns focus to the pencil.
+   Check the special-day zone has no edit link. In `special-day-painter.test.ts` expect a
    disabled button during the offer to add dates and a link afterwards.
    Run `pnpm --filter @waitron/venue-service exec vitest run season-painter.test.ts special-day-painter.paint.test.ts special-day-painter.test.ts`.
    Expect the missing links to fail.
@@ -46,7 +52,8 @@ Start in `packages/venue-service/src/dashboard/`.
    with the existing open action in `pots`. In `paint-row.ts` use that pair for
    `PaintPot.edit`. Draw one `<a href>` without an underline using `followDayLink`
    and `data-own-click`. Keep the translated label, title, focus ring, tap size and test id.
-   Keep a disabled button during loading, failed reads or an offer. Leave zones, Closed,
+   Only the special-day painter disables the pencil during loading, failed reads or
+   an offer. Keep its disabled button without an address. Leave zones, Closed,
    New period, day selection and special-day links alone.
 3. **Check navigation.** Rerun the tests with `opening-hours-paths.test.ts` for encoding,
    `opening-hours-screen.{painter,special-day}.test.ts` for Back and unsaved hours,
@@ -55,8 +62,8 @@ Start in `packages/venue-service/src/dashboard/`.
    extra history step. Back from a list edit and Save or Cancel on a fresh link
    return to Periods.
 4. **Show both routes.** Try Ctrl/Cmd-click, middle-click, right-click → Open in new tab
-   and Copy link. Show each painter beside the same period on **Periods** in the PR,
-   English and Spanish, light and dark, desktop and 390 px. Keep pictures local.
+   and Copy link. Inspect English and Spanish, light and dark, desktop and 390 px.
+   Show one example per painter beside **Periods** in the PR, one per width. Keep pictures local.
    Update `apps/server/src/guide/{en,es}/opening-hours.md` under `#periods` and record
    this slice in `docs/backlog.md` and `docs/backlog/dashboard.md`. Leave A1844 open.
 
