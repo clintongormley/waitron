@@ -2434,6 +2434,8 @@ describe("a handheld's zones", () => {
     ["menu", false, true, "reopen"],
     ["menu", false, true, "late"],
     ["menu", false, false, "other bill"],
+    ["menu", true, false, "other bill"],
+    ["menu", false, false, "all zones"],
   ] as const)(
     "order-first return to %s (phone %s, repriced %s, %s)",
     async (start, phone, repriced, visit) => {
@@ -2453,6 +2455,11 @@ describe("a handheld's zones", () => {
           hasOpenTab: false,
         },
       ]);
+      if (visit === "all zones") {
+        await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+        await allZones(el);
+        await navigate(el, "Menu");
+      }
       if (start === "floor") el.startNewOrder();
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       const screen = counter(el)!;
@@ -2569,6 +2576,12 @@ describe("a handheld's zones", () => {
       );
       await vi.waitFor(() => expect(drafts.drafts).toHaveLength(0));
       if (visit === "other bill") {
+        if (phone) {
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("till-table-order-screen")?.orderId).toBe("other"),
+          );
+          return;
+        }
         await vi.waitFor(() =>
           expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull(),
         );
@@ -2589,6 +2602,10 @@ describe("a handheld's zones", () => {
       expect(next.store.unplaced).toBe(true);
       expect(next.store.lines).toHaveLength(0);
       expect(el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+      if (visit === "all zones") {
+        await allZones(el);
+        return;
+      }
       next.store.addProduct(next.products[0]!, "1");
       await sendNewOrder(next);
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
