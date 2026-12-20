@@ -1594,6 +1594,7 @@ describe("units-screen", () => {
     await expect.poll(() => listedKeys(el).sort()).toEqual(["u1", "u2"]);
     expect(api.background.getContentLanguages).not.toHaveBeenCalled();
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
   it("retries languages above the loaded units without refreshing the rows", async () => {
@@ -1607,7 +1608,8 @@ describe("units-screen", () => {
     expect(root.querySelector("[role=alert]")?.textContent).toContain(
       t("content_languages.load_error"),
     );
-    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
     expect(api.background.getContentLanguages).toHaveBeenCalledOnce();
     expect(api.background.listUnitsWithProductCounts).not.toHaveBeenCalled();
@@ -1872,6 +1874,20 @@ describe("units-screen", () => {
       ),
     );
     expect(inUseDialog(el).open).toBe(false);
+  });
+
+  it("retries Products when the screen has no Units address", async () => {
+    history.replaceState(null, "", "/");
+    const listUnitProducts = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(inUseProducts);
+    const el = await mount(stubApi({ listUnitProducts }));
+    unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => inUseDialog(el).open).toBe(true);
+    expect(location.pathname).toBe("/");
   });
 
   it("retries a failed Products link without adding another Back step", async () => {

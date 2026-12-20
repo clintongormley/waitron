@@ -529,7 +529,10 @@ export class SpecialDayPainter extends LitElement {
     this.seasonAsked = asked;
     const token = (this.seasonToken = {});
     this.seasonPending = dates.length > 0;
-    if (!this.seasonPending) return;
+    if (!this.seasonPending) {
+      this.seasonFailed = null;
+      return;
+    }
     return this.api.readSeasonDays(dates).then(
       (read) => {
         if (token !== this.seasonToken) return;

@@ -423,6 +423,19 @@ describe("dashboard-overview-screen", () => {
     expect(overdue.top - sellers.bottom).toBeCloseTo(16);
   });
 
+  it("names both local failures in one panel", async () => {
+    const failed = vi.fn().mockRejectedValue({ status: 500, code: "server.internal" });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+      api: stubApi({ getSalesOverview: failed, getOverdueOrders: failed }),
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    const alert = root.querySelector("[role=alert]")!;
+    expect(alert.textContent).toContain(t("overview.sales_failed"));
+    expect(alert.textContent).toContain(t("overview.overdue_failed"));
+  });
+
   it("retries sales and overdue orders together, then only the remaining failure", async () => {
     setLocale("en");
     const sales = vi
@@ -444,6 +457,7 @@ describe("dashboard-overview-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
     expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(root.querySelector("[data-test=overdue]")).toBeNull();
     expect(root.querySelector("[role=alert]")?.textContent).toContain("Can't reach the box.");
     const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]")!;
     retry().focus();

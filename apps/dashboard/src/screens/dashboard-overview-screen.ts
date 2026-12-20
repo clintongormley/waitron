@@ -1,3 +1,5 @@
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -9,11 +11,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, t } from "../i18n/t.js";
-import {
-  dashboardReadNotice,
-  dashboardReadNoticeStyles,
-  dashboardReadError,
-} from "../widgets/dashboard-read-notice.js";
+import { dashboardReadNoticeStyles, dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -141,13 +139,12 @@ export class OverviewScreen extends LitElement {
     const sales = this.#queries.failure("getSalesOverview");
     const overdue = this.#queries.failure("getOverdueOrders");
     if (!sales && !overdue) return nothing;
-    const showSales =
-      sales &&
-      (!overdue ||
-        dashboardReadError(sales.error).unreachable ||
-        !dashboardReadError(overdue.error).unreachable);
-    return html`<div data-test=${showSales ? "error" : "overdue-error"}>
-      ${dashboardReadNotice(showSales ? sales.error : overdue?.error, () => this.#load(true), t(showSales ? "overview.sales_failed" : "overview.overdue_failed"))}
+    const salesError = sales && dashboardReadError(sales.error, t("overview.sales_failed"));
+    const ordersError = overdue && dashboardReadError(overdue.error, t("overview.overdue_failed"));
+    const unreachable = salesError?.unreachable || ordersError?.unreachable;
+    const message = [salesError?.message, ordersError?.message].filter(Boolean).join(" ");
+    return html`<div data-test=${sales ? "error" : "overdue-error"}>
+      ${firstReadNotice(unreachable ? "unreachable" : { failed: message }, readStateCopy(currentLocale()), () => this.#load(true), true)}
     </div>`;
   }
 
@@ -158,11 +155,7 @@ export class OverviewScreen extends LitElement {
     return html`
       <h1>${t("overview.title")}</h1>
       ${this.#failure()} ${this.overview ? this.#renderOverview(this.overview) : nothing}
-      ${
-        overdueOrders !== null || this.overdueErrorKey !== null
-          ? this.#renderOverdue(overdueOrders)
-          : nothing
-      }
+      ${overdueOrders !== null ? this.#renderOverdue(overdueOrders) : nothing}
     `;
   }
 
@@ -231,11 +224,11 @@ export class OverviewScreen extends LitElement {
   }
 
   // Keep the server’s worst-first order until the user sorts.
-  #renderOverdue(orders: OverdueOrder[] | null): TemplateResult {
+  #renderOverdue(orders: OverdueOrder[]): TemplateResult {
     return html`
       <wt-card data-test="overdue">
         <h2 slot="header">${t("overview.overdue_title")}</h2>
-        ${orders === null ? nothing : this.#renderOverdueBody(orders)}
+        ${this.#renderOverdueBody(orders)}
       </wt-card>
     `;
   }

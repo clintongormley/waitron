@@ -228,6 +228,23 @@ describe("the season under the paint", () => {
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
   });
 
+  it("removes the failed season read with the last date", async () => {
+    const { painter } = await mountFailing();
+    part(painter, "add-dates")!.click();
+    await settle(painter);
+    painter
+      .shadowRoot!.querySelector("add-dates-calendar")!
+      .dispatchEvent(
+        new CustomEvent("remove-dates", {
+          detail: { dates: [DEC_14, DEC_15, DEC_25] },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    await settle(painter);
+    expect(part(painter, "season-error")).toBeNull();
+  });
+
   it("restores season hours behind painted edits without saving", async () => {
     const { painter, writes } = await mountFailing();
     chip(painter, "paint-p2").click();
@@ -246,6 +263,9 @@ describe("the season under the paint", () => {
     await expect.poll(() => grid(painter).underlay.get(DEC_15)).toEqual([dinner("20:00", "23:30")]);
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
     expect(part(painter, "season-error")).toBeNull();
+    await expect
+      .poll(() => frame(painter).shadowRoot!.querySelector("h2")?.matches(":focus"))
+      .toBe(true);
     expect(writes).toEqual([]);
   });
 
