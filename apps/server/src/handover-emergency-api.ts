@@ -105,7 +105,7 @@ import { venueTimeZoneIn } from "./venue-time-zone.js";
 export interface Declaration {
   binding: HandoverBinding;
   wordingVersion: "a1018-emergency-v3";
-  locale: "en" | "es";
+  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia";
   statements: { sourceSwitchedOff: true; noParallelRecovery: true; missingTailAccepted: true };
   reason: string;
   lastCopy: EmergencyCopy;
@@ -213,7 +213,8 @@ function parse(raw: unknown) {
   if (!isRecord(statements) || Object.keys(statements).length !== 3) refuseRequest("statements");
   if (typeof reason !== "string" || reason.trim() === "" || reason.length > 500)
     refuseRequest("reason");
-  if (locale !== "en" && locale !== "es") refuseRequest("locale");
+  if (locale !== "en" && locale !== "es" && locale !== "ca-ES" && locale !== "ca-ES-valencia")
+    refuseRequest("locale");
   if (provider !== undefined && provider !== null) refuseRequest("provider");
   const expectedCopy = raw.expectedCopy;
   if (
@@ -238,7 +239,7 @@ function parse(raw: unknown) {
       missingTailAccepted: true,
     } as const,
     reason,
-    locale: locale as "en" | "es",
+    locale: locale as Declaration["locale"],
     signIn: raw.signIn,
     expectedCopy: {
       ...(source === "mirror-copy"

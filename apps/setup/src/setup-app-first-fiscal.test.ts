@@ -5,8 +5,8 @@ import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
 import { SetupApp } from "./setup-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
-import { shellEn } from "./i18n/strings/shell.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { shellCa, shellEn } from "./i18n/strings/shell.js";
+import { initialOwnerCa, initialOwnerStrings } from "./screens/initial-owner-strings.js";
 import { venue, initial, wizardApi } from "../test/first-setup-browser.js";
 const mounted: HTMLElement[] = [];
 beforeEach(() => sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY));
@@ -122,6 +122,7 @@ it("keeps the mounted fiscal setup in the language selected in the wizard", asyn
 
 it.each([
   ["en", "English"],
+  ["ca", "Catalan"],
   ["ca-ES-valencia", "Valencian"],
 ])(
   "sends the chosen %s working language in the real Live claim request",
@@ -835,6 +836,8 @@ for (const [locale, expected, ownerStrings] of [
     "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar.",
     initialOwnerStrings.es,
   ],
+  ["ca-ES", shellCa["shell.first_setup.clock_step_unsaved"], initialOwnerCa],
+  ["ca-ES-valencia", shellCa["shell.first_setup.clock_step_unsaved"], initialOwnerCa],
 ] as const)
   it(`${locale}: activation says why setup cannot finish when the clock note cannot be saved`, async () => {
     try {

@@ -1387,7 +1387,11 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it.each(localesAndThemes)(
+it.each([
+  ...localesAndThemes,
+  { locale: "ca-ES", theme: "light" as const },
+  { locale: "ca-ES-valencia", theme: "light" as const },
+])(
   "a wrong master key shows the wrong-key line naming the backup's key ($locale, $theme)",
   async ({ locale, theme }) => {
     setLocale(locale);
@@ -1396,7 +1400,9 @@ it.each(localesAndThemes)(
     await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
     await typeBackupMasterKey(el, WRONG_MASTER_KEY);
     await userEvent.click(q(el, "[data-test=emergency-backup]"));
-    const line = MASTER_KEY_FIELD_WORDS[locale === "es-ES" ? "es" : "en"].wrongKey(OLDER_KEY_NAME);
+    const language =
+      locale === "ca-ES" || locale === "ca-ES-valencia" ? locale : locale === "es-ES" ? "es" : "en";
+    const line = MASTER_KEY_FIELD_WORDS[language].wrongKey(OLDER_KEY_NAME);
     await vi.waitFor(() => expect(keyField(el)!.error).toBe(line));
     expect(line).toContain(OLDER_KEY_NAME);
     await keyField(el)!.updateComplete;
@@ -1457,9 +1463,14 @@ it.each([
   },
 );
 
-it.each(["en-GB", "es-ES"])(
+it.each([
+  ["en-GB", "en"],
+  ["es-ES", "es"],
+  ["ca-ES", "ca-ES"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+])(
   "requires all emergency declarations and explains the one-way choice in %s",
-  async (locale) => {
+  async (locale, expectedLocale) => {
     setLocale(locale);
     const { el, posts } = await mount();
     await authenticate(el);
@@ -1489,7 +1500,7 @@ it.each(["en-GB", "es-ES"])(
       signIn,
       statements: { sourceSwitchedOff: true, noParallelRecovery: true, missingTailAccepted: true },
       reason: saved.reason,
-      locale: locale.startsWith("es") ? "es" : "en",
+      locale: expectedLocale,
     });
   },
 );

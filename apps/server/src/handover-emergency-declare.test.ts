@@ -207,6 +207,7 @@ function service(
           body: {
             binding: unknown;
             wordingVersion: string;
+            locale: string;
             lastCopy: { identifier: string; lastChangeAtMs: number | null };
           };
         };
@@ -586,6 +587,23 @@ it("previews a saved declaration after restart and refuses changed activity", as
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "signs the confirmed language %s and keeps it on replay",
+  async (locale) => {
+    const s = service();
+    const body = { ...request, locale };
+    const first = await s.post(body);
+    expect(first.status).toBe(200);
+    expect(first.body.declaration?.body.locale).toBe(locale);
+    expect(
+      verifyEnvelope(first.body.declaration, "declaration", () => nodeSigningPublicKey(spareKey))
+        .valid,
+    ).toBe(true);
+    expect(await s.post(body)).toEqual(first);
+    expect((await s.post(request)).body.error?.code).toBe("handover.request_invalid");
+  },
+);
+
 it("records a signed declaration before answering, then replays without asking the source", async () => {
   const s = service();
   const first = await s.post();
@@ -624,6 +642,9 @@ it.each([
   [{ reason: "" }, "handover.request_invalid"],
   [{ reason: "x".repeat(501) }, "handover.request_invalid"],
   [{ statements: { ...request.statements, unrecognised: true } }, "handover.request_invalid"],
+  [{ locale: "ca" }, "handover.request_invalid"],
+  [{ locale: "es-ES" }, "handover.request_invalid"],
+  [{ locale: "ca-ES-unknown" }, "handover.request_invalid"],
   [{ provider: "cloud" }, "handover.request_invalid"],
 ] as const)("refuses invalid input %j before any operation is recorded", async (change, code) => {
   expect((await service().post({ ...request, ...change })).body.error?.code).toBe(code);
