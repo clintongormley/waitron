@@ -1093,7 +1093,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         .fn()
         .mockRejectedValueOnce(refusal())
         .mockRejectedValue({ code: "authorization.not_permitted" }),
-      listRefundAuthorizers: vi
+      listApprovers: vi
         .fn()
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
         .mockResolvedValue([]),
@@ -1116,8 +1116,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         .fn()
         .mockRejectedValueOnce(refusal())
         .mockRejectedValue({ code: "authorization.not_permitted" }),
-      listRefundAuthorizers: vi.fn(
-        (options?: { signal?: AbortSignal }) =>
+      listApprovers: vi.fn(
+        (_rights: unknown, options?: { signal?: AbortSignal }) =>
           new Promise((_resolve, reject) =>
             options?.signal?.addEventListener("abort", () =>
               reject(new DOMException("aborted", "AbortError")),
@@ -1137,7 +1137,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
       await el.updateComplete;
-      expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+      expect(api.listApprovers).toHaveBeenCalledOnce();
       expect(finishDialog(el)!.busy).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
@@ -1158,7 +1158,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         .fn()
         .mockRejectedValueOnce(refusal())
         .mockRejectedValue({ code: "authorization.not_permitted" }),
-      listRefundAuthorizers: people.call,
+      listApprovers: people.call,
     });
     await openFinish(el);
     await choose(el, true);
@@ -1689,8 +1689,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ]);
         for (const body of sent()) expect(body).not.toHaveProperty("override");
         expect(prompt(el)).toBeNull();
-        expect(api.listApprovers).not.toHaveBeenCalled();
-        expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
+        expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
+          signal: expect.any(AbortSignal),
+        });
+        expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
         for (const storage of [localStorage, sessionStorage])
           for (const key of Object.keys(storage))
             expect(storage.getItem(key)).not.toContain("7777");
@@ -1832,6 +1834,31 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await flush(el, 8);
     expect(finish.mock.calls[4]![3]).toEqual(command);
     expect(tableOrder(el)).toBeNull();
+  });
+
+  it("asks the holders of sale.rectify when the box refuses a dish ticked Refund for want of it", async () => {
+    const listApprovers = vi.fn().mockResolvedValue([{ personId: "r1", displayName: "Rosa" }]);
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal())
+        .mockRejectedValueOnce({ code: "authorization.not_permitted" })
+        .mockResolvedValue({ state: "closed" }),
+      listApprovers,
+    });
+    await openFinish(el);
+    await choose(el, true);
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(listApprovers).toHaveBeenCalledWith("sale.rectify", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(approval(el)!.authorizers).toEqual([{ personId: "r1", displayName: "Rosa" }]);
+    emit(approval(el)!, "override-confirm", { personId: "r1", pin: "2468" });
+    await flush(el, 10);
+    expect(vi.mocked(api.finishTable).mock.calls[2]![3]).toMatchObject({
+      approver: { personId: "r1", pin: "2468" },
+    });
   });
 
   it("asks the same approver again without retaining the PIN when an approved answer is lost", async () => {

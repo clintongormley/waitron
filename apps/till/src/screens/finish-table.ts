@@ -830,7 +830,7 @@ export class FinishTable {
     const asked = open.composition;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const all = await asked.api.listRefundAuthorizers({ signal: limit.signal });
+      const all = await asked.api.listApprovers("sale.rectify", { signal: limit.signal });
       if (this.host.finishingTable?.composition !== asked || !this.host.finishCurrent(asked))
         return;
       const authorizers =
