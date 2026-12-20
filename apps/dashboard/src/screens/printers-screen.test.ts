@@ -6331,12 +6331,188 @@ it("shows a failed agent rename and lets Cancel discard the draft", async () => 
 const previewDialog = (el: PrintersScreen) =>
   q(el, "dashboard-print-job-preview") as HTMLElementTagNameMap["dashboard-print-job-preview"];
 
-it("opens the selected job preview and closes it", async () => {
+it("keeps a linked printout alone when the saved queue filter hides it", async () => {
+  history.replaceState(null, "", "/printers/view/queue");
+  const api = stubApi();
+  const first = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(first.el);
+  const table = q(first.el, "[data-test=jobs-table]") as import("@waitron/ui").WtDataTable;
+  table.chooseFilter("status", ["done"]);
+  await flush(first.el);
+  first.el.remove();
+  history.replaceState(null, "", "/printers/view/queue/printout/j1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  expect(
+    (q(el, "[data-test=jobs-table]") as import("@waitron/ui").WtDataTable).shownKeys(),
+  ).toEqual(["j2"]);
+  expect(previewDialog(el).job?.id).toBe("j1");
+  expect(previewDialog(el).next).toBe(false);
+  expect(previewDialog(el).previous).toBe(false);
+});
+
+it("leaves a linked printout closed after Back during the first read", async () => {
+  history.replaceState(null, "", "/printers/view/queue");
+  const api = stubApi();
+  const sample = await api.getPrintJobPreview("sample");
+  let finish!: () => void;
+  vi.mocked(api.getPrintJobPreview)
+    .mockClear()
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve(sample);
+      }),
+    );
+  const { el } = await mountSharedPrinter(api);
+  await flush(el);
+  const menu = q(el, "[data-test=print-job-actions-j1]")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  await userEvent.click(trigger);
+  q(el, "[data-test=view-job-j1]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => vi.mocked(api.getPrintJobPreview).mock.calls).toEqual([["j1"]]);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/printers/view/queue");
+  finish();
+  await flush(el);
+  expect(previewDialog(el).open).toBe(false);
+  expect(trigger.matches(":focus")).toBe(true);
+});
+
+it("drops a linked printout when access to the queue is refused", async () => {
+  history.replaceState(null, "", "/printers/view/queue/printout/j2/page/2");
+  const api = stubApi({
+    listRecentJobs: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+  });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  expect(location.pathname).toBe("/printers/view/queue");
+  expect(api.getPrintJobPreview).not.toHaveBeenCalled();
+  expect(tablePanel(el, "jobs-table")).toBeTruthy();
+});
+
+it("follows Forward to a linked printout while an older page loads", async () => {
+  history.replaceState(null, "", "/printers/view/queue");
+  const api = stubApi();
+  let finish!: () => void;
+  const older = new Promise<typeof jobs>((resolve) => {
+    finish = () => resolve([]);
+  });
+  const delivered = Array.from({ length: 100 }, (_, i) => ({ ...jobs[1]!, id: String(i) }));
+  let showLinked!: () => void;
+  const linked = new Promise<typeof jobs>((resolve) => {
+    showLinked = () => resolve(delivered);
+  });
+  vi.mocked(api.listRecentJobs)
+    .mockResolvedValue(delivered)
+    .mockResolvedValueOnce(delivered)
+    .mockReturnValueOnce(older)
+    .mockReturnValueOnce(linked);
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  q(el, "[data-test=view-job-0]")!.click();
+  await flush(el);
+  history.back();
+  await expect.poll(() => previewDialog(el).open).toBe(false);
+  q(el, "[data-test=older-print-jobs]")!.click();
+  await expect.poll(() => vi.mocked(api.listRecentJobs).mock.calls).toEqual([[], [1]]);
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/printers/view/queue/printout/0");
+  finish();
+  await flush(el);
+  q(el, "[data-test=older-print-jobs]")!.click();
+  showLinked();
+  await flush(el);
+  expect(vi.mocked(api.listRecentJobs).mock.calls).toEqual([[], [1], []]);
+  expect(previewDialog(el).job?.id).toBe("0");
+});
+
+it("returns to the queue when the next linked printout has disappeared", async () => {
+  history.replaceState(null, "", "/printers/view/queue/printout/j1");
   const api = stubApi();
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
-  q(el, "[data-test=view-job-j1]")!.click();
+  vi.mocked(api.getPrintJobPreview).mockRejectedValueOnce({ code: "print_job.not_found" });
+  q(el, "[data-test=preview-next]")!.click();
   await flush(el);
+  expect(previewDialog(el).open).toBe(false);
+  expect(location.pathname).toBe("/printers/view/queue");
+  expect(jobsRefusal(el)?.message).toContain(codeMessage("print_job.not_found"));
+});
+
+it("loads the linked page first on retry and closes on that page", async () => {
+  const path = "/printers/view/queue/printout/j2/page/3";
+  history.replaceState(null, "", path);
+  const api = stubApi();
+  vi.mocked(api.listRecentJobs).mockRejectedValueOnce({ code: "connection.failed" });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  await flush(el);
+  expect(vi.mocked(api.listRecentJobs).mock.calls).toEqual([[3]]);
+  expect(api.getPrintJobPreview).not.toHaveBeenCalled();
+  expect(location.pathname).toBe(path);
+  retryIn(tablePanel(el, "jobs-table"))!.click();
+  await flush(el);
+  expect(vi.mocked(api.listRecentJobs).mock.calls).toEqual([[3], [3]]);
+  expect(vi.mocked(api.getPrintJobPreview).mock.calls).toEqual([["j2"]]);
+  expect(previewDialog(el).open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe("/printers/view/queue");
+  await flush(el);
+  expect(previewDialog(el).open).toBe(false);
+  expect(q(el, "a[data-test=view-job-j2]")?.getAttribute("href")).toBe(path);
+  expect(q(el, "a[data-test=view-job-j1]")?.getAttribute("href")).toBe(
+    "/printers/view/queue/printout/j1",
+  );
+  q(el, "[data-test=view-job-j2]")!.click();
+  await flush(el);
+  expect(location.pathname).toBe(path);
+  q(el, "[data-test=preview-previous]")!.click();
+  await flush(el);
+  expect(location.pathname).toBe("/printers/view/queue/printout/j1");
+  q(el, "[data-test=preview-next]")!.click();
+  await flush(el);
+  expect(location.pathname).toBe(path);
+});
+
+it.each(["missing", "drawer", "print_job.not_found", "authorization.not_permitted"])(
+  "cleans the linked printout address on %s",
+  async (reason) => {
+    history.replaceState(null, "", "/printers/view/queue/printout/j2/page/2");
+    const api = stubApi();
+    const skip = reason === "missing" || reason === "drawer";
+    if (skip)
+      vi.mocked(api.listRecentJobs).mockResolvedValue(
+        reason === "missing" ? [jobs[0]!] : [{ ...jobs[1]!, kind: "drawer" }],
+      );
+    else vi.mocked(api.getPrintJobPreview).mockRejectedValue({ code: reason });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    await flush(el);
+    expect(location.pathname).toBe("/printers/view/queue");
+    expect(previewDialog(el).open).toBe(false);
+    expect(api.getPrintJobPreview).toHaveBeenCalledTimes(skip ? 0 : 1);
+    expect(jobsRefusal(el)?.message).toContain(
+      skip
+        ? t(reason === "missing" ? "printers.printout_missing" : "printers.no_printout", "es-ES")
+        : codeMessage(reason, "es-ES"),
+    );
+  },
+);
+
+it("opens the selected job preview and closes it", async () => {
+  history.replaceState(null, "", "/printers/view/queue");
+  const api = stubApi();
+  const { el } = await mountSharedPrinter(api);
+  await flush(el);
+  const link = q(el, "a[data-test=view-job-j1]");
+  expect(link?.getAttribute("href")).toBe("/printers/view/queue/printout/j1");
+  expect(link?.textContent?.trim()).toBe(t("printers.view_job"));
+  const push = vi.spyOn(history, "pushState");
+  link!.click();
+  await flush(el);
+  expect(api.listRecentJobs).toHaveBeenCalledTimes(1);
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(location.pathname).toBe("/printers/view/queue/printout/j1");
+  expect(api.getPrintJobPreview).toHaveBeenCalledTimes(1);
   expect(api.getPrintJobPreview).toHaveBeenCalledWith("j1");
   const preview = q(
     el,
@@ -6347,6 +6523,11 @@ it("opens the selected job preview and closes it", async () => {
   q(el, "[data-test=preview-close]")!.click();
   await flush(el);
   expect(preview.open).toBe(false);
+  await expect.poll(() => location.pathname).toBe("/printers/view/queue");
+  history.forward();
+  await expect.poll(() => preview.open).toBe(true);
+  history.back();
+  await expect.poll(() => preview.open).toBe(false);
 });
 
 it("steps through the sorted and filtered queue, skipping jobs without a printout", async () => {
@@ -6377,9 +6558,11 @@ it("steps through the sorted and filtered queue, skipping jobs without a printou
   table.shadowRoot!.querySelector<HTMLButtonElement>("button[data-sort=queued]")!.click();
   await flush(el);
   expect(table.shownKeys()).toEqual(["j2", "drawer", "j1", "invoice"]);
+  const push = vi.spyOn(history, "pushState");
   q(el, "[data-test=view-job-j2]")!.click();
   await flush(el);
 
+  expect(location.pathname).toBe("/printers/view/queue/printout/j2");
   const previous = q(el, "[data-test=preview-previous]") as HTMLElementTagNameMap["wt-icon-button"];
   const next = q(el, "[data-test=preview-next]") as HTMLElementTagNameMap["wt-icon-button"];
   expect(previous?.disabled).toBe(true);
@@ -6398,6 +6581,8 @@ it("steps through the sorted and filtered queue, skipping jobs without a printou
   expect(getPreview).toHaveBeenLastCalledWith("j1");
   await userEvent.keyboard("{ArrowRight}");
   await flush(el);
+  expect(location.pathname).toBe("/printers/view/queue/printout/invoice");
+  expect(push).toHaveBeenCalledTimes(1);
   expect(next.disabled).toBe(true);
   expect(text(el, "[data-test=preview-printout]")).toBe(`${t("printers.job_full_invoice")} · F/1`);
   expect(text(el, "[data-test=preview-printer]")).not.toContain("F/1");

@@ -134,6 +134,11 @@ Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apág
 Busca el trabajo por su nombre en **Documento impreso**. Si un pedido ha cambiado de mesa,
 busca su comanda de cocina por la mesa actual. Elige **Ver impresión** para comprobar el
 documento, la impresora, la hora y el estado. La vista previa muestra la mesa impresa en la comanda.
+
+Abre **Ver impresión** en otra pestaña para ver la vista previa sobre la cola. Atrás cierra
+la vista previa que abriste desde la cola.
+Busca en páginas anteriores el trabajo terminado si ya no está en la página del enlace.
+
 Usa las flechas de abajo o las teclas de flecha izquierda y derecha para recorrer las impresiones
 de esa página de la cola. En una pantalla pequeña, desplázate de lado para ver una página ancha.
 Elige **Reimprimir** desde la vista previa o la cola cuando esté disponible. Si falla la solicitud

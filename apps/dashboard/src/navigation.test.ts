@@ -297,3 +297,16 @@ it("round-trips a Rename address only on Menus", async () => {
   await url.write({ dashboard: "staff" }, true);
   expect(url.read("rename")).toBeNull();
 });
+
+it("keeps the encoded printout and older page through a dashboard rewrite", () => {
+  const path = "/printers/view/queue/printout/job%2F2/page/3";
+  history.replaceState(null, "", path);
+  const host = document.createElement("test-dashboard-navigation-host") as NavigationHost;
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("printout")).toBe("job/2");
+  expect(url.read("page")).toBe("3");
+  url.write({ dashboard: "printers" }, true);
+  expect(location.pathname).toBe(path);
+});

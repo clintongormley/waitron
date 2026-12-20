@@ -156,6 +156,10 @@ busca el tiquet de cuina a la taula actual. Tria **Mostra el document imprés**
 per comprovar el document, la impressora, l’hora i l’estat. La vista prèvia mostra
 la taula impresa al tiquet de cuina.
 
+Obri **Mostra el document imprés** en una altra pestanya per a vore la vista prèvia sobre la cua.
+Enrere tanca la vista prèvia que has obert des de la cua.
+Tria **Treballs d’impressió més antics** si el treball acabat ja no és a la pàgina de l’enllaç.
+
 Usa les fletxes de baix o les tecles de fletxa esquerra i dreta per recórrer
 els documents de la pàgina. En una pantalla menuda, desplaça’t de costat per veure
 un document ample. Tria **Torna a imprimir** a la vista prèvia o a la cua quan

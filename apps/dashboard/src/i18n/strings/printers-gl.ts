@@ -405,6 +405,8 @@ export const galicianPrinters = {
     "O axente non puido contactar co servizo do sistema que usa o Bluetooth.",
   "printers.edit_agent": "Edita o axente de impresión",
   "printers.link_unavailable": "Esta impresora xa non está dispoñible.",
+  "printers.printout_missing": "Esta impresión non está nesta páxina.",
+  "printers.no_printout": "Este traballo non ten unha impresión que se poida ver.",
   "printers.last_seen": "Último contacto",
   "printers.not_reported": "Aínda sen datos",
   "printers.last_seen_by": "Última detección por",
