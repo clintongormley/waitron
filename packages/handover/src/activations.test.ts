@@ -136,6 +136,14 @@ it("downloads only the scenario and time for the person's own activations", asyn
     }),
   );
   await insert(
+    activation(a, b, {
+      operationId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      personId: "person-2",
+      scenario: "emergency",
+      activatedAt: "2026-11-05T09:00:00.000Z",
+    }),
+  );
+  await insert(
     activation(c, a, {
       operationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       personId: "person-2",
@@ -146,6 +154,7 @@ it("downloads only the scenario and time for the person's own activations", asyn
   expect(files.map((file) => file.name)).toEqual(["handover-activations.json"]);
   expect(JSON.parse(files[0]!.content as string)).toEqual([
     { scenario: "controlled", activatedAt: "2026-11-05T09:00:00.000Z" },
+    { scenario: "emergency", activatedAt: "2026-11-05T09:00:00.000Z" },
     { scenario: "emergency", activatedAt: "2026-11-05T11:00:00.000Z" },
   ]);
 });

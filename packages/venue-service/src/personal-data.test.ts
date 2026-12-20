@@ -43,6 +43,7 @@ it("exports each transfer sent or resolved once, including their own withdrawal"
         destinationDepartmentId: destination.id,
       };
       await tx.insert(departmentTransferRequests).values([
+        { ...pair, id: "d", status: "pending", senderId: "ana" },
         {
           ...pair,
           id: "z",
@@ -69,7 +70,6 @@ it("exports each transfer sent or resolved once, including their own withdrawal"
           resolvedAt: AT,
           reason: "Private reason",
         },
-        { ...pair, id: "d", status: "pending", senderId: "ana" },
       ]);
       return pair;
     },
