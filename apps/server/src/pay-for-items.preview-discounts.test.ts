@@ -29,7 +29,7 @@ import { storedOrderTotal } from "./stored-order-lines.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
+import { holdDiscount, shareAsLooseDishes } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -412,9 +412,10 @@ describe("Pay for items' preview leaves each held discount where the move leaves
       const soup = await specLineId(spec, source.tabId, "Soup");
       const seaBass = await specLineId(spec, source.tabId, "Sea bass");
       const command = await commandFor(venue, source.partyId);
-      await inTx(venue, (tx) =>
-        moveDishes(tx, venue.cfg, source.tabId, bill.tabId, [soup, seaBass], command),
-      );
+      await inTx(venue, async (tx) => {
+        await moveDishes(tx, venue.cfg, source.tabId, bill.tabId, [soup, seaBass], command);
+        await shareAsLooseDishes(tx, source.tabId, bill.tabId, [soup, seaBass]);
+      });
       // The Special (20.00) less its share of 10%, and the Water.
       expect(await totalOf(bill.tabId)).toBe("20.00");
       const picks = [{ lineId: soup }];
@@ -999,9 +1000,10 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     const hake = await specLineId(spec, source.tabId, "Hake");
     const lemonade = await specLineId(spec, source.tabId, "Lemonade");
     const command = await commandFor(venue, source.partyId);
-    await inTx(venue, (tx) =>
-      moveDishes(tx, venue.cfg, source.tabId, bill.tabId, [soup, hake, lemonade], command),
-    );
+    await inTx(venue, async (tx) => {
+      await moveDishes(tx, venue.cfg, source.tabId, bill.tabId, [soup, hake, lemonade], command);
+      await shareAsLooseDishes(tx, source.tabId, bill.tabId, [soup, hake, lemonade]);
+    });
     return { bill, soup, hake, lemonade };
   }
 

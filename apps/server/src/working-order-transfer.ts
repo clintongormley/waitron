@@ -27,6 +27,7 @@ import {
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
+  dropSharesMovedIn,
   giveSharesBack,
   noteDiscountOrigin,
   setMenuDiscountsArriving,
@@ -209,6 +210,7 @@ export async function moveOrderLines(
       into === undefined
         ? []
         : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
+    if (into === "into_existing") await dropSharesMovedIn(tx, toTabId, lineIds);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);

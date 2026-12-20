@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   byQuantity,
+  deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
   placeBillDiscount,
@@ -159,7 +160,7 @@ export async function setMenuDiscountsArriving(
 }
 
 /** Each set-menu row of `billId` and the set menu it is. */
-async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<string, string>> {
+export async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<string, string>> {
   const rows = await tx
     .select({ id: workingOrderLines.id, setMenuId: workingOrderLines.setMenuId })
     .from(workingOrderLines)
@@ -329,10 +330,9 @@ function sharesIntoNewBill(
  * rest staying on the source. Into an existing bill the moved lines take none: only that bill's
  * own whole-bill discounts cover them (owner, 2026-12-20), except that an amount's share goes
  * back into the amount it was shared from when `toBillId` holds it. Into a new bill holding lines
- * of several bills (D9) each of {@link sharingLines} takes, as an amount of its own (D8), what the
- * discount, or the amount's share, takes off it once their own discounts are off; an amount's
- * source keeps what they do not take. First, each of `arriving`, read before the destination's set
- * menus were worked out again, goes on the row now holding its dishes.
+ * of several bills (D9) the moved lines take shares of their own ({@link shareOntoLines}). First,
+ * each of `arriving`, read before the destination's set menus were worked out again, goes on the
+ * row now holding its dishes.
  */
 export async function shareMovedDiscounts(
   tx: Transaction,
@@ -387,6 +387,29 @@ export async function shareMovedDiscounts(
     );
     return;
   }
+  await shareOntoLines(tx, toBillId, moves, held, lines, onDestination, menuRows);
+}
+
+/**
+ * Puts on each of {@link sharingLines} of `toBillId`, the bill `moves` took lines to, as an amount
+ * of its own (D8), what each whole-bill discount of `held`, or an amount's share, takes off it once
+ * their own discounts of `onDestination` are off; an amount's share is its part of what the source
+ * and the moved lines charge, before discounts, and the source keeps what they do not take.
+ * `lines` are both bills' lines and `menuRows` the destination's set-menu rows.
+ */
+export async function shareOntoLines(
+  tx: Transaction,
+  toBillId: string,
+  moves: readonly MovedLines[],
+  held: readonly PendingDiscount[],
+  lines: ReadonlyMap<string, BillDiscountLine[]>,
+  onDestination: readonly PendingDiscount[],
+  menuRows: ReadonlyMap<string, string>,
+): Promise<void> {
+  const fromIds = [
+    ...new Set(moves.filter(({ lineIds }) => lineIds.length > 0).map((m) => m.fromBillId)),
+  ];
+  const destination = lines.get(toBillId) ?? [];
   let position = Math.max(0, ...onDestination.map(({ position }) => position)) + 1;
   const names = await billNames(tx, fromIds);
   for (const fromBillId of fromIds) {
@@ -439,6 +462,37 @@ export async function shareMovedDiscounts(
 }
 
 /**
+ * Before `toBillId`, a bill that already existed, works its set menus out again: deletes each share
+ * of a bill (D8) on `lineIds`, the lines just moved onto it, so only its own whole-bill discounts
+ * cover them (owner, 2026-12-20), but gives a share of an amount it holds back into that amount.
+ */
+export async function dropSharesMovedIn(
+  tx: Transaction,
+  toBillId: string,
+  lineIds: readonly string[],
+): Promise<void> {
+  const moved = new Set(lineIds);
+  const onBill = await readPendingDiscounts(tx, [toBillId]);
+  const amounts = wholeBillAmounts(onBill);
+  const gone: string[] = [];
+  for (const row of onBill) {
+    if (row.origin !== "bill_share" || row.lineId === null || !moved.has(row.lineId)) continue;
+    if (row.sharedFrom !== null && amounts.has(row.sharedFrom)) {
+      await moveShare(tx, row.id, row.amount!, row.sharedFrom);
+    } else gone.push(row.id);
+  }
+  await deletePendingDiscounts(tx, gone);
+}
+
+/** The ids of the whole-bill amounts among `rows`. */
+const wholeBillAmounts = (rows: readonly PendingDiscount[]): Set<string> =>
+  new Set(
+    rows.flatMap(({ id, action, lineId, setMenuId }) =>
+      action === "discount_amount" && lineId === null && setMenuId === null ? [id] : [],
+    ),
+  );
+
+/**
  * Moves back into each whole-bill amount of `onDestination`, the rows of the bill `moves` took
  * lines to, the moved lines' part of each amount of `held` shared from it: their part of what
  * their source and they charge, before discounts, the cent left over staying on the source.
@@ -452,11 +506,7 @@ async function giveSharesBackToTheirAmounts(
   moves: readonly MovedLines[],
   menuRows: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const amounts = new Set(
-    onDestination.flatMap(({ id, action, lineId, setMenuId }) =>
-      action === "discount_amount" && lineId === null && setMenuId === null ? [id] : [],
-    ),
-  );
+  const amounts = wholeBillAmounts(onDestination);
   for (const row of held) {
     if (row.sharedFrom === null || !amounts.has(row.sharedFrom)) continue;
     const movedIds = new Set(
