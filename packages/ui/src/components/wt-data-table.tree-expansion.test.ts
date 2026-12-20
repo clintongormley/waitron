@@ -658,6 +658,34 @@ test.each(["ca-ES", "es-ES", "ca-ES-valencia"])(
   },
 );
 
+test("a drawn table's default words follow the page language when it changes", async () => {
+  const previous = document.documentElement.lang;
+  onTestFinished(() => {
+    document.documentElement.lang = previous;
+  });
+  document.documentElement.lang = "en";
+  const english = tableDefaultWords("en");
+  const catalan = tableDefaultWords("ca-ES");
+  expect(catalan).not.toEqual(english);
+  const el = await tree({ selectable: true });
+  const labels = () => [
+    shownRow(el, "coffee").querySelector(".tree-toggle")!.getAttribute("aria-label"),
+    el.shadowRoot!.querySelector("[data-test=select-all]")!.getAttribute("aria-label"),
+  ];
+  expect(labels()).toEqual([english.collapse, english.selectAll]);
+  document.documentElement.lang = "ca-ES";
+  await expect.poll(labels).toEqual([catalan.collapse, catalan.selectAll]);
+  el.loading = true;
+  await el.updateComplete;
+  const status = () => el.shadowRoot!.querySelector('[role="status"]')!.textContent;
+  expect(status()).toContain(catalan.loading);
+  document.documentElement.lang = "en";
+  await Promise.resolve();
+  await el.updateComplete;
+  expect(status()).toContain(english.loading);
+  expect(status()).not.toContain(catalan.loading);
+});
+
 test("a caller's own table words win under a Catalan page", async () => {
   const previous = document.documentElement.lang;
   onTestFinished(() => {
