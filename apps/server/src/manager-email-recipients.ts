@@ -37,25 +37,13 @@ export async function readStaffEmailRecipients(
         sql`length(trim(${persons.email})) > 0`,
       ),
     );
-  function preference(
-    locale: string | null,
-  ): Pick<ManagerEmailRecipient, "language" | "regionalLocale"> {
-    if (locale === "es-ES") return { language: "es" };
-    if (locale === "en-GB") return { language: "en" };
-    const language = venueLanguage === "es" || venueLanguage === "es-ES" ? "es" : "en";
-    const regionalLocale =
-      locale === "ca-ES" || locale === "ca-ES-valencia" ? locale : venueLanguage;
-    return regionalLocale === "ca-ES" || regionalLocale === "ca-ES-valencia"
-      ? { language, regionalLocale }
-      : { language };
-  }
   return people
     .filter((person) => admitted.has(person.id))
     .map((person) => ({
       personId: person.id,
       displayName: admitted.get(person.id)!,
       email: person.email!.trim(),
-      ...preference(person.locale),
+      ...mailPreference(venueLanguage, person.locale),
     }));
 }
 
@@ -81,4 +69,17 @@ export async function readManagerEmailRecipient(
 ): Promise<ManagerEmailRecipient | undefined> {
   const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, "system.manage", personId);
   return recipient && managerRecipient(recipient);
+}
+
+export function mailPreference(
+  venueLanguage: string,
+  locale: string | null,
+): Pick<ManagerEmailRecipient, "language" | "regionalLocale"> {
+  if (locale === "es-ES") return { language: "es" };
+  if (locale === "en-GB") return { language: "en" };
+  const language = venueLanguage === "es" || venueLanguage === "es-ES" ? "es" : "en";
+  const regionalLocale = locale === "ca-ES" || locale === "ca-ES-valencia" ? locale : venueLanguage;
+  return regionalLocale === "ca-ES" || regionalLocale === "ca-ES-valencia"
+    ? { language, regionalLocale }
+    : { language };
 }

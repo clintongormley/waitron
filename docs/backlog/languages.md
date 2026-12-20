@@ -91,6 +91,11 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
 
 ## Bundle: Regional languages
 
+- Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
+  Full invoices in either language use it for the privacy notice through the venue’s mail server.
+  Check the venue fallback for Galician and Basque preferences and that the Dashboard Hours tab
+  matches «Hores» in both monthly reminders.
+
 - Check Basque guest bill dates and money on venue tablets. Playwright Chromium 160.0.8195.19 returned no `eu-ES` support from `Intl.DateTimeFormat.supportedLocalesOf` or `Intl.NumberFormat.supportedLocalesOf` and showed €43.50 (A2109).
 
 - **Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all

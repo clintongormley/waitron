@@ -1,3 +1,4 @@
+import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import {
   enqueueMail,
   MAIL_LIFETIME_MS,
@@ -40,13 +41,14 @@ export interface DailyReportFacts {
 
 interface PreparedReport {
   language: "en" | "es";
+  regionalLocale?: RegionalMailLocale;
   venue: string;
   timeZone: string;
   facts: DailyReportFacts;
 }
 
 export function dailyReportMail(deps: {
-  venueLanguage: "en" | "es";
+  venueLanguage: string;
   nodeId: string;
   managementOrigin: string;
 }): MailKindOwner<PreparedReport> & {
@@ -86,6 +88,7 @@ export function dailyReportMail(deps: {
         prepared: {
           timeZone: clock.timeZone,
           language: recipient.language,
+          regionalLocale: recipient.regionalLocale,
           venue: (await readVenue(tx)).name,
           facts: {
             businessDay,
@@ -99,10 +102,13 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ language, venue, timeZone, facts }, mail) {
+    async compose({ language, regionalLocale, venue, timeZone, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
-      const copy = DAILY_REPORT_EMAIL_WORDS[language];
-      const money = (amount: string) => formatMoney(amount, language);
+      const copy = mailWords<keyof (typeof DAILY_REPORT_EMAIL_WORDS)["ca-ES"]>(
+        DAILY_REPORT_EMAIL_WORDS,
+        regionalLocale ?? language,
+      );
+      const money = (amount: string) => formatMoney(amount, regionalLocale ?? language);
       const subject = `${copy.title} · ${businessDay}`;
       return {
         subject,

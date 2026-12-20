@@ -1,8 +1,10 @@
+import { monthlyReminderCases } from "./testing/i18n/report-mail-expected-words.js";
 import { expect, it } from "vitest";
 import { CORE_MIGRATIONS, dayCutoverChanges, outgoingMail, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { registerModulePermissions } from "@waitron/identity";
+import { eq } from "drizzle-orm";
+import { persons, registerModulePermissions } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { jobOrigin } from "@waitron/shared";
 import { WORKFORCE_MIGRATIONS, WORKFORCE_PERMISSIONS, WorkforceBackend } from "@waitron/workforce";
@@ -87,6 +89,30 @@ it.each(["send", "resolved", "moved"])(
       ] as const) {
         const retry = await owner.compose(claim.prepared, { ...mail, notAfter: deadline });
         expect(retry.staffNotice?.expiresAt).toBe(expiry);
+      }
+      for (const [regionalLocale, count, issue, action] of monthlyReminderCases) {
+        await suite.db
+          .update(persons)
+          .set({ locale: regionalLocale })
+          .where(eq(persons.id, manager!.id));
+        const regional = await owner.claim(suite.db, mail, now);
+        if (!regional || !("prepared" in regional)) throw new Error("Missing regional reminder");
+        const reminder = await owner.compose({ ...regional.prepared, count }, mail);
+        const { close } = regional.prepared;
+        const april = await owner.compose(
+          {
+            ...regional.prepared,
+            close: { ...close, period: { ...close.period, start: "2026-04-01" } },
+          },
+          mail,
+        );
+        expect(april.subject).toBe("Revisa les hores d’abril del 2026");
+        expect(april.text).toContain("Les hores d’abril del 2026 es tanquen");
+        expect(april.text).toContain("tria abril del 2026");
+        expect(reminder.subject).toBe("Revisa les hores de gener del 2026");
+        expect(reminder.text).toBe(
+          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00.\n\n${action} Hores i tria gener del 2026\nhttps://box.test/hours`,
+        );
       }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");

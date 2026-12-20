@@ -63,4 +63,13 @@ export const DAILY_REPORT_EMAIL_WORDS = {
       other: "Otro",
     },
   },
+  "ca-ES": {
+    title: "Vendes i cobraments",
+    received: "Pagaments rebuts",
+    deferred: "Pagaments ajornats",
+    tips: "Propines",
+    billsClosed: "Comptes tancats",
+    gross: "Total amb IVA",
+    fullReport: "Descarrega l’informe complet de Vendes i cobraments:",
+  },
 } as const;

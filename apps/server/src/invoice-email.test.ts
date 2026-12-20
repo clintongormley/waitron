@@ -1,3 +1,5 @@
+import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
+import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { createServer, type Socket, type AddressInfo } from "node:net";
@@ -374,7 +376,7 @@ describe("invoice SMTP transport", () => {
     }
   });
 
-  it("sends a full Valencian invoice with its Valencian opening and Spanish privacy notice", async () => {
+  it("sends a full Valencian invoice with its Valencian opening and Valencian privacy notice", async () => {
     const rig = await smtpRig("accepted");
     try {
       expect(
@@ -393,14 +395,7 @@ describe("invoice SMTP transport", () => {
       expect(message).toContain("Subject: Factura FF/1");
       expect(textPart(message)).toBe(
         "Us adjuntem la factura FF/1, per un import de 19,69 €. La Buena\n\n" +
-          [
-            INVOICE_EMAIL_NOTICE_WORDS.es.purposeWithRecord.replace(
-              "{venue}",
-              () => "Charcutería La Buena SL",
-            ),
-            INVOICE_EMAIL_NOTICE_WORDS.es.addressSearch,
-            INVOICE_EMAIL_NOTICE_WORDS.es.contact.replace("{contacts}", "privacy@example.test"),
-          ].join("\n"),
+          regionalNotice(true, true, "privacy@example.test"),
       );
       expect(message).toContain("filename=FF-1.pdf");
       expect((await attachmentText(message)).replace(/\s+/g, " ")).toContain("Base imposable");
@@ -763,7 +758,10 @@ describe("invoice email privacy notice", () => {
     ["es-ES", email, page, true, spanish, notice("es", true, `${email}, ${page}`)],
     ["es-ES", null, page, false, spanish, notice("es", false, page)],
     ["eu-ES", email, null, false, basque, notice("es", false, email)],
-    ["ca-ES", email, page, true, catalan, notice("es", true, `${email}, ${page}`)],
+    ["ca-ES", email, page, true, catalan, regionalNotice(false, true, `${email}, ${page}`)],
+    ["ca-ES", email, null, false, catalan, regionalNotice(false, false, email)],
+    ["ca-ES-valencia", null, page, false, catalan, regionalNotice(true, false, page)],
+    ["ca-ES-valencia", null, null, true, catalan, undefined],
     ["en-GB", email, page, false, english, notice("en", false, `${email}, ${page}`)],
     ["en-GB", email, page, true, english, notice("en", true, `${email}, ${page}`)],
     ["es-ES", null, null, true, spanish, undefined],
@@ -937,4 +935,16 @@ describe("readInvoiceEmailPrivacy reads the privacy facts", () => {
     ).toEqual(expected);
     expect(asked).toEqual([saleId]);
   });
+});
+
+it.each([
+  ["ca-ES", "1,50 €", "d’1,50 €"],
+  ["ca-ES-valencia", "11,20 €", "d’11,20 €"],
+  ["ca-ES", "19,69 €", "de 19,69 €"],
+  ["ca-ES", "1.500,00 €", "de 1.500,00 €"],
+  ["ca-ES", "1.000.000,00 €", "d’1.000.000,00 €"],
+])("uses the article for %s and %s", (locale, total, amount) => {
+  expect(invoiceEmailSentence(locale, "F1", "FF/1", total, "Bistro")).toContain(
+    `per un import ${amount}.`,
+  );
 });

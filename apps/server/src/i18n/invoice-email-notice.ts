@@ -7,7 +7,9 @@ export interface InvoiceEmailNoticeWords {
   readonly contact: string;
 }
 
-export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es", InvoiceEmailNoticeWords> = {
+export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es" | "ca-ES", InvoiceEmailNoticeWords> & {
+  "ca-ES-valencia": Partial<InvoiceEmailNoticeWords>;
+} = {
   en: {
     purpose:
       "Data protection. {venue} uses your name, tax number and address to issue this invoice and meet its tax duties.",
@@ -25,5 +27,22 @@ export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es", InvoiceEmailNoticeW
     addressSearch:
       "Si las sugerencias de dirección estaban activadas, Waitron Cloud pudo enviar a Google Maps la dirección que escribió el personal y la sugerencia que eligió, si eligió alguna.",
     contact: "Derechos y más información: {contacts}",
+  },
+  "ca-ES": {
+    purpose:
+      "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre aquesta factura i complir les obligacions fiscals.",
+    purposeWithRecord:
+      "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre aquesta factura i complir les obligacions fiscals, inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF.",
+    addressSearch:
+      "Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud enviés a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.",
+    contact: "Drets i més informació: {contacts}",
+  },
+  "ca-ES-valencia": {
+    purpose:
+      "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre esta factura i complir les obligacions fiscals.",
+    purposeWithRecord:
+      "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre esta factura i complir les obligacions fiscals, inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF.",
+    addressSearch:
+      "Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud enviara a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.",
   },
 };

@@ -120,6 +120,18 @@ const message = {
   venueName: "Madrid",
   missingKinds: ["in", "out"] as const,
 };
+it.each([
+  ["ca-ES", "la sortida"],
+  ["ca-ES-valencia", "l’eixida"],
+] as const)("names missing starts and both missing times in %s", (regionalLocale, finish) => {
+  const reminder = { ...message, regionalLocale };
+  expect(attendanceReminderMessage({ ...reminder, missingKinds: ["in"] }).text).toContain(
+    "no vas fitxar l’entrada.",
+  );
+  expect(attendanceReminderMessage(reminder).text).toContain(
+    `no vas fitxar l’entrada o ${finish}.`,
+  );
+});
 function decode(message: string) {
   const [headers, ...body] = message.split("\r\n\r\n");
   const value = body.join("\r\n\r\n");
@@ -343,7 +355,7 @@ describe("attendance_question queue owner", () => {
   const pass = async ({
     venueLocale = "en",
     ...overrides
-  }: Partial<MailSenderDeps> & { venueLocale?: "en" | "es" } = {}) =>
+  }: Partial<MailSenderDeps> & { venueLocale?: string } = {}) =>
     runMailPass({
       db: suite.db,
       owners: [attendanceReminderMail({ nodeId, venueLanguage: venueLocale })],
@@ -431,6 +443,22 @@ describe("attendance_question queue owner", () => {
     personId = person!.id;
   });
 
+  it.each([
+    ["ca-ES", "es", "fitxar la sortida"],
+    [null, "ca-ES-valencia", "fitxar l’eixida"],
+  ] as const)("names the missing finish for %s at %s", async (locale, venueLocale, missing) => {
+    await seedMissing("2026-01-05", true);
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges({ locale }))
+      .where(eq(persons.id, personId));
+    await pass({ venueLocale });
+    expect(sent()[0]).toMatchObject({
+      to: message.recipient,
+      subject: "Fitxatges pendents: 2026-01-05",
+      text: `El 2026-01-05, a Madrid, no vas ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
+    });
+  });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
     await seedMissing("2026-01-05", true);
     await pass();

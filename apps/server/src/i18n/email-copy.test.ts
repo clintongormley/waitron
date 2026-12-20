@@ -1,3 +1,4 @@
+import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
 import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
@@ -71,8 +72,14 @@ describe("attendance email wording", () => {
       expect(words.missingIn).toBe(clockIn);
       expect(words.missingOut).toBe(clockOut);
       expect(words.missingBoth).toBe(both);
-      expect(words.subject("2026-01-05")).toBe(subject);
-      expect(words.text("2026-01-05", "Harbour", clockOut)).toBe(text);
+      expect(fillTemplate(words.subject, { businessDay: "2026-01-05" })).toBe(subject);
+      expect(
+        fillTemplate(words.text, {
+          businessDay: "2026-01-05",
+          venueName: "Harbour",
+          missing: clockOut,
+        }),
+      ).toBe(text);
     },
   );
 });

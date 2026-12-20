@@ -3001,7 +3001,7 @@ async function bootServer(
     const dailyReportOwner = dailyReportMail({
       managementOrigin: config.managementOrigin,
       nodeId: tradingContext.nodeId,
-      venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+      venueLanguage: venueLocale,
     });
     const boxAlertOwner = boxAlertMail({
       previousEpisodeMailIds,
@@ -3012,11 +3012,11 @@ async function bootServer(
       ? [
           attendanceReminderMail({
             nodeId: tradingContext.nodeId,
-            venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+            venueLanguage: venueLocale,
           }),
           monthlyHoursReminderMail({
             managementOrigin: config.managementOrigin,
-            venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+            venueLanguage: venueLocale,
           }),
         ]
       : [];
