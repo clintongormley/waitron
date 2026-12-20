@@ -626,12 +626,14 @@ free** has no tick of its own: its money is refunded with the bill's paid dishes
 all.
 
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. If you tick **Refund** and do not have **Give cash refunds**, someone
-who has it enters their PIN. When a payment was taken in a way this device does not take, the window says
+**Back** leaves the table open. If a ticked dish's bill was paid on an earlier day and you do not
+have **Issue corrective receipts and invoices**, someone who has it enters their PIN. A ticked dish
+whose preparation has started also needs **Approve discounts**. When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
-Once the table is finished, a **Refund** window lists each receipt with ticked dishes. Choose one to
-open its **Refund** window, filled in. When there is only one receipt, it opens straight away.
+Once the table is finished, each paid bill with ticked dishes has them taken off, and its corrected
+receipt prints, or is emailed when the bill's receipt was. A **Refund** window lists each such bill;
+choose one to refund what it is now overpaid. When there is only one, it opens straight away.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is
@@ -692,7 +694,7 @@ refund**. If you do not have **Give cash refunds**, a supervisor or manager appr
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
-After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
+After **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
 correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one
