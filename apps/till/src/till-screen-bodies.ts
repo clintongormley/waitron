@@ -189,7 +189,6 @@ export class TillScreenBodies {
         .canChangeToday=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
         .canAnswerWarnings=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
         .answeringWarnings=${this.options.warningAnswers().pending}
-        .pendingDraftSave=${this.options.tableDraftFlow().pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.options.bill.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.options.canPayFromFloor()}
         .floorBillRequest=${this.options.tableChecks().billRequests.fromFloor}

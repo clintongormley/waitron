@@ -229,6 +229,7 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ];
   expect(rows.length).toBeGreaterThan(5);
   expect(rows[0]!.value).toBe("Not reviewed");
+  expect(table.querySelector("[data-finish-table]")?.getAttribute("icon")).toBe("table-finish");
   const rowIconSizes = () =>
     rows.map((row) => {
       const { width, height } = row
@@ -248,13 +249,13 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(
     rows.map((row) => row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name")),
   ).toEqual([
-    "info",
+    "allergies",
     "pencil",
     "menu-guests",
-    "menu-rename",
+    "table-tag",
     "floor-bill",
-    "menu-move",
-    "menu-merge",
+    "menu-open",
+    "table-join",
   ]);
   expect(
     table.querySelector('[data-action="kitchen-note"] wt-menu-row')?.getAttribute("label"),

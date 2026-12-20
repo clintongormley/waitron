@@ -59,7 +59,6 @@ import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
 import { baseStyles, UrlStateController, floorTrayStyles } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
 import { fill, t } from "../i18n/t.js";
-import type { FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorBookingMove, type FloorRefusal } from "../widgets/floor-move-booking.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import "../widgets/floor-zone-menu.js";
@@ -146,7 +145,6 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) personId = "";
   @property({ attribute: false }) canChangeToday = false;
   @property({ attribute: false }) canAnswerWarnings = false;
-  @property({ attribute: false }) pendingDraftSave?: FloorDetailsOptions["pendingDraftSave"];
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
   @property({ attribute: false }) floorJobSettled?: FloorJobSettled;

@@ -694,23 +694,8 @@ export class TillTableDraft {
     return true;
   }
 
-  readonly #floorDraftSaves = new Map<string, { session: number; done: Promise<boolean> }>();
-
-  readonly pendingFloorDraft = (partyId: string): Promise<boolean> | undefined => {
-    const save = this.#floorDraftSaves.get(partyId);
-    return save?.session === this.host.operatorSession() ? save.done : undefined;
-  };
-
   flushForFloor(): Promise<boolean> {
-    const sync = this.#draftSync;
-    const partyId = sync?.ownEditWaiting ? sync.partyId : undefined;
-    const done = this.flush(true).finally(() => {
-      if (partyId !== undefined && this.#floorDraftSaves.get(partyId)?.done === done)
-        this.#floorDraftSaves.delete(partyId);
-    });
-    if (partyId !== undefined)
-      this.#floorDraftSaves.set(partyId, { session: this.host.operatorSession(), done });
-    return done;
+    return this.flush(true);
   }
 
   closeForSignOut(): Promise<void> | undefined {

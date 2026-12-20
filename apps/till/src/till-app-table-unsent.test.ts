@@ -376,9 +376,9 @@ it("reads the bills again after leaving a bill emptied by an edit not yet saved"
 });
 
 it.each([1, 2])(
-  "shows the same €44.00 on Floor and in the order with %i unpaid bills",
+  "returning to Floor saves the draft without pricing the table menu with %i unpaid bills",
   async (count) => {
-    let bill: PartyBill = {
+    const bill: PartyBill = {
       ...tabBill,
       total: count === 1 ? "38.50" : "8.50",
       outstanding: count === 1 ? "38.50" : "8.50",
@@ -403,7 +403,7 @@ it.each([1, 2])(
       draftId: saved()?.id ?? null,
       draftRevision: saved()?.revision ?? null,
       exact: true,
-      total: saved() ? (bill.total === "40.00" ? "45.50" : "44.00") : bill.total,
+      total: saved() ? "44.00" : bill.total,
       discounts: [],
       menus: [],
       copies: [],
@@ -422,11 +422,7 @@ it.each([1, 2])(
       getTablesState: vi.fn().mockResolvedValue([seated]),
       listZones: vi.fn().mockResolvedValue([{ ...zone, hasPlan: true }]),
       getPartyBills: vi.fn(async () =>
-        count === 1
-          ? [bill]
-          : bill.status === "settled"
-            ? [bill, { ...checkBill, status: "settled", outstanding: "0.00" }]
-            : [{ ...bill, unsentAmount: saved() ? "5.50" : undefined }, checkBill],
+        count === 1 ? [bill] : [{ ...bill, unsentAmount: saved() ? "5.50" : undefined }, checkBill],
       ),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [{ ...tabLine, unitPriceGross: bill.total }],
@@ -452,51 +448,21 @@ it.each([1, 2])(
     );
     const root = floor(el)!.shadowRoot!;
     emit(root.querySelector("wt-floor-map")!, "wt-table-details", { tableId: "t4" });
-    const floorAmount = () =>
-      root
-        .querySelector("till-table-details-sheet")
-        ?.shadowRoot?.querySelector("[data-table-summary]")?.textContent;
     try {
-      await expect.poll(floorAmount).toContain("€38.50");
-      expect(api.getPartyBills?.mock.calls.some(([, options]) => options?.signal)).toBe(false);
+      await vi.waitFor(() =>
+        expect(
+          root.querySelector("till-table-details-sheet")?.shadowRoot?.querySelector("h2")
+            ?.textContent,
+        ).toBe("4"),
+      );
     } finally {
       finishSave();
     }
-    await expect.poll(floorAmount).toContain("€44.00");
-
-    bill = {
-      ...bill,
-      total: count === 1 ? "40.00" : "10.00",
-      outstanding: count === 1 ? "40.00" : "10.00",
-      revision: bill.revision + 1,
-    };
-    api.getTablesState!.mockResolvedValue([
-      {
-        ...seated,
-        party: {
-          ...seated.party!,
-          outstanding: "40.00",
-          unsentDrafts: [
-            {
-              billId: bill.workingOrderId,
-              billNumber: 1,
-              ownerId: "clerk",
-              ownerName: "Cashier",
-              lineCount: 1,
-              savedAt: "2026-10-10T18:24:00.000Z",
-            },
-          ],
-        },
-      },
-    ]);
-    emit(floor(el)!, "floor-refresh");
-    await expect.poll(floorAmount).toContain("€45.50");
-
-    bill = { ...bill, status: "settled", outstanding: "0.00" };
-    api.getTablesState!.mockResolvedValue([
-      { ...seated, party: { ...seated.party!, outstanding: "0.00" } },
-    ]);
-    emit(floor(el)!, "floor-refresh");
-    await expect.poll(floorAmount).toContain("€0.00");
+    await vi.waitFor(() => expect(saved()?.lines).toHaveLength(1));
+    await flush(el);
+    expect(api.getPartyBills!.mock.calls.some(([, options]) => options?.signal)).toBe(false);
+    expect(root.querySelector("till-table-details-sheet")!.shadowRoot!.textContent).not.toContain(
+      "€",
+    );
   },
 );

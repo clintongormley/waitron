@@ -21,12 +21,9 @@ import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
 import { showsTableWarningBand } from "./table-status.js";
 import {
   type FloorMenuPrimary,
-  floorMenuHeading,
   floorTableHeader,
   floorTableMenuPrimary,
   floorTableMenuStyles,
-  readFloorTableOwes,
-  type PendingFloorDraftSave,
 } from "./floor-table-menu.js";
 
 import { unsentDescription } from "../state/unsent-description.js";
@@ -36,6 +33,7 @@ import {
   finishTableButton,
   kitchenNoteActionRow,
   partyActionRow,
+  tableActionIcon,
   tablePartyActionStyles,
 } from "./table-party-actions.js";
 
@@ -214,7 +212,6 @@ export class TillTableDetailsSheet extends LitElement {
 
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) personId = "";
-  @property({ attribute: false }) pendingDraftSave?: PendingFloorDraftSave;
   @property({ attribute: false }) billBusy = false;
   @property({ attribute: false }) choosePartyAction?: (
     action: FloorPartyAction,
@@ -227,8 +224,6 @@ export class TillTableDetailsSheet extends LitElement {
 
   #allergyRead?: { api: TillApi; partyId: string; abort: AbortController };
   #allergy: PartyAllergyRead | null = null;
-  #amountRead?: { api: TillApi; party: TableParty; draftKey: string; abort: AbortController };
-  #outstanding?: string;
 
   #actionsParty(): TableParty | null {
     const party = this.table?.party;
@@ -237,7 +232,6 @@ export class TillTableDetailsSheet extends LitElement {
   }
 
   override willUpdate(): void {
-    this.#followAmount();
     const party = this.#actionsParty();
     const api = this.api;
     if (this.#allergyRead?.partyId === party?.id && this.#allergyRead?.api === api) return;
@@ -248,56 +242,6 @@ export class TillTableDetailsSheet extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#stopAllergyRead();
-    this.#clearAmount();
-  }
-
-  #clearAmount(): void {
-    this.#amountRead?.abort.abort();
-    this.#amountRead = undefined;
-    this.#outstanding = undefined;
-  }
-
-  #followAmount(): void {
-    const party = this.table?.party;
-    const api = this.api;
-    if (party == null || api === undefined) {
-      this.#clearAmount();
-      return;
-    }
-    const draftKey = party.unsentDrafts
-      .map(({ billId, savedAt, lineCount }) => `${billId}/${savedAt}/${lineCount}`)
-      .sort()
-      .join(",");
-    const current = this.#amountRead;
-    if (
-      current?.api === api &&
-      current.party.id === party.id &&
-      current.party.outstanding === party.outstanding &&
-      current.party.billCount === party.billCount &&
-      current.draftKey === draftKey
-    )
-      return;
-    this.#clearAmount();
-    const abort = new AbortController();
-    this.#amountRead = { api, party, draftKey, abort };
-    void this.#readAmount(api, party, abort.signal);
-  }
-
-  async #readAmount(api: TillApi, party: TableParty, signal: AbortSignal): Promise<void> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS, signal);
-    try {
-      const save = this.pendingDraftSave?.(party.id);
-      if ((await save) === false || limit.signal.aborted) return;
-      const outstanding = await readFloorTableOwes(api, party, save !== undefined, limit.signal);
-      if (!limit.signal.aborted) {
-        this.#outstanding = outstanding;
-        this.requestUpdate();
-      }
-    } catch {
-      // A refused read leaves the Floor’s saved figure visible.
-    } finally {
-      limit.done();
-    }
   }
 
   #stopAllergyRead(): void {
@@ -375,7 +319,8 @@ export class TillTableDetailsSheet extends LitElement {
             label=${t(MENU_ACTION_LABELS[action])}
             .value=${(action === "seats" ? seatsFor(table) : action === "rename" ? shownUnder(table) : null) ?? ""}
             chevron
-          ></wt-menu-row>
+            >${action === "join-with" && table.party !== null ? tableActionIcon("table.action_join") : nothing}</wt-menu-row
+          >
         </button>`,
     )}`;
   }
@@ -407,7 +352,7 @@ export class TillTableDetailsSheet extends LitElement {
   override render() {
     const table = this.table;
     if (table === null) return nothing;
-    const heading = floorMenuHeading(table, this.heading);
+    const heading = this.heading;
     const party = this.#actionsParty();
     const now = this.now ?? Date.now();
     const details = tableMenuDetails(table, {
@@ -440,7 +385,6 @@ export class TillTableDetailsSheet extends LitElement {
         heading,
         now,
         details,
-        this.#outstanding,
         this.canAnswerWarnings,
         this.answeringWarnings,
       )}

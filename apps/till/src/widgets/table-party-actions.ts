@@ -1,4 +1,5 @@
 import { css, html, noChange, nothing } from "lit";
+import { registerIcons } from "@waitron/ui";
 import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -7,8 +8,16 @@ import { allergenLabel } from "@waitron/shared";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 
+registerIcons({
+  "table-tag":
+    "M1.4 1.9h6.2l7.2 7.3-6.1 6.1L1.4 8ZM2.6 3.1v4.4l6.1 6.1 4.4-4.4L7.1 3.1ZM5 4.1a.94.94 0 1 1 0 1.88.94.94 0 1 1 0-1.88Z",
+  "table-join": "M1 4h6v3.4h2V4h6v8H9V8.6H7V12H1ZM2.2 5.2v5.6h3.6V5.2ZM10.2 5.2v5.6h3.6V5.2Z",
+  "table-finish":
+    "M8 1.4a6.6 6.6 0 1 1 0 13.2 6.6 6.6 0 1 1 0-13.2ZM8 2.6a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 1 0 0-10.8ZM4.9 8.3l.85-.85 1.55 1.56 2.92-3.5.92.77-3.76 4.51Z",
+});
+
 const actionIcons: Partial<Record<StringKey, string>> = {
-  "allergy.title": "info",
+  "allergy.title": "allergies",
   "bill.print": "menu-print",
   "close_without_paying.title": "menu-logout",
   "deferred_close.title": "card-clock",
@@ -22,13 +31,13 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "floor.destination_table": "menu-guests",
   "floor.destination_name": "menu-rename",
   "table.action_guests": "menu-guests",
-  "table.action_join": "menu-merge",
+  "table.action_join": "table-join",
   "table.action_merge_bills": "menu-merge",
   "table.action_move_bill": "menu-move",
   "table.move_station_heading": "menu-move",
   "table.action_move_dishes": "menu-move",
-  "table.action_move_to_table": "menu-move",
-  "table.action_name": "menu-rename",
+  "table.action_move_to_table": "menu-open",
+  "table.action_name": "table-tag",
   "counter.name_order": "menu-rename",
   "table.action_name_bill": "menu-rename",
   "table.action_split_table": "menu-split",
@@ -137,7 +146,7 @@ export function billRequestRow(
 
 export function finishTableButton(finish: () => void, disabled = false) {
   return html`<wt-button
-    icon="menu-finish"
+    icon="table-finish"
     variant="secondary"
     data-finish-table
     ?disabled=${disabled}

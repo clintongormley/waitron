@@ -1126,6 +1126,7 @@ What each element sends, and what its code does not show at a glance:
   Use `--wt-menu-row-padding-start` and `--wt-menu-row-padding-end` to fit a row into an inset
   layout. End padding defaults to `--wt-space-4`. Finish table sets both to zero because its sheet
   supplies its own inset.
+- Use `tableMenuSubheading(heading, detail, back)` with `floorTableMenuStyles`. Omit `detail` when you have no seating time. Pass `false` for `back` on Floor, where the menu opens directly.
 - `kitchenNoteActionRow(note, choose, disabled)`: include `tablePartyActionStyles` in the host. A
   long note can end in an ellipsis. The editor shows the full note.
 - `wt-relative-time`: put the words in a sentence of the screen's own ("Updated {time}"). With

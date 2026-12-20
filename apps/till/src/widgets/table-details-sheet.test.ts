@@ -1,7 +1,6 @@
 import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
@@ -158,59 +157,16 @@ describe("till-table-details-sheet", () => {
     ]);
   });
 
-  it("uses the bill amount without a draft preview when Floor shows no draft", async () => {
-    const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
-    const getDraftPreview = vi.fn(async () => ({
-      billId: bill.workingOrderId,
-      billRevision: bill.revision,
-      total: "44.00",
-    }));
-    const savedParty = party({ outstanding: "36.50" });
-    const el = await mount({
-      table: table({ ...seated, party: savedParty }),
-      api: stubApi({
-        getPartyBills: async () => [bill],
-        getDraftPreview,
-      }),
-    });
-    await expect.poll(() => text(el, "[data-table-summary]")).toContain("€38.50");
-    expect(getDraftPreview).not.toHaveBeenCalled();
-
-    el.table = table({
-      ...seated,
-      party: {
-        ...savedParty,
-        unsentDrafts: [
-          {
-            billId: bill.workingOrderId,
-            billNumber: 1,
-            ownerId: "clerk",
-            ownerName: "Cashier",
-            lineCount: 1,
-            savedAt: "2026-10-10T18:24:00.000Z",
-          },
-        ],
-      },
-    });
-    await expect.poll(() => text(el, "[data-table-summary]")).toContain("€44.00");
-    expect(getDraftPreview).toHaveBeenCalledOnce();
-  });
-
-  it("keeps the saved Floor amount when a draft price uses another bill revision", async () => {
-    const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
-    const getDraftPreview = vi.fn(async () => ({
-      billId: bill.workingOrderId,
-      billRevision: bill.revision + 1,
-      total: "44.00",
-    }));
+  it("opening details skips bill and preview reads even with a saved draft", async () => {
+    const getPartyBills = vi.fn(async () => [tabBill]);
+    const getDraftPreview = vi.fn();
     const el = await mount({
       table: table({
         ...seated,
         party: party({
-          outstanding: "38.50",
           unsentDrafts: [
             {
-              billId: bill.workingOrderId,
+              billId: tabBill.workingOrderId,
               billNumber: 1,
               ownerId: "clerk",
               ownerName: "Cashier",
@@ -220,12 +176,12 @@ describe("till-table-details-sheet", () => {
           ],
         }),
       }),
-      api: stubApi({ getPartyBills: async () => [bill], getDraftPreview }),
+      api: stubApi({ getPartyBills, getDraftPreview }),
     });
-    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    await el.updateComplete;
-    expect(text(el, "[data-table-summary]")).toContain("€38.50");
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    expect(text(el, "[data-unsent]")).toContain("Cashier");
+    expect(getPartyBills).not.toHaveBeenCalled();
+    expect(getDraftPreview).not.toHaveBeenCalled();
   });
 
   it("labels Split tables… in English and Spanish", async () => {
@@ -296,7 +252,7 @@ describe("till-table-details-sheet", () => {
     expect(find(el, "[data-saved-name]")).toBeNull();
   });
 
-  it("shows the party summary and its kitchen progress", async () => {
+  it("omits the summary when seating time is missing", async () => {
     const el = await mount({
       heading: "4",
       table: table({
@@ -314,8 +270,8 @@ describe("till-table-details-sheet", () => {
         }),
       }),
     });
-    expect(text(el, "h2")).toBe("4 · Ana");
-    expect(text(el, "[data-table-summary]")).toBe("4 guests · €47.50 · 2 bills");
+    expect(text(el, "h2")).toBe("4");
+    expect(text(el, "[data-table-summary]")).toBeUndefined();
     expect(text(el, "[data-kitchen]")).toBe("3 to serve · 3 ready");
   });
 
@@ -358,7 +314,7 @@ describe("till-table-details-sheet", () => {
     });
     expect(text(el, "[data-kitchen]")).toBe("1 to serve");
     expect(find(el, "[data-chip='ready']")).not.toBeNull();
-    expect(text(el, "[data-table-summary]")).toBe("€5.00 · 1 bill");
+    expect(text(el, "[data-table-summary]")).toBeUndefined();
   });
 
   it("says one ready dish in the singular, as the pin does", async () => {
@@ -699,7 +655,7 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
-  it("aligns the swatch with the table name and spans the sheet with each action row", async () => {
+  it("aligns the table name with Open the order and spans the sheet with each action row", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),
       actions: true,
@@ -710,7 +666,7 @@ describe("till-table-details-sheet", () => {
     const button = primary.shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(button).borderRadius).toBe("8px");
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
-    expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
+    expect(box(".table-menu-primary").left).toBeCloseTo(box("h2").left);
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
     const sheetBounds = surface.getBoundingClientRect();
     const rowBounds = box("[data-action=guests]");
@@ -836,16 +792,6 @@ describe("till-table-details-sheet", () => {
   it("says a table needs clearing, not that it is free", async () => {
     const el = await mount({ table: table({ condition: "needs_clearing" }) });
     expect(text(el, "[data-table-summary]")).toBe("Needs clearing");
-  });
-
-  it("reads Spanish", async () => {
-    setLocale("es-ES");
-    const el = await mount({
-      table: table({ ...seated, party: party({ outstanding: "47.50" }) }),
-    });
-    expect(text(el, "[data-table-summary]")).toBe(
-      `${formatMoney("47.50", "es-ES")} · 1 cuenta`.replace(/\s+/g, " "),
-    );
   });
 });
 
