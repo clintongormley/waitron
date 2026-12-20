@@ -1,6 +1,53 @@
+import { catalanSignInAndShell } from "./sign-in-shell.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanHandoverIntervals = {
+  "handover_intervals.title": catalanSignInAndShell["nav.handover_intervals"],
+  "handover_intervals.unconfirmed":
+    "La recepció de l’inventari confirma els lots anunciats pel servidor anterior. Queden per confirmar l’activitat, els imports i els tancaments de caixa que falten.",
+  "handover_intervals.guide": "Llegeix la guia del traspàs",
+  "handover_intervals.empty": "No hi ha intervals de traspàs d’emergència.",
+  "handover_intervals.loading": "S’estan carregant els intervals del traspàs…",
+  "handover_intervals.load_failed": "No s’han pogut carregar els intervals del traspàs.",
+  "handover_intervals.refresh": "Actualitza els intervals",
+  "handover_intervals.destination": "Nou servidor principal",
+  "handover_intervals.copy": "Hora de l’última venda o comanda de la còpia",
+  "handover_intervals.declared": "Declarat al servidor nou",
+  "handover_intervals.activated": "Activat al servidor nou",
+  "handover_intervals.reason": "Motiu",
+  "handover_intervals.unknown": "Desconeguda",
+  "handover_intervals.receipt": "Recepció de l’inventari",
+  "handover_intervals.received": "Recepció de l’inventari confirmada",
+  "handover_intervals.not_received": "Recepció de l’inventari sense confirmar",
+  "copied_bills.title": "Comptes d’abans d’un traspàs o d’una restauració",
+  "copied_bills.intro":
+    "Comptes oberts o impresos a la còpia amb què s’ha iniciat aquest servidor després d’un traspàs d’emergència o d’una restauració, i com ha acabat cadascun. Per a la gestoria: contrasta’ls amb l’extracte del proveïdor de pagaments amb targeta i amb la caixa.",
+  "copied_bills.refresh": "Actualitza els comptes",
+  "copied_bills.download": "Descarrega el full de càlcul",
+  "copied_bills.empty":
+    "No hi havia cap compte obert a les còpies amb què s’ha iniciat aquest servidor.",
+  "copied_bills.loading": "S’estan carregant els comptes…",
+  "copied_bills.load_failed":
+    "No s’han pogut carregar els comptes d’abans d’un traspàs o d’una restauració.",
+  "copied_bills.marked_by": "Marcat per",
+  "copied_bills.ended": "Com ha acabat",
+  "copied_bills.old_invoice": "Factura del servidor anterior",
+  "copied_bills.marked_by.emergency_switch": "Traspàs d’emergència",
+  "copied_bills.marked_by.restore": "Restauració",
+  "copied_bills.ending.not_answered": "Sense resposta",
+  "copied_bills.ending.sold_on_old_box": "Tancat automàticament: pagat al servidor anterior",
+  "copied_bills.ending.paid_on_old_box": "Tancat com a pagat al servidor anterior",
+  "copied_bills.normal_answer": "Tractat com un compte normal: {answer}",
+  "copied_bills.old.returned_paid": "Rebuda, cobrada",
+  "copied_bills.old.returned_unpaid": "Rebuda, sense cobrar",
+  "copied_bills.old.printed_paid": "Impresa al servidor anterior, cobrada",
+  "copied_bills.old.printed_unpaid": "Impresa al servidor anterior, sense cobrar",
+  "copied_bills.old.typed":
+    "Segons la resposta del personal. No hi ha cap factura retornada vinculada a aquest compte.",
+  "copied_bills.old.not_known": "No se sap",
+  "copied_bills.old.none": "Cap",
+  "copied_bills.two_invoices": "Dues factures",
+  "copied_bills.vat_old": "IVA de la factura del servidor anterior: {amount}",
   "handover_intervals.source": "Servidor principal anterior",
   "handover_intervals.zone": "Fus horari: {zone}",
   "returned_invoices.title": "Factures retornades",
@@ -36,6 +83,20 @@ export const catalanHandoverIntervals = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianHandoverIntervals = {
+  "handover_intervals.guide": "Llig la guia del traspàs",
+  "handover_intervals.declared": "Declarat en el servidor nou",
+  "handover_intervals.activated": "Activat en el servidor nou",
+  "copied_bills.intro":
+    "Comptes oberts o impresos en la còpia amb què s’ha iniciat este servidor després d’un traspàs d’emergència o d’una restauració, i com ha acabat cada un. Per a la gestoria: contrasta’ls amb l’extracte del proveïdor de pagaments amb targeta i amb la caixa.",
+  "copied_bills.empty":
+    "No hi havia cap compte obert en les còpies amb què s’ha iniciat este servidor.",
+  "copied_bills.ending.sold_on_old_box": "Tancat automàticament: pagat en el servidor anterior",
+  "copied_bills.ending.paid_on_old_box": "Tancat com a pagat en el servidor anterior",
+  "copied_bills.old.printed_paid": "Impresa en el servidor anterior, cobrada",
+  "copied_bills.old.printed_unpaid": "Impresa en el servidor anterior, sense cobrar",
+  "copied_bills.old.typed":
+    "Segons la resposta del personal. No hi ha cap factura retornada vinculada a este compte.",
+  "copied_bills.two_invoices": "Dos factures",
   "returned_invoices.tracking":
     "El seguiment comença amb esta funció. Les factures que ja estan en una còpia no s’afigen a la llista. La llista no identifica duplicats.",
   "returned_invoices.position": "Posició en la cadena: {sequence}",

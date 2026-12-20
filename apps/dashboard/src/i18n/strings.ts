@@ -1,3 +1,7 @@
+import {
+  catalanReceiptsAndPurchases,
+  valencianReceiptsAndPurchases,
+} from "./strings/receipts-and-purchases.js";
 import { catalanAlerts, valencianAlerts } from "./strings/alerts.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { catalanCardReaders, valencianCardReaders } from "./strings/card-readers.js";
@@ -11037,6 +11041,7 @@ export const regionalDashboardCatalogues = {
     ...catalanPaymentChecks,
     ...catalanInvoices,
     ...catalanHandoverIntervals,
+    ...catalanReceiptsAndPurchases,
     ...catalanCardReaders,
     ...catalanDiagnostics,
     ...catalanAlerts,
@@ -11069,6 +11074,7 @@ export const regionalDashboardCatalogues = {
     ...valencianPaymentChecks,
     ...valencianInvoices,
     ...valencianHandoverIntervals,
+    ...valencianReceiptsAndPurchases,
     ...valencianCardReaders,
     ...valencianDiagnostics,
     ...valencianAlerts,
