@@ -1,5 +1,5 @@
 const catalan = {
-  heading: "Tancament de calaix",
+  heading: "Tancament del calaix",
   from: "Des de",
   to: "Fins a",
   closedBy: "Tancat per",
@@ -11,7 +11,7 @@ const catalan = {
   expected: "Efectiu previst",
   counted: "Efectiu comptat",
   difference: "Diferència",
-  afterCount: "Efectiu mogut després del recompte",
+  afterCount: "Moviment d’efectiu després del recompte",
   bank: "Per al banc",
   left: "Efectiu restant",
   cards: "Cobraments amb targeta, abans de devolucions",

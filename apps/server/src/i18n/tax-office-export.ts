@@ -111,7 +111,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       ["No s’ha pogut fer la còpia d’aquestes factures:", ...numbers, ""].join("\r\n"),
   },
   "ca-ES-valencia": {
-    columns: catalanColumns,
+    columns: { ...catalanColumns, corrects: "Rectifica o substituïx" },
     readme: catalanReadme([
       "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repetixen en cadascuna de les seues files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió.",
       "invoices/: un duplicat de cada factura, amb el número com a nom. Una factura simplificada (tiquet) apareix tal com la imprimix la seua impressora de tiquets, o en A4 quan no cap en una pàgina; les altres, en A4.",
