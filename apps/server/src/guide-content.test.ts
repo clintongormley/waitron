@@ -174,6 +174,9 @@ describe("the user guides", () => {
     "purchases",
     "about",
     "staff",
+    "opening-hours",
+    "time-zone",
+    "till-notices",
   ] as const) {
     for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
   }

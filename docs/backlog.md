@@ -837,7 +837,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The public page follows the browser’s first supported language (English or Spanish until the release PR).
   Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
   The Data protection guide is staged in Catalan and Valencian for local preview.
-  Both languages have staged Devices, Card readers, Modules, Email, Appearance, Content and images, Modifiers, AEAT certificate, Fiscal filing, Invoices, Sales, Purchases, About Waitron, Servers, Box status, Backups, Restore, Printers, Products and Users (Staff) guides, including the shared review and countdown for all three backup sources. Help still opens in English for either regional locale. After a failed copy check, Setup still opens
+  Both languages have staged Devices, Card readers, Modules, Email, Appearance, Content and images, Modifiers, AEAT certificate, Fiscal filing, Invoices, Sales, Purchases, About Waitron, Servers, Box status, Backups, Restore, Printers, Products, Users (Staff), Opening hours, Time zone and Point of Sale notices guides, including the shared review and countdown for all three backup sources. Help still opens in English for either regional locale. After a failed copy check, Setup still opens
   the English guide.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording. Both previews include Account settings,
