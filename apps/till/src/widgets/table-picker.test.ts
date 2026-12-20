@@ -67,6 +67,7 @@ function draw(
   options: {
     zones?: FloorZone[];
     picked?: TableState[];
+    newOrder?: { ownZoneId: string; query: string };
     empty?: string;
     counter?: { closed: boolean; pick: () => void };
   } = {},
@@ -77,6 +78,7 @@ function draw(
     tablePicker(tables, (table) => options.picked?.push(table), {
       empty: options.empty ?? "Nothing here.",
       zones: options.zones,
+      newOrder: options.newOrder,
       counter: options.counter,
     }),
     host,
@@ -94,6 +96,27 @@ const tiles = (root: HTMLElement) =>
   }));
 
 describe("tablePicker", () => {
+  it("groups matching free tables by room and picks the exact table when names repeat", () => {
+    const picked: TableState[] = [];
+    const tables = [
+      tableRow("front", "12"),
+      tableRow("back", "12", { zoneId: "garden" }),
+      tableRow("side", "3", { zoneId: "annex" }),
+    ];
+    const root = draw(tables, {
+      zones: [zone("z1", { name: "Dining" }), zone("garden", { name: "Garden" }), zone("annex")],
+      picked,
+      newOrder: { ownZoneId: "garden", query: "12" },
+    });
+    expect([...root.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+      "Garden",
+      "Dining",
+    ]);
+    expect(tiles(root).map((tile) => tile.id)).toEqual(["back", "front"]);
+    root.querySelector<HTMLElement>("[data-target]")!.click();
+    expect(picked).toEqual([tables[1]]);
+  });
+
   it("draws every table as a tile with its condition as the hint", async () => {
     const root = draw([
       tableRow("t2", "Table 2"),
@@ -182,6 +205,23 @@ describe("tablePicker's counter row", () => {
 });
 
 describe("pickableTables", () => {
+  it("finds only free tables for New order, own room first, preserving venue and number order", () => {
+    const tables = [
+      tableRow("one", "Deck 1"),
+      tableRow("two", "Deck 2", { zoneId: "garden" }),
+      tableRow("ten", "Deck 10", { zoneId: "garden" }),
+      tableRow("busy", "Deck 3", { party: party("p", null, "busy") }),
+      tableRow("held", "Deck 4", { condition: "held" }),
+      tableRow("dirty", "Deck 5", { condition: "needs_clearing" }),
+      tableRow("other", "Window"),
+      tableRow("six", "Deck 6", { zoneId: "annex" }),
+    ];
+    const zones = [zone("z1"), zone("annex"), zone("garden")];
+    const found = pickableTables(tables, zones, { ownZoneId: "garden", query: "deck" });
+    expect(found.map((table) => table.id)).toEqual(["two", "ten", "one", "six"]);
+    expect(pickableTables(tables, zones, { ownZoneId: "bar", query: "" })[0]?.id).toBe("one");
+  });
+
   it("leaves out a free table in a zone that seats no guests", () => {
     const bar = zone("bar", { serviceMode: "prepay" });
     const picked = pickableTables(
