@@ -126,8 +126,10 @@ test("a Print the browser blocks says so in an alert under the key, and is not r
   expect(used).toEqual([]);
   const alert = part(el, "print-failed")!;
   expect(alert.textContent!.trim()).toBe("Print did not open.");
-  expect(alert.getAttribute("role")).toBe("alert");
-  expect(alert.previousElementSibling?.className).toBe("master-key");
+  const line = alert.closest(".form-message[role=alert]")!;
+  expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
+  expect(line.previousElementSibling?.className).toBe("master-key");
+  expect(line.nextElementSibling?.className).toBe("actions");
   expect(part(el, "copy-failed")).toBeNull();
 });
 
@@ -161,8 +163,10 @@ test("a Copy the browser refuses says so in an alert under the key, never Copied
   await userEvent.click(part(el, "copy")!);
   await vi.waitFor(() => expect(words(el, "copy-failed")).toBe("Copy did not work."));
   const alert = part(el, "copy-failed")!;
-  expect(alert.getAttribute("role")).toBe("alert");
-  expect(alert.previousElementSibling?.className).toBe("master-key");
+  const line = alert.closest(".form-message[role=alert]")!;
+  expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
+  expect(line.previousElementSibling?.className).toBe("master-key");
+  expect(line.nextElementSibling?.className).toBe("actions");
   expect(part(el, "copied")).toBeNull();
   expect(used).toEqual([]);
 });

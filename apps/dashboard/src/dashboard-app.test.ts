@@ -333,6 +333,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     listHandledAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     markIncidentHandled: vi.fn().mockResolvedValue(undefined),
+    passkeyAuthOptions: vi.fn().mockResolvedValue(null),
     passkeySignals: vi.fn().mockResolvedValue({
       rpId: "localhost",
       userId: "cDE",
@@ -8133,6 +8134,84 @@ describe("the floor plan editor inside the real page", () => {
       return [box.left + box.width / 2, box.top + box.height / 2] as const;
     };
 
+    it.each(["editor", "printers", "devices"] as const)(
+      "leaves the %s page action reachable above a late save refusal",
+      async (name) => {
+        const { el, unmount } =
+          name === "editor"
+            ? await openEditor("en-GB", 1280)
+            : await mountInRealPage(stubApi(), 1280, 844);
+        try {
+          if (name !== "editor") {
+            (name === "printers" ? navPrinters(el) : navDevices(el))!.click();
+            await flush(el);
+          }
+          const screen = el.shadowRoot!.querySelector(
+            name === "editor" ? "dashboard-floor-plan-editor" : `dashboard-${name}-screen`,
+          )!;
+          const button = screen.shadowRoot!.querySelector(
+            {
+              editor: "[data-action=save]",
+              printers: "[data-test=open-add-printer]",
+              devices: "[data-test=open-add-device]",
+            }[name],
+          )!;
+          const main = el.shadowRoot!.querySelector<HTMLElement>("main")!;
+          if (name === "devices") {
+            (screen as HTMLElement).style.minHeight = "1800px";
+            main.scrollTop = 500;
+            expect(main.scrollTop).toBe(500);
+          }
+          Object.assign(el, {
+            saveRefusal: { key: "menus.schedule_not_saved", name: "Lunch Menu" },
+          });
+          await flush(el);
+          const box = el.shadowRoot!.querySelector("[data-test=save-refusal]")!;
+          if (name === "devices") {
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            main.scrollTop = 0;
+          }
+          await expect
+            .poll(() => box.getBoundingClientRect().top)
+            .toBeGreaterThanOrEqual(button.getBoundingClientRect().bottom);
+          expect(box.getBoundingClientRect().height).toBeGreaterThan(0);
+          expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+          expect(el.shadowRoot!.elementFromPoint(...centreOf(button))).toBe(screen);
+          if (name === "editor") {
+            const side = screen.shadowRoot!.querySelector(".side")!;
+            await expect.poll(() => box.shadowRoot!.textContent).toContain("Lunch Menu");
+            await expect
+              .poll(() => box.getBoundingClientRect().left)
+              .toBeGreaterThanOrEqual(side.getBoundingClientRect().left);
+            const panel = screen.shadowRoot!.querySelector("floor-plan-tables-panel")!.shadowRoot!;
+            for (const action of ["add-tables", "add-joined-table"]) {
+              const add = panel.querySelector(`[data-action=${action}]`)!;
+              expect(el.shadowRoot!.elementFromPoint(...centreOf(add))).toBe(screen);
+              expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+                add.getBoundingClientRect().bottom,
+              );
+            }
+          } else {
+            const table = [...screen.shadowRoot!.querySelectorAll("wt-data-table")].find(
+              (item) => item.getBoundingClientRect().height > 0,
+            )!.shadowRoot!;
+            const toolbar = table.querySelector('[part="toolbar"]')!;
+            expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+              toolbar.getBoundingClientRect().bottom,
+            );
+            if (name === "devices") {
+              const retry = screen.shadowRoot!.querySelector("[data-first-read-retry]")!;
+              expect(el.shadowRoot!.elementFromPoint(...centreOf(retry))).toBe(screen);
+            }
+          }
+        } finally {
+          await unmount();
+        }
+      },
+    );
+
     /** Opens the editor, then raises one alert so the toast opens, and reports another build so the
      * update bar shows. */
     const openWithNotices = async (width: number) => {
@@ -9827,7 +9906,9 @@ describe("alerts in the shell", () => {
 describe("dashboard-app: session signals", () => {
   const DEADLINE_KEY = "waitron-management-session-deadline";
   const notice = (el: DashboardApp) =>
-    login(el)?.shadowRoot!.querySelector<HTMLElement>(".notice")?.textContent?.trim() ?? null;
+    login(el)
+      ?.shadowRoot!.querySelector<HTMLElement>(".notice, .form-message[role=alert]")
+      ?.textContent?.trim() ?? null;
   const sessionInvalid = (code: string) =>
     window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
   const otherTabDeadline = (newValue: string | null, key = DEADLINE_KEY) =>
@@ -9925,6 +10006,27 @@ describe("dashboard-app: session signals", () => {
     await flush(el);
     expect(notice(el)).toBeNull();
     expect(location.pathname).toBe("/staff");
+  });
+
+  it("explains a second expiry after the first was cleared and the person signed back in", async () => {
+    const { el } = await signedIn();
+    const code = "management_session.expired";
+    sessionInvalid(code);
+    await flush(el);
+    expect(notice(el)).toBe(codeMessage(code));
+    login(el)!
+      .shadowRoot!.querySelector("wt-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "owner@example.com" } }));
+    await flush(el);
+    expect(notice(el)).toBeNull();
+    login(el)!.dispatchEvent(
+      new CustomEvent("logged-in", { bubbles: true, composed: true, detail: {} }),
+    );
+    await flush(el);
+    expect(overview(el)).not.toBeNull();
+    sessionInvalid(code);
+    await flush(el);
+    expect(notice(el)).toBe(codeMessage(code));
   });
 
   it("returns to login on a no-session refusal in a session signed into after a sign-out", async () => {

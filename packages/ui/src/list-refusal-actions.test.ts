@@ -51,6 +51,7 @@ test("Close returns focus to the list heading without scrolling", async () => {
   expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector("h2"));
   expect(window.scrollY).toBe(scroll);
   await userEvent.keyboard("{Tab}");
+  expect(list.shadowRoot!.querySelector("h2")!.hasAttribute("tabindex")).toBe(false);
   expect(list.shadowRoot!.activeElement).toBe(list.shadowRoot!.querySelector(".list button"));
 });
 

@@ -65,9 +65,11 @@ async function press(el: ModulesScreen) {
   await el.updateComplete;
 }
 const notice = (el: ModulesScreen) =>
-  tableRoot(el)
-    ?.querySelector("[data-test=disconnect-notice-acme]")
-    ?.shadowRoot?.querySelector("[role=alert] .message");
+  el
+    .shadowRoot!.querySelector(
+      'wt-data-table > [slot=row-refusal] wt-banner[variant="floating-dismissible"][role=alert]',
+    )
+    ?.shadowRoot?.querySelector(".message");
 beforeEach(() => {
   setLocale("en");
   history.replaceState(null, "", "/modules/view/card-providers/state/all");
@@ -79,7 +81,7 @@ afterEach(() => {
 
 describe("Disconnect precheck and confirmation", () => {
   it.each(["en", "es-ES"])(
-    "refuses an active reader locally beside its button without moving the page (%s)",
+    "refuses an active reader locally below the table headings without moving the page (%s)",
     async (locale) => {
       setLocale(locale);
       const api = client([reader]);
@@ -92,9 +94,16 @@ describe("Disconnect precheck and confirmation", () => {
       );
       expect(button(el).textContent?.trim()).toBe(locale === "en" ? "Disconnect" : "Desconectar");
       expect(api.disconnectPaymentProvider).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+      expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
       expect(el.getBoundingClientRect().height).toBe(before);
       expect(button(el).getBoundingClientRect().top).toBe(position);
+      const banner = el.shadowRoot!.querySelector("[slot=row-refusal] wt-banner")!;
+      expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        el.shadowRoot!.querySelector("wt-data-table")!.getBoundingClientRect().top,
+      );
+      banner.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!.click();
+      await el.updateComplete;
+      expect(notice(el)).toBeFalsy();
       await press(el);
       expect(api.disconnectPaymentProvider).not.toHaveBeenCalled();
     },
@@ -107,6 +116,7 @@ describe("Disconnect precheck and confirmation", () => {
     const api = client(readers);
     const el = await mount(api);
     await press(el);
+    expect(notice(el)).toBeFalsy();
     expect(button(el).textContent?.trim()).toBe("Disconnect this provider?");
     expect(button(el).getAttribute("variant")).toBe("danger");
     expect(api.disconnectPaymentProvider).not.toHaveBeenCalled();
@@ -130,7 +140,7 @@ describe("Disconnect precheck and confirmation", () => {
     expect(api.disconnectPaymentProvider).not.toHaveBeenCalled();
     expect(button(el).textContent?.trim()).toBe("Disconnect");
   });
-  it("shows a server race refusal beside the button and lets a later attempt confirm", async () => {
+  it("shows a server race refusal on the list and lets a later attempt confirm", async () => {
     const api = client([], {
       disconnectPaymentProvider: vi
         .fn()
@@ -143,9 +153,10 @@ describe("Disconnect precheck and confirmation", () => {
     await vi.waitFor(() =>
       expect(notice(el)?.textContent).toContain(codeMessage("payment.provider_in_use")),
     );
-    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("[role=alert]")).toHaveLength(1);
     await vi.waitFor(() => expect(button(el).hasAttribute("disabled")).toBe(false));
     await press(el);
+    expect(notice(el)).toBeFalsy();
     expect(button(el).textContent?.trim()).toBe("Disconnect this provider?");
     await press(el);
     await vi.waitFor(() => expect(api.disconnectPaymentProvider).toHaveBeenCalledTimes(2));

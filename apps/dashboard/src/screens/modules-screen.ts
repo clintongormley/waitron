@@ -32,7 +32,6 @@ import "@waitron/ui/src/components/wt-placeholder.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { firstReadNotice, firstReadNoticeBaseStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import "@waitron/ui/src/components/wt-toast.js";
 import { CARD_PROVIDER_PANELS, MODULE_LABEL_KEYS } from "@waitron/dashboard-modules";
 import {
   registerCatalogue,
@@ -95,9 +94,6 @@ export class ModulesScreen extends LitElement {
         display: block;
         font-size: var(--wt-font-size-sm);
       }
-      wt-data-table::part(disconnect-notice) {
-        max-width: min(300px, calc(100vw - 4 * var(--wt-space-4)));
-      }
       a {
         color: var(--wt-color-primary-text);
       }
@@ -114,7 +110,6 @@ export class ModulesScreen extends LitElement {
   @state() private readersError: { error: unknown } | null = null;
   @state() private disconnectError = "";
   @state() private armedDisconnectId: string | null = null;
-  @state() private refusedDisconnectId: string | null = null;
   @state() private menuError: { error: unknown } | null = null;
   @state() private providersError: { error: unknown } | null = null;
   readonly #providerRead = new FirstListRead(this, () => !this.providers && !this.providersError);
@@ -206,10 +201,10 @@ export class ModulesScreen extends LitElement {
   }
   #onDisconnect(providerId: string): void {
     if (this.busy) return;
-    this.refusedDisconnectId = null;
+    this.#listRefusal.clear();
     if (this.readers?.some((reader) => reader.provider === providerId && reader.active)) {
       this.armedDisconnectId = null;
-      this.refusedDisconnectId = providerId;
+      this.disconnectError = "payment.provider_in_use";
       return;
     }
     if (this.armedDisconnectId === providerId) {
@@ -225,7 +220,7 @@ export class ModulesScreen extends LitElement {
         await this.api.disconnectPaymentProvider(providerId);
       } catch (error) {
         if (codeOf(error) !== "payment.provider_in_use") throw error;
-        this.refusedDisconnectId = providerId;
+        this.disconnectError = "payment.provider_in_use";
       }
       await this.#load();
     } catch (error) {
@@ -531,26 +526,15 @@ export class ModulesScreen extends LitElement {
         row.enabled ? switchModule : nothing,
         connected
           ? html`<wt-button
-                icon="menu-disconnect"
-                data-keep-open
-                data-test=${`disconnect-${row.id}`}
-                variant="danger"
-                data-armed=${this.armedDisconnectId === row.id ? "true" : nothing}
-                ?disabled=${this.busy}
-                @click=${() => this.#onDisconnect(row.id)}
-                >${t(this.armedDisconnectId === row.id ? "payments.disconnect_confirm" : "payments.disconnect")}</wt-button
-              >
-              <wt-toast
-                part="disconnect-notice"
-                data-test=${`disconnect-notice-${row.id}`}
-                tone="error"
-                .open=${this.refusedDisconnectId === row.id}
-                .message=${codeMessage("payment.provider_in_use")}
-                .closeLabel=${t("action.close")}
-                @wt-close=${() => {
-                  this.refusedDisconnectId = null;
-                }}
-              ></wt-toast>`
+              icon="menu-disconnect"
+              data-keep-open
+              data-test=${`disconnect-${row.id}`}
+              variant="danger"
+              data-armed=${this.armedDisconnectId === row.id ? "true" : nothing}
+              ?disabled=${this.busy}
+              @click=${() => this.#onDisconnect(row.id)}
+              >${t(this.armedDisconnectId === row.id ? "payments.disconnect_confirm" : "payments.disconnect")}</wt-button
+            >`
           : nothing,
       ])}
     </wt-row-actions>`;

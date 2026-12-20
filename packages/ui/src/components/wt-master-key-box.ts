@@ -1,5 +1,6 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { formMessage, formMessageStyles } from "./wt-form-actions.js";
 import { baseStyles } from "../base-styles.js";
 import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
@@ -31,6 +32,7 @@ export interface MasterKeyUsedDetail {
 export class WtMasterKeyBox extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -67,10 +69,6 @@ export class WtMasterKeyBox extends LitElement {
         margin: 0;
         color: var(--wt-color-success);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .failed {
-        margin: 0;
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -149,9 +147,11 @@ export class WtMasterKeyBox extends LitElement {
       ${
         this.failed === undefined
           ? nothing
-          : html`<p class="failed" data-test=${`${this.failed}-failed`} role="alert">
-              ${this.failed === "copy" ? copy.copyFailed : copy.printFailed}
-            </p>`
+          : formMessage(
+              html`<span data-test=${`${this.failed}-failed`}>
+                ${this.failed === "copy" ? copy.copyFailed : copy.printFailed}
+              </span>`,
+            )
       }
       <div class="actions">
         ${

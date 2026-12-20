@@ -7498,10 +7498,26 @@ describe("publishing", () => {
       .poll(
         () =>
           app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-            '[data-test="save-refusal"]',
+            '.toast-stack > [data-test="save-refusal"][variant="floating-dismissible"]',
           )?.message,
       )
       .toBe("The schedule change for Lunch Menu was not confirmed.");
+    const size = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...size));
+    await page.viewport(390, 844);
+    const overview = app.shadowRoot!.querySelector("dashboard-overview-screen")!;
+    const failures = overview.shadowRoot!.querySelectorAll('[role="alert"]');
+    expect(failures).toHaveLength(2);
+    const box = app.shadowRoot!.querySelector('[data-test="save-refusal"]')!;
+    await expect
+      .poll(() => box.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(
+        Math.max(...[...failures].map((line) => line.getBoundingClientRect().bottom)),
+      );
+    const overdue = overview.shadowRoot!.querySelector('[data-test="overdue"]')!;
+    await expect
+      .poll(() => box.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(overdue.getBoundingClientRect().bottom);
     expect(client.scheduleMenuPublication).toHaveBeenCalledTimes(1);
   });
 

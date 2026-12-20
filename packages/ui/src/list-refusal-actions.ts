@@ -1,5 +1,6 @@
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import "./components/wt-banner.js";
+import { focusAsHeading } from "./heading-focus.js";
 
 const actions = [
   "wt-row-actions-toggle",
@@ -48,6 +49,12 @@ export class ListRefusalActions implements ReactiveController {
       this.clear();
   };
 
+  static closeAndFocus(event: Event, clear: () => void, target: HTMLElement | null): void {
+    event.stopPropagation();
+    clear();
+    if (target) focusAsHeading(target, { preventScroll: true });
+  }
+
   render(message: string | null, closeLabel: string, slot?: string, announce = true) {
     return message
       ? html`<div class="list-refusal" slot=${slot ?? nothing}>
@@ -58,16 +65,13 @@ export class ListRefusalActions implements ReactiveController {
             .message=${message}
             .closeLabel=${closeLabel}
             @wt-close=${(event: Event) => {
-              event.stopPropagation();
-              this.clear();
               const root = this.host.shadowRoot ?? this.host;
               const list = root.querySelector<HTMLElement>(this.list);
               const target =
                 list?.querySelector<HTMLElement>(":scope > :is(h1, h2, h3)") ??
                 root.querySelector<HTMLElement>("h1") ??
                 list;
-              if (target && !target.hasAttribute("tabindex")) target.tabIndex = -1;
-              target?.focus({ preventScroll: true });
+              ListRefusalActions.closeAndFocus(event, () => this.clear(), target);
             }}
           ></wt-banner>
         </div>`

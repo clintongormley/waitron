@@ -484,13 +484,13 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 covers Dashboard and packages. Show refusals
+- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused tax-office file save. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
 - **A1976. Refusals the person notices (owner, 2026-12-09).** Redirected by A2037 (13 Dec): the
   order screen and windows go back to the restyled red line; the floating box stays for the floor
-  map, the boards, the Counter's list and the Dashboard's pop-up refusals.
+  map, the boards and the Counter's list.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
 - **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** One check at Send and smaller order screen fixes.

@@ -360,7 +360,7 @@ describe("the new master key", () => {
   const KEY = "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5";
   const NAME = "2026-11-23 · QZJV";
 
-  async function shown(locale: "en-GB" | "es-ES" = "en-GB") {
+  async function shown(locale: Parameters<typeof setLocale>[0] = "en-GB") {
     setLocale(locale);
     const api = stubApi();
     api.makeRecoveryPack.mockResolvedValue({
@@ -443,16 +443,22 @@ describe("the new master key", () => {
     expect(button(el, "key-continue")).toBeNull();
   });
 
-  it("a Print the browser blocks says so where a refused Copy does, and counts for nothing", async () => {
-    vi.spyOn(window, "open").mockReturnValue(null);
-    const { el } = await shown();
-    inBox(el, "print")!.click();
-    await expect.poll(() => inBox(el, "print-failed")).not.toBeNull();
-    expect(words(inBox(el, "print-failed"))).toBe(
-      "Your browser blocked printing. Use Download instead.",
-    );
-    expect(button(el, "key-continue")).toBeNull();
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "a blocked Print explains only the failure and leaves Download available (%s)",
+    async (locale) => {
+      vi.spyOn(window, "open").mockReturnValue(null);
+      const { el } = await shown(locale);
+      inBox(el, "print")!.click();
+      await expect.poll(() => inBox(el, "print-failed")).not.toBeNull();
+      const message = words(inBox(el, "print-failed"));
+      expect(message).toBe(
+        locale === "en-GB" ? "Your browser blocked printing." : t("master_key_shown.print_failed"),
+      );
+      expect(message).toMatch(/^[^.]+\.$/);
+      expect(inBox(el, "download")).not.toBeNull();
+      expect(button(el, "key-continue")).toBeNull();
+    },
+  );
 
   it("Download saves the pack and Print opens it, each then offering Continue", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue({} as Window);
