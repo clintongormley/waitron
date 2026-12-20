@@ -1139,7 +1139,7 @@ describe("the day box", () => {
       const box = await openBox(el, "2026-12-06");
       expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Rota for this week"]);
       await afterLayout();
-      expect(placement(box, dayButton(el, "2026-12-06")!)).toEqual(kept);
+      await expect.poll(() => placement(box, dayButton(el, "2026-12-06")!)).toEqual(kept);
     });
 
     it("above a day in the bottom row of a phone, when below it does not fit", async () => {
@@ -1156,7 +1156,7 @@ describe("the day box", () => {
       const box = await openBox(el, "2026-12-30");
       expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Rota for this week"]);
       await afterLayout();
-      expect(placement(box, day)).toEqual(kept);
+      await expect.poll(() => placement(box, day)).toEqual(kept);
     });
 
     it("when a new read makes it bigger while it is open", async () => {
@@ -1176,7 +1176,7 @@ describe("the day box", () => {
       el.parentElement!.style.paddingTop = `${innerHeight - 40 - day.getBoundingClientRect().bottom}px`;
       const box = await openBox(el, "2026-12-30");
       await afterLayout();
-      expect(placement(box, day)).toEqual(kept);
+      await expect.poll(() => placement(box, day)).toEqual(kept);
       const before = box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect().height;
       special = true;
       liveData.invalidate([{ type: "staffing_blocks" }]);
@@ -1187,7 +1187,7 @@ describe("the day box", () => {
       ).toBeGreaterThan(before);
       expect(box.shown).toBe(true);
       await afterLayout();
-      expect(placement(box, day)).toEqual(kept);
+      await expect.poll(() => placement(box, day)).toEqual(kept);
     });
   });
 

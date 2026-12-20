@@ -472,4 +472,11 @@ it.each([
   expect(replace.mock.calls.at(-1)?.[2]).toBe(origin);
   expect(month(screen)).toBeTruthy();
   expect(screen.shadowRoot!.querySelector("staffing-" + kind + "-painter")).toBeNull();
+  const headings = () => month(screen)?.shadowRoot?.querySelector("thead");
+  await expect.poll(headings).toBeTruthy();
+  const banner = screen.shadowRoot!.querySelector("wt-banner")!;
+  await expect.element(page.elementLocator(banner)).toBeVisible();
+  expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    headings()!.getBoundingClientRect().bottom,
+  );
 });

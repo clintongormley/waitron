@@ -1,3 +1,4 @@
+import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
@@ -338,10 +339,7 @@ export class RotaView extends LitElement {
     if (!notice) return;
     const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
-    const offset = heading
-      ? heading.getBoundingClientRect().bottom - notice.getBoundingClientRect().top
-      : 0;
-    notice.style.setProperty("--wt-floating-refusal-offset", `${Math.max(0, offset)}px`);
+    placeRotaNotice(notice, heading);
   }
   /** The target each count button last focused, to step on from. */
   #stepped: Partial<Record<"unfilled" | "partly" | "over", Target>> = {};

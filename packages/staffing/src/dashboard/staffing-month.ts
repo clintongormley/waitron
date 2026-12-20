@@ -1,3 +1,4 @@
+import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import {
   formatCalendarCellParts,
@@ -311,7 +312,15 @@ export class StaffingMonthView extends LitElement {
     if (this.month && this.month !== this.#watching) this.#watch();
   }
 
+  #placeNotice() {
+    const notice = this.querySelector<HTMLElement>(".list-refusal");
+    if (notice) placeRotaNotice(notice, this.renderRoot.querySelector("thead"));
+  }
+
+  readonly #resizes = new ResizeObserver(() => this.#placeNotice());
+
   override connectedCallback(): void {
+    this.#resizes.observe(this);
     super.connectedCallback();
     this.#watching = undefined;
     this.requestUpdate();
@@ -319,6 +328,7 @@ export class StaffingMonthView extends LitElement {
 
   override disconnectedCallback(): void {
     this.#stopFirstRead?.();
+    this.#resizes.disconnect();
     super.disconnectedCallback();
   }
 
@@ -354,6 +364,7 @@ export class StaffingMonthView extends LitElement {
   }
 
   override updated(changed: Map<PropertyKey, unknown>): void {
+    this.#placeNotice();
     if (this.boxDate && (changed.has("boxDate") || changed.has("read")))
       void this.#placeBox(this.boxDate);
   }
@@ -415,6 +426,7 @@ export class StaffingMonthView extends LitElement {
         })}
         ${this.read ? this.#picker(this.read.areas) : nothing}
       </div>
+      <slot @slotchange=${this.#placeNotice}></slot>
       ${
         this.loadError
           ? html`<div class="load-error" data-test="load-error">

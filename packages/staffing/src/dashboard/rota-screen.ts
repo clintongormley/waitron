@@ -345,7 +345,7 @@ export class RotaScreen extends LitElement {
               .open=${this.open}
               >${notice}</staffing-rota
             >`
-          : notice
+          : nothing
       }
       ${
         view === "month" && this.canMonth && month
@@ -360,7 +360,8 @@ export class RotaScreen extends LitElement {
                 .canWrite=${this.canWeek}
                 .canOpenRota=${this.canWeek}
                 .open=${this.open}
-              ></staffing-month>
+                >${notice}</staffing-month
+              >
               ${
                 painter === "season" && season
                   ? html`<staffing-season-painter
