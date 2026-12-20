@@ -168,6 +168,98 @@ guide, `refundTender`, the 3b exclusion lifted). No migration.
 3. Refund the difference with another open bill on the party is refused `advance.party_bill_open`,
    as Keep is.
 
+## Rebuild of 5a-i to the owner's answers, 20 December 2026 (lane N)
+
+Sources, all in `~/waitron-campaign-n/questions.md`: the owner's words of 16:57 relayed by the
+watcher ("This is confusing two concepts, one is the deposit on a booking … The other is an advance
+payment on a meal … Also, don't say "you send the money back yourself. Waitron records the refund".
+Just say "refund in cash" or "Cash refund""); the watcher's 17:33 section; the owner's five answers
+relayed at 20:08 ("Build now, card later"; "No default"; "outlined when 2+. also Stop is the wrong
+name for the button. It should be Cancel"; "Advance payment everywhere"; the Spanish wrap goes to
+lane P's A2172). Drawing 2, which lane P passed: `~/waitron-campaign-shared/mockups/2026-12-20-
+bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the old head
+61e344dd0a). This section wins over Tasks 1–4 and §1–§3 where they differ.
+
+### Reuse search
+- `git grep -n "segmented" packages/bookings/src/dashboard/booking-payment-dialog.ts`: Record a
+  payment already has a `wt-segmented-control` (Receipt | Full invoice) with a hidden label; the
+  kind choice is a second one, used the same way.
+- `booking-payment-actions.ts` on the branch: the No-show and Cancel dialogs (`wt-dialog`,
+  `wt-form-actions`, `choicesBesideClose`, `signInInPlace`, `FormFeedback`) are kept; only their
+  words, buttons and one quiet line change.
+- `prototype.diff` (drawing 2): the strings, the quiet-line rule and the row lines, as a start.
+- Till English "payment on account": `git grep -n -i "payment on account"` over product English
+  strings (till `codes.ts`/`strings.ts`, server `accountant-export.ts`, English guides).
+- Corrective delivery: `deliverPartialCorrective` (`apps/server/src/partial-corrective.ts`) and
+  `readShownCorrectiveDelivery` (`corrective-delivery.ts`) decide how Keep's corrective goes; the
+  quiet line reads the same facts, not a rule of its own.
+
+### What changes
+1. **Kind of payment.** `booking_advances.purpose`, text, not null, `in ('deposit', 'advance')`
+   (bookings set's starting migration rebuilt; test venues reset). Record a payment's request
+   requires `purpose` (`management.request_invalid`, field `purpose`), and it enters the request's
+   fingerprint. The dialog's choice, **Deposit | Advance payment** («Señal | Pago a cuenta»), has
+   **no default**: nothing is chosen when it opens, and Save shows the form's usual missing-field
+   refusal until one is (owner, answer 2).
+2. **No-show takes the same money choice as Cancel.** Both verbs take `deposit: "keep" | "give_back"`,
+   required only while a payment waits (`management.request_invalid`, field `deposit`); `keep` files
+   `kept`, `give_back` files `given_back`. This replaces Task 3's "no-show always kept" and its later
+   refusal of a `deposit` field on No-show. Server values are unchanged and never shown.
+3. **The two dialogs.** Titles "Mark {name} as a no-show?" / "Cancel {name}'s booking?". Sentence by
+   kind: "{name} paid a {amount} deposit." / "{name} made a {amount} advance payment."; both kinds
+   on one booking: "{name} paid {amount}.". One quiet line saying how the corrective reaches the
+   guest, true to what the filing does: emailed (receipt or invoice) only when the filing emails it;
+   otherwise what the watcher answers on printing (questions.md, 20:3x; until answered, "The
+   corrected receipt/invoice is in Find a bill on the till."). Buttons: **Cancel** («Cancelar»,
+   dismisses; was Stop) · **Keep {amount}** · **Cash refund {amount}** («Quedarse con …»,
+   «Devolver … en efectivo»). Both money answers are outlined, none teal (owner, answer 3: teal only
+   when there is one). Cancel stays in the main group so `choicesBesideClose` keeps it first. No
+   Refund to card (owner, answer 1: later item, with taking a booking's payment on the reader).
+   Gone everywhere: "You send the money back yourself. Waitron records the refund.", "If you refund
+   it, …", "paid in advance", "Mark no-show", "Keep the payment", "Give it back", "Stop".
+4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
+   "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
+   {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES
+   "Decisions" 5). The server's payment read gains `purpose`, `outcome` (`kept` | `given_back` with
+   its date, or null) and what the quiet line needs. `bookings-screen.ts` is at 986 of 1,000 lines:
+   the row's text goes in a helper file beside it.
+5. **"Advance payment" everywhere in English** (owner, answer 4): every product English string that
+   says "payment on account" says "advance payment"; Spanish keeps «pago a cuenta»; identifiers
+   unchanged.
+6. **Guides** EN/ES: the No-show and Cancel steps and Record a payment's choice.
+
+Not in this PR: Refund to card; the per-payment Refund… dialog (5a-ii); the Spanish layout of four
+buttons (lane P's A2172; with three buttons both languages fit at 1280, NOTES "Four buttons").
+
+### Tasks
+- **R1 (server):** items 1, 2 and 4's read. Failing tests first: Record a payment without
+  `purpose` refused, field purpose; purpose stored and read back; a retry with another purpose
+  refused as another request; No-show with `give_back` files `given_back`, without a choice while
+  waiting refused field deposit; the read gives `outcome` kept/given_back with its date.
+- **R2 (screen):** items 1, 3, 4 on the Dashboard, EN/ES/GL (and any other language the bookings
+  strings carry). Pictures 390/1280, light/dark, EN/ES of R1, P1, P2, P5, P6, P7, P8, P10, P11, P14,
+  P15 (drawing 2's frame names), compared with the drawing.
+- **R3 (words):** item 5 and item 6.
+
+Land-check:
+product: 1000-1500
+tests: 2700-3600
+files:
+- apps/dashboard/src/i18n/*
+- apps/server/scripts/demo-seed/*
+- apps/server/src/*
+- apps/server/src/guide/*
+- apps/server/src/i18n/*
+- apps/server/src/testing/*
+- apps/till/src/i18n/*
+- docs/*
+- packages/bookings/*
+- packages/dashboard-kit/src/*
+- packages/db/*
+- packages/migrations/*
+- packages/module/src/*
+- scripts/*
+
 ## 1. What a person can do once it lands
 
 - **5a-i.** In **Bookings**, a manager marks a booking **No-show**. When it holds a waiting booking
