@@ -163,6 +163,24 @@ export function counterBillActions(
             disabled: busy,
           })
         : nothing,
+      basket.counterClose
+        ? billActionRow(
+            "close_without_paying.title",
+            () =>
+              basket.dispatchEvent(
+                new CustomEvent("close-without-paying", {
+                  bubbles: true,
+                  composed: true,
+                  detail: { workingOrderId: basket.store.id, counterLabel: basket.counterClose },
+                }),
+              ),
+            {
+              action: "close-without-paying",
+              description: t("close_without_paying.counter"),
+              disabled: busy || basket.paymentUnconfirmed,
+            },
+          )
+        : nothing,
       basket.counterTicket && !basket.readOnly && !basket.counterRound && basket.store.lineCount
         ? billActionRow("held.discard", emit("counter-discard"), {
             action: "discard",

@@ -810,6 +810,7 @@ export class TillCounterScreen extends LitElement {
             counter-ticket
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
+            .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? title : undefined}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}

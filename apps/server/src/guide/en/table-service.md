@@ -851,6 +851,10 @@ about allergies, choose **None** or **Add allergies**. Enter each guest’s name
 they avoid, then select their dishes. If two dishes have the same name, check the amount before you tick one. For example, `Fish 0.5 kg` is half a kilo. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
+If nobody has eaten, open the sent Counter order and choose **⋮** → **Close without paying**.
+Check which dishes will come off before you confirm. If the customer ate and left without paying,
+choose [Defer payment](table-service.md#deferred-payment) to keep the amount owed.
+
 If you sent the order before payment, you can add more dishes. The home button and
 browser Back save them without sending them to the kitchen. Look for **not sent** in
 **Preparing**. Send or remove the additions before you take payment. Use

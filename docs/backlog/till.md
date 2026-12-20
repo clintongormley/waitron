@@ -626,16 +626,6 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Faults (§8.3):** check counts, totals, set-menu prices, dish order after Send,
   course names, elapsed times and the bill name on the menu sheet.
 
-## A1988. The Counter on the new order column
-
-The owner, 9 December 2026, after using the Counter on a till: "it needs to be update completely to
-match the handheld design". Six boards approved the same evening; every decision and the owner's words
-are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
-
-- Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§§4.4–4.5).
-  Add Close without paying to the bill menu for eligible sent Counter orders. The [13 December 2026 note for A1986 pull request 1c](fiscal.md) says
-  “A1988-2 words the Counter row so staff do not cancel food that was eaten.”
-
 ## Decisions and deliberate limits
 
 - **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one

@@ -4558,6 +4558,9 @@ it.each([false, true])("editable Counter Pay includes unsent Beer (saved %s)", a
     );
     await flush(el);
   }
+  expect(
+    counterTicketMenu(screen()).querySelector('[data-action="close-without-paying"]'),
+  ).toBeNull();
   expect(text(foot())).toContain(money("30.00"));
   const root = screen().shadowRoot!;
   expect(
@@ -4593,4 +4596,141 @@ it("editable Counter hides the figure during a slow or failed read and keeps Pay
   await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
   await closeBillPay(el);
   await expect.poll(() => text(foot())).toContain(money("25.00"));
+});
+
+it.each(["cancel", "unpaid", "changed"])(
+  "Counter close preserves the bill on Back and handles the box response (%s)",
+  async (scenario) => {
+    const ending = scenario === "changed" ? "cancel" : scenario;
+    const empty = { total: "0.00", dishes: [], cancelSlip: false };
+    const lunch = {
+      total: "35.00",
+      dishes: [
+        { lineId: "dish-1", name: "Lunch", quantity: "1", amount: "35.00", chargeKept: false },
+      ],
+    };
+    const closeWithoutPaying = vi.fn().mockResolvedValue({ state: "closed", departures: [] });
+    if (scenario === "changed") closeWithoutPaying.mockRejectedValueOnce({ code: "bill.changed" });
+    const { el } = await sentWaitingOrder(
+      () => "no",
+      {
+        readCloseWithoutPaying: vi.fn().mockResolvedValue({
+          ending,
+          receipt: null,
+          served: ending === "cancel" ? empty : lunch,
+          sent: ending === "cancel" ? { ...lunch, cancelSlip: true } : empty,
+          held: empty,
+          payments: [],
+          paid: "0.00",
+          tips: "0.00",
+          unpaid: ending === "cancel" ? "0.00" : "35.00",
+          correctedReceiptPrints: false,
+          needs: [],
+          refusal: null,
+          shown: "box-preview",
+        }),
+        closeWithoutPaying,
+      },
+      "preparing",
+      false,
+      false,
+      { saved: false },
+    );
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const open = async () => {
+      const menu = counterTicketMenu(counter);
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const row = menu.querySelector('[data-action="close-without-paying"]');
+      expect(row).toBeTruthy();
+      expect(row!.querySelector("wt-menu-row")!.description).toContain("eaten");
+      await userEvent.click(row!);
+      await flush(el);
+      return el.shadowRoot!.querySelector("till-close-without-paying")!;
+    };
+    emit(await open(), "back");
+    await flush(el);
+    expect(closeWithoutPaying).not.toHaveBeenCalled();
+    expect(counter.store.id).toBe("placed-order");
+    const sheet = await open();
+    await userEvent.click(sheet.shadowRoot!.querySelector(".main")!);
+    await flush(el);
+    expect(closeWithoutPaying).toHaveBeenCalledWith(
+      "placed-order",
+      {
+        submissionId: expect.any(String),
+        ending,
+        shown: "box-preview",
+        expectedRevision: 0,
+        expectedEdits: [
+          { billId: "placed-order", editorVersion: 2, draftId: null, draftRevision: null },
+        ],
+      },
+      expect.anything(),
+    );
+    if (scenario === "changed") {
+      expect(counter.store.id).toBe("placed-order");
+      expect(appRefusal(el)?.textContent).toContain(t("close_without_paying.changed"));
+    } else expect(counter.store.id).not.toBe("placed-order");
+  },
+);
+
+it("Counter close offers a refund when cancelling a printed order holding money", async () => {
+  const empty = { total: "0.00", dishes: [], cancelSlip: false };
+  const payment = paymentOf({ id: "p1", applied: "5.00", tendered: "5.00" });
+  let cancelled = false;
+  const { el } = await sentWaitingOrder(
+    () => "no",
+    {
+      getBillBalance: vi.fn(async () =>
+        balanceOf({
+          workingOrderId: "placed-order",
+          status: "placed",
+          total: cancelled ? "0.00" : "35.00",
+          payments: [payment],
+          received: "5.00",
+          outstanding: cancelled ? "0.00" : "30.00",
+          overpaid: cancelled ? "5.00" : "0.00",
+          ...(cancelled ? { cancelled: true as const } : {}),
+        }),
+      ),
+      readCloseWithoutPaying: vi.fn().mockResolvedValue({
+        ending: "cancel",
+        receipt: { number: "A/9", issuedAt: "2026-11-10T10:00:00Z", printedAt: null },
+        served: empty,
+        sent: empty,
+        held: empty,
+        payments: [{ method: "cash", amount: "5.00" }],
+        paid: "5.00",
+        tips: "0.00",
+        unpaid: "-5.00",
+        correctedReceiptPrints: true,
+        needs: [],
+        refusal: null,
+        shown: "printed",
+      }),
+      closeWithoutPaying: vi.fn(async () => {
+        cancelled = true;
+        return { state: "open", departures: [] };
+      }),
+    },
+    "ready-printed",
+  );
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  const menu = counterTicketMenu(counter);
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const close = menu.querySelector('[data-action="close-without-paying"]');
+  expect(close).toBeTruthy();
+  await userEvent.click(close!);
+  await flush(el);
+  await userEvent.click(
+    el.shadowRoot!.querySelector("till-close-without-paying")!.shadowRoot!.querySelector(".main")!,
+  );
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toMatchObject({
+    payment: { id: "p1" },
+    suggested: "5.00",
+  });
+  expect(
+    counterTicketMenu(counter).querySelector('[data-action="close-without-paying"]'),
+  ).toBeNull();
 });

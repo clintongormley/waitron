@@ -507,11 +507,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
-- **A1988. The Counter on the new order column (owner, 2026-12-09).** Add Close without paying
-  to the bill menu for eligible sent Counter orders.
-  [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
-  [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
-
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
@@ -525,7 +520,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   cover a placed bill. The till controls and notices for late answers remain open.
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
-  a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout
+  a payment in another dialog and a reader timeout
   or a second card on a wide Counter till. The phone still offers Take the next in the old window.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 

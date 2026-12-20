@@ -37,7 +37,10 @@ export class TillScreenBodies {
         paymentWindow && this.options.placement.canAddCounterRound()
           ? this.options.shownCounterBill()
           : undefined;
-      const balance = this.options.sentBalance.balanceFor(sent, this.options.billPaying?.balance);
+      const fresh = this.options.billPaying?.balance;
+      const balance = this.options.sentBalance.balanceFor(sent, fresh);
+      const cancelled =
+        fresh?.cancelled && fresh.workingOrderId === this.options.placement.store.id;
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
@@ -85,7 +88,7 @@ export class TillScreenBodies {
         .placing=${this.options.placement.placing()}
         .payHeld=${this.options.basketHeld()}
         .payRest=${this.options.basketPaidInPart()?.outstanding ?? null}
-        .overpaidBalance=${this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
+        .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
         .overpaidBusy=${this.options.overpaidBusy()}
         .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}
         .keepsTips=${this.options.tipsEnabled() && this.options.bill.permissions.includes("payment.take")}
