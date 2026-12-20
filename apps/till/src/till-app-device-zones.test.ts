@@ -1120,12 +1120,10 @@ it.each([
     const { el, api } = await mount(selection(["bar", "shop"], start));
     el.startNewOrder();
     await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
-    expect(counter(el)!.selectedServiceZoneId).toBe(expected);
-    await vi.waitFor(() =>
-      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
-    );
+    const screen = counter(el)!;
+    expect(screen.selectedServiceZoneId).toBe(expected);
+    await expect.poll(() => screen.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy();
     if (start) {
-      const screen = counter(el)!;
       screen.store.addProduct(screen.products[0]!, "1");
       Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
       await sendNewOrder(screen);
@@ -1506,9 +1504,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       }
       emit(shell(el), "screen-select", { screen: "floor" });
       await vi.waitFor(() => expect(counter(el)).toBeNull());
-      expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ unplaced: true }),
-      );
+      const unplaced = expect.objectContaining({ unplaced: true });
+      expect(parkOrder).toHaveBeenCalledExactlyOnceWith(unplaced);
     },
   );
 
@@ -5935,7 +5932,9 @@ it("the device start choice does not make a sole counter the default when anothe
   await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
   cleanupWidgets();
   const next = await mount(selection(["bar", "shop", "room"], "room"));
-  expect(counter(next.el)).toBeNull();
+  await vi.waitFor(() => expect(counter(next.el)?.selectedServiceZoneId).toBe("room"));
+  shell(next.el).dispatchEvent(new CustomEvent("screen-select", { detail: { screen: "floor" } }));
+  await vi.waitFor(() => expect(counter(next.el)).toBeNull());
   const settings = await openTillMore(shell(next.el), "phone");
   expect(
     settings.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-default-counter]")?.label,
