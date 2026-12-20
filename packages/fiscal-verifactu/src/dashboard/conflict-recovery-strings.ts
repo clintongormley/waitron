@@ -20,7 +20,7 @@ const catalan = {
   "conflict_recovery.compare": "Compara els rellotges",
   "conflict_recovery.switch": "Canvia la identitat",
   "conflict_recovery.confirm_why":
-    "El servidor no ha pogut comprovar l’hora per internet. Comprova que totes dues hores siguin correctes i prem «Confirma l’hora».",
+    "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.",
   "conflict_recovery.confirm_time": "Confirma l’hora",
   "conflict_recovery.clock_disagrees": "Les hores dels rellotges no coincideixen.",
   "conflict_recovery.clock_missing": "Ha fallat la comprovació de l’hora.",
