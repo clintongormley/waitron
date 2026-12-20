@@ -872,7 +872,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   first surname (`Alba Ruiz`) and can be changed (`deriveDisplayName`); initials are the first
   letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
   party shows its name, otherwise its tables with a shared first word written once: `Table 4, 5`
-  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`. The Floor map draws a room in one name
+  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`. Everywhere else a single table is
+  its long name exactly as the venue saved it, with no word for table added in any language: the
+  Bookings row ("13:30 · 4 guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor
+  plan."), the zone, department and payment refusals ("Table 12 has open work: Anna."), the floor
+  plan editor's booking warnings and its Made of column, the till's late-change lines ("Your change
+  to Burger on Table 2 was not saved.") and the guest's bill (owner, 19 Dec 2026 21:05, relayed by
+  the watcher in lane E's questions; A2109, #6486). The Floor map draws a room in one name
   form: if any table's full name would not fit its tile beside the job line, cue or waiting ring it
   can show, every table in the room shows its short name (`T4`); otherwise every one shows its full
   name (`Terrace 4`). On the map a name still too wide shrinks to no less than 0.6 of its size (10 px
@@ -1245,7 +1251,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Pop-ups, sheets and dialogs
 
-- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): rows edge to edge, no line under the last row, nothing in its header that its rows already say; from a bottom bar it joins the bar; on a tablet or till, a sheet from the order screen opens inside the order column and leaves the menu as it is. Dialogs: `wt-dialog`; `wt-modal` for a form. A name or a date under a dialog's title (Fix my hours' day, on the till and the dashboard; the kitchen's Columns board) is its subtitle (`description-subtitle`): muted, 14 px, 2 px under the title and 20 px above the content. A sentence there keeps the ordinary ink, with 12 px above and below. A dialog's title, content and buttons share one left and one right edge; Custom item beside the menu keeps 24 px on every side, and its contents scroll above its buttons when they do not fit. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
+- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): rows edge to edge, no line under the last row, nothing in its header that its rows already say; from a bottom bar it joins the bar; on a tablet or till, a sheet from the order screen opens inside the order column and leaves the menu as it is. Dialogs: `wt-dialog`; `wt-modal` for a form. A name or a date under a dialog's title (Fix my hours' day, on the till and the dashboard; the kitchen's Columns board) is its subtitle (`description-subtitle`): muted, 14 px, 2 px under the title and 20 px above the content. A sentence there keeps the ordinary ink, with 12 px above and below. A dialog's title, content and buttons share one left and one right edge; Custom item beside the menu keeps 24 px on every side, and its contents scroll above its buttons when they do not fit. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo. While a zone, department, product or image cannot be deleted, its window lists why and leaves out the irreversible warning ("This can't be undone."), which returns once nothing blocks it (zones and departments: the watcher, 20 Dec 2026 01:39, A2109, #6486; not an owner decision).
 - **A window's further step:** a till window or sheet that moves to a second step inside itself (Fix my hours from a till-use card, the allergy sheet at the table and at Counter Pay) draws a back arrow before its title in the heading row: icon only, in the link colour, its name spoken and not shown (`wt-dialog` `back-label`, `wt-step-sheet` `heading-back`), with the subtitle lined up under the title's text. It returns to the step before with nothing sent, is disabled while a request is being sent, and the window never opens with focus on it.
 - **Owner decision:** frames `h2g` and `h2h` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026 ("Approve; yes to 9 (Recommended)", desk `done/20261211-1817-b-a1979-drawings.md`). The arrow is lane P's read 8 within that approval. Built in #5984.
 - **Account settings is one window:** Edit swaps Your details' rows for the form under the same title and tabs, never in a second window, and Cancel and Save take the place of Close and Edit in the window's foot. A refused save's message sits in that foot, above the buttons; the privacy notice, where the venue has one, stays above the foot. The window's top edge, title and tabs stay in place when the tab changes or Edit opens; only the bottom edge moves. Changing tab with unsaved edits asks first. Its smaller forms, such as Change PIN, open in their own window with their own foot. (Frames `d2`, `d2b`, `d3` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; the unsaved-edits question, and the refusal in the foot, the watcher, 16 Dec 2026; built in #6169.)
@@ -1923,8 +1929,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   keypad became full size, compact sideways. Later
   words win: Pay's first view is the guest's bill whether or not tips are on, and tips start on
   for a new venue (owner, 9 Dec, A1984 spec §6). A guest paying for their dishes on Items sees the
-  share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table and the
-  bill's total with no guest's place: "Table 4 · bill €73.20". Pay the rest after that always shows the
+  share screen (`ba` 2) on the dishes' price, the line under "Your share" naming the table by its
+  long name as saved, with no word for table in any guest language, and the bill's total with no
+  guest's place: "Patio · bill €73.20"; the whole bill's line names it the same way (A2109, #6486). Pay the rest after that always shows the
   whole-bill guest screen (`ah` 1) on what is left, nothing chosen, agreed tip or not (owner, 12 Dec).
   The guest's words win over every drawing and the spec (owner, 13 Dec, A2035, #5939): the last tip
   choice is "Other amount" («Otro importe»), declining is "No tip" («Sin propina»), and where no tip
@@ -2408,7 +2415,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
-  `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed).
+  `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed). The
+  tables list's Made of column names a joined table's parts by their saved names in number order
+  ("Bar 2, Bar 10"). After Save, the editor shows its booking warnings as one amber box under its
+  title, one line per booking with a warning icon, worded as in the Seat window («La reserva de
+  «Garcia» empieza en Table 12 a las 21:30.»); a joined table is named by its own saved name. The
+  editor draws the box itself until a shared warning strip exists (the watcher, 20 Dec 2026 01:39;
+  A2109, #6486; not an owner decision).
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
