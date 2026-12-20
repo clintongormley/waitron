@@ -829,7 +829,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
   Failed-start messages, recovery choices and old-box workbook labels are staged in both languages.
-  Recovery previews switch the refusal and the recorded Move result in place. Workbook language selection remains separate.
+  Recovery forms can show the same refusal or result in each offered language without another submission.
+  The old box’s workbook still needs Catalan and Valencian selection (A2139, lane N).
   Public invoice conflict recovery, including clock comparison, is staged in both languages.
   The public page follows the browser’s first supported language (English or Spanish until the release PR).
   Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
