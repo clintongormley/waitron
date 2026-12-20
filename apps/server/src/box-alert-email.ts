@@ -1,3 +1,4 @@
+import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { KeyRing } from "@waitron/credentials";
@@ -113,23 +114,23 @@ const TIME_PLACEHOLDERS = {
 /** A code's subject and text, with the slots only that code fills in `values`. */
 function wordsFor(
   code: EmailCode,
-  language: "en" | "es",
+  language: "en" | "es" | RegionalMailLocale,
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string; values?: Record<string, string> } {
-  if (code === "start.shutdown_paused") return SHUTDOWN_PAUSED_EMAIL_WORDS[language];
+  const locale = language === "es" ? "es-ES" : language === "en" ? "en-GB" : language;
+  if (code === "start.shutdown_paused") return mailWords(SHUTDOWN_PAUSED_EMAIL_WORDS, language);
   if (code === "start.shutdown_upload_stalled")
-    return SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS[language];
-  if (code === "start.unplanned_stop") return UNPLANNED_STOP_EMAIL_WORDS[language];
-  if (code === "start.selling_unconfirmed") return SELLING_UNCONFIRMED_EMAIL_WORDS[language];
-  if (code === "start.replaced") return REPLACED_EMAIL_WORDS[language];
+    return mailWords(SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS, language);
+  if (code === "start.unplanned_stop") return mailWords(UNPLANNED_STOP_EMAIL_WORDS, language);
+  if (code === "start.selling_unconfirmed")
+    return mailWords(SELLING_UNCONFIRMED_EMAIL_WORDS, language);
+  if (code === "start.replaced") return mailWords(REPLACED_EMAIL_WORDS, language);
   if (code === "backup.archives_deleted") {
-    const words = BACKUP_DELETED_EMAIL_WORDS[language];
+    const words = mailWords(BACKUP_DELETED_EMAIL_WORDS, language);
     const count = params?.["count"];
     const day = (name: string) => {
       const value = params?.[name];
-      return typeof value === "string"
-        ? receiptDay(value, language === "es" ? "es-ES" : "en-GB")
-        : "";
+      return typeof value === "string" ? receiptDay(value, locale) : "";
     };
     const template =
       params?.["severalDays"] === true ? words.severalDays : count === 1 ? words.one : words.text;
@@ -140,7 +141,7 @@ function wordsFor(
     };
   }
   if (code === BACKUP_REFUSED_EMAIL_CODE) {
-    const words = BACKUP_REFUSED_EMAIL_WORDS[language];
+    const words = mailWords(BACKUP_REFUSED_EMAIL_WORDS, language);
     return {
       subject: words.subject,
       text: words.text,
@@ -152,7 +153,7 @@ function wordsFor(
   }
   if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
     return {
-      ...UPGRADE_ROLLBACK_EMAIL_WORDS[language],
+      ...mailWords(UPGRADE_ROLLBACK_EMAIL_WORDS, language),
       values: {
         fromVersion: String(params?.["fromVersion"] ?? ""),
         toVersion: String(params?.["toVersion"] ?? ""),
@@ -160,7 +161,7 @@ function wordsFor(
     };
   }
   if (code === BANK_ACCOUNT_CHANGED_EMAIL_CODE) {
-    const words = BANK_ACCOUNT_CHANGED_EMAIL_WORDS[language];
+    const words = mailWords(BANK_ACCOUNT_CHANGED_EMAIL_WORDS, language);
     const account = (name: string) => {
       const value = params?.[name];
       return typeof value === "string" ? value : words.none;
@@ -177,11 +178,11 @@ function wordsFor(
     };
   }
   if (code === "clock.corrected") {
-    const words = CLOCK_CORRECTED_EMAIL_WORDS[language];
+    const words = mailWords(CLOCK_CORRECTED_EMAIL_WORDS, language);
     const direction = params?.["direction"];
     const step = fillTemplate(
       direction === "forward" ? words.forward : direction === "back" ? words.back : words.moved,
-      { duration: formatDuration(params?.["stepMs"], language === "es" ? "es-ES" : "en-GB") },
+      { duration: formatDuration(params?.["stepMs"], locale) },
     );
     const name = params?.["person"];
     const person = typeof name === "string" ? name : "—";
@@ -203,12 +204,12 @@ function wordsFor(
     }
     return { subject, text, values };
   }
-  return BOX_EMAIL_WORDS[code][language];
+  return mailWords(BOX_EMAIL_WORDS[code], language);
 }
 
 export function boxEmailMessage(
   code: EmailCode,
-  language: "en" | "es",
+  language: "en" | "es" | RegionalMailLocale,
   venue: string,
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string } {
@@ -254,7 +255,7 @@ export async function readBoxEmailContext(
     ring: KeyRing;
     practiceMode: boolean;
     captureOnly?: boolean;
-    venueLanguage: "en" | "es";
+    venueLanguage: string;
   },
 ): Promise<BoxEmailContext> {
   return db.withWriteLock(async () => {
@@ -376,7 +377,12 @@ export function createBoxEmailDuty(deps: {
         outcome = await deps.send({
           smtp: ctx.delivery.smtp,
           recipient: recipient.email,
-          ...boxEmailMessage(episode.code, recipient.language, ctx.venue, episode.params),
+          ...boxEmailMessage(
+            episode.code,
+            recipient.regionalLocale ?? recipient.language,
+            ctx.venue,
+            episode.params,
+          ),
         });
       } catch {
         outcome = "unknown";

@@ -52,7 +52,7 @@ export async function mountReplacementHold(deps: {
   );
   mountReplacementPage(app, log);
 
-  const venueLanguage = (await readVenueLocale(db)) === "es-ES" ? "es" : "en";
+  const venueLanguage = await readVenueLocale(db);
   const owners = [boxAlertMail({ previousEpisodeMailIds: new Set(), venueLanguage, log })];
   let save = deps.save;
   const persist = async () => {

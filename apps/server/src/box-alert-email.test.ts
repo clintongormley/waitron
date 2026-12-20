@@ -1,3 +1,4 @@
+import { receiptDay } from "./receipt-dates.js";
 import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, incidents } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -525,3 +526,28 @@ describe("readOpenEmailedIncidents for backups", () => {
     ]);
   });
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "formats clock changes and backup days in %s",
+  (locale) => {
+    const clock = boxEmailMessage("clock.corrected", locale, "Bistro", {
+      direction: "forward",
+      stepMs: 62000,
+    });
+    expect(clock.text).toContain(formatDuration(62000, locale));
+    const date = "2026-01-21";
+    const lastDate = "2026-02-22";
+    const deleted = (count: number, severalDays = false) =>
+      boxEmailMessage("backup.archives_deleted", locale, "Bistro", {
+        count,
+        date,
+        lastDate,
+        severalDays,
+      }).text;
+    expect(deleted(1)).toContain("(" + receiptDay(date, locale) + ")");
+    expect(deleted(3)).toContain("3 ");
+    expect(deleted(3)).toContain("(" + receiptDay(date, locale) + ")");
+    expect(deleted(3, true)).toContain(receiptDay(date, locale));
+    expect(deleted(3, true)).toContain(receiptDay(lastDate, locale));
+  },
+);

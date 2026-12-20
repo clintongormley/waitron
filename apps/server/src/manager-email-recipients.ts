@@ -1,3 +1,4 @@
+import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { persons, listActivePersonsWithPermission, type Permission } from "@waitron/identity";
@@ -5,12 +6,13 @@ import { persons, listActivePersonsWithPermission, type Permission } from "@wait
 export interface ManagerEmailRecipient {
   readonly personId: string;
   readonly email: string;
+  readonly regionalLocale?: RegionalMailLocale;
   readonly language: "en" | "es";
 }
 
 export async function readStaffEmailRecipients(
   tx: Transaction,
-  venueLanguage: "en" | "es",
+  venueLanguage: string,
   permission: Permission | (string & {}),
   personId?: string,
 ): Promise<(ManagerEmailRecipient & { displayName: string })[]> {
@@ -35,36 +37,43 @@ export async function readStaffEmailRecipients(
         sql`length(trim(${persons.email})) > 0`,
       ),
     );
+  function preference(
+    locale: string | null,
+  ): Pick<ManagerEmailRecipient, "language" | "regionalLocale"> {
+    if (locale === "es-ES") return { language: "es" };
+    if (locale === "en-GB") return { language: "en" };
+    const language = venueLanguage === "es" || venueLanguage === "es-ES" ? "es" : "en";
+    const regionalLocale =
+      locale === "ca-ES" || locale === "ca-ES-valencia" ? locale : venueLanguage;
+    return regionalLocale === "ca-ES" || regionalLocale === "ca-ES-valencia"
+      ? { language, regionalLocale }
+      : { language };
+  }
   return people
     .filter((person) => admitted.has(person.id))
     .map((person) => ({
       personId: person.id,
       displayName: admitted.get(person.id)!,
       email: person.email!.trim(),
-      language:
-        person.locale === "es-ES"
-          ? ("es" as const)
-          : person.locale === "en-GB"
-            ? ("en" as const)
-            : venueLanguage,
+      ...preference(person.locale),
     }));
 }
 
 export async function readManagerEmailRecipients(
   tx: Transaction,
-  venueLanguage: "en" | "es",
+  venueLanguage: string,
 ): Promise<ManagerEmailRecipient[]> {
   return (await readStaffEmailRecipients(tx, venueLanguage, "system.manage")).map(
-    ({ personId, email, language }) => ({ personId, email, language }),
+    ({ displayName: _name, ...recipient }) => recipient,
   );
 }
 export async function readManagerEmailRecipient(
   tx: Transaction,
   personId: string,
-  venueLanguage: "en" | "es",
+  venueLanguage: string,
 ): Promise<ManagerEmailRecipient | undefined> {
   const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, "system.manage", personId);
   if (!recipient) return undefined;
-  const { email, language } = recipient;
-  return { personId, email, language };
+  const { displayName: _name, ...manager } = recipient;
+  return manager;
 }

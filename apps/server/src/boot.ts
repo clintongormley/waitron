@@ -3005,7 +3005,7 @@ async function bootServer(
     });
     const boxAlertOwner = boxAlertMail({
       previousEpisodeMailIds,
-      venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+      venueLanguage: venueLocale,
       log,
     });
     const workforceOwners = workforceEnabled
@@ -3848,7 +3848,7 @@ async function bootServer(
         ring,
         practiceMode: captureAccountEmail,
         captureOnly,
-        venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+        venueLanguage: venueLocale,
       }),
     cloudRelayEnabled: async () => !captureAccountEmail && boxNoticeRelayAllowed(db),
     paidCloudRelayEnabled: () => paidMail.paidRelayAllowed(db),
