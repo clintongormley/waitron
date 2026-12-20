@@ -1,6 +1,6 @@
 import type { CategoryReportMode } from "@waitron/reporting";
 import type { SupportedLocale } from "@waitron/shared";
-import type { RegionalMailLocale } from "./output-language.js";
+import type { RegionalOutputLanguage } from "./output-language.js";
 
 interface CategorySalesWords {
   heading: Record<CategoryReportMode, string>;
@@ -44,7 +44,7 @@ const catalan: CategorySalesWords = {
 };
 
 export const CATEGORY_SALES_WORDS: Readonly<
-  Record<SupportedLocale | RegionalMailLocale, CategorySalesWords>
+  Record<SupportedLocale | RegionalOutputLanguage, CategorySalesWords>
 > = {
   "en-GB": {
     heading: { at_time_of_sale: "Categories at time of sale", current: "Current categories" },

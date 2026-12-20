@@ -1,8 +1,9 @@
 import { worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
+import { sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
   departmentTransferRequests,
@@ -26,6 +27,14 @@ import { savePrivacyContact } from "@waitron/provisioning";
 import { PERSONAL_DATA_README_WORDS } from "./i18n/personal-data-readme.js";
 import { ALL_MODULES } from "./modules.js";
 import { mountPersonalDataExportApi, personalDataServerParts } from "./personal-data-export-api.js";
+import { regionalLocales } from "./testing/regional-locales.js";
+
+vi.mock("@waitron/shared", async (importOriginal) =>
+  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
+);
+afterEach(() => {
+  regionalLocales.supported = false;
+});
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
@@ -253,6 +262,19 @@ describe("the own personal-data download", () => {
     expect(readme[0]).toBe(PERSONAL_DATA_README_WORDS.es.title.replace("{venue}", "Test SL"));
     expect(readme.at(-1)!.endsWith(url)).toBe(true);
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "writes the README in her saved %s once the apps offer it",
+    async (language) => {
+      regionalLocales.supported = true;
+      const files = await download(["core", "identity"], {}, async (personId) => {
+        suite.db.run(sql`update persons set locale = ${language} where id = ${personId}`);
+      });
+      expect(files["README.txt"]!.split("\n")[0]).toBe(
+        PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Test SL"),
+      );
+    },
+  );
 
   describe("a person with one comp she asked for", () => {
     async function compAskedFor(personId: string): Promise<void> {

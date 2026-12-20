@@ -2,13 +2,13 @@ import { esc, labelAmountLines, prepareText, wrapText, type EscSetting } from "@
 import type { SupportedLocale } from "@waitron/shared";
 import type { DrawerCloseForPrint } from "./drawer-close-report.js";
 import { DRAWER_CLOSE_TICKET_WORDS } from "./i18n/drawer-close-ticket.js";
-import type { RegionalMailLocale } from "./i18n/output-language.js";
+import type { RegionalOutputLanguage } from "./i18n/output-language.js";
 import { formatMoney } from "./receipt-money.js";
 
 export function formatDrawerCloseTicket(
   close: DrawerCloseForPrint,
   printer: EscSetting,
-  locale: SupportedLocale | RegionalMailLocale,
+  locale: SupportedLocale | RegionalOutputLanguage,
   timeZone: string,
 ): Uint8Array {
   const words = DRAWER_CLOSE_TICKET_WORDS[locale];

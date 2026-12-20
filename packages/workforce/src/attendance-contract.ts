@@ -1,4 +1,9 @@
-import type { BusinessDayClock, RecordExportAudience, RecordExportFormat } from "@waitron/shared";
+import type {
+  BusinessDayClock,
+  OutputLanguage,
+  RecordExportAudience,
+  RecordExportFormat,
+} from "@waitron/shared";
 import type { Period, TimeEntryRecord, WorkSession } from "./projection.js";
 import type { ClockEntryKind, TimeRecord } from "./record-types.js";
 import type { AttendanceDay } from "./attendance-types.js";
@@ -215,7 +220,7 @@ export interface AttendanceExportSelection {
   before: string;
   format: RecordExportFormat;
   audience: RecordExportAudience;
-  locale: "en" | "es";
+  locale: OutputLanguage;
 }
 export type ManagerAttendanceExportSelection = AttendanceExportSelection & { personId?: string };
 export interface AttendanceExportOptions {

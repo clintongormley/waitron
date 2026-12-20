@@ -158,6 +158,54 @@ describe("working-time PDF", () => {
       expect(output.text).not.toContain("undefined");
     },
   );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "frames the record in the regional words for %s",
+    async (locale) => {
+      const input = attendanceExportFixture();
+      input.locale = locale;
+      input.sections = [];
+      input.notes = ["\u{1F600}"];
+      const output = await rendered(input);
+      const text = output.text.replace(/\s+/gu, " ");
+      expect(text).toContain("Pàgina 1 / 1");
+      expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
+      expect(text).toContain(
+        `Caràcters no disponibles ${locale === "ca-ES" ? "a" : "en"} la font: es mostren com a [U+XXXX].`,
+      );
+      expect(text).not.toContain("Page 1 / 1");
+      expect(text).not.toContain("Página 1 / 1");
+      expect(output.metadata.info).toMatchObject({ Title: "Registre de jornada" });
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "marks a continued page in the regional words for %s",
+    async (locale) => {
+      const input = attendanceExportFixture();
+      input.locale = locale;
+      input.sections = [
+        {
+          key: "sessions",
+          title: "Torns completats",
+          layout: "table",
+          columns: [{ key: "name", label: "Persona treballadora" }],
+          rows: Array.from({ length: 85 }, (_, i) => ({
+            key: `session-${i}`,
+            cells: { name: `ROW${i}END` },
+          })),
+        },
+      ];
+      const output = await rendered(input);
+      expect(output.pages.length).toBeGreaterThan(1);
+      const second = output.pages[1]!.content.items.flatMap((v) => ("str" in v ? [v.str] : []))
+        .join(" ")
+        .replace(/\s+/gu, " ");
+      expect(second).toContain("Torns completats (continuació)");
+      expect(second).toContain(`Pàgina 2 / ${output.pages.length}`);
+      expect(second).not.toContain("(continued)");
+    },
+  );
 });
 
 describe("real provider document bytes", () => {

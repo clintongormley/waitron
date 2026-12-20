@@ -624,6 +624,14 @@ it.each([
     locale: "es",
     holders: ["Persona trabajadora", "Representantes legales", "Inspección de Trabajo"],
   },
+  {
+    locale: "ca-ES",
+    holders: ["Persona treballadora", "Representants legals", "Inspecció de Treball"],
+  },
+  {
+    locale: "ca-ES-valencia",
+    holders: ["Persona treballadora", "Representants legals", "Inspecció de Treball"],
+  },
 ] as const)("exports access-holder labels for $locale", async ({ locale, holders }) => {
   const exported = await doc({ locale });
   expect(cells(exported, "metadata").map((row) => row.accessHolder)).toEqual(holders);
@@ -648,6 +656,28 @@ it.each([
     manager: "Responsable",
     requested: "Solicitado",
     approved: "Aprobado",
+    yes: "Sí",
+    no: "No",
+  },
+  {
+    locale: "ca-ES",
+    audience: "Estàndard",
+    entryKinds: ["Entrada", "Sortida", "Correcció", "Correcció"],
+    worker: "Persona treballadora",
+    manager: "Responsable",
+    requested: "Sol·licitat",
+    approved: "Aprovat",
+    yes: "Sí",
+    no: "No",
+  },
+  {
+    locale: "ca-ES-valencia",
+    audience: "Estàndard",
+    entryKinds: ["Entrada", "Eixida", "Correcció", "Correcció"],
+    worker: "Persona treballadora",
+    manager: "Responsable",
+    requested: "Sol·licitat",
+    approved: "Aprovat",
     yes: "Sí",
     no: "No",
   },
@@ -685,6 +715,8 @@ it.each([
 it.each([
   { locale: "en", worker: "Worker", requested: "Requested" },
   { locale: "es", worker: "Persona trabajadora", requested: "Solicitado" },
+  { locale: "ca-ES", worker: "Persona treballadora", requested: "Sol·licitat" },
+  { locale: "ca-ES-valencia", worker: "Persona treballadora", requested: "Sol·licitat" },
 ] as const)("leaves code-shaped free text as written for $locale", async (words) => {
   await suite.db
     .update(persons)
@@ -699,6 +731,54 @@ it.each([
     authorKind: words.worker,
     correctionStatus: words.requested,
   });
+});
+it.each([
+  {
+    locale: "ca-ES",
+    automatic:
+      "Les sortides automàtiques compten immediatament. La confirmació de la persona es mostra per separat.",
+    representatives:
+      "Aquesta versió omet els motius en text lliure i les dades de contacte. Conserva els noms i les referències dels registres.",
+    correctsEntry: "Corregeix el fitxatge",
+  },
+  {
+    locale: "ca-ES-valencia",
+    automatic:
+      "Les eixides automàtiques compten immediatament. La confirmació de la persona es mostra per separat.",
+    representatives:
+      "Esta versió omet els motius en text lliure i les dades de contacte. Conserva els noms i les referències dels registres.",
+    correctsEntry: "Corregix el fitxatge",
+  },
+] as const)("titles the representatives' record and its sections in $locale", async (words) => {
+  await request(await day());
+  const exported = await doc({ locale: words.locale, audience: "representatives" });
+  expect(exported.locale).toBe(words.locale);
+  expect(exported.title).toBe("Registre de jornada");
+  expect(exported.notes).toEqual([
+    "Els totals pagats poden incloure descansos; les pauses registrades continuen visibles.",
+    "«Des de» està inclòs; «Abans de» està exclòs. Els noms són els actuals.",
+    words.automatic,
+    words.representatives,
+  ]);
+  expect(cells(exported, "metadata")[0]!.audience).toBe("Representants");
+  expect(exported.sections.map((section) => section.title)).toEqual([
+    "Dades del registre",
+    "Total completat",
+    "Aprovació de la jornada",
+    "Treball completat",
+    "Historial de fitxatges i decisions",
+    "Períodes tancats",
+    "Fitxatges vinculats a tancaments",
+    "Treball registrat al tancament",
+    "Historial registrat al tancament",
+    "Resums registrats al tancament",
+    "Totals diaris registrats al tancament",
+    "Fitxatges automàtics al tancament",
+    "Canvis posteriors al tancament",
+  ]);
+  expect(
+    exported.sections.find((section) => section.key === "history")!.columns.map((c) => c.label),
+  ).toContain(words.correctsEntry);
 });
 it("names the venue once and gives entries and closures no workplace column", async () => {
   await day();

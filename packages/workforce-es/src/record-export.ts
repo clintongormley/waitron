@@ -4,7 +4,6 @@ import { readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import type {
-  RecordExportAudience,
   RecordExportDocument,
   RecordExportInput,
   RecordExportSection,
@@ -13,127 +12,15 @@ import type {
 import {
   localWallClock,
   readTimeRecordWithDayStatuses,
-  type CorrectionStatus,
-  type EntryAuthor,
   type RecordDayStatus,
   type TimeRecord,
   type WorkSession,
 } from "@waitron/workforce";
-import {
-  exportTimeRecord,
-  type EntradaJornada,
-  type LineaJornada,
-  type TitularAcceso,
-} from "./registro-jornada.js";
+import { exportTimeRecord, type EntradaJornada, type LineaJornada } from "./registro-jornada.js";
+import { RECORD_EXPORT_WORDS, type RecordExportWords } from "./record-export-words.js";
 
 type Cells = Record<string, RecordExportValue>;
-type Words = readonly [string, string];
-const ENTRY_KIND_WORDS: Record<EntradaJornada["tipo"], Words> = {
-  in: ["Clock in", "Entrada"],
-  out: ["Clock out", "Salida"],
-  break_start: ["Break start", "Inicio del descanso"],
-  break_end: ["Break end", "Fin del descanso"],
-  correction: ["Correction", "Corrección"],
-  confirmation: ["Acknowledgement", "Confirmación"],
-};
-const VALUE_WORDS: Record<string, Readonly<Record<string, Words>>> = {
-  audience: {
-    standard: ["Standard", "Estándar"],
-    representatives: ["Representatives", "Representantes"],
-  } satisfies Record<RecordExportAudience, Words>,
-  accessHolder: {
-    trabajador: ["Worker", "Persona trabajadora"],
-    representantes_legales: ["Legal representatives", "Representantes legales"],
-    inspeccion_trabajo: ["Labour inspectorate", "Inspección de Trabajo"],
-  } satisfies Record<TitularAcceso, Words>,
-  entryKind: ENTRY_KIND_WORDS,
-  missingEntryKind: ENTRY_KIND_WORDS,
-  correctionDirection: {
-    worker_request: ["Worker", "Persona trabajadora"],
-    manager_proposal: ["Manager", "Responsable"],
-  } satisfies Record<NonNullable<EntradaJornada["direccionCorreccion"]>, Words>,
-  correctionStatus: {
-    requested: ["Requested", "Solicitado"],
-    approved: ["Approved", "Aprobado"],
-    declined: ["Declined", "Rechazado"],
-    disputed: ["Disputed", "En desacuerdo"],
-  } satisfies Record<CorrectionStatus, Words>,
-  dayApproval: {
-    pending: ["Not approved", "No aprobado"],
-    approved: ["Approved", "Aprobado"],
-    disputed: ["Disputed", "En desacuerdo"],
-  } satisfies Record<RecordDayStatus["status"], Words>,
-  authorKind: {
-    worker: ["Worker", "Persona trabajadora"],
-    manager: ["Manager", "Responsable"],
-    automatic: ["Automatic", "Automático"],
-  } satisfies Record<EntryAuthor["kind"], Words>,
-};
-const LABELS: Record<string, readonly [string, string]> = {
-  venueName: ["Workplace", "Centro de trabajo"],
-  periodStart: ["From", "Desde"],
-  periodEnd: ["Before (excluded)", "Antes de (excluido)"],
-  audience: ["Version", "Versión"],
-  retainUntil: ["Keep until", "Conservar hasta"],
-  accessHolder: ["Access holder", "Titular de acceso"],
-  personId: ["Worker reference", "Referencia de la persona"],
-  personName: ["Worker", "Persona trabajadora"],
-  date: ["Day", "Día"],
-  dayApproval: ["Status", "Estado"],
-  startedAtLocal: ["Start", "Inicio"],
-  endedAtLocal: ["Finish", "Fin"],
-  workedMinutes: ["Worked minutes", "Minutos trabajados"],
-  breakMinutes: ["Break minutes", "Minutos de descanso"],
-  startOffsetMinutes: ["Start UTC offset (minutes)", "Desfase UTC al inicio (minutos)"],
-  endOffsetMinutes: ["Finish UTC offset (minutes)", "Desfase UTC al fin (minutos)"],
-  entryId: ["Entry reference", "Referencia del asiento"],
-  entryKind: ["Event", "Evento"],
-  missingEntryKind: ["Missing event", "Evento faltante"],
-  correctionDirection: ["Change requested by", "Cambio solicitado por"],
-  correctionStatus: ["Decision", "Decisión"],
-  eventAtLocal: ["Recorded event time", "Hora del evento registrado"],
-  offsetMinutes: ["UTC offset (minutes)", "Desfase UTC (minutos)"],
-  correctsEntryId: ["Corrects entry", "Corrige el asiento"],
-  respondsToEntryId: ["Answers entry", "Responde al asiento"],
-  effective: ["Counts now", "Cuenta ahora"],
-  automatic: ["Automatic", "Automático"],
-  unconfirmed: ["Unconfirmed", "Sin confirmar"],
-  confirmedByWorker: ["Acknowledged by worker", "Confirmado por la persona"],
-  selfApproved: ["Self-approved", "Autoaprobado"],
-  corrected: ["Corrected", "Corregido"],
-  disputed: ["Disputed", "En desacuerdo"],
-  authorKind: ["Author type", "Tipo de autor"],
-  authorPersonId: ["Author reference", "Referencia del autor"],
-  authorName: ["Author", "Autor"],
-  recordedAt: ["Written at (UTC)", "Registrado en (UTC)"],
-  nodeId: ["Node reference", "Referencia del nodo"],
-  sequenceNo: ["Chain position", "Posición en la cadena"],
-  reason: ["Reason", "Motivo"],
-  closureId: ["Closed-period reference", "Referencia del cierre"],
-  closedAt: ["Closed at", "Cerrado en"],
-  closureHash: ["Closure hash", "Huella del cierre"],
-  summaryAvailable: ["Summary available", "Resumen disponible"],
-  contractedMinutes: ["Contracted minutes", "Minutos contratados"],
-  dailyAccrualOvertimeMinutes: [
-    "Above daily target (minutes)",
-    "Sobre el objetivo diario (minutos)",
-  ],
-  periodNetOvertimeMinutes: [
-    "Above period target (minutes)",
-    "Sobre el objetivo del período (minutos)",
-  ],
-  overtimeMinutes: [
-    "Above selected daily or period target (minutes)",
-    "Sobre el objetivo diario o del período seleccionado (minutos)",
-  ],
-  contractedTargetMinutes: ["Daily target minutes", "Objetivo diario (minutos)"],
-  beforeWorkedMinutes: ["Frozen worked minutes", "Minutos trabajados al cierre"],
-  afterWorkedMinutes: ["Current worked minutes", "Minutos trabajados actuales"],
-  deltaWorkedMinutes: ["Change in worked minutes", "Cambio en minutos trabajados"],
-  sourceMonth: ["Month corrected", "Mes corregido"],
-  carriedInMonth: ["Included in month", "Incluido en el mes"],
-  adjustmentMinutes: ["Adjustment (minutes)", "Ajuste (minutos)"],
-};
+type Column = keyof RecordExportWords["labels"];
 const SESSION_KEYS = [
   "personId",
   "personName",
@@ -144,7 +31,7 @@ const SESSION_KEYS = [
   "breakMinutes",
   "startOffsetMinutes",
   "endOffsetMinutes",
-];
+] as const satisfies readonly Column[];
 const ENTRY_KEYS = [
   "entryId",
   "personId",
@@ -170,7 +57,7 @@ const ENTRY_KEYS = [
   "recordedAt",
   "nodeId",
   "sequenceNo",
-];
+] as const satisfies readonly Column[];
 const SUMMARY_KEYS = [
   "personId",
   "personName",
@@ -180,23 +67,7 @@ const SUMMARY_KEYS = [
   "dailyAccrualOvertimeMinutes",
   "periodNetOvertimeMinutes",
   "overtimeMinutes",
-];
-const TITLES: Record<string, readonly [string, string]> = {
-  metadata: ["Record details", "Datos del registro"],
-  sessions: ["Completed work", "Trabajo completado"],
-  history: ["Entry and decision history", "Historial de asientos y decisiones"],
-  totals: ["Completed total", "Total completado"],
-  "day-approvals": ["Day approval", "Aprobación de la jornada"],
-  closures: ["Closed periods", "Períodos cerrados"],
-  "entry-closures": ["Entries linked to closed periods", "Asientos vinculados a cierres"],
-  "frozen-sessions": ["Work recorded at closure", "Trabajo registrado al cierre"],
-  "frozen-history": ["History recorded at closure", "Historial registrado al cierre"],
-  "frozen-summaries": ["Summaries recorded at closure", "Resúmenes registrados al cierre"],
-  "frozen-days": ["Daily totals recorded at closure", "Totales diarios registrados al cierre"],
-  "automatic-marks": ["Automatic entries at closure", "Asientos automáticos al cierre"],
-  impacts: ["Changes after closure", "Cambios posteriores al cierre"],
-  adjustments: ["Adjustments from earlier months", "Ajustes de meses anteriores"],
-};
+] as const satisfies readonly Column[];
 export async function prepareTimeRecordExport(
   tx: Transaction,
   input: RecordExportInput,
@@ -261,34 +132,35 @@ export function formatTimeRecordExport(
   venueName: string,
   dayStatuses: readonly RecordDayStatus[],
 ): RecordExportDocument {
-  const language = input.locale === "es" ? 1 : 0;
-  const name = (id: string) =>
-    people.get(id) ?? ["Unknown person", "Persona desconocida"][language]!;
+  const words = RECORD_EXPORT_WORDS[input.locale];
+  const valueWords: Readonly<Record<string, Readonly<Record<string, string>>>> = words.values;
+  const name = (id: string) => people.get(id) ?? words.unknownPerson;
   const inWords = (column: string, value: RecordExportValue): RecordExportValue => {
     if (value === null) return "";
-    if (typeof value === "boolean") return (value ? ["Yes", "Sí"] : ["No", "No"])[language]!;
+    if (typeof value === "boolean") return value ? words.yes : words.no;
     if (typeof value === "number") return value;
-    const words = VALUE_WORDS[column];
-    return words !== undefined && Object.hasOwn(words, value) ? words[value]![language] : value;
+    const coded = valueWords[column];
+    const word = coded !== undefined && Object.hasOwn(coded, value) ? coded[value] : undefined;
+    return word ?? value;
   };
-  const reasonKeys = input.audience === "standard" ? ["reason"] : [];
+  const reasonKeys: Column[] = input.audience === "standard" ? ["reason"] : [];
   const section = (
-    key: string,
-    keys: string[],
+    key: keyof RecordExportWords["titles"],
+    keys: readonly Column[],
     data: Cells[],
     layout: "table" | "details" = "table",
   ): RecordExportSection => ({
     key,
-    title: TITLES[key]![language],
+    title: words.titles[key],
     layout,
     columns: keys.map((column) => ({
       key: column,
       label:
-        LABELS[
+        words.labels[
           key === "frozen-days" && column === "overtimeMinutes"
             ? "dailyAccrualOvertimeMinutes"
             : column
-        ]![language],
+        ],
     })),
     rows: data.map((cells, index) => ({
       key: `${key}:${index}`,
@@ -535,31 +407,15 @@ export function formatTimeRecordExport(
         ]),
   ];
   return {
-    title: ["Working-time record", "Registro de jornada"][language]!,
+    title: words.title,
     locale: input.locale,
     audience: input.audience,
     period: { start: input.period.start, end: input.period.end },
     notes: [
-      [
-        "Paid totals may include breaks; recorded pauses stay visible.",
-        "Los totales pagados pueden incluir descansos; las pausas registradas siguen visibles.",
-      ][language]!,
-      [
-        "From is included; Before is excluded. Names are current display names.",
-        "Desde está incluido; Antes de está excluido. Los nombres son los actuales.",
-      ][language]!,
-      [
-        "Automatic finishes count immediately. Worker acknowledgement is separate.",
-        "Los fines automáticos cuentan de inmediato. La confirmación de la persona se muestra por separado.",
-      ][language]!,
-      ...(input.audience === "representatives"
-        ? [
-            [
-              "This version omits free-form reasons and contact details. Names and record references remain.",
-              "Esta versión omite motivos de texto libre y datos de contacto. Conserva nombres y referencias del registro.",
-            ][language]!,
-          ]
-        : []),
+      words.notes.paidBreaks,
+      words.notes.period,
+      words.notes.automatic,
+      ...(input.audience === "representatives" ? [words.notes.representatives] : []),
     ],
     sections,
   };

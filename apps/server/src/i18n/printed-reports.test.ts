@@ -18,6 +18,22 @@ describe("working-time PDF wording", () => {
       "Página 2 / 3",
       "Caracteres no disponibles en la fuente: se muestran como [U+XXXX].",
     ],
+    [
+      "ca-ES",
+      "Registre de jornada",
+      "Des de 2026-01-01  /  Abans de (exclòs) 2026-02-01",
+      "Shifts (continuació)",
+      "Pàgina 2 / 3",
+      "Caràcters no disponibles a la font: es mostren com a [U+XXXX].",
+    ],
+    [
+      "ca-ES-valencia",
+      "Registre de jornada",
+      "Des de 2026-01-01  /  Abans de (exclòs) 2026-02-01",
+      "Shifts (continuació)",
+      "Pàgina 2 / 3",
+      "Caràcters no disponibles en la font: es mostren com a [U+XXXX].",
+    ],
   ] as const)(
     "formats the %s frame with the supplied period and page numbers",
     async (language, title, period, continued, page, unavailableCharacters) => {

@@ -403,6 +403,19 @@ it("asks for the record in Spanish from a Spanish screen", async () => {
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "asks for the record in the screen's own language from a %s screen",
+  async (locale) => {
+    const { el, request, clicked } = await fixture();
+    setLocale(locale);
+    await send(el);
+    await expect.poll(() => clicked.length).toBe(1);
+    expect(request.mock.calls[1]![0]).toBe(
+      `/management-api/me/attendance/export?from=2026-01-01&before=2026-02-01&format=pdf&audience=standard&locale=${locale}`,
+    );
+  },
+);
+
 it("says the time record export is unavailable and keeps Download disabled", async () => {
   const { bottom, download } = await fixture({}, undefined, {
     readOptions: async () => ({ available: false, canExportAll: false }),

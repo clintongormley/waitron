@@ -181,6 +181,8 @@ export {
   resolveActiveLocale,
 } from "./locales.js";
 export type { SupportedLocale } from "./locales.js";
+export { OUTPUT_LANGUAGES, isOutputLanguage, outputLanguage } from "./output-language.js";
+export type { OutputLanguage, RegionalOutputLanguage } from "./output-language.js";
 export {
   contentLanguageCode,
   offeredReceiptLanguages,

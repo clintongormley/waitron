@@ -1,8 +1,5 @@
-export type RegionalMailLocale = "ca-ES" | "ca-ES-valencia";
+import type { RegionalOutputLanguage } from "@waitron/shared";
 
-export type OutputLanguage = "en" | "es" | RegionalMailLocale;
-
-export function outputLanguage(locale: string): OutputLanguage {
-  if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
-  return locale.startsWith("es-") ? "es" : "en";
-}
+export { outputLanguage, type OutputLanguage, type RegionalOutputLanguage } from "@waitron/shared";
+/** The mail word files (`mail-words.ts`) name the regional set by this name. */
+export type RegionalMailLocale = RegionalOutputLanguage;

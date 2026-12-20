@@ -1,4 +1,4 @@
-import { AppError } from "@waitron/shared";
+import { AppError, type OutputLanguage } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import type { WaitronModule } from "./module.js";
 import "./errors.js";
@@ -6,7 +6,7 @@ import "./errors.js";
 export interface PersonalDataSubject {
   readonly personId: string;
   /** The README's language; a part that writes text uses it. */
-  readonly language: "en" | "es";
+  readonly language: OutputLanguage;
   /** The moment of the request, from the box's clock. */
   readonly at: Date;
   /** The venue's IANA time zone, or "UTC" when the stored zone is one this runtime does not know. */

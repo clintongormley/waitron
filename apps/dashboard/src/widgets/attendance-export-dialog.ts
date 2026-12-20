@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
+import { outputLanguage } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceExportSelection,
@@ -261,7 +262,7 @@ export class AttendanceExportDialog extends LitElement {
       before: sent.before,
       format: sent.format,
       audience: sent.audience,
-      locale: currentLocale().startsWith("es") ? "es" : "en",
+      locale: outputLanguage(currentLocale()),
     };
     const generation = ++this.#generation,
       binding = this.#binding(),

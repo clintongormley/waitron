@@ -20,6 +20,7 @@ import { civilDateOf } from "@waitron/reporting";
 import { AppError, isUuid, resolveActiveLocale } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchive } from "./download-archive.js";
+import { outputLanguage, type OutputLanguage } from "./i18n/output-language.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
@@ -55,7 +56,7 @@ export function personalDataServerParts(
 
 export type PersonalDataAuthorize = (
   tx: Transaction,
-) => Promise<{ personId: string; label: string; language: "en" | "es" }>;
+) => Promise<{ personId: string; label: string; language: OutputLanguage }>;
 
 export const withPersonalDataErrors = createErrorBoundary(
   {
@@ -146,7 +147,7 @@ export function mountPersonalDataExportApi(
         return {
           personId: viewer.personId,
           label: viewer.displayName,
-          language: toLanguage(locale),
+          language: outputLanguage(locale),
         };
       });
     }),
@@ -174,7 +175,7 @@ export function mountPersonalDataExportApi(
         if (target === undefined) throw new AppError("person.not_found", { personId: id });
         // The target's language, not the admin's browser: the README is addressed to them.
         const locale = resolveActiveLocale(target.locale, deps.venueLocale);
-        return { personId: target.id, label: target.displayName, language: toLanguage(locale) };
+        return { personId: target.id, label: target.displayName, language: outputLanguage(locale) };
       });
     }),
   );

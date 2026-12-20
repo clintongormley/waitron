@@ -1,3 +1,5 @@
+import type { OutputLanguage } from "./output-language.js";
+
 export type RecordExportValue = string | number | boolean | null;
 export type RecordExportAudience = "standard" | "representatives";
 export type RecordExportFormat = "pdf" | "xlsx";
@@ -5,7 +7,7 @@ export interface RecordExportInput {
   personId?: string;
   period: { start: string; end: string };
   audience: RecordExportAudience;
-  locale: "en" | "es";
+  locale: OutputLanguage;
 }
 export interface RecordExportSection {
   key: string;
@@ -16,7 +18,7 @@ export interface RecordExportSection {
 }
 export interface RecordExportDocument {
   title: string;
-  locale: "en" | "es";
+  locale: OutputLanguage;
   audience: RecordExportAudience;
   period: { start: string; end: string };
   notes: readonly string[];
