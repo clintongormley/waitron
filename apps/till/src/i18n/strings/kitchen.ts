@@ -146,6 +146,8 @@ export const catalanKitchen = {
   "station.state.preparing": "En preparació",
   "station.state.queued": "En cua",
   "pass.card_fired": "{card} en marxa",
+  "pass.undo_fire_printer":
+    "No s’ha pogut desfer l’enviament perquè una impressora que ha rebut la comanda està desactivada o eliminada.",
   "station.card_moved": "{card} ha passat a {state}",
   "station.order_changed": "La comanda ha canviat.",
   "station.state.ready": "A punt",
@@ -416,6 +418,8 @@ export const galicianKitchen = {
   "station.state.preparing": "En preparación",
   "station.state.queued": "Na cola",
   "pass.card_fired": "{card} en marcha",
+  "pass.undo_fire_printer":
+    "Non se puido desfacer o envío porque unha impresora que recibiu a comanda está desactivada ou eliminada.",
   "station.card_moved": "{card} pasou a {state}",
   "station.order_changed": "O pedido cambiou.",
   "station.state.ready": "Listo",

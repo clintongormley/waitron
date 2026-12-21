@@ -361,9 +361,11 @@ without a course. Dishes still held or waiting for the pass stay as they are. **
 need **Runs the pass** on the device's profile.
 
 After you tap **Fire**, you have five seconds to tap **Undo** on that screen. If a cook
-has already started a dish, the card stays as it is. Otherwise, when you undo **Fire**,
-the card returns to **To fire**. Each printer that got the ticket prints **FIRE CANCELLED · HOLD**
-with the current allergy warning, if any. If you fire again, a changed allergy warning
+has already started a dish or a printer that got the ticket is switched off or deleted,
+the card stays as it is. When you undo **Fire**, the card returns to **To fire**.
+Each printer that got the ticket prints **FIRE CANCELLED · HOLD** for each dish,
+with the current allergy warning, if any. Identical dishes can share a slip.
+If you fire again, a changed allergy warning
 can print again.
 
 After you tap **Ready**, you have five seconds to tap **Undo** on that screen. Each dish

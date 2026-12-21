@@ -226,6 +226,18 @@ describe("A773 pass screen: Fire", () => {
     expect(leverError(el)!.textContent).toContain(t("station.order_changed"));
   });
 
+  it("explains a Fire Undo refused when an original printer is unavailable", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await pressFire(el);
+    api.releaseDevicePass.mockRejectedValueOnce(refused("printer.not_found"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(leverError(el)!.textContent).toContain(
+      "Fire was not undone because a printer that received the ticket is switched off or deleted.",
+    );
+  });
+
   it("sends one ask for two presses before the answer", async () => {
     const answer = deferred<PassReleaseResult>();
     const api = fakeApi({ releaseDevicePass: vi.fn(() => answer.promise) });

@@ -779,7 +779,9 @@ export class TillPassScreen extends LitElement {
                         (this.leverError.code === "management.request_invalid" &&
                           this.leverError.field === "undoOf")
                       ? t("station.order_changed")
-                      : this.#refusalSentence(this.leverError.code),
+                      : this.leverError.code === "printer.not_found"
+                        ? t("pass.undo_fire_printer")
+                        : this.#refusalSentence(this.leverError.code),
                   close: () => {
                     this.leverError = undefined;
                   },

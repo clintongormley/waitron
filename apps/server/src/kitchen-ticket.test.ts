@@ -2602,6 +2602,7 @@ describe("a takeaway order's kitchen paper", () => {
     ["RECALLED", { kind: "RECALLED" }],
     ["HOLD CHANGED", { kind: "HOLD CHANGED", direction: "added" }],
     ["HOLD CANCELLED", { kind: "HOLD CANCELLED" }],
+    ["FIRE CANCELLED", { kind: "FIRE CANCELLED" }],
     ["TO STATION", { kind: "TO STATION", toStation: "Bar" }],
     ["EXTRA CANCELLED", { kind: "EXTRA CANCELLED", held: false, cancelledExtra: "Cheese" }],
     ["ALLERGY CHANGED", { kind: "ALLERGY CHANGED", allergyBlock }],
