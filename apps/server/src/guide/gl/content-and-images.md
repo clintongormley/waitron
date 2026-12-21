@@ -247,12 +247,12 @@ foto de cada sitio antes de volver tentalo.
 
 A ligazón dunha sección abre a lapela **Estrutura** da súa carta en **Produtos e cartas**,
 **Cartas**. Escolle **Retira a imaxe** no editor da sección e garda a sección. Para retirar
-a foto da propia carta, fai o mesmo desde **Cambia o nome** na fila da carta en
+a foto da propia carta, fai o mesmo desde **Cambia o nome…** na fila da carta en
 **Produtos e cartas**, **Cartas**.
 
 Unha carta incluída noutra pode ter unha foto propia para o seu cartafol. Na biblioteca verás
 **Cartafol <carta incluída> en <carta que a inclúe>**. A ligazón abre **Estrutura** na carta
-que a inclúe. Escolle **Edita** no menú ⋮ desa inclusión, preme **Retira a imaxe** e garda.
+que a inclúe. Escolle **Edita…** no menú ⋮ desa inclusión, preme **Retira a imaxe** e garda.
 A foto segue a impedir a eliminación aínda que a carta incluída amose as seccións directamente.
 Activa **Amosa como cartafol** para ver o campo da foto. Na mesma xanela de edición, escolle
 **Usa a imaxe da carta incluída** ou **Usa a cor da carta incluída** e preme **Garda** para
@@ -260,7 +260,7 @@ volver usar a da carta incluída.
 
 **(Carta publicada)** identifica a versión en uso. Volve publicar a carta sen a foto.
 **(Carta programada)** identifica unha versión que agarda para publicarse. Na lapela
-**Vista previa** da carta, abre **Versións programadas** e escolle **Cancela esta versión** no
+**Vista previa** da carta, abre **Versións programadas** e escolle **Cancela esta versión…** no
 menú ⋮ da versión.
 
 Un logotipo gardado para os tíckets tamén mantén a foto en uso. Na biblioteca verás

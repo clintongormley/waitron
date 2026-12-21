@@ -362,7 +362,7 @@ cos axustes de Waitron. Preme un tema que engadiches para editalo ou abre o men�
 - **Fai unha copia…** garda unha copia con outro nome. Verás o nome seguido de «(copia)».
   A copia só se activa se marcas **Úsao agora en todas as pantallas** antes de gardar.
 - **Usa en todas as pantallas** activa o tema. Non aparece na fila do tema en uso.
-- **Elimina** borra o tema. Non aparece na fila do tema aberto no editor.
+- **Elimina…** borra o tema. Non aparece na fila do tema aberto no editor.
 
 Na fila de Waitron só tes **Fai unha copia…** e, se usas outro tema, **Usa en todas as pantallas**.
 Non podes editar o tema de Waitron, cambiarlle o nome nin eliminalo. Co rol de **Supervisor**
@@ -389,6 +389,6 @@ escolle **Usa en todas as pantallas** na fila de Waitron.
 
 ## Elimina un tema {#delete}
 
-**Elimina** pide confirmación co nome do tema e avisa de que non se pode desfacer a eliminación.
+**Elimina…** pide confirmación co nome do tema e avisa de que non se pode desfacer a eliminación.
 Se o tema está en uso, en **Que cambia** verás que todas as pantallas pasarán a usar o tema
 de Waitron. Actualízanse igual ca cando activas un tema.
