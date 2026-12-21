@@ -223,6 +223,7 @@ const claimVenueFieldsComplete: [
 void claimVenueFieldsComplete;
 
 const FIRST_SETUP_ERROR_MESSAGES: Record<string, StringKey> = {
+  "setup.fiscal_test_required": "shell.fiscal_test.required",
   "setup.owner_required": "shell.first_setup.owner_required",
   "setup.attempt_conflict": "shell.first_setup.attempt_conflict",
   "setup.attempt_uncertain": "shell.first_setup.attempt_uncertain",
@@ -1704,7 +1705,10 @@ export class SetupApp extends LitElement {
           ready();
           return false;
         },
-        selectionFailed,
+        selectionFailed: (error, explain) => {
+          if (explain) this.reviewError = () => explain(currentLocale());
+          selectionFailed(error);
+        },
         ready,
       };
     });
@@ -1814,7 +1818,7 @@ export class SetupApp extends LitElement {
           return;
         }
         if (provision) {
-          this.reviewError = cert
+          this.reviewError ??= cert
             ? () => certificateRefusalText(cert)
             : this.#describeRepairError(error, noReply);
           this.screen = "review";

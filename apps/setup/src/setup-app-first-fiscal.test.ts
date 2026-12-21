@@ -373,6 +373,74 @@ it("skips the owner activation flow when the host offers none", async () => {
   expect(requests.filter((r) => r.path.endsWith("/offerings"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
+it.each([
+  ["releaseBlocked", "The box's time is earlier than this Waitron release."],
+  ["rangeBlocked", "The date is outside the range Waitron supports."],
+  [
+    "minute_not_later",
+    "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
+  ],
+  ["minute_in_use", "The venue cannot be started. This is a fault in Waitron."],
+] as const)("explains %s on Review", async (reason, words) => {
+  const { app } = await mountLive({
+    developmentMode: true,
+    intercept(path, body) {
+      if (path.endsWith("/preparation")) return clockResponse(body, initial, true, reason);
+      if (path.endsWith("/candidates"))
+        return Response.json(
+          { error: { code: "sif.allocation_invalid", params: { reason } } },
+          { status: 409 },
+        );
+    },
+  });
+  await liveVenue(app);
+  await screen(app, "review");
+  emit(app, "provision-requested");
+  await expect
+    .poll(() => {
+      const review = app.shadowRoot!.querySelector<HTMLElement>("[data-test=screen-review]");
+      return review && actionRefusal(review)?.textContent?.trim();
+    })
+    .toBe(words);
+});
+
+it.each(["taken minute", "lost reply", "history error"])(
+  "checks selection after a %s",
+  async (failure) => {
+    let selections = 0;
+    const { app, requests } = await mountLive({
+      developmentMode: true,
+      intercept(path) {
+        if (path.endsWith("/candidates") && ++selections === 1) {
+          if (failure === "lost reply") throw new TypeError("lost reply");
+          const params =
+            failure === "history error"
+              ? { reason: "history_invalid" }
+              : { reason: "minute_in_use", remainingMs: 100, recheckInMs: 100 };
+          return Response.json(
+            { error: { code: "sif.allocation_invalid", params } },
+            { status: 409 },
+          );
+        }
+      },
+    });
+    await liveVenue(app);
+    await screen(app, "review");
+    emit(app, "provision-requested");
+    if (failure === "taken minute") await screen(app, "done");
+    else
+      await expect
+        .poll(() =>
+          requests
+            .filter((r) => /\/(candidates|status)$/.test(r.path))
+            .slice(-2)
+            .map((r) => r.path),
+        )
+        .toEqual(["/setup-api/first-setup/candidates", "/setup-api/first-setup/status"]);
+    expect(selections).toBe(failure === "taken minute" ? 2 : 1);
+  },
+);
+
 it("claims development Live and activates from Review with no certificate or email", async () => {
   const { app, requests } = await mountLive({ developmentMode: true });
   await liveVenue(app);
@@ -754,7 +822,7 @@ const publicRequest = {
   },
 };
 const instant = Date.parse("2026-10-18T12:30:00Z");
-function clockResponse(_body: unknown, retained: typeof initial, online = true) {
+function clockResponse(_body: unknown, retained: typeof initial, online = true, blocked = "") {
   return Response.json({
     state: retained,
     preparation:
@@ -775,8 +843,8 @@ function clockResponse(_body: unknown, retained: typeof initial, online = true) 
                 : [{ source: "internet", result: "unavailable", reason: "offline" }],
               secondClock: true,
               disagreement: false,
-              releaseBlocked: false,
-              rangeBlocked: false,
+              releaseBlocked: blocked === "releaseBlocked",
+              rangeBlocked: blocked === "rangeBlocked",
             },
           },
   });
@@ -889,6 +957,11 @@ async function activationRefused(refusal: { code: string; params: Record<string,
 }
 const ownerWords = (owner: HTMLElement) =>
   owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+
+it("names the missing fiscal test during activation", async () => {
+  const { owner } = await activationRefused({ code: "setup.fiscal_test_required", params: {} });
+  expect(ownerWords(owner)).toBe(shellEn["shell.fiscal_test.required"]);
+});
 
 it("explains why an installed host refused the disk slot during activation", async () => {
   const { owner } = await activationRefused({

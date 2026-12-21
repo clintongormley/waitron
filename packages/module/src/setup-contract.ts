@@ -1,6 +1,6 @@
 export interface InitialSetupActions {
   beforeSelection?(): Promise<boolean>;
-  selectionFailed?(error: unknown): void;
+  selectionFailed?(error: unknown, explain?: (locale: string) => string): void;
   preparation?(proposal: unknown): Promise<unknown>;
   candidates(proposal: unknown, proof?: "browser-owner"): Promise<unknown>;
   request(): Promise<unknown>;

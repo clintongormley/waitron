@@ -84,8 +84,17 @@ it("mounts only a server-selected module and omits the separate Review button", 
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("test-example-initial-setup")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=next]")).toBeNull();
+  let failed = false;
+  el.flow = {
+    beforeSelection: async () => true,
+    ready() {},
+    selectionFailed() {
+      failed = true;
+    },
+  };
   el.offerings = [{ module: "not-installed", version: "1" }];
   await el.updateComplete;
+  expect(failed).toBe(true);
   expect(el.shadowRoot!.querySelector("test-example-initial-setup")).toBeNull();
   expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
     "This setup screen is unavailable.",

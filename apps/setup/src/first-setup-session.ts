@@ -481,7 +481,15 @@ export class FirstSetupSession {
           this.#acceptState(result.state);
           return result.preparation;
         } catch (error) {
-          this.#needsRefresh = true;
+          const params =
+            object(error) && error.code === "sif.allocation_invalid" ? error.params : undefined;
+          this.#needsRefresh = !(
+            object(params) &&
+            (params.reason === "second_clock_missing" ||
+              params.reason === "confirmation_required" ||
+              params.reason === "clock_disagreement" ||
+              (params.reason === "minute_in_use" && typeof params.recheckInMs === "number"))
+          );
           throw error;
         }
       }

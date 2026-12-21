@@ -509,7 +509,7 @@ time service says it is synchronised (the terminal's only way;
 box's time service is synchronised"), or, on the setup page, a second clock on another machine
 agrees within 30 seconds
 (`packages/fiscal-verifactu/src/hour-clock.test.ts`, "a name needs a second clock within 30 seconds
-of the box") and the person confirms both times by pressing **Proceed** or sets the box's clock
+of the box") and the person confirms both times by pressing **Yes** or sets the box's clock
 with **This device** (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a device's agreeing
 time selects only once the person confirms it"), not a minute a name in the history it
 can read already holds (`packages/provisioning/src/first-setup-runtime.test.ts`, "the hosted
@@ -521,13 +521,13 @@ wait
 (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "every setup wait over a minute of box
 readings lies in (90 000, 150 000]"). The terminal asks no recent-setup question
 (`packages/fiscal-verifactu/src/initial-hour-setup.test.ts`, "the terminal asks nothing, prints
-why it waits and until when, and keeps the wait"), and neither does the setup page, which has no
-such field (`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock").
+why it waits and until when, and keeps the wait"), and neither does the setup page.
 Signed allocation files do not replace that flow. On a development box (`WAITRON_ENV=dev`), for a
 setup frozen for preproduction, the setup page's readiness step and **Provision** take the box's own
 clock as the second clock (owner, 2026-11-17, for the readiness step; at Provision, also after a
 restart or a clock step, #3695), and the person still confirms the time with
-**Proceed** (`packages/fiscal-verifactu/src/hour-setup-defaults.test.ts`, "in development the box's
+**Yes** (`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "asks for confirmation of just the developer box reading before selecting", and
+`packages/fiscal-verifactu/src/hour-setup-defaults.test.ts`, "in development the box's
 clock alone, confirmed, passes the first setup's clock check", "in development the box's clock
 alone still needs the person to confirm the time" and "in development with no boot id, Provision
 two minutes after the box's clock alone was confirmed takes the box's clock, %s"). The terminal

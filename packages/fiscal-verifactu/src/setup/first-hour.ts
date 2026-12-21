@@ -17,8 +17,8 @@ import {
   type ClockComparison,
   type ClockWords,
 } from "./clock-wait.js";
-import { emergencyClockWords } from "./recovery-hour-words.js";
-import { seriesPurposes, type FiscalSetupLocale } from "./strings.js";
+import { emergencyClockWords, recoveryHourStrings } from "./recovery-hour-words.js";
+import { fiscalSetupLocale, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 interface Context {
   status: string;
@@ -36,7 +36,7 @@ interface Selected {
 }
 type ClockView = Extract<BoxTimeView, { kind: "ask" }>;
 export const firstHourValencia = clockWaitValencia;
-function setupWords(locale: FiscalSetupLocale) {
+function setupWords(locale: FiscalSetupLocale, rangeBlocked: string) {
   const words = clockRowStrings[locale];
   const start = emergencyClockWords[locale];
   return {
@@ -44,7 +44,8 @@ function setupWords(locale: FiscalSetupLocale) {
     whyWait: start.whyWait,
     whySecondClock: start.whySecondClock,
     minuteTaken: start.minuteTaken,
-    newCodeIn: words.continuesIn,
+    rangeBlocked,
+    blocked: recoveryHourStrings[locale].blocked,
     later: start.later,
     inUse: start.inUse,
     deviceLater: start.deviceLater,
@@ -53,11 +54,14 @@ function setupWords(locale: FiscalSetupLocale) {
 }
 
 export const firstHourStrings = {
-  en: setupWords("en"),
-  es: setupWords("es"),
-  "ca-ES": setupWords("ca-ES"),
-  "ca-ES-valencia": setupWords("ca-ES-valencia"),
-  "gl-ES": setupWords("gl-ES"),
+  en: setupWords("en", "The date is outside the range Waitron supports."),
+  es: setupWords("es", "La fecha está fuera del intervalo que admite Waitron."),
+  "ca-ES": setupWords("ca-ES", "La data queda fora de l’interval que admet Waitron."),
+  "ca-ES-valencia": setupWords(
+    "ca-ES-valencia",
+    "La data queda fora de l’interval que admet Waitron.",
+  ),
+  "gl-ES": setupWords("gl-ES", "A data está fóra do intervalo que admite Waitron."),
 };
 
 @customElement("vf-first-setup-hour")
@@ -119,12 +123,19 @@ export class FirstSetupHour extends LitElement {
     this.busy = true;
     // An automatic re-check leaves the current explanation up until its answer replaces it.
     if (!automatic) this.#wait.show();
+    let checking = true;
     try {
       const comparison = press ? await this.#wait.confirm(send) : await readClocks(send);
+      checking = false;
       this.comparison = comparison;
       const { clock } = comparison;
       if (clock.releaseBlocked || clock.rangeBlocked) {
-        if (api.selectionFailed) return api.selectionFailed({ code: "sif.allocation_invalid" });
+        const key = clock.rangeBlocked ? "rangeBlocked" : "blocked";
+        if (api.selectionFailed)
+          return api.selectionFailed(
+            { code: "sif.allocation_invalid" },
+            (locale) => firstHourStrings[fiscalSetupLocale(locale)][key],
+          );
         return this.#wait.show();
       }
       const claimed = context.status === "claimed";
@@ -170,12 +181,14 @@ export class FirstSetupHour extends LitElement {
     } catch (error) {
       if (!current()) return;
       const problem = clockProblem(error);
-      if (
-        api.selectionFailed &&
-        (!problem || problem.kind === "later" || problem.kind === "in-use")
-      )
-        return api.selectionFailed(error);
-      this.#wait.settle(error, automatic, () => api.selectionFailed?.(error));
+      if (api.selectionFailed && (problem?.kind === "later" || problem?.kind === "in-use")) {
+        const key = problem.kind === "later" ? "later" : "inUse";
+        return api.selectionFailed(
+          error,
+          (locale) => firstHourStrings[fiscalSetupLocale(locale)][key],
+        );
+      }
+      this.#wait.settle(error, automatic && checking, () => api.selectionFailed?.(error));
     } finally {
       if (current()) {
         this.busy = false;

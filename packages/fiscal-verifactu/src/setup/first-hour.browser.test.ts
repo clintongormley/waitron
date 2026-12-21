@@ -198,12 +198,23 @@ it("with no second clock it explains itself and carries on when the internet arr
   };
   fakeClock();
   try {
-    const { el, calls } = await mount({ decision: () => decision });
+    const selectionFailed = vi.fn();
+    let checks = 0;
+    const { el, calls } = await mount({
+      selectionFailed,
+      decision: () => {
+        if (++checks === 2) throw new TypeError("lost clock comparison");
+        return decision;
+      },
+    });
     await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
     expect(text(el)).not.toContain(SETUP_DO);
     expect(text(el)).toContain(ON_BOX);
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
     expect(calls.some((c) => c.action === "candidates")).toBe(false);
+    vi.advanceTimersByTime(15_000);
+    await vi.waitFor(() => expect(checks).toBe(2));
+    expect(selectionFailed).not.toHaveBeenCalled();
     decision = { ...clock };
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
@@ -258,7 +269,7 @@ it("returns a terminal selection refusal to the wizard instead of waiting for an
       throw error;
     },
   });
-  await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(error));
+  await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(error, expect.any(Function)));
 });
 it("closes Check the time during the test and keeps Yes on a fresh comparison after 30 seconds", async () => {
   let release!: () => void;

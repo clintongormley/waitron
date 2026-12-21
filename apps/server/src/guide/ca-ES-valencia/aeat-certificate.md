@@ -25,8 +25,7 @@ amb la clau privada i un xifratge modern. A la pantalla del certificat veuràs c
 Si encara es rebutja el fitxer exportat des d’un Mac i també tens el certificat instal·lat al
 Firefox, exporta’l des del Firefox.
 
-Si comences de zero, la prova fiscal es fa en configurar el servidor. Si l’AEAT rebutja el certificat, prem **Edita** al costat del certificat a la pàgina de revisió i tria un altre fitxer.
-Si has importat una configuració, prem **Enrere** a la prova fiscal per canviar el certificat i repetix la prova.
+La prova fiscal es fa en configurar el servidor. Si l’AEAT rebutja el certificat, prem **Edita** al costat del certificat a la pàgina de revisió i tria un altre fitxer.
 
 Si el fitxer correspon a un altre NIF, tria el certificat del local. Si el NIF del local és incorrecte,
 prem **Enrere** i corregix-lo. Si l’assistent indica que ja no pots canviar les dades, tria

@@ -25,8 +25,7 @@ la clave privada o el cifrado es antiguo, exporta de nuevo el certificado con su
 cifrado moderno. Las instrucciones de exportación están en la pantalla del certificado.
 Si un archivo exportado desde un Mac sigue rechazado y el certificado también está instalado en Firefox, expórtalo desde Firefox.
 
-Si empiezas desde cero, la prueba fiscal se ejecuta al configurar el servidor. Si la AEAT rechaza el certificado, pulsa **Editar** junto al certificado en la página de revisión y elige otro archivo.
-Si has importado una configuración, pulsa **Volver** en la prueba fiscal para cambiar el certificado y repite la prueba.
+La prueba fiscal se ejecuta al configurar el servidor. Si la AEAT rechaza el certificado, pulsa **Editar** junto al certificado en la página de revisión y elige otro archivo.
 
 Si el archivo es de otro NIF, elige el certificado del local. Si el NIF del local es el incorrecto,
 pulsa **Volver** y corrígelo. Si la configuración dice que los datos están fijados, pulsa

@@ -13,7 +13,7 @@ export class InitialSetupScreen extends LitElement {
   @property({ attribute: false }) offerings: readonly { module: string; version: string }[] = [];
   @property({ attribute: false }) flow?: {
     beforeSelection(): Promise<boolean>;
-    selectionFailed(error: unknown): void;
+    selectionFailed(error: unknown, explain?: (locale: string) => string): void;
     ready(): void;
   };
   @property() locale = "en-GB";
@@ -41,6 +41,8 @@ export class InitialSetupScreen extends LitElement {
             (module) => module.module === offering.module && module.version === offering.version,
           ) || !this.contributions.some((contribution) => contribution.module === offering.module),
       );
+    if (this.unavailable)
+      this.flow?.selectionFailed(undefined, (locale) => initialSetupWords(locale).unavailable);
     this.moduleScreens = this.unavailable
       ? []
       : this.offerings.map(({ module }) => {
