@@ -561,6 +561,22 @@ describe("drain — retry backoff on a transient submit failure", () => {
       new Date("2026-07-21T00:01:00Z").getTime() + 60_000,
     );
     expect(result.nextDueAt).not.toBeNull();
+    const retry = await drain(
+      {
+        ...deps,
+        setupSample: { unavailable: vi.fn(), refused: vi.fn(), nextSend: vi.fn() },
+        wait: vi.fn(),
+      },
+      new Date("2026-07-21T00:01:59Z"),
+    );
+    expect(retry.batchesSent).toBe(0);
+    expect(
+      (
+        await suite.db.execute<{ intentos: number }>(
+          sql`select intentos from verifactu_submissions where ${ownChain(seeded)}`,
+        )
+      ).rows[0]!.intentos,
+    ).toBe(1);
   });
 });
 

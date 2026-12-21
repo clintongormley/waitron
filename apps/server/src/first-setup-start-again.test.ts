@@ -213,7 +213,7 @@ it("a clock past the abandoned name chooses a later name at once", async () => {
   expect(decodeMinuteIdentity(await chosenName(next))).toBeGreaterThan(decodeMinuteIdentity(name));
 });
 
-async function claimedWithoutName() {
+async function claimedWithoutName(edit?: "claimed" | "named") {
   const root = await mkdtemp(join(tmpdir(), "start-again-"));
   roots.push(root);
   const folders = { stateDir: join(root, "state"), venueDir: join(root, "venue") };
@@ -224,7 +224,18 @@ async function claimedWithoutName() {
     environment: {},
     database: () => suite.db,
   });
-  await host.owner.claimFirstSetup({ environment: "production", request });
+  const claim = await host.owner.claimFirstSetup({ environment: "production", request });
+  if (edit) {
+    const saved = (await host.store.read())!.frozen.request;
+    const updated = await host.owner.claimPreparedFirstSetup(
+      { environment: "production", request: { ...saved, legalName: "Corrected Ltd" } },
+      { ...claim.state, capability: claim.capability },
+    );
+    if (edit === "named")
+      await selectPastWaits(createFakeTimersHourClock(), () =>
+        compareAndSelect(host, { ...updated.state, capability: updated.capability }),
+      );
+  }
   await suite.db.archiveTo(join(folders.venueDir, "venue.db"));
   const inspected = await host.resolution.inspectFirstSetupResolution();
   const startRequest = {
@@ -235,6 +246,21 @@ async function claimedWithoutName() {
   };
   return { folders, host, startRequest };
 }
+
+it.each(["claimed", "named"] as const)(
+  "allows Start again after editing an unused %s attempt",
+  async (stage) => {
+    const { folders, host, startRequest } = await claimedWithoutName(stage);
+    const actions = createFirstSetupResolutionActions({ ...folders, host });
+    const { register: _, ...ids } = startRequest;
+    void _;
+    await expect(actions.startAgainSummary(ids)).resolves.toMatchObject({ reached: stage });
+    if (stage === "claimed") {
+      await actions.startAgainFirstSetup(startRequest);
+      await expectStartAgainDeleted(folders);
+    }
+  },
+);
 
 it("an attempt whose module never chose a name starts again", async () => {
   const { folders, host, startRequest } = await claimedWithoutName();

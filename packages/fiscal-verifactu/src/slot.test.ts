@@ -158,8 +158,12 @@ describe("FISCAL_SLOT.drain with a stop signal", () => {
     WAITRON_CREDENTIALS_KEY_VERSION: "1",
   });
 
-  async function drainDueRecord(signal?: AbortSignal) {
-    const seeded = await seedPendingEnvios(suite.db, { count: 1, entorno: "preproduction" });
+  async function drainDueRecord(
+    signal?: AbortSignal,
+    environment: "production" | "preproduction" = "preproduction",
+    hooks: Partial<Parameters<typeof FISCAL_SLOT.drain>[0]> = {},
+  ) {
+    const seeded = await seedPendingEnvios(suite.db, { count: 1, entorno: environment });
     await sealAeatSecret(
       { db: suite.db, ring, nodeId: seeded.nodeId },
       {
@@ -173,13 +177,37 @@ describe("FISCAL_SLOT.drain with a stop signal", () => {
       {
         db: suite.db,
         ring,
-        environment: "preproduction",
+        environment,
+        ...hooks,
         skipRetryMs: 300_000,
         ...(signal === undefined ? {} : { signal }),
       },
       new Date("2026-07-21T00:01:00Z"),
     );
   }
+
+  it.each(["production", "preproduction"] as const)(
+    "returns unreadable replies only for setup (%s)",
+    async (environment) => {
+      const observeTestReply = vi.fn();
+      const nextSend = vi.fn();
+      refusedFetch.mockResolvedValueOnce(new Response("<broken>", { status: 502 }));
+      await drainDueRecord(undefined, environment, {
+        observeTestReply,
+        setupSample: { nextSend, unavailable: vi.fn(), refused: vi.fn() },
+      });
+      expect(refusedFetch).toHaveBeenCalledOnce();
+      if (environment === "production") {
+        expect(observeTestReply).not.toHaveBeenCalled();
+        expect(nextSend).not.toHaveBeenCalled();
+      } else {
+        expect(observeTestReply).toHaveBeenCalledWith(
+          expect.objectContaining({ body: "<broken>", status: 502 }),
+        );
+        expect(nextSend).toHaveBeenCalledOnce();
+      }
+    },
+  );
 
   it("control: with no signal, the due record is sent", async () => {
     await drainDueRecord();

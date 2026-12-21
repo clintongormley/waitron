@@ -115,7 +115,7 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     backup: { exclude: "Isolated setup readiness data is not recovery material." },
     kind: "prefix",
     reset: "deleted",
-    why: "An isolated preproduction fiscal test retains its chain across restarts.",
+    why: "Isolated fiscal tests retain their chains and shared retry time across restarts.",
   },
   {
     name: DISK_ROOT_DIR,

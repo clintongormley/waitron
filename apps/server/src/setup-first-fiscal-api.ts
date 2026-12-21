@@ -293,6 +293,7 @@ export function mountSetupFirstFiscalApi(
             if (deps.runFiscalTest === undefined) throw new AppError("setup.not_ready", {});
             return c.json(
               await deps.runFiscalTest({
+                captureReply: true,
                 request: firstFiscalProvisionRequest(state),
                 contribution: payload.contribution,
                 secret: payload.aeatCert,
@@ -480,23 +481,39 @@ export function mountSetupFirstFiscalApi(
         )
           invalid();
       }
+      const edit =
+        c.req.header("X-Waitron-Setup-Owner") === undefined ? undefined : firstFiscalOwner(c);
+      if (edit && (await host.store.read()) === null)
+        throw new AppError("setup.attempt_conflict", {});
+      const current = edit && (await host.owner.authorize(edit));
+      if (
+        current &&
+        (body.configurationImport ||
+          current.frozen.configurationImport ||
+          current.status !== "claimed")
+      )
+        throw new AppError("setup.attempt_conflict", {});
       const cloudSignIn =
         deps.devMode === true && deps.environment === "preproduction"
           ? deps.cloudSignIn
           : undefined;
       const usesHeldAdmin =
+        !edit &&
         cloudSignIn !== undefined &&
         body.configurationImport !== true &&
         c.req.header("X-Waitron-Setup-Cloud-Tab") !== undefined &&
         (admin.password === "" || admin.pin === "");
-      const password = usesHeldAdmin && admin.password === "" ? "" : text(admin.password);
-      const pin = usesHeldAdmin && admin.pin === "" ? "" : text(admin.pin);
+      const password =
+        (current || usesHeldAdmin) && admin.password === "" ? "" : text(admin.password);
+      const pin = (current || usesHeldAdmin) && admin.pin === "" ? "" : text(admin.pin);
       if (Buffer.byteLength(password) > 1024 || Buffer.byteLength(pin) > 1024) invalid();
       const binding = usesHeldAdmin ? setupCloudBinding(c, cloudSignIn) : undefined;
       if (usesHeldAdmin && !binding) throw new AppError("cloud.request_unavailable", {});
-      const heldAdmin = binding
-        ? await cloudSignIn!.connection.readSetupAdmin(binding, false)
-        : undefined;
+      const heldAdmin = current
+        ? current.frozen.request.admin
+        : binding
+          ? await cloudSignIn!.connection.readSetupAdmin(binding, false)
+          : undefined;
       const venue = parseVenue(raw, c.req.header("Accept-Language"), heldAdmin);
       if (
         !venue.taxpayerDomicile?.trim() ||
@@ -514,13 +531,17 @@ export function mountSetupFirstFiscalApi(
       void _;
       void __;
       const result = heldAdmin
-        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue })
+        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue }, edit)
         : await host.owner.claimFirstSetup({
             environment,
             request: { ...venue, admin: { ...normalized, password, pin } },
             configurationImport: body.configurationImport === true,
             newTaxpayer: body.newTaxpayer === true,
           });
+      if (edit) {
+        host.evidence.invalidate(edit.attemptId);
+        return c.json(result);
+      }
       await cloudSignIn?.connection.clearSetupAdmin().catch((error: unknown) => {
         log("warn", "setup.cloud_admin_clear_failed", { errorCode: codeOf(error) });
       });
@@ -594,7 +615,7 @@ export function mountSetupFirstFiscalApi(
             return { module, seat, context: firstSetupModuleContext(state, module) };
           };
           if (action === "candidates") {
-            exact(body, ["module", "proposal", "reconfirmation"]);
+            exact(body, ["module", "proposal"], ["reconfirmation"]);
             boundedPublic(body.proposal);
             const result = await host.preparation.select(
               owner,
@@ -602,6 +623,7 @@ export function mountSetupFirstFiscalApi(
               body.proposal,
               body.reconfirmation,
               hold,
+              Object.hasOwn(body, "reconfirmation") ? "grant" : "browser-owner",
             );
             state = result.state;
             if (result.preparation !== undefined)

@@ -29,6 +29,7 @@ export async function firstSetupUnusedAssignment(
           (event) =>
             ![
               "claim",
+              "edit",
               "candidates",
               "checked",
               "input",

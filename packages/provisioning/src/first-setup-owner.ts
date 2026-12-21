@@ -175,6 +175,7 @@ export function createFirstSetupOwner(options: OwnerOptions) {
   };
   async function claimPreparedFirstSetup(
     payload: Omit<FirstSetupClaimPayload, "request"> & { request: VenueRequest },
+    edit?: FirstSetupOwnerAttempt,
   ) {
     const request = {
       ...structuredClone(payload.request),
@@ -187,11 +188,16 @@ export function createFirstSetupOwner(options: OwnerOptions) {
         email: normalizeAndValidateEmail(payload.request.admin.email),
       },
     };
-    const ids = { attemptId: randomUUID(), nodeId: randomUUID(), administratorId: randomUUID() };
-    const capability = token();
+    const capability = edit?.capability ?? token();
     const state = await coordinator.run(async (hold) => {
       await assertNoOtherSetupInProgress(options.stateDir);
       await options.assertClaimAllowed?.(hold);
+      const prior = edit && (await authorize(edit)).frozen;
+      const ids = {
+        attemptId: prior?.attemptId ?? randomUUID(),
+        nodeId: prior?.nodeId ?? randomUUID(),
+        administratorId: prior?.administratorId ?? randomUUID(),
+      };
       const frozen = await options.freeze(request, payload.environment, ids, payload);
       if (
         frozen.attemptId !== ids.attemptId ||
@@ -200,6 +206,27 @@ export function createFirstSetupOwner(options: OwnerOptions) {
         frozen.environment !== payload.environment
       )
         throw new AppError("setup.attempt_invalid", {});
+      if (edit && prior) {
+        if (
+          prior.environment !== frozen.environment ||
+          frozen.configurationImport ||
+          prior.request.fiscalTerritory !== request.fiscalTerritory ||
+          prior.modules.length !== frozen.modules.length ||
+          prior.modules.some(
+            ({ module, version }, i) =>
+              module !== frozen.modules[i]?.module || version !== frozen.modules[i]?.version,
+          )
+        )
+          throw new AppError("setup.attempt_conflict", {});
+        const updated = await store.update(
+          edit.attemptId,
+          edit.revision,
+          { kind: "edit", request },
+          hold,
+        );
+        invalidate(edit.attemptId);
+        return updated;
+      }
       return store.claim(frozen, request.admin.passwordHash, hash(capability), hold);
     });
     return {

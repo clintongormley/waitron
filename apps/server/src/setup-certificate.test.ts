@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { tmpdir } from "node:os";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { ALL_MODULES } from "@waitron/composition";
-import { assertOtherFirstSetupAllowed } from "@waitron/provisioning";
+import { assertOtherFirstSetupAllowed, START_AGAIN_MARKER_FILE } from "@waitron/provisioning";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { RC4_CANDIDATE } from "@waitron/fiscal-verifactu/test/openssl-certificates.js";
 import { mountSetup } from "./setup-api.js";
@@ -219,12 +219,17 @@ it("opens a certificate before reservation, with one local read at a time", asyn
   );
   const socket = new TLSSocket(new Socket());
   sockets.push(socket);
-  const post = (aeatCert: unknown, url = "https://box.test", origin = url) =>
+  const post = (
+    aeatCert: unknown,
+    url = "https://box.test",
+    origin = url,
+    headers: Record<string, string> = {},
+  ) =>
     app.request(
       url + "/setup-api/certificate/inspect",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json", Origin: origin },
+        headers: { "Content-Type": "application/json", Origin: origin, ...headers },
         body: JSON.stringify({ fiscalTerritory: "ES-common", aeatCert }),
       },
       url.startsWith("https:") ? { incoming: { socket } } : undefined,
@@ -271,8 +276,29 @@ it("opens a certificate before reservation, with one local read at a time", asyn
       params: { field: "pfxBase64", reason: "no_private_key" },
     },
   });
-  await host.owner.claimFirstSetup({ environment: "production", request });
+  const claim = await host.owner.claimFirstSetup({ environment: "production", request });
   const held = await post(body(good.pfx));
   expect(held.status).toBe(409);
   expect(await held.json()).toEqual({ error: { code: "setup.attempt_conflict", params: {} } });
+  const owner = {
+    "X-Waitron-Setup-Owner": claim.capability,
+    "X-Waitron-Setup-Attempt": claim.state.attemptId,
+    "X-Waitron-Setup-Revision": String(claim.state.revision),
+    "X-Waitron-Setup-Generation": String(claim.state.ownerGeneration),
+  };
+  const inspect = (headers: Record<string, string>) =>
+    post(body(good.pfx), undefined, undefined, headers);
+  const replacement = await inspect(owner);
+  expect(replacement.status).toBe(200);
+  expect(await replacement.json()).toEqual({ taxId: request.taxId, legalName: "WAITRON SL" });
+  expect(
+    (await inspect({ ...owner, "X-Waitron-Setup-Revision": String(claim.state.revision + 1) }))
+      .status,
+  ).toBe(403);
+  expect((await inspect({ ...owner, "X-Waitron-Setup-Owner": "A".repeat(43) })).status).toBe(403);
+  await mkdir(host.roots.venueDir, { recursive: true });
+  await writeFile(join(host.roots.venueDir, START_AGAIN_MARKER_FILE), "{}");
+  expect(await (await inspect(owner)).json()).toMatchObject({
+    error: { code: "setup.start_again_incomplete" },
+  });
 });

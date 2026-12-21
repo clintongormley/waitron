@@ -7,6 +7,8 @@ import type { IncidentSeverity } from "@waitron/core";
 import { emptyDrainResult, type DrainResult } from "@waitron/fiscal";
 import { AppError, isAppError, jobOrigin } from "@waitron/shared";
 import type { ErrorParams, SaleId } from "@waitron/shared";
+import { setTimeout as delay } from "node:timers/promises";
+import type { FiscalDutyDeps } from "@waitron/fiscal";
 import { MAX_REGISTROS_POR_ENVIO, resolveEstadoEfectivo } from "@waitron/verifactu";
 import type {
   Cabecera,
@@ -18,7 +20,7 @@ import type {
   VerifactuClient,
   RegistroAlta,
 } from "@waitron/verifactu";
-import type { DrainClient } from "./aeat-transport.js";
+import { reportSampleFault, type DrainClient } from "./aeat-transport.js";
 import {
   certificateNotAccepted,
   clearCertificateRefusal,
@@ -108,6 +110,8 @@ function claimStale(column: SQL, now: Date): SQL {
 }
 
 export interface DrainDeps {
+  setupSample?: FiscalDutyDeps["setupSample"];
+  wait?: (ms: number) => Promise<void>;
   db: Database;
   /**
    * The venue's AEAT transport. A FUNCTION, not a fixed client, so the certificate is decrypted
@@ -180,6 +184,19 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
     }
   }
   const maxPorEnvio = deps.maxRegistrosPorEnvio ?? MAX_REGISTROS_POR_ENVIO;
+  const sample = deps.environment === "preproduction" ? deps.setupSample : undefined;
+  if (sample) {
+    // The operator can retry a pending sample, but AEAT's own interval still applies.
+    const { proximoEnvioEn } = await withTransaction(deps.db, (tx) => readGate(tx, now));
+    if (proximoEnvioEn && proximoEnvioEn > now) {
+      await (deps.wait ?? delay)(proximoEnvioEn.getTime() - now.getTime());
+      now = proximoEnvioEn;
+    }
+    await deps.db.execute(sql`
+      update verifactu_submissions set proximo_intento_en = ${now.toISOString()}
+      where estado = 'pendiente'
+    `);
+  }
   if (await workIsDue(deps.db, now, deps.environment)) {
     // Counted before `resolveClient`: a pass skipped for a missing certificate still had due work,
     // and the host's awaiting-certificate flag must tell that apart from a pass with none.
@@ -196,6 +213,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
         maxPorEnvio,
         deps.skipRetryMs,
         deps.signal,
+        sample,
       );
       bumpNextDue(result, await nextProbeAt(deps.db, now, deps.environment));
     } catch (error) {
@@ -249,6 +267,7 @@ async function drainDue(
   maxPorEnvio: number,
   skipRetryMs: number,
   signal: AbortSignal | undefined,
+  sample: DrainDeps["setupSample"],
 ): Promise<void> {
   // Commits before anything else in this pass reads `verifactu_submissions`, so a recovered row is an ordinary
   // `pendiente` row to the later transactions.
@@ -311,7 +330,7 @@ async function drainDue(
             waitPending,
           );
           if (c.deferred) return c;
-          const kept = await haltOpenChainClaims(tx, c.sendable, now, counts);
+          const kept = await haltOpenChainClaims(tx, c.sendable, now, counts, sample !== undefined);
           const probes = await claimProbes(
             tx,
             now,
@@ -406,7 +425,10 @@ async function drainDue(
       // stop. A probe's next send is an hour after its stamped `enviado_en`, so it leaves the
       // count; the batch's ordinary rows stay counted, so the next sending slot is still reported
       // unless a retry instant `backoffBatch` recorded is earlier.
-      if (certificateNotAccepted(error)) refused = client.certificateFingerprint?.() ?? null;
+      if (certificateNotAccepted(error)) {
+        refused = client.certificateFingerprint?.() ?? null;
+        sample?.refused("fiscal.certificate_not_accepted", null);
+      } else if (sample) reportSampleFault(sample, error);
       const failure = rememberTechnicalFailure(
         db,
         environment,
@@ -429,6 +451,7 @@ async function drainDue(
 
   const proximoEnvioEn = new Date(now.getTime() + t * 1000);
   await withTransaction(db, (tx) => upsertFlujo(tx, proximoEnvioEn, t));
+  sample?.nextSend(now, t * 1000);
   if (dueCount > 0) bumpNextDue(result, proximoEnvioEn);
 }
 
@@ -844,6 +867,7 @@ async function haltOpenChainClaims(
   claimed: DueRow[],
   now: Date,
   result: CommittedCounts,
+  setupSample = false,
 ): Promise<DueRow[]> {
   if (claimed.length === 0) return claimed;
   // Set aside first, whatever else applies: the run rule below must already read these as
@@ -859,7 +883,7 @@ async function haltOpenChainClaims(
     result.recordsHalted += 1;
   }
   const rest = claimed.filter((row) => !setAsideIds.has(row.id));
-  if (rest.length === 0) return rest;
+  if (rest.length === 0 || setupSample) return rest;
   const blocked = await tx.execute<{ id: string }>(sql`
     select r.id from verifactu_records r
     where r.id in ${rest.map((row) => row.id)}

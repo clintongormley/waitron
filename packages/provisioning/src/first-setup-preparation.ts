@@ -29,7 +29,7 @@ interface Options {
     run: () => Promise<T>,
   ): Promise<T>;
 }
-/** `intent` spends the owner's grant; `wait` only checks it. */
+/** For grant-based selection, `intent` spends the owner's grant; `wait` only checks it. */
 export interface PreparationAuthority {
   intent(): Promise<void>;
   wait(): Promise<void>;
@@ -130,12 +130,13 @@ export function createFirstSetupPreparation(options: Options) {
         proposal: unknown,
         reconfirmation: unknown,
         hold?: FirstSetupHold,
+        proof: "grant" | "browser-owner" = "grant",
       ) {
         return inside(hold, async (held) => {
           let state = await options.owner.authorize(owner);
           if (state.status !== "claimed") conflict();
           const { seat, context } = selected(state, module);
-          let reconfirmed = false;
+          let reconfirmed = proof === "browser-owner";
           const grant = () => {
             if (
               typeof reconfirmation !== "string" ||

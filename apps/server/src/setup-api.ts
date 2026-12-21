@@ -1,7 +1,7 @@
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupCloudSignIn, setupCloudSignInAvailable } from "./setup-cloud-sign-in.js";
-import { mountSetupFirstFiscalApi } from "./setup-first-fiscal-api.js";
-import type { FirstSetupHold } from "@waitron/provisioning";
+import { firstFiscalOwner, mountSetupFirstFiscalApi } from "./setup-first-fiscal-api.js";
+import { assertNoStartAgainDeletion, type FirstSetupHold } from "@waitron/provisioning";
 import type { Context, Hono } from "hono";
 import { AppError, isAppError } from "@waitron/shared";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -81,6 +81,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
     const firstSetup = deps.firstSetup;
     const boundary = createErrorBoundary(
       {
+        "setup.owner_required": 403,
         "setup.attempt_conflict": 409,
         "setup.attempt_uncertain": 409,
         "setup.attempt_invalid": 409,
@@ -105,7 +106,16 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
         c.req.path === CERTIFICATE_INSPECTION_PATH
       )
         return boundary(c, log, async () => {
-          await firstSetup.assertOtherAllowed();
+          if (
+            c.req.path === CERTIFICATE_INSPECTION_PATH &&
+            deps.firstFiscal &&
+            c.req.header("X-Waitron-Setup-Owner") !== undefined
+          ) {
+            await assertNoStartAgainDeletion(deps.firstFiscal.roots.venueDir);
+            const state = await deps.firstFiscal.owner.authorize(firstFiscalOwner(c));
+            if (state.status !== "claimed" || state.frozen.configurationImport)
+              throw new AppError("setup.attempt_conflict", {});
+          } else await firstSetup.assertOtherAllowed();
           await next();
           return c.res;
         });

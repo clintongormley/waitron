@@ -4,7 +4,12 @@ import { withTransaction } from "@waitron/db";
 import type { Database, DeploymentEnvironment } from "@waitron/db";
 import { getCredential } from "@waitron/credentials";
 import type { KeyRing } from "@waitron/credentials";
-import { SOAP_ENDPOINTS, SOAP_ENDPOINTS_SELLO, createClient } from "@waitron/verifactu";
+import {
+  SOAP_ENDPOINTS,
+  SOAP_ENDPOINTS_SELLO,
+  VerifactuTransportError,
+  createClient,
+} from "@waitron/verifactu";
 import type { VerifactuClient } from "@waitron/verifactu";
 import type { FiscalDutyDeps, FiscalDutyLog } from "@waitron/fiscal";
 import { openCertificateFile } from "./certificate-file.js";
@@ -156,6 +161,7 @@ export interface TransportDeps {
   ring: KeyRing;
   endpointFor: (certKind: CertKind) => string;
   fetchFor: (material: CertMaterial) => AeatTransport;
+  observeTestReply?: FiscalDutyDeps["observeTestReply"];
   observeAuthorityTime?: FiscalDutyDeps["observeAuthorityTime"];
 }
 
@@ -181,7 +187,20 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       open.push(transport);
       const client = createClient({
         endpoint: deps.endpointFor(material.certKind),
-        fetch: transport.fetch,
+        fetch:
+          deps.observeTestReply === undefined
+            ? transport.fetch
+            : async (input, init) => {
+                const response = await transport.fetch(input, init);
+                const receivedAt = new Date().toISOString();
+                try {
+                  const body = await response.clone().text();
+                  deps.observeTestReply?.({ status: response.status, receivedAt, body });
+                } catch {
+                  // A failed preview must leave the original response for the submission client.
+                }
+                return response;
+              },
       });
       const certificateFingerprint = () => fingerprintOf(material);
       if (deps.observeAuthorityTime === undefined) return { ...client, certificateFingerprint };
@@ -230,4 +249,16 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       );
     },
   };
+}
+
+export function reportSampleFault(
+  sample: NonNullable<FiscalDutyDeps["setupSample"]>,
+  error: unknown,
+) {
+  if (!(error instanceof VerifactuTransportError) || error.kind !== "soap" || error.cause) return;
+  const reason = error.faultReason;
+  if (!reason || !error.faultCode) return;
+  if (/(?:^|:)(Server|Receiver)(?:[.]|$)/.test(error.faultCode)) return sample.unavailable();
+  const match = /^Codigo\[(\d+)\]\.(.*)$/s.exec(reason);
+  sample.refused(match?.[1] ?? error.faultCode, match?.[2] ?? reason);
 }

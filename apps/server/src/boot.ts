@@ -1534,7 +1534,7 @@ async function bootServer(
             signal,
           ),
         clearConfiguration: () => clearStagedConfigurationImport(config.stateDir),
-        runFiscalTest: async ({ request, contribution, secret }) => {
+        runFiscalTest: async ({ request, contribution, secret, captureReply }) => {
           const resolvedConfig = venueModuleConfig(moduleConfig, request.venue.fiscalTerritory);
           const modules = enabledModules(availableModules, resolvedConfig);
           const moduleVersions = await schemaVersionsByModule(store, modules);
@@ -1549,6 +1549,7 @@ async function bootServer(
             config.stateDir,
             () =>
               submitFiscalReadiness({
+                captureReply,
                 stateDir: config.stateDir,
                 migrationsRoot: config.migrationsRoot,
                 modules,

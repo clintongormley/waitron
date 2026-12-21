@@ -1,4 +1,5 @@
-import { eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { readActiveConflicts } from "./conflict-evidence.js";
 import { tableExists } from "@waitron/db";
 import { hasCode, isAppError } from "@waitron/shared";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -62,15 +63,36 @@ export const FISCAL_SLOT: FiscalContribution = {
       .limit(1);
     return rows.length > 0;
   },
-  readinessRejections: async (db, nodeId) => {
-    const refused = await currentCertificateRefusedAt(db, nodeId);
+  readinessSampleState: async (db, nodeId) => {
+    if ((await readActiveConflicts(db, nodeId)).length) return "conflict";
+    const pending = await db
+      .select({ id: verifactuSubmissions.registroId })
+      .from(verifactuSubmissions)
+      .where(inArray(verifactuSubmissions.estado, ["pendiente", "enviando"]))
+      .limit(1);
+    return pending.length ? "pending" : "fresh";
+  },
+  readinessRejections: async (db, nodeId, scope) => {
+    const refused =
+      scope === "latest-record-only" ? null : await currentCertificateRefusedAt(db, nodeId);
+    const latest = db
+      .select({ id: verifactuRecords.id })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.nodeId, nodeId))
+      .orderBy(desc(verifactuRecords.secuencia))
+      .limit(1);
     const rejected = await db
       .select({
         code: verifactuSubmissions.codigoError,
         message: verifactuSubmissions.mensajeError,
       })
       .from(verifactuSubmissions)
-      .where(eq(verifactuSubmissions.estado, "rechazado"))
+      .where(
+        and(
+          eq(verifactuSubmissions.estado, "rechazado"),
+          scope === undefined ? undefined : eq(verifactuSubmissions.registroId, latest),
+        ),
+      )
       .orderBy(verifactuSubmissions.registroId);
     return refused === null
       ? rejected
@@ -84,7 +106,20 @@ export const FISCAL_SLOT: FiscalContribution = {
   // (one TLS pool per pass with due work, released in `finally`) and hands `runDrain` only the
   // vault-scoped `resolveClient`. `environment` doubles as `runDrain`'s `Entorno` guard and
   // `aeatEndpointFor`'s host selector — the same `"production" | "preproduction"` union — so no cast.
-  drain: async ({ db, ring, environment, skipRetryMs, log, observeAuthorityTime, signal }, now) => {
+  drain: async (
+    {
+      db,
+      ring,
+      environment,
+      skipRetryMs,
+      log,
+      observeAuthorityTime,
+      observeTestReply,
+      setupSample,
+      signal,
+    },
+    now,
+  ) => {
     const resolver = aeatClientResolver(
       {
         db,
@@ -92,12 +127,14 @@ export const FISCAL_SLOT: FiscalContribution = {
         endpointFor: aeatEndpointFor(environment),
         fetchFor: mtlsFetch,
         observeAuthorityTime,
+        observeTestReply:
+          environment === "preproduction" && setupSample ? observeTestReply : undefined,
       },
       log,
     );
     try {
       return await runDrain(
-        { db, resolveClient: resolver.resolve, skipRetryMs, environment, signal },
+        { db, resolveClient: resolver.resolve, skipRetryMs, environment, setupSample, signal },
         now,
       );
     } finally {

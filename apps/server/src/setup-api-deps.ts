@@ -148,6 +148,7 @@ export interface SetupDeps {
   clearConfiguration?: () => Promise<void>;
   /** Runs one explicit preproduction submission for the intended live fiscal inputs. */
   runFiscalTest?: (input: {
+    captureReply?: boolean;
     request: ProvisionRequest;
     contribution: FiscalContribution;
     secret: unknown;
