@@ -35,6 +35,7 @@ their full text.
   Table service is staged in Catalan (A2150). Before release, check the floor plan editor and department settings against the Dashboard, and PIN, collection name and Switch against the till.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
   In Appearance and Content and images, check «Rebuts» against the department tab once both translations are available.
+  The Galician Products guide is staged for local preview (A2218). Check the course link when Galician Help goes live.
   Products is staged in Catalan and Valencian. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged wording in either, and the till's Add allergies, which has no staged Valencian.
   Users (the Staff page) is staged in Catalan and Valencian.
   Opening hours, Time zone and Point of Sale notices are staged in Catalan and Valencian. Before release, check Confirm time zone, Reload and Check status against the time zone screen, the till's Send to Waitron Cloud and Download report against the till's problem report, and Set aside against Fiscal filing.
