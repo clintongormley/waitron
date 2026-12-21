@@ -407,6 +407,8 @@ function venueRefusal(error: unknown): { field: string } | { message: Message } 
   const { code, params } = (error ?? {}) as { code?: unknown; params?: { field?: unknown } };
   if (typeof code !== "string") return undefined;
   const field = typeof params?.field === "string" ? params.field : undefined;
+  if (field !== undefined && Object.hasOwn(DEFAULT_SERIES_CODES, field))
+    return { message: say("shell.review.request_invalid") };
   const venueData = code.startsWith("provisioning.") || code.startsWith("fiscal.");
   // The same list the venue form marks and explains from, so a path can never route back to a form
   // that has nothing to say about it.
