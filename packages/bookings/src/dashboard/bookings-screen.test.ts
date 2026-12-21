@@ -338,6 +338,17 @@ describe("bookings-screen", () => {
     expect(card.getBoundingClientRect().top).toBe(rowTop);
   });
 
+  it("a missing-booking refusal still floats over the list", async () => {
+    startAt("/bookings/date/2026-08-20/booking/missing");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const refusal = () =>
+      el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(refusal).not.toBeNull();
+    expect(getComputedStyle(refusal()!).position).toBe("absolute");
+  });
+
   it("translates the open link refusal when the dashboard language changes", async () => {
     startAt("/bookings/date/2026-08-20/booking/missing");
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {

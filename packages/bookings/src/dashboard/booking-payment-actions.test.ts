@@ -842,12 +842,21 @@ describe("a corrective the confirmation said is emailed", () => {
     correctiveGoes: "email",
   };
 
-  async function closeWith(payments: BookingPayment[], answer: CloseAnswer, keep: string) {
+  async function closeWith(
+    payments: BookingPayment[],
+    answer: CloseAnswer,
+    keep: string,
+    phone = false,
+  ) {
     const api = stubApi([{ ...ACME, payments }], {
       markNoShow: vi.fn().mockResolvedValue(answer),
     });
     const el = await mount(api);
-    await click(el, "no-show-bk-acme");
+    if (phone) {
+      await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
+      await page.getByRole("button", { name: "No-show", exact: true }).click();
+      await flush(el);
+    } else await click(el, "no-show-bk-acme");
     await press(el, keep);
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
@@ -874,6 +883,34 @@ describe("a corrective the confirmation said is emailed", () => {
         `Keep ${formatMoney(String(40 * payments.length) + ".00", "en")}`,
       );
       expect(listRefusal(el)?.message).toBe(words);
+    },
+  );
+
+  it.each([390, 1280])(
+    "at %i px the not-sent notice takes its own space above the first booking and leaves when closed",
+    async (width) => {
+      await page.viewport(width, 900);
+      const el = await closeWith(
+        [EMAILED_S4],
+        { correctives: [{ saleId: "sale-s4", emailed: false }] },
+        "Keep €40.00",
+        width === 390,
+      );
+      const root = el.shadowRoot!;
+      const firstRow = () =>
+        width === 390
+          ? root
+              .querySelector("wt-data-table")!
+              .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="bk-acme"]')!
+          : root.querySelector<HTMLElement>("[data-test=row]")!;
+      const notice = listRefusal(el)!;
+      expect(notice.message).toBe("Corrected receipt: not sent");
+      const rowTop = firstRow().getBoundingClientRect().top;
+      expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(rowTop);
+      await page.getByRole("button", { name: "Close" }).click();
+      await flush(el);
+      expect(listRefusal(el)).toBeNull();
+      expect(firstRow().getBoundingClientRect().top).toBeLessThan(rowTop);
     },
   );
 
