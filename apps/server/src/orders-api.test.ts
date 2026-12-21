@@ -355,7 +355,7 @@ describe("Orders routes", () => {
         pin: "1234",
       });
       await recordCorrection(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
@@ -364,8 +364,8 @@ describe("Orders routes", () => {
         lines: [
           {
             lineNo: 1,
-            name: "Descuento",
-            descriptions: { [venue.cfg.locale]: "Descuento" },
+            name: "Discount",
+            descriptions: { [venue.cfg.locale]: "Line discount" },
             quantity: "-1",
             unitPrice: "2.73",
             vatRate: "10.00",
@@ -395,7 +395,7 @@ describe("Orders routes", () => {
       .select({ domicile: taxpayer.taxpayerDomicile })
       .from(taxpayer);
     await withTransaction(venue.db, (tx) =>
-      tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 1, Madrid" }),
+      tx.update(taxpayer).set({ taxpayerDomicile: "Market Street 1, Madrid" }),
     );
     let full: string;
     try {
@@ -407,20 +407,20 @@ describe("Orders routes", () => {
             and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "full")),
           );
         const filed = await recordSale(tx, venue.backend, {
-          operationDescription: "Restaurante",
+          operationDescription: "Restaurant",
           origin: venue.cfg.origin,
           nodeId: venue.cfg.nodeId,
           seriesId: brandSeriesId(series!.id),
           locale: venue.cfg.locale,
           invoiceLocales: [venue.cfg.locale],
-          counterparty: { taxId: "B12345674", legalName: "Cliente SL", countryCode: "ES" },
-          recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+          counterparty: { taxId: "B12345674", legalName: "Customer Ltd", countryCode: "ES" },
+          recipientAddress: "High Street 2, 28013 Madrid, Madrid, Spain",
           total: "12.10",
           lines: [
             {
               lineNo: 1,
-              name: "Venta suelta",
-              descriptions: { [venue.cfg.locale]: "Venta suelta" },
+              name: "Single sale",
+              descriptions: { [venue.cfg.locale]: "Single sale" },
               quantity: "1",
               unitPrice: "10.00",
               vatRate: "21.00",
@@ -457,13 +457,13 @@ describe("Orders routes", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer Ltd",
         countryCode: "ES",
-        address: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+        address: "High Street 2, 28013 Madrid, Madrid, Spain",
       },
     });
     expect((fullDetail.json.invoices as object[])[0]).toMatchObject({
-      taxpayerDomicile: "Calle Fiscal 1, Madrid",
+      taxpayerDomicile: "Market Street 1, Madrid",
     });
 
     const page = await get(venue.supervisorDashboard, "?anyDate=true");

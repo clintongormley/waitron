@@ -989,7 +989,7 @@ describe("today's name route", () => {
 
     await expectRevision(
       v,
-      today(table.a!, "name", { name: `García birthday ${suffix()}`, zoneRevision: read }),
+      today(table.a!, "name", { name: `Smith birthday ${suffix()}`, zoneRevision: read }),
       zoneId,
       read + 1,
     );

@@ -43,6 +43,7 @@ const VERIFACTU_NAMES =
 
 const NATIVE_LANGUAGE_NAME = "uses the language picker’s own name for Spanish";
 const DASHBOARD_WORDING = "checks localized dashboard wording against literal translations";
+const ZONE_RECORD_NAMES = "checks Veri*Factu fields and stored names in the time zone tests";
 const SPANISH_SCREEN_WORDING =
   "checks the screen's Spanish wording: sentences with values filled in, plurals, dates, colour lists, and at least one literal check of fixed wording per screen";
 const ACCENTED_INPUTS =
@@ -473,6 +474,74 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/server/scripts/bench/trading-day.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 6,
+  },
+  "apps/server/src/attendance-email.test.ts": {
+    reason: "checks Spanish clock-in and clock-out email wording",
+    findings: 6,
+  },
+  "apps/server/src/attendance-export-api.test.ts": {
+    reason: "checks the Spanish worksheet title and exported names with accents",
+    findings: 8,
+  },
+  "apps/server/src/attendance-export-pdf.test.ts": {
+    reason: "checks translated headings, pagination and accented characters in exported PDFs",
+    findings: 18,
+  },
+  "apps/server/src/attendance-export-xlsx.test.ts": {
+    reason: "checks that the workbook preserves accented names and text",
+    findings: 2,
+  },
+  "apps/server/src/attendance-rota.test.ts": {
+    reason: "imports and seeds the Spanish workforce module’s convenioConfig table",
+    findings: 2,
+  },
+  "apps/server/src/floor-today-name.test.ts": {
+    reason: "checks case folding and normalization of accented table names",
+    findings: 7,
+  },
+  "apps/server/src/order-creation-zone.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 2,
+  },
+  "apps/server/src/orders-api.test.ts": {
+    reason: "checks the table label prefix from the shared bill venue",
+    findings: 1,
+  },
+  "apps/server/src/orders-list.test.ts": {
+    reason: "checks the shared table label prefix and accent-insensitive name search",
+    findings: 3,
+  },
+  "apps/server/src/party-bill-actions.test.ts": {
+    reason: "checks the printed Spanish order label and reads the Veri*Factu total column",
+    findings: 3,
+  },
+  "apps/server/src/report-api.categories.test.ts": {
+    reason: "checks the Spanish heading on the printed category report",
+    findings: 1,
+  },
+  "apps/server/src/zone-bill-payment-boundaries.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 16,
+  },
+  "apps/server/src/zone-core-capabilities.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 56,
+  },
+  "apps/server/src/zone-economic-boundaries.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 6,
+  },
+  "apps/server/src/zone-preservation.restore.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 35,
+  },
+  "apps/server/src/zone-preservation.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 48,
+  },
+  "apps/server/src/zone-script-callers.test.ts": {
+    reason: ZONE_RECORD_NAMES,
+    findings: 26,
   },
   "apps/server/src/bill-reopen-close-first.test.ts": {
     reason: VERIFACTU_NAMES,

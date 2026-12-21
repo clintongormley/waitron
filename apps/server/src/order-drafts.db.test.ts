@@ -191,7 +191,7 @@ async function setupVenue(): Promise<Venue> {
       tx,
       {
         name: "Doneness",
-        customerName: { es: "Punto" },
+        customerName: { es: "Cooking preference" },
         kitchenName: "K-DONE",
         defaultLabelId: null,
         active: true,
@@ -218,7 +218,7 @@ async function setupVenue(): Promise<Venue> {
       [
         {
           name: "Glass",
-          customerName: { es: "Copa de tinto" },
+          customerName: { es: "Glass of red wine" },
           kitchenName: "K-GLASS",
           image: null,
           unitPrice: "4.00",
@@ -226,7 +226,7 @@ async function setupVenue(): Promise<Venue> {
         },
         {
           name: "Bottle",
-          customerName: { es: "Botella de tinto" },
+          customerName: { es: "Bottle of red wine" },
           kitchenName: "K-BOTTLE",
           image: null,
           unitPrice: "18.00",
@@ -265,7 +265,7 @@ interface Seated {
   tableId: string;
 }
 
-async function seated(v: Venue, label = "Mesa 4"): Promise<Seated> {
+async function seated(v: Venue, label = "Table 4"): Promise<Seated> {
   return inTx(async (tx) => {
     const { id: tableId } = await createTable(tx, { label, zoneId: v.zoneId });
     const { partyId, tabId } = await seatTable(tx, v.cfg, {
@@ -670,7 +670,7 @@ describe("separate drafts (spec §12 item 1)", () => {
   it("does not show a draft with no lines as an unsent order, nor another party's drafts", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const alex = await save(v, table4.partyId, ALEX, null, 0, [item(v, "beer")]);
     const sam = await save(v, table5.partyId, SAM, null, 0, [item(v, "fish")]);
     expect(await unsentDraftsAt(table4.tableId)).toEqual([
@@ -890,7 +890,7 @@ describe("saving a draft", () => {
   it("answers draft.not_found for an unknown draft, a draft of another party and a discarded draft", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const other = await save(v, table5.partyId, ALEX, null, 0, [item(v, "beer")]);
     const unknown = randomUUID();
     await expect(save(v, table4.partyId, ALEX, unknown, 0, [])).rejects.toMatchObject({
@@ -1023,7 +1023,7 @@ describe("draft bill ownership", () => {
   it("refuses a bill from another party and a missing bill", async () => {
     const v = await setupVenue();
     const { partyId } = await seated(v);
-    const other = await seated(v, "Mesa 7");
+    const other = await seated(v, "Table 7");
     await refusedWritingNothing(() => onBill(v, partyId, other.tabId), {
       code: "bill.other_party",
       params: { workingOrderId: other.tabId },
@@ -1459,7 +1459,7 @@ describe("draft placement membership", () => {
       async (state) => {
         const v = await setupVenue();
         const { partyId } = await seated(v);
-        const other = await seated(v, "Mesa 7");
+        const other = await seated(v, "Table 7");
         const groupId = randomUUID();
         if (state !== "missing") {
           await db.insert(orderGroups).values({
@@ -3750,7 +3750,7 @@ describe("merging parties (D2)", () => {
   it("keeps the same owner's drafts separate when tables are joined", async () => {
     const v = await setupVenue();
     const into = await seated(v);
-    const from = await seated(v, "Mesa 7");
+    const from = await seated(v, "Table 7");
     const own = await save(v, into.partyId, ALEX, null, 0, [item(v, "beer", { slot: 1 })]);
     const incoming = await save(v, from.partyId, ALEX, null, 0, [item(v, "fish", { slot: 1 })]);
     await inTx((tx) =>
@@ -3770,7 +3770,7 @@ describe("merging parties (D2)", () => {
   it("merges the two tables' Bill 1s after explicit takeover, retaining every row and the separate bill", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const mia = randomUUID();
     await seedPersons(db, { id: mia, displayName: "Mia" });
     const miasSent = await save(v, table5.partyId, mia, null, 0, [item(v, "fish")]);
@@ -3864,7 +3864,7 @@ describe("merging parties (D2)", () => {
   it("refuses a save prepared before the merge, on the closed party or the one the draft moved to", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const alexOn4 = await save(v, table4.partyId, ALEX, null, 0, [item(v, "beer")]);
     const alexOn5 = await save(v, table5.partyId, ALEX, null, 0, [item(v, "fish")]);
     const samOn5 = await saveOnSeparateBill(v, table5.partyId, SAM, null, 0, [item(v, "fish")]);
@@ -3899,7 +3899,7 @@ describe("a retried submission of a draft a merge moved or discarded", () => {
   it("answers the first result when the draft was added into its owner's draft on the target and discarded", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     await save(v, table4.partyId, ALEX, null, 0, [item(v, "fish")]);
     const alexOn5 = await save(v, table5.partyId, ALEX, null, 0, [item(v, "beer"), burger(v)]);
     const submissionId = randomUUID();
@@ -3926,7 +3926,7 @@ describe("a retried submission of a draft a merge moved or discarded", () => {
   it("answers the first result when asked on the party the draft was sent from, and refuses it as out of date on the party it moved to", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const samOn5 = await save(v, table5.partyId, SAM, null, 0, [item(v, "beer"), item(v, "fish")]);
     const submissionId = randomUUID();
     const input = {
@@ -3965,7 +3965,7 @@ describe("a draft named on another party", () => {
   it("is not found for a takeover or a submission scoped to that party", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
-    const table5 = await seated(v, "Mesa 5");
+    const table5 = await seated(v, "Table 5");
     const alex = await save(v, table4.partyId, ALEX, null, 0, [item(v, "beer")]);
 
     await refusedWritingNothing(

@@ -62,9 +62,9 @@ interface Venue {
 let venue: Venue;
 
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
-  { name: "Steak", customer: "Chuletón a la brasa", kitchen: "STEAK", price: "25.00" },
-  { name: "Cake", customer: "Tarta de queso", kitchen: "CAKE", price: "18.00" },
-  { name: "Beer", customer: "Caña de cerveza", kitchen: "BEER", price: "3.00" },
+  { name: "Steak", customer: "Grilled steak", kitchen: "STEAK", price: "25.00" },
+  { name: "Cake", customer: "Cheesecake", kitchen: "CAKE", price: "18.00" },
+  { name: "Beer", customer: "Glass of beer", kitchen: "BEER", price: "3.00" },
 ];
 
 async function provision(db: typeof suite.db): Promise<Venue> {
@@ -95,12 +95,12 @@ async function provision(db: typeof suite.db): Promise<Venue> {
       {
         country: "ES",
         taxId: "62000001M",
-        legalName: "Pagos SL",
-        taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+        legalName: "Payments Ltd",
+        taxpayerDomicile: "Market Street 8, 28013 Madrid",
         name: "Dining room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "High Street 1",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -129,7 +129,7 @@ async function provision(db: typeof suite.db): Promise<Venue> {
   });
   const rows = await db.select().from(departments);
   for (const department of rows)
-    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurante" });
+    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurant" });
   const operator = {
     personId: OPERATOR,
     sessionId: await openTillSession(db, { deviceId: cfg.origin.deviceId, personId: OPERATOR }),
@@ -234,7 +234,7 @@ describe("the invoice at full payment", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer Ltd",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -298,7 +298,7 @@ describe("the invoice at full payment", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer Ltd",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },

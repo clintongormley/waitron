@@ -36,9 +36,9 @@ let seriesId: string;
 let managerCookie: string;
 let staffCookie: string;
 
-// The seeded August 2026 devengado (output VAT), issued at midday with the snapshot offset 0 — so the
-// filed *fecha de expedición* (the civil-local date via that offset) is the UTC calendar date, and
-// each sale lands in August. Box 27 ("Total cuota devengada") is Σ of these cuotas, DERIVED from this
+// The seeded August 2026 output VAT, issued at midday with the snapshot offset 0 — so the
+// filed issue date (the civil-local date via that offset) is the UTC calendar date, and
+// each sale lands in August. Box 27 is the sum of these output VAT amounts, DERIVED from this
 // same array below (never a hardcoded packed string), so a formatter bug cannot self-mask.
 const AUGUST_SALES = [
   {
@@ -56,7 +56,7 @@ const AUGUST_SALES = [
     tax: "21.00",
   },
 ] as const;
-// A Q1 (February) sale, so the quarterly período (1T) carries real trade rather than a nil return.
+// A Q1 (February) sale, so the quarterly period (1T) carries real trade rather than a nil return.
 const Q1_SALE = {
   invoiceNumber: 3,
   issuedAt: "2026-02-15T12:00:00Z",
@@ -67,23 +67,23 @@ const Q1_SALE = {
 
 type SeededSale = (typeof AUGUST_SALES)[number];
 
-// Box 27 = Σ cuota devengada for the seeded month (mapModelo303 sets box 27 = vatReturn.taxTotal).
+// Box 27 = total output VAT for the seeded month (mapModelo303 sets box 27 = vatReturn.taxTotal).
 // Summed with addDecimal (exact), then packed — 42.00 + 21.00 = 63.00 → "00000000000006300".
 const expectedBox27 = packAeatNumeric(
   AUGUST_SALES.reduce((acc, s) => addDecimal(acc, decimal(s.tax)), decimal("0.00")),
   BOX_27.len,
 );
 
-// Q1's box 27 = Σ cuota devengada over the Q1 seed — only Q1_SALE (February) falls in the quarter, so
+// Q1's box 27 = total output VAT over the Q1 seed — only Q1_SALE (February) falls in the quarter, so
 // 21.00 → "00000000000002100". Derived with addDecimal + the shared packer (never hardcoded), and it
 // is DISTINCT from August's 63.00 and the whole-year 84.00, so a route that aggregated the wrong
-// período would fail this assertion.
+// period would fail this assertion.
 const expectedBox27Q1 = packAeatNumeric(
   addDecimal(decimal("0.00"), decimal(Q1_SALE.tax)),
   BOX_27.len,
 );
 
-/** Seeds one sale directly, with a single-rate filed desglose on `sales.vat_breakdown`. */
+/** Seeds one sale directly, with a single-rate filed breakdown on `sales.vat_breakdown`. */
 async function seedSale(db: Database, s: SeededSale | typeof Q1_SALE): Promise<void> {
   // `sales.total` stores a count of whole cents; `vat_breakdown` is a JSON column, not a money
   // column, and keeps the decimal literals the aggregate reads.
@@ -104,14 +104,14 @@ async function seedSale(db: Database, s: SeededSale | typeof Q1_SALE): Promise<v
   });
 }
 
-/** Seeds one received supplier invoice (the IVA deducible side) directly, so the route exercises the
- * input-VAT half of the pipeline too. General régimen, corriente → casilla 28/29. */
+/** Seeds one received supplier invoice (the deductible VAT side) directly, so the route exercises the
+ * input-VAT half of the pipeline too. */
 async function seedPurchase(db: Database): Promise<void> {
   const [row] = await db
     .insert(purchaseInvoices)
     .values({
       supplierTaxId: "B11111111",
-      supplierName: "Café del Puerto SL",
+      supplierName: "Harbour Coffee Ltd",
       supplierInvoiceNumber: "2026/501",
       issuedOn: "2026-08-01",
       receivedOn: "2026-08-05",
@@ -135,7 +135,7 @@ const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
   timeoutMs: 60_000,
   setup: async (db) => {
-    // seedTaxpayer supplies the tax_id + legal_name the route reads back as the obligado identity.
+    // seedTaxpayer supplies the tax_id + legal_name the route reads back as the taxpayer identity.
     await seedTaxpayer(db);
     await seedVenue(db, {
       name: "Main dining room",
@@ -227,13 +227,13 @@ describe("mountReportApi — modelo 303 DR303 export", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(bytes.length).toBe(2944);
-    // Box 27 (Σ cuota devengada for August) at its documented offset — the expected packed value is
+    // Box 27 (total output VAT for August) at its documented offset — the expected packed value is
     // DERIVED from the seeded month (packAeatNumeric over Σ AUGUST_SALES.tax), not hardcoded.
     const box27 = Buffer.from(bytes).toString("latin1", BOX_27.offset, BOX_27.offset + BOX_27.len);
     expect(box27).toBe(expectedBox27);
   });
 
-  it("accepts a quarterly período (period=1T) → 200 with the trimestre envelope + filename", async () => {
+  it("accepts a quarterly period (period=1T) → 200 with the quarterly envelope + filename", async () => {
     const res = await send(
       mountApp(),
       "GET",

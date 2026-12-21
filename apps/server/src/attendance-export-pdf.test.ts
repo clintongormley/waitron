@@ -120,7 +120,7 @@ describe("working-time PDF", () => {
         ],
         rows: Array.from({ length: 85 }, (_, i) => ({
           key: `session-${i}`,
-          cells: { name: `ROW${i}END ${i === 40 ? longToken : "María"}`, minutes: i },
+          cells: { name: `ROW${i}END ${i === 40 ? longToken : "Alice"}`, minutes: i },
         })),
       },
     ];

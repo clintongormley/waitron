@@ -81,6 +81,7 @@ import {
   placeByHand,
   revisionOf,
   seatWithNoAllergies as seat,
+  BEER,
   setupPartyVenue,
   tableRow,
   zoneOf,
@@ -2529,7 +2530,7 @@ describe("A803 split", () => {
     for (const [billId, dish] of [
       [b1, "Water"],
       [b2, "Paella"],
-      [b3, "Caña"],
+      [b3, BEER],
     ] as const) {
       await act((tx) =>
         saveDraft(tx, anna.partyId, OPERATOR, {
@@ -2562,7 +2563,7 @@ describe("A803 split", () => {
     expect(facts(await act((tx) => readDrafts(tx, result.partyId)))).toEqual(
       [
         { billId: b2, partyId: result.partyId, revision: 1, items: [v.item("Paella")] },
-        { billId: b3, partyId: result.partyId, revision: 1, items: [v.item("Caña")] },
+        { billId: b3, partyId: result.partyId, revision: 1, items: [v.item(BEER)] },
       ].sort((a, b) => a.billId.localeCompare(b.billId)),
     );
     expect(facts(await act((tx) => readDrafts(tx, anna.partyId)))).toEqual([
@@ -2978,9 +2979,9 @@ describe("A803 split", () => {
     it("dishes picked from two bills go on one new bill", async () => {
       const { anna, m5, b2, b3 } = await threeBillsWithIdsAgainstNumbers("A803 Two sources");
       await order(v, b2, "Water");
-      await order(v, b3, "Caña");
+      await order(v, b3, BEER);
       const water = await lineOn(b2, "Water");
-      const draftBeer = await lineOn(b3, "Caña");
+      const draftBeer = await lineOn(b3, BEER);
 
       const result = await splitSelected(anna.partyId, m5, {
         wholeBillIds: [],
@@ -2990,7 +2991,7 @@ describe("A803 split", () => {
       expect(result.billIds).toEqual([expect.any(String)]);
       const newBill = result.billIds[0]!;
       expect(result.looseSourceIds).toEqual([b2, b3]);
-      expect(await namesOn(newBill)).toEqual(["Water", "Caña"]);
+      expect(await namesOn(newBill)).toEqual(["Water", BEER]);
       expect(await namesOn(b2)).toEqual(["Red wine bottle"]);
       expect(await namesOn(b3)).toEqual(["Flan"]);
       expect(await shownBills(result.partyId)).toEqual([{ id: newBill, status: "open" }]);
@@ -3053,7 +3054,7 @@ describe("A803 split", () => {
           "Burger",
           "Water",
           "Flan",
-          "Caña",
+          BEER,
         );
         expect(decimalToCents(await act((tx) => storedOrderTotal(tx, b1)))).toBe(5200);
         await cashContribution(v, b1, "40.00");

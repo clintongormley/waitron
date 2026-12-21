@@ -49,6 +49,7 @@ import {
   partyAt,
   revisionOf,
   seatWithNoAllergies as seat,
+  BEER,
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
@@ -591,7 +592,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
   it("puts an open counter order's dishes, sent to the kitchen at the move, in one new fired group", async () => {
     const targetTable = await v.table("Counter 1");
     const receivingParty = await seat(v, targetTable);
-    const counter = await counterOrder(v, "Caña", "Tarta");
+    const counter = await counterOrder(v, BEER, "Tarta");
     expect(await firedTicketsOf(counter)).toEqual([]);
 
     await move(counter, { tableId: targetTable });
