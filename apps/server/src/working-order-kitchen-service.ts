@@ -486,6 +486,8 @@ export async function advanceTicketItem(
   )
     throw invalid();
 
+  // Pass can mark a fired dish Ready without a separate Start.
+  const earliestReady = item.preparingAt ?? item.firedAt;
   const change = () => {
     if (item.state === "queued" && to === "preparing" && undo === undefined) return advanceSet(to);
     if (item.state === "ready" && to === "preparing" && item.outstanding)
@@ -500,8 +502,7 @@ export async function advanceTicketItem(
       typeof at !== "string" ||
       !Number.isFinite(Date.parse(at)) ||
       new Date(at).toISOString() !== at ||
-      item.preparingAt === null ||
-      at < item.preparingAt ||
+      at < earliestReady ||
       at > nowIso()
     )
       throw invalid();

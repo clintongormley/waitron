@@ -83,6 +83,21 @@ describe("advanceTicketItem / listStationQueue (bump + queue)", () => {
     });
   });
 
+  it("undoes Back to Preparing when the pass marked a waiting dish ready directly", async () => {
+    const { cfg } = await setupVenue();
+    await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const { id } = await placeOrderWith(tx, cfg, [line(await makeProduct(tx, {}))]);
+      const [item] = await ticketItemRows(tx, id);
+      await bumpBillReady(tx, id);
+      const back = await advanceTicketItem(tx, item!.id, "preparing");
+      expect(back.preparingAt).toBeNull();
+      const restored = await advanceTicketItem(tx, item!.id, "ready", undefined, back);
+      expect(restored.state).toBe("ready");
+      expect(restored.readyAt).toBe(back.previousReadyAt);
+    });
+  });
+
   it("undoes each Station card move, keeping queue age and restoring the original Ready time", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {
