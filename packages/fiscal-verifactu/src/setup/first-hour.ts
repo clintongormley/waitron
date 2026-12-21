@@ -218,11 +218,11 @@ export class FirstSetupHour extends LitElement {
     const readings = this.comparison?.clock.usable;
     const box = readings?.find((reading) => reading.source === "box");
     const device = readings?.find((reading) => reading.source === "browser");
-    if (!box || !device) return;
+    if (!box || (!device && problem === "disagreement")) return;
     return {
       kind: "ask",
       boxAt: middle(box),
-      deviceAt: middle(device),
+      deviceAt: device && middle(device),
       differs: problem === "disagreement",
       correcting: this.#wait.answered,
       checkAgain: true,
@@ -262,21 +262,21 @@ export class FirstSetupHour extends LitElement {
     const problem = this.#wait.problem?.kind;
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
-    const dialog = html`${
-      clockView
-        ? html`<wt-box-time-dialog
-            required
-            seconds
-            .locale=${locale}
-            .timeZone=${venue.timeZone}
-            open
-            .view=${clockView}
-            @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => this.#clockAction(event, clockView)}
-            ><wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser
-          ></wt-box-time-dialog>`
-        : nothing
-    }`;
-    return html`${dialog}${problem === "second-clock" ? this.#wait.renderProblem(t, clock, this.locale, venue.timeZone, () => void this.#setClock()) : nothing}`;
+    if (!clockView && problem !== "second-clock") return nothing;
+    return html`<wt-box-time-dialog
+      required
+      seconds
+      .locale=${locale}
+      .timeZone=${venue.timeZone}
+      open
+      .view=${clockView ?? { kind: "waiting" }}
+      @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => {
+        if (clockView) this.#clockAction(event, clockView);
+      }}
+    >
+      <wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser>
+      ${problem === "second-clock" ? this.#wait.renderProblem(t, clock, this.locale, venue.timeZone, () => void this.#setClock()) : nothing}
+    </wt-box-time-dialog>`;
   }
 }
 declare global {

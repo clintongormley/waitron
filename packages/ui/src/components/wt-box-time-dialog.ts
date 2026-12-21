@@ -14,12 +14,13 @@ export type BoxTimeAction = BoxTimeChoice | "correct" | "check-again" | "admin" 
 
 export type BoxTimeView =
   | { kind: "loading" }
+  | { kind: "waiting" }
   | { kind: "done"; text: string }
   | { kind: "refused"; text: string; checkAgain?: boolean; admin?: boolean }
   | {
       kind: "ask";
       boxAt: number;
-      deviceAt: number;
+      deviceAt?: number;
       differs: boolean;
       keepOffered?: boolean;
       sending?: BoxTimeChoice | "check-again";
@@ -117,6 +118,8 @@ export class WtBoxTimeDialog extends LitElement {
     const close = this.required
       ? nothing
       : this.#button("close", "box_time.close", "close", { cancel: true });
+    if (view.kind === "waiting")
+      return html`<div class="words" tabindex="-1" autofocus><slot></slot></div>`;
     if (view.kind === "refused") {
       return html`<wt-form-actions ?stacked=${this.#phone.matches} .error=${view.text}>
         ${close}
@@ -155,10 +158,14 @@ export class WtBoxTimeDialog extends LitElement {
             <dt>${this.#t("box_time.server_says")}</dt>
             <dd>${formatBoxTime(view.boxAt, this.locale, this.seconds, this.timeZone)}</dd>
           </div>
-          <div>
-            <dt>${this.#t("box_time.device_says")}</dt>
-            <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds, this.timeZone)}</dd>
-          </div>
+          ${
+            view.deviceAt === undefined
+              ? nothing
+              : html`<div>
+                  <dt>${this.#t("box_time.device_says")}</dt>
+                  <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds, this.timeZone)}</dd>
+                </div>`
+          }
         </dl>
         <p class="question">
           ${this.#t(view.correcting ? "box_time.correct_device" : view.differs ? "box_time.which_correct" : "box_time.is_correct")}

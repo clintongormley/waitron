@@ -308,6 +308,18 @@ const boxOnly = {
     { source: "internet", result: "unavailable" as const, reason: "offline" },
   ],
 };
+it("asks for confirmation of just the developer box reading before selecting", async () => {
+  const { el, calls } = await mount({ decision: boxOnly });
+  await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(true));
+  expect(detailRows(el, "clock-times")).toEqual([[BOX_READING, "18 Oct 2026 14:30:00"]]);
+  expect(actionsOf(calls)).not.toContain("candidates");
+  await pressClock(el, "yes");
+  await vi.waitFor(() => imported(el));
+  expect(calls).toContainEqual({
+    action: "candidates",
+    value: { comparisonId: "comparison-3", confirmed: true },
+  });
+});
 it.each(["same_machine", "challenge"])(
   "Provision identifies a browser on the box only for %s",
   async (reason) => {
@@ -318,6 +330,8 @@ it.each(["same_machine", "challenge"])(
     };
     const { el } = await mount({ decision, beforeSelection: async () => true });
     await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
+    expect(clockDialog(el)?.open).toBe(true);
+    expect(clockDialog(el)?.querySelector("[data-test=clock-wait]")).toBeTruthy();
     expect(text(el).includes(ON_BOX)).toBe(reason === "same_machine");
     expect(text(el)).not.toContain(SETUP_DO);
   },
