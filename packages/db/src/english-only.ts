@@ -214,10 +214,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "Spanish customer prompt in the option list",
     findings: 1,
   },
-  "apps/server/scripts/demo-seed/seed-sales.dated.test.ts": {
-    reason: "Spanish operation description in the dated demo sale",
-    findings: 1,
-  },
   "apps/server/scripts/demo-seed/seed-sales.golden.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 51,
@@ -227,8 +223,8 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 5,
   },
   "apps/server/scripts/demo-seed/seed.integration.test.ts": {
-    reason: "Spanish table label and side selection prompt in the demo",
-    findings: 2,
+    reason: "Spanish side selection prompt in the demo",
+    findings: 1,
   },
   "apps/server/scripts/demo-seed/seed.regional.test.ts": {
     reason: "regional dish name in the seeded menu",
@@ -273,14 +269,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/server/src/testing/dormant-contract.ts": {
     reason: "Veri*Factu software and installation identifiers",
     findings: 4,
-  },
-  "apps/server/src/testing/order-venue.ts": {
-    reason: "loose sale label checked by the order and transaction receipt suites",
-    findings: 2,
-  },
-  "apps/server/src/testing/party-venue.ts": {
-    reason: "beer lookup key used by party and device tests and its Spanish receipt name",
-    findings: 2,
   },
   "apps/server/src/testing/venue-fixtures.ts": {
     reason: "Spanish default operation description used by the venue fixtures",
@@ -332,7 +320,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/ui/src/components/wt-combobox.test.ts": {
     reason: "accent-insensitive search and Spanish alphabetical order",
-    findings: 14,
+    findings: 13,
   },
   "apps/server/src/upgrade-sale.test.ts": {
     reason: VERIFACTU_NAMES,

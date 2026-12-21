@@ -327,6 +327,8 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/server/src/testing/adjustment-venue.ts",
   "apps/server/src/testing/bill-venue.ts",
   "apps/server/src/testing/fiscal-fixtures.ts",
+  "apps/server/src/testing/order-venue.ts",
+  "apps/server/src/testing/party-venue.ts",
   "apps/server/src/testing/signed-in-till.ts",
   "apps/server/src/testing/synthetic-invoice.ts",
   "apps/server/src/text-order.test.ts",

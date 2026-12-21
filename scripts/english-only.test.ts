@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 556;
+const STILL_TO_CLEAN_COUNT = 558;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -337,7 +337,6 @@ describe("the lists", () => {
       "apps/server/scripts/demo-seed/seed-menus.test.ts",
       "apps/server/scripts/demo-seed/seed-names.test.ts",
       "apps/server/scripts/demo-seed/seed-option-lists.test.ts",
-      "apps/server/scripts/demo-seed/seed-sales.dated.test.ts",
       "apps/server/scripts/demo-seed/seed-sales.golden.test.ts",
       "apps/server/scripts/demo-seed/seed-sales.test.ts",
       "apps/server/scripts/demo-seed/seed.integration.test.ts",
@@ -375,8 +374,6 @@ describe("the lists", () => {
       "apps/server/src/testing/deferred-close-fixture.ts",
       "apps/server/src/testing/dormant-contract.ts",
       "apps/server/src/testing/later-sale-date-fixture.ts",
-      "apps/server/src/testing/order-venue.ts",
-      "apps/server/src/testing/party-venue.ts",
       "apps/server/src/testing/stream-loop-scenario.ts",
       "apps/server/src/testing/venue-fixtures.ts",
       "apps/server/src/testing/zone-process-child.ts",

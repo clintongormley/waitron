@@ -271,7 +271,7 @@ describe("demo seed end-to-end", () => {
         { menuItemId: casaOffer, quantity: "1" },
         { menuItemId: diaOffer, quantity: "2" },
       ],
-      label: "Mesa 4",
+      label: "Table 4",
     });
     expect(orderNumber).toBeGreaterThan(0);
 

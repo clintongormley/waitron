@@ -109,7 +109,7 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
         country: "ES",
         taxId: "60000001Q",
         legalName: "Visitas SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",

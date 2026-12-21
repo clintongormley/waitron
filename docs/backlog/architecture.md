@@ -662,6 +662,8 @@ also qualifies the historical operation-description references in this section.
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`.
   For media, shared, staffing, UI and UI core, keep the language and accent cases listed in
   `KEEPS_NON_ENGLISH`. The combobox keeps accented search and Spanish sorting samples.
+  Change the loose sale name in `order-venue.ts` with its transaction receipt assertion. Change
+  the beer and dish category in `party-venue.ts` with the tests that look them up by name.
   Keep the language, search and multibyte cases in `KEEPS_NON_ENGLISH`, including Spanish
   screen wording and invoice samples used by the server’s paper and email checks. Preserve
   accented glyphs and column widths when changing receipt samples.
