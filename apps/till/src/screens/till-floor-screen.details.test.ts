@@ -190,7 +190,8 @@ describe("till-floor-screen's details sheet", () => {
     expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-15", "t5");
     expect(refresh).toHaveBeenCalledOnce();
     await expect.element(confirm, { timeout: 2000 }).not.toBeInTheDocument();
-    expect(sheetText(await askDetails(el, "t5"), "[data-delivery]")).toContain("1");
+    await askDetails(el, "t5");
+    await expect.element(start, { timeout: 2000 }).toBeVisible();
   });
 
   it("steps back through a delivery move, shows the box's refusal, and closes on Escape", async () => {
@@ -329,12 +330,13 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
-  it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
+  it.for([390, 1180])("table and seating time at %i px", async (width, { onTestFinished }) => {
+    onTestFinished(resetPage);
+    await pageAt(width, 844);
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([
       table("t4", {
         ...seated,
-        label: "4",
         party: party({ name: "Ana", guestCount: 3, billCount: 2, openedAt }),
         signals: [{ kind: "bill_requested", requestedAt: openedAt }],
       }),
@@ -344,11 +346,11 @@ describe("till-floor-screen's details sheet", () => {
     const sheet = await askDetails(el, "t4");
     const actions = sheet.shadowRoot!.querySelector("wt-row-actions");
     expect(actions?.bottomSheet).toBe(true);
-    const menu = page.getByRole("dialog", { name: "4 · Ana" });
+    const menu = page.getByRole("dialog", { name: "Terrace 4", exact: true });
     await expect.element(menu, { timeout: 2000 }).toBeVisible();
     await slidIn(actionSheetPart(actions!.shadowRoot));
     expect(sheetText(sheet, "[data-table-summary]")).toBe(
-      `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
+      `seated ${clockTime(new Date(openedAt))}`,
     );
     const open = page.getByRole("button", { name: "Open the order", exact: true });
     const primary = open.element();
@@ -356,9 +358,12 @@ describe("till-floor-screen's details sheet", () => {
     expect
       .soft([primary.getBoundingClientRect().height, style.fontSize, style.fontWeight])
       .toEqual([52, "16px", style.getPropertyValue("--wt-font-weight-bold").trim()]);
-    const job = sheet.shadowRoot!.querySelector(".table-menu-jobs")!;
-    const host = sheet.shadowRoot!.querySelector(".table-menu-primary")!;
-    expect(job.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sheetText(sheet, "h2")).toBe("Terrace 4");
+    expect(sheet.shadowRoot!.textContent!.match(/Terrace 4/g)).toHaveLength(1);
+    const title = sheet.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
+    expect(title.left).toBeCloseTo(primary.getBoundingClientRect().left + 4);
+    expect(title.right).toBeLessThanOrEqual(primary.getBoundingClientRect().right);
+    expect(sheet.shadowRoot!.querySelector("[data-back-to-bill-menu]")).toBeNull();
     await open.click();
     expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
       { tableId: "t4", seated: true },
@@ -447,6 +452,26 @@ describe("till-floor-screen's details sheet", () => {
     expect(layout.top).toBeCloseTo(actions.at(-1)!.getBoundingClientRect().bottom);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     const join = sheet.shadowRoot!.querySelector('[data-today-action="join-with"]')!;
+    const icons = [...sheet.shadowRoot!.querySelectorAll('wt-menu-row wt-icon[slot="leading"]')];
+    expect(icons.map((icon) => icon.getAttribute("name"))).toEqual([
+      "allergies",
+      "pencil",
+      "menu-guests",
+      "table-tag",
+      "menu-bill",
+      "menu-open",
+      "table-join",
+    ]);
+    for (const icon of icons)
+      expect(icon.shadowRoot!.querySelector("path")?.getAttribute("d")).toBeTruthy();
+    const finish = sheet.shadowRoot!.querySelector("[data-finish-table]")!;
+    expect(finish.getAttribute("icon")).toBe("table-finish");
+    expect(
+      finish
+        .shadowRoot!.querySelector("wt-icon")
+        ?.shadowRoot?.querySelector("path")
+        ?.getAttribute("d"),
+    ).toBeTruthy();
     const chevron = join
       .querySelector("wt-menu-row")!
       .shadowRoot!.querySelector('[part="chevron"]')!;
@@ -457,7 +482,7 @@ describe("till-floor-screen's details sheet", () => {
     await el.updateComplete;
     await sheet.updateComplete;
     expect(sheet.shadowRoot!.querySelector("[data-finish-table], wt-switch")).toBeNull();
-    expect(sheetText(sheet, '[data-chip="bill-requested"]')).toBe("Bill requested");
+    expect(sheetText(sheet, '[data-chip="bill-requested"]')).toBeUndefined();
     expect(page.getByRole("button", { name: "Open the order" }).query()).not.toBeNull();
   });
 
@@ -508,7 +533,7 @@ describe("till-floor-screen's details sheet", () => {
       el.style.setProperty("--wt-font-family", PHONE_FONT);
       const sheet = await askDetails(el, "t4");
       await expect
-        .element(page.getByRole("dialog", { name: "4 · Ana" }), { timeout: 2000 })
+        .element(page.getByRole("dialog", { name: "4", exact: true }), { timeout: 2000 })
         .toBeVisible();
       const range = document.createRange();
       range.selectNodeContents(sheet.shadowRoot!.querySelector("[data-table-summary]")!);
@@ -562,7 +587,7 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheet.heading).toBe("Terrace 4 + Terrace 10");
   });
 
-  it("the open sheet shows Time to fire when the floor redraws at the due time", async () => {
+  it("the open sheet shows Time to fire once in the warning strip when due", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(Date.parse("2026-10-10T11:59:59Z"));
     const el = await mount([
@@ -572,13 +597,14 @@ describe("till-floor-screen's details sheet", () => {
       }),
     ]);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.shadowRoot!.querySelector("[data-fire-due]")).toBeNull();
+    expect(sheet.shadowRoot!.textContent).not.toContain("Time to fire");
 
     vi.advanceTimersByTime(1000);
     await el.updateComplete;
     await sheet.updateComplete;
     vi.useRealTimers();
-    expect(sheetText(sheet, "[data-fire-due]")).toBe("Time to fire");
+    expect(sheetText(sheet, "[data-table-warning-band]")).toBe("Time to fire");
+    expect(sheet.shadowRoot!.textContent!.match(/Time to fire/g)).toHaveLength(1);
   });
 
   it("shows a nonzero open balance on its card and omits a zero open balance", async () => {
@@ -602,15 +628,17 @@ describe("till-floor-screen's details sheet", () => {
     );
   });
 
-  it("a re-read updates the open sheet", async () => {
+  it("a re-read shows the ready count once in the warning strip", async () => {
     const el = await mount([table("t4", { ...seated, party: party() })]);
     const sheet = await askDetails(el, "t4");
-    expect(sheetText(sheet, "[data-kitchen]")).toBeUndefined();
+    expect(sheet.shadowRoot!.textContent).not.toContain("2 ready");
 
-    el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 2, readyToServe: 2 })];
+    el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 5, readyToServe: 2 })];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheetText(sheet, "[data-kitchen]")).toBe("2 ready");
+    expect(sheetText(sheet, "[data-table-warning-band]")).toBe("2 ready");
+    expect(sheet.shadowRoot!.textContent!.match(/2 ready/g)).toHaveLength(1);
+    expect(sheet.shadowRoot!.textContent).not.toContain("to serve");
   });
 
   it("opens the order at once from the sheet, which then slides away", async () => {

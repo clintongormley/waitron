@@ -36,7 +36,7 @@ Remove the last-dish and below-advance refusals. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
 the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
-out (A1938 review). The party's total on the floor (table card, table menu, the "bills changed"
+out (A1938 review). The party's total on the floor (table card and the "bills changed"
 notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
 credited after printing counts at its old amount there
 (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).

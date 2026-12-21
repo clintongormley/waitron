@@ -4,7 +4,7 @@ import type { WtRowActions } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { NamedBillMenu } from "../state/table-set-menu-bill.js";
-import { tableMenuSubheading } from "./table-party-menu.js";
+import { tableMenuSubheading } from "../widgets/floor-table-menu.js";
 import { tableActionIcon } from "../widgets/table-party-actions.js";
 
 export interface SetMenuDiscountChoice extends NamedBillMenu {

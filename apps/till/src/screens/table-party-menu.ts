@@ -1,5 +1,4 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import type { WtRowActions } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
@@ -14,7 +13,11 @@ import {
   mergeMembersOf,
   tightName,
 } from "../state/floor-today.js";
-import { floorTableMenuStyles, seatedAt } from "../widgets/floor-table-menu.js";
+import {
+  floorTableMenuStyles,
+  seatedAt,
+  tableMenuSubheading,
+} from "../widgets/floor-table-menu.js";
 
 import {
   allergySummary,
@@ -150,25 +153,6 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   </wt-row-actions> `;
 }
 
-export function tableMenuSubheading(heading: string, detail?: string): TemplateResult {
-  return html`<header class="table-order-menu-heading">
-    <button
-      type="button"
-      data-row-choice
-      data-back-to-bill-menu
-      data-keep-open
-      aria-label=${t("action.back")}
-      @click=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true })}
-    >
-      <wt-icon name="chevron-left" size="lg"></wt-icon>
-    </button>
-    <div>
-      <h2>${heading}</h2>
-      ${detail ? html`<p data-table-summary>${detail}</p>` : nothing}
-    </div>
-  </header>`;
-}
-
 const partyMenuStyles = css`
   .order-table-title {
     display: block;
@@ -191,22 +175,9 @@ const partyMenuStyles = css`
   }
   [data-open-table-menu] wt-menu-row::part(trailing) {
     flex: 1;
-    justify-content: space-between;
   }
-  .table-order-menu-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-  .table-order-menu-heading :is(h2, p) {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-  .table-order-menu-heading h2 {
-    font-size: var(--wt-font-size-lg);
-  }
-  .table-order-menu-heading p {
-    color: var(--wt-color-text-muted);
+  [data-open-table-menu] wt-menu-row::part(chevron) {
+    margin-inline-start: auto;
   }
   [data-back-to-bill-menu] wt-icon {
     color: var(--wt-color-primary-text);

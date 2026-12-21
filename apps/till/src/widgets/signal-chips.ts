@@ -1,5 +1,4 @@
-import { css } from "lit";
-import { floorChipStyles, type FloorChip, type FloorChipTone } from "@waitron/ui";
+import { type FloorChip, type FloorChipTone } from "@waitron/ui";
 import type { TableSignal } from "@waitron/shared";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -124,19 +123,3 @@ export function chipState(
       return undefined;
   }
 }
-
-export const signalChipStyles = [
-  floorChipStyles,
-  css`
-    .chip[data-chip="bill-requested"] {
-      border-color: var(--wt-color-table-bill);
-      background: var(--wt-color-table-bill);
-      color: var(--wt-color-on-table-bill);
-    }
-
-    .chip[data-chip] {
-      max-width: 100%;
-      overflow-wrap: anywhere;
-    }
-  `,
-];

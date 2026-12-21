@@ -103,7 +103,7 @@ export const tableWarningBandStyles = css`
 type BillLink = { wait: OrderAlert; label: string; open(id: string): void };
 type WarningTarget = { table: TableState; warning: TableWarning; pending: ReadonlySet<string> };
 
-export function showsTableWarningBand(fill: PinLook["fill"]): boolean {
+function showsTableWarningBand(fill: PinLook["fill"]): boolean {
   return fill === "warning" || fill === "danger" || fill === "bill" || fill === "ready";
 }
 

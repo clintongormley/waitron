@@ -1435,7 +1435,7 @@ quina comanda està **Amb retard** en ambre o **Oblidada** en vermell i quant de
 
 Mira el plànol per saber què has de fer a continuació. Recull primer els plats a punt. Sota el nom d’una taula hi trobaràs la tasca
 i el seu temps si hi ha prou espai. Mantén premuda la taula i deixa-la anar per obrir-ne el menú a **Plànol** o **Llista**.
-Des d’allà, comprova les altres tasques de la taula i tria **Obre la comanda** o **Fes seure un grup**.
+Tria **Obre la comanda** o **Fes seure un grup**.
 Si el grup ja està assegut, fes servir **Al·lèrgies**, **Comensals** o **Posa un nom al grup** per actualitzar-ne les dades.
 Activa **Compte demanat** quan els clients el demanin i desactiva-ho si canvien d’opinió.
 Fes servir **Mou a una altra taula** per dur el grup a una altra taula o **Tanca la taula** quan marxin.

@@ -273,7 +273,6 @@ export class FloorTableDialogs {
       offersJoinWith: layoutEdits.offersJoinWith(table),
       api: host.api,
       personId: host.personId,
-      pendingDraftSave: host.pendingDraftSave,
       billBusy: jobActions.busy,
       choose: (kind, partyId) =>
         this.openTable(table, null, undefined, {

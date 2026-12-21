@@ -208,6 +208,11 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;
   expect(getComputedStyle(billHeading).textTransform).toBe("none");
   const tableLink = bill.querySelector<HTMLElement>("[data-open-table-menu]")!;
+  const row = tableLink.querySelector("wt-menu-row")!.shadowRoot!;
+  const arrow = row.querySelector('[part="chevron"]')!.getBoundingClientRect();
+  expect(arrow.right).toBeCloseTo(
+    row.querySelector('[part="trailing"]')!.getBoundingClientRect().right,
+  );
   const tableIcon = tableLink.querySelector('wt-icon[slot="leading"]')!;
   expect.soft(tableIcon.getAttribute("name")).toBe("menu-guests");
   expect(tableIcon.shadowRoot!.querySelector("path")?.getAttribute("d")).toBeTruthy();
@@ -229,6 +234,7 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   ];
   expect(rows.length).toBeGreaterThan(5);
   expect(rows[0]!.value).toBe("Not reviewed");
+  expect(table.querySelector("[data-finish-table]")?.getAttribute("icon")).toBe("table-finish");
   const rowIconSizes = () =>
     rows.map((row) => {
       const { width, height } = row
@@ -248,13 +254,13 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   expect(
     rows.map((row) => row.querySelector('wt-icon[slot="leading"]')?.getAttribute("name")),
   ).toEqual([
-    "info",
+    "allergies",
     "pencil",
     "menu-guests",
-    "menu-rename",
-    "floor-bill",
-    "menu-move",
-    "menu-merge",
+    "table-tag",
+    "menu-bill",
+    "menu-open",
+    "table-join",
   ]);
   expect(
     table.querySelector('[data-action="kitchen-note"] wt-menu-row')?.getAttribute("label"),
@@ -806,7 +812,7 @@ describe("Table and bill actions", () => {
           const row = root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
             '[data-action="name"] wt-menu-row',
           )!;
-          expect(row.getAttribute("label")).toBe("Poner nombre a los clientes");
+          expect(row.getAttribute("label")).toBe("Poner nombre al grupo");
           const drawn = row.shadowRoot!.querySelector<HTMLElement>(".row")!;
           const style = getComputedStyle(drawn);
           const content =
@@ -1844,6 +1850,11 @@ describe("Table and bill actions", () => {
 
       expect(billItem(el, '[data-action="merge"]')).not.toBeNull();
       expect(billItem(el, '[data-action="move-dishes"]')).not.toBeNull();
+      expect(
+        ["merge", "move-dishes", "name-bill"].map((action) =>
+          billItem(el, `[data-action="${action}"]`)?.querySelector("wt-icon")?.getAttribute("name"),
+        ),
+      ).toEqual(["table-join", "menu-open", "table-tag"]);
     });
 
     it.each([
