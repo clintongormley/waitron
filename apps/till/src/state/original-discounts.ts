@@ -1,5 +1,6 @@
 import type { OriginalDiscounts, PartyBill } from "../api/floor-api.js";
 import type { CounterError } from "./counter-error.js";
+import type { BillQuestion } from "./till-app-types.js";
 
 const CODE = "bill.original_discounts_choice_required";
 
@@ -34,7 +35,7 @@ export function originalDiscountsQuestionOf(
 }
 
 interface AskHost {
-  mergeInvoiceAsk: unknown;
+  billQuestion: BillQuestion | null;
   errorKey: CounterError | undefined;
 }
 
@@ -70,7 +71,7 @@ export async function askOriginalDiscounts(
     return true;
   }
   const asked = ask.revision();
-  host.mergeInvoiceAsk = {
+  host.billQuestion = {
     kind: "original-discounts",
     verb: ask.verb,
     question,

@@ -7,7 +7,7 @@ import { mergeInvoiceNames, type MergeInvoiceQuestion } from "../state/merge-inv
 import type { OriginalDiscountsAsk } from "../state/original-discounts.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
-export function renderMergeInvoiceQuestion(
+export function renderBillQuestion(
   ask:
     | { kind: "merge" | "move"; question: MergeInvoiceQuestion }
     | Pick<OriginalDiscountsAsk, "kind" | "verb" | "question">

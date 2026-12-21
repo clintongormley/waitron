@@ -40,7 +40,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { mergeInvoiceChoice, mergeInvoiceQuestion } from "../state/merge-invoice.js";
 import { askOriginalDiscounts } from "../state/original-discounts.js";
 import type {
-  MergeInvoiceAsk,
+  BillQuestion,
   OwnBillsHold,
   RefreshList,
   SettlementDocument,
@@ -73,7 +73,7 @@ export interface TableBillActionsHost {
   billGone: BillNotice | null;
   errorKey: CounterError | undefined;
   floorCarried: ReadonlyMap<string, CarriedRevision>;
-  mergeInvoiceAsk: MergeInvoiceAsk | null;
+  billQuestion: BillQuestion | null;
   partyBills: PartyBill[];
   result: TillSaleResult | undefined;
   revealOtherDrafts: number;
@@ -492,8 +492,7 @@ export class TableBillActions {
   }
 
   #nameRefusedBill(code: string | undefined, bill: string | undefined): void {
-    // Set by the caller's await; the compiler still holds what it read before.
-    const said = this.host.errorKey as CounterError | undefined;
+    const said = this.host.errorKey;
     if (bill !== undefined && typeof said === "object" && "code" in said && said.code === code)
       this.host.errorKey = { ...said, bill };
   }
@@ -676,7 +675,7 @@ export class TableBillActions {
     const { fromBillId } = (event as CustomEvent<{ fromBillId: string }>).detail;
     const question = mergeInvoiceQuestion(bills, asked.billId, fromBillId);
     if (question === null) return false;
-    this.host.mergeInvoiceAsk = {
+    this.host.billQuestion = {
       kind: "merge",
       question,
       answer: async (keep) => {
@@ -689,9 +688,9 @@ export class TableBillActions {
     return true;
   }
 
-  async answerMergeInvoice(keep: "into" | "from" | OriginalDiscounts | null): Promise<void> {
-    const pending = this.host.mergeInvoiceAsk;
-    this.host.mergeInvoiceAsk = null;
+  async answerBillQuestion(keep: "into" | "from" | OriginalDiscounts | null): Promise<void> {
+    const pending = this.host.billQuestion;
+    this.host.billQuestion = null;
     if (pending?.kind === "original-discounts") {
       if (keep === "keep" || keep === "discard") await pending.answer(keep);
       else pending.cancel();
@@ -873,7 +872,7 @@ export class TableBillActions {
     const { toBillId } = (event as CustomEvent<MoveDishesDetail>).detail;
     const question = mergeInvoiceQuestion(bills, toBillId, asked.billId);
     if (question === null) return false;
-    this.host.mergeInvoiceAsk = {
+    this.host.billQuestion = {
       kind: "move",
       question,
       answer: async (keep) => {

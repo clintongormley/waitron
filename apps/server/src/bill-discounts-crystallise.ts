@@ -27,6 +27,7 @@ import {
 } from "@waitron/shared";
 import { listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
 import { reprice, type Change, type Repriced } from "./adjustment-reprice.js";
+import { isWholeBillPercent } from "./bill-discounts-moves.js";
 import {
   givenTogether,
   readHeldBillDiscounts,
@@ -379,11 +380,7 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
     approvedBy: held.approvedBy,
     note: held.note,
     reappliesAdjustmentId: held.reappliesAdjustmentId,
-    firstGiven:
-      held.firstGiven ??
-      (held.action === "discount_percent" && held.lineId === null && held.setMenuId === null
-        ? held.id
-        : null),
+    firstGiven: held.firstGiven ?? (isWholeBillPercent(held) ? held.id : null),
     sharedFrom:
       held.origin === "bill_share"
         ? { billName: held.sharedFromBillName!, percentBp: held.sharedFromPercentBp }

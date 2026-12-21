@@ -313,7 +313,7 @@ export interface OwnBillsHold {
   release: () => void;
 }
 
-export type MergeInvoiceAsk =
+export type BillQuestion =
   | {
       kind: "merge" | "move";
       question: MergeInvoiceQuestion;

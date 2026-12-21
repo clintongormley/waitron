@@ -640,25 +640,22 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
     expect(await billsAsShown([billId, plain, tenOff])).toEqual(before);
   });
 
-  it.each(["discard"] as const)(
-    "gives the Pizza's 1.80 of 10.00 off back to its bill when it moves on into a bill holding 10%, the waiter answering %s",
-    async (originalDiscounts) => {
-      const { partyId, billId, line, plain, tenOff } = await pizzaCarryingShare();
-      const revision = await revisionOf(billId);
+  it("gives the Pizza's 1.80 of 10.00 off back to its bill when it moves on into a bill holding 10%, the waiter answering discard", async () => {
+    const { partyId, billId, line, plain, tenOff } = await pizzaCarryingShare();
+    const revision = await revisionOf(billId);
 
-      await move(partyId, plain, tenOff, [line.Pizza!], originalDiscounts);
+    await move(partyId, plain, tenOff, [line.Pizza!], "discard");
 
-      expect(await shown(billId)).toEqual({
-        total: "31.00",
-        takes: 1000,
-        held: [onBill(tenEuros)],
-      });
-      expect(await revisionOf(billId)).toBe(revision + 1);
-      // The Bread 2.50 and the Pizza 9.00, less 10%.
-      expect(await shown(tenOff)).toEqual({ total: "10.35", takes: 115, held: [tenPercent] });
-      expect(await shown(plain)).toEqual({ total: "12.00", takes: 0, held: [] });
-    },
-  );
+    expect(await shown(billId)).toEqual({
+      total: "31.00",
+      takes: 1000,
+      held: [onBill(tenEuros)],
+    });
+    expect(await revisionOf(billId)).toBe(revision + 1);
+    // The Bread 2.50 and the Pizza 9.00, less 10%.
+    expect(await shown(tenOff)).toEqual({ total: "10.35", takes: 115, held: [tenPercent] });
+    expect(await shown(plain)).toEqual({ total: "12.00", takes: 0, held: [] });
+  });
 
   it("refuses moving the Pizza on into a bill holding 10% while a card payment is pending on the bill its 1.80 would go back to, changing nothing", async () => {
     const { partyId, billId, line, plain, tenOff } = await pizzaCarryingShare();
@@ -1259,24 +1256,21 @@ describe("merging a bill holding a whole-bill discount into one holding its own"
     expect(await billsAsShown([billId, other, newBill])).toEqual(before);
   });
 
-  it.each(["discard"] as const)(
-    "gives a merged bill's 3.00 share of 10.00 off back to the bill holding the 10.00 when it merges into a bill holding 10%, the waiter answering %s",
-    async (originalDiscounts) => {
-      const { partyId, billId, other, newBill } = await threeEurosOnANewBill();
-      const revision = await revisionOf(billId);
+  it("gives a merged bill's 3.00 share of 10.00 off back to the bill holding the 10.00 when it merges into a bill holding 10%, the waiter answering discard", async () => {
+    const { partyId, billId, other, newBill } = await threeEurosOnANewBill();
+    const revision = await revisionOf(billId);
 
-      await merge(partyId, other, newBill, originalDiscounts);
+    await merge(partyId, other, newBill, "discard");
 
-      expect(await shown(billId)).toEqual({
-        total: "25.00",
-        takes: 1000,
-        held: [onBill(tenEuros)],
-      });
-      expect(await revisionOf(billId)).toBe(revision + 1);
-      // The Burger 12.00, the Pizza 9.00 and the Soup 6.00, less 10%.
-      expect(await shown(other)).toEqual({ total: "24.30", takes: 270, held: [tenPercent] });
-    },
-  );
+    expect(await shown(billId)).toEqual({
+      total: "25.00",
+      takes: 1000,
+      held: [onBill(tenEuros)],
+    });
+    expect(await revisionOf(billId)).toBe(revision + 1);
+    // The Burger 12.00, the Pizza 9.00 and the Soup 6.00, less 10%.
+    expect(await shown(other)).toEqual({ total: "24.30", takes: 270, held: [tenPercent] });
+  });
 
   it("refuses merging a bill holding a 3.00 share of 10.00 off while a card payment is pending on the bill holding the 10.00, changing nothing", async () => {
     const { partyId, billId, other, newBill } = await threeEurosOnANewBill();

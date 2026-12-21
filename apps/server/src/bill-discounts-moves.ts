@@ -353,7 +353,7 @@ function sharesIntoNewBill(
  * Into a new bill holding only one source's lines, a percentage is copied (the source keeps it)
  * and as much of an amount's share as the new bill takes moves into a whole-bill share of it, the
  * rest staying on the source. Into a new bill holding lines of several bills (D9), or an existing
- * bill, the moved lines take shares of their own ({@link shareOntoLines}), except that into an
+ * bill, the moved lines take shares of their own ({@link sharesOntoLines}), except that into an
  * existing bill: a percentage it holds, or a copy of it, adds nothing; of a source's share of an
  * amount it holds, the part its source no longer charges for against `chargedBefore` (what each
  * source charged before the move) goes back into that amount
@@ -406,7 +406,8 @@ export async function shareMovedDiscounts(
     return;
   }
   if (typeof into === "string") {
-    await shareOntoLines(tx, toBillId, moves, held, lines, onDestination, menuRows);
+    const shares = sharesOntoLines(toBillId, moves, held, lines, onDestination, menuRows);
+    await writeSharesOntoLines(tx, shares, onDestination);
     return;
   }
   const amounts = wholeBillAmounts(onDestination);
@@ -437,9 +438,7 @@ function refuseUnanswered(
   toBillId: string,
   onDestination: readonly PendingDiscount[],
 ): never {
-  const percentage = onDestination.find(
-    (row) => row.action === "discount_percent" && row.lineId === null && row.setMenuId === null,
-  )!;
+  const percentage = onDestination.find(isWholeBillPercent)!;
   throw new AppError("bill.original_discounts_choice_required", {
     workingOrderId: fromBillId,
     intoWorkingOrderId: toBillId,
@@ -452,43 +451,19 @@ const percentageGiven = (row: PendingDiscount): string => row.firstGiven ?? row.
 
 /** Of `rows`, one bill's, the {@link percentageGiven} of each of its whole-bill percentages. */
 const percentagesHeld = (rows: readonly PendingDiscount[]): Set<string> =>
-  new Set(
-    rows.flatMap((row) =>
-      row.action === "discount_percent" && row.lineId === null && row.setMenuId === null
-        ? [percentageGiven(row)]
-        : [],
-    ),
-  );
+  new Set(rows.filter(isWholeBillPercent).map(percentageGiven));
 
 /** Whether dishes moving into a bill holding `percentages` keep their old bill's shares. */
 const keepsShares = (percentages: ReadonlySet<string>, answer: OriginalDiscounts | undefined) =>
   percentages.size === 0 || answer === "keep";
 
-/** What {@link shareOntoLines} puts on one line: `cents` of whole-bill discount `row` of
+/** What {@link writeSharesOntoLines} puts on one line: `cents` of whole-bill discount `row` of
  * `fromBillId`. */
 interface LineShare {
   row: PendingDiscount;
   fromBillId: string;
   lineId: string;
   cents: number;
-}
-
-/**
- * Puts on each of {@link sharingLines} of `toBillId`, the bill `moves` took lines to, as an amount
- * of its own (D8), what each whole-bill discount of `held`, or an amount's share, takes off it once
- * their own discounts of `onDestination` are off ({@link sharesOntoLines}).
- */
-async function shareOntoLines(
-  tx: Transaction,
-  toBillId: string,
-  moves: readonly MovedLines[],
-  held: readonly PendingDiscount[],
-  lines: ReadonlyMap<string, BillDiscountLine[]>,
-  onDestination: readonly PendingDiscount[],
-  menuRows: ReadonlyMap<string, string>,
-): Promise<void> {
-  const shares = sharesOntoLines(toBillId, moves, held, lines, onDestination, menuRows);
-  await writeSharesOntoLines(tx, shares, onDestination);
 }
 
 /** Writes `shares` onto their lines, after the discounts of `onDestination`, their bill's. */
@@ -666,12 +641,19 @@ async function wholeBillAmountAbove(
   return null;
 }
 
-/** Whether `row` is an amount off the whole bill: on no dish and no set menu. */
-const isWholeBillAmount = (row: {
+interface DiscountPlace {
   action: string;
   lineId: string | null;
   setMenuId: string | null;
-}): boolean => row.action === "discount_amount" && row.lineId === null && row.setMenuId === null;
+}
+
+/** Whether `row` is an amount off the whole bill: on no dish and no set menu. */
+const isWholeBillAmount = (row: DiscountPlace): boolean =>
+  row.action === "discount_amount" && row.lineId === null && row.setMenuId === null;
+
+/** Whether `row` is a percentage off the whole bill: on no dish and no set menu. */
+export const isWholeBillPercent = (row: DiscountPlace): boolean =>
+  row.action === "discount_percent" && row.lineId === null && row.setMenuId === null;
 
 /** The first of `ids` up the chain of rows `id` was shared from, each link read as it is now; null
  * when there is none. */

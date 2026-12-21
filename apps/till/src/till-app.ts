@@ -295,7 +295,7 @@ import type {
 import "./screens/order-destination.js";
 import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
-import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.js";
+import { renderBillQuestion } from "./screens/table-bill-confirmations.js";
 import { billName, shownBills, stillToPay, storedInvoiceOf } from "./state/bill-state.js";
 
 import type { CarriedRevision } from "./state/floor-today.js";
@@ -371,7 +371,7 @@ import type {
   ReopenedPaymentWay,
   Drill,
   MealEndAnswer,
-  MergeInvoiceAsk,
+  BillQuestion,
   BillPaymentInFlight,
   PendingBillPayment,
   PresentedPaying,
@@ -1642,7 +1642,7 @@ export class TillApp extends LitElement {
     visit: () => this.#orderVisit,
   });
   /** A merge, or a move of every dish, waiting on which bill's full invoice the dishes keep. */
-  @state() private mergeInvoiceAsk: MergeInvoiceAsk | null = null;
+  @state() private billQuestion: BillQuestion | null = null;
   /** The party of the order on screen as it was read just before that order's lines and bills: what
    * the screen shows of it, and the revision every command on it sends (D19). A floor read on its own
    * does not move it, so a glance at the floor cannot lend the order view a revision it never showed. */
@@ -4693,10 +4693,10 @@ export class TillApp extends LitElement {
     }
   }
 
-  #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
-    return renderMergeInvoiceQuestion(
-      this.mergeInvoiceAsk,
-      (keep) => this.#tableBillActions.answerMergeInvoice(keep),
+  #renderBillQuestion(): TemplateResult | typeof nothing {
+    return renderBillQuestion(
+      this.billQuestion,
+      (keep) => this.#tableBillActions.answerBillQuestion(keep),
       this.#phone.matches,
       this.#uprightPhone.matches,
     );
@@ -4969,11 +4969,11 @@ export class TillApp extends LitElement {
       get isConnected() {
         return app.isConnected;
       },
-      get mergeInvoiceAsk() {
-        return app.mergeInvoiceAsk;
+      get billQuestion() {
+        return app.billQuestion;
       },
-      set mergeInvoiceAsk(value) {
-        app.mergeInvoiceAsk = value;
+      set billQuestion(value) {
+        app.billQuestion = value;
       },
       set nameRefusal(value: TillApp["nameRefusal"]) {
         app.nameRefusal = value;
@@ -5724,7 +5724,7 @@ export class TillApp extends LitElement {
 
   #forgetParty(): void {
     this.#differentPeople.forget();
-    this.mergeInvoiceAsk = null;
+    this.billQuestion = null;
     this.billEditConflicts = null;
     this.activeTabId = undefined;
     this.activeTableId = undefined;
@@ -6968,7 +6968,7 @@ export class TillApp extends LitElement {
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}
         ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
-        ${this.#renderMergeInvoiceQuestion()} ${this.#invoiceRecipient.render()}
+        ${this.#renderBillQuestion()} ${this.#invoiceRecipient.render()}
         ${this.#fullInvoice.render()} ${this.#customerChange.render()} ${this.#payItems.render()}
         ${this.#payOwn.render()} ${this.#stationChoices.renderDeadEnds()}
         ${
