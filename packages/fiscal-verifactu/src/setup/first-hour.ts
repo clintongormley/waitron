@@ -288,7 +288,6 @@ export class FirstSetupHour extends LitElement {
   /** The button whose own request is being sent, which stays on screen while it is. */
   @state() private sending?:
     "proceed" | "compareAgain" | "tryAgain" | "yes" | "device" | "check-again";
-  @state() private requestingPassword = false;
   @state() private error = false;
   @state() private pdfUrl?: string;
   @state() private keyUsed = false;
@@ -354,7 +353,6 @@ export class FirstSetupHour extends LitElement {
     this.busy = false;
     this.sending = undefined;
     this.#clockInFlight = undefined;
-    this.requestingPassword = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#confirmed = false;
@@ -380,7 +378,6 @@ export class FirstSetupHour extends LitElement {
     this.#clockInFlight = undefined;
     this.draft = empty();
     this.comparison = undefined;
-    this.requestingPassword = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = false;
@@ -403,7 +400,6 @@ export class FirstSetupHour extends LitElement {
     this.sending = undefined;
     this.#clockInFlight = undefined;
     this.draft = { ...this.draft, ...change };
-    this.requestingPassword = false;
     this.#confirmed = false;
     this.#recordedWait = false;
     this.#askedOrEdited = true;
@@ -456,14 +452,7 @@ export class FirstSetupHour extends LitElement {
       if (claimed && !select) return;
       let result: unknown;
       this.#askedOrEdited = true;
-      if (select)
-        result = await api.candidates(select, async () => {
-          if (!current()) throw new Error("stale setup");
-          // Release the native dialog's focus before the shell shows its password form.
-          this.requestingPassword = true;
-          await this.updateComplete;
-          await this.renderRoot.querySelector("wt-box-time-dialog")?.updateComplete;
-        });
+      if (select) result = await api.candidates(select, "browser-owner");
       else result = await api.request();
       if (!current()) return;
       if (!record(result)) throw new Error("invalid selection");
@@ -492,16 +481,7 @@ export class FirstSetupHour extends LitElement {
       this.#wait.show(undefined, result as unknown as Selected);
     } catch (error) {
       if (!current()) return;
-      if (
-        this.requestingPassword &&
-        this.#clockInFlight &&
-        record(error) &&
-        error.passwordCancelled === true
-      ) {
-        this.#confirmed = false;
-        this.#wait.show();
-        this.#wait.show({ kind: this.comparison?.clock.disagreement ? "disagreement" : "confirm" });
-      } else if (!this.#confirmed && !recorded && clockProblem(error)?.kind === "disagreement") {
+      if (!this.#confirmed && !recorded && clockProblem(error)?.kind === "disagreement") {
         this.#wait.show();
       } else {
         this.#wait.settle(error, automatic, () => {
@@ -513,7 +493,6 @@ export class FirstSetupHour extends LitElement {
         this.busy = false;
         this.sending = undefined;
         this.#clockInFlight = undefined;
-        this.requestingPassword = false;
         if (!this.#wait.waiting) this.#recordedWait = false;
       }
     }
@@ -750,10 +729,7 @@ export class FirstSetupHour extends LitElement {
     const sending = this.busy ? this.sending : undefined;
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
-    const clockOpen =
-      clockView !== undefined &&
-      !this.requestingPassword &&
-      (this.draft.reviewed || clockView.differs);
+    const clockOpen = clockView !== undefined && (this.draft.reviewed || clockView.differs);
     const action =
       sending === "yes" || sending === "device" || sending === "check-again" || clockOpen
         ? undefined

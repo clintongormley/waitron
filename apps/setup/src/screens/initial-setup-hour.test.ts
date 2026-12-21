@@ -188,7 +188,7 @@ it("does not enable Review for a kept reply after its module draft changed", asy
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
 });
-it("asks for the password once across a press, its waits and the name", async () => {
+it("uses the owned tab across a press, its waits and the name", async () => {
   const answers = [
     { status: "waiting", targetMs: 1792332000000, remainingMs: 84000 },
     { status: "waiting", targetMs: 1792332030000, remainingMs: 30000 },
@@ -200,32 +200,33 @@ it("asks for the password once across a press, its waits and the name", async ()
       : undefined,
   );
   const dialogs = () => el.shadowRoot!.querySelectorAll("[data-test=owner-password]").length;
-  const first = actions.candidates({ comparisonId: "comparison-1" });
-  await expect.poll(dialogs).toBe(1);
-  el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-  );
+  const first = actions.candidates({ comparisonId: "comparison-1" }, "browser-owner");
   await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
+  expect(dialogs()).toBe(0);
   expect(await first).toMatchObject({ status: "waiting", remainingMs: 84000 });
   await expect.poll(dialogs).toBe(0);
-  expect(await actions.candidates({ comparisonId: "comparison-2" })).toMatchObject({
-    status: "waiting",
-    remainingMs: 30000,
-  });
+  expect(await actions.candidates({ comparisonId: "comparison-2" }, "browser-owner")).toMatchObject(
+    {
+      status: "waiting",
+      remainingMs: 30000,
+    },
+  );
   await el.updateComplete;
   expect(dialogs()).toBe(0);
-  expect(await actions.candidates({ comparisonId: "comparison-3" })).toMatchObject({
-    status: "selected",
-  });
+  expect(await actions.candidates({ comparisonId: "comparison-3" }, "browser-owner")).toMatchObject(
+    {
+      status: "selected",
+    },
+  );
   await el.updateComplete;
   expect(dialogs()).toBe(0);
-  expect(requests.filter((r) => r.path.endsWith("/reconfirm"))).toHaveLength(1);
+  expect(requests.filter((r) => r.path.endsWith("/reconfirm"))).toHaveLength(0);
+  for (const request of requests.filter((r) => r.path.endsWith("/candidates")))
+    expect(request.headers.get("X-Waitron-Setup-Owner")).toBe("A".repeat(43));
   expect(requests.filter((r) => r.path.endsWith("/candidates")).map((r) => r.body)).toEqual(
     ["comparison-1", "comparison-2", "comparison-3"].map((comparisonId) => ({
       module: "fiscal-verifactu",
       proposal: { comparisonId },
-      reconfirmation: "proof",
     })),
   );
 });

@@ -162,17 +162,18 @@ export class InitialSetupScreen extends LitElement {
                 this.ready = new Set([...this.ready, module]);
               }),
             preparation: (proposal) => run(() => this.session.preparation(module, proposal)),
-            candidates: (proposal, beforePassword) =>
+            candidates: (proposal, proof) =>
               run(async () => {
-                const pending = await this.session.candidates(module, proposal, async () => {
-                  if (beforePassword) {
-                    await beforePassword();
-                    current();
-                  }
-                  const password = await this.#password("block-use");
-                  current();
-                  return password;
-                });
+                const pending = await this.session.candidates(
+                  module,
+                  proposal,
+                  proof ??
+                    (async () => {
+                      const password = await this.#password("block-use");
+                      current();
+                      return password;
+                    }),
+                );
                 current();
                 return pending === undefined ? request() : pending;
               }),
@@ -204,8 +205,8 @@ export class InitialSetupScreen extends LitElement {
     this.shadowRoot?.querySelector<HTMLElement>("[data-test=owner-password]")?.focus();
     return result;
   }
-  #cancelProof(passwordCancelled = false): void {
-    this.#reject?.({ code: "setup.attempt_conflict", passwordCancelled });
+  #cancelProof(): void {
+    this.#reject?.({ code: "setup.attempt_conflict" });
     this.#resolve = undefined;
     this.#reject = undefined;
     this.proof = undefined;
@@ -281,7 +282,7 @@ export class InitialSetupScreen extends LitElement {
                 }}
               ></wt-input>
               <wt-form-actions>
-                <wt-button slot="cancel" variant="ghost" @click=${() => this.#cancelProof(true)}
+                <wt-button slot="cancel" variant="ghost" @click=${() => this.#cancelProof()}
                   >${t.cancel}</wt-button
                 >
                 <wt-button

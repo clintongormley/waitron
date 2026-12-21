@@ -789,7 +789,9 @@ async function checkActivationReply({
     hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
   );
   await click(hour, "compare");
-  await proof();
+  await expect.poll(() => requests.some((r) => r.path.endsWith("/candidates"))).toBe(true);
+  expect(requests.some((r) => r.path.endsWith("/reconfirm"))).toBe(false);
+  expect(shell.shadowRoot!.querySelector("[data-test=owner-password]")).toBeNull();
   await expect
     .poll(() => hour.shadowRoot!.querySelector("[data-test=selected-hour]"))
     .not.toBeNull();
