@@ -205,17 +205,22 @@ export const paymentRowStyles = css`
   }
 
   .payment:has([data-count-paid]) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: stretch;
+    justify-content: stretch;
     background: var(--wt-color-surface);
     gap: var(--wt-space-2);
   }
 
   .payment:has([data-count-paid]) > wt-button {
-    flex: 1 1 0;
+    --wt-button-padding-inline: var(--wt-space-2);
+    display: grid;
     min-inline-size: 0;
   }
 
   .payment:has([data-count-paid]) > .payment-text {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
   }
 
   .payment-head [data-no-answer] {

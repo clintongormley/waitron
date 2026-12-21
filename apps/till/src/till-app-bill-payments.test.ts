@@ -7930,11 +7930,12 @@ describe("till-app: a bill payment on the card reader", () => {
   it.each([
     ["replace", "cash"],
     ["replace", "card"],
+    ["replace", "card", "10"],
     ["replace", "manual"],
     ["count-paid", "cash"],
   ] as const)(
-    "replaces a fully held table card only on confirmation (%s, %s)",
-    async (decision, method) => {
+    "replaces a fully held table card only on confirmation (%s, %s) #%#",
+    async (decision, method, tip?: string) => {
       const { el, held, update } = await lateContribution(true);
       const waiting: BillPaymentView = { ...held.payment, canChoose: true };
       const balance = {
@@ -7946,13 +7947,50 @@ describe("till-app: a bill payment on the card reader", () => {
       };
       await update(balance);
       expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("hint", money("40.00"));
+      if (decision === "count-paid") {
+        await pageAt(390, 844);
+        setLocale("es");
+        el.requestUpdate();
+        await flush(el, 5);
+        await document.fonts.ready;
+        const check = inDialog(el, "[data-check-pending]")!;
+        const count = inDialog(el, "[data-count-paid]")!;
+        expect(text(check)).toBe(t("bill_pay.recheck"));
+        expect(check.getBoundingClientRect().top).toBe(count.getBoundingClientRect().top);
+        for (const loading of [false, true]) {
+          check.toggleAttribute("loading", loading);
+          await flush(el);
+          for (const label of [check, count]) {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            expect.soft(range.getClientRects()).toHaveLength(1);
+          }
+        }
+        check.removeAttribute("loading");
+        await flush(el);
+        check.style.fontSize = "150%";
+        const height = (label: HTMLElement) =>
+          label.shadowRoot!.querySelector("button")!.getBoundingClientRect().height;
+        expect(height(check)).toBe(height(count));
+      }
       const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
       expect(cashButton()?.disabled).toBe(false);
       expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
       expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
       const payment = { ...held.payment, readerChoice: decision };
       const outstanding = decision === "replace" ? "40.00" : "0.00";
-      api.previewBillPayment = cardQuote(() => outstanding);
+      api.previewBillPayment = tip
+        ? vi.fn().mockResolvedValue({
+            ...cardPreview,
+            applied: outstanding,
+            charged: "50.00",
+            tip: "10.00",
+          })
+        : cardQuote(() => outstanding);
+      if (tip) {
+        await type(el, "cardTip", tip);
+        expect.soft(text(inDialog(el, "[data-quiet-pay-card]"))).toContain(money("50.00"));
+      }
       api.checkBillReaderPayment = vi.fn().mockResolvedValue({
         ...held,
         payment,
@@ -7974,6 +8012,7 @@ describe("till-app: a bill payment on the card reader", () => {
         expect(inDialog(el, "[data-pay-card-ask-take]")).toBeNull();
         await expect.poll(() => sent().length).toBe(2);
         expect(sent()[1]).toMatchObject({ applied: "40.00", entry: "reader" });
+        if (tip) expect(sent()[1]).toMatchObject({ addedTip: tip });
         return;
       }
       if (decision === "count-paid") {

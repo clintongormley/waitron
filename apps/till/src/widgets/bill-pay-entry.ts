@@ -222,8 +222,7 @@ export class BillPayEntry {
     const base = shownCard?.applied ?? shownCash?.applied ?? this.opts.quietAmount();
     const card = this.charge.readerCard;
     const tip = shownCardTip(this.charge.tipsOnCard, shownCard?.tip, this.opts.cardTip());
-    const includingTip = (value: string) =>
-      this.opts.money(tip === null ? value : moneyPlus(value, tip));
+    const includingTip = (value: string) => (tip === null ? value : moneyPlus(value, tip));
     const replacement =
       this.pay.replacePending && !this.opts.owing() && this.opts.chosenWay() === "whole"
         ? this.pay.balance?.payments.find((p) => p.canChoose)
@@ -241,17 +240,17 @@ export class BillPayEntry {
             return;
           if (method !== "card") return this.opts.quietMethod(method);
           this.opts.setMethod("card");
-          this.charge.chargeReplacement(replacement!.applied);
+          this.charge.chargeReplacement(includingTip(replacement!.applied));
         });
       });
     };
     const amount = replacement
-      ? this.opts.money(replacement.applied)
+      ? this.opts.money(includingTip(replacement.applied))
       : shownCard?.charged != null
         ? this.opts.money(shownCard.charged)
         : base === null
           ? ""
-          : includingTip(base);
+          : this.opts.money(includingTip(base));
     const checks = this.charge.ownErrors("card");
     if (!this.opts.quietTip()) checks.delete("cardTip");
     const checkEntry =
@@ -379,7 +378,7 @@ export class BillPayEntry {
                 ? amount
                 : this.pay.balance === null
                   ? undefined
-                  : includingTip(this.pay.balance.outstanding),
+                  : this.opts.money(includingTip(this.pay.balance.outstanding)),
               (way) => {
                 if (way !== this.opts.chosenWay()) this.opts.run().end();
                 if (way === "contribution" || (way === "share" && this.opts.splitsOnScreen())) {

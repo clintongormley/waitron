@@ -149,9 +149,11 @@ On 21 December at 00:50 the watcher assigned the warning and result layouts
 in frames 10–14 and the late-answer screens to 3c, before parts. Lane P reviews
 the choices in 3b and the full set in 3c.
 
+The second design review added the tipped replacement charge and Spanish phone layout checks. The branch adds 634 product lines, 706 test lines and 7 lines of test support.
+
 Land-check:
-product: 450-600
-tests: 350-650
+product: 450-634
+tests: 350-713
 files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/boot.ts

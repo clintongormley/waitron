@@ -739,7 +739,7 @@ it.each(["timeout", "reopened"])(
     const check = button("[data-check-pending]")!.getBoundingClientRect();
     const count = button("[data-count-paid]")!.getBoundingClientRect();
     expect.soft(count.left - check.right).toBeCloseTo(8, 0);
-    expect.soft(count.width).toBeCloseTo(check.width, 0);
+    expect.soft(count.height).toBe(check.height);
     expect(button("[data-count-paid]")).not.toBeNull();
     button("[data-count-paid]")!.click();
     await flush(el, 8);
