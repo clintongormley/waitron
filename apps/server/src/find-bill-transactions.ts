@@ -120,9 +120,9 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
     where bp.state = 'received'
   ), transactions as (
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
-      k.kept_at as issued_at, null as invoice_number, 'tip' as type, null as customer_name,
+      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, 'tip' as type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
-      wo.order_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
+      wo.order_number, wo.bill_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
       wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||
         coalesce(${tableNames},'') as order_search,
@@ -130,6 +130,8 @@ export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
         from bill_methods m where m.working_order_id = wo.id) as methods,
       (select group_concat(m.last4,' ') from bill_methods m where m.working_order_id = wo.id) as card_search
     from shares k join working_orders wo on wo.id = k.working_order_id
+    left join sales s on s.working_order_id = wo.id
+    left join invoice_series sr on sr.id = s.series_id
     left join persons person on person.id = k.kept_by
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
     left join floor_zones z on z.id = ${VENUE_SERVICE.orderZoneIdSql(sql`wo.id`)}
@@ -240,6 +242,7 @@ type RawTransaction = {
   operator_id: string | null;
   staff_name: string | null;
   amount_cents: string;
+  bill_number: number | null;
   order_number: number | null;
   zone_name: string | null;
   amount_match: TransactionRow["amountMatch"];
@@ -319,6 +322,7 @@ export async function readFindTransactions(
   const { rows } = await tx.execute<RawTransaction>(sql`${ranked}
     select r.id,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,r.customer_name,
       r.operator_id,r.staff_name,cast(r.amount_cents as text) as amount_cents,r.order_number,r.zone_name,
+      ${query.type === "overpaid" ? sql`r.bill_number` : sql`null`} as bill_number,
       r.amount_match,r.scope_order_ids,r.methods
     from ranked r where ${where} order by r.search_rank, r.issued_at desc, r.id desc
     limit ${50} offset ${query.page * 50}`);
@@ -328,7 +332,9 @@ export async function readFindTransactions(
   );
   return {
     rows: rows.map((row) => ({
-      ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
+      ...(row.type === "tip"
+        ? { keptTips: history.get(row.id)!, billNumber: row.bill_number }
+        : {}),
       transactionId: `${row.type === "tip" ? "tip" : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,

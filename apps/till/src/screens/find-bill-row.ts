@@ -105,7 +105,8 @@ export function findBillRow(
       type="button"
       class="sale tip"
       data-transaction=${row.transactionId}
-      disabled
+      ?disabled=${options.disabled}
+      @click=${options.open}
     >
       <span class="place" data-place>${where}</span>
       <wt-lozenge data-tag tone="neutral">${t("bill_pay.tip")}</wt-lozenge>

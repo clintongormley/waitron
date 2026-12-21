@@ -473,6 +473,82 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
+it("opens a Tip with the original payment and both sides of a cash reversal", async () => {
+  const keptAt = "2026-12-01T21:41:00Z";
+  const tip = transactionRow({
+    type: "tip",
+    transactionId: "tip:order",
+    workingOrderId: "order",
+    saleId: null,
+    billNumber: 3,
+    invoiceNumber: "A/1043",
+    amount: "4.00",
+    issuedAt: keptAt,
+    keptTips: [
+      {
+        paymentId: "card",
+        amount: "4.00",
+        refundable: "0.00",
+        pending: "0.00",
+        keptAt,
+        keptBy: "Ana",
+        refunds: [{ method: "cash", by: "Pat", at: "2026-12-02T09:05:00Z", amount: "4.00" }],
+      },
+    ],
+  });
+  const { el } = await mount(
+    findBillApi(async ({ pathname }) => {
+      if (pathname.endsWith("options")) return json(billOptions);
+      if (pathname === "/api/bills") return json(listPage([]));
+      if (pathname === "/api/working-orders/order/payments")
+        return json({
+          total: "46.00",
+          received: "46.00",
+          tips: "0.00",
+          status: "settled",
+          payments: [
+            {
+              id: "card",
+              method: "card",
+              state: "received",
+              applied: "46.00",
+              tip: "4.00",
+              cardLast4: "4242",
+              receivedAt: "2026-12-01T21:38:00Z",
+            },
+          ],
+        });
+      return json({ ...listPage([tip]), dates: resolvedDates });
+    }),
+  );
+  await ready(el);
+  const button = row(el, "tip:order");
+  expect(button.disabled).toBe(false);
+  await userEvent.click(button);
+  const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+  const payment = () => sheet()?.querySelector("wt-menu-row");
+  await vi.waitFor(() => expect(payment()?.label).toBe("Card ending 4242"));
+  expect(payment()?.description).toBe("22:38");
+  expect(payment()?.value).toBe("€50.00");
+  const text = words(sheet());
+  for (const part of [
+    "T3 · Bill 3",
+    "A/1043",
+    "€46.00",
+    "€50.00",
+    "€4.00",
+    "Ana",
+    "22:41",
+    "Pat",
+    "refunded in cash",
+    "10:05",
+  ])
+    expect(text).toContain(part);
+  expect(text).not.toContain("Keep as tip");
+  await userEvent.click(sheet()!.querySelector<HTMLElement>("wt-button")!);
+  await vi.waitFor(() => expect(sheet()).toBeNull());
+});
+
 it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
   const tip = transactionRow({
     transactionId: "tip:empty",

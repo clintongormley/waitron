@@ -75,6 +75,7 @@ export interface KeptTipShare {
 }
 
 export interface TransactionRow {
+  billNumber?: number | null;
   keptTips?: KeptTipShare[];
   transactionId: string;
   refundId: string | null;

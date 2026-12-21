@@ -1497,6 +1497,7 @@ it("finds one kept tip across two payments without an invoice, within zone and s
         type: "tip",
         workingOrderId: tabId,
         saleId: null,
+        invoiceNumber: null,
         amount: "5.00",
         amountMatch: "amount",
         staff: { name: expect.any(String) },

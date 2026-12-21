@@ -4,6 +4,9 @@ import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
+import { tipSheet } from "./find-tip-sheet.js";
+import { billMoneyNoticeStyles } from "./bill-money-notice.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
 import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
 import type {
@@ -67,6 +70,7 @@ export class TillFindBillScreen extends LitElement {
     actionChoiceStyles,
     choiceChipStyles,
     findBillRowStyles,
+    billMoneyNoticeStyles,
     findBillSheetStyles,
     firstReadNoticeStyles,
     css`
@@ -185,6 +189,31 @@ export class TillFindBillScreen extends LitElement {
   /** The last page a refresh under way reads; Show more pressed meanwhile adds one. */
   #refresh: { through: number } | null = null;
   #opened?: string;
+  @state() private tip?: {
+    row: TransactionRow;
+    timeZone: string;
+    balance?: BillBalance;
+    error?: FailedReadView;
+  };
+  #tipRead?: AbortController;
+
+  #closeTip() {
+    this.#tipRead?.abort();
+    this.tip = undefined;
+  }
+
+  async #openTip(row: TransactionRow, timeZone: string) {
+    this.#closeTip();
+    const { signal } = (this.#tipRead = new AbortController());
+    this.tip = { row, timeZone };
+    try {
+      const balance = await this.api.getBillBalance(row.workingOrderId!, { signal });
+      if (!signal.aborted) this.tip = { row, timeZone, balance };
+    } catch (error) {
+      if (!signal.aborted)
+        this.tip = { row, timeZone, error: failedTillRead(error, "bill_pay.balance_unavailable") };
+    }
+  }
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError?: FailedReadView;
   #correctionsController?: AbortController;
@@ -211,6 +240,7 @@ export class TillFindBillScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     if (changed.has("active") || changed.has("api")) {
+      this.#closeTip();
       this.#cancel();
       this.#optionsController?.abort();
       this.#optionsGeneration++;
@@ -235,6 +265,7 @@ export class TillFindBillScreen extends LitElement {
     }
   }
   override disconnectedCallback(): void {
+    this.#closeTip();
     this.#correctionsController?.abort();
     this.#owedController?.abort();
     this.#owedController = undefined;
@@ -812,6 +843,10 @@ export class TillFindBillScreen extends LitElement {
               disabled,
               open: () => {
                 if (!this.busy && this.active) {
+                  if (row.type === "tip") {
+                    void this.#openTip(row, timeZone);
+                    return;
+                  }
                   this.#opened = row.transactionId;
                   this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
                 }
@@ -853,8 +888,17 @@ export class TillFindBillScreen extends LitElement {
   }
   override render() {
     return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
-      ${this.#header()} ${this.#body()}
-    </wt-full-screen-panel>`;
+        ${this.#header()} ${this.#body()}
+      </wt-full-screen-panel>
+      ${
+        this.tip
+          ? tipSheet(
+              this.tip,
+              () => this.#closeTip(),
+              () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
+            )
+          : nothing
+      }`;
   }
 }
 

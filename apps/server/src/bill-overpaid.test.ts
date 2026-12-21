@@ -366,6 +366,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
     expect(await statusOf(venue, billId)).toBe("settled");
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
+    const { ticket } = await filedFor(venue, billId);
+    const found = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/transactions?preset=any&type=overpaid&q=${encodeURIComponent(ticket.invoiceNumber)}`,
+    );
+    expect(found.json).toMatchObject({
+      total: 1,
+      rows: [
+        { type: "tip", workingOrderId: billId, invoiceNumber: ticket.invoiceNumber, billNumber: 1 },
+      ],
+    });
     expect(await tendersOfBill(venue, billId)).toMatchObject([
       { method: "card", amount: 1500, tip: 500, billPaymentId: paymentId },
     ]);
