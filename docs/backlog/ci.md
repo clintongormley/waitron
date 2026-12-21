@@ -28,17 +28,24 @@ The source audit at `213d0ec3bc` covered 229 allocation expressions in 85 operat
 
 | Caller under `apps/server/src/` | Allocation line(s) | Remaining contract or ownership gap |
 | --- | --- | --- |
-| `boot-peer-check.test.ts` | 1821 | Unused peer address; nothing holds it while the refusal is checked. |
-| `boot.invoice-delivery.test.ts` | 188 | The unused peer address is unreserved. |
-| `boot.mirror.test.ts` | 381, 948, 1150 | The staff address is intentionally unused and unreserved. Fake-gateway loopback arguments are configured data, not listening sockets. |
-| `boot.restore.test.ts` | 443 | Malformed-membership cases expect a refusal rather than a successful listener; their unused peer input remains unreserved. |
-| `boot.setup-routes.test.ts` | 480 | The extra unused peer is unreserved. |
 | `boot.test.ts` | 2745 | The unresolvable-host case keeps configured port input and expects ENOTFOUND. |
 | `boot.adoption-allocation.test.ts` | 324 | The sleep stub records its configured loopback argument without binding a listener. |
 | `testing/s3-test-server.ts` | 152 | The real Go listener still has a first-bind gap; bounded PortTaken retries and instance-signed readiness recover collisions without retaining the socket. Socket handoff to the pinned Go binary is unverified. |
 | `testing/spare-join-scenario.ts` | 631 | The spare’s versitygw loopback address is unreserved. Socket handoff to the pinned Go binary is unverified. |
 | `testing/stream-loop-spare.ts` | 148 | The spare’s versitygw loopback address is unreserved. Socket handoff to the pinned Go binary is unverified. |
 | `spare-store.test.ts` | 275 | The real versitygw process, launched through spawnLitestream, receives a configured loopback port. Its first bind remains unreserved; keep the real successful-key and 403/404 checks. Socket handoff to the pinned Go binary is unverified. |
+
+The server tests can leave a peer port closed. Since A1468 (#2696),
+`testing/free-ports.ts:3–18` draws below the default automatic port ranges on macOS and Linux.
+Workers with pool IDs 1–25 use distinct ranges. Separate runs on the same machine can still
+choose the same port.
+
+- In the 21 December connection trace, the read-only invoice delivery and malformed restore
+  cases made no connection to their configured peer. The mirror reads the origin node ID
+  (`boot.ts:2283–2290`), and malformed membership stops startup before the peer check.
+- The setup join and boot peer check exercise a refused connection. The mirror test explicitly
+  expects `ECONNREFUSED` on the staff port. A listener that accepts and drops connections
+  would change what these cases exercise.
 
 Fiscal rows, left unchanged for Lane L:
 
@@ -112,8 +119,7 @@ wildcard variants allowed a competing bind. The raw records are `released-red.lo
 `macos-held.log`, `macos-clients.log`, `linux-held.log` and `macos-address-options.jsonl`
 beside the probe. Downloaded binaries were collected after the run; re-running requires
 restoring the pinned binaries and checkout dependencies. The watcher parked this item at
-01:34 CET pending a portable design. The five unused-peer server rows above remain open;
-keep `probeRefusal` and its `ECONNREFUSED` requirement unchanged.
+01:34 CET pending a portable design. Keep `probeRefusal` and its `ECONNREFUSED` requirement unchanged.
 
 ## What the per-push CI concurrency groups (#384) left open
 
