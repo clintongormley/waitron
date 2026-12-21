@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-- Searched `apps/till/src` for `invoice.full`, `paid-counter-receipt` and `openHistoricalReceipt`. Reuse Counter’s receipt opening, with **⋮ → Make it a full invoice** going straight to details on a successful preview. Keep Find a bill’s preview, customer, delivery, confirmation and credit plus replacement invoice (`full-invoice-reissue-flow.ts`, `api/full-invoice-reissue-api.ts`). No server or fiscal changes.
+- Searched `apps/till/src` for `invoice.full`, `paid-counter-receipt` and `openHistoricalReceipt`. Reuse Counter’s **⋮ → Full invoice → receipt**, then **Make it a full invoice**. Keep Find a bill’s preview, customer, delivery, confirmation and credit plus replacement invoice (`full-invoice-reissue-flow.ts`, `api/full-invoice-reissue-api.ts`). No server or fiscal changes.
 - Counter’s `getFindBill` excludes settled table orders (`apps/server/src/find-bill-bills.ts:56–69`). Use Pay’s bill balance for `saleId` and `reissued` (`bill-balance.ts:367–397`). A payment’s sale can belong to an advance.
 
 ## Current design
@@ -15,29 +15,25 @@
 - Keep `table-bill-controls.ts` for the picker and heading, `order-bill-sheet.ts` for the sheet and row, `table-party-actions.ts` for the page icon.
 - Keep `till-ticket-view.ts`, `ticket-actions.ts` and `till-receipt-full-invoice.ts` for the receipt, actions and refusal. Keep `invoice-details-screen.ts` for fields, delivery and confirmation. Formats and Patterns stay unchanged.
 
-## One pull request after PLAN FOR APPROVAL and watcher clearance
 
-1. **Select the bill before Finish table.** The floor prefers an owing bill, then the last eligible bill (`working-order-table-state.ts:431`). With several, tap the title and choose the row marked **Paid**. Extend `loadBillBalance` for the selected paid receipt even without `hasPayments`, including selection changes in `followBillsRead`.
-2. **Show Make it a full invoice** before Receipt copy on both layouts with full invoices enabled and `take-orders`. Reuse `isPaid` (settled, never deferred). Use `full_invoice.make` with the page icon. Require receiptAvailable, a non-cancelled F2 receipt and matching settled `balanceShown()` with sale ID and no reissue. Otherwise omit the new row. Abandoned bills stay hidden. Open or placed bills without an invoice number keep the existing choice, including part payments. Printed unpaid bills keep their Pay path.
-3. **Share the Counter event.** Pass sale and working order IDs to `FoundBillOpening.openHistoricalReceipt` with `returnTo: "origin"`, `giveBack: false`. Only for this tap, let the existing receipt preview send its normal full-invoice-open once on success. Keep the receipt’s refusal or already-issued action otherwise. Ignore replies after the visit, bill or sale changes. Keep `till-app.ts` and the order screen at their caps or smaller.
-4. **Test first** with `pnpm exec vitest run` per app. Watch the missing row fail, then pass. Table-menu tests cover visibility, order and existing actions. In bill-payments use `test/bill-pay-app.ts` for a lone paid bill without payment rows and switching between receipts. One tap opens details after preview. A refusal opens no form. Check preview by sale, delivery by order, no invoice-choice write, Back to table and a late reply after switching. Rerun Counter payment-window, pay-invoice and full-invoice-reissue-flow suites. Server `full-invoice-reissue-api.test.ts` covers issuance.
-5. Update all four table-service guides at `settlement-document`, `full-invoice` and `bill-switcher`. Run `guide-content.test.ts`. Remove A1261 from both backlogs and A803’s reference. Capture ⋮, receipt and details at 390 and 1024, en/es, light/dark. Post READY FOR LANE P. After its pass, post READY TO LAND and file the watcher request with its report for owner landing (fiscal).
+Lane G queue A1261, assigned by the watcher 21 Dec 2026 at 07:08, says “Build that default”. Staff can replace a paid receipt before Finish table without searching for it.
+
+1. Pick a paid bill by title when several share a table. Show **Full invoice** before Receipt copy on either layout with full invoices enabled and take-orders. Use isPaid, receiptAvailable and F2. Exclude cancelled, deferred, abandoned, full and already replaced bills (latestCustomer). Keep open and placed bills’ pre-issue choice and printed unpaid bills’ Pay path.
+2. On tap only, read getBillBalance by working order ID in FoundBillOpening. Keep this read out of the order totals. Ignore stale visits, sessions and selections. Report failed reads as elsewhere on the till. Refresh on a missing sale or reissue. Open the receipt with both IDs, returnTo origin and giveBack false. Use the existing bill document dispatch without growing the order screen. Move the inline Counter receipt handler at till-app.ts:6677 to FoundBillOpening to make room.
+3. Preserve the table return through issuance and Show full invoice. Refresh on return. Restore the selected paid bill if still shown even without a dedicated Order screen. Keep ordinary address validation, Counter and Find a bill returns unchanged.
+4. Run pnpm exec vitest run per named file in the app, first seeing the missing action fail. Table-menu tests cover states and order. Bill-payments tests select distinct bills, including one with no payments listed. Check preview by sale, delivery by order, no prepayment write, failure and late reads, Back from receipt and replacement on both layouts and no second offer. Rerun Counter payment-window, pay-invoice and full-invoice-reissue-flow tests.
+5. Update all four table-service guides and run guide-content.test.ts. Remove A1261 from both backlogs and A803’s reference. Send Lane P menu, receipt and details at 390 and 1024, en/es, light/dark. Post READY TO LAND and file the watcher request with Lane P’s pass for owner landing (fiscal).
 
 Land-check:
 product: 55-110
 tests: 100-200
 files:
-- apps/till/src/state/till-table-reads.ts
+- apps/till/src/state/till-table-opening.ts
+- apps/till/src/screens/found-bill-opening.ts
 - apps/till/src/screens/table-bill-controls.ts
 - apps/till/src/screens/till-table-order-bill-documents.ts
 - apps/till/src/screens/till-table-order-screen.ts
 - apps/till/src/till-screen-bodies.ts
-- apps/till/src/screens/counter-paid-order.ts
-- apps/till/src/widgets/table-party-actions.ts
-- apps/till/src/screens/found-bill-opening.ts
-- apps/till/src/screens/till-ticket-view.ts
-- apps/till/src/widgets/ticket-actions.ts
-- apps/till/src/screens/till-receipt-full-invoice.ts
 - apps/till/src/till-app.ts
 - apps/till/src/screens/till-table-order-screen.table-menu.test.ts
 - apps/till/src/till-app-bill-payments.test.ts
