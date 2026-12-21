@@ -401,7 +401,7 @@ Después de tocar **Listo**, tienes cinco segundos para tocar **Deshacer** en es
 Cada plato vuelve a su estado anterior, también en las estaciones ocultas. Los que ya estaban
 listos siguen listos. Si alguien ha servido o movido uno de los platos que acabas de marcar
 como listos, toda la tarjeta se queda como está.
-Un cambio en la mesa, como añadir otro pase de platos, también puede impedir que deshagas **Listo** para un grupo.
+Un cambio en la mesa, como añadir otro grupo de platos, también puede impedir que deshagas **Listo** para un grupo.
 
 En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** por cada una de sus cuentas.
 

@@ -74,11 +74,11 @@ export function assertRunsPass(device: Parameters<typeof passReleaseRefusal>[0])
 export async function recheckFireSession(
   tx: Transaction,
   session: Awaited<ReturnType<typeof requireSession>>,
-  action: "take-orders" | "prepare-orders" = "take-orders",
+  action: "take-orders" | "run-the-pass" = "take-orders",
 ) {
   await assertStillSignedIn(tx, session);
   const device = await assertDeviceStillProven(tx, { device: session.device, tokenHash: null });
-  if (action === "prepare-orders") assertRunsPass(device);
+  if (action === "run-the-pass") assertRunsPass(device);
   else assertProfileAction(device, action);
   if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
     throw new AppError("device_profile.not_admitted", {});

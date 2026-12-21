@@ -1,4 +1,10 @@
-import { parties, ticketItems, workingOrderLines, lineServiceCancellations } from "@waitron/db";
+import {
+  workingOrders,
+  parties,
+  ticketItems,
+  workingOrderLines,
+  lineServiceCancellations,
+} from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
@@ -293,6 +299,22 @@ describe("pass retries (D8, D19)", () => {
       "ready",
       "ready",
     ]);
+  });
+
+  it("leaves both bills ready if one was collected", async () => {
+    const s = await specExampleOnTwoBills(await setupVenue());
+    const undoOf = randomUUID();
+    await ready(s.partyId, s.cold, { submissionId: undoOf });
+    const before = await groupTickets(s.cold);
+    await db
+      .update(workingOrders)
+      .set({ collectedAt: new Date().toISOString() })
+      .where(eq(workingOrders.id, before[0]!.workingOrderId));
+    const command = { ...(await args(s.partyId)), undoOf };
+    await expect(
+      inTx((tx) => bumpGroupReady(tx, s.partyId, s.cold, command)),
+    ).rejects.toMatchObject({ code: "ticket.invalid_transition" });
+    expect(await groupTickets(s.cold)).toEqual(before);
   });
 
   it("restores only the dishes moved by Ready across both bills, once", async () => {

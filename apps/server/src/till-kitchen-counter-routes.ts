@@ -10,7 +10,6 @@ import type { TicketState } from "./kitchen-ticket-state.js";
 import { listStationsToday } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readScopedPassBoard } from "./pass-board.js";
-
 import { requestCfg } from "./request-config.js";
 import { stationPrintersDown } from "./station-outputs-down.js";
 import { requireUuidId } from "./till-request-fields.js";
@@ -38,7 +37,7 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
       const orderId = requireUuidId(c.req.param("id"), "working_order.not_found");
       const command = readyCommand(asObject(await readJsonBody(c)));
       await withTransaction(deps.db, async (tx) => {
-        const current = await recheckFireSession(tx, session, "prepare-orders");
+        const current = await recheckFireSession(tx, session, "run-the-pass");
         await checkKitchenOrderZone(tx, current, orderId);
         await bumpBillReady(
           tx,

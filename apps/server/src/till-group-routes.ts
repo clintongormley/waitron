@@ -21,7 +21,6 @@ import { listOrderGroups, readCurrentOrdersWithState } from "./order-group-reads
 import { fireGroup, fireHeldLine } from "./order-group-release.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
 import { type SubmitGroupsInput, submitGroups } from "./order-group-submission.js";
-
 import { requestCfg } from "./request-config.js";
 import {
   assertRunsPass,
@@ -160,7 +159,7 @@ export function mountTillGroupRoutes(
         const body = asObject(await readRawJsonBody<unknown>(c));
         const args = { ...groupCommand(personId, body), ...readyCommand(body) };
         const answer = await withTransaction(deps.db, async (tx) => {
-          const current = await recheckFireSession(tx, session, "prepare-orders");
+          const current = await recheckFireSession(tx, session, "run-the-pass");
           await checkZones(tx, current, [{ partyId }]);
           return command(
             tx,

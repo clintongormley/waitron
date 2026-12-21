@@ -562,57 +562,63 @@ describe("a kitchen display's retained Ready actions", () => {
     expect(await itemsOf(counter)).toEqual([expect.objectContaining({ state: "queued" })]);
   });
 
-  it.each(["device", "till"])(
-    "refuses Undo if the %s loses Runs the pass during the request",
-    async (surface) => {
-      const f = await fixture();
-      const held = await f.heldBurger();
-      await fireAsWaiter(f, held);
-      const device = surface === "device";
-      const profile = device ? f.runner : await f.profile("pos", RUNS_THE_PASS);
-      const cookie = device
-        ? f.pass.cookie
-        : await f.signIn((await f.device("Pass till", profile, {})).cookie);
-      const url = groupPath(held.partyId, held.groupId, "ready").replace(
-        "/device",
-        device ? "/device" : "",
-      );
-      const headers = {
-        cookie,
-        "content-type": "application/json",
-        ...(device ? {} : { [PERSON_HEADER]: f.anna }),
-      };
-      const undoOf = randomUUID();
-      const mark = await f.app.request(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          submissionId: undoOf,
-          expectedPartyRevision: await revisionOf(f.v, held.partyId),
-        }),
-      });
-      expect(mark.status).toBe(200);
-      const body = JSON.stringify({
-        submissionId: randomUUID(),
-        undoOf,
+  it.each([
+    ["device", "group"],
+    ["till", "group"],
+    ["device", "bill"],
+    ["till", "bill"],
+  ])("refuses Undo if the %s loses Runs the pass during the %s request", async (surface, kind) => {
+    const f = await fixture();
+    const held = await f.heldBurger();
+    await fireAsWaiter(f, held);
+    const device = surface === "device";
+    const profile = device ? f.runner : await f.profile("pos", RUNS_THE_PASS);
+    const cookie = device
+      ? f.pass.cookie
+      : await f.signIn((await f.device("Pass till", profile, {})).cookie);
+    if (kind === "bill")
+      await suite.db
+        .update(workingOrderLines)
+        .set({ groupId: null })
+        .where(eq(workingOrderLines.workingOrderId, held.tabId));
+    const url = (
+      kind === "bill" ? billPath(held.tabId) : groupPath(held.partyId, held.groupId, "ready")
+    ).replace("/device", device ? "/device" : "");
+    const headers = {
+      cookie,
+      "content-type": "application/json",
+      ...(device ? {} : { [PERSON_HEADER]: f.anna }),
+    };
+    const undoOf = randomUUID();
+    const mark = await f.app.request(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        submissionId: undoOf,
         expectedPartyRevision: await revisionOf(f.v, held.partyId),
-      });
-      const request = new Request("http://localhost" + url, { method: "POST", headers, body });
-      request.text = async () => {
-        await suite.db
-          .update(deviceProfiles)
-          .set({ capabilities: RUNS_THE_PASS.filter((flag) => flag !== "run-the-pass") })
-          .where(eq(deviceProfiles.id, profile));
-        return body;
-      };
-      const response = await f.app.fetch(request);
-      expect(response.status).toBe(403);
-      expect(await response.json()).toMatchObject({
-        error: { code: "device.forbidden_action", params: { action: "run-the-pass" } },
-      });
-      expect(await itemsOf(held.tabId)).toEqual([expect.objectContaining({ state: "ready" })]);
-    },
-  );
+      }),
+    });
+    expect(mark.status).toBe(200);
+    const body = JSON.stringify({
+      submissionId: randomUUID(),
+      undoOf,
+      expectedPartyRevision: await revisionOf(f.v, held.partyId),
+    });
+    const request = new Request("http://localhost" + url, { method: "POST", headers, body });
+    request.text = async () => {
+      await suite.db
+        .update(deviceProfiles)
+        .set({ capabilities: RUNS_THE_PASS.filter((flag) => flag !== "run-the-pass") })
+        .where(eq(deviceProfiles.id, profile));
+      return body;
+    };
+    const response = await f.app.fetch(request);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { code: "device.forbidden_action", params: { action: "run-the-pass" } },
+    });
+    expect(await itemsOf(held.tabId)).toEqual([expect.objectContaining({ state: "ready" })]);
+  });
 
   it("requires prepare-orders for both Ready routes", async () => {
     const f = await fixture();
