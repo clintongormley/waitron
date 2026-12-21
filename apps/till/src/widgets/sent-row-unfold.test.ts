@@ -1219,17 +1219,25 @@ it.each([
 );
 
 it.each([
-  ["21.50", "8.00", "€29.50", "€21.50", "+€8.00"],
-  ["5.00", "8.00", "+€13.00", "+€5.00", "+€8.00"],
-  ["0.00", "0.00", "in Daily menu and Special menu", "in Daily menu", "in Special menu"],
+  ["21.50", "8.00", "€29.50", "€21.50", "+€8.00", "Special menu"],
+  ["5.00", "8.00", "+€13.00", "+€5.00", "+€8.00", "Special menu"],
+  [
+    "0.00",
+    "0.00",
+    "in Daily menu and Special menu",
+    "in Daily menu",
+    "in Special menu",
+    "Special menu",
+  ],
+  ["0.00", "0.00", "in Daily menu", "in Daily menu", "in Daily menu", "Daily menu"],
 ] as const)(
-  "keeps the sent pair's price %s + %s when opened and refolded",
-  async (a, b, total, first, second) => {
+  "keeps the sent pair's price %s + %s as %s when opened and refolded",
+  async (a, b, total, first, second, menu) => {
     const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
       lines: burgers.slice(0, 2),
       coursePrices: new Map<string, CoursePrice>([
         ["burger-1", { amount: decimal(a), covered: a !== "21.50", names: ["Daily menu"] }],
-        ["burger-2", { amount: decimal(b), covered: true, names: ["Special menu"] }],
+        ["burger-2", { amount: decimal(b), covered: true, names: [menu] }],
       ]),
     });
     const heading = () => text(find(el, "li:not([data-sent-portion]) .row-price")!);

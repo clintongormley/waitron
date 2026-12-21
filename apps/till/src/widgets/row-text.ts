@@ -65,7 +65,7 @@ export function rowAmount(name: string, label: string) {
 }
 
 export const includedMenuLabel = css`
-  max-inline-size: min(9rem, 36vw);
+  max-inline-size: min(18ch, 36vw);
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: end;

@@ -520,7 +520,15 @@ it("adds quoted Sirloin portions in the folded heading and on Pay", async () => 
       timeout: 2000,
     })
     .toBeVisible();
-  expect(el.shadowRoot!.querySelector("[data-draft-family] .row-price")?.textContent).toBe(
-    "€29.50",
-  );
+  const heading = () => el.shadowRoot!.querySelector("[data-draft-family] .row-price")?.textContent;
+  const toggle = () => el.shadowRoot!.querySelector<HTMLElement>("[data-fold-draft-family]")!;
+  expect(heading()).toBe("€29.50");
+  await userEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(
+    [0, 1].map((index) => draftRow(el, index)?.querySelector(".row-price")?.textContent),
+  ).toEqual(["€21.50", "+€8.00"]);
+  await userEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect(heading()).toBe("€29.50");
 });
