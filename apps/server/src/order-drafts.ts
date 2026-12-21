@@ -424,6 +424,7 @@ export async function saveDraft(
   operatorId: string,
   input: SaveDraftInput,
   attendance?: AttendanceRecorder,
+  appendOnly = false,
 ): Promise<BillDraftSnapshot> {
   const at = nowIso();
   const parsed = parseDraftLines(input.lines);
@@ -573,7 +574,13 @@ export async function saveDraft(
     const first = key === null ? undefined : firstByMergeKey.get(key);
     return { ...line, addedAt: first ?? previousTimes.get(line.id) ?? at };
   });
-  await replaceLines(tx, [draftId], draftId, merged);
+  if (appendOnly) {
+    if (!merged.length || parsed.some((line) => line.id !== undefined)) throw invalid("lines");
+    await replaceLines(tx, [draftId], draftId, [
+      ...stored.map(({ line, addedAt }) => ({ ...line, addedAt })),
+      ...merged,
+    ]);
+  } else await replaceLines(tx, [draftId], draftId, merged);
   if (lines.length === 0) {
     const released = await closeBillDraft(tx, billId, operatorId, expected, "discarded");
     await recordDraftEvents(
@@ -591,7 +598,9 @@ export async function saveDraft(
     await captureDraft(tx, attendance, operatorId, draftId, draft!.revision + 1, "discard", at);
     return { draft: null, edit: released };
   }
-  const saved = await readOpenDraft(tx, partyId, draftId, zone, setMenus);
+  const saved = appendOnly
+    ? await readOpenDraft(tx, partyId, draftId)
+    : await readOpenDraft(tx, partyId, draftId, zone, setMenus);
   await captureDraft(tx, attendance, operatorId, saved.id, saved.revision, "save", at);
   return { draft: saved, edit: await readBillEditState(tx, billId) };
 }

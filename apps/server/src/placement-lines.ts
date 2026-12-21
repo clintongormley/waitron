@@ -5,7 +5,12 @@ import type { AllergyLineTick } from "@waitron/module";
 import { AppError, decimalToThousandths, stringToThousandths } from "@waitron/shared";
 import { requireDishSelection } from "./line-recall.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { parseDraftLines, type DraftLineInput } from "./order-drafts.js";
+import {
+  saveDraft,
+  type BillEditExpected,
+  parseDraftLines,
+  type DraftLineInput,
+} from "./order-drafts.js";
 import { soldProduct } from "./stored-order-lines.js";
 import type { EditableParent } from "./working-order-edit-state.js";
 import { offerModifiers } from "./working-order-pricing.js";
@@ -93,4 +98,39 @@ export async function placementLines(
   // Different source entries can have different prices to show side by side after seating.
   for (const line of draftLines) if (sources.get(line.menuItemId)!.size > 1) line.noMerge = true;
   return { draftLines, assignments };
+}
+
+export async function appendParkToDraft(
+  tx: Transaction,
+  partyId: string,
+  operatorId: string,
+  expectedEdit: BillEditExpected,
+  { draftLines, assignments }: Awaited<ReturnType<typeof placementLines>>,
+  attendance: Parameters<typeof saveDraft>[4],
+) {
+  const saved = await saveDraft(
+    tx,
+    partyId,
+    operatorId,
+    {
+      billId: expectedEdit.billId,
+      draftId: expectedEdit.draftId,
+      revision: expectedEdit.draftRevision ?? 0,
+      lines: draftLines.map((line) => ({ ...line, noMerge: true })),
+      expectedEdit,
+    },
+    attendance,
+    true,
+  );
+  if (assignments.length) {
+    const added = saved.draft!.lines.slice(-draftLines.length);
+    await VENUE_SERVICE.setAllergyLineTicks(
+      tx,
+      partyId,
+      assignments.map(({ guestId, index }) => ({
+        guestId,
+        draftLineId: added[index]!.id,
+      })),
+    );
+  }
 }
