@@ -120,7 +120,7 @@ async function seedVenueWithStaff(): Promise<Venue> {
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: nextNif(), legalName: "Deli Test SL" });
   await seedVenue(suite.db, {
-    name: "Barra",
+    name: "Bar",
     timeZone: "Europe/Madrid",
     invoiceLocales: ["es-ES"],
   });
@@ -156,11 +156,11 @@ async function seedVenueWithStaff(): Promise<Venue> {
 
 async function seedDevice(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
-    name: nextName("Perfil caja"),
+    name: nextName("Till profile"),
     formFactor: "pos",
   });
   const { deviceId } = await seedDeviceRow(suite.db, {
-    label: nextName("Registro"),
+    label: nextName("Register"),
     profileId: profile!.id,
   });
   return deviceId;
@@ -314,12 +314,7 @@ async function connectStripe(app: Hono, venue: Venue): Promise<Response> {
   });
 }
 
-async function addReader(
-  app: Hono,
-  venue: Venue,
-  ref: string,
-  name = "Barra 1",
-): Promise<Response> {
+async function addReader(app: Hono, venue: Venue, ref: string, name = "Bar 1"): Promise<Response> {
   return send(app, "POST", "/management-api/payments/readers", {
     cookie: venue.managerCookie,
     body: { providerId: "stripe", name, reference: ref },
@@ -532,7 +527,7 @@ describe("device and profile readers", () => {
     const app = mountApp(venue);
     await connectStripe(app, venue);
     const readerId = (
-      (await (await addReader(app, venue, nextRef(), "Barra")).json()) as {
+      (await (await addReader(app, venue, nextRef(), "Bar")).json()) as {
         id: string;
       }
     ).id;
@@ -584,7 +579,7 @@ describe("device and profile readers", () => {
   it("PUT a device's reader null puts it on Use default", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const [counter, terrace] = await seedReaders("Barra", "Terraza");
+    const [counter, terrace] = await seedReaders("Bar", "Terrace");
     const device = await seedDevice();
     const [row] = await suite.db
       .select({ profileId: devices.deviceProfileId })
@@ -616,7 +611,7 @@ describe("device and profile readers", () => {
   it("a reader another device holds is device.equipment_held, and nothing moves", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const [reader] = await seedReaders("Barra");
+    const [reader] = await seedReaders("Bar");
     const first = await seedDevice();
     const second = await seedDevice();
     await listOnProfile(first, reader!);
@@ -649,7 +644,7 @@ describe("device and profile readers", () => {
   it("a deleted device's reader choice is device.not_found, for a reader and for the default, and nothing moves", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const [reader] = await seedReaders("Barra");
+    const [reader] = await seedReaders("Bar");
     const device = await seedDevice();
     await listOnProfile(device, reader!);
     await withTransaction(suite.db, (tx) => deleteDevice(tx, cfgOf(venue), device));
@@ -673,7 +668,7 @@ describe("device and profile readers", () => {
   it("reading a deleted or unknown device's reader choice is device.not_found, as the PUT answers", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const [reader] = await seedReaders("Barra");
+    const [reader] = await seedReaders("Bar");
     const device = await seedDevice();
     await listOnProfile(device, reader!);
     const opts = { cookie: venue.managerCookie };
@@ -695,9 +690,9 @@ describe("device and profile readers", () => {
   it("profile readers: stores the list and default, and refuses a default not in the list", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const [counter, terrace] = await seedReaders("Barra", "Terraza");
+    const [counter, terrace] = await seedReaders("Bar", "Terrace");
     const [profile] = await seedDeviceProfiles(suite.db, {
-      name: nextName("Perfil lectores"),
+      name: nextName("Reader profile"),
       formFactor: "pos",
     });
     const path = `/management-api/payments/device-profiles/${profile!.id}/readers`;
@@ -734,7 +729,7 @@ describe("device and profile readers", () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
     const [profile] = await seedDeviceProfiles(suite.db, {
-      name: nextName("Perfil lectores"),
+      name: nextName("Reader profile"),
       formFactor: "pos",
     });
     const opts = { cookie: venue.managerCookie };
@@ -783,7 +778,7 @@ describe("reader holders", () => {
       await suite.db
         .insert(cardReaders)
         .values(
-          ["Barra", "Terraza", "Almacén"].map((name) => ({
+          ["Bar", "Terrace", "Store"].map((name) => ({
             provider: "stripe",
             providerRef: nextRef(),
             name,
@@ -941,7 +936,7 @@ describe("readers — lifecycle and screens", () => {
         active: true,
         canEnable: true,
         usedBy: [{ name: "Counter", fromProfile: false }],
-        profiles: [expect.stringMatching(/^Perfil caja \d+$/)],
+        profiles: [expect.stringMatching(/^Till profile \d+$/)],
       },
     ]);
   });
@@ -1010,7 +1005,7 @@ describe("readers — lifecycle and screens", () => {
   it("refuses adding a reader for a provider that is not connected", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const res = await addReader(app, venue, nextRef(), "Barra");
+    const res = await addReader(app, venue, nextRef(), "Bar");
     expect(res.status).toBe(409);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({
       error: { code: "reader.provider_disconnected" },
@@ -1022,7 +1017,7 @@ describe("readers — lifecycle and screens", () => {
     const app = mountApp(venue);
     await connectStripe(app, venue);
     const readerId = (
-      (await (await addReader(app, venue, nextRef(), "Barra")).json()) as {
+      (await (await addReader(app, venue, nextRef(), "Bar")).json()) as {
         id: string;
       }
     ).id;
@@ -1100,7 +1095,7 @@ describe("an injected fetch is threaded to the seat", () => {
     const app = mountAppWithFetch(venue);
     expect((await connectStripe(app, venue)).status).toBe(200);
     const readerId = (
-      (await (await addReader(app, venue, nextRef(), "Barra")).json()) as {
+      (await (await addReader(app, venue, nextRef(), "Bar")).json()) as {
         id: string;
       }
     ).id;
@@ -1121,7 +1116,7 @@ describe("disconnect", () => {
     const app = mountApp(venue);
     await connectStripe(app, venue);
     const readerId = (
-      (await (await addReader(app, venue, nextRef(), "Barra")).json()) as {
+      (await (await addReader(app, venue, nextRef(), "Bar")).json()) as {
         id: string;
       }
     ).id;
@@ -1208,7 +1203,7 @@ describe("add reader — races with a concurrent disconnect", () => {
 
     const adding = send(app, "POST", "/management-api/payments/readers", {
       cookie: venue.managerCookie,
-      body: { providerId: "stripe", name: "Barra 1", reference: nextRef() },
+      body: { providerId: "stripe", name: "Bar 1", reference: nextRef() },
     });
     await started; // the add is paused inside seat.readers.add
     const disconnected = await send(
@@ -1326,7 +1321,7 @@ describe("reader delete — a failed provider call", () => {
       expect(connected.status).toBe(200);
       const added = await send(app, "POST", `${base}/readers`, {
         cookie: venue.managerCookie,
-        body: { providerId: "sumup", name: "Barra", code: "ABC123" },
+        body: { providerId: "sumup", name: "Bar", code: "ABC123" },
       });
       expect(added.status).toBe(201);
       const { id } = (await added.json()) as { id: string };
@@ -1567,7 +1562,7 @@ describe("reader adoption and local management", () => {
       ids[profile.starter ?? profile.formFactor] = row!.id;
     }
     const [retired] = await seedDeviceProfiles(suite.db, {
-      name: nextName("Retirado"),
+      name: nextName("Retired"),
       formFactor: "pos",
       capabilities: ["integrated-card-payment"],
       retiredAt: nowIso(),
@@ -1790,7 +1785,7 @@ describe("reader adoption and local management", () => {
       {
         id,
         provider: "stripe",
-        name: "Barra 1",
+        name: "Bar 1",
         printsOwnSlipAutomatically: false,
         active: false,
         canEnable: false,
@@ -1806,7 +1801,7 @@ describe("reader adoption and local management", () => {
       {
         id,
         provider: "stripe",
-        name: "Barra 1",
+        name: "Bar 1",
         printsOwnSlipAutomatically: false,
         active: true,
         canEnable: true,
@@ -1952,7 +1947,7 @@ describe("screens and unknown ids", () => {
 
     const pair = await send(app, "POST", "/management-api/payments/readers", {
       ...opts,
-      body: { providerId: "nope", name: "Barra 1", reference: nextRef() },
+      body: { providerId: "nope", name: "Bar 1", reference: nextRef() },
     });
     expect(pair.status).toBe(400);
     expect(await pair.json()).toEqual(unknown);
@@ -2036,7 +2031,7 @@ describe("screens and unknown ids", () => {
     await connectStripe(app, venue);
     const res = await send(app, "POST", "/management-api/payments/readers", {
       cookie: venue.managerCookie,
-      body: { providerId: "stripe", name: "Barra 1", code: "wrong-code-123" },
+      body: { providerId: "stripe", name: "Bar 1", code: "wrong-code-123" },
     });
     expect(received).toEqual(["wrong-code-123"]);
     expect({ status: res.status, body: await res.json() }).toEqual({
@@ -2047,7 +2042,7 @@ describe("screens and unknown ids", () => {
   });
 
   it.each([
-    ["PATCH", "", { name: "Nuevo" }],
+    ["PATCH", "", { name: "New" }],
     ["GET", "/status", undefined],
   ] as const)(
     "404s %s on an unknown reader%s with reader.not_found",
@@ -2110,10 +2105,10 @@ describe("screens and unknown ids", () => {
     await connectStripe(app, venue);
     const res = await send(app, "POST", "/management-api/payments/readers", {
       cookie: venue.managerCookie,
-      body: { providerId: "stripe", name: "Barra 2", code: "PAIR-123" },
+      body: { providerId: "stripe", name: "Bar 2", code: "PAIR-123" },
     });
     expect(res.status).toBe(201);
-    expect(calls).toEqual([{ name: "Barra 2", code: "PAIR-123" }]);
+    expect(calls).toEqual([{ name: "Bar 2", code: "PAIR-123" }]);
   });
 
   async function refusedAdd(
@@ -2152,20 +2147,20 @@ describe("screens and unknown ids", () => {
 
   it.each(["", "   "])(
     "refuses reference %j with management.request_invalid before asking the provider",
-    (reference) => refusedAdd(stripeSeat.readerAdd, { name: "Barra 1", reference }, "reference"),
+    (reference) => refusedAdd(stripeSeat.readerAdd, { name: "Bar 1", reference }, "reference"),
   );
 
   it("refuses a reference-kind add with no reference before asking the provider", () =>
-    refusedAdd(stripeSeat.readerAdd, { name: "Barra 1" }, "reference"));
+    refusedAdd(stripeSeat.readerAdd, { name: "Bar 1" }, "reference"));
 
   it.each([{}, { reference: "tmr_given" }])(
     "refuses a pairing-poll add with no code (%j) before asking the provider",
-    (extra) => refusedAdd(PAIRING_POLL, { name: "Barra 1", ...extra }, "code"),
+    (extra) => refusedAdd(PAIRING_POLL, { name: "Bar 1", ...extra }, "code"),
   );
 
   it.each(["", "   "])(
     "refuses code %j with management.request_invalid before asking the provider",
-    (code) => refusedAdd(PAIRING_POLL, { name: "Barra 1", code }, "code"),
+    (code) => refusedAdd(PAIRING_POLL, { name: "Bar 1", code }, "code"),
   );
 
   it.each(["", "   "])(
@@ -2189,12 +2184,12 @@ describe("screens and unknown ids", () => {
     const app = mountApp(venue, [seat]);
     expect((await connectStripe(app, venue)).status).toBe(200);
 
-    const response = await addReader(app, venue, "tmr_padded", "  Barra 3  ");
+    const response = await addReader(app, venue, "tmr_padded", "  Bar 3  ");
 
     expect(response.status).toBe(201);
-    expect(calls.map((call) => call.name)).toEqual(["Barra 3"]);
+    expect(calls.map((call) => call.name)).toEqual(["Bar 3"]);
     expect(await suite.db.select({ name: cardReaders.name }).from(cardReaders)).toEqual([
-      { name: "Barra 3" },
+      { name: "Bar 3" },
     ]);
   });
 
@@ -2956,7 +2951,7 @@ describe("reader delete", () => {
       const app = mountApp(venue, [spies.seat]);
       const opts = { cookie: venue.managerCookie };
       const { id: kept } = await pairedReader(app, venue);
-      const added = await addReader(app, venue, nextRef(), "Terraza");
+      const added = await addReader(app, venue, nextRef(), "Terrace");
       expect(added.status).toBe(201);
       const { id: doomed } = (await added.json()) as { id: string };
       const device = await seedDevice();
@@ -3005,7 +3000,7 @@ describe("reader delete", () => {
       const app = mountApp(venue, [spies.seat]);
       const opts = { cookie: venue.managerCookie };
       const { id: deleted } = await deletedReader(app, venue, spies);
-      const added = await addReader(app, venue, nextRef(), "Terraza");
+      const added = await addReader(app, venue, nextRef(), "Terrace");
       const { id: disabled } = (await added.json()) as { id: string };
       await switchOffReader(disabled);
 
@@ -3042,7 +3037,7 @@ describe("reader delete", () => {
       expect(newId).not.toBe(id);
       expect(await available()).toEqual([{ ...vendorOf(ref), status: "added" }]);
       expect(await readerRow(id)).toEqual(row);
-      expect(row).toMatchObject({ active: false, name: "Barra 1" });
+      expect(row).toMatchObject({ active: false, name: "Bar 1" });
       expect(row.deletedAt).not.toBeNull();
       expect(row.unpairedAt).not.toBeNull();
       expect(spies.removed).toEqual([]);
@@ -3117,7 +3112,7 @@ describe("reader delete", () => {
 
       const available = await send(app, "GET", `${base}/providers/stripe/available-readers`, opts);
       expect(await available.json()).toEqual([
-        { ...vendorOf(ref), name: "Barra 1", status: "disabled" },
+        { ...vendorOf(ref), name: "Bar 1", status: "disabled" },
       ]);
       const adopted = await send(app, "POST", `${base}/readers/adopt`, {
         ...opts,
@@ -3141,7 +3136,7 @@ describe("reader delete", () => {
       const app = mountApp(venue, [spies.seat]);
       const { id, ref, row } = await deletedReader(app, venue, spies);
 
-      const again = await addReader(app, venue, ref, "Terraza");
+      const again = await addReader(app, venue, ref, "Terrace");
 
       expect(again.status).toBe(201);
       const { id: newId } = (await again.json()) as { id: string };

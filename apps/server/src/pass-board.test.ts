@@ -12,6 +12,7 @@ import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
+  BEER,
   inTx,
   orderForParty,
   seat,
@@ -60,7 +61,7 @@ const names = (board: PassBoard) => boardItems(board, { inView: true }).map((i) 
 const ids = (board: PassBoard) => boardItems(board, { inView: true }).map((i) => i.id);
 const read = (v: PartyVenue, scope: PassScope) => inTx(v, (tx) => readScopedPassBoard(tx, scope));
 
-/** A Grill and a Bar station, a Terrace zone, and three fired orders: Burger and Caña on the
+/** A Grill and a Bar station, a Terrace zone, and three fired orders: Burger and beer on the
  *  terrace, Burger inside, and a Burger counter sale. */
 async function terraceVenue() {
   const v = await setupPartyVenue(suite.db);
@@ -68,14 +69,14 @@ async function terraceVenue() {
     const grill = (await createStation(tx, { name: "Grill" })).id;
     const bar = (await createStation(tx, { name: "Bar" })).id;
     await routeProductTo(tx, v.productId("Burger"), grill);
-    await routeProductTo(tx, v.productId("Caña"), bar);
+    await routeProductTo(tx, v.productId(BEER), bar);
     const terrace = (await createZone(tx, { name: "Terrace" })).id;
     await offerProducts(tx, { zone: { zoneId: terrace }, orderStart: "table" });
     return { grill, bar, terrace };
   });
   const outside = await seat(v, await v.table("Outside", terrace));
   const inside = await seat(v, await v.table("Inside"));
-  await orderForParty(v, outside.partyId, ["Burger", "Caña"], outside.tabId);
+  await orderForParty(v, outside.partyId, ["Burger", BEER], outside.tabId);
   await orderForParty(v, inside.partyId, ["Burger"], inside.tabId);
   const counterId = randomUUID();
   await inTx(v, async (tx) => {
@@ -96,7 +97,7 @@ async function terraceVenue() {
   return { v, grill, bar, terrace, outside, inside, counterId };
 }
 
-/** Caña at a Bar station in a Starters course, Burger at a Grill station in a Mains course; a
+/** Beer at a Bar station in a Starters course, Burger at a Grill station in a Mains course; a
  *  fired counter order of both, and a seated party that sent each in a group of its own. */
 async function twoSectionVenue() {
   const v = await setupPartyVenue(suite.db);
@@ -104,9 +105,9 @@ async function twoSectionVenue() {
     const grill = (await createStation(tx, { name: "Grill" })).id;
     const bar = (await createStation(tx, { name: "Bar" })).id;
     await routeProductTo(tx, v.productId("Burger"), grill);
-    await routeProductTo(tx, v.productId("Caña"), bar);
+    await routeProductTo(tx, v.productId(BEER), bar);
     const starters = await createCourse(tx, { name: "Starters", displayOrder: 0 });
-    await setProductCourse(tx, v.productId("Caña"), starters.id);
+    await setProductCourse(tx, v.productId(BEER), starters.id);
     const mains = await createCourse(tx, { name: "Mains", displayOrder: 1 });
     await setProductCourse(tx, v.productId("Burger"), mains.id);
     return grill;
@@ -118,7 +119,7 @@ async function twoSectionVenue() {
       v.cfg,
       counterId,
       v.counter.toOfferLines([
-        { productId: v.productId("Caña"), quantity: "1" },
+        { productId: v.productId(BEER), quantity: "1" },
         { productId: v.productId("Burger"), quantity: "1" },
       ]),
       null,
@@ -132,7 +133,7 @@ async function twoSectionVenue() {
   });
   const party = await seat(v, await v.table("Two groups"));
   await orderForParty(v, party.partyId, ["Burger"], party.tabId);
-  await orderForParty(v, party.partyId, ["Caña"], party.tabId);
+  await orderForParty(v, party.partyId, [BEER], party.tabId);
   return { v, grill, counterId, party };
 }
 
@@ -279,10 +280,10 @@ describe("the pass board", () => {
     const v = await setupPartyVenue(suite.db);
     await inTx(v, async (tx) => {
       const grill = (await createStation(tx, { name: "Grill" })).id;
-      for (const name of ["Burger", "Caña", "Flan"])
+      for (const name of ["Burger", BEER, "Flan"])
         await routeProductTo(tx, v.productId(name), grill);
       const starters = await createCourse(tx, { name: "Starters", displayOrder: 0 });
-      await setProductCourse(tx, v.productId("Caña"), starters.id);
+      await setProductCourse(tx, v.productId(BEER), starters.id);
       const mains = await createCourse(tx, { name: "Mains", displayOrder: 1 });
       await setProductCourse(tx, v.productId("Burger"), mains.id);
     });
@@ -293,7 +294,7 @@ describe("the pass board", () => {
         v.cfg,
         counterId,
         v.counter.toOfferLines(
-          ["Burger", "Caña", "Flan"].map((name) => ({
+          ["Burger", BEER, "Flan"].map((name) => ({
             productId: v.productId(name),
             quantity: "1",
           })),

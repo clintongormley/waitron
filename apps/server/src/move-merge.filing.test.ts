@@ -138,21 +138,21 @@ async function setupVenue(): Promise<SeededVenue> {
     const drinksCategory = await createCategory(tx, { name: "Bebidas" });
     await createProduct(tx, {
       categoryId: drinksCategory.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     await createProduct(tx, {
       categoryId: drinksCategory.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
     await assignMenuToVenue(tx, cat.id);
     return (await listAvailableProducts(tx)).products;
   });
-  const coffee = available.find((p) => p.name === "Café")!;
-  const water = available.find((p) => p.name === "Agua")!;
+  const coffee = available.find((p) => p.name === "Coffee")!;
+  const water = available.find((p) => p.name === "Water")!;
   offersByCfg.set(
     cfg,
     await withTransaction(suite.db, (tx) => offerProducts(tx, { zone: "tables" })),

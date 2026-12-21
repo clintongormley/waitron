@@ -229,13 +229,13 @@ describe("a table named for today keeps its short name on the pass", () => {
     await inTx(v, (tx) =>
       tx
         .update(diningTables)
-        .set(todaySet({ name: `García birthday ${serial}` }))
+        .set(todaySet({ name: `Smith birthday ${serial}` }))
         .where(eq(diningTables.id, tableId)),
     );
     const { billId } = await seatedWithBurger(tableId);
 
     expect(await onThePass(billId)).toMatchObject({
-      tableLabel: `García birthday ${serial}`,
+      tableLabel: `Smith birthday ${serial}`,
       tableShortNames: [shortOf(tableId)],
     });
   });
