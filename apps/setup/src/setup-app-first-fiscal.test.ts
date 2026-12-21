@@ -709,7 +709,7 @@ const publicRequest = {
   },
 };
 const instant = Date.parse("2026-10-18T12:30:00Z");
-function clockResponse(_body: unknown, retained: typeof initial) {
+function clockResponse(_body: unknown, retained: typeof initial, online = true) {
   return Response.json({
     state: retained,
     preparation:
@@ -718,12 +718,16 @@ function clockResponse(_body: unknown, retained: typeof initial) {
         : {
             id: "comparison",
             clock: {
-              usable: ["box", "browser", "internet"].map((source) => ({
-                source,
-                lowerMs: instant,
-                upperMs: instant,
-              })),
-              unavailable: [],
+              usable: (online ? ["box", "browser", "internet"] : ["box", "browser"]).map(
+                (source) => ({
+                  source,
+                  lowerMs: instant,
+                  upperMs: instant,
+                }),
+              ),
+              unavailable: online
+                ? []
+                : [{ source: "internet", result: "unavailable", reason: "offline" }],
               secondClock: true,
               disagreement: false,
               releaseBlocked: false,
@@ -1607,6 +1611,7 @@ it("claims only on Provision and retests corrected details on the same attempt a
     ),
   ).toEqual(["ES-common"]);
   let tests = 0;
+  let testingScreen = false;
   const { app, requests } = await mountLive({
     intercept(path, _body, headers) {
       if (path.endsWith("/provision"))
@@ -1616,6 +1621,10 @@ it("claims only on Provision and retests corrected details on the same attempt a
           masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
           recoveryPackPdf: btoa("%PDF-pack"),
         });
+      if (path.endsWith("/preparation") && tests === 1)
+        return clockResponse(_body, { ...initial, revision: 2 }, false);
+      if (path.endsWith("/fiscal-test"))
+        testingScreen = !!app.shadowRoot!.querySelector("setup-provisioning-screen");
       if (path.endsWith("/fiscal-test") && ++tests === 1)
         return Response.json({
           status: "rejected",
@@ -1683,7 +1692,13 @@ it("claims only on Provision and retests corrected details on the same attempt a
   await screen(app, "email");
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
+  const yes = page.getByRole("button", { name: "Yes", exact: true });
+  await expect.element(yes).toBeVisible();
+  expect(app.shadowRoot!.querySelector("setup-review-screen")).not.toBeNull();
+  expect(tests).toBe(1);
+  await yes.click();
   await expect.poll(() => tests).toBe(2);
+  expect(testingScreen).toBe(true);
   expect(claims(requests)[1]?.body).toMatchObject({ venue: { legalName: "New Company" } });
   expect(claims(requests)[1]?.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
   expect(requests.filter((r) => r.path.endsWith("/fiscal-test")).map((r) => r.body)).toMatchObject([
