@@ -376,7 +376,8 @@ Remaining Stripe qualification and maintenance.
 - **Counting a pending card as paid** (A2092, owner decision 2026-12-21).
   When this choice covers a whole bill without a receipt, the box issues the receipt
   with the choice. If it cannot print or email the receipt, the dashboard shows
-  a delivery alert for the bill. A later confirmation settles the same sale.
+  a delivery alert for the bill. A receipt waiting on a switched-off printer stays
+  queued and raises the alert while the printer is off. A later confirmation settles the same sale.
   The SumUp cases in `apps/server/src/bill-payments.card.test.ts` check the alert
   and that a successful print job is not repeated on confirmation. They also check
   that Find a bill shows €0 owed on a €35 card you counted as paid, restores €35

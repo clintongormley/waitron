@@ -19,7 +19,14 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { devices, floorZones, taxpayer, workingOrders } from "@waitron/db";
+import {
+  deviceProfiles,
+  printers,
+  devices,
+  floorZones,
+  taxpayer,
+  workingOrders,
+} from "@waitron/db";
 import { setProfileServiceAccess } from "@waitron/venue-service";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -273,6 +280,8 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120, "email"],
     ["sumup", 120, "email unavailable"],
     ["sumup", 120, "no printer"],
+    ["sumup", 120, "switched off"],
+    ["sumup", 120, "printing forbidden"],
     ["sumup", 120, "not queued"],
   ] as const)(
     "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
@@ -329,11 +338,27 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       if (
         answer === "email unavailable" ||
         answer === "no printer" ||
+        answer === "switched off" ||
+        answer === "printing forbidden" ||
         answer === "not queued" ||
         answer === "email"
       ) {
         const till = eq(devices.id, venue.deviceId);
         const [device] = await venue.db.select().from(devices).where(till);
+        const printer = eq(printers.id, device!.receiptPrinterId!);
+        const profile = eq(deviceProfiles.id, device!.deviceProfileId!);
+        const [settings] = await venue.db.select().from(deviceProfiles).where(profile);
+        if (answer === "printing forbidden")
+          await venue.db
+            .update(deviceProfiles)
+            .set({
+              capabilities: (settings!.capabilities as string[]).filter(
+                (c) => c !== "print-receipt",
+              ),
+            })
+            .where(profile);
+        if (answer === "switched off")
+          await venue.db.update(printers).set({ active: false }).where(printer);
         if (answer === "email unavailable" || answer === "no printer")
           await venue.db
             .update(devices)
@@ -350,31 +375,45 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
             : undefined;
         try {
           expect((await choose(seconds, decision)).json).toMatchObject({ outcome: decision });
+          expect((await balance(seconds)).payments[0]).toMatchObject({
+            readerChoice: "count-paid",
+          });
+          expect(fiscalRecordCount(venue, billId)).toBe(1);
+          const now = new Date(sent + seconds * 1000);
+          const alerts = async () =>
+            (
+              await inTx(venue, async (tx) =>
+                invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({ tx, now }),
+              )
+            ).filter((alert) => alert.params?.orderId === billId);
+          if (answer === "email") {
+            const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
+          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
+            expect(rows).toEqual([{ medium: "email" }]);
+            expect(await alerts()).toEqual([]);
+          } else
+            expect(await alerts()).toMatchObject([
+              { code: "invoice_delivery.failed", params: { orderId: billId } },
+            ]);
+          if (answer === "switched off") {
+            await venue.db.update(printers).set({ active: true }).where(printer);
+            expect(await alerts()).toEqual([]);
+          }
         } finally {
           queue?.mockRestore();
+          if (answer === "switched off")
+            await venue.db.update(printers).set({ active: true }).where(printer);
+          if (answer === "printing forbidden")
+            await venue.db
+              .update(deviceProfiles)
+              .set({ capabilities: settings!.capabilities })
+              .where(profile);
           await venue.db
             .update(devices)
             .set({ receiptPrinterId: device!.receiptPrinterId })
             .where(till);
           if (answer === "email unavailable") venue.db.run(sql.raw("drop trigger no_email"));
         }
-        expect((await balance(seconds)).payments[0]).toMatchObject({ readerChoice: "count-paid" });
-        expect(fiscalRecordCount(venue, billId)).toBe(1);
-        const now = new Date(sent + seconds * 1000);
-        const alerts = (
-          await inTx(venue, async (tx) =>
-            invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({ tx, now }),
-          )
-        ).filter((alert) => alert.params?.orderId === billId);
-        if (answer === "email") {
-          const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
-          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
-          expect(rows).toEqual([{ medium: "email" }]);
-          expect(alerts).toEqual([]);
-        } else
-          expect(alerts).toMatchObject([
-            { code: "invoice_delivery.failed", params: { orderId: billId } },
-          ]);
         return;
       }
       const attempts = await Promise.all([
