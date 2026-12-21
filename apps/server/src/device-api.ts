@@ -73,7 +73,7 @@ import type { PairingMode } from "./pairing-mode.js";
 import { createEnrolRateLimiter, type EnrolRateLimiter } from "./enrol-rate-limit.js";
 import { requireBodyUuid, requireNullableBodyUuid, requireString } from "@waitron/server-kit";
 import { type TicketState } from "./kitchen-ticket-state.js";
-import { advanceTicketItem } from "./working-order-kitchen-service.js";
+import { advanceTicketItem, type StationMoveResult } from "./working-order-kitchen-service.js";
 import {
   assertRequestDevice,
   assertStillSignedIn,
@@ -589,14 +589,11 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       // A malformed id names no item exactly as an absent one does; the `text` id column has no
       // refusal of its own.
       if (!isUuid(id)) throw new AppError("ticket_item.not_found", { ticketItemId: id });
-      const body = await readJsonBody<{ to?: string }>(c);
-      // `to` reaches `advanceTicketItem` as-is (cast): the verb refuses a target outside its
-      // transition table before any enum reaches the column.
+      const body = await readJsonBody<{ card?: boolean; undo?: StationMoveResult; to?: string }>(c);
       const to = body.to as TicketState;
-      await withTransaction(deps.db, async (tx) => {
+      const result = await withTransaction(deps.db, async (tx) => {
         const screen = await stationScreenOf(tx, c, device);
-        // `advanceTicketItem` NEVER checks the station, so the station guard is the route's job.
-        // An unknown item is left to the verb.
+        // A dish can change stations while the old card is still on screen.
         const [item] = await tx
           .select({ stationId: ticketItems.stationId })
           .from(ticketItems)
@@ -604,9 +601,9 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (item !== undefined && !(await worksStation(tx, screen, item.stationId))) {
           throw new AppError("device.forbidden_station", { stationId: item.stationId });
         }
-        await advanceTicketItem(tx, id, to);
+        return advanceTicketItem(tx, id, to, undefined, body.undo);
       });
-      return c.body(null, 204);
+      return body.card === true ? c.json(result) : c.body(null, 204);
     }),
   );
 
