@@ -741,7 +741,7 @@ async function seatedWithRelease(
   release: "fire" | "hold",
 ): Promise<{ partyId: string; tabId: string; tableId: string; revision: number }> {
   const { id: tableId } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: `Mesa s${floorLabelSuffix()}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Table s${floorLabelSuffix()}`, zoneId: venue.zoneId }),
   );
   const seated = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {});
   if (seated.status !== 200) throw new Error(`seatedWith: seating answered ${seated.status}`);

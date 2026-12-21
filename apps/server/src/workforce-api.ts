@@ -17,7 +17,7 @@ import {
   validateRoster,
   type PlannedShift,
 } from "@waitron/workforce";
-import { resolveWorkTimeRuleset } from "@waitron/workforce-es";
+import { resolveWorkTimeRuleset, WORK_TIME_RULES_NOT_FOUND } from "@waitron/workforce-es";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -55,7 +55,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "roster.period_already_published": 409,
   "shift.not_found": 404,
   "shift.invalid": 400,
-  "convenio.not_found": 409,
+  [WORK_TIME_RULES_NOT_FOUND]: 409,
   "swap.not_found": 404,
   "swap.not_decidable": 409,
   "swap.shift_unavailable": 409,
@@ -275,7 +275,8 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         });
         const ruleset = await (deps.resolveRules ?? resolveWorkTimeRuleset)(tx).catch(
           (error: unknown) => {
-            if (error instanceof AppError && error.code === "convenio.not_found") return undefined;
+            if (error instanceof AppError && error.code === WORK_TIME_RULES_NOT_FOUND)
+              return undefined;
             throw error;
           },
         );
@@ -385,4 +386,4 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
   );
 }
 
-export { WORK_TIME_RULES_NOT_FOUND } from "@waitron/workforce-es";
+export { WORK_TIME_RULES_NOT_FOUND };

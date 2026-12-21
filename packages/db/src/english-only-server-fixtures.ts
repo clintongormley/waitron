@@ -4,6 +4,10 @@ export const ACCENTED_INPUTS =
   "accented or Spanish-ordered sample input that the test exists to sort, search or keep through cleaning";
 
 export const SERVER_FIXTURE_KEEPS = {
+  "apps/server/README.md": {
+    reason: "Veri*Factu identifiers and regional place and wine names in the demo instructions",
+    findings: 5,
+  },
   "apps/server/scripts/cloud-translation-vectors.ts": {
     reason: "Catalan and Spanish house style in the shared Cloud translation examples",
     findings: 1,
@@ -80,6 +84,38 @@ export const SERVER_FIXTURE_KEEPS = {
     reason: VERIFACTU_NAMES,
     findings: 4,
   },
+  "apps/server/src/chain-height.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
+  "apps/server/src/guide/en/content-and-images.md": {
+    reason: "accented menu name demonstrating accent-insensitive search",
+    findings: 1,
+  },
+  "apps/server/src/guide/en/data-protection.md": {
+    reason: "official Spanish name of the data protection authority’s online office",
+    findings: 1,
+  },
+  "apps/server/src/guide/en/opening-hours.md": {
+    reason: "Spanish holiday and area labels shown beside their English equivalents",
+    findings: 2,
+  },
+  "apps/server/src/guide/en/products.md": {
+    reason: "accented search example and names of regional demo dishes and wine",
+    findings: 2,
+  },
+  "apps/server/src/guide/en/table-service.md": {
+    reason: "accented culinary term for individually priced dishes outside set menus",
+    findings: 2,
+  },
+  "apps/server/src/testing/adjustment-venue.ts": {
+    reason: "Spanish translation of the void reason for the Spanish venue",
+    findings: 2,
+  },
+  "apps/server/src/testing/bill-venue.ts": {
+    reason: "Spanish customer-facing steak and croquette names for receipts",
+    findings: 2,
+  },
   "apps/server/src/testing/deferred-close-fixture.ts": {
     reason: VERIFACTU_NAMES,
     findings: 10,
@@ -87,6 +123,27 @@ export const SERVER_FIXTURE_KEEPS = {
   "apps/server/src/testing/dormant-contract.ts": {
     reason: "Veri*Factu software and installation identifiers",
     findings: 4,
+  },
+  "apps/server/src/testing/fiscal-fixtures.ts": {
+    reason: "Veri*Factu schema fields and the corresponding fixture API used by filing tests",
+    findings: 165,
+  },
+  "apps/server/src/testing/order-venue.ts": {
+    reason: "Spanish sale description read back by the transaction receipt API suite",
+    findings: 2,
+  },
+  "apps/server/src/testing/party-venue.ts": {
+    reason:
+      "Spanish beer name used as a table service test selector and its customer-facing translation",
+    findings: 2,
+  },
+  "apps/server/src/testing/signed-in-till.ts": {
+    reason: "Spanish operation description for the venue’s department receipts",
+    findings: 1,
+  },
+  "apps/server/src/testing/synthetic-invoice.ts": {
+    reason: "Spanish invoice line description under es-ES",
+    findings: 1,
   },
   "apps/server/src/testing/venue-fixtures.ts": {
     reason: "Spanish default operation description used by the venue fixtures",

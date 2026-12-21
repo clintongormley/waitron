@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 191;
+const STILL_TO_CLEAN_COUNT = 175;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -376,6 +376,7 @@ describe("the lists", () => {
       "apps/dashboard/src/widgets/theme-text.test.ts",
       "apps/dashboard/src/widgets/unit-form.test.ts",
       "apps/dashboard/src/widgets/variant-form.test.ts",
+      "apps/server/README.md",
       "apps/server/scripts/bench/grow-fiscal.test.ts",
       "apps/server/scripts/bench/grow-fiscal.ts",
       "apps/server/scripts/bench/measure.ts",
@@ -432,6 +433,7 @@ describe("the lists", () => {
       "apps/server/src/box-host-client.test.ts",
       "apps/server/src/category-sales-page.test.ts",
       "apps/server/src/certificate-reminder-mail.test.ts",
+      "apps/server/src/chain-height.ts",
       "apps/server/src/clock-behind-stop.bills.test.ts",
       "apps/server/src/clock-behind-stop.charged.test.ts",
       "apps/server/src/clock-behind-stop.pay.test.ts",
@@ -456,6 +458,11 @@ describe("the lists", () => {
       "apps/server/src/floor-today-name.test.ts",
       "apps/server/src/guide-box-word.test.ts",
       "apps/server/src/guide-pages.test.ts",
+      "apps/server/src/guide/en/content-and-images.md",
+      "apps/server/src/guide/en/data-protection.md",
+      "apps/server/src/guide/en/opening-hours.md",
+      "apps/server/src/guide/en/products.md",
+      "apps/server/src/guide/en/table-service.md",
       "apps/server/src/handover-activation.test.ts",
       "apps/server/src/handover-compare.test.ts",
       "apps/server/src/handover-controlled.e2e.test.ts",
@@ -521,10 +528,17 @@ describe("the lists", () => {
       "apps/server/src/tax-office-list.kinds.e2e.test.ts",
       "apps/server/src/test-page.test.ts",
       "apps/server/src/testing-fixtures.test.ts",
+      "apps/server/src/testing/adjustment-venue.ts",
+      "apps/server/src/testing/bill-venue.ts",
       "apps/server/src/testing/deferred-close-fixture.ts",
       "apps/server/src/testing/dormant-contract.ts",
+      "apps/server/src/testing/fiscal-fixtures.ts",
       "apps/server/src/testing/later-sale-date-fixture.ts",
+      "apps/server/src/testing/order-venue.ts",
+      "apps/server/src/testing/party-venue.ts",
+      "apps/server/src/testing/signed-in-till.ts",
       "apps/server/src/testing/stream-loop-scenario.ts",
+      "apps/server/src/testing/synthetic-invoice.ts",
       "apps/server/src/testing/venue-fixtures.ts",
       "apps/server/src/testing/zone-process-child.ts",
       "apps/server/src/text-order.test.ts",
