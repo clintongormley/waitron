@@ -44,5 +44,6 @@ files:
 - apps/till/src/screens/till-table-order-set-menu-display.ts
 - apps/till/src/state/table-draft-preview.ts
 - apps/till/src/screens/till-table-order-screen.set-menus.test.ts
+- docs/backlog.md
 - docs/backlog/till.md
 - docs/superpowers/plans/2026-12-21-k-a1984-saved-drafts.md
