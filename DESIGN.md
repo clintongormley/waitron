@@ -495,6 +495,9 @@ be found is solid teal from the start.
   press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
   field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
   #5909). A form nobody has changed yet keeps its button greyed (Cash in or out).
+  Reset this box, on the Dashboard's Servers and on the box's failed-start page, keeps its button
+  greyed until the field holds exactly the word its label shows, in the page's language; a wrong
+  word shows no message (A2121, #6621; lane P's read, not an owner decision).
   A box page without a script shows the message and moves the cursor, but does not grey the
   button: cleared by the watcher, 15 Dec 2026 23:37, not an owner decision (A2074, #6160).
 - **Tick lists:** a required row in a tick list (`tickListRows`, `packages/ui/src/tick-list.ts`,
@@ -1617,7 +1620,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Drag, and the box's plain pages
 
 - **Use:** every drag: `packages/ui/src/components/wt-drag-copy.ts`. Every plain page the box serves: `renderBoxPage` (`apps/server/src/guide-pages.ts`), a white card with the logo in its header.
-- **Buttons on the box's plain pages:** at most one teal button on a page. On a failed-start page it is "Retry a normal boot", unless the page has another main action, such as Continue on Start again; then Retry is outlined. An action that throws data away or puts the venue's files aside is red, and does not count as the main action. A password form that offers a safe choice (Stop, Keep it stopped) puts it first and the action last, 12 px apart, so Enter in the password field sends the safe choice. Drawn by `BOX_BUTTON_STYLE` and `BOX_FORM_STYLE` (`apps/server/src/guide-pages.ts`).
+- **Buttons on the box's plain pages:** at most one teal button on a page. On a failed-start page it is "Retry a normal boot", unless the page has another main action, such as Continue on Start again; then Retry is outlined. An action that throws data away or puts the venue's files aside is red, and does not count as the main action. A password form that offers a safe choice (Stop, Keep it stopped) puts it first and the action last, 12 px apart, so Enter in the password field sends the safe choice. Drawn by `BOX_BUTTON_STYLE` and `BOX_FORM_STYLE` (`apps/server/src/guide-pages.ts`). On a Demo or Preparation box's failed-start page, Reset this box is a red button alone under Retry. Pressing it opens the reset warning in place, never as a window: its heading, the two warning lines, then the field with its label above it, 'Type “reset” to confirm \*' (the word in the page's language, «restablecer» in Spanish), as wide as the page's other fields, then Stop and a red Reset this box together at the start of the row, 12 px apart. Stop has focus, and Enter in the field chooses Stop. A refusal is the red line between the field and the two buttons, and the typed word stays (`wt-reset-confirmation`, `packages/ui/src/components/wt-reset-confirmation.ts`; A2121, #6621, lane P's read, not an owner decision).
 - **Owner decision:** 2 Dec 2026, `docs/superpowers/specs/2026-12-02-one-drag-look-design.md`; one-of-each spec, Round 13; teal Retry, the same day's drawing (`pB-recovery-*`). The other button rules: lane P's read and the watcher, 15 Dec 2026 23:32 and 23:37, not an owner decision (A2074, #6160).
 
 ### Setup's restore pages: Review and the confirmations
@@ -1943,7 +1946,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Table and bill menus, the bill switcher, Move dishes:** `mockups/2026-12-09-order-screen-quieter/`
   `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
-  is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. In both
+  is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. That
+  line, and the one under a bill in the bill switcher, counts saved dishes as Send does: whole units
+  by quantity, a weighed or fractional dish once (A1984, #6623; lane P's read, not an owner
+  decision). In both
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
   line, sits above Finish table (approved 12 Dec). In both
   menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
