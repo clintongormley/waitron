@@ -108,24 +108,26 @@ export function paymentPanel(
               >${paymentLine(payment, invoicePreviewHref)}</span
             >${paymentStateLine(payment, "panel")}
           </span>
-          ${
-            payment.waiting
-              ? html`<wt-button
-                  size="sm"
-                  variant="secondary"
-                  data-test=${`refund-payment-${payment.saleId}`}
-                  @click=${() => on.refund(payment)}
-                  >${t("payment.refund")}…</wt-button
-                >`
-              : nothing
-          }
-          <wt-button
-            size="sm"
-            variant="secondary"
-            data-test=${`email-payment-${payment.saleId}`}
-            @click=${() => on.email(payment)}
-            >${t("payment.email")}</wt-button
-          >
+          <span class="payment-actions">
+            ${
+              payment.waiting
+                ? html`<wt-button
+                    size="sm"
+                    variant="secondary"
+                    data-test=${`refund-payment-${payment.saleId}`}
+                    @click=${() => on.refund(payment)}
+                    >${t("payment.refund")}…</wt-button
+                  >`
+                : nothing
+            }
+            <wt-button
+              size="sm"
+              variant="secondary"
+              data-test=${`email-payment-${payment.saleId}`}
+              @click=${() => on.email(payment)}
+              >${t("payment.email")}</wt-button
+            >
+          </span>
         </div>`,
     )}
   </div>`;

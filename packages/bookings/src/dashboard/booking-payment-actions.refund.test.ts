@@ -153,6 +153,18 @@ describe("Refund… on a booking's payment", () => {
     },
   );
 
+  it("sits beside Email at the row's right, 8 px apart", async () => {
+    const el = await mount(stubApi([ANA]));
+    const box = (test: string) =>
+      el.shadowRoot!.querySelector(`[data-test="${test}"]`)!.getBoundingClientRect();
+    const refund = box("refund-payment-sale-s4");
+    const email = box("email-payment-sale-s4");
+    const row = el.shadowRoot!.querySelector(".payment")!.getBoundingClientRect();
+    expect(email.left - refund.right).toBeCloseTo(8, 0);
+    expect(email.right).toBeCloseTo(row.right, 0);
+    expect(refund.top).toBeCloseTo(email.top, 0);
+  });
+
   it.each([
     ["kept", { ...S4, waiting: false, left: null, outcome: { kind: "kept", on: "2026-12-14" } }],
     ["refunded", REFUNDED_S4],
