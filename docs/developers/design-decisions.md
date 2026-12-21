@@ -143,6 +143,8 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - **Owner decision:** "after first being seated, the menu is the right place. after that it should be the order" (A1981, `~/waitron-campaign-k/archive/queue-archived-2026-12-10.md`); Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 02:24 (#5708).
 - **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
+- **Owner decision, equal answers one per line:** 20 Dec 2026 19:57, "outlined when 2+. also Stop is the wrong name for the button. It should be Cancel" (`~/waitron-campaign-shared/desk/done/20261220-1835-n-advances-3-main-button.md`); 21:07, "Stack, use Back (Recommended)", which replaces "Cancel" (desk `done/20261220-2026-n-advances-money-buttons.md`); lane P's read 5 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-5.md`); built in #6482.
+
 ## Pop-ups, sheets and dialogs
 
 - **Owner decision, a till sheet's look:** 9 Dec 2026 21:40, "White over frosted (Recommended)" (`~/waitron-campaign-shared/desk/done/20261209-2128-04-b-a1975-menu-look.md`); the drawings, 10 Dec 2026, "Build it as drawn" (A1975, #5841). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026.
@@ -223,6 +225,11 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 ## The kitchen card (Station, Pass and Pass display)
 
 - **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821); the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026 12:22, "Approve both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0556-e-a2008-tablet-rows.md`, #5834 and #5846); Overview's starting state, the same spec, §3.8.
+
+## A booking's payments (Dashboard)
+
+- **Owner decision:** 20 Dec 2026, desk `done/`: "Build now, card later (Recommended)" (`20261220-1833-n-advances-1-card-refund.md`), "No default (Recommended)" (`20261220-1834-n-advances-2-default-kind.md`), "Advance payment everywhere (Recommended)" (`20261220-1836-n-advances-4-names.md`); 21 Dec 2026 09:24, "Land it (Recommended)" (`20261221-0604-n-advances-5a-i-land.md`), #6482.
+- The rule text is lane P's reads 4, 5 and 7 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-4.md`, `-5.md`, `-7.md`). What is left, the documents named by kind and the unsent box: the watcher's send-back, 21 Dec 2026 03:20 (`~/waitron-campaign-n/questions.md`).
 
 ## Till
 
