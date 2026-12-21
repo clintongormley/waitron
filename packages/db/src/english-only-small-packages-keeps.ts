@@ -5,6 +5,18 @@ export const PACKAGE_FIXTURE_KEEPS = {
     reason: "accent-insensitive search and translated reason validation",
     findings: 5,
   },
+  "packages/bookings/src/dashboard/bookings-screen.test.ts": {
+    reason: "Spanish booking refusals and locale-dependent table ordering",
+    findings: 7,
+  },
+  "packages/bookings/src/dashboard/index.test.ts": {
+    reason: "Spanish and Catalan navigation labels and the Spanish table booking message",
+    findings: 1,
+  },
+  "packages/dashboard-kit/src/codes.test.ts": {
+    reason: "Spanish registered messages and translated fallbacks in Spanish, Catalan and Galician",
+    findings: 5,
+  },
   "packages/handover/src/envelope.test.ts": {
     reason: "exact UTF-8 bytes for envelope signing and hashing",
     findings: 3,
