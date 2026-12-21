@@ -531,7 +531,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     });
   });
 
-  it("a seated booking (seated through the till's Seat) completes the same way", async () => {
+  it("a seated booking (seated through the bookings module's seating step, which the till's Seat calls) completes the same way", async () => {
     const { billId, tableId, bookingId, advanceSaleId } = await anaLopez();
     const seating = enabledFloorAnnotators(ALL_MODULES).find((each) => each.seating)!.seating!;
     await inTx(venue, (tx) =>

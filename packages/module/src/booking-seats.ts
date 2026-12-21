@@ -131,11 +131,11 @@ export interface WaitingBookingPayment {
   bookingDate: string;
 }
 
-/**
- * The payments of bookings dated the venue's day at `now` or the day before that are booked or
- * seated, whether or not a bill has taken them off since.
- */
 export interface BookingPayments {
+  /**
+   * The payments of bookings dated the venue's day at `now` or the day before that are booked or
+   * seated, whether or not a bill has taken them off since.
+   */
   waiting(tx: Transaction, now: Date): Promise<WaitingBookingPayment[]>;
   /**
    * A bill has just taken `advanceSaleId` off: the booked or seated booking holding it is completed

@@ -928,6 +928,31 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(takenOff.status, JSON.stringify(takenOff.json)).toBe(200);
   }
 
+  /** A booked booking with nothing waiting: its €40.00 taken off at the till while its €20.00
+   * waited, then the €20.00 given back whole by Refund…. */
+  async function usedThenRefunded() {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
+    await takenOffAtTheTill(party);
+    const [secondShown] = await shownFor([second]);
+    const core = services();
+    await core.withIssuance(venue().db, (tx) =>
+      core.giveBackBookingAdvance(tx, {
+        saleId: second,
+        payment: secondShown!,
+        authz: { managementSessionId: adminSession },
+        personId: venue().adminId,
+      }),
+    );
+    expect(await statusOf(party.bookingId)).toBe("booked");
+    expect(await shownFor([party.advanceSaleId, second])).toEqual([]);
+    return party;
+  }
+
   it("K7 with a second payment still waiting: no-show and cancel file one corrective each, for the waiting payment only", async () => {
     const post = bookingRoutes();
     const noShow = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
@@ -1017,6 +1042,24 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(written()).toEqual(before);
     expect(await statusOf(noShow.bookingId)).toBe("completed");
     expect(await statusOf(cancelled.bookingId)).toBe("completed");
+
+    // A close that files nothing does not wait for the box's time.
+    const nothingWaiting = [await usedThenRefunded(), await usedThenRefunded()];
+    const beforeClose = written();
+    expect(
+      await post(`/management-api/bookings/${nothingWaiting[0]!.bookingId}/no-show`, {
+        payments: [],
+      }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+    expect(
+      await post(`/management-api/bookings/${nothingWaiting[1]!.bookingId}/cancel`, {
+        payments: [],
+      }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+
+    expect(written()).toEqual(beforeClose);
+    expect(await statusOf(nothingWaiting[0]!.bookingId)).toBe("no_show");
+    expect(await statusOf(nothingWaiting[1]!.bookingId)).toBe("cancelled");
   });
 
   it("booking.manage without sale.rectify: K1 no-show is refused and stays booked; a no-show of a booking with no payment succeeds", async () => {
@@ -1054,6 +1097,15 @@ describe("No-show and Cancel through the bookings routes", () => {
 
     expect(written()).toEqual(before);
     expect(await statusOf(unpaid!.id)).toBe("no_show");
+
+    // A close of payments that are all used or given back files nothing, so needs no sale.rectify.
+    const refunded = await usedThenRefunded();
+    const beforeRefunded = written();
+    expect(
+      await post(`/management-api/bookings/${refunded.bookingId}/no-show`, { payments: [] }),
+    ).toEqual({ status: 200, json: { correctives: [] } });
+    expect(written()).toEqual(beforeRefunded);
+    expect(await statusOf(refunded.bookingId)).toBe("no_show");
   });
 
   it("a no-show of a seated booking holding a waiting payment, while the box waits for its time, is refused booking.invalid_transition and writes nothing", async () => {
@@ -1385,25 +1437,7 @@ describe("No-show and Cancel through the bookings routes", () => {
 
   it("cancel with nothing waiting refuses a null deposit, field deposit", async () => {
     const post = bookingRoutes();
-    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const second = await issueBookingPayment(
-      at,
-      { ...party, day: venueToday() },
-      { invoice: "ticket", amount: "20.00" },
-    );
-    await takenOffAtTheTill(party);
-    const [secondShown] = await shownFor([second]);
-    const core = services();
-    await core.withIssuance(venue().db, (tx) =>
-      core.giveBackBookingAdvance(tx, {
-        saleId: second,
-        payment: secondShown!,
-        authz: { managementSessionId: adminSession },
-        personId: venue().adminId,
-      }),
-    );
-    expect(await statusOf(party.bookingId)).toBe("booked");
-    expect(await shownFor([party.advanceSaleId, second])).toEqual([]);
+    const party = await usedThenRefunded();
 
     expect(
       await post(`/management-api/bookings/${party.bookingId}/cancel`, {
