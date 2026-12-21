@@ -1032,7 +1032,7 @@ nom curt de la taula, el compte actual i una fletxa avall. Si has donat un nom a
 
 Toca el títol per veure els comptes per ordre de número. La marca assenyala el compte que tens a la pantalla. Cada fila mostra quant
 queda per pagar, quant s’ha pagat per sobre del total o **Pagat**. Un compte ajornat diu **Pagament ajornat**.
-A la comanda veus els plats del compte obert. Als altres comptes, la llista indica qui té plats
+A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
 Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. Posa els plats nous en un compte separat.
