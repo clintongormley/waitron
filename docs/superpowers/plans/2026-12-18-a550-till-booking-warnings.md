@@ -59,6 +59,7 @@ files:
 - apps/server/src/guide/*/table-service.md
 - docs/backlog*.md
 - docs/backlog/till.md
+- docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-18-a550-till-booking-warnings.md
 
 

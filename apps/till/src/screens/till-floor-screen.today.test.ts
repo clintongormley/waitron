@@ -76,6 +76,7 @@ function stubApi() {
   const answer = () => Promise.resolve({ zoneId: "z1", revision: 0 });
   return {
     moveToday: vi.fn<TillApi["moveToday"]>(answer),
+    getSeatBooking: vi.fn().mockResolvedValue(null),
     mergeToday: vi.fn<TillApi["mergeToday"]>(answer),
     takeOffToday: vi.fn<TillApi["takeOffToday"]>(answer),
   };
@@ -380,6 +381,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     );
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(drawnAt(el, "t2")).toBe(20);
+    expect(api.getSeatBooking).not.toHaveBeenCalled();
     expect(refusal(el)).toBe("That table is joined to another.");
     expect(refreshes.count).toBe(1);
   });

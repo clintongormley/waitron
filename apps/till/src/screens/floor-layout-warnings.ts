@@ -73,6 +73,7 @@ export class JoinWarnings {
   }
 
   show(api: TillApi, id: string, others: string[], current: () => boolean) {
+    this.clear();
     this.#current = current;
     const read = async () => {
       let result: SeatBookings | null | undefined;

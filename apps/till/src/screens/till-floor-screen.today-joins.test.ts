@@ -570,6 +570,36 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     },
   );
 
+  it("removes the previous Close button while the next successful Join checks bookings", async () => {
+    const api = stubApi();
+    const warning = {
+      booking: null,
+      warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+    };
+    let answer!: () => void;
+    api.getSeatBooking.mockResolvedValueOnce(warning).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () => resolve(warning);
+      }),
+    );
+    const el = await mount(
+      [
+        planned("t1", 2, {}, "1", P),
+        planned("t2", 20, { fixed: true }),
+        planned("t3", 30, { fixed: true }),
+      ],
+      api,
+    );
+    await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
+    expect(el.renderRoot.textContent).toContain("Garcia");
+    await drop(el, { tableId: "t3", x: 5, y: 3, targetId: "t1" });
+    expect(api.getSeatBooking).toHaveBeenCalledTimes(2);
+    expect(el.renderRoot.textContent).not.toContain("Garcia");
+    answer();
+    await settle(el);
+    expect(el.renderRoot.textContent).toContain("Garcia");
+  });
+
   it("retries a failed booking read without joining the seated guests twice", async () => {
     const api = stubApi();
     api.getSeatBooking.mockRejectedValueOnce(new TypeError());
@@ -579,6 +609,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(api.joinTables).toHaveBeenCalledOnce();
     expect(api.getSeatBooking).toHaveBeenCalledOnce();
     await vi.waitFor(() => expect(el.renderRoot.textContent).toContain(t("seat.bookings_failed")));
+    expect(el.renderRoot.querySelector('[role="status"] [role="alert"]')).toBeNull();
     el.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await settle(el);
     expect(api.getSeatBooking).toHaveBeenCalledTimes(2);

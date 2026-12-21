@@ -314,9 +314,9 @@ export class TillTableOrderScreen extends LitElement {
 
   static override styles = tableOrderStyleSheets;
   readonly joinWarnings = new JoinWarnings(() => this.requestUpdate());
-
   @property({ attribute: false }) lines: TabLine[] = [];
   @property({ attribute: false }) linesRead?: Parameters<typeof linesCurrent>[1]["linesRead"];
+  /** Include all menus so a bill can name dishes from menus other than the one on screen. */
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) menus: TillZoneMenu[] = [];
   @property({ attribute: false }) service: MenuState["service"] | null = {
