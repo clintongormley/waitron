@@ -6,6 +6,7 @@ import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
+import { refundOffered } from "./state/bill-payment.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -85,6 +86,7 @@ beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
 });
+vi.mock(import("./state/bill-payment.js"), { spy: true });
 afterEach(cleanupWidgets);
 
 async function enterCash(el: TillApp, tendered: string): Promise<void> {
@@ -1535,7 +1537,9 @@ async function sentWaitingOrder(
   return { el, api };
 }
 
-it("hides Keep at Handed over for a closed overpaid order", async () => {
+it("hides Keep at Handed over for a closed overpaid order even when Refund is available", async () => {
+  const offer = vi.mocked(refundOffered).mockReturnValue(true);
+  onTestFinished(() => offer.mockReset());
   const { el, api } = await sentWaitingOrder(
     () => "no",
     {
@@ -1554,7 +1558,10 @@ it("hides Keep at Handed over for a closed overpaid order", async () => {
     "overpaid",
   );
   expect(api.getBillBalance).toHaveBeenCalledWith("placed-order", expect.anything());
-  expect(el.shadowRoot!.querySelector("[data-hand-over-overpaid] [data-keep-as-tip]")).toBeNull();
+  const sheet = el.shadowRoot!.querySelector("[data-hand-over-overpaid]");
+  expect(sheet).toBeVisible();
+  expect(sheet!.querySelector("[data-give-back]")).toBeVisible();
+  expect(sheet!.querySelector("[data-keep-as-tip]")).toBeNull();
 });
 
 it("asks about the excess before handing over an overpaid Ready order", async () => {

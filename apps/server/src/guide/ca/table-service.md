@@ -1656,6 +1656,7 @@ treballant com sempre.
 
 Tria un taulell pel nom al selector de zones de Taules. També pots desar un taulell com a zona que
 **S’obre primer**. A **A punt per lliurar**, toca **Lliurada** quan un client reculli una comanda pagada.
+Si el compte continua obert i el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
 Per cobrar i lliurar una comanda impagada en un sol pas, toca **Cobra** i cobra tot l’import. Toca una
 comanda a **En preparació** per veure’n la llista sencera de plats i les accions disponibles, o per cobrar abans.
 Quan el client hagi pagat, encara pots obrir la comanda i fer servir **⋮** per afegir-hi una **Nota de cuina**.

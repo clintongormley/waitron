@@ -1750,7 +1750,9 @@ la mesa, sigues trabajando como siempre.
 
 Elige el mostrador por su nombre en **Mostradores**, en **Todas las zonas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
-el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo paso, toca
+el cliente recoja un pedido pagado.
+Si la cuenta sigue abierta y el cliente ha pagado de más, elige **Devolver** o **Dejar de propina** para la diferencia.
+Para cobrar y entregar un pedido en un solo paso, toca
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
 platos, consultar las acciones disponibles o cobrarlo antes de que esté listo.
 Una vez cobrado el pedido, aún puedes abrirlo y elegir **Nota de cocina** en **⋮**.
