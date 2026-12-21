@@ -835,6 +835,7 @@ describe("saved-zone readiness clocks", () => {
     await expect(retry()).resolves.toEqual({ status: "rejected", rejections });
     expect(args.clock).toHaveBeenCalledTimes(1);
     expect(args.contribution.drain).not.toHaveBeenCalled();
+    expect(readinessRejections).toHaveBeenCalledTimes(1);
     expect(readinessRejections).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),

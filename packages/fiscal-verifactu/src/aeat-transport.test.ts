@@ -694,16 +694,21 @@ it("preserves a failed submission when its diagnostic observer throws", async ()
   }
 });
 
-it.each(["Client", "Server", "Receiver"])(
-  "captures the reply and distinguishes a SOAP %s fault during setup",
-  async (kind) => {
+it.each([
+  ["Client", false],
+  ["Server", false],
+  ["Receiver", false],
+  ["Client", true],
+] as const)(
+  "reports a SOAP %s fault during setup (preview throws: %s)",
+  async (kind, previewThrows) => {
     await provision("sello");
     const body = `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">
     <env:Body><env:Fault><faultcode>env:${kind}</faultcode>
     <faultstring>Codigo[4112].Certificate refused.</faultstring></env:Fault></env:Body></env:Envelope>`;
     const sample = { refused: vi.fn(), unavailable: vi.fn(), nextSend: vi.fn() };
     const observeTestReply = vi.fn(() => {
-      if (kind === "Receiver") throw new Error("preview failed");
+      if (previewThrows) throw new Error("preview failed");
     });
     const resolver = aeatClientResolver({
       db: suite.db,

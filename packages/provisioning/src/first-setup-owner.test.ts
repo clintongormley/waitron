@@ -444,6 +444,7 @@ it("only the current owner can correct setup, keeping its identity and clearing 
     module: "test-regime",
     input: { choice: "old" },
   });
+  expect(saved.inputs).toEqual({ "test-regime": { choice: "old" } });
   const owner = { ...first.state, revision: saved.revision, capability: first.capability };
   const request = { ...saved.frozen.request, legalName: "Corrected Ltd" };
   const edit = (capability: string) =>
@@ -469,13 +470,14 @@ it("refuses corrections that switch environment, fiscal territory or module vers
   const first = await f.owner.claimFirstSetup(structuredClone(payload));
   const owner = { ...first.state, capability: first.capability };
   const { frozen } = await f.owner.authorize(owner);
+  const correction = { ...frozen.request, legalName: "Corrected Ltd" };
   const edit = (environment: "production" | "preproduction", request: VenueRequest) =>
     f.owner.claimPreparedFirstSetup({ environment, request }, owner);
   const conflict = { code: "setup.attempt_conflict" };
-  await expect(edit("preproduction", frozen.request)).rejects.toMatchObject(conflict);
+  await expect(edit("preproduction", correction)).rejects.toMatchObject(conflict);
   await expect(
-    edit("production", { ...frozen.request, fiscalTerritory: "GB-vat" }),
+    edit("production", { ...correction, fiscalTerritory: "GB-vat" }),
   ).rejects.toMatchObject(conflict);
   f.upgrade();
-  await expect(edit("production", frozen.request)).rejects.toMatchObject(conflict);
+  await expect(edit("production", correction)).rejects.toMatchObject(conflict);
 });
