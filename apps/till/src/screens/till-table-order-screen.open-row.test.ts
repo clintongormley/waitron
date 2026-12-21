@@ -740,7 +740,7 @@ describe("opening a row near the window's foot", () => {
       menus: menuOf(many),
       draftStore: draft,
     });
-    await resizeTestWindow(width);
+    await resizeTestWindow(width, height);
     host.style.width = `${width}px`;
     host.style.height = `${height}px`;
     host.style.overflowY = "auto";

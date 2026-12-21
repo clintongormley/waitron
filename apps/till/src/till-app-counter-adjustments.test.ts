@@ -1739,7 +1739,7 @@ describe("till-app: comping a stored counter order", () => {
         const area = counter(el).shadowRoot!.querySelector(".basket-cell")!.getBoundingClientRect();
         expect(sheet().left).toBeGreaterThanOrEqual(area.left);
         expect(sheet().right).toBeLessThanOrEqual(area.right);
-        expect(sheet().bottom).toBeLessThanOrEqual(pay.getBoundingClientRect().bottom);
+        expect(sheet().bottom).toBeCloseTo(height, 0);
         // The frost keeps to the order column: past its own line, down to the foot.
         const frost = getComputedStyle(more.shadowRoot!.querySelector("[popover]")!, "::before");
         const column = counter(el).shadowRoot!.querySelector(".basket-cell")!;
@@ -1753,7 +1753,7 @@ describe("till-app: comping a stored counter order", () => {
           .getBoundingClientRect();
         expect(foot).toBeCloseTo(bar.top, 0);
         expect(bar.bottom).toBeCloseTo(height, 0);
-        expect(parseFloat(frost.height)).toBeCloseTo(foot, 0);
+        expect(parseFloat(frost.height)).toBeCloseTo(height, 0);
       } finally {
         await page.viewport(1280, 900);
       }

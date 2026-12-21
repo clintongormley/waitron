@@ -630,9 +630,15 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   await userEvent.click(row);
   await document.fonts.ready;
   const options = basket.querySelector<HTMLElement>("[data-draft-open-options]")!;
+  const sheet = actionSheetPart(inShadow(basket, '[data-draft-dish-sheet="0"]').shadowRoot!);
+  await slidIn(sheet);
+  expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+  expect(options.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    sheet.getBoundingClientRect().top,
+  );
   await expect
     .poll(() => {
-      const area = scroller.getBoundingClientRect();
+      const area = sheet.getBoundingClientRect();
       return {
         headingOverlap: Math.max(
           0,

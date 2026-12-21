@@ -160,7 +160,7 @@ async function expectDishSheetInOrder(el: TillTableOrderScreen, row: Element): P
   const order = pane(el).getBoundingClientRect();
   expect(box.left).toBeGreaterThanOrEqual(order.left - 0.5);
   expect(box.right).toBeLessThanOrEqual(order.right + 0.5);
-  expect(box.bottom).toBeCloseTo(dock(el).getBoundingClientRect().bottom, 0);
+  expect(box.bottom).toBeCloseTo(innerHeight, 0);
 }
 
 function expectQuietDock(el: TillTableOrderScreen) {
