@@ -322,6 +322,26 @@ describe("closing a booking that holds a waiting payment", () => {
       ["The corrected receipt prints on Bar receipts.", "The corrected invoice prints on Office."],
     ],
     [
+      [
+        { ...S4, correctiveGoes: BAR },
+        { ...FULL, correctiveGoes: BAR },
+      ],
+      [
+        "The corrected receipt prints on Bar receipts.",
+        "The corrected invoice prints on Bar receipts.",
+      ],
+    ],
+    [
+      [
+        { ...FULL, correctiveGoes: BAR },
+        { ...S4, correctiveGoes: BAR },
+      ],
+      [
+        "The corrected receipt prints on Bar receipts.",
+        "The corrected invoice prints on Bar receipts.",
+      ],
+    ],
+    [
       [{ ...S4, correctiveGoes: BAR }, ADVANCE],
       [
         "The corrected receipt prints on Bar receipts.",

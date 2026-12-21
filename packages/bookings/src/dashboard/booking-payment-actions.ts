@@ -128,20 +128,21 @@ function promisesEmail(payments: readonly BookingPayment[]): boolean {
   return payments.every((p) => p.correctiveGoes === "email");
 }
 
-/** How the corrected documents reach the guest: one line per venue printer they print on, then,
- * for the rest, emailed only when every one of them is. */
+/** How the corrected documents reach the guest: one line per venue printer and kind of document
+ * printed there, then, for the rest, emailed only when every one of them is. */
 function quietLines(payments: readonly BookingPayment[]): string[] {
-  const printers = new Map<string, BookingPayment[]>();
+  const printers = new Map<string, Set<BookingPayment["kind"]>>();
   const rest: BookingPayment[] = [];
   for (const payment of payments) {
     const goes = payment.correctiveGoes;
     if (typeof goes === "object" && goes !== null)
-      printers.set(goes.printer, [...(printers.get(goes.printer) ?? []), payment]);
+      printers.set(goes.printer, (printers.get(goes.printer) ?? new Set()).add(payment.kind));
     else rest.push(payment);
   }
-  const allFull = (group: readonly BookingPayment[]) => group.every((p) => p.kind === "full");
-  const lines = [...printers].map(([printer, group]) =>
-    tf(allFull(group) ? "payment.quiet_prints_full" : "payment.quiet_prints_ticket", { printer }),
+  const lines = [...printers].flatMap(([printer, kinds]) =>
+    (["ticket", "full"] as const)
+      .filter((kind) => kinds.has(kind))
+      .map((kind) => tf(`payment.quiet_prints_${kind}`, { printer })),
   );
   if (rest.length === 0) return lines;
   const kind = documentsKind(rest);
