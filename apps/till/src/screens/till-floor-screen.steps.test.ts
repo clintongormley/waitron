@@ -442,7 +442,7 @@ describe("till-floor-screen: a table's order warning", () => {
 
   it.each([
     ["12px", "14px", "5 min ago"],
-    ["14px", "16px", "5 min ago"],
+    ["14px", "16px", "5′"],
     ["15px", "17px", "5′"],
   ])("keeps the warning and a whole age line at %s", async (small, medium, visibleAge) => {
     const font = await loadPhoneFont();
@@ -460,6 +460,21 @@ describe("till-floor-screen: a table's order warning", () => {
       const age = () => tile()?.querySelector<HTMLElement>('[part="time"]');
       await expect.poll(() => age()?.textContent).toBe(visibleAge);
       expect(tile()!.querySelector('[part="job"]')?.textContent).toBe("Take the order");
+      if (small === "14px") {
+        const shape = tile()!
+          .querySelector('[part="shape"][data-shape="round"]')!
+          .getBoundingClientRect();
+        const radius = shape.width / 2;
+        for (const part of tile()!.querySelectorAll<HTMLElement>('[part="job"], [part="time"]')) {
+          const lines = textRects(part, part.textContent!);
+          expect(lines.length).toBeGreaterThan(0);
+          for (const line of lines) {
+            const x = Math.max(shape.left + radius - line.left, line.right - shape.left - radius);
+            const y = Math.max(shape.top + radius - line.top, line.bottom - shape.top - radius);
+            expect(Math.hypot(x, y)).toBeLessThan(radius);
+          }
+        }
+      }
       expect(age()!.scrollWidth).toBeLessThanOrEqual(age()!.clientWidth);
       expect(tile()!.getAttribute("aria-label")).toContain("Take the order, 5 min ago");
       expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min ago");
