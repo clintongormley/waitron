@@ -874,6 +874,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
+  Translate the [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) for local preview.
   Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
   Local box alert emails have staged Catalan and Valencian wording.
