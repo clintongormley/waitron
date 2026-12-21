@@ -19,6 +19,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "print_job.not_resendable": 409,
   "invoice_delivery.active": 409,
   "settings.out_of_date": 409,
+  "settings.invalid": 500,
   "print_job.payload_expired": 409,
   "print_job.sale_payload_expired": 409,
   "print_job.own_printer_only": 409,

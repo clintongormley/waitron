@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, printers, readSettings, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, printers, readSettings, settings, withTransaction } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -270,6 +270,24 @@ describe("the venue printers routes", () => {
       receiptPrinterId: null,
       invoicePrinterId: null,
       revision: 0,
+    });
+  });
+
+  it("answers a stored document the code refuses with 500 settings.invalid", async () => {
+    await suite.db.delete(settings).where(eq(settings.module, "venue_printers"));
+    await suite.db.insert(settings).values({
+      module: "venue_printers",
+      version: 1,
+      revision: 1,
+      doc: { receiptPrinterId: "not-an-id", invoicePrinterId: null },
+    });
+    const response = await send(mountApp(), "GET", managerCookie);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "settings.invalid",
+        params: { module: "venue_printers", field: "receiptPrinterId" },
+      },
     });
   });
 });
