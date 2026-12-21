@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 502;
+const STILL_TO_CLEAN_COUNT = 497;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -305,6 +305,11 @@ describe("the lists", () => {
       "apps/dashboard/src/screens/device-profiles-screen.test.ts",
       "apps/dashboard/src/screens/devices-screen.test.ts",
       "apps/dashboard/src/screens/email-settings-panel.test.ts",
+      "apps/dashboard/src/screens/floor-plan-add-joined-table.test.ts",
+      "apps/dashboard/src/screens/floor-plan-editor.refusals.test.ts",
+      "apps/dashboard/src/screens/floor-plan-editor.test.ts",
+      "apps/dashboard/src/screens/floor-plan-table-panel.test.ts",
+      "apps/dashboard/src/screens/floor-plan-tables-panel.test.ts",
       "apps/dashboard/src/screens/look-card.test.ts",
       "apps/dashboard/src/screens/menus-screen.heading.test.ts",
       "apps/dashboard/src/screens/menus-screen.home-tab.test.ts",

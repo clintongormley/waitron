@@ -9,11 +9,6 @@
 export const STILL_TO_CLEAN: readonly string[] = [
   "apps/dashboard/src/screens/backup-screen.test.ts",
   "apps/dashboard/src/screens/dashboard-sales-screen.categories.test.ts",
-  "apps/dashboard/src/screens/floor-plan-add-joined-table.test.ts",
-  "apps/dashboard/src/screens/floor-plan-editor.refusals.test.ts",
-  "apps/dashboard/src/screens/floor-plan-editor.test.ts",
-  "apps/dashboard/src/screens/floor-plan-table-panel.test.ts",
-  "apps/dashboard/src/screens/floor-plan-tables-panel.test.ts",
   "apps/dashboard/src/screens/menus-screen.test.ts",
   "apps/dashboard/src/screens/staff-screen.test.ts",
   "apps/dashboard/src/widgets/alert-format.test.ts",

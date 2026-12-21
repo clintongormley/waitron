@@ -5,6 +5,7 @@ import {
   SERVER_FIXTURE_KEEPS,
   VERIFACTU_NAMES,
 } from "./english-only-server-fixtures.js";
+import { DASHBOARD_KEEPS, DASHBOARD_WORDING } from "./english-only-dashboard-keeps.js";
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 
@@ -46,7 +47,6 @@ export interface Keep {
 }
 
 const NATIVE_LANGUAGE_NAME = "uses the language picker’s own name for Spanish";
-const DASHBOARD_WORDING = "checks localized dashboard wording against literal translations";
 const ZONE_RECORD_NAMES = "checks Veri*Factu fields and stored names in the time zone tests";
 const SPANISH_SCREEN_WORDING =
   "checks the screen's Spanish wording: sentences with values filled in, plurals, dates, colour lists, and at least one literal check of fixed wording per screen";
@@ -190,6 +190,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   ...SERVER_FIXTURE_KEEPS,
   ...SERVER_TILL_KEEPS,
+  ...DASHBOARD_KEEPS,
   ...SERVER_BOOT_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
