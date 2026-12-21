@@ -101,7 +101,13 @@ it("previews a backup with an older venue schema by migrating only its private s
       ]),
       "archive-encryption-key",
     );
+    const placement = {
+      migrate: async () => {
+        throw new Error("Preview used the placement migration");
+      },
+    };
     const preview = await previewRecoveryArchive({
+      ...placement,
       artifact,
       recoveryKey: "archive-encryption-key",
       masterKey: HELD_MASTER_KEY_TEXT,

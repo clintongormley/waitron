@@ -331,6 +331,30 @@ describe("a staged backup for the restore's clock requests", () => {
     for (const body of h.bodies) expect(Buffer.byteLength(body)).toBeLessThan(2048);
   });
 
+  it("clock challenge refuses a missing working node.db", async () => {
+    const h = await stagedHost();
+    const { stagedId } = await h.ok(h.stage());
+    const original = join(dirname(await h.stagedDatabase()), "node.db");
+    const saved = await readFile(original);
+    const open = restore.openStagedCopy;
+    const spy = vi.spyOn(restore, "openStagedCopy").mockImplementationOnce(async (folder) => {
+      rmSync(join(folder, "node.db"));
+      try {
+        return await open(folder);
+      } finally {
+        expect(await readdir(folder)).not.toContain("node.db");
+      }
+    });
+    try {
+      expect(await h.send(stagedId, { action: "clock-challenge" })).toMatchObject({
+        body: { error: { code: "restore.archive_incomplete", params: { missing: "node.dump" } } },
+      });
+      expect(await readFile(original)).toEqual(saved);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("refuses a staged id from another restore event, and answers a copy it no longer holds as missing", async () => {
     const h = await stagedHost();
     const { stagedId } = await h.ok(h.stage());

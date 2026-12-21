@@ -49,6 +49,29 @@ const pragma = (db: { get: (query: ReturnType<typeof sql>) => unknown }, name: s
   Object.values(db.get(sql.raw(`pragma ${name}`)) as Record<string, unknown>)[0];
 
 describe("openVenueStore", () => {
+  it("refuses a missing required node before creating either file", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "waitron-required-node-"));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const config = { directory, venueSchema, nodeSchema };
+    const required = { ...config, requireExistingNode: true };
+    await expect(openVenueStore(required)).rejects.toMatchObject({ name: "MissingNodeFileError" });
+    expect(readdirSync(directory).filter((name) => name.endsWith(".db"))).toEqual([]);
+
+    const original = await openVenueStore(config);
+    try {
+      original.node.run(sql`create table sessions (id integer primary key, token text)`);
+      original.node.run(sql`insert into sessions values (1, 'saved')`);
+    } finally {
+      await original.close();
+    }
+    const reopened = await openVenueStore(required);
+    try {
+      expect(reopened.node.select().from(sessions).all()).toEqual([{ id: 1, token: "saved" }]);
+    } finally {
+      await reopened.close();
+    }
+  });
+
   it("keeps a read at its first query while a writer commits and another read waits", async () => {
     const {
       store: { venue },

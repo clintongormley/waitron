@@ -6,7 +6,7 @@ import {
   TRADING_ENV_FILE,
   NODE_FILE,
   openBackupQuery,
-  SIDE_FILE_SUFFIXES,
+  MissingNodeFileError,
   VENUE_FILE,
   type BackupQuery,
 } from "@waitron/store";
@@ -198,11 +198,6 @@ export type CopyTargeted<T extends { readonly environment: DeploymentEnvironment
   "environment"
 > & { readonly environment: RestoreTarget };
 
-/**
- * The output of {@link validateArtifact} and the input to {@link writeValidated}: an artifact that
- * produces one has passed the compatibility GATE and the traversal GUARD, plus identity completeness
- * when secrets are restored.
- */
 export interface ValidatedArtifact {
   readonly sourceId?: string;
   readonly manifest: BackupManifest;
@@ -215,28 +210,28 @@ export interface ValidatedArtifact {
   readonly openedRecovery?: OpenedArchiveRecovery;
 }
 
-/**
- * Writes a backup's node copy as `node.db` beside a staged `venue.db`, replacing any `node.db` set
- * a store open already created there; with no copy, that set is only removed.
- */
-export async function writeStagedNodeCopy(
-  databasePath: string,
-  nodeDump: Uint8Array | undefined,
-): Promise<void> {
-  const target = join(dirname(databasePath), NODE_FILE);
-  for (const suffix of ["", ...SIDE_FILE_SUFFIXES]) await rm(`${target}${suffix}`, { force: true });
-  if (nodeDump !== undefined)
-    await writeFile(target, nodeDump, { mode: VENUE_FILE_MODE, flag: "wx" });
+async function writeStagedNodeCopy(databasePath: string, nodeDump: Uint8Array): Promise<void> {
+  await writeFile(join(dirname(databasePath), NODE_FILE), nodeDump, {
+    mode: VENUE_FILE_MODE,
+    flag: "wx",
+  });
 }
 
-/**
- * Opening a staged folder without its `node.db` would create an empty one in its place, and a node
- * copy the node set never migrated has none of the tables its unmigrated readers read.
- */
-export function assertStagedNodeCopy(directory: string): void {
-  const path = join(directory, NODE_FILE);
-  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile() || !nodeSetApplied(path))
+function incompleteNode(error: unknown): never {
+  if (error instanceof MissingNodeFileError)
     throw new AppError("restore.archive_incomplete", { missing: NODE_DUMP_NAME });
+  throw error;
+}
+
+export async function migrateStagedCopy(
+  directory: string,
+  deps: Pick<RestoreDeps, "modules" | "migrationsRoot" | "migrate">,
+): Promise<void> {
+  await (deps.migrate ?? applyMigrations)(
+    directory,
+    migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
+    { requireExistingNode: true },
+  ).catch(incompleteNode);
 }
 
 function nodeSetApplied(path: string): boolean {
@@ -260,14 +255,11 @@ function nodeSetApplied(path: string): boolean {
 }
 
 export async function openStagedCopy(directory: string): Promise<VenueDatabase> {
-  assertStagedNodeCopy(directory);
-  return openVenueDatabase(directory);
+  if (!nodeSetApplied(join(directory, NODE_FILE)))
+    throw new AppError("restore.archive_incomplete", { missing: NODE_DUMP_NAME });
+  return openVenueDatabase(directory, { requireExistingNode: true }).catch(incompleteNode);
 }
 
-/**
- * Copies a validated copy's `venue.db` into `directory` with its node copy beside it, so opening
- * that folder never creates an empty `node.db`; returns the new `venue.db`.
- */
 export async function copyStagedCopy(
   copy: Pick<ValidatedArtifact, "databasePath" | "nodeDump">,
   directory: string,
@@ -302,6 +294,16 @@ export async function validateArtifact(
 export type EntryValidationDeps = Omit<ValidationDeps, "artifact" | "recoveryKey">;
 
 export async function validateDatabaseEntries(
+  entries: readonly ArchiveEntry[],
+  databasePath: string,
+  deps: CopyTargeted<EntryValidationDeps>,
+): Promise<ValidatedArtifact & { readonly sourceId: string }> {
+  const copy = await validateDatabaseEntriesWithoutStagingNode(entries, databasePath, deps);
+  await writeStagedNodeCopy(databasePath, copy.nodeDump);
+  return copy;
+}
+
+export async function validateDatabaseEntriesWithoutStagingNode(
   entries: readonly ArchiveEntry[],
   databasePath: string,
   deps: CopyTargeted<EntryValidationDeps>,
@@ -461,10 +463,12 @@ async function placeValidated(
   try {
     // The gate admits an OLDER schema; a hook written against today's must not run against
     // yesterday's. Every module, as setup mode migrates — the CLI has no enabled-set config.
-    await (deps.migrate ?? applyMigrations)(
-      deps.venueDir,
-      migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
-    );
+    if (deps.skipSecrets)
+      await (deps.migrate ?? applyMigrations)(
+        deps.venueDir,
+        migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
+      );
+    else await migrateStagedCopy(deps.venueDir, deps);
     log("info", "restore.migrated", {});
     if (staged === undefined) {
       log("info", "restore.identity.kept", {});
@@ -539,10 +543,7 @@ export async function writeValidated(
         ...validated,
         databasePath: await copyStagedCopy(validated, directory),
       };
-      await (deps.migrate ?? applyMigrations)(
-        directory,
-        migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
-      );
+      await migrateStagedCopy(directory, deps);
 
       const opened = await (deps.openDb ?? openVenue)(directory);
       try {
@@ -634,11 +635,6 @@ export async function lockRestoreTarget(directory: string): Promise<VenueLock> {
   return lockVenueDatabase(directory);
 }
 
-/**
- * Validate an encrypted backup and its identity completeness, then stage the artifact's secrets,
- * set aside any existing identity, place the database, migrate, run the module hooks in one
- * transaction and publish the staged secrets.
- */
 export async function restoreFromArtifact(deps: RestoreDeps): Promise<void> {
   return restoreOwned(await validateArtifact(deps), deps);
 }
@@ -916,7 +912,9 @@ export async function runRestoreHooks(args: {
 async function openVenue(
   directory: string,
 ): Promise<{ db: Database; node: NodeDatabase; close(): Promise<void> }> {
-  const store = await openVenueDatabase(directory);
+  const store = await openVenueDatabase(directory, { requireExistingNode: true }).catch(
+    incompleteNode,
+  );
   return { db: store.venue, node: store.node, close: () => store.close() };
 }
 

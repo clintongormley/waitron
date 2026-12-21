@@ -1,3 +1,4 @@
+import { applyMigrations } from "@waitron/migrations";
 import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -246,6 +247,50 @@ it("authenticates against the placed database and keeps the scoped authority ali
     await opened.close();
   }
   expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+});
+
+it.each(["admission", "placed"])(
+  "refuses a lost node before migrating the %s copy",
+  async (phase) => {
+    const f = await fixture(regime(async () => ({ report: "restored" })));
+    if (phase === "admission") f.deps.withModuleOperations!.checkBeforePlacement = async () => {};
+    let files: string[] | undefined;
+    await expect(
+      writeValidated(f.validated, {
+        ...f.deps,
+        migrate: async (directory, sets, options) => {
+          if ((directory === f.deps.venueDir) !== (phase === "placed")) return;
+          await rm(join(directory, "node.db"));
+          try {
+            await applyMigrations(directory, sets, options);
+          } finally {
+            files = await readdir(directory);
+          }
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: "restore.archive_incomplete",
+      params: { missing: "node.dump" },
+    });
+    expect(files).toBeDefined();
+    expect(files).not.toContain("node.db");
+  },
+);
+
+it("admission refuses a lost node before placement", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  f.deps.withModuleOperations!.checkBeforePlacement = async () => {};
+  const identity = join(f.deps.stateDir, "trading.env");
+  await writeFile(identity, "original identity");
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      migrate: async (directory) => {
+        await rm(join(directory, "node.db"));
+      },
+    }),
+  ).rejects.toMatchObject({ code: "restore.archive_incomplete", params: { missing: "node.dump" } });
+  expect(await readFile(identity, "utf8")).toBe("original identity");
 });
 
 it("the admission check's folder holds the backup's node copy, not an empty node.db", async () => {

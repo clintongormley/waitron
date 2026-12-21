@@ -1,3 +1,4 @@
+import * as migrations from "@waitron/migrations";
 import {
   TEST_BUCKET,
   TEST_SEALING_KEY,
@@ -38,7 +39,7 @@ import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { generateNodeKeyPair } from "@waitron/membership";
 import { signPointer, writePointer } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
-import { copyFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import { mintMasterKey } from "./testing/master-key.js";
 import { locationWrittenAt } from "./testing/stream-location.js";
 import { heldBackupKey } from "./testing/backup-key.js";
@@ -205,6 +206,47 @@ it("a staged folder with no node.db is refused as incomplete, and no node.db is 
     });
     expect(await readdir(folder)).not.toContain("node.db");
   } finally {
+    await copy.discard();
+  }
+});
+
+it.each(["damaged", "unmigrated"])("preview refuses a %s node file", async (kind) => {
+  const copy = await validateArtifact(args());
+  try {
+    await writeFile(
+      join(dirname(copy.databasePath), "node.db"),
+      kind === "damaged" ? "invalid database" : "",
+    );
+    await expect(
+      previewModule.readRecoveryCopyPreview(copy, "source", { modules, migrationsRoot: null }),
+    ).rejects.toMatchObject({
+      code: "restore.archive_incomplete",
+      params: { missing: "node.dump" },
+    });
+  } finally {
+    await copy.discard();
+  }
+});
+
+it.each(["before migration", "on reopen"])("preview never recreates node.db %s", async (phase) => {
+  const copy = await validateArtifact(args());
+  const folder = dirname(copy.databasePath);
+  const migrate = migrations.applyMigrations;
+  const spy = vi.spyOn(migrations, "applyMigrations").mockImplementationOnce(async (...params) => {
+    if (phase === "on reopen") await migrate(...params);
+    await rm(join(folder, "node.db"));
+    if (phase === "before migration") await migrate(...params);
+  });
+  try {
+    await expect(
+      previewModule.readRecoveryCopyPreview(copy, "source", { modules, migrationsRoot: null }),
+    ).rejects.toMatchObject({
+      code: "restore.archive_incomplete",
+      params: { missing: "node.dump" },
+    });
+    expect(await readdir(folder)).not.toContain("node.db");
+  } finally {
+    spy.mockRestore();
     await copy.discard();
   }
 });

@@ -770,6 +770,14 @@ describe("validateArtifact / writeValidated", () => {
     const entries = allEntries.filter((entry) => entry.name !== "db.dump");
     const validated = await validateDatabaseEntries(entries, databasePath, deps());
     expect(validated.databasePath).toBe(databasePath);
+    const nodePath = join(stagingDir, "node.db");
+    expect(await readFile(nodePath)).toEqual(NODE_BYTES);
+    expect((await stat(nodePath)).mode & 0o777).toBe(0o600);
+    await writeFile(nodePath, "existing");
+    await expect(validateDatabaseEntries(entries, databasePath, deps())).rejects.toMatchObject({
+      code: "EEXIST",
+    });
+    expect(await readFile(nodePath, "utf8")).toBe("existing");
     await validated.discard();
     expect(await readFile(databasePath)).toEqual(VENUE_BYTES);
     await expect(validateDatabaseEntries(allEntries, databasePath, deps())).rejects.toMatchObject({
@@ -1411,7 +1419,9 @@ describe("restore hooks (identity phase)", () => {
     );
     expect(order).toEqual(["migrate", "hook"]);
     // The venue DIRECTORY, not a connection string: `applyMigrations` opens the two files itself.
-    expect(migrate).toHaveBeenCalledWith(venueDir, expect.any(Array));
+    expect(migrate).toHaveBeenCalledWith(venueDir, expect.any(Array), {
+      requireExistingNode: true,
+    });
     expect(await readFile(join(stateDir, "secrets.env"), "utf8")).toBe(SECRET);
   });
 

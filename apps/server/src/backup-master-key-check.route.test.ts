@@ -1,3 +1,4 @@
+import * as restore from "./restore.js";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -221,6 +222,26 @@ it.each(["missing", "wrong ring"] as const)(
     expect(await scratch()).toEqual([]);
   },
 );
+
+it("missing node.db fails Check backup even with a venue credential", async () => {
+  await archive();
+  const open = restore.openStagedCopy;
+  let files: string[] | undefined;
+  vi.spyOn(restore, "openStagedCopy").mockImplementationOnce(async (folder) => {
+    await rm(join(folder, "node.db"));
+    try {
+      return await open(folder);
+    } finally {
+      files = await readdir(folder);
+    }
+  });
+  const response = await fixture().post(check, { masterKey: current.secret });
+  expect(files).toBeDefined();
+  expect(files).not.toContain("node.db");
+  expect(response.status).toBe(422);
+  expect(await errorOf(response)).toMatchObject({ code: "backup.archive_invalid" });
+  expect((await activities()).some(({ kind }) => kind === "backup.master_key_checked")).toBe(false);
+});
 
 it("uses the box's saved signing key when the copied venue vault is empty", async () => {
   await withTransaction(suite.db, async (tx) => {

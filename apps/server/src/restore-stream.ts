@@ -4,11 +4,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { backupKey, loadKeyRing, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { openVenueDatabase, readVenue, taxpayer, type VenueDatabase } from "@waitron/db";
-import { manifestSets } from "@waitron/migrations";
-import { assertNotAhead } from "@waitron/provisioning";
+import { readVenue, taxpayer, type Transaction } from "@waitron/db";
+import { DatabaseSync } from "node:sqlite";
+import { assertCopyNotAhead } from "./spare-copy.js";
 import { AppError, decodeMasterKeyCode, hasCode, isAppError } from "@waitron/shared";
-import { SCRATCH_DIR, VENUE_FILE } from "@waitron/store";
+import { connectionPair, drizzleNodeSqlite, SCRATCH_DIR, VENUE_FILE } from "@waitron/store";
 import {
   PROBE_PREFIX,
   bucketClockOffset,
@@ -33,7 +33,7 @@ import type { Logger } from "./logger.js";
 import {
   openStagedCopy,
   validateDatabaseEntries,
-  writeStagedNodeCopy,
+  validateDatabaseEntriesWithoutStagingNode,
   writeValidated,
   type PlacementDeps,
   type RestoreOperationRunner,
@@ -232,17 +232,17 @@ async function scratchFolder(stateDir: string, prefix: string): Promise<string> 
   return mkdtemp(join(parent, prefix));
 }
 
-async function readRestoredVenue(store: VenueDatabase, nodeId: string): Promise<RestoredVenue> {
-  const [taxpayerRow] = await store.venue
+async function readRestoredVenue(db: Transaction, nodeId: string): Promise<RestoredVenue> {
+  const [taxpayerRow] = await db
     .select({ legalName: taxpayer.legalName, taxId: taxpayer.taxId })
     .from(taxpayer)
     .where(eq(taxpayer.id, 1));
   if (taxpayerRow === undefined) throw new AppError("restore.identity_unknown", { nodeId });
   let venue;
   try {
-    if (!(await tableExists(store.venue, "settings")))
+    if (!(await tableExists(db, "settings")))
       throw new AppError("restore.identity_unknown", { nodeId });
-    venue = await readVenue(store.venue);
+    venue = await readVenue(db);
   } catch (error) {
     if (
       isAppError(error) &&
@@ -285,21 +285,28 @@ async function readRestoredCopy(args: {
       integrityFailed(args.log, "timeout");
     throw error;
   }
-  let store: VenueDatabase;
+  const connection = new DatabaseSync(join(args.directory, VENUE_FILE), {
+    allowExtension: false,
+    open: false,
+  });
   try {
-    store = await openVenueDatabase(args.directory);
-  } catch {
-    integrityFailed(args.log);
-  }
-  try {
-    await assertNotAhead(store, manifestSets(), args.migrationsRoot);
-    const sealed = (await tableExists(store.venue, "node_sealed_state"))
-      ? await readSealedStateRow(store.venue, nodeId)
+    try {
+      connection.open();
+      connection.exec("pragma journal_mode = wal");
+    } catch {
+      integrityFailed(args.log);
+    }
+    const db = drizzleNodeSqlite(connectionPair(connection, connection), {
+      schema: {},
+    }) as unknown as Transaction;
+    await assertCopyNotAhead(db, args.migrationsRoot);
+    const sealed = (await tableExists(db, "node_sealed_state"))
+      ? await readSealedStateRow(db, nodeId)
       : null;
     if (sealed === null) throw new AppError("restore.stream_state_missing", { nodeId });
-    return { sealed, venue: await readRestoredVenue(store, nodeId) };
+    return { sealed, venue: await readRestoredVenue(db, nodeId) };
   } finally {
-    await store.close();
+    if (connection.isOpen) connection.close();
   }
 }
 
@@ -487,11 +494,6 @@ export async function prepareStreamRestore(
       log: deps.log,
     });
     const entries = unsealNodeState(sealed, masterKey);
-    // A sealed state with no node copy is refused when its entries are validated.
-    await writeStagedNodeCopy(
-      databasePath,
-      entries.find((entry) => entry.name === "node.dump")?.bytes,
-    );
     deps.log("info", "restore.stream_prepared", { generation });
     return {
       databasePath,
@@ -510,6 +512,7 @@ export async function prepareStreamRestore(
 }
 
 export interface WriteStreamArgs extends PlacementDeps {
+  stageNode?: boolean;
   databasePath: string;
   entries: ArchiveEntry[];
 }
@@ -520,8 +523,9 @@ export async function writeStreamRestore(
   args: WriteStreamArgs,
   prepareModuleOperations?: (copy: ValidatedArtifact) => Promise<RestoreOperationRunner>,
 ): Promise<void> {
-  const { databasePath, entries, ...deps } = args;
-  const validated = await validateDatabaseEntries(entries, databasePath, deps);
+  const { databasePath, entries, stageNode, ...deps } = args;
+  const validate = stageNode ? validateDatabaseEntries : validateDatabaseEntriesWithoutStagingNode;
+  const validated = await validate(entries, databasePath, deps);
   try {
     const withModuleOperations = await prepareModuleOperations?.(validated);
     await writeValidated(validated, {
@@ -555,7 +559,7 @@ export async function restoreFromStream(
       throw new AppError("restore.stream_venue_unconfirmed", { ...prepared.venue });
     }
     await writeStreamRestore(
-      { ...deps, databasePath: prepared.databasePath, entries: prepared.entries },
+      { ...deps, databasePath: prepared.databasePath, entries: prepared.entries, stageNode: true },
       prepareModuleOperations === undefined
         ? undefined
         : (copy) => prepareModuleOperations(copy, prepared.sourceId),

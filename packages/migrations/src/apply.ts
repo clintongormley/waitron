@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { openVenueDatabase, removeChangeFeed, runMigrations, type Database } from "@waitron/db";
+import {
+  openVenueDatabase,
+  removeChangeFeed,
+  runMigrations,
+  type Database,
+  type OpenVenueOptions,
+} from "@waitron/db";
 import { AppError, sqliteFailureOf } from "@waitron/shared";
 import {
   installAppendOnlyTriggers,
@@ -48,6 +54,7 @@ const LOCK_WAIT_MS = 120_000;
 export async function applyMigrations(
   directory: string,
   options: readonly VenueMigrationOptions[],
+  openOptions?: Pick<OpenVenueOptions, "requireExistingNode">,
 ): Promise<void> {
   for (const set of options) assertNoNodeAppendOnly(set);
   // Before the venue file is opened, not after: the store's open takes `venue.lock`, which refuses a
@@ -55,7 +62,7 @@ export async function applyMigrations(
   await mkdir(directory, { recursive: true });
   const lock = openLock(join(directory, LOCK_FILE), LOCK_WAIT_MS);
   try {
-    await migrateEverySet(directory, options);
+    await migrateEverySet(directory, options, openOptions);
   } finally {
     // No commit: nothing was written, and closing releases the lock.
     lock.release();
@@ -82,8 +89,9 @@ function assertNoNodeAppendOnly(set: VenueMigrationOptions): void {
 async function migrateEverySet(
   directory: string,
   options: readonly VenueMigrationOptions[],
+  openOptions?: Pick<OpenVenueOptions, "requireExistingNode">,
 ): Promise<void> {
-  const store = await openVenueDatabase(directory);
+  const store = await openVenueDatabase(directory, openOptions);
   try {
     await removeChangeFeed(store.venue);
     // Sets apply in the order the caller passes. Boot derives it from each module's declared

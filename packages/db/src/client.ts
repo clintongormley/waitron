@@ -26,6 +26,8 @@ export interface OpenVenueOptions {
    * folder. Default true.
    */
   readonly exclusive?: boolean;
+  /** Restore copies need openStagedCopy or migrateStagedCopy because an ordinary open creates a missing node.db. */
+  readonly requireExistingNode?: boolean;
 }
 
 export type Schema = typeof schema;
@@ -85,6 +87,7 @@ export async function openVenueDatabase(
       venueSchema: schema,
       nodeSchema: schema,
       exclusive: options.exclusive,
+      requireExistingNode: options.requireExistingNode,
     }),
   );
   return { venue: store.venue, node: store.node as NodeDatabase, close: store.close };
