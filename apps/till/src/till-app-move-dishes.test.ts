@@ -26,6 +26,7 @@ import {
   api,
   drillFormFactor,
   emit,
+  floor,
   flush,
   lock,
   mountApp,
@@ -2033,17 +2034,16 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
       .fn()
       .mockRejectedValueOnce(unanswered)
       .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 });
-    const { el, order } = await moveToBill2(move, {
+    const { el } = await moveToBill2(move, {
       getTablesState: vi.fn(async () => [
         table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
         table7,
       ]),
-      setPartyGuestCount: vi.fn(async () => ({ revision: 4, guestCount: 4 })),
     });
     changed = true;
-    emit(order, "guests-party", { guestCount: 4 });
+    emit(floor(el)!, "floor-refresh", { poll: true });
     await flush(el, 6);
-    expect(tableOrder(el)!.party!.revision).toBe(4);
+    expect(floor(el)!.tables.find((row) => row.id === "t4")?.party?.revision).toBe(4);
 
     answerButton(el, "discard").click();
     await flush(el, 6);
