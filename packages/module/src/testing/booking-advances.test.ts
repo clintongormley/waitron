@@ -32,5 +32,13 @@ it("refuses every booking payment verb and describes no payments", async () => {
       personId: "p",
     }),
   ).rejects.toEqual(refusal);
+  await expect(
+    advances.giveBackBookingAdvance(tx, {
+      saleId: "s",
+      payment: { saleId: "s", amount: decimal("1.00"), invoiceNumber: "S/1" },
+      authz: { managementSessionId: "m" },
+      personId: "p",
+    }),
+  ).rejects.toEqual(refusal);
   await expect(advances.describeAdvances(tx, ["s"])).resolves.toEqual([]);
 });

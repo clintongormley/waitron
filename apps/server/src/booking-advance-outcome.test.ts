@@ -808,25 +808,6 @@ describe("describeAdvances: what became of a payment, and how its corrective wou
     ]);
   });
 
-  it("a ticket emailed reads no way for its corrective when the caller does not ask for it", async () => {
-    const asked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const notAsked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    await emailPayment(asked.advanceSaleId, "ana@example.com");
-    await emailPayment(notAsked.advanceSaleId, "ana@example.com");
-
-    const described = await inTx(venue(), (tx) =>
-      services().describeAdvances(
-        tx,
-        [asked.advanceSaleId, notAsked.advanceSaleId],
-        new Set([asked.advanceSaleId]),
-      ),
-    );
-    expect(described.map(({ waiting, correctiveGoes }) => ({ waiting, correctiveGoes }))).toEqual([
-      { waiting: true, correctiveGoes: "email" },
-      { waiting: true, correctiveGoes: null },
-    ]);
-  });
-
   it("a ticket never emailed reads none, and nothing is queued for its corrective", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
 

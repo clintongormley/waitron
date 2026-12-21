@@ -40,9 +40,8 @@ export interface DescribedAdvance {
   left: Decimal | null;
   /** What a No-show or Cancel recorded for it, on the venue day its corrective was issued. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** While it is waiting, how the corrective a No-show or Cancel would file now goes, decided as
-   * that filing decides; null when it is not waiting, or when the caller of `describeAdvances` left
-   * it out of `correctiveFor`. */
+  /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
+   * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. */
@@ -69,6 +68,15 @@ export interface CreditBookingAdvancesRequest {
   personId: string;
 }
 
+/** A booking's waiting payment Refund… gives back whole, as the person's confirmation named it. */
+export interface GiveBackBookingAdvanceRequest {
+  saleId: string;
+  payment: ConfirmedAdvance;
+  /** The dashboard session whose person must hold `sale.rectify`. */
+  authz: { managementSessionId: string };
+  personId: string;
+}
+
 /** A payment `creditBookingAdvances` credited, by the corrective it filed. */
 export interface CreditedAdvance {
   saleId: string;
@@ -87,13 +95,8 @@ export interface BookingAdvanceServices {
     tx: Transaction,
     req: IssueBookingAdvanceRequest,
   ): Promise<{ saleId: string }>;
-  /** In `saleIds`' order. `correctiveGoes` is read only for the payments in `correctiveFor`, when
-   * given. */
-  describeAdvances(
-    tx: Transaction,
-    saleIds: readonly string[],
-    correctiveFor?: ReadonlySet<string>,
-  ): Promise<DescribedAdvance[]>;
+  /** In `saleIds`' order. */
+  describeAdvances(tx: Transaction, saleIds: readonly string[]): Promise<DescribedAdvance[]>;
   /**
    * Credits whole each of `saleIds` still waiting, recording `outcome`, once those are exactly
    * `payments`; refuses `booking.payments_changed` otherwise.
@@ -101,6 +104,15 @@ export interface BookingAdvanceServices {
   creditBookingAdvances(
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
+  ): Promise<CreditedAdvance[]>;
+  /**
+   * Gives back whole the payment `req.saleId` while it is waiting, once what is left of it is
+   * `req.payment`; refuses `advance.not_waiting` when it is not waiting, and
+   * `booking.payments_changed` when `req.payment` names another amount or document.
+   */
+  giveBackBookingAdvance(
+    tx: Transaction,
+    req: GiveBackBookingAdvanceRequest,
   ): Promise<CreditedAdvance[]>;
   emailBookingAdvance(
     tx: Transaction,

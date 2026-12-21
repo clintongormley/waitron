@@ -30,7 +30,7 @@ import { paymentOnAccountLines } from "./bill-advances.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
-import { creditBookingAdvances } from "./booking-advance-outcome.js";
+import { creditBookingAdvances, giveBackBookingAdvance } from "./booking-advance-outcome.js";
 import { pinnedAt } from "./issue-moment.js";
 import { optionalDocument } from "./optional-document.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -210,14 +210,12 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
 }
 
 /** Each advance by its current document: a ticket made a full invoice reads as that invoice. A
- * waiting one's corrective way, when `correctiveFor` holds it or is absent, is read from `cfg`'s
- * origin as {@link wholeCreditGoes} reads it. */
+ * waiting one's corrective way is read from `cfg`'s origin as {@link wholeCreditGoes} reads it. */
 export async function describeAdvances(
   tx: Transaction,
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
   saleIds: readonly string[],
-  correctiveFor?: ReadonlySet<string>,
 ): Promise<DescribedAdvance[]> {
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
@@ -226,9 +224,7 @@ export async function describeAdvances(
   const billTables = await billTablesOf(tx, saleIds);
   const targets = await correctionTargetsFor(
     tx,
-    [...waiting.keys()]
-      .filter((saleId) => correctiveFor?.has(saleId) ?? true)
-      .map((saleId) => brandSaleId(saleId)),
+    [...waiting.keys()].map((saleId) => brandSaleId(saleId)),
   );
   const venue = targets.size === 0 ? {} : await readVenuePrinters(tx);
   const described: DescribedAdvance[] = [];
@@ -265,9 +261,9 @@ export function bookingAdvanceServices(
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),
-    describeAdvances: (tx, saleIds, correctiveFor) =>
-      describeAdvances(tx, deps, fromDashboard(), saleIds, correctiveFor),
+    describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),
     creditBookingAdvances: (tx, req) => creditBookingAdvances(tx, deps, fromDashboard(), req),
+    giveBackBookingAdvance: (tx, req) => giveBackBookingAdvance(tx, deps, fromDashboard(), req),
     emailBookingAdvance: async (tx, saleId, req) => {
       const document = (await currentDocuments(tx, [saleId])).get(saleId)!;
       return requestEmailDelivery(tx, document.documentSaleId, {
