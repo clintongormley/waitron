@@ -51,6 +51,8 @@ async function holding(width = 390) {
 
 async function chooseKeep(el: TillTableOrderScreen) {
   const picker = await openDraftLine(el, 0);
+  const panel = picker.shadowRoot!.querySelector("wt-full-screen-panel")!;
+  for (const rise of panel.getAnimations()) rise.finish();
   await userEvent.click(keep(el)!);
   await el.updateComplete;
   expect(kept(el)?.textContent?.trim()).toBe(t("table.flag_kept"));
