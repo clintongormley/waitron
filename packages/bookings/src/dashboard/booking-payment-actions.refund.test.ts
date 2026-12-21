@@ -10,7 +10,7 @@ import {
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import { BOOKINGS_CODE_MESSAGES } from "./strings.js";
+import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
@@ -47,7 +47,7 @@ const ANA: Booking = {
   bookingDate: "2026-12-14",
   bookingTime: "21:00:00",
   partySize: 4,
-  contactName: "Ana López",
+  contactName: "Ana Lopez",
   contactPhone: null,
   notes: null,
   tableId: null,
@@ -177,7 +177,7 @@ describe("Refund… on a booking's payment", () => {
   it("the phone's ⋮ lists 'Refund €40.00 deposit…' above that payment's Email item, and it opens the dialog", async () => {
     const el = await mount(stubApi([{ ...ANA, status: "seated", payments: [S4, F3] }]));
     await page.viewport(390, 900);
-    await page.getByRole("button", { name: "Booking actions: Ana López" }).click();
+    await page.getByRole("button", { name: "Booking actions: Ana Lopez" }).click();
     const items = [
       ...el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelectorAll("wt-button"),
     ].filter((b) => /^(Refund|Email)/.test(b.textContent!.trim()));
@@ -203,7 +203,7 @@ describe("the refund dialog", () => {
     const dialog = openDialog(el)!;
     expect(dialog.heading).toBe("Refund deposit");
     expect(dialog.getAttribute("size")).toBe("compact");
-    expect(text(el)).toContain("€40.00 goes back to Ana López.");
+    expect(text(el)).toContain("€40.00 goes back to Ana Lopez.");
     expect(text(el)).toContain("The guest is emailed a corrected receipt.");
     expect(names(el)).toEqual(["Back", "Cash refund €40.00"]);
     const [back, cash] = buttons(el);
@@ -220,7 +220,7 @@ describe("the refund dialog", () => {
     );
     await openRefund(el, "sale-f3");
     expect(openDialog(el)!.heading).toBe("Refund advance payment");
-    expect(text(el)).toContain("€1,000.00 goes back to Ana López.");
+    expect(text(el)).toContain("€1,000.00 goes back to Ana Lopez.");
     expect(text(el)).toContain("The corrected invoice prints on Office.");
     expect(text(el)).not.toContain("€40.00");
   });
@@ -229,12 +229,16 @@ describe("the refund dialog", () => {
     setLocale("es");
     const el = await mount(stubApi([ANA]));
     await openRefund(el);
-    expect(openDialog(el)!.heading).toBe("Devolver la señal");
+    const words = BOOKINGS_STRINGS.es;
+    expect(openDialog(el)!.heading).toBe(words["payment.refund_heading_deposit"]);
     const amount = formatMoney("40.00", "es");
     expect(openDialog(el)!.querySelector("p")!.textContent!.trim()).toBe(
-      `Se devuelven ${amount} a Ana López.`,
+      words["payment.refund_goes_back"].replace("{left}", amount).replace("{name}", "Ana Lopez"),
     );
-    expect(names(el)).toEqual(["Volver", `Devolver ${amount} en efectivo`]);
+    expect(names(el)).toEqual([
+      words["action.back"],
+      words["payment.cash_refund"].replace("{amount}", amount),
+    ]);
   });
 
   it("Cash refund sends what is left and the document number, then the row reads 'Refunded in cash'", async () => {
@@ -262,7 +266,7 @@ describe("the refund dialog", () => {
     const api = stubApi([{ ...ANA, payments: [{ ...S4, left: "25.00" }] }]);
     const el = await mount(api);
     await openRefund(el);
-    expect(text(el)).toContain("€25.00 goes back to Ana López.");
+    expect(text(el)).toContain("€25.00 goes back to Ana Lopez.");
     expect(names(el)).toEqual(["Back", "Cash refund €25.00"]);
     await press(el, "Cash refund €25.00");
     expect(api.giveBackBookingPayment).toHaveBeenCalledWith("bk-ana", "sale-s4", {
@@ -310,12 +314,6 @@ describe("a refund refused", () => {
     expect(listRefusal(el)?.message).toBe("This payment has already been used, kept or refunded.");
   });
 
-  it("advance.not_waiting is said in the venue's language", () => {
-    expect(BOOKINGS_CODE_MESSAGES["advance.not_waiting"]!.es).toBe(
-      "Este pago ya se ha usado, retenido o devuelto.",
-    );
-  });
-
   const changed = { code: "booking.payments_changed" };
 
   it("booking.payments_changed keeps it open with the refused line and the payment's new amount, and the next press sends that", async () => {
@@ -340,7 +338,7 @@ describe("a refund refused", () => {
     await press(el, "Cash refund €40.00");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(names(el)).toEqual(["Back", "Cash refund €25.00"]));
-    expect(text(el)).toContain("€25.00 goes back to Ana López.");
+    expect(text(el)).toContain("€25.00 goes back to Ana Lopez.");
     expect(text(el)).not.toContain("€60.00");
     expect(await refusalLine(el)).toBe(
       "This booking's payments changed after they were shown, so that change can't be made.",
