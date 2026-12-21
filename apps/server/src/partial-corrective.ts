@@ -4,7 +4,7 @@ import {
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { and, desc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceDeliveries,
@@ -96,8 +96,10 @@ export async function correctiveReceiptPrints(
   );
 }
 
-export type CorrectionReceiptPrint = OriginalReceiptPrint & {
-  /** The corrective was filed at the device asking. */
+export type CorrectionReceiptPrint = {
+  status: OriginalReceiptPrint["status"];
+  /** True only on the answer to the request that filed the corrective: nothing records the device
+   * a filing delivered its receipts through. */
   thisDevice: boolean;
 };
 
@@ -110,49 +112,53 @@ const PRINT_ORDER: readonly OriginalReceiptPrint["status"][] = [
 ];
 
 /**
- * How the receipts a filing printed stand: the corrective `correctiveSaleId` and, for each deposit
- * whose deduction line it reverses, the newest corrective of that deposit, keeping only receipts'
- * that were not emailed. Answers the one furthest from printed; undefined when none is left.
+ * How the receipts a filing printed stand: of the corrective `correctiveSaleId` and, for each
+ * deposit whose deduction line it reverses, the newest corrective of that deposit's correction
+ * target, leaving out each sale with a counterparty and each with an email delivery that has not
+ * failed. Answers the status furthest from printed; undefined when no sale is left.
  */
 export async function readFilingReceiptPrint(
   tx: Transaction,
   correctiveSaleId: SaleId,
-  deviceId: string | null,
-): Promise<CorrectionReceiptPrint | undefined> {
+): Promise<OriginalReceiptPrint["status"] | undefined> {
   const reversed = alias(saleLines, "reversed");
   const deposits = await tx
     .selectDistinct({ id: reversed.deductsSaleId })
     .from(saleLines)
     .innerJoin(reversed, eq(reversed.id, saleLines.correctsLineId))
     .where(and(eq(saleLines.saleId, correctiveSaleId), isNotNull(reversed.deductsSaleId)));
-  const targets = await correctionTargetsFor(
-    tx,
-    deposits.map(({ id }) => brandSaleId(id!)),
-  );
-  const credits = await Promise.all(
-    [...targets.values()].map(async (target) => {
-      const [credit] = await tx
-        .select({ id: sales.id })
-        .from(sales)
-        .where(eq(sales.correctsSaleId, target))
-        .orderBy(desc(sql`${sales}.rowid`))
-        .limit(1);
-      return credit?.id;
-    }),
-  );
+  const targets = [
+    ...(
+      await correctionTargetsFor(
+        tx,
+        deposits.map(({ id }) => brandSaleId(id!)),
+      )
+    ).values(),
+  ];
+  const newestCredits = tx
+    .select({ rowid: sql`max(${sales}.rowid)` })
+    .from(sales)
+    .where(inArray(sales.correctsSaleId, targets))
+    .groupBy(sales.correctsSaleId);
   const printed = await tx
     .select({ id: sales.id })
     .from(sales)
     .where(
       and(
-        inArray(sales.id, [correctiveSaleId, ...credits.filter((id) => id !== undefined)]),
+        targets.length === 0
+          ? eq(sales.id, correctiveSaleId)
+          : or(eq(sales.id, correctiveSaleId), inArray(sql`${sales}.rowid`, newestCredits)),
         isNull(sales.counterpartyTaxId),
         notExists(
           tx
             .select({ id: invoiceDeliveries.id })
             .from(invoiceDeliveries)
             .where(
-              and(eq(invoiceDeliveries.saleId, sales.id), eq(invoiceDeliveries.medium, "email")),
+              and(
+                eq(invoiceDeliveries.saleId, sales.id),
+                eq(invoiceDeliveries.medium, "email"),
+                ne(invoiceDeliveries.status, "failed"),
+              ),
             ),
         ),
       ),
@@ -162,27 +168,24 @@ export async function readFilingReceiptPrint(
     tx,
     printed.map(({ id }) => id),
   );
-  const worst = [...statuses.values()].reduce((a, b) =>
-    PRINT_ORDER.indexOf(b.status) < PRINT_ORDER.indexOf(a.status) ? b : a,
-  );
-  const [corrective] = await tx
-    .select({ deviceId: sales.deviceId })
-    .from(sales)
-    .where(eq(sales.id, correctiveSaleId));
-  return { ...worst, thisDevice: deviceId !== null && corrective?.deviceId === deviceId };
+  return [...statuses.values()]
+    .map(({ status }) => status)
+    .reduce((a, b) => (PRINT_ORDER.indexOf(b) < PRINT_ORDER.indexOf(a) ? b : a));
 }
 
-/** {@link readFilingReceiptPrint} of the corrective a correction filed, for `cfg`'s device;
- * undefined when it filed none or the read failed, which never undoes the request. */
+/** {@link readFilingReceiptPrint} of the corrective a correction filed, `filedHere` when the
+ * request answered filed it; undefined when it filed none or the read failed, which never undoes
+ * the request. */
 export async function readCorrectionReceiptPrint(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
   { correctiveSaleId }: { correctiveSaleId: string | null },
+  filedHere: boolean,
 ): Promise<CorrectionReceiptPrint | undefined> {
   if (correctiveSaleId === null) return undefined;
-  return optionalDocument(tx, "readFilingReceiptPrint", correctiveSaleId, () =>
-    readFilingReceiptPrint(tx, brandSaleId(correctiveSaleId), cfg.origin.deviceId),
+  const status = await optionalDocument(tx, "readFilingReceiptPrint", correctiveSaleId, () =>
+    readFilingReceiptPrint(tx, brandSaleId(correctiveSaleId)),
   );
+  return status === undefined ? undefined : { status, thisDevice: filedHere };
 }
 
 /**

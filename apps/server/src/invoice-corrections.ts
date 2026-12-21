@@ -126,7 +126,7 @@ export interface InvoiceCorrectionView {
   correctiveSaleId: string | null;
   /** The filed corrective, when it is a full invoice's and reading it did not fail. */
   corrective?: SentCorrective;
-  /** How the receipts its filing printed stand ({@link readFilingReceiptPrint}). */
+  /** How the receipts its filing printed stand ({@link readCorrectionReceiptPrint}), when it printed any and reading them did not fail. */
   receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the
@@ -452,16 +452,18 @@ export async function readFiledCorrective(
   return corrective ?? null;
 }
 
-/** The correction `correctionId`, its refunds and what filing it would file now. */
+/** The correction `correctionId`, its refunds and what filing it would file now; `filedHere` when
+ * the request answered filed it. */
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   cfg: DeviceRequestConfig,
   correctionId: string,
+  filedHere = false,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
   const corrective = await readFiledCorrective(tx, cfg, row);
-  const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
+  const receiptPrint = await readCorrectionReceiptPrint(tx, row, filedHere);
   return {
     ...view,
     ...(corrective == null ? {} : { corrective }),
@@ -713,7 +715,7 @@ export async function fileInvoiceCorrectionNow(
     cfg.origin,
     request.expectedSplit,
   );
-  return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
+  return readInvoiceCorrection(tx, deps.backend, cfg, correctionId, true);
 }
 
 /**

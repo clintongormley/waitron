@@ -26,6 +26,7 @@ import {
   setProfileServiceAccess,
 } from "@waitron/venue-service";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { asLaterRead } from "./testing/later-read.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -65,6 +66,18 @@ vi.mock("node:crypto", async (importOriginal) =>
 vi.mock("./invoice-correction-cash.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./invoice-correction-cash.js")>();
   return { ...actual, correctionCashPermission: vi.fn(actual.correctionCashPermission) };
+});
+/** While `on`, every read of how a sale's original receipt printed throws. */
+const printReadFault = vi.hoisted(() => ({ on: false }));
+vi.mock("./receipt-print.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./receipt-print.js")>();
+  return {
+    ...real,
+    readOriginalReceiptPrints: (...args: Parameters<typeof real.readOriginalReceiptPrints>) =>
+      printReadFault.on
+        ? Promise.reject(new Error("injected receipt-print fault"))
+        : real.readOriginalReceiptPrints(...args),
+  };
 });
 
 let venue: BillVenue;
@@ -803,10 +816,12 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     const twoDaysLater = venue.appWith({ clock: clockAt(Date.now() + 2 * 86_400_000) });
     const again = (cookie: string) =>
       send(twoDaysLater, cookie, "POST", `/api/invoice-corrections/${id}/cash`, ask);
-    expect(await again(await cookieFor({ personId: corrector, pin: "3579" }))).toEqual({
-      status: 200,
-      json: { ...first.json, replayed: true },
-    });
+    expect(await again(await cookieFor({ personId: corrector, pin: "3579" }))).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...first.json, replayed: true },
+      }),
+    );
     const neither = await personHolding(venue.db, ["sale.rectify"], {
       pinHash: fixturePinHash("9753"),
     });
@@ -843,10 +858,12 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
     const after = counts();
 
     const resend = { ...ask, override: undefined };
-    expect(await giveCash(id, resend)).toEqual({
-      status: 200,
-      json: { ...first.json, replayed: true },
-    });
+    expect(await giveCash(id, resend)).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...first.json, replayed: true },
+      }),
+    );
     const other = await personHolding(venue.db, ["payment.take", "sale.rectify"], {
       pinHash: fixturePinHash("9753"),
     });
@@ -870,10 +887,12 @@ describe("POST /api/invoice-corrections/:id/cash: who may give it (one refund ru
       status: 403,
       json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
     });
-    expect(await giveCash(id, ask, cookie)).toEqual({
-      status: 200,
-      json: { ...first.json, replayed: true },
-    });
+    expect(await giveCash(id, ask, cookie)).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...first.json, replayed: true },
+      }),
+    );
     expect(counts()).toEqual(after);
   });
 
@@ -919,10 +938,12 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
       drawers: before.drawers + 1,
     });
     const after = counts();
-    expect(await giveCash(id, ask)).toEqual({
-      status: 200,
-      json: { ...first.json, replayed: true },
-    });
+    expect(await giveCash(id, ask)).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...first.json, replayed: true },
+      }),
+    );
     expect(counts()).toEqual(after);
   });
 
@@ -964,10 +985,12 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
       drawers: before.drawers + 1,
     };
     expect(counts()).toEqual(after);
-    expect(await giveCash(id, ask)).toEqual({
-      status: 200,
-      json: { ...paid.json, replayed: true },
-    });
+    expect(await giveCash(id, ask)).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...paid.json, replayed: true },
+      }),
+    );
     expect(await giveCash(id, { ...ask, tenderId: undefined })).toMatchObject({
       status: 409,
       json: { code: "submission.id_reused" },
@@ -1031,10 +1054,12 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(first).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
     const after = counts();
 
-    expect(await giveCash(id, ask)).toEqual({
-      status: 200,
-      json: { ...first.json, replayed: true },
-    });
+    expect(await giveCash(id, ask)).toEqual(
+      asLaterRead({
+        status: 200,
+        json: { ...first.json, replayed: true },
+      }),
+    );
     const tenderId = (first.json as { refunds: { tenderId: string }[] }).refunds[0]!.tenderId;
     expect(await giveCash(id, { ...ask, tenderId })).toMatchObject({
       status: 409,
@@ -1460,13 +1485,27 @@ describe("the corrective invoice's paper", () => {
       }
     }));
 
-  it("a lost answer read again carries it, thisDevice false for another till", () =>
+  it("leaves out how its receipts printed, and still answers the filing, when reading them fails", () =>
+    printingReceipts(async () => {
+      const id = await threeBack();
+      printReadFault.on = true;
+      onTestFinished(() => {
+        printReadFault.on = false;
+      });
+      const filed = await fileNow(id, fileBody());
+      expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
+      const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
+      expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
+      expect(filed.json).not.toHaveProperty("receiptPrint");
+    }));
+
+  it("a lost answer read again carries it, thisDevice false on the filing till as on another", () =>
     printingReceipts(async () => {
       const id = await threeBack();
       expect(await fileNow(id, fileBody())).toMatchObject({ status: 200 });
       expect(await read(id)).toMatchObject({
         status: 200,
-        json: { receiptPrint: { status: "queued", thisDevice: true } },
+        json: { receiptPrint: { status: "queued", thisDevice: false } },
       });
       expect(await read(id, zonedTill.cookie)).toMatchObject({
         status: 200,

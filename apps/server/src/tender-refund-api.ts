@@ -9,7 +9,7 @@ import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { assertDeviceCapability } from "./device-session.js";
-import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { fileCorrectionAutomatically, filedByThisRequest } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
@@ -310,7 +310,9 @@ export function mountTenderRefundApi(
             return false;
           },
         );
-        const answer: TenderRefundAnswer = filed ? { ...settled, filedCorrection: true } : settled;
+        const answer: TenderRefundAnswer = filed
+          ? { ...settled, ...(await filedByThisRequest(commandDeps.db, filing)) }
+          : settled;
         return c.json(answer);
       } catch (error) {
         release?.();

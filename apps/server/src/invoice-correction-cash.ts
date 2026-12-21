@@ -309,10 +309,11 @@ export async function giveCorrectionCash(
     refunds.push(toTenderRefundView(refund));
   }
 
-  if ((await readCorrectionMoney(tx, correctionId)).completed === correction.gross)
+  const files = (await readCorrectionMoney(tx, correctionId)).completed === correction.gross;
+  if (files)
     await fileCorrectionIn(tx, deps, cfg, correctionId, actor.authz, actor.personId, cfg.origin);
   return {
-    correction: await readInvoiceCorrection(tx, deps.backend, cfg, correctionId),
+    correction: await readInvoiceCorrection(tx, deps.backend, cfg, correctionId, files),
     refunds,
     replayed: false,
   };
