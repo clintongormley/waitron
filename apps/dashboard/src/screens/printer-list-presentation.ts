@@ -9,6 +9,7 @@ import type {
   Printer,
   PrinterProfileOffer,
   PrinterStationName,
+  VenuePrinters,
 } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { transportName } from "../i18n/domain.js";
@@ -330,10 +331,15 @@ export function printerReach(
     : "—";
 }
 
+/** What has been read of the printers' uses; "venue" only for a person allowed to read it. */
+export type PrinterUsageRead = ReadonlySet<"profiles" | "stations" | "venue">;
+export type VenuePrinterChoice = Pick<VenuePrinters, "receiptPrinterId" | "invoicePrinterId">;
+
 function printerUseLines(
   row: PrinterTableRow,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
+  venue: VenuePrinterChoice | undefined,
 ): [StringKey, string[]][] {
   const assigned =
     row.kind === "a4"
@@ -370,23 +376,30 @@ function printerUseLines(
       ["printers.use_cash_drawer", profileNames("cash_drawer")],
     );
   }
+  const id = row.kind === "a4" ? row.row.id : row.printer.id;
+  const bookings = [t("printers.prints_booking_payments")];
+  if (row.kind === "receipt" && venue?.receiptPrinterId === id)
+    uses.push(["printers.prints_venue_receipts", bookings]);
+  if (venue?.invoicePrinterId === id) uses.push(["printers.prints_venue_invoices", bookings]);
   return uses.filter(([, names]) => names.length > 0);
 }
 
-function printerUsageRead(
-  row: PrinterTableRow,
-  usageRead: ReadonlySet<"profiles" | "stations">,
-): boolean {
-  return usageRead.has("profiles") && (row.kind === "a4" || usageRead.has("stations"));
+function printerUsageRead(row: PrinterTableRow, usageRead: PrinterUsageRead): boolean {
+  return (
+    usageRead.has("profiles") &&
+    usageRead.has("venue") &&
+    (row.kind === "a4" || usageRead.has("stations"))
+  );
 }
 
 export function printerUses(
   row: PrinterTableRow,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
-  usageRead: ReadonlySet<"profiles" | "stations">,
+  usageRead: PrinterUsageRead,
+  venue: VenuePrinterChoice | undefined,
 ): TemplateResult | string {
-  const lines = printerUseLines(row, profiles, stations);
+  const lines = printerUseLines(row, profiles, stations, venue);
   if (lines.length > 0) {
     return html`${lines.map(([label, names]) => html`<div part="printer-prints">${fill("printers.used_by_profile", { profile: t(label), uses: names.join(", ") })}</div>`)}`;
   }
@@ -399,11 +412,12 @@ export function printerPhoneRow(
   row: PrinterTableRow,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
-  usageRead: ReadonlySet<"profiles" | "stations">,
+  usageRead: PrinterUsageRead,
+  venue: VenuePrinterChoice | undefined,
   testPage: TemplateResult | typeof nothing,
 ): TablePhoneRow {
   const id = row.kind === "receipt" ? row.printer.id : row.row.id;
-  const purposes = printerUseLines(row, profiles, stations).map(([label]) => label);
+  const purposes = printerUseLines(row, profiles, stations, venue).map(([label]) => label);
   if (purposes[0] === "printers.use_receipt" && purposes[1] === "printers.use_payment_slip")
     purposes.splice(0, 2, "printers.list_receipts_and_slips");
   const uses = purposes

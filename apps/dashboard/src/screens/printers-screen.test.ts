@@ -8225,7 +8225,10 @@ it("shows the saved drawer independently of the profiles offering it, and the de
     listPrinterProfiles: vi.fn().mockResolvedValue([]),
     listPrinterStationNames: vi.fn().mockResolvedValue([]),
   });
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api,
+    canManage: true,
+  });
   await flush(el);
   await selectTab(el, "printers");
   expect(text(el, "[data-test=printer-agent-p1]")).toBe("Kitchen agent");
@@ -8318,6 +8321,7 @@ async function openUsedBy(
     api,
     canOpen,
     canChangeProfiles,
+    canManage: true,
   });
   await flush(el);
   await selectTab(el, "printers");
@@ -8436,7 +8440,10 @@ it("says nothing uses a printer that no profile or station names", async () => {
 
 async function openUsedByWith(api: DashboardApi): Promise<PrintersScreen> {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api,
+    canManage: true,
+  });
   await flush(el);
   expect(q(el, "[data-test=printer-section-used-by]")).not.toBeNull();
   return el;
@@ -8501,7 +8508,10 @@ describe.each([
       }),
       { liveData: new LiveData() },
     );
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api,
+      canManage: true,
+    });
     await flush(el);
     const prints = () => text(el, "[data-test=printer-section-used-by]")!;
     const before = prints();
@@ -17887,6 +17897,68 @@ describe("one table for every printer", () => {
     } finally {
       setLocale(before);
     }
+  });
+
+  describe("what the venue's printers print", () => {
+    const noUses = {
+      listPrinterProfiles: vi.fn().mockResolvedValue([]),
+      listPrinterStationNames: vi.fn().mockResolvedValue([]),
+    };
+    const venue = (receiptPrinterId: string | null, invoicePrinterId: string | null) => ({
+      getVenuePrinters: vi
+        .fn()
+        .mockResolvedValue({ receiptPrinterId, invoicePrinterId, revision: 1 }),
+    });
+    const lines = (el: PrintersScreen, id: string) =>
+      [...cellOf(el, id, "prints")!.querySelectorAll('[part="printer-prints"]')].map(
+        (line) => line.textContent,
+      );
+    let locale: string;
+    let viewport: [number, number];
+    beforeEach(() => {
+      locale = currentLocale();
+      viewport = [innerWidth, innerHeight];
+      setLocale("en");
+    });
+    afterEach(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+
+    it("lists the Dashboard's receipts and invoices on the printers the venue chose", async () => {
+      await page.viewport(1280, 900);
+      const { el } = await mountTable({ ...noUses, ...venue("p3", "pp2") });
+      await expect.poll(() => lines(el, "p3")).toEqual(["Dashboard receipts: Booking payments"]);
+      expect(lines(el, "pp2")).toEqual(["Dashboard invoices: Booking payments"]);
+      expect(cellOf(el, "pp1", "prints")!.textContent!.trim()).toBe("Nothing yet");
+    });
+
+    it("lists both on a printer chosen for both", async () => {
+      await page.viewport(1280, 900);
+      const { el } = await mountTable({ ...noUses, ...venue("p3", "p3") });
+      await expect
+        .poll(() => lines(el, "p3"))
+        .toEqual(["Dashboard receipts: Booking payments", "Dashboard invoices: Booking payments"]);
+    });
+
+    it("names both in a phone row", async () => {
+      await page.viewport(390, 844);
+      const { el } = await mountTable({ ...noUses, ...venue("p3", "p3") });
+      await expect
+        .poll(() => rowOf(el, "p3").textContent)
+        .toContain("Dashboard receipts\u00a0· dashboard invoices");
+      expect(rowOf(el, "p3").textContent).not.toContain("Prints nothing yet");
+    });
+
+    it("never says a printer prints nothing to a person who cannot read the venue's choices", async () => {
+      await page.viewport(1280, 900);
+      const getVenuePrinters = vi.fn();
+      const { el, api } = await mountTable({ ...noUses, getVenuePrinters }, false);
+      await expect.poll(() => cellOf(el, "p3", "prints")?.textContent?.trim()).toBe("—");
+      expect(api.getVenuePrinters).not.toHaveBeenCalled();
+      await page.viewport(390, 844);
+      await expect.poll(() => rowOf(el, "p3").textContent).not.toContain("nothing yet");
+    });
   });
 
   it("shows the last delivering network agent, reporting local agents and the registered office agent", async () => {

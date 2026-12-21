@@ -23,6 +23,7 @@ import {
   printerStatusLabel,
   printerTime,
   type PrinterTableRow,
+  type PrinterUsageRead,
 } from "./printer-list-presentation.js";
 
 export const printerDetailsStyles = css`
@@ -110,7 +111,7 @@ interface PrinterDetails {
   profiles: PrinterProfileOffer[];
   stations: PrinterStationName[];
   /** Holds only the reads that answered and are not failing: without one, no usage does not mean none. */
-  usageRead: ReadonlySet<"profiles" | "stations">;
+  usageRead: PrinterUsageRead;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
   /** Unread, or not readable by this person, when undefined. */
@@ -428,7 +429,7 @@ function renderPrints(
     className: "used-by",
     rows,
     after:
-      rows.length === 0 && details.usageRead.size === 2
+      rows.length === 0 && details.usageRead.size === 3
         ? html`<div class="used-by-nothing" data-test="printer-used-by-nothing">
             ${emptyReadMessage(t("printers.used_by_nothing"))}
           </div>`

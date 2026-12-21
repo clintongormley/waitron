@@ -146,6 +146,7 @@ import {
   printerStatusColumn,
   printerUses,
   type PrinterTableRow,
+  type PrinterUsageRead,
 } from "./printer-list-presentation.js";
 import {
   movePrintoutColumn,
@@ -828,7 +829,7 @@ export class PrintersScreen extends LitElement {
   @state() private printerProfiles: PrinterProfileOffer[] = [];
   @state() private printerStations: PrinterStationName[] = [];
   /** Which of the Used by reads have answered: until both have, no usage does not mean none. */
-  @state() private usageRead: ReadonlySet<"profiles" | "stations"> = new Set();
+  @state() private usageRead: PrinterUsageRead = new Set();
 
   @state() private deletingAgent: PrintAgentRow | null = null;
   #agentDeleteOpener: HTMLElement | null = null;
@@ -1172,7 +1173,12 @@ export class PrintersScreen extends LitElement {
         this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
       }),
       ...(this.canManage
-        ? [this.#queries.watch("getVenuePrinters", [], (doc) => void (this.venuePrinters = doc))]
+        ? [
+            this.#queries.watch("getVenuePrinters", [], (doc) => {
+              this.venuePrinters = doc;
+              this.usageRead = new Set([...this.usageRead, "venue"]);
+            }),
+          ]
         : []),
       this.#queries.watch("pairingMode", [], (pairing) => {
         this.pairing = pairing;
@@ -1262,6 +1268,7 @@ export class PrintersScreen extends LitElement {
     const answering = new Set(this.usageRead);
     if (this.#queries.failing("listPrinterProfiles")) answering.delete("profiles");
     if (this.#queries.failing("listPrinterStationNames")) answering.delete("stations");
+    if (this.#queries.failing("getVenuePrinters")) answering.delete("venue");
     return answering;
   }
 
@@ -3618,7 +3625,14 @@ export class PrintersScreen extends LitElement {
         key: "prints",
         choosable: "shown",
         label: t("printers.list_prints"),
-        cell: (r) => printerUses(r, this.printerProfiles, this.printerStations, this.usageRead),
+        cell: (r) =>
+          printerUses(
+            r,
+            this.printerProfiles,
+            this.printerStations,
+            this.usageRead,
+            this.venuePrinters,
+          ),
       },
       {
         key: "reachedThrough",
@@ -3814,6 +3828,7 @@ export class PrintersScreen extends LitElement {
                 this.printerProfiles,
                 this.printerStations,
                 this.usageRead,
+                this.venuePrinters,
                 row.kind === "a4" ? this.#testPages.noteFor(row.row) : nothing,
               )}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
