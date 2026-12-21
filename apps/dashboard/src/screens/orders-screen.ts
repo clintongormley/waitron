@@ -12,6 +12,7 @@ import {
   encodePathSegment,
   navigationGuardFor,
   pageTitleStyles,
+  itemEditLink,
   rowLinkChevron,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -505,14 +506,19 @@ export class OrdersScreen extends LitElement {
               canPrintFromRow(row)
                 ? html`<wt-row-actions
                     label=${`${t("orders.col.actions")}: ${row.invoiceNumber ?? row.label ?? row.id}`}
-                    ><wt-button
-                      icon="menu-open"
-                      @click=${(event: Event) => {
-                        event.stopPropagation();
-                        void this.#openDetails(row.id, event.currentTarget as HTMLElement);
-                      }}
-                      >${t("orders.view")}</wt-button
-                    ><wt-button
+                    >${itemEditLink({
+                      test: "view-order",
+                      href: this.#orderPath(row.id),
+                      disabled: false,
+                      icon: "menu-open",
+                      content: t("orders.view"),
+                      open: (link) => {
+                        const trigger = link
+                          .closest("wt-row-actions")!
+                          .shadowRoot!.querySelector<HTMLButtonElement>('button[part="trigger"]')!;
+                        void this.#openDetails(row.id, trigger);
+                      },
+                    })}<wt-button
                       icon="menu-print"
                       @click=${(event: Event) => {
                         event.stopPropagation();

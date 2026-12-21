@@ -948,6 +948,27 @@ describe("dashboard Orders", () => {
     expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBe(ROW.id);
   });
 
+  it("View details shares the filtered row link and leaves Ctrl-click to the browser", async () => {
+    history.replaceState(null, "", "/orders/status/paid/q/gin%20");
+    const { el } = await loaded();
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
+    const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>('button[part="trigger"]')!;
+    await userEvent.click(trigger);
+    const view = menu.querySelector<HTMLAnchorElement>("a[href]");
+    expect(view?.pathname).toBe(`/orders/order/${ROW.id}/status/paid/q/gin%20`);
+    const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    await userEvent.click(view!, { modifiers: ["Control"] });
+    expect(location.pathname).toBe("/orders/status/paid/q/gin%20");
+    expect(detail.orderId).not.toBe(ROW.id);
+    if (!view!.getClientRects().length) await userEvent.click(trigger);
+    await userEvent.click(view!);
+    await expect.poll(() => detail.orderId).toBe(ROW.id);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  });
+
   it("A1844 drags a named order link and opens it on click with Back and Forward", async () => {
     const list = "/orders/status/paid/q/gin%20";
     const address = `/orders/order/${ROW.id}/status/paid/q/gin%20`;
@@ -965,7 +986,7 @@ describe("dashboard Orders", () => {
     await table.updateComplete;
     const links = [
       ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
-        'tbody a[href]:not([aria-hidden="true"])',
+        'tbody a[href]:not([aria-hidden="true"], wt-row-actions a)',
       ),
     ];
     expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
@@ -1316,7 +1337,10 @@ describe("dashboard Orders", () => {
     const { el, api } = await loaded();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table.shadowRoot!.querySelector("wt-row-actions")!.querySelectorAll("wt-button")[1]!.click();
+    table
+      .shadowRoot!.querySelector("wt-row-actions")!
+      .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!
+      .click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     await vi.waitFor(() =>
       expect(picker.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
@@ -1335,7 +1359,10 @@ describe("dashboard Orders", () => {
     const { el, api } = await loaded();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table.shadowRoot!.querySelector("wt-row-actions")!.querySelectorAll("wt-button")[1]!.click();
+    table
+      .shadowRoot!.querySelector("wt-row-actions")!
+      .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!
+      .click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     await vi.waitFor(() =>
       expect(picker.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
@@ -1374,7 +1401,9 @@ describe("dashboard Orders", () => {
     await table.updateComplete;
     const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
     expect(
-      [...actions.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
+      [...actions.querySelectorAll("a[href], wt-button")].map((button) =>
+        button.textContent?.trim(),
+      ),
     ).toEqual(labels);
     expect(
       table.shadowRoot!.querySelector('thead [data-actions] wt-icon[name="kebab"]'),
@@ -1462,7 +1491,7 @@ describe("dashboard Orders", () => {
       await table.updateComplete;
       const print = table
         .shadowRoot!.querySelector("wt-row-actions")!
-        .querySelectorAll("wt-button")[1]!;
+        .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!;
       expect(print.textContent?.trim()).toBe(locale === "en-GB" ? "Print…" : "Imprimir…");
       print.click();
       const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
@@ -1533,7 +1562,7 @@ describe("dashboard Orders", () => {
       } else {
         table
           .shadowRoot!.querySelector("wt-row-actions")!
-          .querySelectorAll("wt-button")[1]!
+          .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!
           .click();
       }
       const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
@@ -1579,7 +1608,7 @@ describe("dashboard Orders", () => {
       } else
         table
           .shadowRoot!.querySelectorAll("wt-row-actions")[1]!
-          .querySelector("wt-button")!
+          .querySelector<HTMLAnchorElement>("a[href]")!
           .click();
       await expect.poll(() => details.orderId).toBe(next.id);
       expect(details.querySelector("wt-toast")!.open).toBe(false);
@@ -1644,7 +1673,10 @@ describe("dashboard Orders", () => {
     const { el } = await loaded();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table.shadowRoot!.querySelector("wt-row-actions")!.querySelectorAll("wt-button")[1]!.click();
+    table
+      .shadowRoot!.querySelector("wt-row-actions")!
+      .querySelector<HTMLElement>('wt-button[icon="menu-print"]')!
+      .click();
     const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
     await vi.waitFor(() => expect(picker.row?.id).toBe(ROW.id));
     expect(picker.mode).toBe("receipt");
@@ -1943,7 +1975,7 @@ describe("dashboard Orders", () => {
     );
     const links = [
       ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
-        'tbody a[href]:not([aria-hidden="true"])',
+        'tbody a[href]:not([aria-hidden="true"], wt-row-actions a)',
       ),
     ];
     expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
