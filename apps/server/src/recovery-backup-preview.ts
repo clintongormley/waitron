@@ -62,7 +62,10 @@ export async function readRecoveryCopyPreview(
     await original.close();
   }
   // Only the validated private copy is upgraded; the source and live venue retain their bytes.
-  await migrateStagedCopy(directory, deps);
+  await migrateStagedCopy(directory, {
+    modules: deps.modules,
+    migrationsRoot: deps.migrationsRoot,
+  });
   const store = await openStagedCopy(directory);
   try {
     const taxpayer = await readTaxpayer(store.venue);
