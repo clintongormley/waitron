@@ -134,6 +134,7 @@ export class FindBillApi extends DrawerApi {
     BillRow & {
       edit: BillEditState | null;
       close: FoundBillClose | null;
+      pendingReader?: true;
       partyClosed?: true;
       /** As {@link PartyBill.latestCustomer}. */
       latestCustomer?: string;

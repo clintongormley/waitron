@@ -410,6 +410,10 @@ aviso de una corrección de ticket, una corrección de ticket por sustitución, 
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
 imprimirlo. Cada aviso desaparece cuando se imprime su documento.
 
+Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
+aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
+cuando vuelves a activar la impresora.
+
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o
 **Mesa**. Quita un filtro con la × que tiene al lado. Si has aplicado varios filtros, pulsa
@@ -1997,6 +2001,14 @@ En el **Mostrador**, si ya has emitido el ticket, elige **Efectivo**, **Tarjeta*
 pulsa **Tarjeta** y luego **Cobrar otro**. Si la tarjeta pendiente cubre todo lo que queda
 por pagar, **Comprobar de nuevo** sustituye al botón **Tarjeta** del lector.
 
+**Si el lector deja de esperar**, el cobro aún puede completarse. Cuando aparezca **Dar por pagado**
+en **Cobrar** o en **Mostrador**, puedes dejar el cobro pendiente y descontarlo de la cuenta.
+Si así cubres el total, **Pagado** muestra el cobro pendiente sin la marca de confirmación.
+**Comprobar de nuevo** sigue consultando el cobro original. Si después se rechaza la tarjeta,
+abre la cuenta y cobra lo que quede por pagar.
+
+También puedes aceptar otro pago en su lugar. Si se completan los dos cobros, devuelve el exceso.
+
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
 ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro
@@ -2023,7 +2035,7 @@ Comprueba ese resultado antes de volver a cobrar al mismo comensal.
 **Otro teléfono está cobrando.** **Pago con tarjeta en curso** es dinero reservado para esa
 tarjeta, por lo que se resta de **Queda por pagar**. En una cuenta de 70 € con un cobro de 30 €
 en curso, otro teléfono puede cobrar los 40 € restantes. No puede volver a descontar de la cuenta
-los 30 € reservados. Si no queda saldo aparte de esa tarjeta, espera su resultado. Con propinas
+los 30 € reservados. Si no queda saldo aparte de esa tarjeta, espera el resultado o la opción anterior. Con propinas
 activadas, introducir más de 40 € en **Una cantidad** cobra el exceso como propina en este cobro;
 confirma ese cargo con el cliente. Si la ventana pregunta si quieres **Cobrar otro**, compruébalo
 con la otra persona antes de hacerlo. Un teléfono que tenía abierto un importe anterior puede pedirte

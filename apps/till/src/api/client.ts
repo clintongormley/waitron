@@ -765,7 +765,9 @@ export class TillApi extends FindBillApi {
           workingOrderId: id,
         };
       if (
-        balance.payments.some((payment) => payment.state === "pending") &&
+        balance.payments.some(
+          (payment) => payment.state === "pending" && payment.readerChoice !== "replace",
+        ) &&
         !(
           options.directCounter &&
           options.owed !== undefined &&

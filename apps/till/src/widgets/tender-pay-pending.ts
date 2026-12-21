@@ -5,20 +5,40 @@ import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
-import { pendingRows } from "./bill-payments-list.js";
+import { refusalOf } from "../state/bill-payment.js";
+import { refusalText } from "./pay-refusal.js";
+import { countedPaid, pendingRows } from "./bill-payments-list.js";
 import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
-  #explained?: BillBalance;
+  #refused?: { bill: BillBalance; message?: string };
+
+  #message(timeout = false) {
+    if (this.#refused && this.#refused.bill === this.host.directBalance)
+      return this.#refused.message
+        ? formMessage(this.#refused.message)
+        : timeout
+          ? nothing
+          : formMessage(t("deferred_close.payment_unconfirmed"));
+    return nothing;
+  }
+
   collected?: { visit: number; change: string | null; slip?: string };
 
   constructor(private readonly host: TillTenderPay) {}
+
+  get replacement() {
+    const bill = this.host.directBalance;
+    if (!bill || compareDecimal(decimal(bill.outstanding), decimal("0")) > 0) return;
+    return bill.payments.find((p) => p.canChoose);
+  }
 
   get fullyHeld(): boolean {
     const bill = this.host.directBalance;
     return (
       bill !== undefined &&
+      !this.replacement &&
       reservedOf(bill) !== null &&
       compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
     );
@@ -34,15 +54,14 @@ export class TenderPayPending {
   explain(): boolean {
     if (!this.fullyHeld) return false;
     this.collected = undefined;
-    this.#explained = this.host.directBalance;
+    this.#refused = { bill: this.host.directBalance! };
     this.host.requestUpdate();
     return true;
   }
 
   #question?: { bill: BillBalance; take: () => void };
 
-  offer(take: () => void) {
-    const bill = this.host.directBalance;
+  offer(bill: BillBalance | undefined = this.host.directBalance, take: () => void) {
     if (!bill || reservedOf(bill) === null) return take();
     this.#question = { bill, take };
     this.host.requestUpdate();
@@ -50,9 +69,10 @@ export class TenderPayPending {
 
   get readerCheck() {
     if (!this.fullyHeld || this.host.cardProvider === "none") return undefined;
-    return this.host.directBalance?.payments.find(
+    const waiting = this.host.directBalance?.payments.find(
       (p) => p.entry === "reader" && p.state === "pending",
-    )?.submissionId;
+    );
+    return waiting?.canChoose ? undefined : waiting?.submissionId;
   }
 
   #unread?: { bill: BillBalance; retry: () => Promise<void> };
@@ -65,11 +85,30 @@ export class TenderPayPending {
       >`;
   }
 
-  readonly check = async (submissionId: string, done?: () => void) => {
+  checking = false;
+
+  readonly check = async (
+    submissionId: string,
+    done?: (balance: BillBalance) => void,
+    choice?: BillPaymentView["readerChoice"],
+  ) => {
     const { readerApi, directBalance, store } = this.host;
-    if (!readerApi || !directBalance) return;
+    if (!readerApi || !directBalance || this.checking) return;
+    this.checking = true;
+    this.host.requestUpdate();
+    // Invalidate a deadline read already in flight before checking the provider.
+    this.host.onBalance?.(directBalance, false);
+
     const { id, loadGeneration } = store;
-    const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
+    let message: string | undefined;
+    const result = await (
+      choice
+        ? readerApi.checkBillReaderPayment(id, submissionId, { choice })
+        : readerApi.checkBillReaderPayment(id, submissionId)
+    ).catch((error: unknown) => {
+      if (choice) message = refusalText(refusalOf(error));
+      return undefined;
+    });
     const balance = result?.sourceBalance ?? result?.balance;
     const finish = async (expected: BillBalance): Promise<void> => {
       const ticket =
@@ -83,6 +122,7 @@ export class TenderPayPending {
       )
         return;
       this.collected = undefined;
+      this.#refused = undefined;
       if (ticket === null && balance) {
         this.#unread = { bill: balance, retry: () => finish(balance) };
         this.host.onBalance?.(balance);
@@ -90,12 +130,13 @@ export class TenderPayPending {
         return;
       }
       if (!result || !balance) {
-        this.#explained = directBalance;
+        this.#refused = { bill: directBalance, message };
         this.host.requestUpdate();
         return;
       }
       this.#unread = undefined;
-      if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
+      if (result.outcome !== "pending" || result.payment?.readerChoice === "replace")
+        readerApi.dropWholeBill(id, submissionId);
       const detail = this.host.cardRetryDetail;
       const reader =
         detail?.submissionId === submissionId
@@ -110,14 +151,19 @@ export class TenderPayPending {
           reader?.printsOwnSlipAutomatically ? undefined : payment.id,
         );
       else this.host.onBalance?.(balance);
-      done?.();
+      if (choice !== "replace" || payment?.readerChoice === "replace") done?.(balance);
       if (ticket)
         this.host.directPayment?.settled(
           received ? { ...ticket, payment, slipPaymentId: payment.id } : ticket,
           received ? reader : undefined,
         );
     };
-    await finish(directBalance);
+    try {
+      await finish(directBalance);
+    } finally {
+      this.checking = false;
+      this.host.requestUpdate();
+    }
   };
 
   #rows(submission?: string) {
@@ -125,7 +171,8 @@ export class TenderPayPending {
       {
         balance: this.host.directBalance ?? null,
         checkPending: this.check,
-        busy: this.host.busy,
+        countPending: (id) => this.check(id, undefined, "count-paid"),
+        busy: this.host.busy || this.checking,
       },
       submission,
     );
@@ -137,11 +184,12 @@ export class TenderPayPending {
       close();
     };
     const { directBalance: balance, busy } = this.host;
-    const checkPending = (id: string) =>
-      this.check(id, id === attempt.submissionId ? close : undefined);
+    const checkPending = (id: string, choice?: BillPaymentView["readerChoice"]) =>
+      this.check(id, id === attempt.submissionId ? close : undefined, choice);
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${pendingRows({ balance: balance ?? null, checkPending, busy }, undefined, attempt)}
+        ${pendingRows({ balance: balance ?? null, checkPending, countPending: (id) => checkPending(id, "count-paid"), busy: busy || this.checking }, undefined, attempt)}
+        ${this.#message(true)}
       </div>
       <div class="actions">
         <wt-button class="switch-tender" variant="secondary" @click=${cancel}
@@ -152,6 +200,13 @@ export class TenderPayPending {
   }
 
   foot(extras: TemplateResult | typeof nothing, above: TemplateResult, actions: TemplateResult) {
+    if (countedPaid(this.host.directBalance))
+      return html`<wt-foot-button-bar class="direct-foot">
+        <div slot="message" data-counted-paid>
+          <strong>${t("paid.title")}</strong>
+          ${this.#rows()} ${this.#message()} ${above}
+        </div>
+      </wt-foot-button-bar>`;
     const ask = this.#question;
     if (ask && ask.bill === this.host.directBalance) {
       const back = () => {
@@ -170,9 +225,8 @@ export class TenderPayPending {
     }
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${this.#rows(this.readerCheck)} ${extras}
+        ${this.#rows(this.readerCheck)} ${extras} ${this.#message()}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, this.host.directPayment?.slip(this.host.store.id, this.collected.slip), false) : nothing}
-        ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
         ${above}
       </div>
       ${actions}

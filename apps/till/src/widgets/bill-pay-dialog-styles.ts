@@ -204,6 +204,29 @@ export const paymentRowStyles = css`
     flex-basis: var(--wt-till-pending-payment-text-width);
   }
 
+  .payment:has([data-count-paid]) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: stretch;
+    justify-content: stretch;
+    background: var(--wt-color-surface);
+    gap: var(--wt-space-2);
+  }
+
+  .payment:has([data-count-paid]) > wt-button {
+    --wt-button-padding-inline: var(--wt-space-1);
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .payment:has([data-count-paid]) > [data-check-pending][loading]::part(button) {
+    gap: var(--wt-space-1);
+  }
+
+  .payment:has([data-count-paid]) > .payment-text {
+    grid-column: 1 / -1;
+  }
+
   .payment-head [data-no-answer] {
     display: inline-block;
     color: var(--wt-color-warning);

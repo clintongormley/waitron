@@ -3169,3 +3169,83 @@ it("at 1280 px Pay stands in place of the window, and Back puts the window back 
   expect(drawn()).toEqual(["1", true]);
   expect((deepActive()!.getRootNode() as ShadowRoot).host.hasAttribute("data-pay")).toBe(true);
 });
+
+it("collects cash in Find a bill after another till chose to replace the unanswered card", async () => {
+  const payment: BillPaymentView = {
+    ...cardPaymentOf({ applied: "52.00", state: "pending", entry: "reader" }),
+    readerChoice: "replace",
+  };
+  const { el, posts } = await findBill(
+    [receivedCash],
+    {},
+    {
+      boxBalance: { ...owing, payments: [payment] },
+    },
+  );
+  const shown = await openPay(el);
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]!.body).toMatchObject({ method: "cash", applied: "52.00" });
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+});
+
+it("reopens the original till's Pay for a replacement while the reader still has no answer", async () => {
+  const { el, end, posts } = await unsettledCard([receivedCash]);
+  const balance = end("pending");
+  balance.payments[0]!.readerChoice = "replace";
+  balance.payments[0]!.applied = "52.00";
+  const shown = await openPay(el);
+  await vi.waitFor(() => expect(offered(shown)).toEqual(["on", "on", "on"]));
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts.at(-1)?.body).toMatchObject({ method: "cash", applied: "52.00" });
+});
+
+it.each([
+  ["replace", false],
+  ["count-paid", false],
+  ["replace", true],
+  ["count-paid", true],
+] as const)(
+  "reopens a fully held bill in Find a bill for %s (handheld Counter %s)",
+  async (choice, smallScreen) => {
+    const waiting = cardPaymentOf({ state: "pending", applied: "52.00", canChoose: true });
+    const held = { ...owing, reserved: "52.00", outstanding: "0.00", payments: [waiting] };
+    const payment = { ...waiting, canChoose: undefined, readerChoice: choice };
+    const checkBillReaderPayment = vi.fn().mockResolvedValue({
+      outcome: "pending",
+      payment,
+      balance: { ...(choice === "replace" ? owing : held), payments: [payment] },
+    });
+    const options = { smallScreen, boxBalance: held, checkBillReaderPayment };
+    const { el, api } = await findBill([], {}, options);
+    emit(windowOf(el)!, "find-bill-close");
+    await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+    const bill = smallScreen ? { ...found, partyId: null } : found;
+    const row = { ...bill, collectionStatus: null, pendingReader: true as const };
+    vi.mocked(api.getFindBill).mockResolvedValue(row);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+    const button = (selector: string) =>
+      dialog(el)?.shadowRoot?.querySelector<HTMLElement>(selector);
+    await vi.waitFor(() => expect(button("[data-count-paid]")).toBeTruthy());
+    expect(button("[data-check-pending]")).toBeTruthy();
+    button(choice === "replace" ? "[data-quiet-pay-cash]" : "[data-count-paid]")!.click();
+    await flush(el, 8);
+    expect(checkBillReaderPayment).toHaveBeenCalledWith(
+      "wo-52",
+      waiting.submissionId,
+      expect.objectContaining({ choice }),
+    );
+    expect(button(choice === "replace" ? "[data-cash-pay]" : "till-paid-screen")).toBeTruthy();
+    if (choice === "count-paid") {
+      await pageAt(390, 844);
+      setLocale("es");
+      el.requestUpdate();
+      await flush(el, 5);
+      await document.fonts.ready;
+      const bar = button("till-paid-screen")!.shadowRoot!.querySelector("wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    }
+  },
+);

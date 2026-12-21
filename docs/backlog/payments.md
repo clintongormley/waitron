@@ -373,6 +373,16 @@ Remaining Stripe qualification and maintenance.
   by reader. When you can check again and the result is still unknown, the till keeps the
   message and **Check again** without directing you to the dashboard.
 
+- **Counting a pending card as paid** (A2092, owner decision 2026-12-21).
+  When this choice covers a whole bill without a receipt, the box issues the receipt
+  with the choice. If it cannot print or email the receipt, the dashboard shows
+  a delivery alert for the bill. For any bill with a card counted as paid, a receipt
+  waiting on a switched-off printer stays queued and raises the alert while the printer is off. A later confirmation settles the same sale.
+  The SumUp cases in `apps/server/src/bill-payments.card.test.ts` check the alert
+  and that a successful print job is not repeated on confirmation. They also check
+  that Find a bill shows €0 owed on a €35 card you counted as paid, restores €35
+  after a decline and keeps the original receipt when you collect in cash.
+
 - **Handheld reader selection** (owner decisions 2026-09-18)
   ([2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)
   §2–§3): the waiter carries the reader to the table and settles there; pairing is an NFC sticker, a

@@ -531,7 +531,16 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
   The box can record a choice to count the card as paid or take another payment after the
   reader gives up. You can finish a table when received payments and cards counted as paid
-  cover a placed bill. The till controls and notices for late answers remain open.
+  cover a placed bill. When counting a card covers a bill without a receipt, the box issues
+  the receipt with the choice. The dashboard flags failed delivery and receipts waiting
+  on a switched-off printer. Table Pay and Counter show **Count as paid**
+  beside **Check again** when the box offers the choice. When the card holds the whole
+  balance, you can choose a replacement on table Pay or Counter. The box checks the
+  device’s zones before reporting a late decline or overpayment. When a counted card covers the balance,
+  Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
+  **Find a bill** for the same choices. The warning before a replacement, receipt details
+  while waiting, **Check again** after a replacement and the screens after a late answer
+  remain in slice 3c. Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
   Bring the venue's Other card machines picker to ordinary Counter payments.

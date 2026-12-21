@@ -16,6 +16,7 @@ import { cancelledRefundAmount, refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
+import { countedPaid } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
 
@@ -166,7 +167,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), full ?? balance.received)}</div>` : nothing}
-      ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
+      ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         shownExcess !== null
           ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`

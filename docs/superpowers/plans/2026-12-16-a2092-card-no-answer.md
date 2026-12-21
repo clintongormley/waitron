@@ -138,3 +138,58 @@ files:
 - packages/payments-sumup/src/provider*.ts
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+
+### 3b · Till choices and notices · 21 December
+
+The watcher cleared receipt delivery refusal on 20 December at 19:50 and both
+choices on reopening through Find a bill on 21 December at 00:39, with about
+600 lines each of product code and tests. The owner lands this payment change.
+
+On 21 December at 00:50 the watcher assigned the warning and result layouts
+in frames 10–14 and the late-answer screens to 3c, before parts. Lane P reviews
+the choices in 3b and the full set in 3c.
+
+On 21 December at 09:20 the watcher relayed the owner’s change to the delivery rule.
+Count as paid still works when delivery fails. The dashboard shows the undelivered receipt alert.
+
+The second design review added the tipped replacement charge and Spanish phone layout checks. The branch adds 634 product lines, 706 test lines and 7 lines of test support.
+
+Land-check:
+product: 450-634
+tests: 350-713
+files:
+- apps/server/src/alert-sources.ts
+- apps/server/src/alert-sources.invoice-delivery.test.ts
+- apps/server/src/receipt-undelivered.test.ts
+- apps/server/src/bill-payments*.ts
+- apps/server/src/boot.ts
+- apps/server/src/box-staff-notices.ts
+- apps/server/src/closed-bill-money.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-types.ts
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/meal-end.ts
+- apps/server/src/party-close.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/till/src/api/*client*.ts
+- apps/till/src/api/*-api.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/i18n/**
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/screens/find-bill-sheets.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/state/counter-owed.ts
+- apps/till/src/state/pending-card-watch.ts
+- apps/till/src/state/presented-reader.ts
+- apps/till/src/till-app-*.test.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/widgets/*pay*.ts
+- apps/till/src/widgets/part-paid.ts
+- docs/backlog.md
+- docs/backlog/payments.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/operations/payments.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+- scripts/staff-notice-codes.test.ts

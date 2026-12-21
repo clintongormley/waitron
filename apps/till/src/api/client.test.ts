@@ -8366,6 +8366,32 @@ describe("TillApi: closing the cash drawer and stopping a reader payment", () =>
     ]);
   });
 
+  it.each(["count-paid", "replace"] as const)(
+    "asks for %s on the original card and returns the choice that won",
+    async (choice) => {
+      const payment = {
+        submissionId: "sub/1",
+        state: "pending",
+        readerChoice: choice === "replace" ? "count-paid" : "replace",
+      };
+      const balance = { workingOrderId: "wo1", payments: [payment] };
+      const fetchStub = vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({ outcome: "unavailable" }))
+        .mockResolvedValueOnce(jsonResponse(balance));
+      const api = new TillApi("", fetchStub);
+      expect(await api.checkBillReaderPayment("wo1", "sub/1", { choice })).toEqual({
+        outcome: "pending",
+        payment,
+        balance,
+      });
+      expect(sent(fetchStub)).toEqual([
+        [`/api/working-orders/wo1/payments/sub%2F1/${choice}`, "POST", undefined],
+        ["/api/working-orders/wo1/payments", "GET", undefined],
+      ]);
+    },
+  );
+
   it("stops a reader payment by its encoded submission id and answers the outcome", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ outcome: "cancelled" }));
     await expect(

@@ -424,6 +424,7 @@ describe("a bill that closes", () => {
     expect(await alertsOf(venue, sale.id)).toEqual([]);
     expect((await owedPass()).queued).toContain(sale.id);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
   });
 
   it("as a full invoice to be emailed is emailed, and not listed", async () => {

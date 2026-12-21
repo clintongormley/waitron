@@ -389,6 +389,9 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  canChoose?: true;
+  readerChoice?: "count-paid" | "replace";
+  readerCheckedAt?: string;
   externalRef?: string;
   cardLast4?: string;
   /** It paid an advance, whose own ticket is the sale `saleId`; `left` and `tipLeft` are what
@@ -755,17 +758,17 @@ export class PaymentsApi extends KitchenApi {
   async checkBillReaderPayment(
     billId: string,
     submissionId: string,
-    options: ReadOptions = {},
+    options: ReadOptions & { choice?: BillPaymentView["readerChoice"] } = {},
   ): Promise<(BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }) | undefined> {
     const checked = await this.#request<{ billId?: string; sourceId?: string }>(
-      `/api/working-orders/${billId}/payments/${encodeURIComponent(submissionId)}/check`,
+      `/api/working-orders/${billId}/payments/${encodeURIComponent(submissionId)}/${options.choice ?? "check"}`,
       "POST",
       undefined,
       options.signal,
     );
-    if (checked.billId === undefined) return undefined;
+    if (checked.billId === undefined && !options.choice) return undefined;
     // Selected dishes can have moved to their own bill before the reply was lost.
-    const balance = await this.getBillBalance(checked.billId, options);
+    const balance = await this.getBillBalance(checked.billId ?? billId, options);
     const payment = balance.payments.find((row) => row.submissionId === submissionId);
     if (!payment) return undefined;
     const result = { outcome: payment.state, payment, balance };

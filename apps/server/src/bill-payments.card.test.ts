@@ -1,4 +1,11 @@
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
+import * as receipts from "./receipt-print.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
+import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -13,11 +20,22 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import {
+  deviceProfiles,
+  printers,
+  devices,
+  floorZones,
+  taxpayer,
+  workingOrders,
+} from "@waitron/db";
+import { setProfileServiceAccess } from "@waitron/venue-service";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   SimulatorPaymentProvider,
   payments,
   captureAttempting,
+  recordCaptureMismatch,
+  failAttempting,
   insertAttempting,
 } from "@waitron/payments";
 import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
@@ -49,7 +67,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { printReceipts: true });
   },
 });
 
@@ -256,12 +274,37 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
   });
 
   it.each([
-    ["sumup", 120],
-    ["stripe", 60],
+    ["sumup", 120, "charged"],
+    ["stripe", 60, "charged"],
+    ["sumup", 120, "declined"],
+    ["sumup", 120, "partial"],
+    ["sumup", 120, "email"],
+    ["sumup", 120, "email unavailable"],
+    ["sumup", 120, "no printer"],
+    ["sumup", 120, "switched off"],
+    ["sumup", 120, "invoice switched off"],
+    ["sumup", 120, "printing forbidden"],
+    ["sumup", 120, "not queued"],
   ] as const)(
-    "holds until a choice after the %s wait and accounts for a late charge once",
-    async (provider, seconds) => {
+    "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
+    async (provider, seconds, answer) => {
       const billId = await tabWithDishes("Seafood rice");
+      const switchedOff = answer === "switched off" || answer === "invoice switched off";
+      if (
+        answer === "email" ||
+        answer === "email unavailable" ||
+        answer === "invoice switched off"
+      ) {
+        await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
+        await chooseFullInvoice(venue, billId);
+      }
+      if (answer === "email" || answer === "email unavailable") {
+        const recipient = "guest@example.com";
+        const invoiceDelivery = { medium: "email" as const, recipient, personId: venue.operatorId };
+        await inTx(venue, (tx) =>
+          tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
+        );
+      }
       const billPaymentId = await strandedPending(venue, billId, 3500);
       const paymentRef = randomUUID();
       const sent = Date.now() + 30_000;
@@ -279,6 +322,9 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           paymentRef,
         }),
       );
+      const found = () => inTx(venue, (tx) => readFindBill(tx, billId));
+      expect((await found()).stillOwed).toBe("35.00");
+      expect(await found()).toMatchObject({ pendingReader: true });
       const before = await balance(seconds - 1);
       expect(before.reserved).toBe("35.00");
       expect(before.payments[0]).not.toHaveProperty("canChoose");
@@ -298,6 +344,91 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       const count = provider === "sumup";
       const decision = count ? "count-paid" : "replace";
       expect((await choose(seconds - 1, decision)).json).toMatchObject({ outcome: "unavailable" });
+      if (
+        answer === "email unavailable" ||
+        answer === "no printer" ||
+        switchedOff ||
+        answer === "printing forbidden" ||
+        answer === "not queued" ||
+        answer === "email"
+      ) {
+        const till = eq(devices.id, venue.deviceId);
+        const [device] = await venue.db.select().from(devices).where(till);
+        const printer = eq(printers.id, device!.receiptPrinterId!);
+        const profile = eq(deviceProfiles.id, device!.deviceProfileId!);
+        const [settings] = await venue.db.select().from(deviceProfiles).where(profile);
+        if (answer === "printing forbidden")
+          await venue.db
+            .update(deviceProfiles)
+            .set({
+              capabilities: (settings!.capabilities as string[]).filter(
+                (c) => c !== "print-receipt",
+              ),
+            })
+            .where(profile);
+        if (switchedOff) await venue.db.update(printers).set({ active: false }).where(printer);
+        if (answer === "email unavailable" || answer === "no printer")
+          await venue.db
+            .update(devices)
+            .set({ receiptPrinterId: null })
+            .where(eq(devices.id, venue.deviceId));
+        if (answer === "email unavailable")
+          venue.db.run(
+            sql.raw(`create trigger no_email before insert on invoice_deliveries
+          when new.medium='email' begin select raise(abort,'email unavailable'); end`),
+          );
+        const queue =
+          answer === "not queued"
+            ? vi.spyOn(receipts, "enqueueOriginalReceipt").mockResolvedValueOnce("not_queued")
+            : undefined;
+        try {
+          expect((await choose(seconds, decision)).json).toMatchObject({ outcome: decision });
+          expect((await balance(seconds)).payments[0]).toMatchObject({
+            readerChoice: "count-paid",
+          });
+          expect(fiscalRecordCount(venue, billId)).toBe(1);
+          const now = new Date(sent + seconds * 1000);
+          const alerts = async () =>
+            (
+              await inTx(venue, async (tx) =>
+                invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({ tx, now }),
+              )
+            ).filter((alert) => alert.params?.orderId === billId);
+          if (answer === "email") {
+            const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
+          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
+            expect(rows).toEqual([{ medium: "email" }]);
+            expect(await alerts()).toEqual([]);
+          } else
+            expect(await alerts()).toMatchObject([
+              { code: "invoice_delivery.failed", params: { orderId: billId } },
+            ]);
+          if (switchedOff) {
+            await venue.db.update(printers).set({ active: true }).where(printer);
+            expect(await alerts()).toEqual([]);
+            if (answer === "switched off") {
+              venue.db
+                .run(sql`update print_jobs set status='failed', attempts=${MAX_DELIVERY_ATTEMPTS}, last_error='refused', claimed_at=${now.toISOString()}
+                where kind='document' and sale_id in (select id from sales where working_order_id=${billId})`);
+              expect(await alerts()).toMatchObject([{ code: "invoice_delivery.failed" }]);
+            }
+          }
+        } finally {
+          queue?.mockRestore();
+          if (switchedOff) await venue.db.update(printers).set({ active: true }).where(printer);
+          if (answer === "printing forbidden")
+            await venue.db
+              .update(deviceProfiles)
+              .set({ capabilities: settings!.capabilities })
+              .where(profile);
+          await venue.db
+            .update(devices)
+            .set({ receiptPrinterId: device!.receiptPrinterId })
+            .where(till);
+          if (answer === "email unavailable") venue.db.run(sql.raw("drop trigger no_email"));
+        }
+        return;
+      }
       const attempts = await Promise.all([
         choose(seconds, decision),
         choose(seconds, decision, venue.cookie2),
@@ -327,27 +458,147 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         payments: [{ readerChoice: decision }],
       });
       expect(after.payments[0]).not.toHaveProperty("canChoose");
+      expect(fiscalRecordCount(venue, billId)).toBe(count ? 1 : 0);
+      const originals = () =>
+        venue.db.all(sql`select j.id from print_jobs j join sales s on s.id = j.sale_id
+          where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
+      const beforeCapture = originals();
+      if (count) expect(beforeCapture).toHaveLength(1);
+      const notices = async () =>
+        (
+          await inTx(venue, (tx) =>
+            readerNoticeSource(venue.deviceId).read({ tx, reading: venue.clock.now() }),
+          )
+        ).filter((n) => n.key === "card/" + billId);
+      const issued = await found();
+      expect(await notices()).toEqual([]);
+      expect(issued.countedPending).toBe(count ? true : undefined);
+      expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
+      if (answer === "declined") {
+        await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
+        await venue.db
+          .update(payments)
+          .set({
+            resolutionOutcome: "failed",
+            resolutionCancelledAtProvider: true,
+            resolutionProviderStatus: "failed",
+            resolvedAt: new Date(sent + (seconds + 3) * 1000).toISOString(),
+          })
+          .where(eq(payments.paymentRef, paymentRef));
+        expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "failed" });
+        expect(await found()).toMatchObject({
+          saleId: issued.saleId,
+          stillOwed: "35.00",
+          collectionStatus: "waiting_for_payment",
+        });
+        expect(await notices()).toMatchObject([
+          {
+            code: "card.not_charged",
+            params: { bill: issued.invoiceNumber, amount: "35.00", difference: "35.00" },
+          },
+        ]);
+        const rollback = new Error("restore profile");
+        await expect(
+          inTx(venue, async (tx) => {
+            const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
+            const other = (await tx.select().from(floorZones)).find(
+              (z) => z.active && z.id !== venue.zoneId,
+            )!;
+            await setProfileServiceAccess(tx, device!.deviceProfileId, {
+              departmentId: other.departmentId,
+              allowedZoneIds: [other.id],
+              startingZoneId: other.id,
+            });
+            const hidden = await readerNoticeSource(venue.deviceId).read({
+              tx,
+              reading: venue.clock.now(),
+            });
+            expect(hidden.some((n) => n.key === "card/" + billId)).toBe(false);
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
+        expect((await cashContribution(billId, "35.00")).json).toMatchObject({
+          outcome: "received",
+        });
+        expect(await statusOf(venue, billId)).toBe("settled");
+        expect(fiscalRecordCount(venue, billId)).toBe(1);
+        expect(await notices()).toEqual([]);
+        expect(originals()).toEqual(beforeCapture);
+        return;
+      }
       if (!count) {
         expect((await cashContribution(billId, "35.00")).json).toMatchObject({
           outcome: "received",
         });
         expect(await statusOf(venue, billId)).toBe("settled");
       }
+      if (answer === "partial")
+        await inTx(venue, (tx) =>
+          recordCaptureMismatch(
+            tx,
+            { raise: recordIncidentOnce, handle: markIncidentHandled },
+            {
+              provider,
+              paymentRef,
+              workingOrderId: billId,
+              externalRef: paymentRef,
+              requestedAmount: "35.00",
+              reportedAmount: "20.00",
+            },
+            new Date(sent + (seconds + 3) * 1000),
+          ),
+        );
       await inTx(venue, (tx) =>
         captureAttempting(tx, {
           provider,
           paymentRef,
           externalRef: paymentRef,
+          ...(answer === "partial" && { amount: centsToDecimal(2000) }),
           settledAt: new Date(sent + (seconds + 3) * 1000),
         }),
       );
       expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "received" });
+      if (answer === "partial") {
+        expect(await notices()).toMatchObject([
+          { code: "card.shortfall", params: { difference: "15.00" } },
+        ]);
+        expect((await cashContribution(billId, "15.00")).json).toMatchObject({
+          outcome: "received",
+        });
+        expect(await notices()).toEqual([]);
+        expect(originals()).toEqual(beforeCapture);
+        return;
+      }
       expect(await balance(seconds + 5)).toMatchObject({
         status: "settled",
         reserved: "0.00",
         received: count ? "35.00" : "70.00",
         overpaid: count ? "0.00" : "35.00",
       });
+      if (count) expect(originals()).toEqual(beforeCapture);
+      else
+        expect(await notices()).toMatchObject([
+          { code: "card.overpaid", params: { difference: "35.00" } },
+        ]);
+      if (!count) {
+        const cash = (await paymentRows(venue, billId)).find((p) => p.method === "cash")!;
+        const refund = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${cash.id}/refunds`,
+          {
+            submissionId: randomUUID(),
+            reason: "Overpaid",
+            overpaid: true,
+            appliedAmount: "35.00",
+            tipAmount: "0.00",
+            override: { personId: venue.adminId, pin: "1234" },
+          },
+        );
+        expect(refund.json).toMatchObject({ refund: { state: "completed" } });
+        expect(await notices()).toEqual([]);
+      }
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );

@@ -34,6 +34,7 @@ type RawBill = {
   total_cents: string;
   paid_cents: string;
   owing_cents: string;
+  counted_pending: number;
   state: BillRow["state"];
   sale_id: string | null;
   reissued: number;
@@ -134,7 +135,10 @@ function findBillsRelation(
       case when f.total_cents + f.corrections > 0
         and not ${outOfCollection}
         then f.collection_candidate else null end as collection_status,
-      max(0, f.total_cents + f.corrections - f.paid_cents) as owing_cents,
+      max(0, f.total_cents + f.corrections - f.paid_cents -
+        (select coalesce(sum(bp.applied), 0) from bill_payments bp
+          where bp.working_order_id = f.id and bp.state = 'pending'
+            and bp.reader_choice = 'count-paid')) as owing_cents,
       case when f.order_status = 'settled' and f.total_cents + f.corrections <= f.paid_cents
           then 'paid-not-handed-over'
         when f.paid_cents > 0 then 'part-paid'
@@ -170,7 +174,9 @@ const sorts: Readonly<Record<string, SQL>> = {
 };
 const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
-  cast(r.owing_cents as text) as owing_cents, r.state, r.sale_id, r.invoice_number, r.departed_at,
+  cast(r.owing_cents as text) as owing_cents,
+  r.owing_cents = 0 and exists(select 1 from bill_payments bp where bp.working_order_id = r.id
+    and bp.state = 'pending' and bp.reader_choice = 'count-paid') as counted_pending, r.state, r.sale_id, r.invoice_number, r.departed_at,
   exists(select 1 from sale_reissues x where x.original_sale_id = r.sale_id) as reissued,
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
@@ -236,6 +242,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       total: rawCentsToDecimal(row.total_cents),
       paid: rawCentsToDecimal(row.paid_cents),
       stillOwed: rawCentsToDecimal(row.owing_cents),
+      ...(row.counted_pending ? { countedPending: true as const } : {}),
       state: row.state,
       earlierDay: earlierDay(row.opened_at),
       ...(row.sale_id === null ? {} : { saleId: row.sale_id }),
@@ -309,12 +316,24 @@ export async function readFindBill(
   inZones?: OrderZoneCondition,
   now: Date = new Date(),
 ): Promise<
-  BillRow & { partyClosed?: true; latestCustomer?: string; latestCustomerTaxId?: string }
+  BillRow & {
+    pendingReader?: true;
+    partyClosed?: true;
+    latestCustomer?: string;
+    latestCustomerTaxId?: string;
+  }
 > {
   const { rows } = await tx.execute<
-    RawBill & { latest_customer: string | null; latest_customer_tax_id: string | null }
+    RawBill & {
+      pending_reader: number;
+      latest_customer: string | null;
+      latest_customer_tax_id: string | null;
+    }
   >(
     sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
+      exists(select 1 from bill_payments bp where bp.working_order_id = r.id
+        and bp.state = 'pending' and bp.method = 'card'
+        and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
       newest_customer.counterparty_legal_name as latest_customer,
       newest_customer.counterparty_tax_id as latest_customer_tax_id
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
@@ -326,6 +345,7 @@ export async function readFindBill(
     latestCustomer === null || latestCustomerTaxId === null
       ? projected
       : { ...projected, latestCustomer, latestCustomerTaxId };
+  if (rows[0]!.pending_reader) return { ...bill, pendingReader: true };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
     partyState != null &&

@@ -81,12 +81,12 @@ export class TillPaidScreen extends LitElement {
         font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
       }
 
-      :host([data-part-paid]) wt-top-bar::part(back) {
+      :host(:is([data-part-paid], [data-counted-paid])) wt-top-bar::part(back) {
         inline-size: max-content;
         max-inline-size: 50cqi;
       }
 
-      :host([data-part-paid]) wt-top-bar::part(back-label) {
+      :host(:is([data-part-paid], [data-counted-paid])) wt-top-bar::part(back-label) {
         overflow-wrap: anywhere;
         text-wrap: wrap;
       }

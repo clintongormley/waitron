@@ -143,12 +143,18 @@ export function paymentTaken(
   </div>`;
 }
 
-export function pendingCheck(check: PayTaken["check"], busy = false, buttonClass?: string) {
+export function pendingCheck(
+  check: PayTaken["check"],
+  busy = false,
+  buttonClass?: string,
+  action: "check" | "count-paid" = "check",
+) {
   if (!check) return nothing;
   return html`<wt-button
     variant=${buttonClass ? "primary" : "secondary"}
     class=${buttonClass ?? nothing}
-    data-check-pending
+    ?data-check-pending=${action === "check"}
+    ?data-count-paid=${action === "count-paid"}
     .disabled=${busy}
     @click=${async (event: Event) => {
       const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
@@ -160,7 +166,7 @@ export function pendingCheck(check: PayTaken["check"], busy = false, buttonClass
         button.loading = false;
       }
     }}
-    >${t("bill_pay.recheck")}</wt-button
+    >${t(action === "check" ? "bill_pay.recheck" : "bill_pay.count_paid")}</wt-button
   >`;
 }
 

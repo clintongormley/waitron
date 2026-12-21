@@ -703,3 +703,204 @@ it("names the original automatic reader on Paid without offering a second slip",
   expect(paid.paymentSlip).toBeUndefined();
   expect(button(".pay, .pay-card, [data-check-pending]")).toBeNull();
 });
+
+it.each(["timeout", "reopened"])(
+  "counts a held Counter card from %s and keeps checking it",
+  async (view) => {
+    const balance = partPaid();
+    const attempt = view === "timeout" ? await readerAttempt("pending") : undefined;
+    const submissionId = attempt?.charges[0] ?? "other-till";
+    const waiting = cardPaymentOf({
+      state: "pending",
+      applied: "60.52",
+      submissionId,
+      canChoose: true,
+    });
+    const held = {
+      ...balance,
+      reserved: "60.52",
+      outstanding: "0.00",
+      payments: [...balance.payments, waiting],
+    };
+    const { el, tender } = attempt ?? (await payAtCounter(held, boxClient(held, []), "reader"));
+    tender.directBalance = held;
+    await tender.updateComplete;
+    const button = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
+    const payment = { ...waiting, canChoose: undefined, readerChoice: "count-paid" as const };
+    el.api.checkBillReaderPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 })
+      .mockResolvedValue({
+        outcome: "pending",
+        payment,
+        balance: { ...held, payments: [...balance.payments, payment] },
+      });
+    expect.soft(text(button("[data-no-answer]"))).toBe("No answer");
+    const check = button("[data-check-pending]")!.getBoundingClientRect();
+    const count = button("[data-count-paid]")!.getBoundingClientRect();
+    expect.soft(count.left - check.right).toBeCloseTo(8, 0);
+    expect.soft(count.height).toBe(check.height);
+    expect(button("[data-count-paid]")).not.toBeNull();
+    button("[data-count-paid]")!.click();
+    await flush(el, 8);
+    expect(tender.shadowRoot!.textContent).toContain(
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
+    );
+    expect(button("[data-check-pending]")).not.toBeNull();
+    button("[data-count-paid]")!.click();
+    button("[data-check-pending]")!.click();
+    await flush(el, 8);
+    expect(tender.shadowRoot!.textContent).not.toContain(
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
+    );
+    expect(el.api.checkBillReaderPayment).toHaveBeenCalledTimes(2);
+    expect(el.api.checkBillReaderPayment).toHaveBeenLastCalledWith(id, submissionId, {
+      choice: "count-paid",
+    });
+    expect(button("[data-count-paid]")).toBeNull();
+    expect(button("[data-counted-paid]")?.textContent).toContain(t("paid.title"));
+    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    expect(text(screen.querySelector("[data-bill-totals]"))).toContain(
+      t("bill_pay.counted_pending"),
+    );
+    expect(button(".pay-card, .pay")).toBeNull();
+    expect(button("[data-check-pending]")).not.toBeNull();
+    expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
+  },
+);
+
+it.each(["replace", "count-paid"] as const)(
+  "opens Counter cash only when the box confirms replacement, winning choice %s",
+  async (readerChoice) => {
+    const bill = partPaid();
+    const waiting = cardPaymentOf({
+      state: "pending",
+      submissionId: "original",
+      applied: bill.outstanding,
+      canChoose: true,
+    });
+    const held = {
+      ...bill,
+      reserved: bill.outstanding,
+      outstanding: "0.00",
+      payments: [...bill.payments, waiting],
+    };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const payment = { ...waiting, canChoose: undefined, readerChoice };
+    const balance = {
+      ...(readerChoice === "replace" ? bill : held),
+      payments: [...bill.payments, payment],
+    };
+    el.api.dropWholeBill = vi.fn();
+    const checking = deferred<unknown>();
+    el.api.checkBillReaderPayment = vi.fn().mockReturnValue(checking.promise);
+    vi.mocked(el.api.getBillBalance).mockResolvedValue(balance);
+    const root = tender.shadowRoot!;
+    const cash = root.querySelector<HTMLElement>(".pay")!;
+    expect(cash).toHaveProperty("unavailable", false);
+    cash.click();
+    await flush(el, 4);
+    expect(cash).toHaveProperty("disabled", true);
+    expect(root.querySelector("[data-check-pending]")).toHaveProperty("disabled", true);
+    checking.resolve({ outcome: "pending", payment, balance });
+    await flush(el, 10);
+    expect(el.api.checkBillReaderPayment).toHaveBeenCalledWith(id, "original", {
+      choice: "replace",
+    });
+    if (readerChoice === "replace") {
+      expect(el.api.dropWholeBill).toHaveBeenCalledWith(id, "original");
+      expect(cash.isConnected).toBe(false);
+      expect(cashScreen(tender)).not.toBeNull();
+    } else {
+      expect(cashScreen(tender)).toBeNull();
+      expect(cash.isConnected).toBe(false);
+      expect(tender.shadowRoot!.querySelector("[data-counted-paid]")).not.toBeNull();
+      expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
+    }
+  },
+);
+
+it("offers the Counter tenders at timeout and replaces the card with a fresh reader request", async () => {
+  const bill = partPaid();
+  const { el, tender, button, charges } = await readerAttempt("pending", bill);
+  const submissionId = charges[0]!;
+  const waiting = cardPaymentOf({
+    state: "pending",
+    applied: bill.outstanding,
+    submissionId,
+    canChoose: true,
+  });
+  tender.takesManualCard = true;
+  tender.directBalance = {
+    ...bill,
+    reserved: bill.outstanding,
+    outstanding: "0.00",
+    payments: [...bill.payments, waiting],
+  };
+  await tender.updateComplete;
+  expect(button(".pay")).not.toBeNull();
+  expect(button(".pay-manual-card")).not.toBeNull();
+  const payment = { ...waiting, canChoose: undefined, readerChoice: "replace" as const };
+  bill.payments.push(payment);
+  el.api.checkBillReaderPayment = vi
+    .fn()
+    .mockResolvedValue({ outcome: "pending", payment, balance: bill });
+  button(".pay-card")!.click();
+  await flush(el, 12);
+  expect(el.api.checkBillReaderPayment).toHaveBeenCalledExactlyOnceWith(id, submissionId, {
+    choice: "replace",
+  });
+  expect(charges).toHaveLength(2);
+  expect(charges[1]).toBeTruthy();
+  expect(charges[1]).not.toBe(submissionId);
+});
+
+it("offers the Counter choice when the reader deadline passes without another tap", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.52" });
+    const held = { ...partPaid(), reserved: "60.52", outstanding: "0.00", payments: [payment] };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const count = () => tender.shadowRoot!.querySelector("[data-count-paid]");
+    expect(count()).toBeNull();
+    vi.mocked(el.api.getBillBalance).mockResolvedValue({
+      ...held,
+      payments: [{ ...payment, canChoose: true }],
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush(el);
+    expect(count()).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a Counter Check again answer across a reader deadline refresh", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.52" });
+    const held = { ...partPaid(), reserved: "60.52", outstanding: "0.00", payments: [payment] };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const check = deferred<unknown>();
+    el.api.dropWholeBill = vi.fn();
+    el.api.checkBillReaderPayment = vi.fn().mockReturnValue(check.promise);
+    const old = deferred<BillBalance>();
+    vi.mocked(el.api.getBillBalance).mockReturnValueOnce(old.promise);
+    await vi.advanceTimersByTimeAsync(10_000);
+    tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
+    await tender.updateComplete;
+    expect(tender.shadowRoot!.querySelector(".pay-card")).toHaveProperty("disabled", true);
+    old.resolve({ ...held });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flush(el);
+    check.resolve({
+      outcome: "declined",
+      payment: { ...payment, state: "declined" },
+      balance: partPaid(),
+    });
+    await flush(el, 8);
+    expect(tender.directBalance?.outstanding).toBe("60.52");
+  } finally {
+    vi.useRealTimers();
+  }
+});

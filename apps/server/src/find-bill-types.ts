@@ -43,6 +43,7 @@ export interface BillRow {
   total: string;
   paid: string;
   stillOwed: string;
+  countedPending?: true;
   state: BillState;
   earlierDay: boolean;
   /** The sale the bill issued; absent while it has none. */

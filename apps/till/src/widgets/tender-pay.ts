@@ -1,3 +1,4 @@
+import { watchReaderChoice } from "../state/pending-card-watch.js";
 import { TenderPayPending } from "./tender-pay-pending.js";
 import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
@@ -34,6 +35,7 @@ import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/sha
 import {
   amountOf,
   owedFrom,
+  owedOf,
   readsOwed,
   type Owed,
   type OwedReader,
@@ -201,7 +203,7 @@ export class TillTenderPay extends LitElement {
     "checkBillReaderPayment" | "dropWholeBill" | "getFiledTicket"
   >;
   @property({ attribute: false }) directBalance?: BillBalance;
-  @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
+  @property({ attribute: false }) onBalance?: (balance: BillBalance, refresh?: boolean) => void;
   @property({ attribute: false }) directPayment?: {
     slip: (
       bill: string,
@@ -406,6 +408,11 @@ export class TillTenderPay extends LitElement {
 
   constructor() {
     super();
+    watchReaderChoice(
+      this,
+      () => this.readOwed && this.directBalance,
+      (id) => (this.pending.checking ? undefined : this.readOwed?.(id)),
+    );
     this.#weighing = {
       feedback: new AmountFeedback(this),
       host: this,
@@ -584,13 +591,13 @@ export class TillTenderPay extends LitElement {
     return compareDecimal(this.#due, this.store.total) < 0 ? "bill_pay.outstanding" : "label.total";
   }
 
-  #readOwedThen(tender: "cash" | "card", open: () => void): void {
+  #readOwedThen(tender: "cash" | "card", open: (balance?: BillBalance) => void): void {
     this.pending.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
     const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
     this.owedAsk = ask;
-    void owedFrom(this.readOwed!, ask.orderId).then((owed) => {
+    const finish = (owed: Owed, balance?: BillBalance) => {
       if (this.owedAsk !== ask) return;
       const current =
         ask.visit === this.store.loadGeneration &&
@@ -600,8 +607,15 @@ export class TillTenderPay extends LitElement {
         this.view === "idle" &&
         readsOwed(this);
       this.owedAsk = current ? { ...ask, owed } : undefined;
-      if (current && "amount" in owed) open();
-    });
+      if (current && "amount" in owed) open(balance);
+    };
+    const replacement = this.pending.replacement;
+    if (!replacement) return void owedFrom(this.readOwed!, ask.orderId).then(finish);
+    void this.pending
+      .check(replacement.submissionId, (bill) => finish(owedOf(bill), bill), "replace")
+      .finally(() => {
+        if (this.owedAsk === ask) this.owedAsk = undefined;
+      });
   }
 
   @property({ type: Boolean }) hasSetMenus = false;
@@ -732,7 +746,8 @@ export class TillTenderPay extends LitElement {
 
   #renderIdle(aboveActions: TemplateResult) {
     const disabled = this.store.lineCount === 0 || this.busy;
-    if (this.#collects) return this.#renderIdleCollect(disabled, aboveActions);
+    if (this.#collects)
+      return this.#renderIdleCollect(disabled || this.pending.checking, aboveActions);
     return this.#renderIdlePay(disabled, this.mode !== "prepay", aboveActions);
   }
 

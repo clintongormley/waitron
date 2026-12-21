@@ -2785,6 +2785,10 @@ export const en = {
   "bill_pay.view_payments": "View payments",
   "bill_pay.payment": "Payment {n}: {method}",
   "bill_pay.state_received": "Received",
+  "bill_pay.last_checked": "Last checked {time}.",
+  "bill_pay.count_paid": "Count as paid",
+  "bill_pay.no_answer": "No answer",
+  "bill_pay.counted_pending": "Pending: no answer yet",
   "bill_pay.state_pending": "No answer yet",
   "bill_pay.state_failed": "Failed",
   "bill_pay.state_declined": "Declined",
@@ -3074,6 +3078,10 @@ export const en = {
   "staff_notice.storage.disk_full": "Nothing can be saved: the box is out of space",
   "staff_notice.clock.unusable": "Sales can't be recorded: the box's clock is wrong",
   "staff_notice.storage.space_low": "The box is nearly out of space",
+  "staff_notice.card.not_charged":
+    "The {amount} card payment was not charged. {difference} is still owed.",
+  "staff_notice.card.overpaid": "Overpaid by {difference}.",
+  "staff_notice.card.shortfall": "{difference} is still owed.",
   "staff_notice.clock.check_time": "The box's time needs checking",
   "staff_notice.clock.device_wrong": "This device's time is wrong",
   "staff_notice.clock.unconfirmed":
@@ -5905,6 +5913,10 @@ export const es: Record<StringKey, string> = {
   "bill_pay.view_payments": "Ver pagos",
   "bill_pay.payment": "Pago {n}: {method}",
   "bill_pay.state_received": "Cobrado",
+  "bill_pay.last_checked": "Última comprobación: {time}.",
+  "bill_pay.count_paid": "Dar por pagado",
+  "bill_pay.no_answer": "Sin respuesta",
+  "bill_pay.counted_pending": "Pendiente: sin respuesta aún",
   "bill_pay.state_pending": "Sin respuesta aún",
   "bill_pay.state_failed": "Fallido",
   "bill_pay.state_declined": "Rechazado",
@@ -6193,6 +6205,10 @@ export const es: Record<StringKey, string> = {
   "staff_notice.clock.unusable":
     "No se pueden registrar ventas: la hora del servidor es incorrecta",
   "staff_notice.storage.space_low": "Queda poco espacio en el servidor",
+  "staff_notice.card.not_charged":
+    "No se cobró el pago con tarjeta de {amount}. Quedan {difference} por pagar.",
+  "staff_notice.card.overpaid": "Se han pagado {difference} de más.",
+  "staff_notice.card.shortfall": "Quedan {difference} por pagar.",
   "staff_notice.clock.check_time": "Hay que comprobar la hora del servidor",
   "staff_notice.clock.device_wrong": "La hora de este dispositivo es incorrecta",
   "staff_notice.clock.unconfirmed":

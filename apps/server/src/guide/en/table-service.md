@@ -390,6 +390,10 @@ business day has not had its receipt printed: **Go to Orders** opens its order, 
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
 a bill or receipt** on a till to print it. Each alert goes once its document prints.
 
+If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
+alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
+switch the printer back on.
+
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
 Remove a filter with the × beside it. With several filters in use, choose **Clear all** to remove
@@ -1885,6 +1889,13 @@ At the **Counter**, if you’ve already issued the receipt, choose **Cash**, **C
 tap **Card**, then **Take another**. If the waiting card covers everything left to pay,
 **Check again** replaces the reader’s **Card** button.
 
+**If the reader stops waiting**, the card may still go through. When **Count as paid** appears
+on **Pay** or at the **Counter**, you can leave the card pending and count it towards the bill.
+If that covers the bill, **Paid** shows the pending card without a tick. **Check again** still
+checks the original payment. If the card is later declined, open the bill and collect what it owes.
+
+You can also take a replacement payment. If both go through, refund the excess.
+
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
 was taken before trying again. If the card was charged, the till shows the payment as taken.
@@ -1910,7 +1921,7 @@ same guest again.
 **Another phone is taking payment.** **Card payment in progress** is money already reserved for
 that card, so it is taken off **Still to pay**. On a €70 bill with a €30 card out, another phone
 can take the remaining €40. It cannot pay the reserved €30 again towards the bill. If no balance
-is left outside that card, wait for its result. With tips enabled, entering more than €40 in
+is left outside that card, wait for its result or the choice above. With tips enabled, entering more than €40 in
 **An amount** charges the extra as a tip on this card; check that charge with the guest. If the
 window asks whether to **Take another**, check with the other member of staff before doing so.
 A phone that had an older amount open may be asked to confirm revised figures. Check both the

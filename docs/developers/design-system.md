@@ -730,6 +730,11 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
+Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
+The row passes the payment’s submission ID to the callback. Supply `countPending` for
+**Count as paid** where the box offers the choice. When a counted card covers the balance,
+table Pay puts the rows in the `result` slot of `till-paid-screen` to replace the tick.
+
 When a card is still in progress, use [`secondCardPay()`](../../apps/till/src/widgets/quiet-pay.ts)
 for Table Pay's second-card question. Pass the header and tender settings, quoted charge, device sheet, payment list and
 `secondCardQuestion()` with its Back and Take another actions. The caller handles navigation

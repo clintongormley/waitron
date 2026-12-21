@@ -106,7 +106,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
-import { invalidFieldsMessage, currentLocale, setLocale, t } from "./i18n/t.js";
+import { clockTime, invalidFieldsMessage, currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -7881,7 +7881,17 @@ describe("till-app: a bill payment on the card reader", () => {
       latest = result.balance;
       return result;
     };
-    return { el, confirm, decline, checkDeclined, printPaymentSlip, getBillBalance, payment, held };
+    return {
+      el,
+      update,
+      confirm,
+      decline,
+      checkDeclined,
+      printPaymentSlip,
+      getBillBalance,
+      payment,
+      held,
+    };
   }
 
   it("clears a failed balance read when Check again returns the balance", async () => {
@@ -7914,6 +7924,180 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(line()).toBe(t("bill_pay.unconfirmed"));
     await check();
     expect(line()).toBeFalsy();
+    expect(sent()).toHaveLength(1);
+  });
+
+  it.each([
+    ["replace", "cash"],
+    ["replace", "card"],
+    ["replace", "card", "10"],
+    ["replace", "manual"],
+    ["count-paid", "cash"],
+  ] as const)(
+    "replaces a fully held table card only on confirmation (%s, %s) #%#",
+    async (decision, method, tip?: string) => {
+      const { el, held, update } = await lateContribution(true);
+      const waiting: BillPaymentView = { ...held.payment, canChoose: true };
+      const balance = {
+        ...held.balance,
+        revision: 2,
+        received: "80.00",
+        outstanding: "0.00",
+        payments: [waiting],
+      };
+      await update(balance);
+      expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("hint", money("40.00"));
+      if (decision === "count-paid") {
+        await pageAt(390, 844);
+        setLocale("es");
+        el.requestUpdate();
+        await flush(el, 5);
+        await document.fonts.ready;
+        const check = inDialog(el, "[data-check-pending]")!;
+        const count = inDialog(el, "[data-count-paid]")!;
+        expect(text(check)).toBe(t("bill_pay.recheck"));
+        expect(check.getBoundingClientRect().top).toBe(count.getBoundingClientRect().top);
+        for (const loading of [false, true]) {
+          check.toggleAttribute("loading", loading);
+          await flush(el);
+          for (const label of [check, count]) {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            expect
+              .soft(range.getClientRects(), `${text(label)} (loading=${loading})`)
+              .toHaveLength(1);
+          }
+        }
+        check.removeAttribute("loading");
+        await flush(el);
+        check.style.fontSize = "150%";
+        const height = (label: HTMLElement) =>
+          label.shadowRoot!.querySelector("button")!.getBoundingClientRect().height;
+        expect(height(check)).toBe(height(count));
+      }
+      const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
+      expect(cashButton()?.disabled).toBe(false);
+      expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      const payment = { ...held.payment, readerChoice: decision };
+      const outstanding = decision === "replace" ? "40.00" : "0.00";
+      api.previewBillPayment = tip
+        ? vi.fn().mockResolvedValue({
+            ...cardPreview,
+            applied: outstanding,
+            charged: "50.00",
+            tip: "10.00",
+          })
+        : cardQuote(() => outstanding);
+      if (tip) {
+        await type(el, "cardTip", tip);
+        expect.soft(text(inDialog(el, "[data-quiet-pay-card]"))).toContain(money("50.00"));
+      }
+      api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+        ...held,
+        payment,
+        balance: {
+          ...balance,
+          revision: 3,
+          outstanding,
+          reserved: decision === "replace" ? "0.00" : "40.00",
+          payments: [payment],
+        },
+      });
+      await press(el, "[data-quiet-pay-" + method + "]");
+      expect(api.checkBillReaderPayment).toHaveBeenCalledWith(
+        "wo-4",
+        waiting.submissionId,
+        expect.objectContaining({ choice: "replace" }),
+      );
+      if (method === "card") {
+        expect(inDialog(el, "[data-pay-card-ask-take]")).toBeNull();
+        await expect.poll(() => sent().length).toBe(2);
+        expect(sent()[1]).toMatchObject({ applied: "40.00", entry: "reader" });
+        if (tip) expect(sent()[1]).toMatchObject({ addedTip: tip });
+        return;
+      }
+      if (decision === "count-paid") {
+        const paid = paidScreen(el);
+        expect(paid?.heading).toBe(t("paid.title"));
+        expect(paid!.querySelector('[slot="result"] [data-check-pending]')).not.toBeNull();
+        expect(
+          paid!.shadowRoot!.querySelector(".large-success-mark")!.getClientRects(),
+        ).toHaveLength(0);
+      }
+      if (method === "manual") await type(el, "externalRef", "op-7");
+      else expect(!!inDialog(el, "[data-cash-pay]")).toBe(decision === "replace");
+      expect(sent()).toHaveLength(1);
+    },
+  );
+
+  it("offers a reader choice when time passes without a live payment event", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el, held, getBillBalance, update } = await lateContribution();
+    const covered = { ...held.balance, revision: 2, received: "80.00", outstanding: "0.00" };
+    await update(covered);
+    expect(inDialog(el, "[data-count-paid]")).toBeNull();
+    getBillBalance.mockResolvedValue({
+      ...covered,
+      payments: [{ ...held.payment, canChoose: true }],
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush(el);
+    expect(inDialog(el, "[data-count-paid]")).not.toBeNull();
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("counts the original pending card only when offered and keeps Check again", async () => {
+    const { el, held } = await lateContribution();
+    const row = '[data-payment="pay-1"] ';
+    const count = row + "[data-count-paid]";
+    expect(inDialog(el, count)).toBeNull();
+    const reply = (payment: BillPaymentView) => ({
+      ...held,
+      payment,
+      balance: { ...held.balance, payments: [payment] },
+    });
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ ...held.payment, canChoose: true }))
+      .mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 })
+      .mockResolvedValueOnce(reply({ ...held.payment, readerChoice: "count-paid" }));
+    api.checkBillReaderPayment = check;
+    await press(el, row + "[data-check-pending]");
+    expect(text(inDialog(el, count))).toContain("Count as paid");
+    await press(el, count);
+    expect(inDialog(el, "[data-quiet-pay] wt-form-actions")!.error).toBe(
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
+    );
+    expect(inDialog(el, row + "[data-check-pending]")).not.toBeNull();
+    await press(el, count);
+    expect(check).toHaveBeenLastCalledWith(
+      "wo-4",
+      held.payment.submissionId,
+      expect.objectContaining({ choice: "count-paid" }),
+    );
+    expect(inDialog(el, count)).toBeNull();
+    expect(inDialog(el, row + "[data-check-pending]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-payment]"))).toContain("Pending: no answer yet");
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("shows the last check and a decision made on another till without charging again", async () => {
+    const { el, held } = await lateContribution();
+    const row = () => text(inDialog(el, '[data-payment="pay-1"]'));
+    expect(row()).not.toContain("Last checked");
+    const at = "2026-12-16T19:14:00.000Z";
+    const payment = { ...held.payment, readerCheckedAt: at, readerChoice: "count-paid" };
+    api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+      ...held,
+      payment,
+      balance: { ...held.balance, payments: [payment] },
+    });
+    await press(el, '[data-payment="pay-1"] [data-check-pending]');
+    expect(row()).toContain(`Last checked ${clockTime(Date.parse(at))}.`);
+    expect(row()).toContain("Pending: no answer yet");
+    expect(inDialog(el, '[data-payment="pay-1"] [data-check-pending]')).not.toBeNull();
     expect(sent()).toHaveLength(1);
   });
 

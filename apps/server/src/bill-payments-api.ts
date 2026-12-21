@@ -1,3 +1,4 @@
+import { issueCountedBill } from "./meal-end.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
 import { parseBillEditExpected, parseBillEditExpecteds } from "./bill-editing.js";
@@ -804,6 +805,14 @@ export function mountBillPaymentsApi(
                 })
                 .where(eq(billPayments.id, current.id));
             }
+            if (choice === "count-paid")
+              await issueCountedBill(
+                tx,
+                fiscal,
+                requestCfg(deps.cfg, session),
+                billId,
+                session.personId,
+              );
             return choice ?? "unknown";
           },
           log,

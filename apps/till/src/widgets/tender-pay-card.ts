@@ -4,7 +4,7 @@ import { live } from "lit/directives/live.js";
 import { submitOnEnter } from "@waitron/ui";
 import { addDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import type { TillActiveReader } from "../api/device-session-api.js";
-import type { OutsideCardDetails } from "../api/payments-api.js";
+import type { BillBalance, OutsideCardDetails } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { payPaneInsets } from "../screens/table-action-panel-placement.js";
@@ -36,7 +36,7 @@ interface TenderPayCardOptions {
   readonly due: Decimal;
   readonly dueLabel: StringKey;
   readonly owed: string | undefined;
-  readOwedThen: (open: () => void) => void;
+  readOwedThen: (open: (balance?: BillBalance) => void) => void;
   checkBeforeTender: (onProceed: () => void) => void;
   finishEntry: () => void;
   entryChanged: () => void;
@@ -110,6 +110,14 @@ export class TenderPayCard {
       this.#cardOutcomeOrderId = host.store.id;
       this.#options.view = "card_outcome";
     }
+    const submission = host.cardRetryDetail?.submissionId;
+    if (
+      this.#options.view === "card_outcome" &&
+      host.cardOutcome?.outcome === "timeout" &&
+      submission &&
+      host.directBalance?.payments.some((p) => p.submissionId === submission && p.canChoose)
+    )
+      this.#options.view = "idle";
   }
 
   #startCard(): void {
@@ -151,8 +159,8 @@ export class TenderPayCard {
       }
       const tip = typedAmount(this.#options.tipEntry);
       const readerId = this.#options.getChosenReaderId();
-      this.#options.readOwedThen(() =>
-        host.pending.offer(() =>
+      this.#options.readOwedThen((balance) =>
+        host.pending.offer(balance, () =>
           this.#offerCard({
             ...(this.#options.owed === undefined ? {} : { owed: this.#options.owed }),
             ...(host.tipsEnabled && tip !== null ? { tip } : {}),
@@ -343,7 +351,11 @@ export class TenderPayCard {
     return html`
       ${
         check !== undefined
-          ? pendingCheck(() => host.pending.check(check), host.busy, "pay-card")
+          ? pendingCheck(
+              () => host.pending.check(check),
+              host.busy || host.pending.checking,
+              "pay-card",
+            )
           : html`<wt-button
               class="pay-card"
               variant=${this.#options.cardVariant()}

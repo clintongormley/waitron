@@ -2,7 +2,7 @@ import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
-import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
@@ -19,6 +19,7 @@ export interface PaymentsListHost {
   readonly busy: boolean;
   readonly showHeading: boolean;
   readonly refunded: TillBillPayDialog["refunded"];
+  readonly countPending?: (id: string) => Promise<void>;
   readonly checkPending?: (submissionId: string) => Promise<void>;
   emit(type: string, detail: unknown): void;
 }
@@ -130,6 +131,14 @@ function advanceTicket(ticket: AdvanceTicket): string {
   ].join(" · ");
 }
 
+export function countedPaid(balance?: BillBalance | null) {
+  return (
+    balance?.outstanding === "0.00" &&
+    balance.payments.some((p) => p.state === "pending" && p.readerChoice === "count-paid") &&
+    !balance.payments.some((p) => p.state === "pending" && !p.readerChoice)
+  );
+}
+
 export function cardInProgress(balance: BillBalance | null): boolean {
   return (balance?.payments ?? []).some(
     (payment) => payment.method === "card" && payment.state === "pending",
@@ -157,7 +166,7 @@ export function separateRow(pay: TillBillPayDialog) {
 }
 
 export function pendingRows(
-  host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">,
+  host: Pick<PaymentsListHost, "balance" | "countPending" | "checkPending" | "busy">,
   checkedElsewhere?: string,
   timeout?: Pick<BillPaymentView, "submissionId" | "applied" | "tip">,
 ) {
@@ -228,7 +237,8 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
 }
 
 function paymentRow(
-  host: Pick<PaymentsListHost, "checkPending" | "busy"> & Partial<Pick<PaymentsListHost, "emit">>,
+  host: Pick<PaymentsListHost, "countPending" | "checkPending" | "busy"> &
+    Partial<Pick<PaymentsListHost, "emit">>,
   payment: BillPaymentView,
   n: number,
   status: BillBalance["status"],
@@ -262,7 +272,7 @@ function paymentRow(
           .replace("{method}", () => method)}
         ·
         <span ?data-no-answer=${payment.state === "pending"}
-          >${t(PAYMENT_STATES[payment.state])}</span
+          >${t(payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
         >
       </span>
       ${
@@ -283,6 +293,13 @@ function paymentRow(
       <p>
         ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
       </p>
+      ${
+        payment.state === "pending" && payment.readerCheckedAt
+          ? html`<p class="muted">
+              ${fill(t("bill_pay.last_checked"), { time: clockTime(Date.parse(payment.readerCheckedAt)) })}
+            </p>`
+          : nothing
+      }
       ${timeout ? formMessage(t("card.payment_unconfirmed")) : nothing}
       ${
         payment.givenBack !== undefined &&
@@ -318,6 +335,16 @@ function paymentRow(
     ${
       payment.state === "pending" && payment.entry === "reader" && host.checkPending
         ? pendingCheck(() => host.checkPending!(payment.submissionId), host.busy)
+        : nothing
+    }
+    ${
+      payment.canChoose && host.countPending
+        ? pendingCheck(
+            () => host.countPending!(payment.submissionId),
+            host.busy,
+            undefined,
+            "count-paid",
+          )
         : nothing
     }
     ${

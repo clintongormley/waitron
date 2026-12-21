@@ -1,3 +1,4 @@
+import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
@@ -23,7 +24,7 @@ import { t } from "./i18n/t.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import type { BookingKeep } from "./api/payments-api.js";
+import type { BillBalance, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 export class TillPayViews {
@@ -101,6 +102,13 @@ export class TillPayViews {
         .otherCardMachines=${this.options.otherCardMachines()}
         .otherCardMachineVenue=${this.options.issuer()?.nif}
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
+        .refreshChoice=${async () => {
+          const sentAt = results.nextTick();
+          const balance = await readRefundBalance(this.options.app.api, open.billId);
+          const now = this.options.bill.billPayingNow(open.id);
+          if (balance && now && !now.busy && now.balance === open.balance)
+            await results.showBillPayingBalance(open.id, open.billId, balance, sentAt);
+        }}
         .balance=${open.balance}
         .itemCapture=${this.options.captureOwner() === open.id ? this.options.captureWarning() : null}
         .lines=${open.lines}
@@ -114,6 +122,8 @@ export class TillPayViews {
         .refusal=${open.refusal}
         .taken=${open.taken}
         .partyBills=${this.options.bill.partyBills}
+        .replacePending=${(id: string, done: (balance: BillBalance) => void) => results.checkPending(open, id, "replace", done)}
+        .countPending=${(id: string) => results.checkPending(open, id, "count-paid")}
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.options.guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}

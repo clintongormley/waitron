@@ -998,7 +998,7 @@ describe("invoiceDeliveryAlertSource's database reads", () => {
     },
   );
 
-  it("reads the switched-off printers only when a replacement may be owed", async () => {
+  it("reads the switched-off printers for a replacement but skips them for an ordinary failed delivery", async () => {
     const v = await venue();
     const { saleId } = await invoice(v);
     await attempt(v, saleId, "receipt", "failed");

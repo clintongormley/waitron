@@ -50,6 +50,9 @@ function wordedAsUnknown(codes: readonly string[]): string[] {
           staffNoticeText({
             code,
             params: {
+              bill: "S/101",
+              amount: "60.00",
+              difference: "20.00",
               count: 2,
               held: 0,
               printer: "Kitchen",

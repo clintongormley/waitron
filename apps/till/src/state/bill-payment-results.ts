@@ -16,9 +16,9 @@ import { shownInvoiceOf } from "./held-invoice.js";
 import { unansweredBillPayment } from "./unanswered-bill-payment.js";
 import {
   confirmationOf,
+  refusalOf,
   isLatestSend,
   paymentAsk,
-  refusalOf,
   submissionFor,
 } from "./bill-payment.js";
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
@@ -300,9 +300,14 @@ export class BillPaymentResults {
       await this.#afterItemsCheck(reread.dialogId, reread.billId, balance, notCharged);
   }
 
-  async checkPending({ id, billId }: BillPaying, submissionId: string) {
+  async checkPending(
+    { id, billId }: BillPaying,
+    submissionId: string,
+    choice?: BillPaymentView["readerChoice"],
+    replaced?: (balance: BillBalance) => void,
+  ) {
     const sentAt = this.nextTick();
-    const result = await this.#checkReader(billId, submissionId);
+    const result = await this.#checkReader(billId, submissionId, choice);
     const open = this.app.billPayingNow(id);
     if (
       !open ||
@@ -317,6 +322,12 @@ export class BillPaymentResults {
     const watch = this.#pendingReread;
     const taken = watch?.pending.get(payment.id) ?? open.taken;
     await this.showBillPayingBalance(id, billId, balance, sentAt);
+    if (
+      payment.state === "pending" &&
+      payment.readerChoice === "replace" &&
+      this.app.billPayingNow(id)?.balance === balance
+    )
+      replaced?.(balance);
     if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
     if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
       if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)
@@ -339,13 +350,14 @@ export class BillPaymentResults {
   async #checkReader(
     billId: string,
     submissionId: string,
+    choice?: BillPaymentView["readerChoice"],
   ): Promise<BillPaymentResult | PayRefusal> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       return (
         (await this.app
           .api()
-          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })) ?? {
+          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal, choice })) ?? {
           code: "network",
         }
       );

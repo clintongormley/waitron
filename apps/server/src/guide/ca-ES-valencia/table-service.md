@@ -391,6 +391,10 @@ jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo. Un avís 
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.
 
+Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
+d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
+a activar la impressora.
+
 Per a trobar un compte anterior, usa el selector de dates **Obertura**. Tria **Qualsevol data** o indica un interval.
 Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
 Lleva un filtre amb la × del costat. Amb diversos filtres aplicats, tria **Esborra-ho tot** per a llevar-los
@@ -2059,6 +2063,14 @@ a cobrar la resta. Per a fer servir el lector per als 80 € que queden, toca **
 **Cobra’n un altre**. Si la targeta que espera cobrix tot el que queda per pagar, **Comprova-ho de
 nou** substituïx el botó **Targeta** del lector.
 
+**Si el lector deixa d’esperar**, el cobrament encara es pot completar. Quan veges **Dona per pagat**
+en **Cobra** o en **Taulell**, pots deixar el cobrament pendent i descomptar-lo del compte.
+Si així cobrixes el total, **Cobrat** mostra el cobrament pendent sense la marca de confirmació.
+**Comprova-ho de nou** continua consultant el cobrament original. Si després es rebutja la targeta,
+obri el compte i cobra el que quede per pagar.
+
+També pots acceptar un altre pagament en lloc seu. Si es completen els dos cobraments, torna l’excés.
+
 Si el client canvia d’opinió mentre el lector espera la targeta, prova **Cancel·la el pagament**. Si la
 caixa et demana que cancel·les en el lector, fes-ho allí. Espera que la caixa confirme que no s’ha
 cobrat cap pagament abans de tornar-ho a provar. Si s’ha cobrat la targeta, la caixa mostra el
@@ -2085,7 +2097,7 @@ el resultat de la targeta anterior. Comprova eixe resultat abans de tornar a cob
 **Un altre mòbil està cobrant.** **Pagament amb targeta en curs** són diners ja reservats per a eixa
 targeta, així que es resten de **Pendent de pagar**. En un compte de 70 € amb una targeta de 30 € en
 curs, un altre mòbil pot cobrar els 40 € que queden. No pot tornar a cobrar per al compte els 30 €
-reservats. Si no queda cap saldo fora d’eixa targeta, espera’n el resultat. Amb les propines
+reservats. Si no queda cap saldo fora d’eixa targeta, espera el resultat o l’opció anterior. Amb les propines
 activades, si introduïxes més de 40 € en **Un import**, l’excés es cobra com a propina en esta
 targeta; comprova eixe cobrament amb el client. Si la finestra pregunta si vols **Cobra’n un altre**,
 consulta-ho amb l’altra persona del personal abans de fer-ho.

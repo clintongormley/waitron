@@ -105,7 +105,7 @@ import { PayFeedback } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
-import { BillPayEntry, type EntryOptions } from "./bill-pay-entry.js";
+import { BillPayEntry, type EntryOptions, type ReplacePending } from "./bill-pay-entry.js";
 
 type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
 
@@ -116,9 +116,12 @@ export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confir
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
+  @property({ attribute: false }) refreshChoice?: () => Promise<void>;
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) replacePending?: ReplacePending;
+  @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;
   @property({ attribute: false }) checkTimeOffered = false;
@@ -171,7 +174,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** With `none`, staff key in payments taken on a separate terminal. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;
@@ -203,7 +205,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
-  /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
@@ -271,7 +272,6 @@ export class TillBillPayDialog extends LitElement {
    * table's tip while this still shows the bill replaced. */
   #shownBill: string | undefined;
   #guestUp = false;
-  /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
   #afterTaken: "next" | "editing" | null = null;
   /** Pay returns to Whole bill while a card is pending. Paid still belongs to the original choice. */
@@ -845,7 +845,6 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
   }
 
-  /** Clears the count the run lowered, if the form still holds it. */
   #dropLoweredCount(): boolean {
     const left = this.#sharesLeft();
     if (left === 0 || this.people !== String(left)) return false;
@@ -939,6 +938,7 @@ export class TillBillPayDialog extends LitElement {
       ? null
       : (this.#demoReader.render() ??
         this.#splitScreen() ??
+        this.#payEntry.countedPaid() ??
         this.#paidScreen() ??
         this.#charge.cardWaiting());
     const share = moving === null ? this.#guestShare() : null;
@@ -991,7 +991,6 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #tipByCard(): boolean {
-    // The box refuses a hand-keyed card from a device whose profile does not take one.
     return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
   }
 
@@ -1172,6 +1171,7 @@ export class TillBillPayDialog extends LitElement {
         ...paid,
         payment: part,
         checkPending: this.checkPending,
+        countPending: this.countPending,
         printer: this.#receiptPrinterForTaken,
         invoice: this.#invoiceForTaken,
         reader: this.handheld ? taken?.reader : undefined,

@@ -1,4 +1,6 @@
 import { focusIn } from "./focus-in.js";
+import { watchReaderChoice } from "../state/pending-card-watch.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
 import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
@@ -39,6 +41,7 @@ import { payNotice, payRefusal, type SheetView } from "./pay-equipment.js";
 import {
   payCaptureWarning,
   cardInProgress,
+  countedPaid,
   paymentsList,
   pendingRows,
   separateRow,
@@ -85,6 +88,8 @@ export interface EntryOptions extends ChargeOptions {
   setTypedAmountValue(value: string): void;
 }
 
+export type ReplacePending = (id: string, done: (balance: BillBalance) => void) => Promise<void>;
+
 export class BillPayEntry {
   #parkedReceipt: boolean | null = null;
 
@@ -98,7 +103,27 @@ export class BillPayEntry {
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
-  ) {}
+  ) {
+    watchReaderChoice(
+      pay,
+      () => pay.refreshChoice && pay.balance,
+      () => pay.refreshChoice?.(),
+    );
+  }
+
+  countedPaid() {
+    const pay = this.pay;
+    if (!countedPaid(pay.balance) || !pay.checkPending) return null;
+    return html`<till-paid-screen
+      data-counted-paid
+      .heading=${t("paid.title")}
+      .subtitle=${pay.billName}
+      .backLabel=${pay.paidBack || pay.openingBack || pay.tableName || t("action.back")}
+      .refusal=${this.opts.messages().bottom()}
+      @paid-back=${() => this.opts.requestClose()}
+      ><div slot="result">${pendingRows(pay)}</div></till-paid-screen
+    >`;
+  }
 
   guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
     const actions: GuestBillActions = {
@@ -197,14 +222,35 @@ export class BillPayEntry {
     const base = shownCard?.applied ?? shownCash?.applied ?? this.opts.quietAmount();
     const card = this.charge.readerCard;
     const tip = shownCardTip(this.charge.tipsOnCard, shownCard?.tip, this.opts.cardTip());
-    const includingTip = (value: string) =>
-      this.opts.money(tip === null ? value : moneyPlus(value, tip));
-    const amount =
-      shownCard?.charged != null
+    const includingTip = (value: string) => (tip === null ? value : moneyPlus(value, tip));
+    const replacement =
+      this.pay.replacePending && !this.opts.owing() && this.opts.chosenWay() === "whole"
+        ? this.pay.balance?.payments.find((p) => p.canChoose)
+        : undefined;
+    const replace = (method: "cash" | "manual" | "card") => {
+      void this.pay.replacePending!(replacement!.submissionId, (balance) => {
+        void this.pay.updateComplete.then(() => {
+          if (
+            !this.pay.isConnected ||
+            this.pay.balance !== balance ||
+            !this.opts.owing() ||
+            !this.opts.active() ||
+            this.pay.busy
+          )
+            return;
+          if (method !== "card") return this.opts.quietMethod(method);
+          this.opts.setMethod("card");
+          this.charge.chargeReplacement(includingTip(replacement!.applied));
+        });
+      });
+    };
+    const amount = replacement
+      ? this.opts.money(includingTip(replacement.applied))
+      : shownCard?.charged != null
         ? this.opts.money(shownCard.charged)
         : base === null
           ? ""
-          : includingTip(base);
+          : this.opts.money(includingTip(base));
     const checks = this.charge.ownErrors("card");
     if (!this.opts.quietTip()) checks.delete("cardTip");
     const checkEntry =
@@ -328,7 +374,11 @@ export class BillPayEntry {
               this.opts.chosenWay(),
               this.pay.itemsBarred,
               this.pay.busy,
-              this.pay.balance === null ? undefined : includingTip(this.pay.balance.outstanding),
+              replacement
+                ? amount
+                : this.pay.balance === null
+                  ? undefined
+                  : this.opts.money(includingTip(this.pay.balance.outstanding)),
               (way) => {
                 if (way !== this.opts.chosenWay()) this.opts.run().end();
                 if (way === "contribution" || (way === "share" && this.opts.splitsOnScreen())) {
@@ -362,9 +412,10 @@ export class BillPayEntry {
           : {
               retry: this.opts.shownRefusal()?.code === "declined",
               disabled:
-                (!checkEntry && checked == null) ||
+                (!replacement && !checkEntry && checked == null) ||
                 this.charge.heldForEquipment(this.charge.cardOnReader("card")),
               run: () => {
+                if (replacement) return replace("card");
                 if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
                 this.opts.setMethod("card");
                 void this.charge.continue();
@@ -374,11 +425,13 @@ export class BillPayEntry {
           ? undefined
           : {
               primary: !card && !this.pay.takesManualCard,
-              disabled: !checkCash && cashChecked == null,
+              disabled: !replacement && !checkCash && cashChecked == null,
               run: () =>
-                checkCash
-                  ? this.opts.feedback().refuse(this.pay.renderRoot)
-                  : this.opts.quietMethod("cash"),
+                replacement
+                  ? replace("cash")
+                  : checkCash
+                    ? this.opts.feedback().refuse(this.pay.renderRoot)
+                    : this.opts.quietMethod("cash"),
             },
         manual: !manual
           ? undefined
@@ -386,15 +439,17 @@ export class BillPayEntry {
               primary: !card && this.pay.takesManualCard,
               disabled:
                 own.size > 0 ||
-                !this.charge.canAsk() ||
+                (!replacement && !this.charge.canAsk()) ||
                 (reviewItems && !quoted) ||
                 (this.pay.ownReceiptOffered &&
                   this.opts.chosenWay() !== "whole" &&
                   receipt === null),
               run: () =>
-                checkEntry
-                  ? this.opts.feedback().refuse(this.pay.renderRoot)
-                  : this.opts.quietMethod("manual"),
+                replacement
+                  ? replace("manual")
+                  : checkEntry
+                    ? this.opts.feedback().refuse(this.pay.renderRoot)
+                    : this.opts.quietMethod("manual"),
             },
       }),
     });
@@ -435,6 +490,7 @@ export class BillPayEntry {
   payments(): TemplateResult | typeof nothing {
     return paymentsList({
       checkPending: this.pay.checkPending,
+      countPending: this.pay.countPending,
       balance: this.pay.balance,
       showHeading: !this.pay.paymentsOnly,
       refunded: this.pay.paymentsOnly ? this.pay.refunded : null,

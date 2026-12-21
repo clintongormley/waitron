@@ -13,8 +13,12 @@ redesigns remain pending until their implementations land.
 
 ## Check the same payment after a lost answer
 
-Choose **Check again** before taking payment again. If the card outcome remains unknown,
-ask a manager to open **Check card payments** under **Sales and tax** on the dashboard. Under **Bill payments**,
+Choose **Check again** before taking payment again. If the reader stops waiting
+and **Count as paid** appears, you can count the card towards the bill while the box keeps
+checking it. A later decline leaves the balance due again. If you take a replacement payment
+instead and both payments go through, refund the excess.
+
+To investigate an unknown result, ask a manager to open **Check card payments** under **Sales and tax** on the dashboard. Under **Bill payments**,
 check the listed payment with its provider. If the answer remains unclear, keep the bill unresolved
 and check the provider's transaction or ask its support.
 

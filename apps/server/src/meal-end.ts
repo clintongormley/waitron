@@ -1,3 +1,4 @@
+import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { eq, inArray, and, isNull, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
@@ -27,7 +28,7 @@ import {
   partyFamily,
   runServiceCommand,
 } from "./parties.js";
-import { owesBeforeSettlement } from "./party-close.js";
+import { coveredWithCountedCards, owesBeforeSettlement } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup, type InvoiceFallback } from "./receipt-print.js";
 import {
   invoiceFallback,
@@ -228,6 +229,46 @@ async function assertDeliveryQueued(
       workingOrderId: billId,
       medium,
     });
+}
+
+export async function issueCountedBill(
+  tx: Transaction,
+  deps: Parameters<typeof endMeal>[1],
+  cfg: DeviceRequestConfig,
+  billId: string,
+  operatorId: string,
+) {
+  if (
+    !(await coveredWithCountedCards(tx, billId)) ||
+    (await readIssuedSales(tx, [billId])).has(billId)
+  )
+    return;
+  const [bill] = await tx
+    .select({
+      status: workingOrders.status,
+    })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  const reading = deps.clock.now();
+  await deps.backend.refuseUntilRecordable(tx, reading);
+  await assertBillHasNoUnsent(tx, billId);
+  const invoice = await priceForIssuance(
+    tx,
+    pinnedAt(deps.clock, reading),
+    deps.backend,
+    cfg,
+    billId,
+    { asked: true },
+    deps.log,
+  );
+  const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
+  if (bill!.status === "open")
+    await markOrderPlaced(tx, deps.clock, cfg, billId, operatorId, deps.attendance);
+  await deliverDepartureReceipt(tx, deps.backend, cfg, {
+    workingOrderId: billId,
+    saleId,
+    personId: operatorId,
+  });
 }
 
 /** The bill, when it belongs to the party's family, with what Print the bill decides on. */

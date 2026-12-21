@@ -384,3 +384,14 @@ it.each(["ca-ES", "ca-ES-valencia"])("names invoices in the numbering wait in %s
       .main,
   ).toContain("numeració de factures");
 });
+
+it("names the bill, unanswered card and actual amount still owed or overpaid", () => {
+  setLocale("en-GB");
+  const params = { bill: "S/101", amount: "60.00", difference: "20.00" };
+  expect(staffNoticeText({ code: "card.not_charged", params }).main).toBe(
+    "S/101 · The €60.00 card payment was not charged. €20.00 is still owed.",
+  );
+  expect(staffNoticeText({ code: "card.overpaid", params }).main).toBe(
+    "S/101 · Overpaid by €20.00.",
+  );
+});

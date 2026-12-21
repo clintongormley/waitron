@@ -281,6 +281,7 @@ import { mountHandoverStatusApi } from "./handover-status-api.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { openStartupWait, waitForStartupBucket } from "./startup-wait.js";
 import {
+  readerNoticeSource,
   deviceClockNoticeSource,
   deviceNoticeSources,
   devicePrinterNoticeSources,
@@ -3131,6 +3132,7 @@ async function bootServer(
           ),
           deviceSources: async (deviceId) => [
             ...printerNotices(deviceId),
+            { owner: "box-reader", source: readerNoticeSource(deviceId) },
             await deviceClockNoticeSource(
               { witness: (id) => clockWitnesses.witness(id), status: readClockService },
               deviceId,
