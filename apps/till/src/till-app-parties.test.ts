@@ -12708,6 +12708,33 @@ describe("till-app: merging a bill set for a full invoice", () => {
     expect(vi.mocked(api.mergeBills).mock.calls[0]).toEqual(["wo-4", "wo-check", mergeEdits]);
   });
 
+  it("an answer given after the party changed merges at the revision asked, and says what the box refused", async () => {
+    let changed = false;
+    const el = await mergeCheckInto([tabBill, acmeCheck], {
+      mergeBills: vi
+        .fn()
+        .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 }),
+      getTablesState: vi.fn(async () => [
+        changed ? seated({}, { revision: 4 }) : table4,
+        table7,
+        table9,
+      ]),
+      setPartyGuestCount: vi.fn(async () => ({ revision: 4, guestCount: 4 })),
+    });
+    changed = true;
+    emit(tableOrder(el)!, "guests-party", { guestCount: 4 });
+    await flush(el);
+    expect(tableOrder(el)!.party!.revision).toBe(4);
+
+    await press(el, '[data-merge-keep="from"]');
+
+    expect(question(el)).toBeNull();
+    expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+      ["wo-4", "wo-check", mergeEdits, { keep: "from", into: null, from: { taxId: "B11111111" } }],
+    ]);
+    expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+  });
+
   it("a refusal for a changed invoice reads the bills again and asks the question they now raise", async () => {
     let bills: PartyBill[] = [tabBill, acmeCheck];
     const el = await mergeCheckInto([], {
@@ -12802,10 +12829,13 @@ describe("till-app: merging a bill set for a full invoice", () => {
       ]);
     });
 
-    it("an answer given after the bills changed closes the question and merges nothing more", async () => {
+    it("an answer given after the party changed merges at the revision asked, and says what the box refused", async () => {
       let changed = false;
       const el = await mergeCheckInto([tabBill, checkBill], {
-        mergeBills: refusedOnce(),
+        mergeBills: vi
+          .fn()
+          .mockRejectedValueOnce(unanswered)
+          .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 }),
         getTablesState: vi.fn(async () => [
           changed ? seated({}, { revision: 4 }) : table4,
           table7,
@@ -12821,7 +12851,11 @@ describe("till-app: merging a bill set for a full invoice", () => {
       await pressAnswer(el, '[data-original-discounts-answer="discard"]');
 
       expect(asked(el)).toBeNull();
-      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([["wo-4", "wo-check", mergeEdits]]);
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+      expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
     });
   });
 });

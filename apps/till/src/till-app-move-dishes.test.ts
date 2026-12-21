@@ -2027,9 +2027,13 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     expect(move.mock.calls[1]).toEqual([...move.mock.calls[0]!.slice(0, 4), undefined, answer]);
   });
 
-  it("an answer given after the bills changed closes the question and moves nothing more", async () => {
+  it("an answer given after the party changed moves at the revision asked, and says what the box refused", async () => {
     let changed = false;
-    const { el, order, move } = await moveToBill2(undefined, {
+    const move = vi
+      .fn()
+      .mockRejectedValueOnce(unanswered)
+      .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 });
+    const { el, order } = await moveToBill2(move, {
       getTablesState: vi.fn(async () => [
         table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
         table7,
@@ -2045,7 +2049,10 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     await flush(el, 6);
 
     expect(question(el)).toBeNull();
-    expect(move).toHaveBeenCalledOnce();
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move.mock.calls[1]![3]).toMatchObject({ expectedPartyRevision: 3 });
+    expect(move.mock.calls[1]![5]).toBe("discard");
+    expect(bannerText(el)).toContain(t("party.changed").replace("{table}", "4"));
   });
 
   it.each(["cancel", "close"])(

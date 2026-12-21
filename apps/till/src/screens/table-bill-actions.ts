@@ -569,15 +569,18 @@ export class TableBillActions {
     return { source, destination, expectedEdits, target };
   }
 
+  /** An answer to a question merges again with `confirmed`, the composition the question was asked
+   * at, so a party changed since is refused `party.out_of_date` by the box rather than merged. */
   async onMergeBills(
     event: Event,
+    confirmed?: BillComposition,
     choice?: MergeInvoiceChoice,
     originalDiscounts?: OriginalDiscounts,
   ): Promise<void> {
     const { fromBillId } = (event as CustomEvent<{ fromBillId: string }>).detail;
     if (this.host.activeTabId === undefined) return;
     this.host.errorKey = undefined;
-    const asked = this.host.billComposition([this.host.activeTabId, fromBillId]);
+    const asked = confirmed ?? this.host.billComposition([this.host.activeTabId, fromBillId]);
     if (asked === null) return;
     if (choice === undefined && this.#askMergeInvoice(event, asked, this.host.partyBills)) return;
     const revisions = { ...asked.revisions, expectedEdits: asked.expectedEdits };
@@ -595,9 +598,8 @@ export class TableBillActions {
         verb: "merge",
         read: async () => (await this.host.loadPartyBills()).bills,
         current: () => this.host.billCompositionCurrent(asked),
-        revision: () => this.host.orderParty?.revision,
         resend: (answer) =>
-          this.host.ownBillsChange(() => this.onMergeBills(event, choice, answer)),
+          this.host.ownBillsChange(() => this.onMergeBills(event, asked, choice, answer)),
       });
       if (await asking) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
@@ -681,7 +683,7 @@ export class TableBillActions {
       answer: async (keep) => {
         if (!this.host.billCompositionCurrent(asked)) return;
         await this.host.ownBillsChange(() =>
-          this.onMergeBills(event, mergeInvoiceChoice(question, keep)),
+          this.onMergeBills(event, asked, mergeInvoiceChoice(question, keep)),
         );
       },
     };
@@ -806,7 +808,6 @@ export class TableBillActions {
         verb: "move",
         read: async () => (await this.host.loadLinesAndBills())[1].bills,
         current: () => this.host.billCompositionCurrent(asked),
-        revision: () => this.host.orderParty?.revision,
         resend: (answer) =>
           this.host.ownBillsChange(() => this.onMoveDishes(event, asked, choice, answer)),
         cancel: () => review?.(),
