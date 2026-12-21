@@ -1387,6 +1387,8 @@ A tap sends `wt-table-tap` at once; a press held 500 ms sends
 drawn back where `tables` puts it. `canDrag` is read on each move.
 Set `--wt-floor-job-size` to size the job line, its measuring text and the full cue together.
 The till uses 12 px. The default is halfway between the small and medium text sizes.
+A Forgotten pulse becomes a steady ring under reduced motion. At the default spacing,
+a 2 px gap in the surface colour separates the table from the 4 px red ring.
 
 One map is one room for table names. A table or joined party needs its short name when it draws a
 name, has a narrower short name, and its full name would not fit its tile (a joined party's: its

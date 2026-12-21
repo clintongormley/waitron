@@ -492,7 +492,9 @@ it("keeps the pulse ring under a later sibling that covers the map", async () =>
 it("draws the pulse ring by the browser's motion setting when told nothing", async () => {
   const el = await map([t("r", "R", {}, { pulse: "forgotten" })]);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  expect(pulseOf(el, "r") === null).toBe(reduced);
+  const ring = pulseOf(el, "r")!;
+  expect(ring.checkVisibility()).toBe(true);
+  expect(ring.getAnimations()).toHaveLength(reduced ? 0 : 1);
 });
 
 it("names the tables' group from its copy", async () => {
@@ -843,10 +845,18 @@ describe("the whole table shows its state", () => {
     el.reducedMotion = true;
     await el.updateComplete;
     expect(shapes()).toHaveLength(2);
-    for (const shape of shapes()) {
-      const pulse = shape.querySelector<HTMLElement>('[data-pulse="forgotten"]')!;
-      expect(getComputedStyle(pulse).display).toBe("none");
-      expect(pulse.getAnimations()).toHaveLength(0);
+    host.style.setProperty("--wt-color-surface", "rgb(3, 4, 5)");
+    host.style.setProperty("--wt-color-danger", "rgb(200, 1, 2)");
+    for (const space of [4, 6]) {
+      host.style.setProperty("--wt-space-1", space + "px");
+      for (const shape of shapes()) {
+        const pulse = shape.querySelector<HTMLElement>('[data-pulse="forgotten"]')!;
+        expect(pulse.checkVisibility()).toBe(true);
+        expect(pulse.getAnimations()).toHaveLength(0);
+        expect(getComputedStyle(pulse).boxShadow).toBe(
+          `rgb(3, 4, 5) 0px 0px 0px ${space / 2}px, rgb(200, 1, 2) 0px 0px 0px ${space * 1.5}px`,
+        );
+      }
     }
   });
 
