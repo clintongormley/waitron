@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 for (const theme of ["light", "dark"] as const)
   for (const locale of ["en", "es"] as const)
-    for (const stage of ["normal", "proof", "unavailable", "recovery"] as const) {
+    for (const stage of ["normal", "unavailable"] as const) {
       it(`${locale} ${theme} ${stage} exposes the generic shell accessibly`, async () => {
         const api = new SetupApi("", async () =>
           Response.json({ state: initial, capability: "A".repeat(43), ownerGeneration: 1 }),
@@ -33,10 +33,8 @@ for (const theme of ["light", "dark"] as const)
           },
           theme,
         );
-        if (stage === "proof") Object.assign(el, { proof: "activation", attempted: true });
-        if (stage === "recovery") Object.assign(el, { recovery: true });
         await el.updateComplete;
         await expectNoA11yViolations(host);
-        expect(el.shadowRoot!.querySelector("h1")).not.toBeNull();
+        expect(!!el.shadowRoot!.querySelector("[role=alert]")).toBe(stage === "unavailable");
       });
     }

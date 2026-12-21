@@ -66,7 +66,7 @@ describe("setup's word for the Waitron machine", () => {
     const paths = [...english(), ...spanish()].map(([path]) => path);
     expect(paths).toContain("strings.reset.heading");
     expect(paths).toContain("initialOwner.heading");
-    expect(paths).toContain("initialSetup.heading");
+    expect(paths).toContain("initialSetup.unavailable");
   });
 
   it("calls it the box in English, never the server", () => {
@@ -97,7 +97,7 @@ describe("setup's word for the backup location", () => {
     expect(paths).toContain("ca-ES-valencia.reset.heading");
     expect(paths).toContain("initialOwnerCa.heading");
     expect(paths).toContain("initialOwnerValencia.waiting");
-    expect(paths).toContain("initialSetupCa.heading");
+    expect(paths).toContain("initialSetupCa.unavailable");
     expect(paths).toContain("initialSetupValencia.unavailable");
   });
 
