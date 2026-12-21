@@ -270,10 +270,6 @@ describe("closing a booking that holds a waiting payment", () => {
     [[S4], "The corrected receipt is in Find a bill on the till."],
     [[FULL], "The corrected invoice is in Find a bill on the till."],
     [
-      [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
-      "The corrected receipt is in Find a bill on the till.",
-    ],
-    [
       [
         { ...S4, correctiveGoes: "email" as const },
         { ...ADVANCE, correctiveGoes: "email" as const },
@@ -288,10 +284,6 @@ describe("closing a booking that holds a waiting payment", () => {
       "The guest is emailed a corrected receipt and a corrected invoice.",
     ],
     [[S4, FULL], "The corrected receipt and invoice are in Find a bill on the till."],
-    [
-      [{ ...S4, correctiveGoes: "email" as const }, FULL],
-      "The corrected receipt and invoice are in Find a bill on the till.",
-    ],
   ])("says once how the corrected document reaches the guest (%#)", async (payments, line) => {
     const el = await mount(stubApi([{ ...ACME, payments }]));
     await click(el, "no-show-bk-acme");
@@ -354,6 +346,32 @@ describe("closing a booking that holds a waiting payment", () => {
         { ...FULL, correctiveGoes: OFFICE },
       ],
       ["The corrected invoice prints on Office.", "The guest is emailed a corrected receipt."],
+    ],
+    [
+      [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
+      [
+        "The guest is emailed a corrected receipt.",
+        "The corrected receipt is in Find a bill on the till.",
+      ],
+    ],
+    [
+      [{ ...S4, correctiveGoes: "email" as const }, FULL],
+      [
+        "The guest is emailed a corrected receipt.",
+        "The corrected invoice is in Find a bill on the till.",
+      ],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: OFFICE },
+        ADVANCE,
+      ],
+      [
+        "The corrected invoice prints on Office.",
+        "The guest is emailed a corrected receipt.",
+        "The corrected receipt is in Find a bill on the till.",
+      ],
     ],
   ])(
     "says on which printer a corrected document prints, one line per way (%#)",
@@ -889,7 +907,7 @@ describe("a corrective the confirmation said is emailed", () => {
     expect(listRefusal(el)).toBeNull();
   });
 
-  it("is not said when the confirmation sent the guest to Find a bill, even for one marked email", async () => {
+  it("names only the correctives the confirmation said are emailed, not one it said is in Find a bill", async () => {
     const el = await closeWith(
       [S4, EMAILED_F2],
       {
@@ -900,8 +918,37 @@ describe("a corrective the confirmation said is emailed", () => {
       },
       "Keep €80.00",
     );
-    expect(listRefusal(el)).toBeNull();
+    expect(listRefusal(el)?.message).toBe("Corrected invoice: not sent");
   });
+
+  const FIND_BILL_S6: BookingPayment = {
+    ...S4,
+    saleId: "sale-s6",
+    documentSaleId: "sale-s6",
+    invoiceNumber: "S/6",
+    correctiveGoes: "none",
+  };
+
+  it.each([
+    [["sale-s4", "sale-f2", "sale-s6"], "Corrected receipt: not sent"],
+    [["sale-f2", "sale-s6"], undefined],
+  ])(
+    "beside one that prints and one in Find a bill, only the emailed one is shown not sent (%#)",
+    async (notEmailed, words) => {
+      const payments = [EMAILED_S4, PRINTED_F2, FIND_BILL_S6];
+      const el = await closeWith(
+        payments,
+        {
+          correctives: payments.map(({ saleId }) => ({
+            saleId,
+            emailed: !notEmailed.includes(saleId),
+          })),
+        },
+        "Keep €120.00",
+      );
+      expect(listRefusal(el)?.message).toBe(words);
+    },
+  );
 
   it("not sent is said in the venue's language", async () => {
     setLocale("es");
