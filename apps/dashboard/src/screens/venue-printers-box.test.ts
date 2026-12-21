@@ -35,6 +35,7 @@ const officeOff: PagePrinterRow = {
 const PATH = "/management-api/venue-printers";
 
 type Combo = HTMLElement & {
+  error: string;
   options: { value: string; label: string; trailing?: string }[];
   value: string;
   disabled: boolean;
@@ -50,6 +51,7 @@ async function mount(
   options: {
     saved?: { receiptPrinterId: string | null; invoicePrinterId: string | null };
     put?: (body: Record<string, unknown>) => Promise<Response>;
+    get?: () => Promise<Response>;
     permissions?: string[];
     path?: string;
     locale?: string;
@@ -68,7 +70,7 @@ async function mount(
         return (options.put ?? ((body) => json({ ...body, revision: 4 })))(
           JSON.parse(init.body as string),
         );
-      return json({ ...saved, revision: 3 });
+      return options.get ? options.get() : json({ ...saved, revision: 3 });
     },
   });
   return printerScreen(app);
@@ -183,6 +185,62 @@ it.each([
     .poll(async () => (await formMessageOf(actions(screen)))?.textContent)
     .toContain(words);
   expect(picker(screen, "receipt")!.value).toBe("p2");
+});
+
+it.each([
+  ["receipt", "receiptPrinterId", "p2", "en-GB", "This printer is switched off."],
+  ["invoice", "invoicePrinterId", "pp1", "es-ES", "Esta impresora está desactivada."],
+] as const)(
+  "says under the %s picker that its printer is switched off when the save is refused for it",
+  async (which, field, value, locale, words) => {
+    const screen = await mount({
+      locale,
+      put: () => json({ error: { code: "management.request_invalid", params: { field } } }, 400),
+    });
+    await loaded(screen);
+    await choose(screen, which, value);
+    await expect.poll(() => saveButton(screen).disabled).toBe(false);
+    saveButton(screen).click();
+    await expect.poll(() => picker(screen, which)!.error).toBe(words);
+    const other = which === "receipt" ? "invoice" : "receipt";
+    expect(picker(screen, other)!.error).toBe("");
+    expect(await formMessageOf(actions(screen))).toBeFalsy();
+    await choose(screen, which, "");
+    await expect.poll(() => picker(screen, which)!.error).toBe("");
+  },
+);
+
+it("reads the settings again after someone else saved first, keeps the edit, and Save works", async () => {
+  let reads = 0;
+  const get = () => {
+    reads += 1;
+    return reads === 1
+      ? json({ receiptPrinterId: null, invoicePrinterId: null, revision: 3 })
+      : json({ receiptPrinterId: null, invoicePrinterId: "pp1", revision: 5 });
+  };
+  const put = vi.fn((body: Record<string, unknown>) =>
+    body.revision === 3
+      ? json({ error: { code: "settings.out_of_date" } }, 409)
+      : json({ ...body, revision: 6 }),
+  );
+  const screen = await mount({ get, put });
+  await loaded(screen);
+  await choose(screen, "receipt", "p2");
+  await expect.poll(() => saveButton(screen).disabled).toBe(false);
+  saveButton(screen).click();
+  await expect
+    .poll(async () => (await formMessageOf(actions(screen)))?.textContent)
+    .toContain("These settings changed elsewhere.");
+  expect(picker(screen, "receipt")!.value).toBe("p2");
+  await expect.poll(() => saveButton(screen).disabled).toBe(false);
+  saveButton(screen).click();
+  await expect.poll(() => put.mock.calls.length).toBe(2);
+  expect(put.mock.calls[1]![0]).toEqual({
+    receiptPrinterId: "p2",
+    invoicePrinterId: "pp1",
+    revision: 5,
+  });
+  await expect.poll(() => saveButton(screen).disabled).toBe(true);
 });
 
 it("shows nothing of the venue's printers to a person who cannot manage printers", async () => {

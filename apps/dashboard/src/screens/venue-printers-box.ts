@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { PagePrinterRow, Printer, VenuePrinters } from "../api/printing-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { pagePrinterChoices, printerChoiceDetail, type ChoicePrinter } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -16,6 +16,7 @@ import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 
 type Choice = ChoicePrinter & { id: string; name: string };
 type Draft = Omit<VenuePrinters, "revision">;
+type Field = keyof Draft;
 
 const same = (a: Draft, b: Draft) =>
   a.receiptPrinterId === b.receiptPrinterId && a.invoicePrinterId === b.invoicePrinterId;
@@ -54,8 +55,12 @@ export class VenuePrintersBox extends LitElement {
   @property({ attribute: false }) pagePrinters: readonly PagePrinterRow[] = [];
   @state() private draft?: Draft;
   @state() private error?: string;
+  /** The picker a refused save named: the box offers only printers whose kind fits, so the
+   * server's `management.request_invalid` about one means its printer was switched off. */
+  @state() private refused?: Field;
   @state() private saving = false;
   #revision = 0;
+  #base?: Draft;
   #scope?: DraftScope<Draft>;
   #generation = 0;
 
@@ -82,6 +87,7 @@ export class VenuePrintersBox extends LitElement {
     };
     if (this.#scope === undefined) {
       this.#revision = saved.revision;
+      this.#base = doc;
       this.draft = doc;
       this.#scope = draftScopeFor(this, {
         id: this,
@@ -95,6 +101,7 @@ export class VenuePrintersBox extends LitElement {
       }).scope;
     } else if (!this.saving && saveActionState(this.#scope).unchanged) {
       this.#revision = saved.revision;
+      this.#base = doc;
       this.draft = doc;
       this.#scope.commit(doc);
     }
@@ -105,6 +112,7 @@ export class VenuePrintersBox extends LitElement {
     this.draft = { ...this.draft, ...change };
     this.#scope?.changed();
     this.error = undefined;
+    if (this.refused !== undefined && this.refused in change) this.refused = undefined;
   }
 
   async #save(): Promise<void> {
@@ -113,6 +121,7 @@ export class VenuePrintersBox extends LitElement {
     const generation = this.#generation;
     this.saving = true;
     this.error = undefined;
+    this.refused = undefined;
     try {
       const saved = await this.api.saveVenuePrinters({ ...draft, revision: this.#revision });
       if (generation !== this.#generation) return;
@@ -121,12 +130,53 @@ export class VenuePrintersBox extends LitElement {
         receiptPrinterId: saved.receiptPrinterId,
         invoicePrinterId: saved.invoicePrinterId,
       };
+      this.#base = doc;
       this.draft = doc;
       this.#scope?.commit(doc);
     } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
+      if (generation !== this.#generation) return;
+      const code = codeOf(error);
+      const field = fieldOf(error);
+      if (
+        code === "management.request_invalid" &&
+        (field === "receiptPrinterId" || field === "invoicePrinterId")
+      ) {
+        this.refused = field;
+        return;
+      }
+      this.error = code;
+      if (this.error === "settings.out_of_date") await this.#reread(draft, generation);
     } finally {
       if (generation === this.#generation) this.saving = false;
+    }
+  }
+
+  /** Takes the newer settings as the base, keeping the choices `draft` changed from the old. */
+  async #reread(draft: Draft, generation: number): Promise<void> {
+    const before = this.#base!;
+    try {
+      const fresh = await this.api.getVenuePrinters();
+      if (generation !== this.#generation) return;
+      const doc = {
+        receiptPrinterId: fresh.receiptPrinterId,
+        invoicePrinterId: fresh.invoicePrinterId,
+      };
+      this.#revision = fresh.revision;
+      this.#base = doc;
+      this.#scope!.commit(doc);
+      this.draft = {
+        receiptPrinterId:
+          draft.receiptPrinterId === before.receiptPrinterId
+            ? doc.receiptPrinterId
+            : draft.receiptPrinterId,
+        invoicePrinterId:
+          draft.invoicePrinterId === before.invoicePrinterId
+            ? doc.invoicePrinterId
+            : draft.invoicePrinterId,
+      };
+      this.#scope!.changed();
+    } catch (error) {
+      if (generation === this.#generation) this.error = codeOf(error);
     }
   }
 
@@ -156,6 +206,7 @@ export class VenuePrintersBox extends LitElement {
       noResultsLabel=${t("categories.combobox_no_results")}
       .options=${this.#options(pool, this.saved?.[field] ?? null)}
       .value=${this.draft?.[field] ?? ""}
+      .error=${this.refused === field ? t("printers.venue_switched_off") : ""}
       ?disabled=${this.saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) =>
         this.#edit({ [field]: event.detail.value === "" ? null : event.detail.value })}

@@ -164,6 +164,7 @@ export const galicianPrinters = {
   "printers.venue_receipt": "Impresora de tíckets",
   "printers.venue_invoice": "Impresora de facturas",
   "printers.venue_stale": "Esta configuración cambiou noutro lugar.",
+  "printers.venue_switched_off": "Esta impresora está desactivada.",
   "printers.prints_venue_receipts": "Tíckets do panel",
   "printers.prints_venue_invoices": "Facturas do panel",
   "printers.prints_booking_payments": "Pagamentos de reservas",

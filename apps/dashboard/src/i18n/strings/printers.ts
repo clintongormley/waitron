@@ -248,6 +248,7 @@ export const catalanPrinters = {
   "printers.venue_receipt": "Impressora de tiquets",
   "printers.venue_invoice": "Impressora de factures",
   "printers.venue_stale": "Aquests paràmetres han canviat en un altre lloc.",
+  "printers.venue_switched_off": "Aquesta impressora està desactivada.",
   "printers.prints_venue_receipts": "Tiquets del tauler",
   "printers.prints_venue_invoices": "Factures del tauler",
   "printers.prints_booking_payments": "Pagaments de reserves",
@@ -561,6 +562,7 @@ export const catalanPrinters = {
 
 export const valencianPrinters = {
   "printers.venue_stale": "Estos paràmetres han canviat en un altre lloc.",
+  "printers.venue_switched_off": "Esta impressora està desactivada.",
   "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
   "printers.link_unavailable": "Esta impressora ja no està disponible.",
   "printers.printout_missing": "Esta impressió no està en esta pàgina.",
