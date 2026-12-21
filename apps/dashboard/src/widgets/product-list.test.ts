@@ -248,8 +248,8 @@ describe("product-list", () => {
   it("searches names only: a product's and its variants', and a folder's own", async () => {
     const { el, table, root } = await mountTree({
       categories: [
-        { id: "beb", name: "Drinks", parentId: null, color: null },
-        { id: "mix", name: "Mixers", parentId: "beb", color: null },
+        { id: "bev", name: "Drinks", parentId: null, color: null },
+        { id: "mix", name: "Mixers", parentId: "bev", color: null },
       ],
       products: [
         product({
@@ -260,8 +260,8 @@ describe("product-list", () => {
           ordering: "not_sold_separately",
           modifiers: [{ kind: "extras", id: "ex-1" }],
           variants: [
-            { ...bunVariant, id: "cana", name: "Glass", unitPrice: null },
-            { ...bunVariant, id: "jarra", name: "Jug", unitPrice: null },
+            { ...bunVariant, id: "small-pour", name: "Glass", unitPrice: null },
+            { ...bunVariant, id: "large-pour", name: "Jug", unitPrice: null },
           ],
         }),
         product({ id: "water", name: "Artesian water", categoryId: null }),
@@ -288,7 +288,7 @@ describe("product-list", () => {
     ]) {
       expect(await searchFor(other), other).toEqual([]);
     }
-    expect(await searchFor("drinks")).toEqual(["folder:beb"]);
+    expect(await searchFor("drinks")).toEqual(["folder:bev"]);
   });
 
   it("hands the table the same rows until the products, categories or draft change", async () => {
@@ -319,11 +319,11 @@ describe("product-list", () => {
   it("redraws a cell from a renamed modifier list while the rows stay the same", async () => {
     showColumns("modifiers");
     const { el, table, root } = await mountTree({
-      categories: [{ id: "comida", name: "Food", parentId: null, color: null }],
-      products: [product({ categoryId: "comida", modifiers: [{ kind: "extras", id: "ex-1" }] })],
+      categories: [{ id: "meals", name: "Food", parentId: null, color: null }],
+      products: [product({ categoryId: "meals", modifiers: [{ kind: "extras", id: "ex-1" }] })],
       extraLists: [{ id: "ex-1", name: "Sauces" }],
     });
-    await openRow(el, "folder:comida");
+    await openRow(el, "folder:meals");
     const rows = table.rows;
     el.extraLists = [{ id: "ex-1", name: "House sauces" }];
     await el.updateComplete;
@@ -2857,7 +2857,7 @@ describe("the product list at phone width", () => {
   };
   const longProduct = () =>
     product({
-      id: "croquetas",
+      id: "fritters",
       name: "Homemade croquettes with old cured ham chunks",
       categoryId: "long",
       variants: [
@@ -2873,7 +2873,7 @@ describe("the product list at phone width", () => {
     ],
     products: [
       product({
-        id: "croquetas",
+        id: "fritters",
         name: "Homemadecroquetteswithagedfarmhousehams",
         categoryId: "long",
         variants: [
@@ -2908,7 +2908,7 @@ describe("the product list at phone width", () => {
 
   async function openEverything(el: ProductList, root: ShadowRoot) {
     await openRow(el, "folder:long");
-    branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
+    branchButton(root.querySelector('tr[data-row-key="fritters"]')!).click();
     await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
   }
 
@@ -2964,11 +2964,11 @@ describe("the product list at phone width", () => {
   const everyRow = [
     ROOT_KEY,
     "folder:long",
-    "croquetas",
-    "croquetas:r10",
-    "croquetas:r6",
-    "croquetas:r4",
-    "croquetas:r2",
+    "fritters",
+    "fritters:r10",
+    "fritters:r6",
+    "fritters:r4",
+    "fritters:r2",
   ];
 
   it.each(["en-GB", "es-ES"])(
@@ -3038,9 +3038,9 @@ describe("the product list at phone width", () => {
         expectNamesClear(texts, [
           ROOT_KEY,
           "folder:long",
-          "croquetas",
-          "croquetas:r10",
-          "croquetas:r6",
+          "fritters",
+          "fritters:r10",
+          "fritters:r6",
         ]);
         const wrapped = texts.filter(({ lines }) => lines > 1).map(({ text }) => text);
         expect(wrapped).toEqual(
@@ -3060,7 +3060,7 @@ describe("the product list at phone width", () => {
         const { el, root } = await mountLong({}, true);
         await openRow(el, "folder:long");
         await frames();
-        branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
+        branchButton(root.querySelector('tr[data-row-key="fritters"]')!).click();
         await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
         expectNamesClear(await nameTexts(root), everyRow);
       }),
@@ -3121,10 +3121,10 @@ describe("the product list at phone width", () => {
         el.search = "chunks";
         await el.updateComplete;
         await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
-        expect(rowKeys(root)).toContain("croquetas");
+        expect(rowKeys(root)).toContain("fritters");
         const texts = await nameTexts(root);
         expect(texts.map(({ text }) => text)).toContain(longProduct().name);
-        expectNamesClear(texts, ["croquetas"]);
+        expectNamesClear(texts, ["fritters"]);
       }),
   );
 
@@ -3136,7 +3136,7 @@ describe("the product list at phone width", () => {
           categories: [{ id: "long", name: "Cured meats", parentId: null, color: null }],
           products: [
             product({
-              id: "croquetas",
+              id: "fritters",
               categoryId: "long",
               variants: [
                 { ...bunVariant, id: "r10", name: "Portion of ten" },
@@ -3148,7 +3148,7 @@ describe("the product list at phone width", () => {
         await openEverything(el, root);
         const texts = await nameTexts(root);
         expect(new Set(texts.map(({ key }) => key))).toEqual(
-          new Set([ROOT_KEY, "folder:long", "croquetas", "croquetas:r10", "croquetas:r6"]),
+          new Set([ROOT_KEY, "folder:long", "fritters", "fritters:r10", "fritters:r6"]),
         );
         for (const text of texts) expect(text.lines, text.text).toBe(1);
         for (const key of [ROOT_KEY, "folder:long"]) {
@@ -4367,7 +4367,7 @@ describe("a product's variants in the list", () => {
       const dish = cecina();
       dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
       dish.unitId = "bottle";
-      dish.unit = { ...dish.unit, id: dish.unitId, abbreviation: { en: "bottle", es: "botella" } };
+      dish.unit = { ...dish.unit, id: dish.unitId, abbreviation: { en: "bottle", es: "bottled" } };
       dish.variants[0]!.unitPrice = "138.00";
       dish.variants[1]!.unitPrice = "144.00";
       const { el, root, table } = await mountTree({
@@ -4954,7 +4954,7 @@ describe("the product list with sticky headings", () => {
 describe("the Products tree's Name column", () => {
   const deep = { id: "g", name: "Grill", parentId: "m", color: null };
   const meat = { id: "m", name: "Meat", parentId: "f", color: null };
-  const solomillo = () =>
+  const tenderloin = () =>
     product({
       id: "loin",
       name: "Tenderloin",
@@ -4967,7 +4967,7 @@ describe("the Products tree's Name column", () => {
     product({ id: "cola", name: "Cola", categoryId: "d" }),
     product({ id: "salad", name: "Salad", categoryId: "f", image: "salad.png" }),
     product({ id: "chop", name: "Chop", categoryId: "m" }),
-    solomillo(),
+    tenderloin(),
     product({ id: "ribs", name: "Ribs", categoryId: "g" }),
     product({ id: "bread", name: "Bread", categoryId: null }),
   ];
@@ -5229,16 +5229,16 @@ describe("the Products tree's Name column", () => {
 
     it("fits a long name within the Name column and beside its photo", async () => {
       const long = product({
-        id: "croquetas",
+        id: "fritters",
         name: "Homemade croquettes with old cured ham chunks",
         categoryId: "m",
-        image: "croquetas.png",
+        image: "fritters.png",
       });
       const { root } = await mountPhone({ products: [...deepProducts(), long] });
       // The names are fitted a frame after the table turns narrow.
       for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
       const name = root.querySelector<HTMLElement>(
-        'tr[data-row-key="croquetas"] [part="phone-row-title"]',
+        'tr[data-row-key="fritters"] [part="phone-row-title"]',
       )!;
       const cell = name.closest("td")!;
       expect(root.querySelector<HTMLElement>(".scroll")!.scrollLeft).toBe(0);
@@ -6602,7 +6602,7 @@ describe("variant media slot", () => {
       name: "Spanish omelette",
       categoryId: "f",
       color: "red",
-      variants: [{ ...bunVariant, id: "pincho", name: "Slice", image: null }],
+      variants: [{ ...bunVariant, id: "wedge", name: "Slice", image: null }],
     });
 
   async function mountOpen() {
@@ -6633,10 +6633,10 @@ describe("variant media slot", () => {
       ),
     );
     const placeholder = root.querySelector<HTMLElement>(
-      '[data-test="color-pincho"] [data-test="thumb-placeholder"]',
+      '[data-test="color-wedge"] [data-test="thumb-placeholder"]',
     );
     expect(placeholder).not.toBeNull();
-    expect(root.querySelector('[data-test="color-pincho"] img')).toBeNull();
+    expect(root.querySelector('[data-test="color-wedge"] img')).toBeNull();
     expect(getComputedStyle(placeholder!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     const ring = root.querySelector<HTMLElement>(
       '[data-test="color-quarter"] [data-test="thumb"]',

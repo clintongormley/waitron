@@ -6571,8 +6571,8 @@ it("names a field once and identifies each translation in the folded summary", a
     open: true,
     value: {
       ...product,
-      customerName: { en: long("tenderloin"), es: long("solomillo") },
-      description: { en: long("seared"), es: long("sellado") },
+      customerName: { en: long("tenderloin"), es: long("beef fillet") },
+      description: { en: long("seared"), es: long("browned") },
     },
     locales: ["en", "es"],
     units: [unit],
@@ -6735,7 +6735,7 @@ it("each Details row is cut after two lines at phone width", async () => {
       value: {
         ...saved,
         kitchenName: long("grill"),
-        customerName: { en: long("tenderloin"), es: long("solomillo") },
+        customerName: { en: long("tenderloin"), es: long("beef fillet") },
         description: { en: long("seared") },
       },
       locales: ["en", "es"],
