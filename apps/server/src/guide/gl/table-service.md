@@ -1153,3 +1153,408 @@ a data ou a hora. Tamén podes escoller **Sen mesa** e asignar unha máis tarde.
 En **Reservas**, toca a fila dunha reserva no móbil ou escolle **Edita**. Para comparar reservas
 en paralelo, abre as ligazóns de edición en pestanas distintas. En **Edita a reserva**, escolle
 **Cancela** para saír sen gardar.
+
+## Cambiar de conta {#bill-switcher}
+
+Ás veces os comensais queren pagar por separado. Pode haber dúas parellas na mesma mesa ou
+alguén que queira pagar só as súas bebidas. Abre unha conta para cada un na mesa. Se hai varias,
+no título do pedido verás o nome curto da mesa, a conta actual e unha frecha cara abaixo. Se lle
+puxeches un nome á conta, verás ese nome.
+
+Toca o título para ver as contas por orde de número. A que tes na pantalla leva unha marca.
+Cada fila indica canto queda por pagar, canto se pagou de máis ou **Pagada**. Se aprazaches o
+pagamento, verás **Pago aprazado**. Os pratos da conta actual están no propio pedido. Nas demais
+contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
+Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
+lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimir
+unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta.
+
+Co teclado, preme Intro para abrir a lista, usa as frechas arriba e abaixo para chegar a unha
+conta e preme Intro para vela. Inicio e Fin lévante á primeira e á última opción. Esc pecha a lista.
+
+Se tes a carta aberta nun dispositivo de man, toca primeiro **Pedido**. Toca a icona da casa na
+parte superior do pedido para volver a Mesas ou ao Mostrador se abriches alí o pedido.
+
+Toca **⋮** e logo o nome da mesa na primeira fila para abrir o menú da mesa. Na cabeceira verás
+a mesa e a hora á que sentou o grupo. **Comensais** indica cantos son e **Ponlle un nome ao grupo**
+amosa o nome gardado. Podes cambiar eses datos, consultar **Alerxias** ou activar e desactivar
+**Conta pedida**. Para cambiar onde senta o grupo, usa **Move a outra mesa**, **Xunta mesas** ou
+**Separa a mesa**. Ao final verás **Pecha a mesa**. Con **Atrás** na cabeceira volves ao menú da conta.
+
+En **Alerxias**, **Comensais** e **Ponlle un nome ao grupo** podes editar os datos. Toca o nome
+da mesa na parte superior para volver á mesma conta. En **Move a outra mesa**, **Xunta mesas** ou
+**Separa a mesa**, toca **Atrás** na parte superior para volver ao paso anterior. Se cambiaches
+algún campo, podes seguir editando ou descartar os cambios.
+
+Para darlle á cociña unha indicación para todas as contas, escolle **Nota para a cociña** no menú
+da mesa. Escribe a nota e toca **Garda**. Aparece nas comandas dos postos e nas pantallas de
+cociña. Para editala, toca a nota gardada por riba dos pratos. Para quitala, toca **Borra** e logo
+**Garda**. Anota as alerxias da mesa en **Alerxias** nese mesmo menú. Veralas por riba dos pratos.
+Para quitar un comensal do rexistro de alerxias, toca **Elimina** a carón do seu nome, confirma
+e toca **Garda**.
+
+Abre **⋮** para traballar coa conta que tes á vista. Comproba o nome e o saldo na parte superior.
+No móbil, arrastra a asa ou a cabeceira cara abaixo para pechar o panel. Se precisas introducir
+os datos de facturación, escolle **Factura completa** antes de **Imprime a conta**. **Xunta contas**
+e **Move esta conta** ocupan toda a pantalla no móbil e ábrense sobre o pedido nun punto de venda
+de pantalla ancha. Para volver, escolle **Atrás** arriba.
+
+Se a conta non ten pratos nin pagamentos e hai outra conta na mesa, podes escoller **Pecha esta conta**.
+A mesa segue ocupada ata que escollas **Pecha a mesa**.
+
+Ao xuntar mesas ou mover comensais a outra mesa consérvanse todas as contas. As que chegan levan
+os seguintes números do grupo que as recibe. Para xuntar dúas contas, abre a que vai recibir a
+outra e escolle **Xunta contas**. A primeira pode estar pagada en parte. A que engades non pode
+ter pagamentos. Se esta última ten unha factura completa para un cliente que non figura na
+primeira, o punto de venda pregúntache a quen facturar. Escolle o cliente ou **Non xuntes**.
+Se moves a última conta da mesa a outro sitio, segues na mesma mesa cunha conta nova baleira.
+
+Se hai pedidos sen enviar que impiden usar **Xunta mesas**, **Move a outra mesa**, **Move esta conta**
+ou **Xunta contas**, escolle **Asume o pedido** nas contas da lista e téntao de novo.
+
+Se noutro punto de venda xuntan a conta que ves con outra ou a moven a outra mesa, pasarás a ver
+outra conta da mesma mesa. Verás un aviso como **Conta 2 xa non está nesta mesa. Agora amósase
+Conta 1.** Os pratos que engadiches á conta anterior e aínda non enviaches non pasan á que ves
+agora. Aparecen en **Non se gardaron os teus cambios.**, con **Descarta os cambios** e **Actualiza
+o pedido**. Se cobran a conta noutro punto de venda, segues a vela coa marca **Pagada**. Deixa a
+conta aberta para ver os pratos que lle envíen desde outro punto de venda.
+
+Cando estea todo pagado e non queden pratos por enviar, escolle **Pecha a mesa** debaixo do pedido
+cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a carón dese botón ou,
+nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
+
+Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** aparece en gris se non
+tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
+enviar. Se non tes permiso para cobrar, verás ese importe en **Por pagar**. Se queda diñeiro por
+cobrar en varias contas, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
+enviaches de calquera conta da mesa. Se hai botóns, o saldo segue á vista por riba deles ao
+desprazarte polo pedido.
+
+Abre **Cobra** para escoller o idioma do tícket ou unha factura completa. Para introducir os
+datos de facturación antes de cobrar, escolle **Factura completa** en **⋮** na conta. Se xa
+cobraches algo, consulta o importe pagado e o que queda por pagar debaixo do pedido. O total
+inclúe os pratos do pedido novo. Envíaos ou quítaos antes de devolver o que se pagou de máis ou
+de deixalo como propina. Se volve quedar algo por pagar, reaparece **Cobra**. Nun dispositivo de
+man, se unha conta está pagada cunha factura simplificada e outras non, **Volve á mesa** abre a
+primeira sen pagar.
+
+Waitron non cobra unha conta con pratos sen enviar. Se ves os teus pratos novos ou os doutra
+persoa co botón **Asume o pedido** nesa conta, **Cobra** e os demais botóns para iniciar un
+cobramento aparecen en gris. Se tocas un, non se inicia o cobramento e verás o motivo.
+**Esta conta non se pode cobrar mentres teña pratos sen enviar.** Envía os teus pratos ou
+quítaos. Para quitalos, mantén premido un dos pratos novos, toca os demais que queiras quitar e
+toca a papeleira. Se son doutra persoa, toca primeiro **Asume o pedido** e logo envíaos ou
+quítaos. Podes cobrar aínda que noutra conta da mesa haxa pratos sen enviar. Se xa solicitaches
+un cobramento desta conta e falta confirmar o resultado, **Cobra** volve abrilo para que poidas
+comprobalo. Nesa xanela non podes cobrar de novo mentres haxa pratos sen enviar.
+
+Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás un aviso por riba dos
+botóns. Escolle a opción de cobrar para ver unha conta pendente e cobrala. Se aparece **Imprime
+a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir.
+
+Se pagaron de máis, axusta a diferenza na xanela de **Pecha a mesa**. Podes devolvela ou, se
+aparece a opción, deixala como propina. Nese caso verás canto podes deixar de propina nos
+pagamentos con tarxeta. Devolve o que sobre. Cando todas as contas estean saldadas, escolle de
+novo **Pecha a mesa**.
+
+Se un comensal marcha sen pagar ou o grupo marcha antes de que sirvas nada, escolle a súa conta,
+abre **⋮** e escolle **Pecha sen cobrar**. Verás os pratos en tres grupos cos seus totais. Os
+servidos quedan na conta. Os enviados e os que están en espera saen dela. Se serviches algo, o
+botón rexistra como impagado o que quede por cobrar dos pratos servidos. Consérvase o que xa
+cobraches. Se non serviches nada, o botón cancela a conta. Se xa cobraches algo, dirá **Cancela
+e devolve**. Cancela a conta e abre a xanela para devolver xuntos o importe do pagamento e a
+propina con tarxeta. Se hai varios pagamentos, abre a lista para devolvelos.
+
+Se un pagamento ten tícket ou factura de seu, **Cancela e devolve** non está dispoñible mentres
+haxa pagamentos na conta. O punto de venda avísate de que a conta ten pagamentos. Se non tes
+permiso para anular vendas ou, cando cómpre corrixir un tícket ou unha factura, para emitir
+tíckets e facturas rectificativas, escolle alguén que o teña e pídelle que introduza o PIN.
+Se aínda non enviaches nada, **Pecha sen cobrar** quita os pratos sen enviar decontado. Podes
+tocar **Desfai**.
+
+Os pratos das outras contas quedan onde estaban. Así podes servir a sobremesa de quen xa pagou.
+Se rexistras pratos servidos como impagados nunha conta que aínda non tiña tícket, o tícket
+imprímese neste dispositivo. Se é unha factura completa, envíase polo medio escollido. Se non se
+pode imprimir ou enviar, verala nas alertas do panel de control. Imprímea desde **Pedidos**.
+Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta ou
+tícket** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
+pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
+
+Se volven para repartir a conta ou a rexistraches por erro, reábrea. Se a mesa segue aberta,
+abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, abre a conta en
+**Busca unha conta ou tícket**, escolle **Reabre a conta** e en **Reabre en** escolle **o Mostrador**
+ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
+e cóbrase coma calquera outro.
+
+Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket sen imprimilo.
+Se non lle chegou ao cliente, veralo nas alertas do panel de control. Imprímeo desde **Pedidos**.
+Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Se hai pratos en
+espera ou sen enviar, a conta segue aberta. Se estás a devolver un pagamento con tícket ou factura
+de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a
+conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
+[respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
+tamén pode pecharse soa cando volva o servidor anterior.
+
+Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
+cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
+As datas das facturas poden situar a conta noutro período.
+
+Se o pagamento consta como non cobrado, podes tentalo de novo. Se falta confirmar o resultado,
+escolle **Comproba de novo** antes de volver cobrar. No lector de tarxetas só se comproba o
+pagamento orixinal. Non se fai ningún cargo na tarxeta.
+
+Se un pagamento segue pendente ou se fixo o cargo na tarxeta pero non se rexistrou o pagamento,
+abre **Comproba os pagamentos con tarxeta** en **Vendas e impostos** no panel de control. Non
+volvas facer un cargo que xa se fixo. Nos pagamentos de contas, comproba ou rexistra o resultado
+confirmado polo provedor. Despois de rexistralo, volve abrir a conta e cobra só o saldo pendente.
+
+Se falla a comprobación, consulta [Fallou a comprobación dun pagamento con tarxeta](table-service.md#card-check-failed).
+
+Se o lector cobrou outro importe, compara no aviso canto se solicitou e canto se cobrou.
+Comproba o saldo da conta antes de volver cobrar para cobrar só o que falta.
+
+## Imprimir a conta {#print-bill}
+
+Cando che pidan a conta, ábrea, toca **⋮** e escolle **Imprime a conta**. Emítese o tícket,
+imprímese na impresora de tíckets deste dispositivo e verás **Conta emitida**. Se escolliches
+A4, correo electrónico ou outra impresora de tíckets para unha factura completa, envíase alí.
+Se escolliches a impresora noutro dispositivo, imprímese onde este dispositivo imprime as facturas.
+Cada conta da mesa imprímese por separado, así que os comensais doutra conta poden seguir comendo.
+
+Escolle **Factura completa** antes de imprimir. Unha vez impresa a conta, non podes cambiar o
+tipo de factura ata que a abras de novo con **Reabre a conta**. Unha factura completa con algún
+pagamento segue a selo mesmo despois de reabrila. Mentres a conta non estea pagada, **Usa unha
+factura completa** en **Cobra** abre o tícket. Alí podes escoller **Convérteo en factura completa**.
+
+Primeiro envía ou quita os pratos sen enviar. Se hai pratos que non constan como servidos,
+verás a lista nun panel en **Aínda sen servir**. Escolle **Atrás** para volver á conta sen
+imprimir. Se os comensais xa recibiron os pratos, escolle **Marca como servidos os pratos
+enviados** se aparece e logo outra vez **Imprime a conta**. Se non, escolle **Imprime igualmente**.
+Se logo non chega algún prato, despois de cobrar usa
+[Devolver diñeiro desde un tícket](table-service.md#give-money-back). Nunha factura completa a
+nome dun cliente, a devolución emite unha factura rectificativa. Nese caso, quita antes de
+imprimir calquera prato que poida non chegar. Se marcas un prato como servido por erro, tes
+5 segundos para tocar **Desfai** ao pé do panel.
+
+Non podes engadir pratos a unha conta impresa. Se piden algo máis, anótao en **+ Conta nova**.
+
+Se logo queren pagar por separado, abre **⋮** e escolle **Reabre a conta**. Anúlase o tícket
+actual e reábrese a conta para que poidas [**mover pratos**](table-service.md#move-dishes).
+Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación. Entrégallo ao cliente.
+O que xa pagaron conta para a conta reaberta. Recupéranse os descontos e podes quitalos antes
+de volver imprimir. Se era unha factura completa, anúlase a factura. Tanto a conta reaberta coma
+cada conta nova á que movas os pratos comezan cunha factura completa a nome do mesmo cliente.
+Para reabrir unha conta precisas permiso para cobrar. Tamén podes reabrir a conta de quen
+marchou sen pagar.
+
+Se **Reabre a conta** amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
+para os que chegaron. Só aparece se o perfil do dispositivo permite entregar pedidos. Cando xa
+serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
+na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
+quedan na conta e cóbranse. Esta opción só aparece se o perfil permite tomar pedidos. Para
+quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
+un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
+novo tícket e a conta queda pagada.
+
+Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
+un tícket ou unha factura, precisas permiso para emitir tíckets e facturas rectificativas.
+
+Se un comensal xa pagou unha parte con
+[un tícket ou unha factura de seu](table-service.md#pay-window), na conta verás os pratos e,
+a continuación, o pagamento descontado co seu número, data e importe.
+
+Cobra con **Cobra** como de costume, dunha vez ou por partes.
+
+## Responder a «Pagou esta mesa?» {#copied-bill}
+
+Tras un cambio de emerxencia ou unha restauración, este servidor arranca cunha copia dos datos
+do anterior. Pode que no servidor anterior cobrasen despois unha conta que na copia seguía
+aberta. Por iso, antes de cobrar, imprimir, reabrir ou pechar unha desas contas ou de mover
+pratos a ela ou desde ela, o punto de venda pregúntache **Pagou esta mesa?** Pregúntalles aos
+comensais e escolle unha resposta. Se tocas **Volve á conta**, arrastras a asa cara abaixo ou
+tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima vez que traballes
+con esa conta.
+
+- **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
+  de costume.
+- **Pagada no servidor anterior** pídeche o **Número de factura** do tícket dos comensais. Se
+  imprimiches a conta antes do cambio, xa aparece cuberto. Escolle **Pecha como pagada no servidor
+  anterior** ou **Non se sabe** se non teñen tícket. Waitron pecha a conta sen cobrar nin emitir
+  outro tícket.
+
+Se só pagaron unha parte no servidor anterior, escolle **Sen pagar: conta normal**. En **Cobra**,
+anota á man o que pagaron alí. Para o efectivo escolle **Efectivo** e para a tarxeta **Outro
+datáfono** ou, nun dispositivo sen lector, **Tarxeta**. Cubre os datos coma para
+[outro datáfono](table-service.md#outside-card), pero non volvas facer o cargo na tarxeta.
+Se en **Cobra** non aparece **Outro datáfono** e este dispositivo cobra con lector, rexístrao
+noutro punto de venda. Cobra o resto como de costume.
+
+Se o punto de venda avisa de que non podes pechar como pagada no servidor anterior unha conta
+que xa ten un pagamento, escolle **Atrás** e logo **Sen pagar: conta normal**. Anota do mesmo
+xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían dúas veces.
+
+## Fallou a comprobación dun pagamento con tarxeta {#card-check-failed}
+
+Se só tes permiso para **Facer devolucións en efectivo**, en **Comproba os pagamentos con tarxeta**
+verás as devolucións con tarxeta pendentes do provedor e as de pedidos abandonados. Para ver os
+pagamentos de contas, os pagamentos retidos e **Comparación con SumUp**, precisas permiso para
+xestionar dispositivos e impresoras.
+
+Na lista de pagamentos de contas e devolucións pendentes do provedor da tarxeta, escolle a opción
+de comprobar co provedor. Cando se rexistre o pagamento, volve abrir a conta para ver canto queda
+por pagar. Waitron tamén volve tentar rexistrar estes pagamentos automaticamente. Se o rexistro
+segue a fallar, conserva os datos do pedido e do pagamento e non volvas cobrar. É un fallo de
+Waitron ou deste servidor. Se tras un cambio de emerxencia ou unha restauración o servidor atopou
+unha conta aberta e o pagamento con tarxeta figura sen rexistro do provedor, Waitron non o dá
+por resolto. Compróbao no panel do provedor e rexistra o resultado confirmado a carón do pagamento.
+
+Se se devolveu parte dun pagamento antes de rexistrar a factura, non volvas cobrar.
+En **Vendas e impostos**, abre **Comproba os pagamentos con tarxeta** e comproba canto se cobrou,
+canto se devolveu e canto segue retido. Escolle a opción de conservar o resto nesta conta para
+aplicalo ao saldo. Antes de confirmar, comproba o importe da conta, o que quede de propina e
+canto falta por cobrar. Por exemplo, se cobraches 100 € e devolviches 40 €, podes conservar 60 €
+na conta e cobrar só o que falte. Só podes quedar co que se pagou de máis se as propinas están
+activadas.
+
+Para devolver todo o diñeiro, devolve o resto en SumUp e logo confirma a devolución total en
+Waitron. Faino tamén se o pagamento da conta xa figura como fallado. Se SumUp non pode confirmar
+os importes, revisa as devolucións en SumUp e téntao de novo. Cando se libere o pagamento,
+volve abrir o pedido para continuar. Antes de marcar como atendida a alerta da devolución
+compartida, revisa os demais pagamentos que menciona. Pode que non aparezan os posteriores.
+
+## Mover pratos a outra conta {#move-dishes}
+
+Se o prato está en **Novo pedido**, tócao e escolle **Move a outra conta…**. Se a fila inclúe
+varias racións, escolle cantas mover. Escolle outra conta aberta da mesa, **Conta nova** ou
+**Outra mesa…** e confirma. Se escolles outra mesa, os pratos pasan a unha conta nova alí e ti
+quedas na mesa de orixe. Os pratos seguen en **Novo pedido**. Para mover a conta enteira,
+escolle **Move esta conta**. Non podes mover un prato dun menú mentres estea en **Novo pedido**.
+
+Para mover pratos que xa enviaches, abre **⋮** e escolle **Move pratos**. Podes facelo nunha
+conta de mesa aberta aínda que xa cobraches unha parte.
+
+Escolle cantos mover con **+** e **−**. Cada fila indica cantos hai na conta. Os extras van co
+seu prato e os pratos ao peso móvense enteiros. O punto de venda limita a cantidade que podes
+escoller para que o importe da conta cubra o que xa cobraches. Deixa polo menos un prato se
+a conta aínda ten diñeiro. Para mover os pratos cos seus pagamentos, usa **Move esta conta**.
+
+En **Move a**, escolle outra conta aberta da mesa, **Conta nova** ou **Outra mesa…**.
+Se escolles outra mesa, os pratos pasan a unha conta nova alí e ti quedas nesta mesa.
+O botón da parte inferior indica cantos pratos vas mover e a onde. Prémeo para confirmar.
+Con **Conta nova** ábrese a conta nova nesta mesa. Cada prato conserva a súa quenda e o seu
+estado, tanto se xa o enviaches como se xa pediches que o preparen ou o serviches. Se os
+pagamentos coinciden co importe que queda na conta, a conta queda pagada e emítese a factura.
+
+Se escolliches unha factura completa e moves todos os pratos a unha conta que non está a nome
+do mesmo cliente, o punto de venda pregúntache a quen facturalos. Escolle o cliente ou **Non movas**.
+
+Pode que na conta que escolliches aínda se estea a tramitar un pagamento con tarxeta ou unha
+devolución, ou que mentres tanto presentasen ou cobrasen a conta. Se por iso non podes mover os
+pratos, verás o nome da conta antes do motivo, por exemplo **Conta 2: Esta conta está pechada**.
+Se outra persoa ten pratos sen enviar nalgunha das dúas contas, escolle **Asume o pedido** na
+mensaxe. Escolle **Revisa** para comprobar os pratos e o destino e logo escolle **Move** outra vez.
+
+## Separar a mesa {#split-table}
+
+Se parte do grupo pasa a unha mesa de seu, toca o nome da mesa, escolle **Separa a mesa** e
+toca a mesa que se separa. Marca o que leva consigo, xa sexan contas enteiras ou pratos soltos
+de calquera conta. Se ao abrir **Separa a mesa** xa figuraba o número de comensais, usa **+**
+na mesa que se separa para pasar un comensal da outra mentres quede algún e **−** para
+devolvelo. Se non había un número anotado, conta os comensais da mesa que se separa por
+separado. Podes cambiar á parte o número da mesa que queda. Confirma abaixo co botón que leva
+o nome da mesa que se separa.
+
+## Mover unha conta ou separar unha mesa con pratos en espera {#held-dishes-move}
+
+Podes pasar unha conta con pratos en espera a outra mesa con **Move esta conta** ou **Separa a
+mesa**. Os pratos seguen en espera. A partir de aí, cada mesa pide que lle preparen os seus
+pratos en grupo. Ao enviar os dunha mesa non se envía ningún da outra.
+
+## Traspasar unha conta de Mostrador a outro departamento {#department-transfers}
+
+Abre unha conta gardada no **Mostrador** e escolle **⋮ → Traspasos → Solicita o traspaso**.
+Escolle o **Departamento de destino** e preme **Garda**. O teu departamento segue a cargo da
+conta ata que a acepten no outro. Para retirar unha solicitude pendente, abre **Máis** (☰) na
+lista do Mostrador e escolle **Traspasos entre departamentos → Retira a solicitude**.
+
+Para revisar unha conta entrante, toca **Acepta o traspaso** en **Mesas** ou na cola do
+**Mostrador**. Tamén podes abrir **Traspasos entre departamentos** e escoller **Mostra a conta
+actual** a carón da solicitude entrante. Revisa **Produtos do pedido** e o traballo pendente nos
+postos. Escolle **Acepta o traspaso**. Confirma ou escolle a **Zona de destino** e, se cómpre,
+unha **Mesa de destino (opcional)**. Toca **Garda**. Se escolles unha mesa, confirma as alerxias
+cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
+xa tiña unha conta, a nova queda á parte.
+
+Para rexeitar o traspaso, escolle **Rexeita o traspaso**, escribe o **Motivo do rexeitamento**
+e toca **Garda**.
+
+Se en **Traspasos entre departamentos** non se pode cargar unha lista, unha conta ou as súas
+opcións, escolle **Téntao de novo** no panel.
+
+Se na lapela **Traspasos** do panel de control non se poden cargar os axustes dun departamento,
+escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
+
+## Vender comida para comer aquí ou para levar {#eat-here-or-take-away}
+
+Se a comida para levar ten un IVE distinto, na lapela **Servizo** do departamento no panel de
+control indica se vende para comer no local, para levar ou se se escolle no punto de venda.
+Neste último caso, o persoal escolle en cada pedido e ti decides como comezan os pedidos de
+Mostrador. Os de mesa comezan como pedidos para comer no local. Se cambias o axuste, os pedidos
+abertos conservan a súa modalidade.
+
+No **Mostrador**, escolle **Para comer aquí** ou **Para levar** cando premas **Cobra**, mesmo
+para unha bebida que sirvas ti. Se envías primeiro o pedido, escolle ao premer **Envía**.
+**Cobra** conserva esa elección. Nunha mesa, escolle por riba do pedido antes de envialo ou de
+cobrar. A conta conserva a modalidade ao pasar a outra mesa ou departamento. Se nunha comida
+no local piden algo para levar, anótao nunha conta á parte para levar.
+
+## Poñerlle un nome a unha conta {#bill-names}
+
+As contas dun grupo van numeradas. No punto de venda verás o número e o nome que lle poñas a
+cada unha, por exemplo **Conta 2 · Clint**. Ás veces aparece diante o nome do grupo, como en
+**4 · Conta 2 · Clint**. Para poñerlle á conta que ves, por exemplo, o nome de quen vai pagar,
+abre **⋮**, escolle **Ponlle un nome a esta conta**, escribe ata 40 caracteres e escolle **Garda**.
+Baleira o campo para quitar o nome. Toca **Atrás** para volver á conta. Para darlle un nome a
+toda a mesa, toca o nome da mesa e escolle **Ponlle un nome ao grupo**. Se outra persoa ten
+pratos sen enviar nesa conta, escolle **Asume o pedido** antes de poñerlle nome.
+
+Para cambiar o nome que ven no posto, usa **Ponlle un nome ao grupo**. Se queda traballo
+pendente no posto, as súas impresoras reciben un [aviso do cambio de nome](kitchen-service.md#party-names).
+
+A conta conserva o número mentres siga co mesmo grupo. Ao xuntar contas queda un oco. Se xuntas
+a Conta 2 coa Conta 1, quedan a 1 e a 3. Unha conta que chega doutra mesa ou do mostrador leva
+o seguinte número do grupo, igual que as contas dunha mesa que xuntes con esta. Unha mesa que
+se separa con contas comeza de novo pola Conta 1, igual que cando senta outro grupo despois de
+rematar o anterior. A conta conserva o nome ao movela, mesmo ao mostrador, onde non ten número.
+Só podes poñerlle nome nunha mesa. O nome non se imprime nas comandas dos postos nin nos tíckets.
+
+## Ver que mesas teñen comida lista {#ready-bar}
+
+Toca **Mesas** para ver todas as zonas. Escolle unha sala para ver que mesas teñen comida lista.
+
+Para ver pratos listos de varias salas, abre **Todas as zonas** e escolle un posto en **Cociña**.
+Se ves dúas opcións, toca a de recoller. Cada fila indica a mesa e canto tempo leva a comida
+agardando. O tempo pasa a ámbar ao superar o [prazo de aviso para pratos listos](kitchen-service.md#service-lifetime).
+Toca a fila para abrir a mesa.
+
+## Configurar as prazas da barra e a recollida {#bar-seating}
+
+Se na barra serves comensais sentados e tamén entregas pedidos para recoller, crea dúas zonas
+en **Departamentos e zonas**. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
+para a recollida. Debuxa os asentos en **Plano de sala**. No punto de venda, escolle a zona dos
+asentos en **Mesas** para atender a quen está sentado e a de recollida en **Mostrador** para
+entregar os pedidos.
+
+En **Departamentos e zonas**, preme nunha fila para editala. Para abrila noutra lapela e manter
+a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
+no seu menú **⋮**. Arrastra a zona pola asa para cambiar a orde no punto de venda.
+
+Ao editar unha zona, escolle **Herda** nos axustes de servizo que queiras tomar do departamento.
+O botón co bordo marcado indica a opción do departamento. Para a recollida, escolle **Servizo
+de mostrador** ou hérdao para definir cando pagan os clientes e se se imprime un tícket de
+recollida numerado.
+
+Para cambiar cando **Mesas** sinala unha mesa sen pedido ou sen actividade, abre a lapela
+**Mesas** do departamento. Configura os recordatorios das [quendas de pratos en espera](kitchen-service.md#request-cooking)
+en **Quendas de pratos** e os dos [pratos con atraso](kitchen-service.md#service-lifetime) nos
+postos de preparación.
