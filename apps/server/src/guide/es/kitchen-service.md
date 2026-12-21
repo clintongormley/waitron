@@ -373,7 +373,7 @@ estaciones los platos que esperan a este pase; la tarjeta pasa entonces a **En c
 ha cambiado desde la última lectura de la pantalla, no se envía nada. La pantalla dice **No se
 pudo completar la acción. La pantalla se ha actualizado.**
 
-Si un plato dice **Parrilla está cerrada por hoy: este plato no se puede marchar**, **Marchar**
+Si un plato que espera a este pase dice **Parrilla está cerrada por hoy: este plato no se puede marchar**, **Marchar**
 se desactiva para toda la tarjeta. Cambia el plato de estación desde la caja o abre Parrilla por hoy.
 Un extra que va a su propia estación puede decir **Parrilla está cerrada: Marchar lo envía allí igualmente**.
 Ese extra no impide marchar la tarjeta.

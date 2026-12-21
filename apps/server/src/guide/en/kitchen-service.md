@@ -336,7 +336,7 @@ this pass to their stations; the card then moves to **In progress**. If the tabl
 screen last read it, nothing is sent. The screen says **The action did not go through. The screen
 has been refreshed.**
 
-If a dish says **Grill is closed for today: this dish can't be sent**, **Fire** is off for the
+If a dish waiting for this pass says **Grill is closed for today: this dish can't be sent**, **Fire** is off for the
 whole card. Move the dish to another station from the till or open Grill for today.
 An extra sent to its own station may say **Grill is closed: Fire still sends it there**.
 That extra doesn’t block **Fire**.

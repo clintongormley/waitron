@@ -206,7 +206,7 @@ export const catalanKitchen = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianKitchen = {
-  "counter_check.remove": "Lleva estos {n}",
+  "counter_check.remove": "Trau estos {n}",
   "counter_check.dining": "Per a menjar ací o per a emportar?",
   "counter_check.slip": "S’imprimix un número per al client.",
   "counter.held_move_draft_conflict": "Algú altre té plats sense enviar en esta comanda aparcada.",
