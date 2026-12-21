@@ -566,6 +566,8 @@ export const valencianPay = {
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
+  "bill_pay.unanswered_card":
+    "La targeta de {amount} no ha tingut resposta i pot ser que s’haja cobrat.",
   "bill_pay.unconfirmed": "No s’ha pogut confirmar el pagament. És possible que s’haja fet.",
   "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1.",
   "bill_pay.receipt_for_amount": "Tiquet d’este import",

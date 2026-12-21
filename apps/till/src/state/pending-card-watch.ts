@@ -85,6 +85,7 @@ function waitingCards(source: EarlierCards) {
 
 export interface EarlierCards {
   counted?: string;
+  choices?: Map<string, "replace" | "count-paid">;
   onBalance?: (balance: BillBalance) => void;
   balance: BillBalance;
   api: TillApi;
@@ -95,22 +96,23 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
   let active: EarlierCards | undefined;
   let stop: (() => void) | undefined;
   let generation = 0;
-  const state = { busy: false, failed: false, check: (id: string) => read(id) };
+  const state = { checking: null as string | null, failed: false, check: (id: string) => read(id) };
   function close() {
     generation++;
     stop?.();
     stop = undefined;
     active = undefined;
-    state.busy = state.failed = false;
+    state.checking = null;
+    state.failed = false;
   }
   async function read(id?: string) {
     const source = active;
-    if (!source || state.busy) return;
+    if (!source || state.checking) return;
     const bill = source.balance.workingOrderId;
     const pending = waitingCards(source);
     const current = ++generation;
     if (id) {
-      state.busy = true;
+      state.checking = id;
       host.requestUpdate();
     }
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -124,6 +126,9 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
         next?.workingOrderId === bill &&
         pending.every((p) => next.payments.some((row) => row.submissionId === p.submissionId))
       ) {
+        // The box sends the choice only while a card is pending.
+        source.choices ??= new Map();
+        for (const card of pending) source.choices.set(card.submissionId, card.readerChoice!);
         source.balance = next;
         const remaining = next.payments.find(
           (p) => p.state === "pending" && p.readerChoice === "count-paid",
@@ -141,7 +146,7 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
     } finally {
       limit.done();
       if (current === generation) {
-        state.busy = false;
+        state.checking = null;
         host.requestUpdate();
       }
     }

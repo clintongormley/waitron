@@ -809,7 +809,7 @@ it.each(["decline", "charged", "unread", "covered"] as const)(
         expect(charges).toHaveLength(1);
         return;
       }
-      expect(text(paid!)).toContain("The earlier card of €60.52 was not charged");
+      expect(paid!.shadowRoot!.textContent).toContain("The earlier card of €60.52 was not charged");
       expect(tender.directBalance?.outstanding).toBe("60.52");
       expect(charges).toHaveLength(1);
       expect(handOver).not.toHaveBeenCalled();
