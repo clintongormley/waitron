@@ -23,7 +23,12 @@ import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
 import { type SubmitGroupsInput, submitGroups } from "./order-group-submission.js";
 import { passReleaseRefusal } from "./pass-release.js";
 import { requestCfg } from "./request-config.js";
-import { groupCommand, allergyCommand, recheckFireSession } from "./till-order-commands.js";
+import {
+  readyCommand,
+  groupCommand,
+  allergyCommand,
+  recheckFireSession,
+} from "./till-order-commands.js";
 import {
   requirePartyParam,
   parseSubmittedGroups,
@@ -152,7 +157,8 @@ export function mountTillGroupRoutes(
         const partyId = requirePartyParam(c.req.param("id"));
         const groupId = c.req.param("gid");
         if (!isUuid(groupId)) throw new AppError("group.not_found", { groupId });
-        const args = groupCommand(personId, asObject(await readRawJsonBody<unknown>(c)));
+        const body = asObject(await readRawJsonBody<unknown>(c));
+        const args = { ...groupCommand(personId, body), ...readyCommand(body) };
         const answer = await withTransaction(deps.db, async (tx) => {
           await checkZones(tx, session, [{ partyId }]);
           return command(

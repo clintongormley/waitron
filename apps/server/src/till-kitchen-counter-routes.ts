@@ -3,7 +3,8 @@ import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { submissionIdOf } from "./bill-payments-api.js";
+import { readyCommand } from "./till-order-commands.js";
+import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import { listStationsToday } from "./kitchen.js";
@@ -36,6 +37,7 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
       if (refused !== null) throw new AppError("device.forbidden_action", { action: refused });
       const { personId } = session;
       const orderId = requireUuidId(c.req.param("id"), "working_order.not_found");
+      const command = readyCommand(asObject(await readJsonBody(c)));
       await withTransaction(deps.db, async (tx) => {
         await checkKitchenOrderZone(tx, session, orderId);
         await bumpBillReady(
@@ -45,6 +47,7 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },
+          command,
         );
       });
       return c.body(null, 200);

@@ -186,6 +186,52 @@ afterEach(() => {
 
 describe("A773 pass screen: levers", () => {
   it.each(surfaces)(
+    "undoes the group with the confirmed revision on $where",
+    async ({ mountOne, group }) => {
+      const api = fakeApi();
+      const el = await mountOne(api);
+      await press(el, '[data-group-ready="g-1"]');
+      const bar = el.shadowRoot!.querySelector("[data-undo-bar]");
+      expect(bar?.getAttribute("message")).toBe("T7 · Mains moved to Ready");
+      expect(bar?.getAttribute("duration")).toBe("5000");
+      const undoOf = api[group].mock.calls[0]![2].submissionId;
+      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+      await flush(el);
+      expect(api[group]).toHaveBeenLastCalledWith("p-1", "g-1", {
+        submissionId: expect.stringMatching(UUID),
+        undoOf,
+        expectedPartyRevision: 8,
+      });
+      expect(api[group].mock.calls[1]![2].submissionId).not.toBe(undoOf);
+      expect(el.shadowRoot!.querySelector("[data-undo]")).toBeNull();
+    },
+  );
+
+  it.each(surfaces)(
+    "reloads after a changed bill refuses Undo on $where",
+    async ({ mountOne, bill }) => {
+      const api = fakeApi();
+      const el = await mountOne(api);
+      await press(el, '[data-ready="order-1"]');
+      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-undo]");
+      expect(button).not.toBeNull();
+      const undoOf = api[bill].mock.calls[0]![1].submissionId;
+      const reads = api.getDevicePassBoard.mock.calls.length;
+      api[bill].mockRejectedValueOnce(refused("ticket.invalid_transition", 409));
+      await userEvent.click(button!);
+      await flush(el);
+      expect(api[bill]).toHaveBeenLastCalledWith("order-1", {
+        submissionId: expect.stringMatching(UUID),
+        undoOf,
+      });
+      expect(api[bill].mock.calls[1]![1].submissionId).not.toBe(undoOf);
+      expect(text(leverError(el))).toContain(t("station.order_changed"));
+      expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
+      expect(el.shadowRoot!.querySelector("[data-undo]")).toBeNull();
+    },
+  );
+
+  it.each(surfaces)(
     "Group Ready on $where sends the card's party, group and revision, then reloads",
     async ({ mountOne, group }) => {
       const api = fakeApi();
@@ -249,7 +295,9 @@ describe("A773 pass screen: levers", () => {
       const el = await mountOne(api);
       const reads = api.getDevicePassBoard.mock.calls.length;
       await press(el, '[data-ready="order-1"]');
-      expect(api[bill]).toHaveBeenCalledExactlyOnceWith("order-1");
+      expect(api[bill]).toHaveBeenCalledExactlyOnceWith("order-1", {
+        submissionId: expect.stringMatching(UUID),
+      });
       expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
     },
   );
@@ -307,7 +355,9 @@ describe("A773 pass screen: levers", () => {
     el.addEventListener("kitchen-screen-changed", changed);
     const reads = api.getDevicePassBoard.mock.calls.length;
     await press(el, '[data-ready="order-1"]');
-    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1");
+    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1", {
+      submissionId: expect.stringMatching(UUID),
+    });
     expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
     expect(changed).not.toHaveBeenCalled();
     expect(text(leverError(el))).toBe(`#1 T1: ${codeMessage("kitchen_screen.not_allowed")}`);
@@ -630,7 +680,9 @@ describe("A773 pass screen: levers on a till's configured Pass", () => {
     const api = allApi(allBoard());
     const el = await mountTill(api);
     await press(el, '[data-ready="order-1"]');
-    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1");
+    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1", {
+      submissionId: expect.stringMatching(UUID),
+    });
     expect(api.bumpDeviceBillReady).not.toHaveBeenCalled();
     expect(api.getDevicePassBoard).toHaveBeenCalledTimes(2);
   });

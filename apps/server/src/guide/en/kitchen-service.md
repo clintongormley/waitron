@@ -359,6 +359,12 @@ On each card **In progress**, tap **Ready** to mark its sent dishes ready at eve
 including dishes this pass hides. This covers the whole card, including counter orders and dishes
 without a course. Dishes still held or waiting for the pass stay as they are. **Fire** and **Ready**
 need **Runs the pass** on the device's profile.
+
+After you tap **Ready**, you have five seconds to tap **Undo** on that screen. Each dish
+returns to its previous step, including dishes at hidden stations. Dishes that were already
+ready stay ready. If someone has since served or moved one of the dishes you marked ready,
+the whole card stays as it is.
+
 On a till, a card that is not held also offers **Reprint** for each of its bills.
 
 A dedicated **Pass display** shows **View only** and opens with **To fire**, **In progress** and

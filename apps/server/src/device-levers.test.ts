@@ -516,6 +516,52 @@ describe("a kitchen display's retained Ready actions", () => {
     expect(await revisionOf(f.v, held.partyId)).toBe(revision);
   });
 
+  it("restricts Undo to the pass that marked the group Ready, and replays its answer", async () => {
+    const f = await fixture();
+    const held = await f.heldBurger();
+    await fireAsWaiter(f, held);
+    const url = groupPath(held.partyId, held.groupId, "ready");
+    const undoOf = randomUUID();
+    const mark = await send(f.app, f.pass.cookie, url, {
+      submissionId: undoOf,
+      expectedPartyRevision: await revisionOf(f.v, held.partyId),
+    });
+    expect(mark.status).toBe(200);
+    const command = {
+      submissionId: randomUUID(),
+      undoOf,
+      expectedPartyRevision: mark.body.revision,
+    };
+    const other = await f.device("Other pass", f.runner, { kitchenScreen: EVERY_PASS });
+    expect((await send(f.app, other.cookie, url, command)).body.error?.code).toBe(
+      "management.request_invalid",
+    );
+    expect(await itemsOf(held.tabId)).toEqual([expect.objectContaining({ state: "ready" })]);
+    const undo = await send(f.app, f.pass.cookie, url, command);
+    expect(undo.status).toBe(200);
+    expect(await itemsOf(held.tabId)).toEqual([expect.objectContaining({ state: "queued" })]);
+    expect(await send(f.app, f.pass.cookie, url, command)).toEqual(undo);
+  });
+
+  it("undoes a device bill without letting a retried Ready plate it again", async () => {
+    const f = await fixture();
+    const counter = await counterOrder(f.v, "Burger");
+    const placed = await f.app.request(`/api/working-orders/${counter}/place`, {
+      method: "POST",
+      headers: { cookie: await tillCookie(f) },
+    });
+    expect(placed.status).toBe(200);
+    const mark = { submissionId: randomUUID() };
+    const post = (body: unknown) => send(f.app, f.pass.cookie, billPath(counter), body);
+    expect((await post(mark)).status).toBe(200);
+    expect(await itemsOf(counter)).toEqual([expect.objectContaining({ state: "ready" })]);
+    expect((await post({ submissionId: randomUUID(), undoOf: mark.submissionId })).status).toBe(
+      200,
+    );
+    expect((await post(mark)).status).toBe(200);
+    expect(await itemsOf(counter)).toEqual([expect.objectContaining({ state: "queued" })]);
+  });
+
   it("requires prepare-orders for both Ready routes", async () => {
     const f = await fixture();
     const held = await f.heldBurger();

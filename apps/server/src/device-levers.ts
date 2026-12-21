@@ -2,7 +2,7 @@ import "./errors.js";
 import type { Context, Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
-import { readRawJsonBody } from "@waitron/server-kit";
+import { readRawJsonBody, readJsonBody } from "@waitron/server-kit";
 import { withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { ProfileAction } from "@waitron/layouts";
@@ -14,7 +14,7 @@ import {
 } from "./device-session.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { asObject } from "./bill-payments-api.js";
-import { groupCommand } from "./till-order-commands.js";
+import { groupCommand, readyCommand } from "./till-order-commands.js";
 import { requirePartyParam } from "./till-request-fields.js";
 import { isUuid } from "./till-session.js";
 import { orderWatchZones, partyWatchZones } from "./watch-zones.js";
@@ -68,10 +68,11 @@ export function mountDeviceLevers(
       const orderId = c.req.param("id").toLowerCase();
       if (!isUuid(orderId))
         throw new AppError("working_order.not_found", { workingOrderId: orderId });
+      const command = readyCommand(asObject(await readJsonBody(c)));
       await withTransaction(deps.db, async (tx) => {
         const zoneId = await orderZone(tx, orderId);
         await VENUE_SERVICE.assertPassScreenZone(tx, device.deviceId, zoneId);
-        await bumpBillReady(tx, orderId, { deviceId: device.deviceId });
+        await bumpBillReady(tx, orderId, { deviceId: device.deviceId }, undefined, command);
       });
       return c.body(null, 200);
     }),
@@ -86,7 +87,7 @@ export function mountDeviceLevers(
       const groupId = c.req.param("gid");
       if (!isUuid(groupId)) throw new AppError("group.not_found", { groupId });
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const args = groupCommand(device.deviceId, body);
+      const args = { ...groupCommand(device.deviceId, body), ...readyCommand(body) };
       const answer = await withTransaction(deps.db, async (tx) => {
         const zoneId = (await partyWatchZones(tx, [partyId])).get(partyId) ?? null;
         await VENUE_SERVICE.assertPassScreenZone(tx, device.deviceId, zoneId);

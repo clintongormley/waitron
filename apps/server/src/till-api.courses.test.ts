@@ -573,6 +573,23 @@ describe("expo routes: the All stations board + whole-card ready", () => {
     expect(inCourse(null)[0]!.name).toBe(BREAD);
   });
 
+  it("restores both courses on the till and rejects an Undo without its own submission id", async () => {
+    const orderId = await placeOrder([SOUP, STEAK]);
+    const post = (body: unknown) =>
+      app.request(`/api/orders/${orderId}/ready`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const undoOf = randomUUID();
+    expect((await post({ submissionId: undoOf })).status).toBe(200);
+    expect((await post({ undoOf })).status).toBe(400);
+    expect(itemsByName(await expoOrder(orderId)).get(SOUP)!.state).toBe("ready");
+    expect((await post({ undoOf, submissionId: randomUUID() })).status).toBe(200);
+    const items = itemsByName(await expoOrder(orderId));
+    expect([items.get(SOUP)!.state, items.get(STEAK)!.state]).toEqual(["queued", "queued"]);
+  });
+
   it("the Ready route still bumps fired food, while retired Away leaves it ready", async () => {
     const orderId = await placeOrder([SOUP, STEAK]);
 

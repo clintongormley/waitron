@@ -19,28 +19,28 @@ export function dishChanged(code: string | undefined) {
   );
 }
 
-export class KitchenUndo {
-  #offer?: { message: string; moves: StationMoveResult[]; busy: boolean };
+export class KitchenUndo<T = StationMoveResult> {
+  #offer?: { message: string; moves: T[]; busy: boolean };
   constructor(private readonly update: () => void) {}
   readonly clear = () => {
     this.#offer = undefined;
     this.update();
   };
 
-  async move(
+  async move<I = string>(
     card: string,
     to: StationStep["to"],
-    ids: readonly string[],
-    send: (id: string) => Promise<StationMoveResult>,
+    ids: readonly I[],
+    send: (id: I) => Promise<T>,
   ) {
     const message = fill(t("station.card_moved"), {
       card,
       state: t(to === "ready" ? "station.state.ready" : "station.state.preparing"),
     });
-    const offer = { message, moves: [] as StationMoveResult[], busy: false };
+    const offer = { message, moves: [] as T[], busy: false };
     this.#offer = offer;
     this.update();
-    const confirmed: StationMoveResult[] = [];
+    const confirmed: T[] = [];
     try {
       // Keep the confirmed prefix if the box refuses a later dish.
       for (const id of ids) confirmed.push(await send(id));
@@ -50,7 +50,7 @@ export class KitchenUndo {
     }
   }
 
-  async reverse(send: (move: StationMoveResult) => Promise<void>) {
+  async reverse(send: (move: T) => Promise<void>) {
     const offer = this.#offer;
     if (!offer || offer.busy) return;
     offer.busy = true;

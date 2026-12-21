@@ -28,7 +28,8 @@ import {
   kitchenDeviceHeader,
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
-import { type PassMode, passOrderPlace } from "../state/pass-view.js";
+import { KitchenUndo, kitchenUndoStyles, dishChanged } from "./kitchen-undo.js";
+import { type PassMode, passOrderPlace, passCourses } from "../state/pass-view.js";
 import {
   type ColumnKey,
   type ColumnScope,
@@ -113,6 +114,7 @@ export class TillPassScreen extends LitElement {
   }
 
   static override styles = [
+    kitchenUndoStyles,
     firstReadNoticeStyles,
     localRefusalStyles,
     baseStyles,
@@ -247,6 +249,7 @@ export class TillPassScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#undo.clear();
     super.disconnectedCallback();
     this.#liveRefresh?.stop();
     this.#refreshLifetime.abort();
@@ -274,6 +277,7 @@ export class TillPassScreen extends LitElement {
         pass === undefined ? null : pass.kind === "pass_monitor" ? "pass_monitor" : "pass";
       const next = this.passGone ? null : pass!.kind === "pass" ? "pass" : "monitor";
       if (next !== this.selected) {
+        this.#undo.clear();
         this.board = emptyBoard();
         this.lostLines = [];
         this.nothingLeft = false;
@@ -387,12 +391,14 @@ export class TillPassScreen extends LitElement {
 
   /** A kept ask survives only while the board still offers its card under the same context. */
   #dropAskIfChanged(key: string): void {
+    this.#undo.clear();
     const card = this.board.toFire.find((offered) => offered.key === key);
     if (card?.releaseContext !== this.#asks.get(key)?.expectedContext) this.#asks.delete(key);
   }
 
   async #fire(boardId: BoardId, key: string): Promise<void> {
     if (boardId !== "pass" || !this.runsPass || this.sending.has(key)) return;
+    this.#undo.clear();
     const card = this.board.toFire.find((offered) => offered.key === key);
     let ask = this.#asks.get(key);
     if (ask === undefined) {
@@ -442,49 +448,67 @@ export class TillPassScreen extends LitElement {
     if (reload && this.#isCurrent(boardId)) await (rechoose ? this.#loadChoice() : this.#reload());
   }
 
-  async #groupReady(boardId: BoardId, key: string): Promise<void> {
-    const card = this.board.inProgress.find((offered) => offered.key === key);
-    if (card?.target.kind !== "group" || card.party === undefined) return;
-    const { partyId, groupId } = card.target;
-    const command = {
-      submissionId: crypto.randomUUID(),
-      expectedPartyRevision: card.party.revision,
-    };
-    this.tableChanged = null;
-    this.#tableChangedNext = null;
+  readonly #undo = new KitchenUndo<() => Promise<unknown>>(() => this.requestUpdate());
+
+  async #ready(boardId: BoardId, key: string, kind: "group" | "bill") {
+    const card = this.board.inProgress.find((row) => row.key === key);
+    if (boardId !== "pass" || !this.runsPass || card?.target.kind !== kind) return;
+    const target = card.target;
+    if (target.kind === "group" && !card.party) return;
+    const first = card.orders[0];
+    const place = (first && passOrderPlace(first)) || cardLabel(card);
+    const label = [place, passCourses(card.items)].filter(Boolean).join(" · ");
+    const device = this.#onDevice();
+    if (kind === "group") {
+      this.tableChanged = null;
+      this.#tableChangedNext = null;
+    }
     this.leverError = undefined;
     try {
-      await (this.#onDevice()
-        ? this.api.bumpDeviceGroupReady(partyId, groupId, command)
-        : this.api.bumpGroupReady(partyId, groupId, command));
+      await this.#undo.move(label, "ready", [target], async (item) => {
+        const submissionId = crypto.randomUUID();
+        const undo = { submissionId: crypto.randomUUID(), undoOf: submissionId };
+        if (item.kind === "bill") {
+          const send = (command: { submissionId: string; undoOf?: string }) =>
+            device
+              ? this.api.bumpDeviceBillReady(item.workingOrderId, command)
+              : this.api.bumpBillReady(item.workingOrderId, command);
+          await send({ submissionId });
+          return () => send(undo);
+        }
+        const send = (command: {
+          submissionId: string;
+          expectedPartyRevision: number;
+          undoOf?: string;
+        }) =>
+          device
+            ? this.api.bumpDeviceGroupReady(item.partyId, item.groupId, command)
+            : this.api.bumpGroupReady(item.partyId, item.groupId, command);
+        const result = await send({ submissionId, expectedPartyRevision: card.party!.revision });
+        return () => send({ ...undo, expectedPartyRevision: result.revision });
+      });
     } catch (error) {
       if (this.#switched(error)) return;
       if (this.#isCurrent(boardId)) {
-        if ((error as { code?: string } | null)?.code === "party.out_of_date") {
-          const first = card.orders[0];
-          this.#queueTableChanged({
-            table: (first && passOrderPlace(first)) ?? `#${first?.orderNumber ?? ""}`,
-          });
-        } else this.#leverRefused(card, error);
+        if ((error as { code?: string } | null)?.code === "party.out_of_date")
+          this.#queueTableChanged({ table: place });
+        else this.#leverRefused(card, error);
       }
     }
     if (this.#isCurrent(boardId)) await this.#reload();
   }
 
-  async #billReady(boardId: BoardId, key: string): Promise<void> {
-    const card = this.board.inProgress.find((offered) => offered.key === key);
-    if (card?.target.kind !== "bill") return;
-    const orderId = card.target.workingOrderId;
+  async #reverse() {
     this.leverError = undefined;
     try {
-      await (this.#onDevice()
-        ? this.api.bumpDeviceBillReady(orderId)
-        : this.api.bumpBillReady(orderId));
+      await this.#undo.reverse(async (send) => {
+        await send();
+      });
     } catch (error) {
       if (this.#switched(error)) return;
-      if (this.#isCurrent(boardId)) this.#leverRefused(card, error);
+      if (this.#isCurrent("pass")) this.#leverRefused(undefined, error);
     }
-    if (this.#isCurrent(boardId)) await this.#reload();
+    if (this.#isCurrent("pass")) await this.#reload();
   }
 
   /** The pass offers no other area to choose, so this refusal skips the code's general sentence. */
@@ -653,6 +677,7 @@ export class TillPassScreen extends LitElement {
               }`
             : this.#board(boardId)
         }
+        ${boardId === "pass" && this.runsPass && this.#shows() ? this.#undo.render(() => void this.#reverse()) : nothing}
       </section>
       ${
         this.columnsWindow === null || boardId === null
@@ -686,11 +711,11 @@ export class TillPassScreen extends LitElement {
       }}
       @pass-group-ready=${(event: Event) => {
         event.stopPropagation();
-        void this.#groupReady(boardId, (event as CustomEvent<{ key: string }>).detail.key);
+        void this.#ready(boardId, (event as CustomEvent<{ key: string }>).detail.key, "group");
       }}
       @pass-bill-ready=${(event: Event) => {
         event.stopPropagation();
-        void this.#billReady(boardId, (event as CustomEvent<{ key: string }>).detail.key);
+        void this.#ready(boardId, (event as CustomEvent<{ key: string }>).detail.key, "bill");
       }}
       @pass-reprint=${(event: Event) => {
         event.stopPropagation();
@@ -728,7 +753,12 @@ export class TillPassScreen extends LitElement {
             ? refusalBox(
                 {
                   action: "lever",
-                  said: `${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}`,
+                  said: this.leverError.card
+                    ? `${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}`
+                    : dishChanged(this.leverError.code) ||
+                        this.leverError.code === "party.out_of_date"
+                      ? t("station.order_changed")
+                      : this.#refusalSentence(this.leverError.code),
                   close: () => {
                     this.leverError = undefined;
                   },

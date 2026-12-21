@@ -1440,6 +1440,70 @@ describe("bumpBillReady — pass card preparation without dispatch", () => {
     });
   });
 
+  it("undoes bill Ready at both stations and refuses a second reversal", async () => {
+    const { cfg } = await setupVenue();
+    const { orderId } = await withTransaction(db, (tx) => firedCourseAcrossTwoStations(tx, cfg));
+    const actor = { deviceId: randomUUID() };
+    const undoOf = randomUUID();
+    const read = () =>
+      withTransaction(db, (tx) =>
+        ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, orderId)).execute(),
+      );
+    const before = await read();
+    const apply = (command: { submissionId: string; undoOf?: string }) =>
+      withTransaction(db, (tx) => bumpBillReady(tx, orderId, actor, undefined, command));
+    await apply({ submissionId: undoOf });
+    expect((await read()).map((row) => row.state)).toEqual(["ready", "ready"]);
+    await apply({ submissionId: randomUUID(), undoOf });
+    expect(await read()).toEqual(before.map((row) => ({ ...row, moveCount: row.moveCount + 2 })));
+    await expect(apply({ submissionId: randomUUID(), undoOf })).rejects.toMatchObject({
+      code: "ticket.invalid_transition",
+    });
+  });
+
+  it.each(["served", "moved", "cancelled", "touched"] as const)(
+    "refuses the whole reversal when one dish has been %s",
+    async (change) => {
+      const { cfg } = await setupVenue();
+      const { orderId } = await withTransaction(db, (tx) => firedCourseAcrossTwoStations(tx, cfg));
+      const actor = { deviceId: randomUUID() };
+      const undoOf = randomUUID();
+      await withTransaction(db, async (tx) => {
+        await bumpBillReady(tx, orderId, actor, undefined, { submissionId: undoOf });
+        const [first, second] = await ticketItemsWithBill(tx).where(
+          eq(workingOrderLines.workingOrderId, orderId),
+        );
+        if (change === "served")
+          await tx
+            .update(workingOrderLines)
+            .set({ servedQuantity: 1000 })
+            .where(eq(workingOrderLines.id, second!.workingOrderLineId));
+        else
+          await tx
+            .update(ticketItems)
+            .set(
+              change === "moved"
+                ? { stationId: first!.stationId }
+                : change === "cancelled"
+                  ? { quantity: 0 }
+                  : { moveCount: second!.moveCount + 2 },
+            )
+            .where(eq(ticketItems.id, second!.id));
+      });
+      await expect(
+        withTransaction(db, (tx) =>
+          bumpBillReady(tx, orderId, actor, undefined, { submissionId: randomUUID(), undoOf }),
+        ),
+      ).rejects.toMatchObject({ code: "ticket.invalid_transition" });
+      await withTransaction(db, async (tx) => {
+        const after = await ticketItemsWithBill(tx).where(
+          eq(workingOrderLines.workingOrderId, orderId),
+        );
+        expect(after.map((row) => row.state)).toEqual(["ready", "ready"]);
+      });
+    },
+  );
+
   it("keeps original ready timestamps and item facts on a repeated bump", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {

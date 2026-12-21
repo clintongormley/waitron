@@ -2,6 +2,8 @@ import { parties, ticketItems, workingOrderLines, lineServiceCancellations } fro
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
+  args,
+  inTx,
   db,
   ALEX,
   setupVenue,
@@ -21,6 +23,8 @@ import {
   fire,
   move,
 } from "./testing/order-groups.test-support.js";
+
+import { bumpGroupReady } from "./order-group-readiness.js";
 
 async function closeParty(partyId: string): Promise<void> {
   await db
@@ -273,6 +277,30 @@ describe("A773 no dispatch state — group readiness", () => {
   });
 });
 describe("pass retries (D8, D19)", () => {
+  it("restores only the dishes moved by Ready across both bills, once", async () => {
+    const s = await specExampleOnTwoBills(await setupVenue());
+    const [started, finished] = await groupTickets(s.cold);
+    const at = new Date().toISOString();
+    await db
+      .update(ticketItems)
+      .set({ state: "preparing", preparingAt: at })
+      .where(eq(ticketItems.id, started!.id));
+    await db
+      .update(ticketItems)
+      .set({ state: "ready", readyAt: at })
+      .where(eq(ticketItems.id, finished!.id));
+    const before = await groupTickets(s.cold);
+    const undoOf = randomUUID();
+    const moved = await ready(s.partyId, s.cold, { submissionId: undoOf });
+    expect((await groupTickets(s.cold)).every((item) => item.state === "ready")).toBe(true);
+    const command = { ...(await args(s.partyId)), undoOf };
+    const undo = () => inTx((tx) => bumpGroupReady(tx, s.partyId, s.cold, command));
+    expect(await undo()).toEqual({ revision: moved.revision + 1 });
+    expect(await groupTickets(s.cold)).toEqual(before);
+    expect(await undo()).toEqual({ revision: moved.revision + 1 });
+    expect(await revisionOf(s.partyId)).toBe(moved.revision + 1);
+  });
+
   it("records a ready resent with its submission id once", async () => {
     const v = await setupVenue();
     const s = await specExample(v);

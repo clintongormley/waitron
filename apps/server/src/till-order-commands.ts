@@ -33,6 +33,16 @@ export function stationMoveRequest(
 }
 /** What every group command carries: its submission id, the party revision read, and who acts —
  *  the signed-in person or the kitchen display. */
+export function readyCommand(body: Record<string, unknown>) {
+  if (body.undoOf === undefined)
+    return {
+      submissionId: body.submissionId === undefined ? crypto.randomUUID() : submissionIdOf(body),
+    };
+  if (typeof body.undoOf !== "string" || !body.undoOf || body.undoOf.length > 200)
+    throw invalid("undoOf");
+  return { submissionId: submissionIdOf(body), undoOf: body.undoOf };
+}
+
 export function groupCommand(operatorId: string, body: Record<string, unknown>): PartyCommandArgs {
   return {
     submissionId: submissionIdOf(body),
