@@ -500,6 +500,7 @@ async function publicationFixture() {
   const f = await fixture();
   const steps: string[] = [];
   const publication = {
+    delivery: "command" as const,
     db: venue.db,
     publishSelection: vi.fn(async () => {
       steps.push("selection");

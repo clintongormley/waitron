@@ -266,6 +266,7 @@ async function preparedActivation(environment: "production" | "preproduction") {
           owner,
           aeatCert === undefined ? body : { ...body, aeatCert },
           hold,
+          { log: vi.fn() },
         ),
       ),
   };

@@ -1,3 +1,5 @@
+import { prepareSetupRecoveryPack } from "./setup-recovery-pack.js";
+import type { Logger } from "./logger.js";
 import { saveSmtpSettings } from "./mail-settings.js";
 import { readNodeMembershipRow, withTransaction } from "@waitron/db";
 import { initialSetupFor } from "@waitron/module";
@@ -11,6 +13,7 @@ import {
   type FirstSetupHold,
   type FirstSetupState,
   type VenueResult,
+  type MadeMasterKey,
 } from "@waitron/provisioning";
 import type { SetupDeps } from "./setup-api-deps.js";
 import type { FirstFiscalHost } from "./setup-first-fiscal-api.js";
@@ -106,12 +109,19 @@ export async function firstFiscalPayload(
   });
   return { contribution, secret, required, aeatCert, email, errorReportsEnabled, digest };
 }
+export interface FirstSetupOutput {
+  log: Logger;
+  language?: string | undefined;
+  pack?: MadeMasterKey & { recoveryPackPdf?: string };
+}
+
 export async function activateFirstFiscal(
   host: FirstFiscalHost,
   deps: SetupDeps,
   owner: FirstSetupOwnerAttempt,
   body: Record<string, unknown>,
   hold: FirstSetupHold,
+  output: FirstSetupOutput,
 ): Promise<VenueResult> {
   const state = await host.owner.authorize(owner);
   if (["uncertain", "abandoned", "claimed"].includes(state.status)) conflict();
@@ -170,7 +180,14 @@ export async function activateFirstFiscal(
         }
       },
       publish: (current, checked) =>
-        publishCheckedFirstFiscal(host, deps, current, checked, { owner, body, payload }, hold),
+        publishCheckedFirstFiscal(
+          host,
+          deps,
+          current,
+          checked,
+          { owner, body, payload, output },
+          hold,
+        ),
     },
     owner,
     payload.digest,
@@ -184,6 +201,7 @@ export async function publishCheckedFirstFiscal(
   state: FirstSetupState,
   checked: NonNullable<Awaited<ReturnType<typeof checkedFirstFiscalCommit>>>,
   publication: {
+    output: FirstSetupOutput;
     owner: FirstSetupOwnerAttempt;
     body: Record<string, unknown>;
     payload: Awaited<ReturnType<typeof firstFiscalPayload>>;
@@ -199,10 +217,11 @@ export async function publishCheckedFirstFiscal(
     deps.persistTrading === undefined
   )
     throw new AppError("setup.not_ready", {});
-  const { owner, payload } = publication;
+  const { owner, payload, output } = publication;
   return publishCheckedFirstSetup(
     host,
     {
+      delivery: "browser",
       db: deps.db,
       publishSelection: async (current) => {
         await host.publishSelection(current);
@@ -241,12 +260,6 @@ export async function publishCheckedFirstFiscal(
         )
           conflict();
       },
-      installLegacyKey: async (current, owner, module, hold) => {
-        const binding = firstSetupModuleContext(current, module).binding;
-        if (!(await host.delivery.has(binding))) return;
-        const stage = await host.keys.readStage({ ...owner, revision: current.revision }, hold);
-        await host.keys.installStagedNodeKey(deps.db!, current, stage, hold);
-      },
       sealSettings: async (result) => {
         if (payload.required)
           await payload.secret!.seal(
@@ -259,16 +272,26 @@ export async function publishCheckedFirstFiscal(
         if (payload.errorReportsEnabled)
           await deps.initialiseErrorReports!(state.frozen.environment);
       },
-      persistTrading: (result, current) =>
-        deps.persistTrading!({
+      persistTrading: async (result, current) => {
+        const pack = await prepareSetupRecoveryPack(
+          deps.db!,
+          host.roots.stateDir,
+          result.nodeId,
+          deps.writeDiskMasterKey,
+          output.language,
+          current.frozen.request.admin.locale,
+          output.log,
+        );
+        await deps.persistTrading!({
           nodeId: result.nodeId,
           environment: current.frozen.environment,
           ...(deps.devMode === true ? { developmentMode: true } : {}),
           onboardingIntent: "live",
-        }),
-      ...(deps.clearConfiguration === undefined
-        ? {}
-        : { clearConfiguration: deps.clearConfiguration }),
+        });
+        await deps.clearConfiguration?.();
+        output.pack = await pack.save();
+        await pack.retire();
+      },
     },
     state,
     checked,

@@ -1,3 +1,6 @@
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+import * as invoiceFont from "./invoice-font.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { readModuleConfig } from "./module-config.js";
@@ -145,12 +148,18 @@ async function fixture(
   };
   const app = new Hono();
   mountSetup(app, deps, () => {});
+  const outgoing = new ServerResponse(new IncomingMessage(new Socket()));
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    secureSetupPost(app, path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    });
+    secureSetupPost(
+      app,
+      path,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      },
+      outgoing,
+    );
   const initial = (await host.store.read())!;
   const claim = { state: publicFirstSetupState(initial), capability: f.ownerAttempt.capability };
   let state = claim.state;
@@ -183,6 +192,7 @@ async function fixture(
   };
   return {
     host,
+    outgoing,
     current: { priorActivation: "none" },
     stateDir,
     claim,
@@ -195,6 +205,29 @@ async function fixture(
     db: suite.db,
   };
 }
+it("reports a busy disk host during browser publication", async () => {
+  const f = await fixture(undefined, undefined, {
+    writeDiskMasterKey: async () => {
+      throw new AppError("box_host.busy", {});
+    },
+  });
+  const response = await f.activate();
+  expect((await response.json()).error.code).toBe("box_host.busy");
+  expect(response.status).toBe(409);
+});
+
+it("returns the master key even if the PDF cannot be drawn", async () => {
+  const f = await fixture();
+  vi.spyOn(invoiceFont, "loadRecoveryPackFonts").mockRejectedValueOnce(
+    new Error("fonts unavailable"),
+  );
+  const response = await f.activate();
+  expect(response.status).toBe(200);
+  const reply = await response.json();
+  expect(reply.masterKey).toEqual(expect.any(String));
+  expect(reply).not.toHaveProperty("recoveryPackPdf");
+});
+
 it("activates the frozen assignment once and completes only after host publication", async () => {
   const f = await fixture();
   await f.confirm();
@@ -236,6 +269,9 @@ it("refuses activation while the This device clock-step note cannot be written, 
   expect(await response.json()).toMatchObject({ provisioned: true, restarting: true });
   expect((await f.host.store.read())!.status).toBe("complete");
   expect(f.counts()).toEqual({ applied: 1, publication: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requestRestart).not.toHaveBeenCalled();
+  f.outgoing.emit("finish");
   await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledOnce());
   expect(writeClockSteps).toHaveBeenCalledTimes(2);
 });

@@ -1,6 +1,9 @@
+import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
+import { DISK_HOST_STATUS } from "./disk-master-key.js";
 import { validateSmtpTestFrom } from "./email-sender-name.js";
 import {
   activateFirstFiscal,
+  type FirstSetupOutput,
   checkedFirstFiscalCommit,
   firstFiscalPayload,
   firstFiscalProvisionRequest,
@@ -43,6 +46,7 @@ import "./errors.js";
 export type FirstFiscalHost = ReturnType<typeof createFirstSetupModuleHost>;
 const boundary = createErrorBoundary(
   {
+    ...DISK_HOST_STATUS,
     "setup.not_ready": 503,
     "setup.certificate_refused": 422,
     "setup.configuration_unreadable": 422,
@@ -319,9 +323,25 @@ export function mountSetupFirstFiscalApi(
                   },
                 }
               : deps;
-          const { nodeId } = await activateFirstFiscal(host, cloudPublication, owner, body, hold);
-          setTimeout(() => deps.requestRestart?.(), 0);
+          const output: FirstSetupOutput = {
+            log,
+            language: c.req.header("X-Waitron-Recovery-Pack-Locale"),
+          };
+          const { nodeId } = await activateFirstFiscal(
+            host,
+            cloudPublication,
+            owner,
+            body,
+            hold,
+            output,
+          );
+          const restart = deps.requestRestart;
+          if (restart) {
+            const outgoing = outgoingOf(c);
+            setTimeout(() => restartAfterResponse(outgoing, restart, log), 0);
+          }
           return c.json({
+            ...output.pack,
             provisioned: true,
             restarting: true,
             ...labelContactUrl(deps.advertisedOrigin, nodeId),

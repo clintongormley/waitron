@@ -144,7 +144,9 @@ async function fixture() {
     persistTrading: async () => {},
   };
   const activate = () =>
-    host.coordinator.run((hold) => activateFirstFiscal(host, deps, owner, publication, hold));
+    host.coordinator.run((hold) =>
+      activateFirstFiscal(host, deps, owner, publication, hold, { log: vi.fn() }),
+    );
   return {
     venueDir,
     deps,
