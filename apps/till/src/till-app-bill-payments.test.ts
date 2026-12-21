@@ -1,3 +1,9 @@
+import { attempt, made } from "../test/full-invoice-app.js";
+import {
+  fill as fillCustomer,
+  SPANISH_CUSTOMER,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
@@ -1789,21 +1795,168 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
     expect(fromPayStep).toEqual(fromMenu);
   });
 
-  it("a paid bill offers no Full invoice and sends no invoice request", async () => {
-    const getPartyBills = vi
+  async function paidReceipt(over: Record<string, unknown> = {}) {
+    const paid = billOf({
+      revision: 7,
+      status: "settled",
+      outstanding: "0.00",
+      receiptAvailable: true,
+      invoiceNumber: "T-0007",
+    });
+    const getPartyBills = vi.fn().mockResolvedValue([paid]);
+    const getBillBalance = vi
       .fn()
-      .mockResolvedValue([
-        billOf({ revision: 7, status: "settled", outstanding: "0.00", receiptAvailable: true }),
-      ]);
-    const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
-    const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
+      .mockResolvedValue(
+        balanceOf({ status: "settled", outstanding: "0.00", saleId: "receipt-1" }),
+      );
+    const { el } = await mountApp({
+      ...fullInvoicesOn(),
+      getPartyBills,
+      getBillBalance,
+      setOrderInvoiceChoice: vi.fn(),
+      getTransactionReceipt: vi.fn(async (id: string) => ({
+        ...invoiceOf("120.00"),
+        invoiceType: id === "receipt-1" ? "F2" : "F1",
+        invoiceNumber: id === "receipt-1" ? "T-0007" : "FF-0012",
+      })),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+      getRefundableTenders: vi.fn().mockResolvedValue([]),
+      previewFullInvoice: vi.fn().mockResolvedValue({
+        number: "T-0007",
+        total: "120.00",
+        lines: [],
+        operationDay: "2026-10-15",
+      }),
+      makeFullInvoice: vi.fn().mockResolvedValue(made(attempt({}))),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        printers: [],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      }),
+      ...over,
+    });
     const order = await openTable(el);
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+    return { el, order, ticket, getPartyBills, paid };
+  }
 
-    expect(order.shadowRoot!.querySelector("[data-table-menu] [data-bill-receipt]")).not.toBeNull();
+  it.each([
+    { ...till, fullInvoices: true },
+    { ...orderTakingTill, fullInvoices: false },
+  ])("keeps the paid receipt action off without both capabilities %o", async (configuration) => {
+    const { order } = await paidReceipt({ getTill: vi.fn().mockResolvedValue(configuration) });
+    expect(order.shadowRoot!.querySelector("[data-bill-receipt]")).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-choose-bill-invoice]")).toBeNull();
+  });
+
+  const twoPaid = () =>
+    ["wo-4", "wo-5"].map((workingOrderId, i) =>
+      billOf({
+        workingOrderId,
+        billNumber: i + 1,
+        status: "settled",
+        receiptAvailable: true,
+        outstanding: "0.00",
+      }),
+    );
+
+  it.each([true, false])(
+    "Back from a paid receipt restores the selected bill, small screen %s",
+    async (smallScreen) => {
+      const bills = twoPaid();
+      const getPartyBills = vi.fn().mockResolvedValue(bills);
+      const { el, order, ticket } = await paidReceipt({
+        smallScreen,
+        getPartyBills,
+        getBillBalance: vi.fn(async (workingOrderId: string) =>
+          balanceOf({ workingOrderId, status: "settled", saleId: "sale-" + workingOrderId }),
+        ),
+      });
+      const id = order.orderId === "wo-4" ? "wo-5" : "wo-4";
+      emit(order, "switch-bill", { workingOrderId: id });
+      await expect.poll(() => tableOrder(el).orderId).toBe(id);
+      await flush(el);
+      const address = location.pathname;
+      await chooseInvoiceFromTableMenu(tableOrder(el));
+      await expect.poll(() => ticket()?.saleId).toBe("sale-" + id);
+      getPartyBills.mockResolvedValue(
+        bills.map((b) => (b.workingOrderId === id ? { ...b, latestCustomer: "Guest" } : b)),
+      );
+      emit(ticket()!, "back-to-find-bill");
+      await expect.poll(() => ticket()).toBeNull();
+      await expect.poll(() => location.pathname).toBe(address);
+      await expect.poll(() => tableOrder(el)?.orderId).toBe(id);
+      await expect
+        .poll(() => tableOrder(el).bills.find((b) => b.workingOrderId === id)?.latestCustomer)
+        .toBe("Guest");
+    },
+  );
+
+  it("drops a late paid receipt after staff select a different bill", async () => {
+    const read = deferred<BillBalance>();
+    const { el, order } = await paidReceipt({
+      getPartyBills: vi.fn().mockResolvedValue(twoPaid()),
+      getBillBalance: vi.fn(() => read.promise),
+    });
+    const id = order.orderId === "wo-4" ? "wo-5" : "wo-4";
+    await chooseInvoiceFromTableMenu(order);
+    expect(api.getBillBalance).toHaveBeenCalledOnce();
+    emit(order, "switch-bill", { workingOrderId: id });
+    await expect.poll(() => tableOrder(el).orderId).toBe(id);
+    read.resolve(balanceOf({ saleId: "old-sale" }));
+    await flush(el);
+    expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed paid receipt read on the order", async () => {
+    const { el, order } = await paidReceipt({
+      getBillBalance: vi.fn().mockRejectedValue(new Error("offline")),
+    });
+    await chooseInvoiceFromTableMenu(order);
+    await expect.poll(() => appText(el)).toContain(t("find_bill.invoice_load_failed"));
+  });
+
+  it("refreshes a paid receipt replaced elsewhere without opening it", async () => {
+    const { el, order, getPartyBills, paid } = await paidReceipt({
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ saleId: "old", reissued: true })),
+    });
+    getPartyBills.mockResolvedValue([{ ...paid, latestCustomer: "Guest" }]);
+    await chooseInvoiceFromTableMenu(order);
+    await expect.poll(() => tableOrder(el).bills[0]?.latestCustomer).toBe("Guest");
+    expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+  });
+
+  it("replaces a paid receipt without editing the paid order", async () => {
+    const { el, order, ticket, getPartyBills, paid } = await paidReceipt();
+    expect(order.shadowRoot!.querySelector("[data-table-menu] [data-bill-receipt]")).not.toBeNull();
+    expect(api.getBillBalance).not.toHaveBeenCalled();
+    expect(order.shadowRoot!.querySelector("[data-choose-bill-invoice]")).not.toBeNull();
+    await chooseInvoiceFromTableMenu(order);
+    await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+    expect(api.previewFullInvoice).toHaveBeenCalledWith("receipt-1");
     expect(invoiceScreen(el)).toBeNull();
-    expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
+    const make = () =>
+      ticket()
+        ?.shadowRoot!.querySelector("till-receipt-full-invoice")
+        ?.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]");
+    await expect.poll(make).toBeTruthy();
+    make()!.click();
+    await flush(el);
+    expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledWith("wo-4", expect.anything());
+    const form = invoiceScreen(el)!;
+    await fillCustomer(form, SPANISH_CUSTOMER);
+    getPartyBills.mockResolvedValue([{ ...paid, latestCustomer: "Example Guest" }]);
+    await useFullInvoice(el, form);
+    await expect.poll(() => ticket()?.saleId).toBe("invoice-9");
+    emit(ticket()!, "back-to-find-bill");
+    await expect.poll(() => ticket()).toBeNull();
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    await expect
+      .poll(() => tableOrder(el).shadowRoot!.querySelector("[data-choose-bill-invoice]"))
+      .toBeNull();
   });
 });
 

@@ -226,8 +226,9 @@ At a table, open **Full invoice** from **⋮** at the top of the order. You can 
 When you merge bills or move every dish to another bill, Waitron asks before changing the customer
 on a full invoice.
 
-When a customer who was given a receipt asks for a full invoice afterwards, open the receipt in
-**Find a bill or receipt** and choose **Make it a full invoice**. Enter the customer's details, choose how
+If the table is still open, select the paid bill and choose **⋮** → **Full invoice** to open its receipt.
+You can also open the receipt in **Find a bill or receipt**. On the receipt, choose **Make it a full invoice**.
+Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
 made afterwards goes on the full invoice.

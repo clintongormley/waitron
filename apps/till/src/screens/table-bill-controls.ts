@@ -42,7 +42,7 @@ function owes(
       });
 }
 
-function isPaid(bill: PartyBill | undefined): boolean {
+export function isPaid(bill: PartyBill | undefined): boolean {
   return bill?.status === "settled" && bill.deferred !== true;
 }
 

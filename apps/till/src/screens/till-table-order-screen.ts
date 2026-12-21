@@ -414,7 +414,7 @@ export class TillTableOrderScreen extends LitElement {
   /** How the table's zone sells; null where the region has no distinction. */
   @property({ attribute: false }) diningStart: ZoneDining | null = null;
   @property({ type: Boolean }) fullInvoices = false;
-  /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
+  @property({ type: Boolean }) takesOrders = false;
   @property({ attribute: false }) billBalance: BillBalance | null = null;
   @property({ type: Boolean }) billBalanceFailed = false;
   @property({ type: Boolean }) tipsEnabled = false;

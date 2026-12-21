@@ -276,6 +276,7 @@ export class TillScreenBodies {
       .diningStart=${this.options.tableDining()}
       .receiptLanguages=${this.options.receiptLanguages()}
       .fullInvoices=${this.options.placement.fullInvoices()}
+      .takesOrders=${this.options.bill.capabilities.includes("take-orders")}
       .billBalance=${this.options.billBalance()}
       .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
       .tipsEnabled=${this.options.tipsEnabled()}
@@ -412,6 +413,7 @@ export class TillScreenBodies {
           .diningChoice=${this.options.dining().tableBillDiningChoice(this.options.bill.activeTabId)}
           .diningStart=${this.options.tableDining()}
           .fullInvoices=${this.options.placement.fullInvoices()}
+          .takesOrders=${this.options.bill.capabilities.includes("take-orders")}
           .billBalance=${this.options.billBalance()}
           .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
           .tipsEnabled=${this.options.tipsEnabled()}

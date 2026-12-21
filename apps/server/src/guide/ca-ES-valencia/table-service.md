@@ -226,8 +226,9 @@ En una taula, obri **Factura completa** des de **⋮** a la part de dalt de la c
 Quan ajuntes comptes o mous tots els plats a un altre compte, Waitron pregunta abans de canviar el client
 d’una factura completa.
 
-Quan un client a qui es va donar un tiquet demana després una factura completa, obri el tiquet en
-**Busca un compte o tiquet** i tria **Passa a factura completa**. Introduïx les dades del client, tria com
+Si la taula continua oberta, selecciona el compte pagat i tria **⋮** → **Factura completa** per a obrir el tiquet.
+També el pots obrir en **Busca un compte o tiquet**. En el tiquet, tria **Passa a factura completa**.
+Introduïx les dades del client, tria com
 enviar-la en **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
 un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Una devolució
 feta després va en la factura completa.

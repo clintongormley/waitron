@@ -399,8 +399,7 @@ export class TillApp extends LitElement {
     api: () => this.api,
     readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
-    openInvoice: (saleId) =>
-      this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    openInvoice: (saleId) => this.#opening.openReplacement(saleId),
     focusTicket: () =>
       void this.updateComplete.then(() =>
         this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
@@ -6674,7 +6673,7 @@ export class TillApp extends LitElement {
         @check-before-tender=${(event: Event) => this.#counterTender.onCheckBeforeTender(event)}
         @place-order=${() => (this.#store.unplaced ? this.renderRoot.querySelector("till-order-destination")?.open() : void this.#counterPlacement.place())}
         @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
-        @paid-counter-receipt=${({ detail }: CustomEvent<{ id: string; saleId: string; current: () => boolean }>) => void this.#opening.openHistoricalReceipt({ saleId: detail.saleId, workingOrderId: detail.id, refundId: null, returnTo: "origin", giveBack: false }, detail.current)}
+        @paid-order-receipt=${(event: CustomEvent) => void this.#opening.openPaidReceipt(event.detail)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {

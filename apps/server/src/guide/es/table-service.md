@@ -236,8 +236,9 @@ elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, 
 su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cuenta, Waitron
 pregunta antes de cambiar el cliente de una factura completa.
 
-Cuando un cliente al que se dio un ticket pide después una factura completa, abre el ticket en
-**Buscar cuenta o ticket** y elige **Pasar a factura completa**. Introduce los datos del cliente, elige cómo
+Si la mesa sigue abierta, selecciona la cuenta pagada y elige **⋮** → **Factura completa** para abrir el ticket.
+También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pasar a factura completa**.
+Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Una
 devolución posterior va en la factura completa.

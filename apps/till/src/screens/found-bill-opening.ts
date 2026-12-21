@@ -92,7 +92,15 @@ interface FoundBillOpeningHost {
   onLogout(): void;
   opening: Pick<
     TableBillNavigationHost,
-    "activeTab" | "formFactor" | "resolveScreen" | "tables" | "requestLeave"
+    | "activeTab"
+    | "formFactor"
+    | "resolveScreen"
+    | "tables"
+    | "requestLeave"
+    | "orderVisit"
+    | "activeTabId"
+    | "orderScreenShown"
+    | "loadPartyBills"
   >;
   placement: Pick<CounterPlacementOptions, "store" | "fullInvoices">;
   unansweredWholePayments: Map<string, WholePayment>;
@@ -199,6 +207,57 @@ export class FoundBillOpening {
       workingOrderId: detail.row.workingOrderId,
       refundId: detail.row.type === "refund" ? detail.row.refundId : null,
       found: detail.found,
+    });
+  }
+
+  async openPaidReceipt(
+    detail: { id: string; saleId: string; current: () => boolean } | { id: string },
+  ) {
+    const { id } = detail;
+    const h = this.host;
+    const visit = h.opening.orderVisit();
+    const session = h.operatorSession();
+    const api = h.api();
+    const current =
+      "current" in detail
+        ? detail.current
+        : () =>
+            h.isConnected() &&
+            h.api() === api &&
+            session === h.operatorSession() &&
+            visit === h.opening.orderVisit() &&
+            h.opening.orderScreenShown() &&
+            h.opening.activeTabId() === id;
+    let saleId;
+    if ("saleId" in detail) saleId = detail.saleId;
+    else {
+      if (!current() || h.findBillBusy()) return;
+      const { signal } = this.startRead();
+      try {
+        const balance = await api.getBillBalance(id, { signal });
+        if (signal.aborted || !current()) return;
+        if (!balance.saleId || balance.reissued) {
+          await h.opening.loadPartyBills(undefined, true);
+          return;
+        }
+        saleId = balance.saleId;
+      } catch {
+        if (!signal.aborted && current()) h.setErrorKey("find_bill.invoice_load_failed");
+        return;
+      }
+    }
+    await this.openHistoricalReceipt(
+      { saleId, workingOrderId: id, refundId: null, returnTo: "origin", giveBack: false },
+      current,
+    );
+  }
+
+  openReplacement(saleId: string) {
+    return this.openHistoricalReceipt({
+      saleId,
+      workingOrderId: null,
+      refundId: null,
+      returnTo: this.host.historicalReceipt?.returnTo === "origin" ? "origin" : undefined,
     });
   }
 
@@ -479,6 +538,8 @@ export class FoundBillOpening {
       if (!toOrigin) return this.host.navigation().pushDrill({ kind: "find-bill" });
       this.host.navigation().popDrill();
       this.host.navigation().onHistory();
+      if (this.host.opening.orderScreenShown() && this.host.opening.activeTabId() !== undefined)
+        void this.host.opening.loadPartyBills(undefined, true);
     };
     if (this.host.navigation().retireFoundDocument(false, leave))
       this.host.drill = { kind: "find-bill" };
@@ -800,7 +861,7 @@ export class FoundBillOpening {
       .fullInvoiceLineParts=${h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt)}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
       @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void h.fullInvoice().start(event.detail.saleId, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
-      @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
+      @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openReplacement(event.detail.saleId)}
       .historical=${h.historicalReceipt !== null}
       .receiptCopiesOnly=${h.documentDelivery().ticketDeliveryTarget()?.transaction === true}
       .historicalDelivery=${h.historicalReceipt?.kind === "invoice" && h.documentDelivery().ticketDeliveryTarget() !== undefined}
