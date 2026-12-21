@@ -1016,8 +1016,8 @@ meets `MIN_TESTED_MEMBERS`, a loose minimum well under today's count — which s
 from passing having read nothing, but lets a listing that drops a few other members pass.
 
 The root project keeps the high bar. Its `coverage.include` names `scripts/**/*.mjs` plus
-`packages/db/src/english-only.ts`, so its table is the root's own non-test `.mjs` scripts — among
-them the two classifiers that decide what CI and the hook run — and the vocabulary module.
+`packages/db/src/english-only*.ts`, so its table is the root's own non-test `.mjs` scripts — among
+them the two classifiers that decide what CI and the hook run — and the English vocabulary and exception files.
 Vitest leaves guard suites out of its own table. The other TypeScript files under `scripts/`,
 including `scripts/check-english-only.ts`, `scripts/dev-server-proxy.ts`,
 `scripts/english-only-still-to-clean.ts` and `scripts/personal-log-scan.ts`, are outside the include
@@ -1177,12 +1177,12 @@ Five hedges worth carrying. `packages/node-db`'s score is taken over the mutants
 `ignoreStatic` keeps: a local `pnpm --filter @waitron/node-db exec stryker run --force` on
 2026-11-01 instrumented 153 mutants, and its report marked 50 of them `Ignored` as static and 103
 `Killed`, a score of 100.00. `packages/fiscal`'s `mutate` list names only some of its source files, so its floor
-is not a package-wide one. Neither is `packages/db`'s: one file is out of its `mutate` set. The file
-is `src/english-only.ts`, whose only suite lives in the root vitest project and which nothing under
-`packages/db` imports, so every one of its mutants survives by construction. The receipt is `packages/db/stryker.config.json`'s `mutate` list;
+is not a package-wide one. The db mutation run leaves out `src/english-only*.ts` because
+`scripts/english-only.test.ts` runs in the root Vitest project. See the `mutate` list in
+`packages/db/stryker.config.json`.
 `scripts/mutation-shard.mjs` reads each sharded package's `mutate` list from that config rather than
-keeping its own copy, and `scripts/mutation-shard.test.mjs` names exactly the files db's selection
-leaves out. UI and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
+keeping its own copy, and `scripts/mutation-shard.test.mjs` checks that db leaves out exactly the
+non-test files matching `src/english-only*.ts`. UI and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
 The 2026-10-12 comparison counted 26 such ui mutants and two db mutants. Since 13 November,
 db mutates whole files, including `sales.ts`, instead of ranges. And `scripts/mutation-break-thresholds.test.mjs`, which pins which
 package holds which bar, is weaker than its name: it reads the local reusable workflow as TEXT for its literal floor and upload path,
@@ -1481,7 +1481,7 @@ uncovered branches of slack, and a change that adds a few unreached `??` or `?.`
 redden the job on its own.
 
 **The mutation half, which is invisible until the nightly run.** `packages/db/stryker.config.json` mutates
-`src/**/*.ts` minus `*.test.ts` and minus `src/english-only.ts`, so the moved code enters the
+`src/**/*.ts` minus `*.test.ts` and minus `src/english-only*.ts`, so the moved code enters the
 mutation subject set too. On that branch `packages/db/src/testing/schema-conformance.ts` became the
 largest mutation-eligible file in the package, about half as long again as
 `packages/db/src/schema/sales.ts`. Recompute rather than trusting a figure written here:

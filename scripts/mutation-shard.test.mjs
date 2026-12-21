@@ -266,17 +266,18 @@ describe("mutateFiles", () => {
   });
 });
 
+const englishOnlyFile = /^src\/english-only[^/]*\.ts$/;
+
 describe("the selection follows each package's own stryker config", () => {
   const configOf = (pkg) =>
     JSON.parse(readFileSync(join(packageDir(pkg), "stryker.config.json"), "utf8"));
 
-  it("leaves out exactly src/english-only.ts of db's non-test .ts files", () => {
-    // `src/english-only.ts`'s suite is `scripts/english-only.test.ts` in the ROOT project, so
-    // packages/db's own run cannot kill a single one of its mutants.
+  it("leaves out exactly src/english-only*.ts of db's non-test .ts files", () => {
     const selected = mutateFiles(packageDir("db"), configOf("db").mutate);
-    expect(eligibleFiles("db").filter((path) => !selected.includes(path))).toEqual([
-      "src/english-only.ts",
-    ]);
+    const files = eligibleFiles("db");
+    expect(files.filter((path) => !selected.includes(path))).toEqual(
+      files.filter((path) => englishOnlyFile.test(path)),
+    );
   });
 
   it("leaves out exactly ui's test-helper files of its non-test .ts files", () => {
@@ -694,16 +695,15 @@ describe.each(["db", "shared", "ui", "ui-core"])("%s's committed cost table", (p
   });
 });
 
-describe("the CLI leaves out a db file whose only suite is in another vitest project", () => {
-  it("never lists src/english-only.ts in any shard", () => {
-    // `src/english-only.ts` is imported by `scripts/english-only.test.ts` in the ROOT project and by
-    // nothing under `packages/db`, so this package's own run cannot kill a single one of its
-    // mutants.
+describe("the db shard CLI", () => {
+  it("never lists src/english-only*.ts in any shard", () => {
     const total = 6;
     const collected = [];
     for (let shard = 1; shard <= total; shard++) collected.push(...shardFiles(shard, total));
 
-    expect(collected.map((e) => e.replace(/:\d+-\d+$/, ""))).not.toContain("src/english-only.ts");
+    expect(collected.map((e) => e.replace(/:\d+-\d+$/, ""))).not.toContainEqual(
+      expect.stringMatching(englishOnlyFile),
+    );
   });
 });
 
