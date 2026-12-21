@@ -338,11 +338,8 @@ it("a refused secret-bearing API document logs no raw key, password or PDF", asy
       statement,
     }),
   });
-  expect(response.status).toBe(400);
-  const body = await response.json();
-  expect(body).toMatchObject({
-    error: { code: "sif.allocation_invalid", params: { reason: "outside_confirmation_missing" } },
-  });
+  expect(response.status).toBe(404);
+  const body = await response.text();
   for (const secret of [f.staged.masterKey, PASSWORD, f.owner.capability, "%PDF-"]) {
     expect(JSON.stringify(events)).not.toContain(secret);
     expect(JSON.stringify(body)).not.toContain(secret);
@@ -407,44 +404,6 @@ it("an expired kept grant refuses and a fresh explicit kept confirmation restore
   await f.kept();
   await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
   expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-});
-
-it("the owned API saves public recovery bindings", async () => {
-  const f = await documentFixture();
-  const app = new Hono();
-  mountSetup(app, { ...f.deps, firstFiscal: f.host }, () => {});
-  const post = (action: string, value: unknown, extra: Record<string, string> = {}) =>
-    app.request(`/setup-api/first-setup/${action}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Waitron-Setup-Owner": f.owner.capability,
-        "X-Waitron-Setup-Attempt": f.owner.attemptId,
-        "X-Waitron-Setup-Revision": String(f.owner.revision),
-        "X-Waitron-Setup-Generation": String(f.owner.ownerGeneration),
-        ...extra,
-      },
-      body: JSON.stringify(value),
-    });
-  const registered = await post("recovery-document", { ...f.ref, statement: f.statement });
-  expect(registered.status).toBe(200);
-  expect({ status: registered.status, body: await registered.json() }).toEqual({
-    status: 200,
-    body: { accepted: true },
-  });
-  const confirmation = await f.host.owner.reconfirm(f.owner, PASSWORD, "activation");
-  const kept = await post("recovery-document-kept", {
-    ...f.ref,
-    kept: true,
-    reconfirmation: confirmation,
-  });
-  expect({ status: kept.status, body: await kept.json() }).toEqual({
-    status: 200,
-    body: { accepted: true },
-  });
-  expect(kept.headers.get("Cache-Control")).toBe("no-store");
-  await f.activate();
-  expect(f.counts()).toEqual({ activations: 1, publications: 1 });
 });
 
 it("an empty never-activated setup deletes its recovery document when starting again", async () => {

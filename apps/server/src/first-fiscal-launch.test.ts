@@ -17,7 +17,6 @@ import { freePorts } from "./testing/free-ports.js";
 import { createFakeTimersHourClock, selectPastWaits } from "./testing/hour-test-clock.js";
 import { request, firstFiscalFixture, MODULE, PASSWORD } from "../test/first-fiscal.js";
 import type { ModuleOperationHost } from "@waitron/module";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
 
 const evidenceNames = ["evidence-source.json", "evidence-history.json"] as const;
 
@@ -245,32 +244,6 @@ it.each(["direct", "supervised"])(
       const input = (await exported.json()).modules[0].request.input;
       f.input.nodeId = claim.state.nodeId;
       await post("input", { module: MODULE, input });
-      const staged = await post(
-        "node-key",
-        await post("reconfirm", { password: PASSWORD, purpose: "block-use" }),
-      );
-      const statement = {
-        kind: "waitron-recovery-document",
-        version: 1,
-        scope: { taxpayerNif: request.taxId, softwareId: "W1", environment: "preproduction" },
-        taxpayerName: request.legalName,
-        venueName: request.name,
-        createdAt: new Date().toISOString(),
-        nodeKey: { nodeId: staged.stage.nodeId, name: staged.stage.name },
-      };
-      const reference = {
-        module: MODULE,
-        stageId: staged.stage.stageId,
-        inputDigest: firstFiscalPublicDigest(input),
-        bindingDigest: firstFiscalPublicDigest(statement),
-        documentDigest: "d".repeat(64),
-      };
-      await post("recovery-document", { ...reference, statement });
-      await post("recovery-document-kept", {
-        ...reference,
-        kept: true,
-        ...(await post("reconfirm", { password: PASSWORD, purpose: "activation" })),
-      });
       const outside = ['{"synthetic":"public-source"}', '{"synthetic":"outside-history"}'];
       for (const [index, name] of evidenceNames.entries())
         await writeFile(join(f.stateDir, name), outside[index]!);
@@ -301,6 +274,9 @@ it.each(["direct", "supervised"])(
         status: 200,
         body: {
           provisioned: true,
+          masterKey: expect.any(String),
+          masterKeyName: expect.any(String),
+          recoveryPackPdf: expect.any(String),
           restarting: true,
         },
       });

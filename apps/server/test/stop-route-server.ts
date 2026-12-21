@@ -10,6 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ALL_MODULES } from "@waitron/composition";
 import { hourFirstFiscalFixture } from "./hour-first-fiscal.js";
 import { migratedTemplate } from "./migrated-template.js";
+import { writeBackupKeyOne } from "../src/backup-key-record.js";
 import { ownedHourSetup } from "./owned-hour-setup.js";
 import { MODULE, PASSWORD, request } from "./first-fiscal.js";
 import { createFirstSetupModuleHost } from "../src/module-operation-host.js";
@@ -40,7 +41,7 @@ const STOPPED = Symbol("stopped");
 /**
  * A setup on the ordinary setup server, its empty migrated `venue.db` held open as the ordinary
  * server holds it until `closeDatabase`. With no option the setup has taken its fiscal module's
- * input and kept its recovery document. `claimed` stops after the claim; `until` stops the owner's
+ * input and staged its command document. `claimed` stops after the claim; `until` stops the owner's
  * walk after that step.
  */
 export async function ordinaryServer(
@@ -120,7 +121,20 @@ export async function ordinaryServer(
         return response;
       }) as typeof fetch;
       await ownedHourSetup(transport, "https://box.test", request, PASSWORD, undefined, clock).then(
-        () => {
+        async (owned) => {
+          if (finished) return;
+          if (options.until === "node-key") {
+            const owner = { ...owned.state, capability: lastCapability! };
+            const made = await host.keys.stageInitialNodeKey(
+              owner,
+              await host.owner.reconfirm(owner, PASSWORD, "block-use"),
+            );
+            await writeBackupKeyOne(stateDir, {
+              made,
+              publicKey: Buffer.from(made.stage.masterKeyPublicKey, "base64"),
+            });
+            return;
+          }
           throw new Error(`the walk never reached ${options.until}`);
         },
         (error: unknown) => {
