@@ -709,7 +709,15 @@ export class TableOrderDraftDishes {
     );
   }
 
-  sendOrder(lines: readonly OrderLine[]): OrderLine[] {
+  sendOrder(draft: readonly OrderLine[]): OrderLine[] {
+    const lines = this.#displayOrder(draft);
+    if (this.#host.tablePayFirst) return lines;
+    return sendAllGroups(lines, this.#host.groups, () => true).flatMap(({ indexes }) =>
+      indexes.map((index) => lines[index]!),
+    );
+  }
+
+  #displayOrder(lines: readonly OrderLine[]): OrderLine[] {
     return this.#layout(lines).flatMap((group) =>
       group.sections.flatMap((section) => section.indexes.map((index) => lines[index]!)),
     );
@@ -727,7 +735,7 @@ export class TableOrderDraftDishes {
         (selectedOnly || !this.#host.takesPayment || !this.options.payOffered()))
     )
       return false;
-    const lines = this.sendOrder(store.lines);
+    const lines = this.#displayOrder(store.lines);
     const sendable = (index: number) => this.draftSendable(lines[index]!);
     if (this.#host.tablePayFirst && !lines.every((line) => this.draftSendable(line))) return false;
     const groups = this.#host.tablePayFirst

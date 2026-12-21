@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { daily } from "../../test/set-menu-widgets.js";
 import { page } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
@@ -16,7 +17,7 @@ import { setLocale } from "../i18n/t.js";
 import { UNDO_SHOWN_MS } from "./draft-undo.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
-import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import { fakeTimersFromNow, usePressClock } from "../widgets/early-press.test-helpers.js";
 
 usePressClock();
@@ -58,11 +59,12 @@ const quote = (total: string): DraftPreview => ({
 
 /** The order screen with `store`'s draft saved at revision 2: the box prices the saved draft at
  * €8.10 and any lines the till sends at €5.40. */
-async function open(store: DraftStore, discounts: PendingDiscountView[]) {
+async function open(store: DraftStore, discounts: PendingDiscountView[], withMenu = false) {
   const getDraftPreview = vi.fn(async () => quote("8.10"));
   const previewDraftLines = vi.fn(async () => quote("5.40"));
   const { el } = await mount({
     draftStore: store,
+    setMenuCopies: withMenu ? [{ copy: daily, versionId: "lunch" }] : [],
     revision: 4,
     party: { ...switcherParty, openingBillId: "wo-4" },
     bills: [
@@ -108,6 +110,56 @@ function heldStore() {
   store.holdSaves = () => ({ release: () => {}, pending: true });
   return store;
 }
+
+it("prices saved dishes alphabetically within a course", async () => {
+  const store = heldStore();
+  store.loadFrom("draft", [...store.lines].reverse());
+  const { previewDraftLines } = await open(store, [tenPercent]);
+  expect(previewDraftLines).toHaveBeenCalledWith(
+    "v1",
+    "wo-4",
+    [expect.objectContaining({ id: "beer-line" }), expect.objectContaining({ id: "flan-line" })],
+    expect.anything(),
+  );
+});
+
+it("prices a later course switched to Fire in the order Send submits", async () => {
+  const store = heldStore();
+  store.setLinePlaces([0], { kind: "new", slot: 1 });
+  store.setLinePlaces([1], { kind: "new", slot: 2 });
+  const { el, previewDraftLines } = await open(store, [], true);
+  store.setLinePlaces([1], { kind: "new", slot: 2, releaseOverride: "fire" });
+  el.requestUpdate();
+  await settled(el);
+  const sent: string[] = [];
+  el.addEventListener("submit-draft", (event) => {
+    const { sent: dishes } = (event as CustomEvent<SubmitDraftDetail>).detail;
+    sent.push(...dishes.map((line) => line.draftLineId!));
+  });
+  await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
+  expect(sent).toEqual(["flan-line", "beer-line"]);
+  expect(previewDraftLines).toHaveBeenLastCalledWith(
+    "v1",
+    "wo-4",
+    sent.map((id) => expect.objectContaining({ id })),
+    expect.anything(),
+  );
+});
+
+it("prices the remaining dishes in Send order while Undo shows", async () => {
+  const store = heldStore();
+  store.setLinePlaces([0], { kind: "new", slot: 1 });
+  store.appendLines([{ ...store.lines[1]!, draftLineId: "other-flan" }]);
+  const { el, previewDraftLines } = await open(store, [tenPercent]);
+  await removeLine(el, 2);
+  expect(bar(el)).not.toBeNull();
+  expect(previewDraftLines).toHaveBeenLastCalledWith(
+    "v1",
+    "wo-4",
+    [expect.objectContaining({ id: "flan-line" }), expect.objectContaining({ id: "beer-line" })],
+    expect.anything(),
+  );
+});
 
 it("on a discount venue, Pay reads the box's price of the held lines while the Undo bar shows", async () => {
   const { el, previewDraftLines } = await open(heldStore(), [tenPercent]);

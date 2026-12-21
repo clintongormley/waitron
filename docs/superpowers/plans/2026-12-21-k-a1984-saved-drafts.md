@@ -22,17 +22,17 @@ Build independently of #6670 (watcher 07:26). Once it lands, run its till check 
 
 - [ ] In `apps/server/src/current-orders.test.ts`, save steak then flan with `save`. Use `submit` for one fired group, flan first. Expect `placed` to return `[[1, "fired", ["flan", "steak"]]]`. Run `pnpm --filter @waitron/server exec vitest run src/current-orders.test.ts` and see steak first.
 - [ ] Deliberately reverse the saved-order expectations in `order-drafts.db.test.ts:3280` with wine before beer and in `party-allergy.submit.test.ts:241` with c before a. Keep both guest checks, Sam on c and Alex on a, and the variant and unsent checks. Remove the old saved-order comment.
-- [ ] Watcher 08:44 and 08:52, 21 December. In `set-menu-regroup-paths.test.ts`, quote plain soup before soup with bread, then send in that order. Compare inclusion, each charge and the €21.50 total. In the till set-menu screen test check the ordered request. Share Send’s draft layout with the preview, refresh when its order changes and preserve Undo and revision checks.
+- [ ] Watcher 08:44 and 08:52, 21 December. In `set-menu-regroup-paths.test.ts`, quote plain soup before soup with bread, then send in that order. Compare inclusion, each charge and the €21.50 total. Use the Undo price fixture with a set menu to compare the preview with the Send button, including a later course switched to Fire. Check the order under Undo too. Share Send’s draft layout with the preview, refresh when its order changes and preserve Undo and revision checks.
 - [ ] In `order-drafts.ts`, make `known` a map from ID to line. Keep unknown and duplicate checks. Read each group’s validated IDs in order before `shapeDraftRound` and `normaliseDraftLines`. Leave `positionOf`, pricing and `sourceDraftLineIds` alone.
 - [ ] Run the server tests found by `rg -l submitDraft apps/server/src -g '*.test.ts'` plus the named suites and `kitchen-print.fire.test.ts`. Check the counts and repeat the till check above.
 
 The till sorts by course and dish name. Replacing saved order with submitted order changes bill numbering and can change kitchen ticket order within a station and group (`kitchen-ticket-plan.ts:202`). HOLD slips, receipts and invoices follow bill line numbers. The watcher cleared this print order at 07:26. Add no print tests. Stop if the sent bill differs from the ordered preview in amount, tax or set-menu placement. Keep every submitted row’s `draftAddTimes`, including merged dishes. `ordered-periods.ts:21` reads distinct minutes.
 
-Estimate 40 product lines and 85 test lines added.
+Estimate 40 product lines and 110 test lines added.
 
 Land-check:
 product: 25-60
-tests: 60-110
+tests: 60-120
 files:
 - apps/server/src/order-drafts.ts
 - apps/server/src/current-orders.test.ts
@@ -43,7 +43,7 @@ files:
 - apps/till/src/screens/till-table-order-screen.ts
 - apps/till/src/screens/till-table-order-set-menu-display.ts
 - apps/till/src/state/table-draft-preview.ts
-- apps/till/src/screens/till-table-order-screen.set-menus.test.ts
+- apps/till/src/screens/till-table-order-screen.undo-price.test.ts
 - docs/backlog.md
 - docs/backlog/till.md
 - docs/superpowers/plans/2026-12-21-k-a1984-saved-drafts.md
