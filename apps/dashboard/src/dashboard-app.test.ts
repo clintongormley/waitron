@@ -5549,12 +5549,16 @@ describe("dashboard-app", () => {
       .toBe(fill("appearance.edit_theme_heading", { name: "Terrace" }));
   });
 
-  it("links the saved theme already open in Look when its draft is unchanged", async () => {
-    const { row, clickLook } = await linkedThemes();
+  it("opens the saved theme from Look and keeps one history step on its row", async () => {
+    const { row, clickLook, look } = await linkedThemes();
+    const guard = navigationGuardFor(window)!;
     await clickLook("edit");
-    expect(location.pathname).toBe("/appearance");
-    await userEvent.click(row("courtyard")!);
     await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    await expect.poll(() => look()?.querySelector("form")).toBeTruthy();
+    const position = guard.position;
+    await userEvent.click(row("courtyard")!);
+    expect(location.pathname).toBe("/appearance/theme/courtyard");
+    expect(guard.position).toEqual(position);
   });
 
   it("Back and Discard leave the edited saved theme with one browser move", async () => {
