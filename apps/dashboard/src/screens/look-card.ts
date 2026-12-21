@@ -7,6 +7,7 @@ import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
+  leftToBrowser,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -92,7 +93,7 @@ import "../widgets/theme-name-dialog.js";
 import type { ThemeNameDialog } from "../widgets/theme-name-dialog.js";
 import "../widgets/theme-preview.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import type { ThemeEdit, ThemesChanged } from "./themes-card.js";
+import { themeHref, type ThemeEdit, type ThemesChanged } from "./themes-card.js";
 import {
   brandFixLabel,
   brandFixedText,
@@ -373,6 +374,7 @@ export class LookCard extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) list: ThemeList | undefined;
   @property({ attribute: false }) canEdit = false;
+  @property({ attribute: false }) editTheme?: (id: string) => void;
   @property({ attribute: false }) legalName = "";
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @state() private draft?: LookDraft;
@@ -1310,10 +1312,17 @@ export class LookCard extends LitElement {
       action: this.canEdit
         ? html`<wt-button
             data-test="edit"
-            @click=${() =>
-              view
-                ? this.#begin({ id: view.id, name: view.name }, view.choices, view.fontName)
-                : this.#begin({ id: null, from: "in-use" }, WAITRON_CHOICES)}
+            .href=${view && this.editTheme ? themeHref(view) : undefined}
+            data-own-click
+            @click=${(event: MouseEvent) => {
+              if (view && this.editTheme) {
+                if (leftToBrowser(event)) return;
+                event.preventDefault();
+                this.editTheme(view.id);
+              } else if (view)
+                this.#begin({ id: view.id, name: view.name }, view.choices, view.fontName);
+              else this.#begin({ id: null, from: "in-use" }, WAITRON_CHOICES);
+            }}
             >${t("action.edit")}</wt-button
           >`
         : nothing,

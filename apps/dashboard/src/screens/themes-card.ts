@@ -108,7 +108,7 @@ interface Switching {
   lines: string[];
 }
 
-function themeHref(view: ThemeView): string {
+export function themeHref(view: ThemeView): string {
   return "/appearance/theme/" + encodePathSegment(view.id);
 }
 

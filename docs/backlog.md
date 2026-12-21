@@ -784,17 +784,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with that
   item's window open. Each table row becomes one link and item windows without an address get one. Back closes them.
-  In Email, open a captured message below the list or in a new tab.
-  In Print queue, **View printout** links to the preview. New deliveries can move a finished job off the linked page.
-  In Image library, open a photo’s preview or editor in a new tab.
-  In Products, open **Rename** in a new tab to edit a category name in Tree.
-  Rota links to staffing for seasons and special days from Month, Week and setup.
-  In Calendar, **Set hours** and the read-only season name link to the standard week.
-  **Edit name, colour and dates** opens the saved season over the same Calendar view.
-  In a date’s details, **Edit** links to the saved special day.
-  In **Edit courses…**, click the row or **Rename** to edit in place. Open either link in a new tab
-  to edit on Courses.
-  Calendar’s period pencils open in place or on **Periods** in a new tab.
+  Remaining work includes My hours, saved theme names, category colours, dish variants,
+  photo framing, live menu changes, customer styles and prep station routing.
   [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

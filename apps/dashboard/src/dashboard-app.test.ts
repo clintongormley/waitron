@@ -5549,12 +5549,16 @@ describe("dashboard-app", () => {
       .toBe(fill("appearance.edit_theme_heading", { name: "Terrace" }));
   });
 
-  it("links the saved theme already open in Look when its draft is unchanged", async () => {
-    const { row, clickLook } = await linkedThemes();
+  it("opens the saved theme from Look and keeps one history step on its row", async () => {
+    const { row, clickLook, look } = await linkedThemes();
+    const guard = navigationGuardFor(window)!;
     await clickLook("edit");
-    expect(location.pathname).toBe("/appearance");
-    await userEvent.click(row("courtyard")!);
     await expect.poll(() => location.pathname).toBe("/appearance/theme/courtyard");
+    await expect.poll(() => look()?.querySelector("form")).toBeTruthy();
+    const position = guard.position;
+    await userEvent.click(row("courtyard")!);
+    expect(location.pathname).toBe("/appearance/theme/courtyard");
+    expect(guard.position).toEqual(position);
   });
 
   it("Back and Discard leave the edited saved theme with one browser move", async () => {
@@ -9721,7 +9725,37 @@ describe("alerts in the shell", () => {
       el
         .shadowRoot!.querySelector("dashboard-orders-screen")
         ?.shadowRoot!.querySelector("dashboard-order-detail-dialog");
-    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
+    (bell(el) as AlertsBell).open();
+    await flush(el);
+    const button = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
+    const link = button.shadowRoot!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(`/orders/order/${orderId}`);
+    link!.focus();
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...modifier,
+      });
+      let leftToBrowser = false;
+      button.addEventListener(
+        "click",
+        (event) => {
+          leftToBrowser = !event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      link!.dispatchEvent(click);
+      expect(leftToBrowser).toBe(true);
+      await flush(el);
+      expect(panel(el).matches(":popover-open")).toBe(true);
+      expect(link!.matches(":focus")).toBe(true);
+      expect(location.pathname).toBe("/orders/status/open");
+      expect(getOrder).not.toHaveBeenCalled();
+    }
+    await userEvent.click(link!);
     await vi.waitFor(() => expect(getOrder).toHaveBeenCalledExactlyOnceWith(orderId));
     expect(orderDialog()!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     expect(location.pathname).toBe(`/orders/order/${orderId}/status/open`);
@@ -9740,7 +9774,9 @@ describe("alerts in the shell", () => {
       return table ? firstInAlertRows(table, "[data-test=alert-go-to]") : null;
     };
     await vi.waitFor(() => expect(goTo()).not.toBeNull());
-    goTo()!.click();
+    const pageLink = goTo()!.shadowRoot!.querySelector("a");
+    expect(pageLink?.getAttribute("href")).toBe(`/orders/order/${orderId}`);
+    await userEvent.click(pageLink!);
     await vi.waitFor(() =>
       expect(orderDialog()?.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true),
     );

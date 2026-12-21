@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtDialog, WtRowActions } from "@waitron/ui";
+import { captureAppLinks, type WtButton, type WtDialog, type WtRowActions } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { deriveTheme } from "@waitron/ui-core/theme/waitron";
@@ -610,6 +610,38 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     await userEvent.click(choice);
     await settle(el);
   }
+
+  it("Look Edit links only the saved theme in use and Back closes it", async () => {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth();
+    const edit = lookQ(el, "[data-test=edit]")!;
+    expect(edit.shadowRoot!.querySelector("a")?.pathname).toBe("/appearance/theme/t-lucia");
+    expect(edit.dispatchEvent(new MouseEvent("click", { metaKey: true, cancelable: true }))).toBe(
+      true,
+    );
+    await settle(el);
+    expect(lookQ(el, "form")).toBeNull();
+    expect(location.pathname).toBe("/appearance");
+    onTestFinished(captureAppLinks(el, () => true, vi.fn()));
+    await userEvent.click(edit.shadowRoot!.querySelector("a")!);
+    await expect.poll(() => location.pathname).toBe("/appearance/theme/t-lucia");
+    expect(themesCard(el)!.editingId).toBe("t-lucia");
+    expect(lookQ(el, "form")).not.toBeNull();
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await expect.poll(() => lookQ(el, "form")).toBeNull();
+  });
+
+  it("keeps the built-in Look editor local", async () => {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth([{ ...BOTH, inUse: null }]);
+    const edit = lookQ(el, "[data-test=edit]")!;
+    expect(edit.shadowRoot!.querySelector("button")).not.toBeNull();
+    await userEvent.click(edit);
+    await settle(el);
+    expect(lookQ(el, "form")).not.toBeNull();
+    expect(location.pathname).toBe("/appearance");
+  });
 
   it("opens a copied theme address, then clears it in place on Cancel", async () => {
     history.replaceState(null, "", "/appearance/theme/t-xmas");
