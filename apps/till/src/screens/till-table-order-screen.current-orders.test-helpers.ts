@@ -152,7 +152,12 @@ export function current(over: Partial<CurrentOrders> = {}): CurrentOrders {
     revision: 7,
     reminder: { groupId: "g3", dueAt: "2026-09-28T20:15:00.000Z" },
     groups: [
-      currentGroup("g1", 1, "fired", [croquettes, salad, beer, spicyPotatoes]),
+      currentGroup("g1", 1, "fired", [
+        { ...croquettes, lineNo: 3 },
+        { ...salad, lineNo: 4 },
+        beer,
+        { ...spicyPotatoes, lineNo: 2 },
+      ]),
       currentGroup("g2", 2, "fired", [steak, fish, octopus], { sentBy: null }),
       currentGroup("g3", 3, "held", [flan]),
       currentGroup("g4", 4, "held", [cake], { sentAt: laterHeldAt, sentBy: null }),
