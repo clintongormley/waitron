@@ -558,7 +558,13 @@ export class BookingsScreen extends LitElement {
       this.emailRefusal =
         refused.code === "management.request_invalid" && refused.params?.field === "recipient"
           ? { recipient: true }
-          : { message: codeMessage(refused.code), clearOnEdit: true };
+          : {
+              message:
+                refused.code === "invoice_delivery.active" && target.payment.kind === "ticket"
+                  ? t("payment.receipt_delivery_active")
+                  : codeMessage(refused.code),
+              clearOnEdit: true,
+            };
     }
   };
 

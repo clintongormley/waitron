@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
@@ -499,6 +499,40 @@ describe("a booking's payments", () => {
     );
     await flush(el);
   };
+
+  const refusedWhileDelivering = async (payment: typeof S118 | typeof F3) => {
+    const api = stubApi([{ ...ACME, payments: [payment] }], {
+      emailBookingPayment: vi.fn().mockRejectedValue({ code: "invoice_delivery.active" }),
+    });
+    const el = await mount(api);
+    await clickEmail(el, payment.saleId);
+    emailDialog(el).send!("guest@example.com");
+    await flush(el);
+    expect(emailDialog(el).open).toBe(true);
+    return emailDialog(el).refusal as { message: string };
+  };
+
+  it("says a receipt, not an invoice, is already waiting when its Email is refused for that", async () => {
+    expect((await refusedWhileDelivering(S118)).message).toBe(
+      "This receipt is already waiting for delivery.",
+    );
+  });
+
+  it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+    "says a receipt is already waiting in the person's language (%s)",
+    async (language) => {
+      setLocale(language);
+      const words = BOOKINGS_STRINGS[language]["payment.receipt_delivery_active"];
+      expect(words).toMatch(/\S/);
+      expect((await refusedWhileDelivering(S118)).message).toBe(words);
+    },
+  );
+
+  it("keeps the shared words when a full invoice's Email is refused because it is already waiting", async () => {
+    const { message } = await refusedWhileDelivering(F3);
+    expect(message).toBe(codeMessage("invoice_delivery.active"));
+    expect(message).not.toBe("This receipt is already waiting for delivery.");
+  });
 
   it("names a receipt in the Email dialog's heading", async () => {
     const el = await mount(stubApi([{ ...ACME, payments: [S118] }]));
