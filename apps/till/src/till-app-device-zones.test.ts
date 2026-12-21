@@ -4,7 +4,7 @@ import { decimal } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1826,12 +1826,13 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       });
       emit(screen, "place-order", {});
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+      await slidIn(slideOf(el.shadowRoot!.querySelector("till-order-destination")!).sheet);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(page.getByText("Which counter?").query()).toBeTruthy());
+      const dialog = el.shadowRoot!.querySelector("till-late-send-dialog")!;
+      await slidIn(slideOf(dialog).sheet);
       const button = (name: string) =>
-        page
-          .elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!)
-          .getByRole("button", { name, exact: true });
+        page.elementLocator(dialog).getByRole("button", { name, exact: true });
       if (start === "room") {
         for (const name of ["Bar", "Shop"]) expect(button(name).query()).toBeTruthy();
         await button("Back").click();
