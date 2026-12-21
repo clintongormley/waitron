@@ -18,10 +18,9 @@ export class WtDishPickRow extends LitElement {
       }
 
       .row {
-        --dish-pick-quantity-track: fit-content(40%);
         position: relative;
         display: grid;
-        grid-template-columns: auto var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
+        grid-template-columns: auto fit-content(40%) minmax(0, 1fr) auto;
         align-items: center;
         gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -183,7 +182,6 @@ export class WtDishPickRow extends LitElement {
   @property({ attribute: "portion-label" }) portionLabel = "";
   @property({ attribute: "portion-amount" }) portionAmount = "";
   @property({ type: Boolean, attribute: "display-only" }) displayOnly = false;
-  @property({ type: Boolean, attribute: "keep-quantity-column" }) keepQuantityColumn = false;
   @property({ type: Boolean }) checked = false;
   @property({ type: Boolean }) indeterminate = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -199,10 +197,7 @@ export class WtDishPickRow extends LitElement {
     const content = html` <span part="mark" aria-hidden="true"
         ><wt-icon name="choice-check"></wt-icon
       ></span>
-      <span
-        id="dish-quantity"
-        part="quantity"
-        ?hidden=${this.quantity === "" && !this.keepQuantityColumn}
+      <span id="dish-quantity" part="quantity" ?hidden=${this.quantity === ""}
         >${this.quantity}</span
       >
       <span class="words">

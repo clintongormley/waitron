@@ -25,9 +25,9 @@ describe.each(["light", "dark"] as const)("wt-dish-pick-row a11y (%s theme)", (t
     },
   );
 
-  test("a kept empty quantity column leaves the checkbox named by the dish alone", async () => {
+  test("a blank quantity leaves the checkbox named by the dish alone", async () => {
     await mountThemed(
-      '<wt-dish-pick-row keep-quantity-column label="Croquetas" amount="€12.00"></wt-dish-pick-row>',
+      '<wt-dish-pick-row label="Croquetas" amount="€12.00"></wt-dish-pick-row>',
       theme,
     );
     await expect
