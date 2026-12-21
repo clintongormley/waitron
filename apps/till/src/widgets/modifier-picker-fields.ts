@@ -55,7 +55,7 @@ export function renderPickerQuantity({
     return html`<wt-count-row
         name="quantity"
         required
-        label=${t("table.split_quantity")}
+        label=${t("adjust.quantity")}
         .requiredLabel=${t("form.required")}
         .min=${1}
         .max=${null}

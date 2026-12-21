@@ -27,7 +27,7 @@ import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "..
 export const dishChoiceGroupStyles = css`
   ${fieldFeedbackStyles}
   .choice-group[aria-invalid] {
-    margin: var(--wt-space-4) var(--dish-options-inset);
+    margin: var(--wt-space-4) var(--dish-options-inset, 0px);
     scroll-margin-block: var(--wt-space-1);
   }
   .choice-group[aria-invalid] .choice-heading {

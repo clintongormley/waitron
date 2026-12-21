@@ -640,12 +640,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#a474--todays-floor-changes-on-the-till-follow-ups)
 
 
-- **Other till surfaces have not been checked against the forms rule.** The payment and weighing
-  steps, changes to sent dishes and supervisor approval hold their buttons before any
-  press. The Refund sheet marks its approver picker as required. Whether a number pad counts
-  as a form is open. Left open by C47.
-  [Detail](backlog/till.md#other-till-surfaces-have-not-been-checked-against-the-forms-rule)
-
 - **Guest-facing QR, online ordering, delivery, online booking** (bundle of 4, size L, waits for another entry). Holds A508, A509, A1012, A1013. [Detail](backlog/till.md#bundle-guest-facing-qr-online-ordering-delivery-online-booking)
 
 - **A1513. Take orders from the delivery apps: Glovo, Uber Eats, Just Eat (owner, 2026-11-11).**
