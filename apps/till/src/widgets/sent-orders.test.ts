@@ -1667,6 +1667,7 @@ it("shows the due course once and counts from its due time", async () => {
   data.retainedCourses = [{ id: "main", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }];
   data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00", courseName: "Mains" };
   const el = await mount(data, { now: Date.parse("2026-10-18T12:00:00") });
+  expect(find(el, "[data-reminder-fire]").getAttribute("aria-label")).toBe("Fire · Mains");
   expect(find(el, "[data-group-reminder=due] span").textContent!.replace(/\s+/g, " ").trim()).toBe(
     "Fire the mains · 0 min ago",
   );
