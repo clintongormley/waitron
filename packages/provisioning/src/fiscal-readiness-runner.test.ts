@@ -818,6 +818,7 @@ describe("saved-zone readiness clocks", () => {
     const args = argsFor(stateDir);
     args.contribution.drain.mockResolvedValueOnce({ ...emptyDrainResult(), recordsHalted: 1 });
     const rejections = [{ code: "3000", message: "Duplicate" }];
+    const readinessRejections = vi.fn(async () => rejections);
     const retry = () =>
       submit({
         ...args,
@@ -825,14 +826,20 @@ describe("saved-zone readiness clocks", () => {
         contribution: {
           ...args.contribution,
           readinessSampleState: async () => "conflict",
-          readinessRejections: async () => rejections,
+          readinessRejections,
         },
       });
     await expect(retry()).resolves.toEqual({ status: "rejected", rejections });
     args.contribution.drain.mockClear();
+    readinessRejections.mockClear();
     await expect(retry()).resolves.toEqual({ status: "rejected", rejections });
     expect(args.clock).toHaveBeenCalledTimes(1);
     expect(args.contribution.drain).not.toHaveBeenCalled();
+    expect(readinessRejections).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      "latest-record-only",
+    );
   });
 
   it("reports only the current reply when retrying a pending browser sample", async () => {
@@ -840,7 +847,7 @@ describe("saved-zone readiness clocks", () => {
     dirs.push(stateDir);
     const args = argsFor(stateDir);
     const reply = { status: 200, receivedAt: args.now().toISOString(), body: "<broken>" };
-    const retry = (outcome: "unreadable" | "unavailable" | "refused") =>
+    const retry = (outcome: "silent" | "unreadable" | "unavailable" | "refused") =>
       submit({
         ...args,
         captureReply: true,
@@ -848,7 +855,7 @@ describe("saved-zone readiness clocks", () => {
           ...args.contribution,
           readinessSampleState: async () => "pending",
           drain: async ({ observeTestReply, setupSample }) => {
-            observeTestReply!(reply);
+            if (outcome !== "silent") observeTestReply!(reply);
             if (outcome === "unavailable") setupSample!.unavailable();
             if (outcome === "refused") setupSample!.refused("4112", "Certificate refused");
             return emptyDrainResult();
@@ -856,6 +863,7 @@ describe("saved-zone readiness clocks", () => {
         },
       });
     await expect(retry("unreadable")).resolves.toEqual({ status: "uncertain", reply });
+    await expect(retry("silent")).resolves.toEqual({ status: "uncertain" });
     await expect(retry("unavailable")).resolves.toEqual({ status: "uncertain" });
     await expect(retry("refused")).resolves.toEqual({
       status: "rejected",

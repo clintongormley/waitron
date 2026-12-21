@@ -370,6 +370,10 @@ describe("the fiscal readiness rejection reader", () => {
     const { nodeId, registroIds } = await seedPendingEnvios(suite.db, { count: 1 });
     expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("pending");
     await suite.db.execute(sql`
+      update verifactu_submissions set estado = 'enviando', enviado_en = '2026-07-21T00:01:00Z' where registro_id = ${registroIds[0]}
+    `);
+    expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("pending");
+    await suite.db.execute(sql`
       update verifactu_submissions set estado = 'rechazado' where registro_id = ${registroIds[0]}
     `);
     expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("fresh");
