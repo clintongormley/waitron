@@ -29,7 +29,7 @@ import {
   usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
-import { line } from "../test/bill-pay-app.js";
+import { invoiceOf, line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import { billOptions, listPage } from "../test/find-bill-fixtures.js";
@@ -1478,6 +1478,287 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
+  it("open bill picker can retry without hiding the other destinations", async () => {
+    const { el, api } = await mount(selection(["room", "bar"], "room"));
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    api.listWorkingOrders.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
+    expect(page.getByText("A name", { exact: true }).query()).toBeTruthy();
+    await page.getByRole("button", { name: "Try again" }).click({ timeout: 1500 });
+    await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
+  });
+
+  it("open bill picker excludes tables outside the device areas", async () => {
+    const { el } = await mount(selection(["bar"], "bar"), {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([
+          { ...parkedOrder, partyId: "party", tableLabel: "Terrace", zoneId: "room" },
+        ]),
+    });
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
+  });
+
+  it("open bill picker searches sent names and separate table bills newest first", async () => {
+    const table = { ...parkedOrder, partyId: "party", tableLabel: "Terrace", zoneId: "room" };
+    const sam = {
+      ...parkedOrder,
+      id: "sam",
+      label: "Sam",
+      collectedAt: null,
+      status: "placed",
+      serviceMode: "ticket_then_pay",
+      openedAt: "2026-11-27T09:05:00.000Z",
+    };
+    const { el } = await mount(selection(["room", "bar"], "room"), {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([
+          parkedOrder,
+          { ...table, id: "one", billNumber: 1 },
+          { ...table, id: "two", billNumber: 2, openedAt: "2026-11-27T09:10:00.000Z" },
+        ]),
+      listCounterWaiting: vi
+        .fn()
+        .mockResolvedValue([
+          sam,
+          { ...sam, id: "paid", status: "settled", label: "Paid" },
+          { ...sam, id: "copy", fromCopy: true },
+          { ...sam, id: "collected", collectedAt: sam.openedAt },
+          { ...sam, id: "issued", invoiceNumber: "A/1" },
+        ]),
+    });
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    expect(page.getByText("3 open", { exact: true }).query()).toBeTruthy();
+    await page.getByText("An open bill", { exact: true }).click();
+    const sheet = el.shadowRoot!.querySelector("till-order-destination")!;
+    const names = () =>
+      [...sheet.shadowRoot!.querySelectorAll("wt-answer-row")].map((row) => row.label);
+    await vi.waitFor(() =>
+      expect(names()).toEqual(["Terrace · Bill 2", "Sam", "Terrace · Bill 1"]),
+    );
+    await page.elementLocator(sheet).getByRole("searchbox", { name: "Find a bill" }).fill("sam");
+    await vi.waitFor(() => expect(names()).toEqual(["Sam"]));
+    await page.elementLocator(sheet).getByRole("searchbox").fill("zzz");
+    await expect
+      .element(page.elementLocator(sheet).getByRole("status"))
+      .toHaveTextContent("No results");
+    await page.elementLocator(sheet).getByRole("button", { name: "Back" }).click();
+    await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
+    expect(screen.store.unplaced).toBe(true);
+    expect(screen.store.lines).toHaveLength(1);
+  });
+
+  const namedOrderPlacementCases = [
+    "closed",
+    "discount",
+    "changed",
+    "invoice",
+    "lost",
+    "allergy",
+    "sold",
+    "missing",
+    "unpaid",
+    "unread",
+  ];
+  it.each(namedOrderPlacementCases)(
+    "open bill picker sends to a named order (%s)",
+    async (kind) => {
+      const sam = {
+        id: "sam",
+        label: "Sam",
+        status: "placed",
+        serviceMode: "ticket_then_pay",
+        zoneId: "shop",
+        collectedAt: null,
+        openedAt: parkedOrder.openedAt,
+        total: "5.00",
+        counts: parkedOrder.counts,
+        items: [],
+      };
+      const moveBill = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "menu.version_changed" })
+        .mockResolvedValue({ partyId: null, billId: "sam" });
+      const invoice = invoiceOf("7.00");
+      if (kind === "discount")
+        moveBill.mockReset().mockRejectedValue({ code: "line_recall.discounted" });
+      if (kind === "allergy")
+        moveBill.mockReset().mockRejectedValue({ code: "bill.allergy_answered" });
+      if (kind === "invoice")
+        moveBill.mockReset().mockResolvedValue({ partyId: null, billId: "sam", invoice });
+      if (["lost", "unpaid", "unread"].includes(kind))
+        moveBill.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+      const getFiledTicket = vi.fn().mockResolvedValue(invoice);
+      const edit = (billId: string) => ({
+        billId,
+        editorVersion: 0,
+        draftId: null,
+        draftRevision: null,
+      });
+      const read = deferred<void>();
+      const getTabLines = vi.fn(async () => {
+        if (kind === "changed") await read.promise;
+        return {
+          revision: 7,
+          lines: [line({ id: "sent", name: "Coffee", quantity: "1", unitPriceGross: "2.00" })],
+        };
+      });
+      const { el, api } = await mount(selection(["room", "shop"], "room"), {
+        listCounterWaiting: vi.fn().mockResolvedValue([sam]),
+        retrievePlacedOrder: vi.fn().mockResolvedValue({
+          ...sam,
+          revision: 7,
+          canAddRound: kind !== "closed",
+          discounts: [],
+          kitchenNote: {
+            scope: { workingOrderId: "sam" },
+            note: null,
+            revision: 0,
+            ownerRevision: 7,
+          },
+          lines: [{ workingOrderLineId: "sent", menuItemId: "other-coffee", quantity: "1.000" }],
+        }),
+        getFindBill: async (id: string) => ({ workingOrderId: id, partyId: null, edit: edit(id) }),
+        parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51 }),
+        getFiledTicket,
+        getBillBalance: vi.fn().mockResolvedValue({ status: kind === "lost" ? "settled" : "open" }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockRejectedValue(
+            kind === "unread"
+              ? new TypeError("Failed to fetch")
+              : { code: "working_order.not_found" },
+          ),
+        getTabLines,
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        moveBill,
+      });
+      await navigate(el, "Menu");
+      await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+      const screen = counter(el)!;
+      const source = screen.store.id;
+      screen.store.addProduct(screen.products[0]!, "1");
+      await sendNewOrder(screen);
+      await page.getByText("An open bill", { exact: true }).click();
+      api.listZoneOffers.mockResolvedValue(otherMenu("shop", kind === "changed" ? "3.00" : "2.00"));
+      if (kind === "missing")
+        api.listZoneOffers.mockResolvedValue({ ...zoneOffers("shop"), offers: [] });
+      if (kind === "sold") {
+        const offers = zoneOffers("shop");
+        offers.offers[0]!.available = false;
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
+      const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
+      await sheet.getByText("Sam", { exact: true }).click();
+      if (kind === "closed" || kind === "discount") {
+        const message =
+          kind === "closed"
+            ? "Sam — That bill is no longer open."
+            : "Sam — Moving this order would lose a dish discount.";
+        await vi.waitFor(() => expect(sheet.getByText(message).query()).toBeTruthy());
+        if (kind === "closed") {
+          expect(moveBill).not.toHaveBeenCalled();
+          await sheet.getByRole("button", { name: "Back" }).click();
+          await expect.element(sheet.getByText("A name", { exact: true })).toBeVisible();
+        } else {
+          await sheet.getByText("An open bill", { exact: true }).click();
+          await expect.element(sheet.getByRole("searchbox")).toBeVisible();
+        }
+        expect(sheet.getByText(message).query()).toBeNull();
+        return;
+      }
+      if (kind === "sold")
+        return vi.waitFor(() =>
+          expect(sheet.getByText("Coffee is not available").query()).toBeTruthy(),
+        );
+      if (kind === "unpaid") {
+        await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
+        expect(moveBill).toHaveBeenCalledOnce();
+        return;
+      }
+      if (kind === "missing" || kind === "unread") {
+        const message =
+          kind === "missing"
+            ? "Coffee is not on this counter’s menu."
+            : "Request unsuccessful, please try again.";
+        await vi.waitFor(() => expect(sheet.getByText(message).query()).toBeTruthy());
+        expect(screen.store.id).toBe(source);
+        return;
+      }
+      if (kind === "allergy") {
+        await vi.waitFor(() =>
+          expect(
+            sheet.getByText("Sam — This order already has an allergy answer.").query(),
+          ).toBeTruthy(),
+        );
+        expect(screen.store.id).toBe(source);
+        expect(sheet.getByText("A name", { exact: true }).query()).toBeTruthy();
+        return;
+      }
+      if (kind !== "changed") {
+        await vi.waitFor(() =>
+          expect(
+            el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result.invoiceNumber,
+          ).toBe("F-0007"),
+        );
+        expect(moveBill).toHaveBeenCalledOnce();
+        if (kind === "lost") expect(getFiledTicket).toHaveBeenCalledWith("sam");
+        expect(screen.store.id).not.toBe(source);
+        return;
+      }
+      await vi.waitFor(() =>
+        expect(sheet.getByText("Order for Sam. Check before sending.").query()).toBeTruthy(),
+      );
+      await expect.element(sheet.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
+      expect(sheet.getByText("€2.00", { exact: true }).query()).toBeTruthy();
+      expect(sheet.getByText(/€3\.00/).query()).toBeTruthy();
+      expect(moveBill).not.toHaveBeenCalled();
+      api.listZoneOffers.mockResolvedValue(otherMenu("shop", "4.00", "v3"));
+      const send = sheet.getByRole("button", { name: "Send 1" });
+      await send.click();
+      await vi.waitFor(() => expect(sheet.getByText(/€4\.00/).query()).toBeTruthy());
+      expect(moveBill).toHaveBeenCalledOnce();
+      expect(screen.store.total).toBe("2.00");
+      await send.click();
+      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(getTabLines).toHaveBeenCalled());
+      const locked = screen.store.editsLocked;
+      read.resolve();
+      expect(locked).toBe(true);
+      for (const [i, version] of ["v2", "v3"].entries()) {
+        expect(moveBill.mock.calls[i]).toMatchObject([
+          source,
+          { counter: { zoneId: "shop" } },
+          { expectedEdits: [source, "sam"].sort().map(edit) },
+          {
+            placement: {
+              targetBillId: "sam",
+              targetRevision: 7,
+              lines: [{ menuItemId: "coffee-offer", menuVersionId: version }],
+            },
+          },
+        ]);
+      }
+      await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
+      expect(screen.store.lines).toHaveLength(1);
+    },
+  );
+
   const collectionCases = [
     "room",
     "garden",
@@ -2688,6 +2969,224 @@ describe("a handheld's zones", () => {
       await el.updateComplete;
     };
   }
+
+  it.each([
+    "cancel",
+    "ok",
+    "price",
+    "paid",
+    "sent",
+    "draft",
+    "stale",
+    "missing",
+    "lost",
+    "discount",
+  ])(
+    "open bill picker takes over only on acceptance and sends just the new coffee (%s)",
+    async (kind) => {
+      const checkCourse = kind === "sent" || kind === "draft";
+      const table = tableIn("T1", "room");
+      const partyId = table.party.id;
+      const billId = "second";
+      const drafts = draftServer(() => ({ tabId: billId, revision: 2, groups: [] }));
+      drafts.bills.add(table.party.openingBillId);
+      const main = {
+        id: "main",
+        name: "Main",
+        displayOrder: 2,
+        fireAnyTime: false,
+        fireNowZoneIds: [],
+      };
+      const { el, api } = await mount(selection(["room", "shop"], "room"), {
+        getTablesState: vi.fn().mockResolvedValue([table]),
+        listWorkingOrders: vi.fn().mockResolvedValue([
+          {
+            ...parkedOrder,
+            id: billId,
+            zoneId: "room",
+            partyId,
+            billNumber: 2,
+            tableLabel: "T1",
+          },
+        ]),
+        ...allergyNone,
+        listDrafts: drafts.listDrafts,
+        saveDraft: drafts.saveDraft,
+        takeOverDraft: drafts.takeOverDraft,
+        submitDraft: drafts.submitDraft,
+        getPartyBills: floorPartyBills(undefined, () => [billId]),
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+        listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          revision: 1,
+          hasGroups: false,
+          nextDisplayNumber: 1,
+          retainedCourses: checkCourse ? [main, { ...main, id: "starter", displayOrder: 1 }] : [],
+          reminder: null,
+          groups: [],
+          ungrouped:
+            kind === "sent" ? [{ courseId: "starter", quantity: "1", servedQuantity: "0" }] : [],
+        }),
+      });
+      await navigate(el, "Menu");
+      await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+      const screen = counter(el)!;
+      const id = screen.store.id;
+      screen.store.addProduct(screen.products[0]!, "1");
+      if (checkCourse) Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
+      if (kind === "lost") drafts.personId = "person";
+      const earlier = drafts.save(partyId, {
+        billId,
+        draftId: null,
+        revision: 0,
+        lines: [
+          {
+            slot: kind === "draft" ? 1 : 0,
+            joinGroupId: null,
+            afterGroupId: null,
+            menuItemId: "coffee-offer",
+            variantId: null,
+            menuVersionId: "version",
+            options: [],
+            extras: [],
+            note: null,
+            quantity: "1",
+            courseId: kind === "draft" ? "starter" : null,
+            noMerge: false,
+          },
+        ],
+      });
+      const old = structuredClone(earlier.lines);
+      drafts.personId = "person";
+      let added: string | undefined;
+      const moveBill = vi.fn(async (_id, _to, _rev, { placement }) => {
+        if (kind === "stale") {
+          api.getTablesState.mockResolvedValue([
+            { ...table, party: { ...table.party, revision: 2 } },
+          ]);
+          throw { code: "party.out_of_date" };
+        }
+        if (kind === "missing")
+          throw { code: "service_zone.offer_not_allowed", menuItemId: "coffee-offer" };
+        if (kind === "discount") throw { code: "line_recall.discounted" };
+        if (kind === "paid") throw { code: "bill.unsent_dishes" };
+        const edit = drafts.edit(billId);
+        if (edit.editorId !== "person") throw { code: "draft.taken_over", conflicts: [edit] };
+        const combined = drafts.save(partyId, {
+          billId,
+          draftId: earlier.id,
+          revision: earlier.revision,
+          lines: [...earlier.lines, { ...placement.lines[0], noMerge: true }],
+        });
+        added = combined.lines[1]!.id;
+        if (kind === "lost") throw new TypeError("Failed to fetch");
+        return { partyId, billId };
+      });
+      Object.assign(api, {
+        moveBill,
+        retrieveWorkingOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+        parkOrder: vi.fn().mockResolvedValue({ id, orderNumber: 1 }),
+        getFindBill: async () => ({ workingOrderId: id, partyId: null, edit: drafts.edit(id) }),
+      });
+      if (kind === "price") {
+        const offers = zoneOffers("room");
+        Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
+      await sendNewOrder(screen);
+      await page.getByText("An open bill", { exact: true }).click();
+      await page.getByText("T1 · Bill 2", { exact: true }).click();
+      await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
+      expect(moveBill.mock.calls[0]).toMatchObject([
+        id,
+        { tableId: "T1" },
+        { otherPartyId: partyId, expectedOtherPartyRevision: 1 },
+        { placement: { targetBillId: billId } },
+      ]);
+      if (kind === "missing") {
+        await vi.waitFor(() =>
+          expect(page.getByText("Coffee is not on this table’s menu.").query()).toBeTruthy(),
+        );
+        return;
+      }
+      if (kind === "discount")
+        return vi.waitFor(() =>
+          expect(
+            page
+              .getByText("T1 · Bill 2 — Moving this order to a table would lose a dish discount.")
+              .query(),
+          ).toBeTruthy(),
+        );
+      if (kind === "lost") {
+        await vi.waitFor(() =>
+          expect(
+            el.shadowRoot!.querySelector("till-table-order-screen")?.draftStore?.lines,
+          ).toHaveLength(2),
+        );
+        expect(moveBill).toHaveBeenCalledOnce();
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
+      if (checkCourse) {
+        expect(moveBill.mock.calls[0]![3].placement.lines[0].slot).toBe(old[0]!.slot + 1);
+      }
+      if (kind === "stale") {
+        await page.getByText("An open bill", { exact: true }).click();
+        await page.getByText("T1 · Bill 2", { exact: true }).click();
+        await vi.waitFor(() =>
+          expect(moveBill.mock.calls[1]?.[2].expectedOtherPartyRevision).toBe(2),
+        );
+        return;
+      }
+      if (kind === "cancel" || kind === "paid") {
+        if (kind === "paid") {
+          await vi.waitFor(() =>
+            expect(
+              page.getByText("T1 · Bill 2 — This bill still has unsent dishes.").query(),
+            ).toBeTruthy(),
+          );
+          expect(page.getByText("A table", { exact: true }).query()).toBeTruthy();
+        } else
+          await page.getByRole("button", { name: "Cancel", exact: true }).click({ timeout: 1500 });
+        expect(drafts.takeOverDraft).not.toHaveBeenCalled();
+        expect(earlier.lines).toEqual(old);
+        expect(screen.store.id).toBe(id);
+        expect(screen.store.lines).toHaveLength(1);
+        return;
+      }
+      await page.getByRole("button", { name: /Take over draft/ }).click({ timeout: 1500 });
+      await page.getByRole("button", { name: "Take over", exact: true }).click({ timeout: 1500 });
+      await page.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1500 });
+      if (checkCourse) {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
+      if (kind === "price") {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        await page.getByRole("button", { name: "Send 1", exact: true }).click({ timeout: 1500 });
+      }
+      await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+      expect(drafts.submitDraft.mock.calls[0]![2].groups).toMatchObject([
+        { release: "fire", lineIds: [added] },
+      ]);
+      expect(drafts.drafts[0]?.lines).toEqual(old);
+      await vi.waitFor(() =>
+        expect(page.getByRole("button", { name: "Send 1", exact: true }).query()).toBeTruthy(),
+      );
+      const seated = el.shadowRoot!.querySelector("till-table-order-screen")!;
+      seated.draftStore!.addProduct(seated.products[0]!, "1", { note: "Decaf" });
+      await vi.waitFor(() =>
+        expect(page.getByRole("button", { name: "Send 2", exact: true }).query()).toBeTruthy(),
+      );
+    },
+  );
 
   async function saveStart(start: "menu" | "floor") {
     cleanUpOrderStart();

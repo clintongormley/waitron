@@ -1,3 +1,12 @@
+import { REASON_WORDS } from "../widgets/basket-refresh-dialog.js";
+import { codeMessage } from "../i18n/codes.js";
+import { billEditConflictRows } from "../state/bill-edit-conflicts.js";
+import { takeOverRemoteConflict } from "../till-app-helpers.js";
+import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
+import { counterBillEdit, expectedEditOf } from "../state/bill-edit.js";
+import { priceWasStyles } from "../widgets/price-was.js";
+import { billPicker, openBills, type OpenBills, type OpenBill } from "./open-bill-picker.js";
+import { draftRow, draftRowStyles } from "../widgets/draft-row.js";
 import { placementOffer } from "@waitron/menu/src/placement-offer.js";
 import { lineBlock } from "../state/menu-refresh.js";
 import { LitElement, html, css, nothing } from "lit";
@@ -12,15 +21,17 @@ import { partyActionRow, tablePartyActionStyles } from "../widgets/table-party-a
 import { pickableTables, tablePicker, tablePickerStyles } from "../widgets/table-picker.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
-import { counterBillEdit } from "../state/bill-edit.js";
 import { saveCollectionName } from "./counter-order-check.js";
-import { counterSaleLines } from "../state/counter-round.js";
+import { isOrderGone } from "../state/counter-copies-read.js";
+import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
+import { readPlacedAfterFirstSend, counterSaleLines } from "../state/counter-round.js";
 import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { readSeatBooking, type FloorSeating } from "./floor-seating.js";
 import { shownName } from "../state/floor-today.js";
 import { draftLinePrice, sendAllGroups } from "../state/draft-layout.js";
 import { draftPlacementContext } from "../state/table-draft-placement.js";
+import type { DraftLine } from "../api/drafts-api.js";
 import { placeDraftLines } from "../state/draft-place.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -40,6 +51,8 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 export class OrderDestination extends LitElement {
   static override styles = [
     baseStyles,
+    draftRowStyles,
+    priceWasStyles,
     formMessageStyles,
     tableWarningBandStyles,
     ...firstReadNoticeStyles,
@@ -52,6 +65,19 @@ export class OrderDestination extends LitElement {
       }
       wt-step-sheet:not([modal])::part(rows) {
         padding-inline: var(--wt-space-4);
+      }
+      wt-step-sheet:has(> :is([data-row-choice], wt-answer-row))::part(rows) {
+        padding-inline: 0;
+      }
+      wt-step-sheet:has(> :is([data-row-choice], wt-answer-row))
+        > :not([data-row-choice], wt-answer-row) {
+        margin-inline: var(--wt-space-4);
+      }
+      wt-answer-row {
+        --wt-menu-row-padding-start: var(--wt-space-4);
+      }
+      wt-step-sheet > :is([data-row-choice], wt-answer-row) + .form-message {
+        width: auto;
       }
       wt-step-sheet::part(layer) {
         inset-inline: var(--start) var(--end);
@@ -97,13 +123,39 @@ export class OrderDestination extends LitElement {
   @property({ attribute: false }) collected!: (zoneId: string, id: string) => Promise<boolean>;
   @state() private immediate = false;
 
-  #placed(table: TableState) {
+  @property({ attribute: false }) allowsZone!: (id: string) => boolean;
+  #placed(
+    table: TableState,
+    orders: CurrentOrders | null = null,
+    groups: OrderGroup[] = [],
+    draft: DraftLine[] = [],
+  ) {
     const lines = this.options.store.lines.map((line) => ({ ...line }));
+    // The move appends only the new lines. Existing courses affect timing, but their
+    // slots cannot be shifted or shared with a separately submitted round.
+    const existing = draft.map((row) => ({
+      ...fromDraftLine(row, new Map()),
+      courseId: row.courseId ?? row.course?.id,
+      course: row.course,
+      place: undefined,
+    }));
+    const all = [...existing, ...lines];
     placeDraftLines(
-      draftPlacementContext(lines, this.courses, table.zoneId ?? undefined, null, [], true),
-      new Map(),
-      lines,
+      draftPlacementContext(
+        all,
+        this.courses,
+        table.zoneId ?? undefined,
+        orders,
+        groups,
+        orders === null,
+      ),
+      new Map(existing.map((line) => [line, line.courseId ?? null])),
+      all,
     );
+    const offset = Math.max(0, ...draft.map((row) => row.slot));
+    for (const line of lines)
+      if (line.place?.kind === "new")
+        line.place = { ...line.place, slot: line.place.slot + offset };
     return lines;
   }
 
@@ -135,7 +187,31 @@ export class OrderDestination extends LitElement {
 
   #comparison?: OrderLine[];
 
-  async #preview(zoneId: string, lines: OrderLine[]) {
+  #offerError(line: OrderLine, e: { reason?: string; extraId?: string }, tableId = false) {
+    if (e.reason === "extra") {
+      const extra = this.options.store.lines
+        .flatMap((l) => l.extras ?? [])
+        .find((x) => x.productId === e.extraId);
+      return extra
+        ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
+            extra: extra.name,
+            dish: lineProductName(line.product),
+          })
+        : t("place.error");
+    }
+    const key =
+      e.reason === "set_menu"
+        ? "floor.destination_set_menu"
+        : e.reason === "ambiguous"
+          ? "floor.destination_ambiguous"
+          : e.reason === "allergens"
+            ? "floor.destination_allergens"
+            : tableId
+              ? "floor.destination_missing"
+              : "floor.counter_missing";
+    return fill(t(key), { dish: lineProductName(line.product) });
+  }
+  async #preview(zoneId: string, lines: OrderLine[], named = false) {
     const menus = this.options.menuOffers;
     const offers = new ZoneOfferIndex();
     offers.load(await menus.readZoneOffers(zoneId));
@@ -144,7 +220,13 @@ export class OrderDestination extends LitElement {
     const after: OrderLine[] = [];
     for (const line of lines) {
       const source = menus.counterOffers.byId.get(line.product.menuItemId ?? "");
-      if (!source || line.setMenuId !== undefined) return;
+      if (!source || line.setMenuId !== undefined) {
+        if (named)
+          this.refusal = this.#offerError(line, {
+            reason: line.setMenuId !== undefined ? "set_menu" : "missing",
+          });
+        return;
+      }
       const match = placementOffer(
         source,
         line.product.variantId ?? null,
@@ -153,12 +235,21 @@ export class OrderDestination extends LitElement {
         versions,
         offers.selectable,
       );
-      if (
-        typeof match === "string" ||
-        "missingExtra" in match ||
-        lineBlock(line, offers.byId.get(match.menuItemId))
-      )
+      if (typeof match === "string" || "missingExtra" in match) {
+        if (named)
+          this.refusal = this.#offerError(
+            line,
+            typeof match === "string"
+              ? { reason: match }
+              : { reason: "extra", extraId: match.missingExtra },
+          );
         return;
+      }
+      const block = lineBlock(line, offers.byId.get(match.menuItemId));
+      if (block) {
+        if (named) this.refusal = t(REASON_WORDS[block.reason]).replace("{name}", () => block.name);
+        return;
+      }
       // Compare the same selling identity on both sides while keeping the original price.
       before.push({ ...line, product: { ...line.product, ...match } });
       after.push(
@@ -169,12 +260,14 @@ export class OrderDestination extends LitElement {
         ),
       );
     }
-    return { before, immediate: this.#unchanged(before, after) };
+    return { before, after, immediate: this.#unchanged(before, after) };
   }
   @state() private table?: TableState;
   @state() private guests = "";
   @state() private refusal = "";
   @state() private floor?: { tables: TableState[]; zones: FloorZone[]; visit: number };
+  @state() private choosingBill = false;
+  private bills?: OpenBills;
   @state() private query?: string;
 
   async open() {
@@ -186,7 +279,15 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       const [tables, zones] = await Promise.all([api.getTablesState(), api.listZones()]);
+      const bills = await openBills(api, tables, zones).catch(() => undefined);
       if (visit === o.store.loadGeneration && this.isConnected && o.store.unplaced) {
+        this.conflict = undefined;
+        this.named = undefined;
+        this.bills = bills?.filter(({ order, table }) => {
+          const zone = table?.zoneId ?? order.zoneId;
+          return !!zone && this.allowsZone(zone);
+        });
+        this.choosingBill = false;
         this.table = undefined;
         this.query = undefined;
         this.floor = { tables, zones, visit };
@@ -198,11 +299,103 @@ export class OrderDestination extends LitElement {
     }
   }
 
+  @state() private named?: {
+    bill: OpenBill;
+    lines: OrderLine[];
+    send: () => void;
+  };
+
+  @state() private conflict?: BillEditConflictsPrompt;
+
+  async #choose(bill: OpenBill, refresh = false) {
+    const o = this.options;
+    if (o.placing() || !this.floor) return;
+    if ("partyId" in bill.order) {
+      if (!bill.table?.party) {
+        this.refusal = t("place.error");
+        return;
+      }
+      return this.#seat(null, bill);
+    }
+    const floor = this.floor;
+    const { id } = bill.order;
+    const placed = [...o.store.lines];
+    const payload = o.basketPayload();
+    this.refusal = "";
+    o.setPlacing(true);
+    try {
+      const order = await o.api().retrievePlacedOrder(id);
+      if (!order.zoneId || !order.canAddRound) throw { code: "working_order.not_placed" };
+      const zoneId = order.zoneId;
+      const preview = await this.#preview(zoneId, placed, true);
+      if (this.floor !== floor || floor.visit !== o.store.loadGeneration || !this.isConnected)
+        return o.setPlacing(false);
+      if (!preview || payload !== o.basketPayload()) throw { code: "place.error" };
+      const send = () => {
+        if (o.placing()) return;
+        if (payload !== o.basketPayload()) return void this.#choose(bill, true);
+        void this.#move({ counter: { zoneId } }, placed, null, undefined, {
+          bill,
+          revision: order.revision,
+          before: preview.before,
+        });
+      };
+      this.#review(preview.before, preview.after, bill.name, bill.place);
+      if (refresh || !preview.immediate) this.named = { bill, lines: preview.after, send };
+      else {
+        o.setPlacing(false);
+        send();
+        return;
+      }
+    } catch (error) {
+      if (this.floor === floor) {
+        this.named = undefined;
+        this.refusal ||=
+          (error as { code?: string })?.code === "working_order.not_placed"
+            ? bill.name + " — " + codeMessage("tab.not_open")
+            : t("place.error");
+      }
+    }
+    o.setPlacing(false);
+  }
+
+  #priceStep({ bill, lines, send }: NonNullable<OrderDestination["named"]>) {
+    return html`<wt-banner
+        tone="warning"
+        .message=${fill(t("floor.named_check"), { name: bill.name })}
+      ></wt-banner>
+      <div class="order-lines">
+        ${lines.map((line, index) => draftRow({ line, index, price: draftLinePrice(line), nutrition: nothing, extraNutrition: () => undefined, lastAdded: false, opened: false, dragging: false, plain: true, disabled: true, open: () => {} }))}
+      </div>
+      <wt-foot-button-bar layout="row">
+        <wt-button disabled variant="secondary">${t("action.pay")}</wt-button>
+        <wt-button variant="primary" ?disabled=${this.options.placing()} @click=${send}
+          >${fill(t("table.foot_send"), { n: String(newOrderItems(lines)) })}</wt-button
+        >
+      </wt-foot-button-bar>`;
+  }
+
+  async #showNamed(id: string, session: number, recovered = false) {
+    const o = this.options;
+    if (!recovered && o.afterFirstSend()) return;
+    const visit = o.store.loadGeneration;
+    const left = () => visit !== o.store.loadGeneration || session !== o.operatorSession();
+    const unlock = o.store.lockEdits();
+    const loaded = await readPlacedAfterFirstSend((signal) =>
+      o.loadPlacedCounterOrder(id, left, signal),
+    );
+    unlock();
+    if (loaded !== undefined) o.navigation.openCounterCollect(id);
+    else if (!left()) o.say("held.reread_failed");
+  }
+
   async #move(
     target: { tableId: string } | { counter: { zoneId: string } },
     placed: OrderLine[],
     guestCount: number | null,
     label?: string,
+    named?: { bill: OpenBill; revision: number; before: OrderLine[] },
+    selected?: OpenBill,
   ) {
     const o = this.options;
     const tableId = "tableId" in target ? target.tableId : undefined;
@@ -211,6 +404,7 @@ export class OrderDestination extends LitElement {
     const session = o.operatorSession();
     const current = () =>
       !o.hasLeftCounterOrder(id, session) && loadGeneration === store.loadGeneration;
+    let earlier = new Set<string>();
     let recovered = false;
     const unlock = store.lockEdits();
     let preview;
@@ -218,11 +412,36 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
-      if ("counter" in target) {
+      const party = selected?.table?.party;
+      let destinationEdit;
+      if (selected?.table && party) {
+        const partyId = party.id;
+        const [snapshot, orders, groups] = await Promise.all([
+          o.api().listDrafts(partyId),
+          o.api().readCurrentOrders(partyId),
+          o.api().listGroups(partyId),
+        ]);
+        if (!current()) return;
+        const dest = snapshot.billEdits.find((row) => row.billId === selected.order.id);
+        if (!dest) throw { code: "draft.out_of_date" };
+        destinationEdit = expectedEditOf(dest);
+        const draft = snapshot.drafts.find((row) => row.billId === selected.order.id)?.lines ?? [];
+        earlier = new Set(draft.map((line) => line.id));
+        placed = this.#placed(selected.table, orders, groups.groups, draft);
+      }
+      if (selected?.table?.zoneId) {
+        preview = await this.#preview(selected.table.zoneId, placed).catch(() => undefined);
+        if (!current()) return;
+      }
+      if (!named && "counter" in target) {
         preview = await this.#preview(target.counter.zoneId, placed).catch(() => undefined);
         if (!current()) return;
       }
       const lines = placed.map(toDraftLineInput);
+      if (named)
+        lines.forEach(
+          (line, i) => (line.menuVersionId = named.before[i]!.product.menuVersionId ?? null),
+        );
       const saved = store.persisted
         ? await this.placement.syncIfDirty(
             id,
@@ -238,7 +457,14 @@ export class OrderDestination extends LitElement {
       }
       const bill = await o.api().getFindBill(id);
       if (!current()) return;
-      const edit = counterBillEdit(bill, id);
+      const edits = [counterBillEdit(bill, id)];
+      const targetBillId = named?.bill.order.id ?? selected?.order.id;
+      if (destinationEdit) {
+        edits.push(destinationEdit);
+      } else if (targetBillId) {
+        edits.push(counterBillEdit(await o.api().getFindBill(targetBillId), targetBillId));
+        if (!current()) return;
+      }
       const api = o.api();
       try {
         const moved = await writeWithClosedZone(
@@ -248,19 +474,88 @@ export class OrderDestination extends LitElement {
               target,
               {
                 partyId: null,
-                otherPartyId: null,
-                expectedEdits: [edit],
+                otherPartyId: party?.id ?? null,
+                ...(party && { expectedOtherPartyRevision: party.revision }),
+                expectedEdits: edits.sort((a, b) => a.billId.localeCompare(b.billId)),
                 ...(closedZoneId && { closedZoneId }),
               },
-              { placement: { revision: store.revision, guestCount, lines } },
+              {
+                placement: {
+                  revision: store.revision,
+                  guestCount,
+                  lines,
+                  ...(targetBillId && { targetBillId }),
+                  ...(named && { targetRevision: named.revision }),
+                },
+              },
             ),
           o.presentLateSend,
           current,
         );
-        if (!moved) return;
+        if (!moved || !current()) return;
+        if (named) {
+          this.floor = undefined;
+          o.setPlacing(false);
+          o.clearBasket();
+          void o.refreshListsAfterWrite(session, [
+            ["waiting", "refresh.waiting_after_place"],
+            ["held", "refresh.held"],
+          ]);
+          if (moved.invoice) {
+            o.setResult(moved.invoice);
+            o.showTicket(moved.billId, true, { surface: "counter", cashChange: null });
+          } else await this.#showNamed(moved.billId, session);
+          return;
+        }
       } catch (error) {
+        if (selected && party && current()) {
+          const rows = billEditConflictRows(error, [
+            {
+              partyId: party.id,
+              edits: edits.filter((edit) => edit.billId === targetBillId),
+              label: () => selected.name,
+            },
+          ]);
+          if (rows.length) {
+            this.conflict = {
+              rows,
+              resume: "table",
+              takeOver: (row) => takeOverRemoteConflict(api, row),
+              close: (resume) => {
+                this.conflict = undefined;
+                if (resume && current()) void this.#choose(selected);
+              },
+            };
+            return;
+          }
+        }
         if (!current() || !isNetworkFailure(error)) throw error;
-        if ("counter" in target) {
+        if (named || selected) {
+          if (
+            named &&
+            (await o.recoverSettlingEdit(named.bill.order.id, error, "counter", current))
+          ) {
+            this.floor = undefined;
+            o.setPlacing(false);
+            o.clearBasket();
+            return;
+          }
+          if (!current()) return;
+          const gone = await api.retrieveWorkingOrder(id).then(() => false, isOrderGone);
+          if (!gone || !current()) throw error;
+          if (named) {
+            this.floor = undefined;
+            o.setPlacing(false);
+            o.clearBasket();
+            void o.refreshListsAfterWrite(session, [
+              ["waiting", "refresh.waiting_after_place"],
+              ["held", "refresh.held"],
+            ]);
+            await this.#showNamed(named.bill.order.id, session, true);
+            return;
+          }
+          recovered = true;
+        } else if ("counter" in target) {
           const order = await api.retrieveWorkingOrder(id).catch(() => undefined);
           if (order?.id !== id || order.unplaced || order.zoneId !== target.counter.zoneId)
             throw error;
@@ -280,31 +575,35 @@ export class OrderDestination extends LitElement {
     } catch (error) {
       if (!current()) return;
       const e = error as { code?: string; menuItemId?: string; reason?: string; extraId?: string };
+      if (named && e?.code === "menu.version_changed") {
+        unlock();
+        o.setPlacing(false);
+        await this.#choose(named.bill, true);
+        return;
+      }
+      if (selected && e?.code === "party.out_of_date") {
+        unlock();
+        o.setPlacing(false);
+        await this.open();
+        if (!current()) return;
+      }
+      if ((named || selected) && e?.code !== "service_zone.offer_not_allowed") {
+        this.named = undefined;
+        this.query = undefined;
+        this.choosingBill = false;
+        const reason =
+          e?.code === "line_recall.discounted"
+            ? t(named ? "floor.named_discount" : "floor.destination_discount")
+            : e?.code
+              ? codeMessage(e.code)
+              : t("place.error");
+        this.refusal = e?.code ? (named?.bill.name ?? selected?.name) + " — " + reason : reason;
+        return;
+      }
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
+      if (named || selected) this.named = undefined;
       if (e.code === "service_zone.offer_not_allowed" && line) {
-        if (e.reason === "extra") {
-          const extra = store.lines
-            .flatMap((l) => l.extras ?? [])
-            .find((x) => x.productId === e.extraId);
-          this.refusal = extra
-            ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
-                extra: extra.name,
-                dish: lineProductName(line.product),
-              })
-            : t("place.error");
-          return;
-        }
-        const key =
-          e.reason === "set_menu"
-            ? "floor.destination_set_menu"
-            : e.reason === "ambiguous"
-              ? "floor.destination_ambiguous"
-              : e.reason === "allergens"
-                ? "floor.destination_allergens"
-                : tableId
-                  ? "floor.destination_missing"
-                  : "floor.counter_missing";
-        this.refusal = fill(t(key), { dish: lineProductName(line.product) });
+        this.refusal = this.#offerError(line, e, !!tableId);
       } else if (e.code === "line_recall.discounted")
         this.refusal = t("floor.destination_discount");
       else if (e.code === "meal_end.already_issued") this.refusal = t("meal_end.ticket_found");
@@ -319,34 +618,40 @@ export class OrderDestination extends LitElement {
     }
     if (!current()) return;
     this.floor = undefined;
-    return { id, recovered, preview };
+    return { id: selected?.order.id ?? id, recovered, preview, earlier };
   }
 
-  async #seat(guestCount: number | null) {
+  async #seat(guestCount: number | null, selected?: OpenBill) {
     const o = this.options;
-    if (!this.table || !this.floor || o.placing()) return;
-    const tableId = this.table.id;
-    const place = shownName(this.table);
-    const destination = this.#destinationZone;
-    const zone = destination?.name ?? place;
-    const placed = this.#placed(this.table);
-    const immediate = this.immediate;
-    const before = this.#comparison ?? placed;
-    const moved = await this.#move({ tableId }, placed, guestCount);
+    const table = selected?.table ?? this.table;
+    if (!table || !this.floor || o.placing()) return;
+    const destination = this.floor.zones.find((z) => z.id === table.zoneId);
+    const placed = this.#placed(table);
+    const moved = await this.#move(
+      { tableId: table.id },
+      placed,
+      guestCount,
+      undefined,
+      undefined,
+      selected,
+    );
     if (!moved) return;
-    const { id } = moved;
+    const { id, earlier } = moved;
     o.clearBasket();
-    const screen = await this.seated(tableId, id);
+    const screen = await this.seated(table.id, id);
     if (!screen) return;
+    if (moved.recovered) return;
     await screen.updateComplete;
     const draft = screen.draftStore;
     if (screen.orderId !== id || !draft || !screen.isConnected) return;
-    if (immediate && this.#unchanged(before, draft.lines)) {
-      if (!destination?.tablePayFirst) screen.sendPlacedOrder();
-      return;
-    }
-    this.#review(before, draft.lines, place, zone);
-    draft.emit("changed");
+    const added = draft.lines.filter((line) => !earlier.has(line.draftLineId ?? ""));
+    const before = moved.preview?.before ?? (selected ? placed : (this.#comparison ?? placed));
+    const place = shownName(table);
+    const immediate =
+      (selected ? moved.preview?.immediate : this.immediate) && this.#unchanged(before, added);
+    if (!immediate) this.#review(before, added, place, destination?.name ?? place);
+    screen.sendPlacedOrder(earlier, !!immediate && !destination?.tablePayFirst);
+    if (!immediate) draft.emit("changed");
   }
 
   #review(placed: OrderLine[], lines: readonly OrderLine[], place: string, zone: string) {
@@ -471,12 +776,17 @@ export class OrderDestination extends LitElement {
   override render() {
     const { store } = this.options;
     if (!this.floor || !store.unplaced || this.floor.visit !== store.loadGeneration) return nothing;
+    if (this.conflict)
+      return html`<till-bill-edit-conflicts-dialog
+        .prompt=${this.conflict}
+      ></till-bill-edit-conflicts-dialog>`;
     const { tables, zones } = this.floor;
     const newOrder = { ownZoneId: this.options.counterZone(), query: this.query ?? "" };
     const counter = this.counters.find((c) => c.id === newOrder.ownZoneId);
     const free = pickableTables(tables, zones, newOrder).length;
     const picking = this.query !== undefined;
-    const search = t("floor.destination_search");
+    const pickBill = picking && this.choosingBill;
+    const search = t(pickBill ? "find_bill.title" : "floor.destination_search");
     const insets = this.options.insets();
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -485,18 +795,27 @@ export class OrderDestination extends LitElement {
       focus-sheet
       heading-back
       .busy=${this.options.placing()}
-      .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(picking ? "floor.destination_table" : "floor.destination_heading")}
+      .heading=${this.named?.bill.name ?? (this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(pickBill ? "floor.destination_bill" : picking ? "floor.destination_table" : "floor.destination_heading"))}
       .backLabel=${picking ? t("action.back") : ""}
       style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
-        if (this.table) this.table = undefined;
-        else this.query = undefined;
+        this.refusal = "";
+        if (this.named) {
+          this.floor = undefined;
+          this.named = undefined;
+        } else if (this.table) this.table = undefined;
+        else {
+          this.query = undefined;
+          this.choosingBill = false;
+        }
       }}
     >
       ${
-        this.table
-          ? this.#guestStep()
+        this.named || this.table
+          ? this.named
+            ? this.#priceStep(this.named)
+            : this.#guestStep()
           : picking
             ? html`<wt-input
                   type="search"
@@ -508,22 +827,55 @@ export class OrderDestination extends LitElement {
                   .value=${this.query}
                   @wt-change=${(e: CustomEvent<{ value: string }>) => (this.query = e.detail.value)}
                 ></wt-input>
-                ${tablePicker(
-                  tables,
-                  (table) => {
-                    this.guests = "";
-                    this.refusal = "";
-                    this.table = table;
-                    void this.#readBookings(table);
-                  },
-                  { zones, newOrder, empty: t("floor.booking_no_tables") },
-                )}`
+                ${
+                  pickBill && this.bills
+                    ? html`${billPicker(this.bills, this.query ?? "", (bill) => void this.#choose(bill))}${this.refusal ? formMessage(this.refusal) : nothing}`
+                    : tablePicker(
+                        tables,
+                        (table) => {
+                          this.guests = "";
+                          this.refusal = "";
+                          this.table = table;
+                          void this.#readBookings(table);
+                        },
+                        { zones, newOrder, empty: t("floor.booking_no_tables") },
+                      )
+                }`
             : html`<p>
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
                   · ${formatMoney(store.total, currentLocale())}
                 </p>
-                ${this.refusal ? formMessage(this.refusal) : nothing}
-                ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
+                ${
+                  this.seating
+                    ? partyActionRow(
+                        "table",
+                        "floor.destination_table",
+                        countText(free, "floor.home_free_count", "floor.home_free_one"),
+                        () => {
+                          this.refusal = "";
+                          this.query = "";
+                        },
+                      )
+                    : nothing
+                }
+                ${
+                  this.bills
+                    ? partyActionRow(
+                        "bill",
+                        "floor.destination_bill",
+                        countText(
+                          this.bills.length,
+                          "floor.destination_open",
+                          "floor.destination_open_one",
+                        ),
+                        () => {
+                          this.refusal = "";
+                          this.choosingBill = true;
+                          this.query = "";
+                        },
+                      )
+                    : firstReadNotice({ failed: "find_page.load_failed" }, () => this.open(), true)
+                }
                 ${
                   this.counters.length
                     ? partyActionRow(
@@ -534,7 +886,8 @@ export class OrderDestination extends LitElement {
                         () => this.#collection(counter?.id),
                       )
                     : nothing
-                }`
+                }
+                ${formMessage(this.refusal)}`
       }
     </wt-step-sheet>`;
   }

@@ -280,9 +280,9 @@ export interface MoveBillRevisions
   partyId?: string | null;
   expectedEdits: BillEditExpected[];
 }
-/** A move's answer: the party the bill is in now (null at the counter), and the bill, which arrives
- * as a bill of its own. */
+
 export interface MoveBillResult {
+  invoice?: TillSaleResult;
   partyId: string | null;
   billId: string;
 }
@@ -621,8 +621,7 @@ export class FloorApi extends InvoiceDeliveryApi {
     return this.#request(`/api/parties/${partyId}/move`, "POST", { toTableId, ...revisions });
   }
   /**
-   * Move a whole bill to a table or the counter → `POST /api/bills/:id/move`; it arrives as a bill
-   * of its own. Rejects, among others, `bill.paid`, `group.held_leaves_party`,
+   * Move to a table or counter → `POST /api/bills/:id/move`. Rejects, among others, `bill.paid`, `group.held_leaves_party`,
    * `table.needs_clearing`, `table.already_in_party` and `party.out_of_date`.
    */
   moveBill(
@@ -631,7 +630,15 @@ export class FloorApi extends InvoiceDeliveryApi {
     revisions: MoveBillRevisions & { closedZoneId?: string },
     command?:
       | { submissionId: string; allergy: AllergyPatch }
-      | { placement: { revision: number; guestCount: number | null; lines: DraftLineInput[] } },
+      | {
+          placement: {
+            targetBillId?: string;
+            targetRevision?: number;
+            revision: number;
+            guestCount: number | null;
+            lines: DraftLineInput[];
+          };
+        },
     options: ReadOptions = {},
   ): Promise<MoveBillResult> {
     return this.#request(

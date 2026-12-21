@@ -505,11 +505,14 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   allergens agree. On an order, use Tables and Menu in the bar.
   You can return to Tables while the order loads. Pay and bottom dialogs cover the bar.
   The phone menu and More stop above it.
-  Still to come are adding to an open bill,
-  moving dishes picked from a set menu and custom items before choosing a place.
-  The open bill picker still needs to handle pay-first tables with earlier unsent dishes
-  and confirmation after a counter dish’s menu period ends.
-  A2110 still needs a decision on combining a parked guest’s allergy with a named order that already has an allergy answer.
+  **An open bill** adds dishes to a table bill or a named order already
+  sent for collection. Earlier unsent dishes stay on the table bill. A named order’s
+  changed price needs a second Send before the dishes move.
+  Still to come are moving dishes picked from a set menu and custom
+  items before choosing a place. A pay-first table with earlier unsent dishes still
+  refuses the addition, as does a named order with an allergy answer when the parked
+  order carries an allergy. Late counter rounds still need a way to confirm after
+  the dish’s menu period ends.
   Held named counter orders are not yet a Send destination. Whether to send their own dishes too
   remains open (Lane H, `receipts/a2110/7/held-named-probe.log`).
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and

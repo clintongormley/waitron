@@ -15,7 +15,7 @@ export interface BasketRefreshDetail {
   blocked: BlockedLine[];
 }
 
-const REASON_WORDS: Record<BlockReason, StringKey> = {
+export const REASON_WORDS: Record<BlockReason, StringKey> = {
   period_ended: "basket_refresh.period_ended",
   removed: "basket_refresh.removed",
   variant_removed: "basket_refresh.removed",

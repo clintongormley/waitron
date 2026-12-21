@@ -30,6 +30,7 @@ import {
 } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { mountTillApi } from "./till-api.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
@@ -631,6 +632,8 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
     const source = await snapshot(park);
     const destination = await snapshot(id);
     if (answered) expect(destination.edit.editorId).not.toBe(venue.operatorId);
+    const dish = source.lines[0]!;
+    let menuVersionId = dish.menuVersionId;
     const move = (targetRevision: number) =>
       send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
         partyId: null,
@@ -643,7 +646,7 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
           targetBillId: id,
           targetRevision,
           guestCount: null,
-          lines: next.lines,
+          lines: next.lines.map((line) => ({ ...line, menuVersionId })),
         },
       });
     expect(await move(next.revision + 1)).toMatchObject({
@@ -652,6 +655,22 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
     });
     expect(await snapshot(park)).toEqual(source);
     expect(await snapshot(id)).toEqual(destination);
+    if (choice === "unanswered") {
+      expect(dish.unitPriceGross).toBe(1000);
+      const current = await withTransaction(venue.db, async (tx) => {
+        const { menus } = await VENUE_SERVICE.listZoneOffers(tx, target!.zoneId!);
+        const menu = menus.find((entry) => entry.versionId === menuVersionId)!;
+        await updateProduct(tx, dish.productId!, { unitPrice: "17.00" });
+        return publishWorkingMenu(tx, menu.id);
+      });
+      expect(await move(next.revision)).toMatchObject({
+        status: 409,
+        json: { code: "menu.version_changed" },
+      });
+      expect(await snapshot(park)).toEqual(source);
+      expect(await snapshot(id)).toEqual(destination);
+      menuVersionId = current;
+    }
     const result = await move(next.revision);
     if (choice === "settled") {
       expect(result.status).toBe(200);
@@ -672,7 +691,9 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
       expect((await snapshot(park)).order.status).toBe("abandoned");
       expect((await snapshot(id)).order.receiptLocale).toBe("en-GB");
       const added = (await orderLines(venue, id)).slice(2);
-      expect(added).toMatchObject([{ name: "Croquettes", sentAt: expect.any(String) }]);
+      expect(added).toMatchObject([
+        { name: "Croquettes", sentAt: expect.any(String), unitPriceGross: 1700, menuVersionId },
+      ]);
       expect(await read(id)).toMatchObject({
         answer: "allergies",
         guests: [{ who: "May", allergens: { milk: {} } }],

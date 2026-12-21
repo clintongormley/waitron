@@ -7145,6 +7145,7 @@ export class TillApp extends LitElement {
         <till-order-destination
           .options=${this.#placementOptions}
           .counters=${counters}
+          .allowsZone=${(id: string) => this.#deviceSettings.deviceZoneAllows(id)}
           .seating=${Boolean(navigation?.floorZoneIds.length)}
           .placement=${this.#counterPlacement}
           .courses=${this.courses}
