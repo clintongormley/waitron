@@ -120,6 +120,7 @@ async function mountScreen(
     party,
     bills: shownBills,
     fullInvoices: over.fullInvoices ?? true,
+    takesOrders: true,
     tables:
       party === null ? [] : party.tableIds.map((id) => table(id, party, over.requested ?? false)),
     busy: over.busy ?? false,
@@ -1345,7 +1346,7 @@ describe("Table and bill actions", () => {
     expect(partyMenu(el).querySelector('[data-action="join"]')).not.toBeNull();
   });
 
-  it("a paid bill with a receipt offers Name this bill and Receipt copy, and no Full invoice", async () => {
+  it("a paid bill with a receipt offers Full invoice before Receipt copy", async () => {
     const paid = partyBill("wo-2", 2, "0.00", {
       status: "settled",
       total: "54.00",
@@ -1358,9 +1359,29 @@ describe("Table and bill actions", () => {
     expect(bill.name).toBe("Bill 2 · Paid");
     expect(bill.items).toContain("Name this bill");
     expect(bill.items).toContain("Receipt copy");
-    expect(bill.items).not.toContain("Full invoice");
-    expect(item(el, "[data-choose-bill-invoice]")).toBeNull();
+    expect(bill.items).toContain("Full invoice");
+    expect(bill.items.indexOf("Full invoice")).toBeLessThan(bill.items.indexOf("Receipt copy"));
+    const opened = capture(el, "paid-order-receipt");
+    item(el, "[data-choose-bill-invoice]")!.click();
+    expect(opened).toEqual([expect.objectContaining({ id: "wo-2" })]);
     expect(item(el, "[data-bill-receipt]")).not.toBeNull();
+  });
+
+  it.each([
+    { deferred: true as const },
+    { cancelled: true as const },
+    { invoiceType: "F1" as const },
+    { latestCustomer: "Guest" },
+    { receiptAvailable: false },
+  ])("excludes a paid receipt with %o", async (over) => {
+    const paid = partyBill("wo-2", 2, "0.00", {
+      status: "settled",
+      total: "54.00",
+      receiptAvailable: true,
+      ...over,
+    });
+    const el = await mountScreen({ bills: [paid] });
+    expect(billActionsOf(el).items).not.toContain("Full invoice");
   });
 
   it("a presented bill with a receipt and no payments offers Close without paying", async () => {
@@ -1797,7 +1818,12 @@ describe("Table and bill actions", () => {
     it("a paid bill keeps Name this bill and Receipt copy", async () => {
       const el = await mountScreen({ bills: [paid] });
 
-      expect(billActionsOf(el).items).toEqual(["Receipt copy", "New bill", "Name this bill"]);
+      expect(billActionsOf(el).items).toEqual([
+        "Full invoice",
+        "Receipt copy",
+        "New bill",
+        "Name this bill",
+      ]);
     });
 
     it("a presented bill keeps Name this bill, Move this bill, Receipt copy, Reopen bill and Close without paying", async () => {

@@ -21,7 +21,7 @@ import type { AdjustTarget } from "../state/adjust-target.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
-import { billActions, discountBillRow } from "./table-bill-controls.js";
+import { billActions, discountBillRow, isPaid } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
@@ -306,21 +306,30 @@ export class TableOrderBillDocuments {
   ): Record<"invoice" | "receipt" | "reopen", TemplateResult | typeof nothing> {
     const { host } = this.options;
     const target = { workingOrderId: bill.workingOrderId };
+    const paid =
+      isPaid(bill) &&
+      host.takesOrders &&
+      bill.receiptAvailable &&
+      bill.invoiceType === "F2" &&
+      bill.latestCustomer === undefined;
     const reopens = bill.status === "placed" && bill.receiptAvailable;
     return {
       invoice:
         host.fullInvoices &&
-        owing(bill) &&
+        (paid || (owing(bill) && bill.invoiceNumber === undefined)) &&
         bill.cancelled !== true &&
-        bill.invoiceNumber === undefined &&
         host.paymentConfirmation === undefined
           ? billActionRow(
               "invoice.full",
-              () =>
-                this.options.dispatch("choose-bill-invoice", {
-                  ...target,
-                  revision: bill.revision,
-                }),
+              (event) =>
+                paid
+                  ? this.options.fromMenu(event, () =>
+                      this.options.dispatch("paid-order-receipt", { id: bill.workingOrderId }),
+                    )
+                  : this.options.dispatch("choose-bill-invoice", {
+                      ...target,
+                      revision: bill.revision,
+                    }),
               { hook: "invoice", disabled: host.busy },
             )
           : nothing,

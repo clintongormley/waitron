@@ -192,7 +192,7 @@ documento. Pulsa el enlace de entrega para comprobarla, reintentar el envío, el
 o enviarlo por correo si está disponible. Para obtener una copia de un ticket impreso, ábrelo en
 **Buscar cuenta o ticket** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
-abre el ticket en **Buscar cuenta o ticket**. Si un cambio deja la cuenta pagada, se abre **Documento
+abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta o ticket**. Si un cambio deja la cuenta pagada, se abre **Documento
 para el cliente**. Arriba, elige **Ticket** o **Factura completa**.
 
 Si no está claro si se imprimió una factura en A4, comprueba la impresora que aparece en la
@@ -236,8 +236,9 @@ elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, 
 su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cuenta, Waitron
 pregunta antes de cambiar el cliente de una factura completa.
 
-Cuando un cliente al que se dio un ticket pide después una factura completa, abre el ticket en
-**Buscar cuenta o ticket** y elige **Pasar a factura completa**. Introduce los datos del cliente, elige cómo
+Si la mesa sigue abierta, selecciona la cuenta pagada y elige **⋮** → **Factura completa** para abrir el ticket.
+También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pasar a factura completa**.
+Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Una
 devolución posterior va en la factura completa.
@@ -1101,7 +1102,7 @@ dice **Pago aplazado**. En el pedido ves los platos de la cuenta abierta. En las
 cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
 de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
-si tiene ticket. Añade los platos nuevos a una cuenta aparte.
+si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.

@@ -183,8 +183,8 @@ After the last payment on the current bill, **Paid** shows what you just took an
 Tap the delivery link to check it, try again, choose another printer or email it when available.
 For a copy of a printed receipt, open it in **Find a bill or receipt** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
-Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
-**Find a bill or receipt**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
+Choose **Full invoice instead** before paying. After payment, open the receipt from the paid bill’s **⋮** → **Full invoice**
+or from **Find a bill or receipt**. If an edit settles a bill, its **Customer document** window opens. Choose **Receipt**
 or **Full invoice** at the top of the window.
 
 If an A4 invoice may not have printed, check the printer named in the window. If you still need
@@ -226,8 +226,9 @@ At a table, open **Full invoice** from **⋮** at the top of the order. You can 
 When you merge bills or move every dish to another bill, Waitron asks before changing the customer
 on a full invoice.
 
-When a customer who was given a receipt asks for a full invoice afterwards, open the receipt in
-**Find a bill or receipt** and choose **Make it a full invoice**. Enter the customer's details, choose how
+If the table is still open, select the paid bill and choose **⋮** → **Full invoice** to open its receipt.
+You can also open the receipt in **Find a bill or receipt**. On the receipt, choose **Make it a full invoice**.
+Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
 made afterwards goes on the full invoice.
@@ -1045,7 +1046,7 @@ is still due, what was paid over its total, or **Paid**. A deferred bill says **
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
-You can name a paid bill and print a copy if it has a receipt. Put new dishes on a separate bill.
+You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.

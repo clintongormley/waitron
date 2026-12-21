@@ -8,6 +8,7 @@ export const catalanFindBill = {
   "find_bill.invoice_query_required": "Escriu un número de factura o un nom de client",
   "find_bill.invoice_none": "No hi ha cap factura completa que coincideixi",
   "find_bill.invoice_load_failed": "No s’ha pogut obrir la factura.",
+  "find_bill.receipt_gone": "Aquest tiquet ja no està disponible.",
   "find_bill.title": "Cerca un compte",
   "find_bill.search": "Número de factura, nom o taula",
   "find_bill.search_action": "Cerca",
@@ -201,6 +202,7 @@ export const catalanFindBill = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFindBill = {
+  "find_bill.receipt_gone": "Este tiquet ja no està disponible.",
   "find_page.today": "Hui",
   "find_bill.kind": "Busca",
   "find_bill.invoice_none": "No hi ha cap factura completa que coincidisca",

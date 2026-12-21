@@ -392,7 +392,6 @@ export class TillTableOrderScreen extends LitElement {
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
   @property({ attribute: false }) backLabelKey: "tab.floor" | "tab.counter" = "tab.floor";
-  /** The move and join target lists read this. Merge and Move dishes offer {@link bills}. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
@@ -414,7 +413,8 @@ export class TillTableOrderScreen extends LitElement {
   /** How the table's zone sells; null where the region has no distinction. */
   @property({ attribute: false }) diningStart: ZoneDining | null = null;
   @property({ type: Boolean }) fullInvoices = false;
-  /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
+  @property({ type: Boolean }) takesOrders = false;
+  /** A balance of another bill is ignored. */
   @property({ attribute: false }) billBalance: BillBalance | null = null;
   @property({ type: Boolean }) billBalanceFailed = false;
   @property({ type: Boolean }) tipsEnabled = false;

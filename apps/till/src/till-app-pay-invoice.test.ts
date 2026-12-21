@@ -392,42 +392,51 @@ describe("Pay's Full invoice instead at a table", () => {
     previewFullInvoice: vi.fn().mockResolvedValue(undefined),
   };
 
-  it("opens a printed receipt's bill's receipt, to make it a full invoice, and Back returns to the table", async () => {
-    const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("120.00"));
-    const { el } = await openTablePay({
-      ...reissueReceipt,
-      getPartyBills: vi
-        .fn()
-        .mockResolvedValue([
-          billOf({ status: "placed", invoiceNumber: "A-7", receiptAvailable: true }),
-        ]),
-      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed", saleId: "s-7" })),
-      getTransactionReceipt,
-    });
-    await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
-    payInvoiceLine(el)!
-      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
-      .click();
+  it.each([false, true])(
+    "opens a printed receipt's bill's receipt and Back returns to the table, show replacement %s",
+    async (show) => {
+      const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("120.00"));
+      const { el } = await openTablePay({
+        ...reissueReceipt,
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            billOf({ status: "placed", invoiceNumber: "A-7", receiptAvailable: true }),
+          ]),
+        getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed", saleId: "s-7" })),
+        getTransactionReceipt,
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
+      payInvoiceLine(el)!
+        .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+        .click();
 
-    await vi.waitFor(() =>
-      expect(getTransactionReceipt).toHaveBeenCalledWith("s-7", expect.anything()),
-    );
-    expect(dialog(el)).toBeNull();
-    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
-    await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-7"));
-    const back = panelBackButton(
-      ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
-    );
-    expect(
-      ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
-        "[data-back-to-find-bill]",
-      )!.backLabel,
-    ).toBe(t("action.back"));
-    back.click();
-    await vi.waitFor(() => expect(ticket()).toBeNull());
-    expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
-    expect(tableOrder(el)).not.toBeNull();
-  });
+      await vi.waitFor(() =>
+        expect(getTransactionReceipt).toHaveBeenCalledWith("s-7", expect.anything()),
+      );
+      expect(dialog(el)).toBeNull();
+      const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+      await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-7"));
+      if (show) {
+        ticket()!.dispatchEvent(
+          new CustomEvent("full-invoice-show", { detail: { saleId: "replacement" } }),
+        );
+        await expect.poll(() => ticket()?.saleId).toBe("replacement");
+      }
+      const back = panelBackButton(
+        ticket()!.shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!,
+      );
+      expect(
+        ticket()!.shadowRoot!.querySelector<HTMLElement & { backLabel: string }>(
+          "[data-back-to-find-bill]",
+        )!.backLabel,
+      ).toBe(t("action.back"));
+      back.click();
+      await vi.waitFor(() => expect(ticket()).toBeNull());
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
+      expect(tableOrder(el)).not.toBeNull();
+    },
+  );
 
   it("opens no Give money back over the receipt, though its bill took a payment", async () => {
     const getRefundableTenders = vi.fn().mockResolvedValue([

@@ -399,8 +399,7 @@ export class TillApp extends LitElement {
     api: () => this.api,
     readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
-    openInvoice: (saleId) =>
-      this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    openInvoice: (saleId) => this.#opening.openReplacement(saleId),
     focusTicket: () =>
       void this.updateComplete.then(() =>
         this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
@@ -418,7 +417,7 @@ export class TillApp extends LitElement {
     invoiceNumber: () => this.result?.invoiceNumber ?? "",
     openInvoice: async (saleId) => {
       const before = this.historicalReceipt;
-      await this.#opening.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+      await this.#opening.openReplacement(saleId);
       const now = this.historicalReceipt;
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },
@@ -1217,7 +1216,7 @@ export class TillApp extends LitElement {
     lateChangeShown: () => this.#lateChangeShown(),
     rememberFloorReturnZone: () => this.#rememberFloorReturnZone(),
     savesOutFor: (partyId) => this.#tableDraftFlow.savesOutFor(partyId),
-    loadPartyBills: (balance, follow) => this.#tableReads.loadPartyBills(balance, follow),
+    loadPartyBills: (...args) => this.#tableReads.loadPartyBills(...args),
     loadLinesAndBills: (balance, follow) => this.#tableReads.loadLinesAndBills(balance, follow),
     loadTabLines: () => this.#tableReads.loadTabLines(),
     loadBillBalance: () => this.#tableReads.loadBillBalance(),
@@ -6674,7 +6673,7 @@ export class TillApp extends LitElement {
         @check-before-tender=${(event: Event) => this.#counterTender.onCheckBeforeTender(event)}
         @place-order=${() => (this.#store.unplaced ? this.renderRoot.querySelector("till-order-destination")?.open() : void this.#counterPlacement.place())}
         @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
-        @paid-counter-receipt=${({ detail }: CustomEvent<{ id: string; saleId: string; current: () => boolean }>) => void this.#opening.openHistoricalReceipt({ saleId: detail.saleId, workingOrderId: detail.id, refundId: null, returnTo: "origin", giveBack: false }, detail.current)}
+        @paid-order-receipt=${(event: CustomEvent<Parameters<FoundBillOpening["openPaidReceipt"]>[0]>) => void this.#opening.openPaidReceipt(event.detail)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {

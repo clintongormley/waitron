@@ -4497,6 +4497,13 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       expect(label.left - icon.getBoundingClientRect().right).toBe(14);
       await userEvent.click(menu.querySelector("[data-choose-bill-invoice]")!);
       await expect.poll(() => vi.mocked(api.previewFullInvoice).mock.calls).toEqual([["sale-11"]]);
+      const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
+      emit(ticket()!, "full-invoice-show", { saleId: "replacement" });
+      await expect.poll(() => ticket()?.saleId).toBe("replacement");
+      emit(ticket()!, "back-to-find-bill");
+      await expect.poll(() => ticket()).toBeNull();
+      await expect.poll(() => root.querySelector('[data-order-id="order-11"]')).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen:not([hidden])")).toBeNull();
       return;
     }
     counter.counterWaiting = [{ ...paid, counts: { ...paid.counts, waiting: 0, ready: 1 } }];

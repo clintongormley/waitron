@@ -183,8 +183,8 @@ Després de l’últim pagament del compte actual, **Cobrat** mostra què acabes
 Toca l’enllaç de lliurament per comprovar-lo, tornar-ho a provar, triar una altra impressora o enviar-lo per correu quan l’opció estigui disponible.
 Per obtenir una còpia d’un tiquet imprès, obre’l a **Cerca un compte o tiquet** i tria **Torna a imprimir**.
 Si queda un altre compte pendent, prem **Cobra** amb el nom del compte o torna a la taula.
-Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura completa després del cobrament, obre el tiquet a
-**Cerca un compte o tiquet**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
+Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura completa després del cobrament, obre el tiquet des de
+**⋮** → **Factura completa** al compte pagat o des de **Cerca un compte o tiquet**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part superior de la finestra.
 
 Si no saps si s’ha imprès una factura A4, comprova la impressora que indica la finestra. Si encara et cal,
@@ -224,8 +224,9 @@ En una taula, obre **Factura completa** des de **⋮**, a dalt de la comanda. Ta
 Quan ajuntes comptes o mous tots els plats a un altre compte, Waitron et demana permís abans de canviar el client
 d’una factura completa.
 
-Si un client que ha rebut un tiquet et demana una factura completa més tard, obre el tiquet a
-**Cerca un compte o tiquet** i tria **Passa a factura completa**. Introdueix les dades del client, tria com
+Si la taula encara és oberta, selecciona el compte pagat i tria **⋮** → **Factura completa** per obrir el tiquet.
+També el pots obrir a **Cerca un compte o tiquet**. Al tiquet, tria **Passa a factura completa**.
+Introdueix les dades del client, tria com
 enviar-la a **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
 un abonament del tiquet i emet i obre la factura completa que el substitueix. Si fas una devolució
 després, queda registrada a la factura completa.
@@ -1044,7 +1045,7 @@ queda per pagar, quant s’ha pagat per sobre del total o **Pagat**. Un compte a
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
-Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. Posa els plats nous en un compte separat.
+Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat.
 
 Amb el teclat, prem Retorn per obrir el selector, fes servir les fletxes amunt i avall per arribar al compte i prem
 Retorn per mostrar-lo. Inici i Fi et porten a la primera i a l’última opció. Esc tanca la llista.

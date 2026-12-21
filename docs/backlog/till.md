@@ -2121,7 +2121,7 @@ start time so staff can separate a live join in time. The assigned tables stay i
 ticket/receipt grouping, has landed. What it leaves open is A1195 and A1217 under
 _Modules, data and code health_. Slice 2, named bills that keep their number at the table, has
 landed. Slice 3, one bill switcher with + New bill, one ⋮ menu and no
-main bill, has landed (#2360); it leaves open A1261. Slice
+main bill, has landed (#2360). Slice
 4a, one dish picker behind the ⋮'s **Move dishes…** in place of Split by item and Transfer items,
 has landed (#2372); it leaves open A1292–A1294. Slice 4b, waiting dishes that leave with their own copy of the course, has landed (#2454). Slice 4c, Split a table through the same picker with any whole bills and single
 dishes in one panel, has landed. Remaining: pre-bills through A446, not
@@ -2132,14 +2132,6 @@ during implementation. Each new seating starts at Bill 1
 (owner, 2026-10-19); bills staying at their table retain their numbers.
 [Spec](../superpowers/specs/2026-10-18-a803-bills-and-tables-design.md);
 [plan](../superpowers/plans/2026-10-19-a803-bills-and-tables.md).
-
-## A1261. A full invoice for a bill already paid, from the table's ⋮
-
-**A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
-Owner question 2, #2360).** As built, the ⋮ offers Full invoice only for a bill still to pay and
-not yet invoiced; for a paid bill it needs an invoice that replaces the paid ticket, which
-Refund (A802) does not issue. Since TILL-REDESIGN-FISCAL PR 6 (2026-11-30), **Make it a full invoice** on a past receipt in Find a bill issues one (a credit for the receipt and a full invoice); offer the same flow from the ⋮ for a paid bill. If the owner instead picks "show it
-quiet and explain on tap", that needs a new sentence in English and Spanish first.
 
 ## Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment (TILL-REDESIGN-1)
 

@@ -145,7 +145,7 @@ export class CounterPaidOrder {
             "invoice.full",
             () =>
               host.dispatchEvent(
-                new CustomEvent("paid-counter-receipt", {
+                new CustomEvent("paid-order-receipt", {
                   bubbles: true,
                   composed: true,
                   detail: { saleId, id, current: () => this.#saleId === saleId },

@@ -29,6 +29,7 @@ import {
   pageStep,
   isPayChild,
   noFoundDocument,
+  noTable,
   opensOverPay,
   retireDocumentStep,
   retiredStepTarget,
@@ -46,7 +47,6 @@ import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app
 
 const noPayment = { "till-payment": null };
 const noWindow = { [windowKey]: null };
-const noTable = { "till-table": null, "till-bill": null, "till-pane": null, ...noWindow };
 const noCollect = { "till-collect": null };
 const noView = { "till-view": null, "till-station": null };
 const noOrder = { ...noTable, ...noCollect, ...noPayment, ...noFoundDocument };
@@ -56,6 +56,7 @@ export interface TableAddress {
   tableId: string;
   billId: string;
   pane: TablePane;
+  fromReceipt?: true;
 }
 
 export interface TillNavigationScreen {
@@ -147,13 +148,11 @@ export class TillNavigation {
     this.#windowSteps.afterRemoval(action);
   }
 
-  /** {@link #afterRemoval} for a move from or of Pay's own entry. */
   #payMove(action: () => void): void {
     this.#toPayEntry();
     this.#afterRemoval(action);
   }
 
-  /** On a window's step over Pay, goes back to Pay's own entry before the next action. */
   #toPayEntry(): void {
     if (this.#overPay()) this.#windowSteps.toPageEntry(() => this.#overPay());
   }
@@ -167,7 +166,6 @@ export class TillNavigation {
     return answer ?? true;
   }
 
-  /** {@link #took} for a {@link #payMove}. */
   #payTook(action: () => boolean, otherwise?: () => void): boolean {
     this.#toPayEntry();
     return this.#took(action, otherwise);
@@ -181,7 +179,6 @@ export class TillNavigation {
     this.#afterRemoval(() => this.#write(changes, replace));
   }
 
-  /** {@link tabs.writeRoom}, once any window-step removal under way or waiting to start has arrived. */
   writeZone = (changes: Record<string, string | null>): void =>
     this.#afterRemoval(() =>
       tabs.writeRoom(this, changes, (all, replace) => this.#write(all, replace)),
@@ -201,7 +198,6 @@ export class TillNavigation {
     return this.screen.resolveScreen(this.read("till-tab"));
   }
 
-  /** The screen changes at once; the address, which reads no history position, follows. */
   setActiveTab(key: string | undefined, replace = false, retainDestination = false): void {
     const read = (name: string) => this.read(name);
     const leave = () => retainDestination || this.#leaveCounterPaid();
@@ -421,7 +417,6 @@ export class TillNavigation {
     return !!(this.#currentPay() ?? this.#payBeneath());
   }
 
-  /** The live Pay when the address shows a window's step over its entry, whatever Pay's screen. */
   #payBeneath(): PayStep | undefined {
     const pay = this.#livePay;
     const shown = this.#shown();
@@ -429,7 +424,6 @@ export class TillNavigation {
     return shown > 0 && showsPay(pay, this.#position(), shown, route) ? pay : undefined;
   }
 
-  /** Whether the browser came to the live Pay's entry from a window's step over it. */
   #fromPayWindow(from: RoutePosition | undefined): boolean {
     const pay = this.#currentPay();
     if (!pay || !from || from.epoch !== pay.epoch || from.index <= pay.index) return false;
@@ -924,6 +918,7 @@ export class TillNavigation {
   }
 
   openFoundDocument(changes: Record<string, string> = foundDocumentChanges): void {
+    this.#windowSteps.toPageEntry(() => this.hasTableAddress());
     this.#afterRemoval(() => {
       const document = this.#step();
       this.#writeStep(changes, false, document?.foundDocument && document.parent, true);
@@ -952,14 +947,19 @@ export class TillNavigation {
 
   #restoreFoundDocument(from: RoutePosition | undefined, to: Position | undefined): boolean {
     if (this.retireFoundDocument()) {
-      this.restoreDestination();
+      if (!this.tableAddress()) this.restoreDestination();
       return true;
     }
     const step = from && historyStepAt(this.#steps, from, from.route);
     if (!step?.foundDocument) return false;
     this.screen.closeFoundDocument();
     if (to?.epoch !== step.epoch || to.index !== step.parent) return false;
-    this.screen.setDrill({ kind: "find-bill" });
+    const table = this.tableAddress();
+    if (table) {
+      this.screen.setDrill(this.screen.handheld() ? undefined : { kind: "table-order" });
+      this.screen.restoreTable({ ...table, fromReceipt: true });
+      this.#windowSteps.traversed();
+    } else this.screen.setDrill({ kind: "find-bill" });
     return true;
   }
 
@@ -967,7 +967,6 @@ export class TillNavigation {
     if (this.screen.counterPaidOpen()) this.closePayReceipt(null, true);
   }
 
-  /** The screen changes at once; the drill's step, recorded where the address lands, follows. */
   pushDrill(drill: Drill, replace = false): void {
     const { kind } = drill;
     const destination = isTillDestination(kind);
