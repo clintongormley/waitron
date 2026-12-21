@@ -1,6 +1,6 @@
 import { BACKUP_ENV_FILE, CLOUD_ERROR_REPORTS_FILE, STATE_LAYOUT } from "@waitron/store";
 import { dirname, join } from "node:path";
-import { mkdtemp, readFile, rm, writeFile, mkdir, readdir, cp } from "node:fs/promises";
+import { mkdtemp, stat, readFile, rm, writeFile, mkdir, readdir, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { Agent } from "undici";
@@ -30,8 +30,8 @@ import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
-import { backupKey } from "@waitron/credentials";
-import { decodeMasterKeyCode } from "@waitron/shared";
+import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
+import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { parseEnvFile } from "./env-file.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import {
@@ -538,9 +538,16 @@ it.each([
       expect(activated).toMatchObject({ status: 200, body: { provisioned: true } });
       const { masterKey, recoveryPackPdf } = activated.body;
       const held = parseEnvFile(await readFile(join(stateDir, BACKUP_ENV_FILE), "utf8"));
-      expect(held.WAITRON_BACKUP_RECOVERY_KEY).toBe(
-        backupKey(decodeMasterKeyCode(masterKey), 1).toString("base64url"),
-      );
+      const bytes = decodeMasterKeyCode(masterKey);
+      expect(masterKey).toBe(encodeMasterKeyCode(bytes));
+      expect(activated.body.masterKeyName).toMatch(/^\d{4}-\d\d-\d\d · [2-9A-HJKMNP-Z]{4}$/);
+      expect(held).toEqual({
+        WAITRON_BACKUP_RECOVERY_KEY: backupKey(bytes, 1).toString("base64url"),
+        WAITRON_BACKUP_KEY_NUMBER: "1",
+        WAITRON_BACKUP_MASTER_KEY_ID: masterKeyId(sealingPublicKey(bytes)).toString("hex"),
+        WAITRON_BACKUP_MASTER_KEY_DAY: activated.body.masterKeyName.slice(0, 10),
+      });
+      expect((await stat(join(stateDir, BACKUP_ENV_FILE))).mode & 0o777).toBe(0o600);
       expect(await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"))).toMatchObject({
         masterKey,
         masterKeyName: activated.body.masterKeyName,

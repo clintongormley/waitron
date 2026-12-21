@@ -1,5 +1,5 @@
 import * as filesystem from "node:fs/promises";
-import { mkdtemp, rm, readFile, stat } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -9,9 +9,6 @@ import { hashPassword, hashPin, verifyPin } from "@waitron/identity";
 import type { PreparedSetupAdmin } from "./cloud-sign-in.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
-import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { BACKUP_ENV_FILE } from "@waitron/store";
-import { parseEnvFile } from "./env-file.js";
 import { ALL_MODULES } from "@waitron/composition";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import { mountSetup } from "./setup-api.js";
@@ -27,8 +24,7 @@ import {
   withPreparedModuleOperations,
   type ModuleClockSetRequest,
 } from "@waitron/module";
-import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
+import { AppError } from "@waitron/shared";
 import { createFakeTimersHourClock, type HourTestClock } from "./testing/hour-test-clock.js";
 const database = useVenueDb({ migrations: TEST_MIGRATIONS });
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
@@ -201,44 +197,6 @@ async function fixture(
     },
     set comparisonId(id: string) {
       comparisonId = id;
-    },
-  };
-}
-async function recoveryDocument(
-  f: Awaited<ReturnType<typeof fixture>>,
-  state: { nodeId: string; administratorId: string },
-  input: { allocation: { installationIdentity: string } },
-) {
-  const token = await f.post(
-    "/setup-api/first-setup/reconfirm",
-    { password: PASSWORD, purpose: "block-use" },
-    f.headers(state),
-  );
-  expect(token.status).toBe(200);
-  const response = await f.post(
-    "/setup-api/first-setup/node-key",
-    await token.json(),
-    f.headers(state),
-  );
-  expect(response.status).toBe(200);
-  const staged = await response.json();
-  const statement = {
-    kind: "waitron-recovery-document",
-    version: 1,
-    scope: { taxpayerNif: request.taxId, softwareId: "W1", environment: "production" },
-    taxpayerName: request.legalName,
-    venueName: request.name,
-    createdAt: new Date().toISOString(),
-    nodeKey: { nodeId: staged.stage.nodeId, name: staged.stage.name },
-  };
-  return {
-    statement,
-    reference: {
-      module: MODULE,
-      stageId: staged.stage.stageId,
-      inputDigest: firstFiscalPublicDigest(input),
-      bindingDigest: firstFiscalPublicDigest(statement),
-      documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
     },
   };
 }
@@ -626,79 +584,7 @@ it("rejects over-limit streaming bodies before any claim or import side effect",
   expect((await f.host.store.read())?.revision).toBe(1);
 });
 
-it("the node-key reply names the master key and carries no box key, on a repeat too", async () => {
-  const f = await fixture();
-  expect(f.claimed.status).toBe(200);
-  const { comparisonId, reconfirmation } = await f.settle();
-  const candidates = await f.post(
-    "/setup-api/first-setup/candidates",
-    { module: MODULE, proposal: { comparisonId }, reconfirmation },
-    f.headers(),
-  );
-  const { state } = await candidates.json();
-  const stageKey = async () => {
-    const token = await f.post(
-      "/setup-api/first-setup/reconfirm",
-      { password: PASSWORD, purpose: "block-use" },
-      f.headers(state),
-    );
-    return f.post("/setup-api/first-setup/node-key", await token.json(), f.headers(state));
-  };
-  const response = await stageKey();
-  expect(response.status).toBe(200);
-  const staged = await response.json();
-  expect(Object.keys(staged).sort()).toEqual(["masterKey", "masterKeyName", "stage"]);
-  expect(staged.stage).toEqual({
-    stageId: expect.any(String),
-    nodeId: state.nodeId,
-    name: staged.masterKeyName,
-  });
-  expect(staged.masterKey).toBe(encodeMasterKeyCode(decodeMasterKeyCode(staged.masterKey)));
-  expect(staged.masterKeyName).toMatch(/^\d{4}-\d\d-\d\d · [2-9A-HJKMNP-Z]{4}$/);
-  expect(await (await stageKey()).json()).toEqual(staged);
-});
-
-it("Live setup writes backup key 1 from the master key it shows, with N = 1 and its id", async () => {
-  const f = await fixture();
-  expect(f.claimed.status).toBe(200);
-  const { comparisonId, reconfirmation } = await f.settle();
-  const candidates = await f.post(
-    "/setup-api/first-setup/candidates",
-    { module: MODULE, proposal: { comparisonId }, reconfirmation },
-    f.headers(),
-  );
-  const { state } = await candidates.json();
-  const token = async (purpose: string) =>
-    (
-      await f.post(
-        "/setup-api/first-setup/reconfirm",
-        { password: PASSWORD, purpose },
-        f.headers(state),
-      )
-    ).json();
-  const held = async () => parseEnvFile(await readFile(join(f.stateDir, BACKUP_ENV_FILE), "utf8"));
-  const keyOne = (shown: { masterKey: string; masterKeyName: string }) => {
-    const bytes = decodeMasterKeyCode(shown.masterKey);
-    return {
-      WAITRON_BACKUP_RECOVERY_KEY: backupKey(bytes, 1).toString("base64url"),
-      WAITRON_BACKUP_KEY_NUMBER: "1",
-      WAITRON_BACKUP_MASTER_KEY_ID: masterKeyId(sealingPublicKey(bytes)).toString("hex"),
-      WAITRON_BACKUP_MASTER_KEY_DAY: shown.masterKeyName.slice(0, 10),
-    };
-  };
-  const staged = await (
-    await f.post("/setup-api/first-setup/node-key", await token("block-use"), f.headers(state))
-  ).json();
-  expect(await held()).toEqual(keyOne(staged));
-  expect((await stat(join(f.stateDir, BACKUP_ENV_FILE))).mode & 0o777).toBe(0o600);
-  const again = await (
-    await f.post("/setup-api/first-setup/node-key", await token("block-use"), f.headers(state))
-  ).json();
-  expect(again.masterKey).toBe(staged.masterKey);
-  expect(await held()).toEqual(keyOne(staged));
-});
-
-it("imports only the frozen hour and demands a freshly confirmed kept recovery document", async () => {
+it("imports only the frozen hour", async () => {
   const f = await fixture();
   expect(f.claimed.status).toBe(200);
   const { comparisonId, reconfirmation } = await f.settle();
@@ -738,37 +624,6 @@ it("imports only the frozen hour and demands a freshly confirmed kept recovery d
   );
   expect(imported.status).toBe(200);
   state = (await imported.json()).state;
-  const recovery = await recoveryDocument(f, state, signed.input);
-  const token = await f.post(
-    "/setup-api/first-setup/reconfirm",
-    { password: PASSWORD, purpose: "activation" },
-    f.headers(state),
-  );
-  const missing = await f.post(
-    "/setup-api/first-setup/recovery-document-kept",
-    { ...recovery.reference, kept: true, ...(await token.json()) },
-    f.headers(state),
-  );
-  expect(missing.status).toBe(503);
-  expect((await missing.json()).error.code).toBe("setup.not_ready");
-  const registered = await f.post(
-    "/setup-api/first-setup/recovery-document",
-    { ...recovery.reference, statement: recovery.statement },
-    f.headers(state),
-  );
-  expect(registered.status).toBe(200);
-  const fresh = await f.post(
-    "/setup-api/first-setup/reconfirm",
-    { password: PASSWORD, purpose: "activation" },
-    f.headers(state),
-  );
-  const confirmed = await f.post(
-    "/setup-api/first-setup/recovery-document-kept",
-    { ...recovery.reference, kept: true, ...(await fresh.json()) },
-    f.headers(state),
-  );
-  expect(confirmed.status).toBe(200);
-  const owner = { ...state, capability: f.claim.capability };
   const binding = {
     module: MODULE,
     action: "setup",
@@ -777,20 +632,16 @@ it("imports only the frozen hour and demands a freshly confirmed kept recovery d
     targetNodeId: state.nodeId,
   };
   const prepare = () =>
-    f.host.coordinator.run(async (hold) => {
-      await f.host.recoveryDelivery.consume(owner, MODULE, hold);
-      return withOperationAuthority(binding, state.administratorId, (authority) =>
-        withPreparedModuleOperations(
-          f.host.modules,
-          new Map([[MODULE, { binding, authority, input: signed.input }]]),
-          state.nodeId,
-          "setup",
-          async (prepared) => prepared.has(MODULE),
-        ),
-      );
-    });
+    withOperationAuthority(binding, state.administratorId, (authority) =>
+      withPreparedModuleOperations(
+        f.host.modules,
+        new Map([[MODULE, { binding, authority, input: signed.input }]]),
+        state.nodeId,
+        "setup",
+        async (prepared) => prepared.has(MODULE),
+      ),
+    );
   await expect(prepare()).resolves.toBe(true);
-  await expect(prepare()).rejects.toMatchObject({ code: "setup.not_ready" });
 });
 
 it.each(["legalName", "password", "country"])(
@@ -891,62 +742,46 @@ it("refuses same-generation stale revisions and forged capabilities before aband
   expect((await f.host.store.read())?.status).toBe("consumption-intent");
 });
 
-it.each(["input", "document"])(
-  "retains the assignment after a %s persistence refusal and accepts only the same public retry",
-  async (point) => {
-    const f = await fixture();
-    expect(f.claimed.status).toBe(200);
-    const { comparisonId, reconfirmation } = await f.settle();
-    const chosen = await f.post(
-      "/setup-api/first-setup/candidates",
-      { module: MODULE, proposal: { comparisonId }, reconfirmation },
-      f.headers(),
+it("retains the assignment after an input persistence refusal and accepts the same public retry", async () => {
+  const f = await fixture();
+  expect(f.claimed.status).toBe(200);
+  const { comparisonId, reconfirmation } = await f.settle();
+  const chosen = await f.post(
+    "/setup-api/first-setup/candidates",
+    { module: MODULE, proposal: { comparisonId }, reconfirmation },
+    f.headers(),
+  );
+  expect(chosen.status).toBe(200);
+  const { state } = await chosen.json();
+  const exported = await f.app.request("/setup-api/first-setup/request", {
+    headers: f.headers(state),
+  });
+  const signed = { input: (await exported.json()).modules[0].request.input };
+  const importInput = () =>
+    f.post(
+      "/setup-api/first-setup/input",
+      { module: MODULE, input: signed.input },
+      f.headers(state),
     );
-    expect(chosen.status).toBe(200);
-    let { state } = await chosen.json();
-    const exported = await f.app.request("/setup-api/first-setup/request", {
-      headers: f.headers(state),
-    });
-    const signed = { input: (await exported.json()).modules[0].request.input };
-    const importInput = () =>
-      f.post(
-        "/setup-api/first-setup/input",
-        { module: MODULE, input: signed.input },
-        f.headers(state),
-      );
-    if (point === "document") {
-      const imported = await importInput();
-      expect(imported.status).toBe(200);
-      state = (await imported.json()).state;
+  const before = await f.host.store.read();
+  const fileIo = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  let injected = false;
+  vi.spyOn(filesystem, "rename").mockImplementation(async (from, to) => {
+    if (!injected && String(to).endsWith("/flows/setup/record.json")) {
+      injected = true;
+      throw new Error("synthetic persistence refusal");
     }
-    const recovery =
-      point === "document" ? await recoveryDocument(f, state, signed.input) : undefined;
-    const before = await f.host.store.read();
-    const fileIo = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-    let injected = false;
-    vi.spyOn(filesystem, "rename").mockImplementation(async (from, to) => {
-      if (!injected && String(to).endsWith("/flows/setup/record.json")) {
-        injected = true;
-        throw new Error("synthetic persistence refusal");
-      }
-      return fileIo.rename(from, to);
-    });
-    const register = () =>
-      f.post(
-        "/setup-api/first-setup/recovery-document",
-        { ...recovery!.reference, statement: recovery!.statement },
-        f.headers(state),
-      );
-    const failed = point === "input" ? await importInput() : await register();
-    expect(failed.status).toBe(409);
-    expect(injected).toBe(true);
-    expect(await f.host.store.read()).toEqual(before);
-    const retry = point === "input" ? await importInput() : await register();
-    expect(retry.status).toBe(200);
-    expect((await f.host.store.read())?.frozen).toEqual(before?.frozen);
-    expect((await f.host.store.read())?.consumptionIntent).toBe(true);
-  },
-);
+    return fileIo.rename(from, to);
+  });
+  const failed = await importInput();
+  expect(failed.status).toBe(409);
+  expect(injected).toBe(true);
+  expect(await f.host.store.read()).toEqual(before);
+  const retry = await importInput();
+  expect(retry.status).toBe(200);
+  expect((await f.host.store.read())?.frozen).toEqual(before?.frozen);
+  expect((await f.host.store.read())?.consumptionIntent).toBe(true);
+});
 it("refuses changed operator module selection before any outside-use export while still allowing abandonment", async () => {
   const f = await fixture();
   expect(f.claimed.status).toBe(200);

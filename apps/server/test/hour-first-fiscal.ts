@@ -10,6 +10,7 @@ import type { ModuleConfig, ModuleOperationHost, WaitronModule } from "@waitron/
 import { createFirstSetupModuleHost } from "../src/module-operation-host.js";
 import { firstSetupModuleContext } from "../src/first-fiscal-evidence.js";
 import { mountSetup } from "../src/setup-api.js";
+import { keepHourRecoveryDocument } from "./hour-recovery-delivery.js";
 import { ownedHourSetup } from "./owned-hour-setup.js";
 import { request, PASSWORD, MODULE } from "./first-fiscal.js";
 import { createHourTestClock, type HourTestClock } from "../src/testing/hour-test-clock.js";
@@ -82,7 +83,7 @@ export async function hourFirstFiscalFixture(options: {
       input: state.inputs[MODULE],
       password: PASSWORD,
       module: MODULE,
-      staged: { ...owned.recovery, stage: await host.keys.readStage(ownerAttempt) },
+      staged: await keepHourRecoveryDocument(host, ownerAttempt, PASSWORD),
       dispose: async () => {
         if (options.workspace === undefined) await rm(root, { recursive: true, force: true });
       },

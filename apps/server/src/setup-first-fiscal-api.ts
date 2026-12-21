@@ -18,7 +18,6 @@ import { sendSmtpTestMessage } from "./smtp-test-message.js";
 import type { Context, Hono } from "hono";
 import { isSecure } from "./encrypted-connection.js";
 import { AppError, isAppError, sqliteFailureOf } from "@waitron/shared";
-import { writeBackupKeyOne } from "./backup-key-record.js";
 import { initialSetupFor } from "@waitron/module";
 import {
   VENUE_FIELDS,
@@ -242,16 +241,6 @@ function boundedPublic(value: unknown, depth = 0): void {
 }
 /** The staged master key exists only in memory until publication, so its backup key is written
  * when it is shown. */
-function writeStagedBackupKey(
-  stateDir: string,
-  made: { masterKey: string; masterKeyName: string },
-  publicKey: string,
-) {
-  return writeBackupKeyOne(stateDir, {
-    made,
-    publicKey: Buffer.from(publicKey, "base64"),
-  });
-}
 export function mountSetupFirstFiscalApi(
   app: Hono,
   host: FirstFiscalHost,
@@ -349,13 +338,7 @@ export function mountSetupFirstFiscalApi(
         });
       });
     });
-  for (const action of [
-    "node-key",
-    "document",
-    "document-kept",
-    "recovery-document",
-    "recovery-document-kept",
-  ] as const)
+  for (const action of ["document", "document-kept"] as const)
     app.post(`${root}/${action}`, (c) =>
       boundary(c, log, () =>
         host.coordinator.run(async (hold) => {
@@ -365,45 +348,6 @@ export function mountSetupFirstFiscalApi(
           const body = object(
             await readFirstFiscalBody(c, action === "document" ? 8 * 1024 * 1024 : 131072),
           );
-          if (action === "node-key") {
-            exact(body, ["reconfirmation"]);
-            const { stage, masterKey, masterKeyName } = await host.keys.stageInitialNodeKey(
-              owner,
-              text(body.reconfirmation),
-              hold,
-            );
-            await writeStagedBackupKey(
-              host.roots.stateDir,
-              { masterKey, masterKeyName },
-              stage.masterKeyPublicKey,
-            );
-            return c.json({
-              stage: { stageId: stage.stageId, nodeId: stage.nodeId, name: stage.masterKeyName },
-              masterKey,
-              masterKeyName,
-            });
-          }
-          if (action === "recovery-document" || action === "recovery-document-kept") {
-            const fields = ["module", "stageId", "inputDigest", "bindingDigest", "documentDigest"];
-            if (action === "recovery-document") {
-              exact(body, [...fields, "statement"]);
-              await host.recoveryDelivery.registerRecoveryDocumentDelivery(
-                owner,
-                body as unknown as import("./first-setup-recovery-delivery.js").RecoveryDeliveryInput,
-                hold,
-              );
-            } else {
-              exact(body, [...fields, "kept", "reconfirmation"]);
-              const { reconfirmation, ...input } = body;
-              await host.recoveryDelivery.confirmRecoveryDocumentKept(
-                owner,
-                input as unknown as import("./first-setup-recovery-delivery.js").RecoveryKeptInput,
-                text(reconfirmation),
-                hold,
-              );
-            }
-            return c.json({ accepted: true });
-          }
           const fields = ["module", "stageId", "inputDigest", "historyDigest", "documentDigest"];
           if (action === "document") {
             exact(body, [...fields, "statement"]);

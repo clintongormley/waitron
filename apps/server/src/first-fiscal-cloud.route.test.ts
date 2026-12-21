@@ -154,11 +154,10 @@ it("the historical Cloud document adapter imports the exact consumed C packet an
   const imported = await f.post("input", { module: "fiscal-verifactu", input: f.input });
   expect(imported.status).toBe(200);
   await f.refresh();
-  const stagedResponse = await f.post("node-key", {
-    reconfirmation: await f.host.owner.reconfirm(f.owner(), PASSWORD, "block-use"),
-  });
-  expect(stagedResponse.status).toBe(200);
-  const staged = await stagedResponse.json();
+  const staged = await f.host.keys.stageInitialNodeKey(
+    f.owner(),
+    await f.host.owner.reconfirm(f.owner(), PASSWORD, "block-use"),
+  );
   const statement = {
     version: 1,
     kind: "cloud-initial-confirmation",
