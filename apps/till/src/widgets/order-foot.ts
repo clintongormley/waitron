@@ -39,6 +39,7 @@ export interface OrderFoot {
 
 /** What the Counter's order draws in its foot bar. */
 export interface CounterFoot {
+  readonly payOpen?: boolean;
   readonly payAmountPending?: boolean;
   readonly amount: string | null;
   readonly sendCount: number | null;

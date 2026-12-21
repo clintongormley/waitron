@@ -91,6 +91,7 @@ export interface BillLookupRow {
   departedAt: string | null;
   status: "waiting_for_payment" | "left_without_paying";
   stillOwed: string;
+  failedCountedCard?: string;
   /** The bill's receipt, set only while staff may make it a full invoice: full invoices are on and
    * the receipt has not been made one. */
   receiptSaleId?: string | undefined;
@@ -135,6 +136,7 @@ export class FindBillApi extends DrawerApi {
       edit: BillEditState | null;
       close: FoundBillClose | null;
       pendingReader?: true;
+      failedCountedCard?: string;
       partyClosed?: true;
       /** As {@link PartyBill.latestCustomer}. */
       latestCustomer?: string;

@@ -1481,22 +1481,26 @@ it.each(["cash", "manual"])(
   },
 );
 
-it("Check again on Pay over the window, answered as still pending, keeps the unconfirmed message", async () => {
-  const { el, posts } = await findBill([
-    () => readerAnswer("timeout"),
-    () => readerAnswer("pending"),
-  ]);
-  const shown = await openPay(el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
-  expect(shownLine(shown)).not.toContain(t("bill_pay.recheck_or_manager"));
+it.each([undefined, "42.00"])(
+  "Check again on Pay over the window, answered as still pending, keeps the unconfirmed message after an earlier decline of %s",
+  async (failedCountedCard) => {
+    const { el, posts } = await findBill(
+      [() => readerAnswer("timeout"), () => readerAnswer("pending")],
+      {},
+      { getFindBill: vi.fn().mockResolvedValue({ ...found, failedCountedCard }) },
+    );
+    const shown = await openPay(el);
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+    await vi.waitFor(() => expect(shown.refusal?.code).toBe("card_timeout"));
+    expect(shownLine(shown)).not.toContain(t("bill_pay.recheck_or_manager"));
 
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+    emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
 
-  await vi.waitFor(() => expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed")));
-  expectCheck(posts);
-  expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
-});
+    await vi.waitFor(() => expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed")));
+    expectCheck(posts);
+    expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
+  },
+);
 
 /** Find a bill with S/101's €52.00 card left pending after Check again and Pay closed. `end` has the
  * box hold that card as `state`, and the bill as `now`. */
@@ -3290,4 +3294,89 @@ it("opens the receipt for a card already counted on another till without checkin
     .poll(() => ticket(el)?.shadowRoot?.querySelector("till-paid-screen")?.payRest)
     .toBe("Check again");
   expect(checkBillReaderPayment).not.toHaveBeenCalled();
+});
+
+it.each(["collection", "table", "Counter", "failed quote", "amount"] as const)(
+  "Find a bill shows the failed card with tip separately from the debt on %s",
+  async (route) => {
+    const row = {
+      ...found,
+      partyId: route === "Counter" ? null : found.partyId,
+      collectionStatus: route === "collection" ? found.collectionStatus : null,
+      state: "part-paid" as const,
+      total: "120.00",
+      paid: "80.00",
+      stillOwed: "40.00",
+      failedCountedCard: "42.00",
+    };
+    const boxBalance = {
+      ...owing,
+      total: row.total,
+      received: row.paid,
+      outstanding: row.stillOwed,
+    };
+    const { el, api, posts } = await findBill(
+      [],
+      {},
+      {
+        boxBalance,
+        smallScreen: route === "Counter",
+        ...(route === "failed quote"
+          ? {
+              previewBillPayment: vi
+                .fn()
+                .mockRejectedValue({ code: "bill.allocation_changed", status: 409 }),
+            }
+          : {}),
+      },
+    );
+    emit(windowOf(el)!, "find-bill-close");
+    await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+    vi.mocked(api.getFindBill).mockResolvedValue(row);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+    if (route === "collection" || route === "Counter") {
+      await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("40.00"));
+      await openPay(el);
+    }
+    const panel = () => pay(el) ?? contribution(el);
+    if (route === "failed quote") {
+      const next = () => panel()?.shadowRoot?.querySelector<HTMLElement>("[data-amount-continue]");
+      await expect.poll(next).toBeTruthy();
+      next()!.click();
+    }
+    await expect
+      .poll(() => panel()?.shadowRoot?.querySelector("wt-form-actions")?.error)
+      .toBe(
+        route === "failed quote"
+          ? codeMessage("bill.allocation_changed")
+          : `The earlier card payment of ${money("42.00")} was declined. ${money("40.00")} is still owed.`,
+      );
+    expect(panel()?.amount).toBe("40.00");
+    if (route === "table" || route === "amount" || route === "collection") {
+      const dialog = panel()!;
+      const root = dialog.shadowRoot!;
+      if (route === "table") {
+        emit(root.querySelector("[data-amount-pay] wt-top-bar")!, "wt-back");
+        await expect.poll(() => root.querySelector("[data-amount-pay]")).toBeNull();
+        expect(root.querySelector("wt-form-actions")?.error).toContain(money("42.00"));
+      }
+      dialog.notice = { tone: "refusal", lateDecline: true, message: "Later decline" };
+      await dialog.updateComplete;
+      expect(root.textContent).toContain("Later decline");
+      expect(root.querySelector("wt-form-actions")?.error).not.toContain(money("42.00"));
+    }
+    expect(posts).toEqual([]);
+  },
+);
+
+it("uses the earlier card sentence for a whole card owed without a tip", async () => {
+  const { el } = await findBill(
+    [],
+    {},
+    {
+      getFindBill: vi.fn().mockResolvedValue({ ...found, failedCountedCard: "52.00" }),
+    },
+  );
+  const shown = await openPay(el);
+  expect(shownLine(shown)).toBe(t("bill_pay.late_not_charged").replace("{amount}", money("52.00")));
 });

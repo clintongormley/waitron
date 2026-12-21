@@ -28,6 +28,7 @@ type FoundRead = BillRow & {
   edit: BillEditState | null;
   close: FoundBillClose | null;
   partyClosed?: true;
+  failedCountedCard?: string;
   latestCustomer?: string;
 };
 
@@ -52,6 +53,7 @@ function foundCollectionBill(
       openedAt: row.openedAt,
       departedAt: row.departedAt,
       status: row.collectionStatus ?? "waiting_for_payment",
+      ...(row.failedCountedCard && { failedCountedCard: row.failedCountedCard }),
       stillOwed: pending?.outstanding ?? row.stillOwed,
       receiptSaleId:
         device.fullInvoices && row.invoiceType === "F2" && !row.reissued ? row.saleId : undefined,

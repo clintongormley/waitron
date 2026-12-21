@@ -460,8 +460,12 @@ export class BillPayEntry {
     });
   }
 
+  get #earlierCard() {
+    return this.pay.notice?.tone === "refusal" || this.#late ? "" : this.pay.failedCardWarning;
+  }
+
   #footLine(message: string): TemplateResult {
-    return footLine(message, recoveryLink(this.opts.shownRefusal()));
+    return footLine(message || this.#earlierCard || "", recoveryLink(this.opts.shownRefusal()));
   }
 
   #amountPay(): TemplateResult {
@@ -598,7 +602,11 @@ export class BillPayEntry {
       secondCard: this.opts.askingSecondCard() ? this.charge.secondCard() : nothing,
       notice: methods.length === 0 ? payNotice(this.pay.notice) : nothing,
       recovery: recoveryLink(this.opts.shownRefusal()),
-      bottom: this.opts.messages().entryFeedback(offered, this.pay.tipsEnabled) || this.#late,
+      bottom:
+        this.opts.messages().entryFeedback(offered, this.pay.tipsEnabled) ||
+        this.#late ||
+        this.#earlierCard ||
+        "",
       disabled:
         this.pay.busy ||
         own.size > 0 ||

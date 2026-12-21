@@ -132,6 +132,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) preview: AllocationPreview | null = null;
   @property() quoteContext = "";
   @property({ attribute: false }) checkedQuote: TablePayQuote | null = null;
+  @property({ attribute: false }) failedCardWarning?: string | null;
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   @property({ attribute: false }) taken: PayTaken | null = null;
   @property({ attribute: false }) guestBill: GuestBillView | null = null;
@@ -1414,7 +1415,6 @@ export class TillBillPayDialog extends LitElement {
         : this.#charge.confirmStep(this.asked, this.preview);
     return paymentResult(this, this.#takenWay, this.#payEntry.payments(), step, this.nextOffered);
   }
-
   #nextActions(): SheetView {
     const left = this.taken?.pending === undefined ? this.#sharesLeft() : 0;
     return nextPaymentActions({

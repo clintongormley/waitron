@@ -1,3 +1,4 @@
+import { counterFailedCard } from "../state/counter-owed.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
@@ -14,7 +15,7 @@ import type { TillTenderPay } from "./tender-pay.js";
 export class TenderPayPending {
   #refused?: { bill: BillBalance; message?: string };
 
-  #message(timeout = false) {
+  message(timeout = false, slot?: string) {
     if (this.#refused && this.#refused.bill === this.host.directBalance)
       return this.#refused.message
         ? formMessage(this.#refused.message)
@@ -22,13 +23,18 @@ export class TenderPayPending {
           ? nothing
           : formMessage(t("deferred_close.payment_unconfirmed"));
     const card = this.replacement;
-    return card && !timeout
-      ? formMessage(
-          fill(t("bill_pay.unanswered_card"), {
-            amount: formatMoney(moneyPlus(card.applied, card.tip), currentLocale()),
-          }),
-        )
-      : nothing;
+    if (timeout) return nothing;
+    if (card)
+      return formMessage(
+        fill(t("bill_pay.unanswered_card"), {
+          amount: formatMoney(moneyPlus(card.applied, card.tip), currentLocale()),
+        }),
+        slot,
+      );
+    if (this.host.owedRefused || (this.host.counterFoot?.message ?? nothing) !== nothing)
+      return nothing;
+    const warning = counterFailedCard(this.host.store, this.host.directBalance);
+    return warning ? formMessage(warning, slot) : nothing;
   }
 
   collected?: { visit: number; change: string | null; slip?: string };
@@ -225,7 +231,7 @@ export class TenderPayPending {
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
         ${pendingRows({ balance: balance ?? null, checkPending, countPending: (id) => checkPending(id, "count-paid"), busy: busy || this.checking }, undefined, attempt)}
-        ${this.#message(true)}
+        ${this.message(true)}
       </div>
       <div class="actions">
         <wt-button class="switch-tender" variant="secondary" @click=${cancel}
@@ -240,7 +246,7 @@ export class TenderPayPending {
       return html`<wt-foot-button-bar class="direct-foot">
         <div slot="message" data-counted-paid>
           <strong>${t("paid.title")}</strong>
-          ${this.#rows()} ${this.#message()} ${above}
+          ${this.#rows()} ${this.message()} ${above}
         </div>
       </wt-foot-button-bar>`;
     const ask = this.#question;
@@ -261,7 +267,7 @@ export class TenderPayPending {
     }
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${this.#rows(this.readerCheck)} ${extras} ${this.#message()}
+        ${this.#rows(this.readerCheck)} ${extras} ${this.message()}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, this.host.directPayment?.slip(this.host.store.id, this.collected.slip), false) : nothing}
         ${above}
       </div>

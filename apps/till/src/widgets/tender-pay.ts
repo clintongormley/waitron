@@ -803,7 +803,10 @@ export class TillTenderPay extends LitElement {
     const pay = this.payOffered ? foot.amount : null;
     return renderOrderFoot({
       counter: true,
-      message: foot.message,
+      message:
+        foot.amount !== null && !empty && !foot.payOpen && (foot.message ?? nothing) === nothing
+          ? this.pending.message(false, "message")
+          : foot.message,
       payAmount: pay,
       payAmountPending: foot.payAmountPending,
       payPrimary: (this.mode === "prepay" || !foot.sendCount) && !this.held,
@@ -863,6 +866,11 @@ export class TillTenderPay extends LitElement {
 
   #renderReceiptLanguageButton(disabled: boolean) {
     return receiptLanguageButton(this, this.receiptLanguages, this.receiptLanguage, disabled);
+  }
+
+  get owedRefused() {
+    const owed = this.#owed?.owed;
+    return owed !== undefined && "refusal" in owed;
   }
 
   #renderOwedRefusal() {

@@ -1,3 +1,5 @@
+import { html } from "lit";
+import { bill as menuBill } from "../test/set-menu-widgets.js";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import {
@@ -1326,6 +1328,100 @@ describe("A737 Find a bill page", () => {
       expect(appText(el)).not.toContain(
         t(key === "held.stale" ? "held.open_failed" : "held.stale"),
       );
+    },
+  );
+
+  it.each(["placed", "open", "held", "set menu"] as const)(
+    "shows a failed counted card only on the reopened Counter order (%s)",
+    async (route) => {
+      const saved = await stubApi().retrieveWorkingOrder("wo-1");
+      const row = billRow({
+        workingOrderId: "wo-1",
+        orderStatus: route === "open" || route === "held" ? "open" : "placed",
+        state: route === "held" ? "held" : "part-paid",
+        paid: route === "held" ? "0.00" : "80.00",
+        total: route === "held" ? "40.00" : "120.00",
+        stillOwed: "40.00",
+        invoiceNumber: route === "open" || route === "held" ? null : "S/101",
+      });
+      const { el, view, counter } = await open({
+        getFindBill: vi.fn().mockResolvedValue({ ...row, failedCountedCard: "42.00" }),
+        retrievePlacedOrder: vi.fn().mockImplementation(async (id: string) => ({
+          ...saved,
+          id,
+          invoiced: true,
+          setMenus: route === "set menu" && id === "wo-1" ? menuBill : undefined,
+        })),
+        getBillBalance: vi.fn().mockImplementation(async (id: string) =>
+          balanceOf({
+            workingOrderId: id,
+            status: row.orderStatus,
+            total: row.total,
+            received: row.paid,
+            outstanding: row.stillOwed,
+          }),
+        ),
+      });
+      emit(view, "find-bill-open", { row });
+
+      const message = () => tenderPay(el).shadowRoot!.textContent;
+      const warning = [
+        t("bill_pay.late_not_charged").replace("{amount}", formatMoney("42.00", currentLocale())),
+        t("staff_notice.card.shortfall").replace(
+          "{difference}",
+          formatMoney("40.00", currentLocale()),
+        ),
+      ].join(" ");
+      if (route === "open") {
+        await expect
+          .poll(
+            () =>
+              el
+                .shadowRoot!.querySelector("till-bill-pay-dialog")
+                ?.shadowRoot?.querySelector("wt-form-actions")?.error,
+          )
+          .toBe(warning);
+        expect(message()).not.toContain(warning);
+        return;
+      }
+      if (route === "placed")
+        await expect.poll(() => tenderPay(el).directBalance?.outstanding).toBe("40.00");
+      await expect.poll(message).toContain(warning);
+      if (route === "held" || route === "set menu")
+        expect(
+          tenderPay(el).shadowRoot!.querySelector('wt-foot-button-bar [slot="message"]')
+            ?.textContent,
+        ).toContain(warning);
+      if (route === "placed") {
+        const tender = tenderPay(el);
+        tender.counterFoot = { ...tender.counterFoot!, message: html`<span>Failed check</span>` };
+        await tender.updateComplete;
+        expect(message()).toContain("Failed check");
+        expect.soft(message()).not.toContain(warning);
+        counter.store.loadFrom("wo-1", [...counter.store.lines]);
+        await flush(el);
+        const refreshed = tenderPay(el);
+        refreshed.directBalance = balanceOf({
+          workingOrderId: "wo-1",
+          status: "placed",
+          total: "120.00",
+          received: "90.00",
+          outstanding: "30.00",
+        });
+        await refreshed.updateComplete;
+        expect(message()).toContain(
+          warning.replace(
+            formatMoney("40.00", currentLocale()),
+            formatMoney("30.00", currentLocale()),
+          ),
+        );
+      }
+      if (route === "held") return;
+      if (route === "set menu") expect(tenderPay(el).hasSetMenus).toBe(true);
+      emit(counter, "pay-waiting-order", { id: "wo-2" });
+      await expect.poll(() => counter.store.id).toBe("wo-2");
+      await expect.poll(() => tenderPay(el).directBalance?.workingOrderId).toBe("wo-2");
+      expect(message()).not.toContain(warning);
     },
   );
 
