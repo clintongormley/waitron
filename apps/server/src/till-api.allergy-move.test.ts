@@ -39,7 +39,19 @@ import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { mountTillApi } from "./till-api.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { noteSessionPerson } from "./testing/tab-person.js";
-import { OPERATOR, inTx, seat, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
+import {
+  billRow,
+  cashContribution,
+  paymentsOf,
+  order,
+  split,
+  revisionOf,
+  OPERATOR,
+  inTx,
+  seat,
+  setupPartyVenue,
+  type PartyVenue,
+} from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { readDrafts } from "./order-drafts.js";
 import { parkOrder } from "./working-order-open.js";
@@ -62,7 +74,11 @@ async function publishBurger(allergens: ProductAllergens) {
   });
 }
 
-async function fixture(existing: boolean | "unasked" = false, extras: ExtraSelection[] = []) {
+async function fixture(
+  existing: boolean | "unasked" = false,
+  extras: ExtraSelection[] = [],
+  unplaced = false,
+) {
   const tableId = await v.table(`Allergy move ${randomUUID().slice(0, 8)}`);
   const destination = existing ? await seat(v, tableId) : null;
   if (destination !== null && existing !== "unasked")
@@ -81,6 +97,7 @@ async function fixture(existing: boolean | "unasked" = false, extras: ExtraSelec
   const billId = randomUUID();
   await parkOrder({ db: v.db }, v.cfg, {
     id: billId,
+    unplaced,
     zoneId: v.counter.zoneId,
     lines: [{ menuItemId: v.counterItem("Burger"), quantity: "1", extras }],
     operatorId: OPERATOR,
@@ -538,6 +555,47 @@ it.each(["partyId", "otherPartyId", "expectedOtherPartyRevision", "expectedEdits
     expect(frozen()).toEqual(before);
   },
 );
+
+it("adds a park to the selected second bill only on a current edit and keeps its payment", async () => {
+  const f = await fixture("unasked", [], true);
+  const { partyId, tabId } = f.destination!;
+  await order(v, tabId, "Paella", "Tarta");
+  const target = await split(v, partyId, tabId, [2]);
+  await cashContribution(v, target, "1.00");
+  const payments = await paymentsOf(v, target);
+  expect(payments).toHaveLength(1);
+  const first = await billRow(v, tabId);
+  const expectedEdits = await inTx(v, async (tx) => {
+    const edits = [];
+    for (const id of [f.billId, tabId, target].sort()) edits.push(await readBillEditState(tx, id));
+    return edits;
+  });
+  const packet = {
+    ...f.body,
+    expectedOtherPartyRevision: await revisionOf(v, partyId),
+    expectedEdits,
+    placement: {
+      targetBillId: target.toUpperCase(),
+      revision: (await billRow(v, f.billId)).revision,
+      guestCount: null,
+      lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+    },
+  };
+  const before = frozen();
+  const stale = expectedEdits.map((e) =>
+    e.billId === target ? { ...e, editorVersion: e.editorVersion + 1 } : e,
+  );
+  await refused(await f.request("", { ...packet, expectedEdits: stale }), 409, "draft.out_of_date");
+  expect(frozen()).toEqual(before);
+  const response = await f.request("", packet);
+  expect(await response.json()).toMatchObject({ partyId, billId: target });
+  expect(await inTx(v, (tx) => readDrafts(tx, partyId))).toMatchObject([
+    { billId: target, lines: [{ menuItemId: v.item("Burger") }] },
+  ]);
+  expect(await paymentsOf(v, target)).toEqual(payments);
+  expect(await billRow(v, tabId)).toEqual(first);
+  expect((await billRow(v, f.billId)).status).toBe("abandoned");
+});
 
 it("rejects a stale bill editor without changing either party or bill", async () => {
   const f = await fixture(true);
