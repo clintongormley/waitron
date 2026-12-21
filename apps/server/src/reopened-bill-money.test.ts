@@ -275,6 +275,17 @@ describe("the money on a reopened bill", () => {
     expect(await moneyOf(tabId)).toEqual({ due: 2050, kept: 2050, owed: 0 });
   });
 
+  it("shows only the kept tip left after each refund when Finish reads the table again", async () => {
+    const { partyId, tabId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    ok(await keepAsTip(tabId, "9.50"));
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({ keptTip: "9.50" });
+    ok(await refund(tabId, cardId, "0.00", { tip: "3.00" }));
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({ keptTip: "6.50" });
+    ok(await refund(tabId, cardId, "0.00", { tip: "6.50" }));
+    expect(await partyBillOf(partyId, tabId)).not.toHaveProperty("keptTip");
+  });
+
   it("keeps nothing when the extra includes a receipted advance", async () => {
     const id = await seated("Salad bowl");
     await advance(id, "10.00");

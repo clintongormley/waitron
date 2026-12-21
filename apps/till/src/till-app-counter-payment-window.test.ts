@@ -1535,6 +1535,28 @@ async function sentWaitingOrder(
   return { el, api };
 }
 
+it("hides Keep at Handed over for a closed overpaid order", async () => {
+  const { el, api } = await sentWaitingOrder(
+    () => "no",
+    {
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: "placed-order",
+          status: "settled",
+          total: "35.00",
+          received: "40.00",
+          outstanding: "0.00",
+          overpaid: "5.00",
+          payments: [paymentOf({ applied: "40.00" })],
+        }),
+      ),
+    },
+    "overpaid",
+  );
+  expect(api.getBillBalance).toHaveBeenCalledWith("placed-order", expect.anything());
+  expect(el.shadowRoot!.querySelector("[data-hand-over-overpaid] [data-keep-as-tip]")).toBeNull();
+});
+
 it("asks about the excess before handing over an overpaid Ready order", async () => {
   let state: "no" | "whole" | "handed-over" = "no";
   const workingOrderId = "placed-order";

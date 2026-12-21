@@ -1135,7 +1135,7 @@ unpaid bill on screen so you can take its payment. **Print the bill**, when offe
 screen and prints it, or lists dishes not yet served.
 
 If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
-Keep as tip records the whole overpayment, who kept it and when.
+**Keep as tip** records the whole overpayment, who kept it and when.
 When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, or the guests leave before anything is served, select their bill,
@@ -1656,6 +1656,7 @@ keeps your usual way of working.
 
 Choose a counter by name under **Counters** on **All zones**. You can also save a counter as the zone that
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.
+If the bill is still open and the guest paid too much, choose **Refund** or **Keep as tip** for the extra.
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an
 order under **Preparing** to see its full dish list and available actions, or to pay early.
 Once the guest has paid, you can still open the order and use **⋮** for a **Kitchen note**.

@@ -2450,6 +2450,31 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()).toBeNull();
   });
 
+  it("hides Keep in Finish when the balance says the bill has closed", async () => {
+    const { el } = await mountFinish({
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          { ...tabBill, outstanding: "-5.00", overpaid: "5.00", hasPayments: true },
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          status: "settled",
+          total: "14.00",
+          received: "19.00",
+          outstanding: "0.00",
+          overpaid: "5.00",
+          payments: [cardPaymentOf({ id: "card", applied: "19.00" })],
+        }),
+      ),
+    });
+    await openFinish(el);
+    const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
+    await expect.poll(() => sheet()?.querySelector("[data-overpaid-bill]")).toBeTruthy();
+    expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
   it("offers Refund without Keep in Finish for someone who cannot take payments", async () => {
     const { el } = await mountFinish({
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),

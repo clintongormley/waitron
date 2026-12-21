@@ -460,6 +460,23 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
   });
 
+  it("does not subtract an earlier ordinary tip refund from a later Keep", async () => {
+    const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const paymentId = await take(billId, "card", "20.00", "2.00");
+    const given = await giveBack(billId, paymentId, "0.00", randomUUID(), {
+      tip: "2.00",
+      asManager: true,
+    });
+    expect(given.json).toMatchObject({ refund: { state: "completed" } });
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).status).toBe(200);
+    expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+    const listed = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+    expect(listed.json).toContainEqual(
+      expect.objectContaining({ workingOrderId: billId, keptTip: "10.00" }),
+    );
+  });
+
   it("keeps the excess on the newer cash payment before the card", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
