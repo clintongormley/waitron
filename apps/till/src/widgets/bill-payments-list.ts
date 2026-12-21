@@ -272,7 +272,7 @@ function paymentRow(
           .replace("{method}", () => method)}
         ·
         <span ?data-no-answer=${payment.state === "pending"}
-          >${t(payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
+          >${t(payment.canChoose ? "bill_pay.no_answer" : payment.state === "pending" && payment.readerChoice === "count-paid" ? "bill_pay.counted_pending" : PAYMENT_STATES[payment.state])}</span
         >
       </span>
       ${

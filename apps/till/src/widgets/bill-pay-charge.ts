@@ -37,7 +37,7 @@ import {
 } from "./card-waiting.js";
 import { PEOPLE } from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
-import { payCaptureWarning, cardInProgress } from "./bill-payments-list.js";
+import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -129,7 +129,17 @@ export class BillPayCharge {
   /** The full invoice sent with the last own receipt, null for a receipt; unset when none was sent. */
   #sentOwnInvoice?: PayInvoice | null;
   sent: SentCard | null = null;
+  #replacement?: { request: TablePayQuoteRequest; amount: string };
+
+  chargeReplacement(amount: string): void {
+    const request = this.#quotedRequest;
+    if (request?.asked.card?.entry !== "reader" || request.asked.choice.kind !== "whole") return;
+    this.#replacement = { request, amount };
+    this.updateQuote();
+  }
+
   stopQuotes(): void {
+    this.#replacement = undefined;
     clearTimeout(this.#quoteTimer);
     this.quoteKey = "";
     this.#lastItemsQuote = null;
@@ -270,7 +280,9 @@ export class BillPayCharge {
     if (
       this.opts.method() !== "cash" &&
       !this.pay.confirmationLocked &&
-      cardInProgress(this.pay.balance)
+      this.pay.balance?.payments.some(
+        (p) => p.method === "card" && p.state === "pending" && !p.readerChoice,
+      )
     ) {
       this.opts.setAskingSecondCard(true);
       this.pay.payHistory?.enterPayChild("second-card");
@@ -372,7 +384,10 @@ export class BillPayCharge {
     const picking = this.opts.chosenWay() === "items" && this.opts.picks().size > 0;
     if (!picking || this.#lastItemsQuote?.request.context !== this.pay.quoteContext)
       this.#lastItemsQuote = null;
-    if (this.pay.busy || !this.opts.opening()) return;
+    if (this.pay.busy || !this.opts.opening()) {
+      this.#replacement = undefined;
+      return;
+    }
     const request = this.quoteRequest();
     const quote = this.openingQuote(request);
     if (picking && quote !== null) {
@@ -380,6 +395,12 @@ export class BillPayCharge {
       else if (this.opts.itemsReview() && quote.refusal !== null) this.#lastItemsQuote = null;
     }
     const key = quoteKeyOf(request);
+    const replacement = this.#replacement;
+    if (replacement && (quote || this.quoteKey !== key)) {
+      this.#replacement = undefined;
+      if (quote?.request === replacement.request && quote.preview?.charged === replacement.amount)
+        void this.continue();
+    }
     if (this.quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
     const wait = (this.opts.cashScreen() ? this.#keyRead : this.quoteKey !== "") ? 150 : 0;

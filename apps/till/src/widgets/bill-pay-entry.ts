@@ -115,6 +115,7 @@ export class BillPayEntry {
     const pay = this.pay;
     if (!countedPaid(pay.balance) || !pay.checkPending) return null;
     return html`<till-paid-screen
+      data-counted-paid
       .heading=${t("paid.title")}
       .subtitle=${pay.billName}
       .backLabel=${pay.paidBack || pay.openingBack || pay.tableName || t("action.back")}
@@ -240,8 +241,7 @@ export class BillPayEntry {
             return;
           if (method !== "card") return this.opts.quietMethod(method);
           this.opts.setMethod("card");
-          this.opts.setAskingSecondCard(true);
-          this.pay.payHistory?.enterPayChild("second-card");
+          this.charge.chargeReplacement(replacement!.applied);
         });
       });
     };

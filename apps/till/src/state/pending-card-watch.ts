@@ -34,10 +34,10 @@ export function watchReaderChoice(
   shown: () => BillBalance | null | undefined,
   refresh: (id: string) => Promise<unknown> | undefined,
 ) {
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let timer: ReturnType<typeof liveGate> | undefined;
   let reading = false;
   function stop() {
-    clearInterval(timer);
+    timer?.stop();
     timer = undefined;
   }
   host.addController({
@@ -50,16 +50,21 @@ export function watchReaderChoice(
         )
       )
         return stop();
-      timer ??= setInterval(() => {
-        const bill = shown();
-        if (!bill || reading || host.busy || document.hidden) return;
-        reading = true;
-        void Promise.resolve(refresh(bill.workingOrderId))
-          .catch(() => undefined)
-          .finally(() => {
-            reading = false;
-          });
-      }, 10_000);
+      timer ??= liveGate(undefined, {
+        types: [],
+        quietWhileConnected: false,
+        intervalMs: 10_000,
+        run: () => {
+          const bill = shown();
+          if (!bill || reading || host.busy || document.hidden) return;
+          reading = true;
+          void Promise.resolve(refresh(bill.workingOrderId))
+            .catch(() => undefined)
+            .finally(() => {
+              reading = false;
+            });
+        },
+      });
     },
     hostDisconnected: stop,
   });

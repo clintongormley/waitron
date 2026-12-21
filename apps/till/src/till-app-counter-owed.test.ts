@@ -733,8 +733,13 @@ it.each(["timeout", "reopened"])(
       .mockResolvedValue({
         outcome: "pending",
         payment,
-        balance: { ...held, reserved: "0.00", payments: [...balance.payments, payment] },
+        balance: { ...held, payments: [...balance.payments, payment] },
       });
+    expect.soft(text(button("[data-no-answer]"))).toBe("No answer");
+    const check = button("[data-check-pending]")!.getBoundingClientRect();
+    const count = button("[data-count-paid]")!.getBoundingClientRect();
+    expect.soft(count.left - check.right).toBeCloseTo(8, 0);
+    expect.soft(count.width).toBeCloseTo(check.width, 0);
     expect(button("[data-count-paid]")).not.toBeNull();
     button("[data-count-paid]")!.click();
     await flush(el, 8);
@@ -754,6 +759,10 @@ it.each(["timeout", "reopened"])(
     });
     expect(button("[data-count-paid]")).toBeNull();
     expect(button("[data-counted-paid]")?.textContent).toContain(t("paid.title"));
+    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    expect(text(screen.querySelector("[data-bill-totals]"))).toContain(
+      t("bill_pay.counted_pending"),
+    );
     expect(button(".pay-card, .pay")).toBeNull();
     expect(button("[data-check-pending]")).not.toBeNull();
     expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));

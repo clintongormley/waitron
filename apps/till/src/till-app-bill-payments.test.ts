@@ -7971,10 +7971,9 @@ describe("till-app: a bill payment on the card reader", () => {
         expect.objectContaining({ choice: "replace" }),
       );
       if (method === "card") {
-        await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("40.00"));
-        expect(sent()).toHaveLength(1);
-        await press(el, "[data-pay-card-ask-take]");
+        expect(inDialog(el, "[data-pay-card-ask-take]")).toBeNull();
         await expect.poll(() => sent().length).toBe(2);
+        expect(sent()[1]).toMatchObject({ applied: "40.00", entry: "reader" });
         return;
       }
       if (decision === "count-paid") {

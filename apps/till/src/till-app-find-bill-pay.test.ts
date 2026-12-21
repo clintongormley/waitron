@@ -3237,5 +3237,15 @@ it.each([
       expect.objectContaining({ choice }),
     );
     expect(button(choice === "replace" ? "[data-cash-pay]" : "till-paid-screen")).toBeTruthy();
+    if (choice === "count-paid") {
+      await pageAt(390, 844);
+      setLocale("es");
+      el.requestUpdate();
+      await flush(el, 5);
+      await document.fonts.ready;
+      const bar = button("till-paid-screen")!.shadowRoot!.querySelector("wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    }
   },
 );
