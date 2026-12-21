@@ -121,7 +121,7 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
   Rename the shared bill venue’s table prefix with the order list, orders API and deferred close
-  assertions that read it. Its customer names, venue "Sala", devices "Barra" and "Terraza" and
+  assertions that read it. The bill venue's customer names, venue "Sala", devices "Barra" and "Terraza" and
   the fiscal fixture’s "Local principal" remain. Change the party venue’s beer selector with the
   till profile actions suite and the order venue’s sale name with the transaction receipt suite.
   The shared bill and order venues use Anna, Administrator and Sophia for staff samples.

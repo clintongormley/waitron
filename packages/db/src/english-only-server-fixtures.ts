@@ -114,7 +114,7 @@ export const SERVER_FIXTURE_KEEPS = {
   },
   "apps/server/src/testing/bill-venue.ts": {
     reason:
-      "Spanish receipt names and the table prefix read by orders-list, orders-api and deferred-close",
+      "Until A976, Spanish receipt names and the table prefix read by orders-list, orders-api and deferred-close",
     findings: 3,
   },
   "apps/server/src/testing/deferred-close-fixture.ts": {
@@ -130,12 +130,12 @@ export const SERVER_FIXTURE_KEEPS = {
     findings: 165,
   },
   "apps/server/src/testing/order-venue.ts": {
-    reason: "Spanish sale description read back by the transaction receipt API suite",
+    reason: "Until A976, Spanish sale description read back by the transaction receipt API suite",
     findings: 2,
   },
   "apps/server/src/testing/party-venue.ts": {
     reason:
-      "Spanish beer selector used by till-api.profile-actions.test.ts and its customer-facing name",
+      "Until A976, Spanish beer selector used by till-api.profile-actions.test.ts and its customer-facing name",
     findings: 2,
   },
   "apps/server/src/testing/signed-in-till.ts": {
