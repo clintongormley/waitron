@@ -1108,7 +1108,7 @@ it("returns to editable details only after reconnect confirms an offering failur
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
 });
 
-it("labels the frozen series inputs as bases on the owner-bound review", async () => {
+it("omits series bases on the owner-bound review", async () => {
   const { app } = await mount();
   await liveVenue(app);
   await screen(app, "cert");
@@ -1118,11 +1118,7 @@ it("labels the frozen series inputs as bases on the owner-bound review", async (
     new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
   );
   const review = await screen(app, "review");
-  expect(review.shadowRoot!.textContent).toContain("Series base for simplified invoices (tickets)");
-  expect(review.shadowRoot!.textContent).toContain("Series base for full invoices");
-  expect(review.shadowRoot!.textContent).toContain("Series base for corrective receipts");
-  expect(review.shadowRoot!.textContent).toContain("Series base for corrective invoices");
-  expect(review.shadowRoot!.querySelector("[data-test=summary-seriesCode]")!.textContent).toBe("A");
+  expect(review.shadowRoot!.textContent).not.toMatch(/series/i);
 });
 
 it.each([false, true])(
