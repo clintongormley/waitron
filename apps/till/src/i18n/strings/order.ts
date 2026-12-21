@@ -293,6 +293,7 @@ export const catalanOrderEntry = {
     "Amb tants plats no s’han pogut comprovar totes les combinacions. Pot ser que n’hi hagi una de més econòmica.",
   "set_menu.folders": "Menús tancats",
   "set_menu.in_menu": "al menú",
+  "set_menu.in_named_menu": "a {name}",
   "set_menu.included": "Inclòs",
   "set_menu.many": "{n} menús tancats",
   "set_menu.none_maybe_cheaper": "Els menús tancats podrien abaratir aquest compte.",

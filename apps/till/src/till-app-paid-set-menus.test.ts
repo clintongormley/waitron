@@ -189,7 +189,7 @@ async function coursePrices(el: TillApp) {
     );
 }
 
-const COURSES = ["in menu", "in menu", "€10.00"];
+const COURSES = ["in Daily menu", "in Daily menu", "€10.00"];
 
 const OFFERS = [
   "[data-pay-sheet]",
@@ -217,7 +217,7 @@ it("keeps the in-menu price in the dish sheet", async () => {
   const facts = sheet.querySelector("wt-dish-facts")!;
   await facts.updateComplete;
   expect(facts.renderRoot.querySelector('[part="subtitle"]')!.textContent).toMatch(
-    /^in menu(?: ·|$)/,
+    /^in Daily menu(?: ·|$)/,
   );
 });
 

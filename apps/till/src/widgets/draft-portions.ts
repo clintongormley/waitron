@@ -1,9 +1,11 @@
 import { draftSelectBox } from "./row-selection.js";
-import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { decimal, sumDecimals } from "@waitron/shared";
 import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { together, type CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText } from "./set-menu-presentation.js";
+import { t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { draftPortionKey } from "../state/draft-lines.js";
 import { takesExtras } from "../state/order-line.js";
@@ -66,7 +68,22 @@ export function portionNeedsOwnRow(line: OrderLine): boolean {
   );
 }
 
+export function counterPortionIndexes(
+  lines: readonly OrderLine[],
+  keys: ReadonlyMap<number, string>,
+) {
+  const indexes = lines.map((_, index) => index);
+  return keys.size === 0
+    ? indexes
+    : portionGroups(
+        indexes,
+        (index) => keys.get(index) ?? null,
+        (index) => index,
+      ).flat();
+}
+
 interface DraftFamilyView {
+  coursePrices?: ReadonlyMap<OrderLine, CoursePrice>;
   family: readonly OrderLine[];
   indexes: readonly number[];
   expanded: boolean;
@@ -104,6 +121,12 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
   const { family, indexes, expanded, selecting, sheet } = view;
   const index = indexes[0]!;
   const name = lineProductName(family[0]!.product);
+  const price = together(
+    family.map(
+      (member) =>
+        view.coursePrices?.get(member) ?? { amount: draftLinePrice(member), covered: false },
+    ),
+  );
   const label = dishQuantityText(
     name,
     sumDecimals(family.map(({ quantity }) => decimal(quantity))),
@@ -137,9 +160,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
           : portionSummary(family[0]!, index, view.plain === true)
       }
     </span>
-    <span class="row-price"
-      >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
-    >
+    <span class="row-price">${coursePriceText(price)}</span>
     ${selecting === undefined && sheet === undefined && view.keepsOpen !== true ? html`<span class="draft-family-arrow" aria-hidden="true">${draftSplitChevron()}</span>` : nothing}
   </button>`;
   return selecting === undefined

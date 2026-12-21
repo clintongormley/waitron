@@ -297,7 +297,13 @@ it.each(["fresh", "parked"])(
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-amount]")?.textContent ?? "")
       .toContain(money(amount));
-    await price(fromPark ? "25.00" : "5.00").toBeInTheDocument();
+    if (fromPark) await price("25.00").toBeInTheDocument();
+    else {
+      await expect
+        .element(basket().getByText("+" + money("5.00"), { exact: true }))
+        .toBeInTheDocument();
+      await price("2.00").toBeInTheDocument();
+    }
     expect(total()).toContain(money(amount));
     const save = fromPark ? api.updateWorkingOrder : api.parkOrder;
     expect(vi.mocked(save).mock.lastCall?.at(-1)).toMatchObject({

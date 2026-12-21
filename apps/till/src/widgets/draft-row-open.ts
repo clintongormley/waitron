@@ -21,6 +21,8 @@ import type { savedDishView } from "./basket-adjustment-actions.js";
 import { dishFacts as savedFacts, dishSheetAction, dishSheetStyles } from "./sent-dish-sheet.js";
 import { draftRowSlotStyles } from "./row-selection.js";
 import { type DraftRowTap } from "./draft-row.js";
+import { together, type CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 import { formatMoney } from "@waitron/shared";
 import { dishUnitPrice, draftDishText } from "./dish-format.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
@@ -204,10 +206,10 @@ export class OpenDraftRow implements ReactiveController {
     group?: {
       lines: readonly OrderLine[];
       count: string;
-      price: string;
       step: (count: number) => void;
     },
     saved?: ReturnType<typeof savedDishView>,
+    prices?: ReadonlyMap<OrderLine, CoursePrice>,
   ): TemplateResult | typeof nothing {
     if (this.line(store) !== line || this.isGroupOpen(store, line) !== (group !== undefined))
       return nothing;
@@ -303,7 +305,11 @@ export class OpenDraftRow implements ReactiveController {
         ? dishUnitPrice(price, "")
         : price
       : dishUnitPrice(price, unitName(line.product));
-    const subtitle = `${unitPrice} · ${t("floor.job_not_sent")}`;
+    const members = (group?.lines ?? [line]).map((member) => prices?.get(member));
+    const included = members.every(
+      (member): member is CoursePrice => member?.covered === true && Number(member.amount) === 0,
+    );
+    const subtitle = `${included ? coursePriceText(together(members)) : unitPrice} · ${t("floor.job_not_sent")}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
         this.sheet

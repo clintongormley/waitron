@@ -100,7 +100,7 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) unprintedLineIds: ReadonlySet<string> = new Set();
   @property({ attribute: false }) setMenus: BillSetMenuState | null = null;
   @property({ attribute: false }) coursePrices?: ReadonlyMap<string, CoursePrice>;
-  #setMenuDishes = new Map<string, { setMenuId: string; price: string }>();
+  #setMenuDishes = sentMenuDishes(undefined);
 
   static override styles = sentOrdersStyles;
   @property() scope = "";

@@ -74,7 +74,7 @@ it("joins the box's portions to their own draft lines and counts each charged ex
   expect(menu!.places[1]!.dishes[0]!.options).toEqual(["Chips"]);
   expect(display.draft.get(bass)).toMatchObject({ covered: false });
   expect(display.draft.get(bass)!.partly).toBe(true);
-  expect(display.draft.get(soup)).toMatchObject({ covered: true });
+  expect(display.draft.get(soup)).toMatchObject({ covered: true, names: [daily.name] });
   expect(display.draft.get(soup)!.partly).toBeUndefined();
   expect(Number(display.draft.get(bass)!.amount)).toBe(10);
   expect(

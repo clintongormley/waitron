@@ -346,7 +346,7 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     currentOrders: null,
   });
   expect(fallbackRows(el)).toEqual([
-    ["soup", "Soup in menu"],
+    ["soup", "Soup in Daily menu"],
     ["squid", "Squid +€1.00 Cheese"],
     ["sirloin-1", "Sirloin × 2 +€10.00"],
     ["burger-1", "Burger €10.50 Cheese"],

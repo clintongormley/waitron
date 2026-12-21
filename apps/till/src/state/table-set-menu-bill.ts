@@ -79,9 +79,20 @@ export interface TableSetMenuBill {
   draft: ReadonlyMap<OrderLine, CoursePrice>;
 }
 
+export function together(prices: readonly CoursePrice[]): CoursePrice {
+  const covered = prices.every((price) => price.covered);
+  return {
+    amount: sumDecimals(prices.map((price) => price.amount)),
+    covered,
+    ...(covered && { names: [...new Set(prices.flatMap((price) => price.names ?? []))] }),
+    ...(!covered &&
+      prices.some((price) => price.covered || price.partly) && { partly: true as const }),
+  };
+}
+
 /** `covered`: every portion sits in a set menu. `partly`: some do and the rest are charged on their
  * own, so `amount` is the box's figure for the whole row. */
-export type CoursePrice = { amount: Decimal; covered: boolean; partly?: true };
+export type CoursePrice = { amount: Decimal; covered: boolean; names?: string[]; partly?: true };
 
 type Member = TillZoneMenu["structure"]["members"][number];
 
@@ -191,9 +202,15 @@ export function tableSetMenuBill(
     );
   }
 
+  function priceAt(amount: Decimal, place: Place | null): CoursePrice {
+    return place && placeOf(place)
+      ? { amount, covered: true, names: [menuRows.get(place.key)!.name] }
+      : { amount, covered: false };
+  }
+
   function addSaved(line: TabLine, amount: Decimal, place: Place | null) {
     const children = extras.get(line.lineNo) ?? [];
-    sentPrices.set(line.id, { amount, covered: placeOf(place) !== undefined });
+    sentPrices.set(line.id, priceAt(amount, place));
     const quantity = decimal(line.quantity);
     const cancelled = decimal(line.cancelledQuantity ?? "0");
     const active = subtractDecimal(quantity, cancelled);
@@ -240,14 +257,8 @@ export function tableSetMenuBill(
     scope: string,
   ) {
     const prior = draftPrices.get(line);
-    const inMenu = placeOf(place) !== undefined;
-    const covered = inMenu && (prior?.covered ?? true);
-    const partly = !covered && (inMenu || prior?.covered === true || prior?.partly === true);
-    draftPrices.set(line, {
-      amount: prior === undefined ? amount : addDecimal(prior.amount, amount),
-      covered,
-      ...(partly && { partly }),
-    });
+    const price = priceAt(amount, place);
+    draftPrices.set(line, prior === undefined ? price : together([prior, price]));
     addDish(
       {
         name: lineProductName(line.product),

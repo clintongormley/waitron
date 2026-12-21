@@ -234,9 +234,15 @@ it("shares a dish's Courses price between its unfolded dishes, as the row's own 
   el.coursePrices = new Map([["bravas", { amount: decimal("3.00"), covered: true }]]);
   await el.updateComplete;
   expect(portionTexts(el).map(([, , price]) => price)).toEqual(["+€1.00", "+€1.00", "+€1.00"]);
-  el.coursePrices = new Map([["bravas", { amount: decimal("0.00"), covered: true }]]);
+  el.coursePrices = new Map([
+    ["bravas", { amount: decimal("0.00"), covered: true, names: ["Daily menu"] }],
+  ]);
   await el.updateComplete;
-  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["in menu", "in menu", "in menu"]);
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual([
+    "in Daily menu",
+    "in Daily menu",
+    "in Daily menu",
+  ]);
 });
 
 it("gives the dishes of a row whose lines do not all have a Courses price the bill's price, as the row has", async () => {
