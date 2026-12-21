@@ -3,7 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { restoreGl } from "../../setup/src/i18n/strings/restore-gl.js";
 import { guideRoot } from "./guide-catalogue.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
@@ -52,7 +51,10 @@ function escaped(phrase: string): RegExp {
   return new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
 }
 
-const glField = restoreGl["restore_bucket.field.bucket"];
+const glSetup = new URL("../../setup/src/i18n/strings/restore-gl.ts", import.meta.url);
+const glField = readFileSync(glSetup, "utf8").match(
+  /"restore_bucket\.field\.bucket":\s*"([^"]+)"/,
+)![1]!;
 const glWord = glField.split(" ").at(-1)!;
 
 // "Bucket" is the storage provider's word: a page says it only to name the field a person fills in
