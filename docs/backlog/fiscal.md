@@ -190,7 +190,7 @@ printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with non
 prints and they are recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Piece 5 still owes giving the difference back
 (`correctAdvance`), a whole Give back on a waiting payment, Complete for a booked booking whose
-payment a bill took off, and recording the VAT given back with the workbook's columns; D4's tip choice is
+payment a bill took off, and recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance

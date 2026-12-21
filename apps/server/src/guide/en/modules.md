@@ -96,6 +96,10 @@ sent, and it is in **Find a bill or receipt** on the till,
 where you can print it or email an invoice correction
 ([Find a bill or receipt](table-service.md#find-a-bill)).
 
+In **Download for accountant (XLSX)**, the corrected receipt or invoice's row shows the money you
+kept, less its VAT, under **Kept as compensation (EUR)**, that VAT under **VAT the customer could ask
+back (EUR)**, or the money you refunded under **Refunded to the customer (EUR)**.
+
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 
 As an administrator, choose **Turn off** or **Turn on** in the module's row menu and confirm.

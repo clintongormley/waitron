@@ -105,6 +105,10 @@ imprimir així, no s’envien, i són a **Busca un compte o tiquet** a la caixa,
 pots imprimir-los o enviar per correu una correcció de factura
 ([Busca un compte o tiquet](table-service.md#find-a-bill)).
 
+A **Descarrega per a la gestoria (XLSX)**, la fila del tiquet o la factura corregits mostra els
+diners que et quedes, sense el seu IVA, a **Retingut com a indemnització (EUR)**, este IVA a **IVA
+que el client podria reclamar (EUR)**, o els diners que has retornat a **Retornat al client (EUR)**.
+
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 
 Com a administrador, tria **Desactiva** o **Activa** al menú de la fila del mòdul i confirma.

@@ -40,6 +40,10 @@ read its output. No test was run for this plan.
 Each lands on its own: 5a-ii and 5b need 5a-i's table, nothing else; 5c needs 5a-i's table and lane
 F's path. Sizes are estimates from the task lists, not counts.
 
+5b was split on 2026-12-21 (lane N's 5b revision, cleared by the watcher at 17:34): **5b-w** adds
+the workbook's three columns alone; **5b-v**, recording the VAT handed back, is held for the
+adviser's Q9 and the owner. Task 7 below says what of the 5b row and bullet is no longer true.
+
 **5a-ii's additions are the watcher's, not the owner's.** The whole Give back on the ⋮ menu, booked
 to completed and the Complete button came from the watcher's clearance of 6 Dec 04:51, not from the
 owner's words. When 5a-ii's drawing goes to the owner, the question says so and asks the owner for
@@ -343,6 +347,7 @@ files:
   customer had the VAT back on request (D8); no invoice is filed for it. **Download for accountant
   (XLSX)** on Sales & takings shows, on each booking payment's corrective, **Kept as compensation**,
   **Given back** and **VAT the customer could ask back** (D8; the last reads 0.00 once given back).
+  (2026-12-21: split into 5b-w and 5b-v; see Task 7's pointer.)
 - **5c.** At the till, when a booking payment is more than the meal, **Take off**'s refusal offers
   **Refund the difference** beside piece 4's **Keep the difference** (D4).
 
@@ -659,6 +664,25 @@ The whole task is "Task 6 re-planned (PR 5c)" in the revision above; re-read it 
 lane F's 3a–3c have landed, before building.
 
 ### Task 7 (5b): VAT given back, and the accountant workbook
+
+As built for 5b-w (2026-12-21; lane N's 5b revision, cleared by the watcher at 17:34). Where this
+task and the revision differ, the revision won; the text below it is the plan as first written.
+
+- Built: three columns after **Advance payment** (not "Payment on account"): **Kept as
+  compensation (EUR)**, **Refunded to the customer (EUR)** (not "Given back") and **VAT the customer
+  could ask back (EUR)**, filled by `listAccountantExport`, not `readAccountantInvoices`, on the
+  corrective's first line. A kept payment reads its amount less the VAT its corrective took off,
+  and that VAT: K1 reads 36.36 and 3.64, not "kept 40.00, VAT 3.64".
+- `accountant-export.test.ts`'s heading checks changed: they pin the heading tail and its count,
+  which three new columns cannot leave alone.
+- Held as 5b-v, for the adviser's Q9 (now at `2026-11-19-adviser-advances.md:573-576`, not
+  `:549-552`) and the owner: the VAT button. D8 asks for the report, not the record. If it is built,
+  it uses one code, `advance.vat_not_owed` (neither `advance.nothing_kept` nor
+  `advance.vat_already_given_back` exists), the route helper `gated(…, withIssuance)` (there is no
+  `gatedIssuance`), records per payment rather than per booking, and does not say "Give back the
+  VAT (3,64 €)".
+- 5a-i landed, so "Waits for 5a-i on main" is done. 5a-i also records a payment as refunded in
+  cash, still moving no money in Waitron, which "5a and 5b move no money" does not mention.
 
 **Waits for** 5a-i on main.
 
