@@ -374,7 +374,7 @@ Verás **Ponlle nome a este tema** ao gardar por primeira vez o tema de Waitron 
 ao gardar como tema novo, ao facer unha copia e ao cambiar o nome. Usa de 1 a 60 caracteres.
 Os espazos do comezo e do final elimínanse. Non podes repetir nomes aínda que cambies as
 maiúsculas. Se xa tes «Terraza», ao escribir «terraza» verás «Xa hai un tema con ese nome.» O nome «Waitron» está reservado
-para o tema incorporado en calquera combinación de maiúsculas e minúsculas.
+para o tema integrado en calquera combinación de maiúsculas e minúsculas.
 
 Ao cambiar o nome non aparece **Úsao agora en todas as pantallas** e o aspecto das pantallas
 segue igual. Nas demais ocasións verás o interruptor.
