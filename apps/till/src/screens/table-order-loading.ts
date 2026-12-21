@@ -38,12 +38,8 @@ export const tableOrderLoadingStyles = [
       block-size: 100%;
     }
 
-    .loading-screen .side-by-side {
-      min-block-size: 0;
-    }
-
-    .loading-screen .side-by-side > * {
-      max-block-size: 100%;
+    .loading-screen .browsing {
+      background: var(--wt-color-surface);
       overflow: auto;
     }
 
@@ -100,7 +96,7 @@ export function tableOrderLoading({
   );
   return html`
     <section
-      class="screen loading-screen"
+      class=${wide ? "screen loading-screen columns" : "screen loading-screen"}
       ?data-embedded=${embedded}
       data-order-id=${orderId ?? nothing}
       aria-label=${t("table.title")}
@@ -110,7 +106,6 @@ export function tableOrderLoading({
       <wt-top-bar
         data-order-top-bar
         single-line
-        ?data-beside=${wide}
         .heading=${table === undefined ? t("table.title") : detailsHeading(table, table.today?.joinName ?? null)}
         .subtitle=${guests == null ? "" : countText(guests, "table.menu_guests", "table.menu_guest")}
       ></wt-top-bar>

@@ -2104,10 +2104,13 @@ describe("A768 the order screen shows at once", () => {
           .toBeTruthy();
         const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
         const pane = screen.querySelector(".draft-pane");
-        if (pane)
-          expect(pane.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            bar.getBoundingClientRect().top + 0.5,
-          );
+        if (width === 1280) expect(pane).not.toBeNull();
+        if (pane) {
+          const title = screen.querySelector("[data-order-top-bar]")!;
+          const { top, bottom } = pane.getBoundingClientRect();
+          expect.soft(top).toBeCloseTo(title.getBoundingClientRect().bottom, 0);
+          expect(bottom).toBeCloseTo(bar.getBoundingClientRect().top, 0);
+        }
         await navigate(el, "Tables");
         await waitForTableExit(el);
         expect(floor(el)).not.toBeNull();
