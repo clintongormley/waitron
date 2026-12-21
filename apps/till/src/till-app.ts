@@ -3542,7 +3542,6 @@ export class TillApp extends LitElement {
     if (table) void this.#partyKitchenNote.start(event.detail, editor);
     else void this.#counterKitchenNote.start(event.detail, editor);
   }
-
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
