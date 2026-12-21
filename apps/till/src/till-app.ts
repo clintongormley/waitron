@@ -5870,12 +5870,10 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** The server records no submission, so each tap sends a new id and a lost answer is never sent
-   * again; the bill is read again whatever the answer, so a changed excess shows its new
-   * amount. */
-  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
+  // Reread after a lost reply. Retrying with a new submission id could keep another excess.
+  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<boolean> {
     const billId = this.activeTabId;
-    if (billId === undefined) return;
+    if (billId === undefined) return false;
     const visit = this.#orderVisit;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     this.overpaidBusy = true;
@@ -5899,6 +5897,7 @@ export class TillApp extends LitElement {
     if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
     if (!this.#tableChecks.hasLeftOrder(billId, visit))
       await this.#tableReads.rereadAmounts(billId, visit, kept);
+    return kept?.status === "settled";
   }
 
   async #onCounterKeepAsTip(ask: KeepAsTipAsk): Promise<void> {

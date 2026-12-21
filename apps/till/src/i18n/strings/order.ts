@@ -439,6 +439,7 @@ export const catalanOrderEntry = {
   "table.family_unfolded": "desplegat",
   "table.finish_bill_holds_money":
     "Un compte de la taula no té res pendent però encara reté diners.",
+  "table.kept_as_tip": "{amount} de propina",
   "table.finish_overpaid": "S’han pagat {amount} de més a {bill}.",
   "table.finish_title": "Tanca {table}",
   "table.fire_group_body": "S’envia ara a l’estació: {summary}",

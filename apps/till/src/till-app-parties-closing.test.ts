@@ -2241,6 +2241,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()).not.toBeNull();
     submittingTip.answer.settle(undefined);
     await expect.poll(() => sheet()?.querySelector("wt-menu-row")?.label).toBe("Bill 2 · €30.00");
+    await expect.poll(() => sheet()?.querySelector("wt-menu-row")?.value).toBe("€6.00 kept as tip");
+    expect(
+      sheet()!.querySelector("wt-menu-row")!.shadowRoot!.querySelector('wt-icon[name="check"]'),
+    ).not.toBeNull();
     const row = sheet()!.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".row")!;
     expect(getComputedStyle(row).paddingInline).toBe("0px");
     expect(button("[data-finish-settled]")?.disabled).toBe(true);
@@ -2259,6 +2263,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     floorUnavailable = false;
     button("[data-finish-retry]")!.click();
     await expect.poll(() => button("[data-finish-settled]")?.disabled).toBe(false);
+    expect(Array.from(sheet()!.querySelectorAll("wt-menu-row"), (item) => item.value)).toEqual([
+      "€2.00 kept as tip",
+      "€6.00 kept as tip",
+    ]);
     expect(api.finishTable).toHaveBeenCalledOnce();
     button("[data-finish-settled]")!.click();
     await expect

@@ -135,7 +135,7 @@ export function finishOverpaidBlocks(
 
 interface FinishOverpaidSheet {
   table: string;
-  paid: { label: string; total: string }[];
+  paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
   reading: boolean;
@@ -173,10 +173,10 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     <h2 class="sheet-title" slot="heading">${title}</h2>
     <div class="finish-overpaid-bills">
       ${view.paid.map(
-        ({ label, total }) =>
+        ({ label, total, kept }) =>
           html`<wt-menu-row
             .label=${`${label} · ${formatMoney(total, currentLocale())}`}
-            .value=${t("table.bill_paid")}
+            .value=${kept === undefined ? t("table.bill_paid") : fill(t("table.kept_as_tip"), { amount: formatMoney(kept, currentLocale()) })}
             check
           ></wt-menu-row>`,
       )}

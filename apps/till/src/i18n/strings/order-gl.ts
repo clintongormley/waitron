@@ -418,6 +418,7 @@ export const galicianOrderEntry = {
   "table.family_unfolded": "despregado",
   "table.finish_bill_holds_money":
     "Unha conta desta mesa non ten nada pendente, pero aínda retén diñeiro.",
+  "table.kept_as_tip": "{amount} de propina",
   "table.finish_overpaid": "En {bill} pagáronse {amount} de máis.",
   "table.finish_title": "Pecha {table}",
   "table.fire_group_body": "Envíase agora á estación: {summary}",

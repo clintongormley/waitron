@@ -569,7 +569,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
   December 2026). The server still needs to connect refunds to advance corrections and deliver both
   receipts. Finish still needs the two-payment refund.
-  Remove the last-dish and below-advance refusals. Finish the Handed over and settled rows, then add
+  Remove the last-dish and below-advance refusals. Finish Handed over, then add
   next-morning review of kept tips (owner, 20 December 2026).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
