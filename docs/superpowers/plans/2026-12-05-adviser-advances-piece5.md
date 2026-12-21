@@ -241,13 +241,16 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
    _Changed 21 Dec 2026 (watcher, questions.md 09:24; built in 5a-p): that notice no longer floats;
    it takes its own space between the date picker and the list and pushes the rows down._
-   _Changed 21 Dec 2026 (owner, 17:54, built in 5a-p): the emailed line reads "The corrected
-   receipt will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The
-   corrected receipt and invoice …"; "A corrected receipt will be emailed to the customer." when
-   another line names the same kind); the Find a bill line is gone, and a corrective going neither
-   by email nor to a printer gets no line. The notice names each document by its own number and the
-   guest: "Corrected receipt R/7 for Acme SL: not sent" («Ticket corregido R/7 de Acme SL: sin
-   enviar»), and No-show and Cancel answer `{"correctives":[{saleId,invoiceNumber,emailed}]}`._
+   _Changed 21 Dec 2026 (owner, 17:54, built in 5a-p): the emailed line reads "The corrected receipt
+   will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The corrected
+   receipt and invoice …"; "A corrected receipt will be emailed to the customer." when another line
+   names the same kind); the Find a bill line is gone, and a corrective going neither by email nor
+   to a printer gets no line. (Note 2026-12-21, watcher 19:03: since 2010419aef a line says "A" when
+   the same No-show or Cancel corrects another document of that kind that the line does not cover,
+   whether that one goes another way or gets no line.) The notice names each document by its own
+   number and the guest: "Corrected receipt R/7 for Acme SL: not sent" («Ticket corregido R/7 de
+   Acme SL: sin enviar»), and No-show and Cancel answer
+   `{"correctives":[{saleId,invoiceNumber,emailed}]}`._
 4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
    "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
    {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES

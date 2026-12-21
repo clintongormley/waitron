@@ -85,11 +85,11 @@ Elige **Enviar por correo** para enviar el ticket o la factura a la dirección q
 móvil, elige el documento por su número en el menú de la fila.
 
 Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** y
-**Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente y cómo le llega el ticket o la
-factura corregidos. Elige **Quedarse con** el importe para conservar el dinero, o **Devolver** el
-importe **en efectivo** para registrarlo como devuelto en efectivo. En los dos casos, Waitron
-rectifica a cero el ticket o la factura del pago en ese momento. **Volver** en el diálogo lo
-cierra y deja la reserva como estaba.
+**Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente y, cuando el ticket o la
+factura corregidos se envían por correo o se imprimen, cómo le llegan. Elige **Quedarse con** el
+importe para conservar el dinero, o **Devolver** el importe **en efectivo** para registrarlo como
+devuelto en efectivo. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
+ese momento. **Volver** en el diálogo lo cierra y deja la reserva como estaba.
 
 En esa reserva, **No presentada** y **Cancelar** necesitan el permiso **Emitir tickets y facturas
 rectificativos** además de **Gestionar reservas**. Sin ellos, el diálogo lo indica y mantiene sus
