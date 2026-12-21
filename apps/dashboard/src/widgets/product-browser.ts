@@ -1,4 +1,4 @@
-import { categoryColor, type CalendarColour } from "@waitron/shared";
+import type { CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -31,9 +31,12 @@ import {
   saveCategoryName,
   renamedCategory,
   categoryWithDescendants,
+  chooserInheritedColor,
+  colorHeading,
+  type ColorTarget,
 } from "./category-form.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -148,10 +151,7 @@ export class ProductBrowser extends LitElement {
   @state() private nameError = "";
   /** The colour chosen in the open name box; undefined until one is. */
   @state() private nameColor: CalendarColour | null | undefined = undefined;
-  /** Whose colour the chooser is open for: a category's row, the name box, or All products' row. */
-  @state() private colorTarget:
-    { kind: "row"; category: CategorySummary } | { kind: "box" } | { kind: "default" } | null =
-    null;
+  @state() private colorTarget: ColorTarget | null = null;
   @state() private colorBusy = false;
   @state() private colorErrors: Record<string, string> = {};
 
@@ -977,18 +977,6 @@ export class ProductBrowser extends LitElement {
       this.colorBusy = false;
     }
   }
-  #colorHeading(renamed: CategorySummary | undefined): string {
-    const target = this.colorTarget;
-    const name =
-      target?.kind === "row"
-        ? target.category.name
-        : target?.kind === "default"
-          ? t("folders.all_products")
-          : renamed?.name;
-    return name === undefined
-      ? t("folders.new_color_heading")
-      : fill("folders.color_heading", { name });
-  }
   #resetSelection(): void {
     this.#availability.dismissBatchNotice(true);
     this.selected = [];
@@ -1025,20 +1013,6 @@ export class ProductBrowser extends LitElement {
 
   get #hasRowsToActOn(): boolean {
     return !this.#emptyProducts || (this.view === "tree" && this.categories.length > 0);
-  }
-
-  #chooserInheritedColor(renamed: CategorySummary | undefined): CalendarColour | null | undefined {
-    const target = this.colorTarget;
-    if (!target || target.kind === "default") return undefined;
-    const categories = new Map(this.categories.map((category) => [category.id, category]));
-    const draft = this.nameDraft;
-    const parent =
-      target.kind === "row"
-        ? (categories.get(target.category.id) ?? target.category).parentId
-        : draft?.kind === "create"
-          ? draft.parentId
-          : (renamed?.parentId ?? null);
-    return categoryColor(parent, categories, this.defaultColor);
   }
 
   override render() {
@@ -1217,7 +1191,7 @@ export class ProductBrowser extends LitElement {
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}
         .busy=${this.colorBusy}
-        heading=${this.colorTarget ? this.#colorHeading(renamed) : ""}
+        heading=${this.colorTarget ? colorHeading(this.colorTarget, renamed) : ""}
         .color=${
           this.colorTarget?.kind === "row"
             ? this.colorTarget.category.color
@@ -1225,7 +1199,12 @@ export class ProductBrowser extends LitElement {
               ? this.defaultColor
               : boxColor
         }
-        .inheritedColor=${this.#chooserInheritedColor(renamed)}
+        .inheritedColor=${chooserInheritedColor(
+          this.colorTarget,
+          this.nameDraft,
+          this.categories,
+          this.defaultColor,
+        )}
         .users=${menuColourUsers(
           this.categories,
           this.colorTarget?.kind === "row" ? this.colorTarget.category.id : renamed?.id,
