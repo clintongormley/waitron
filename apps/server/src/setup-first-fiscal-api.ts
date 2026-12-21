@@ -483,6 +483,8 @@ export function mountSetupFirstFiscalApi(
       }
       const edit =
         c.req.header("X-Waitron-Setup-Owner") === undefined ? undefined : firstFiscalOwner(c);
+      if (edit && (await host.store.read()) === null)
+        throw new AppError("setup.attempt_conflict", {});
       const current = edit && (await host.owner.authorize(edit));
       if (
         current &&

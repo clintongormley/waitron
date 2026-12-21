@@ -132,8 +132,17 @@ it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refus
   expect(retry).toEqual({ status: "accepted" });
 });
 
-it.each(["certificate", "soap", "timeout", "unreadable", "without capture"])(
-  "reports the sample result for %s",
+const replyCases = [
+  "certificate",
+  "soap",
+  "server fault",
+  "empty fault",
+  "timeout",
+  "unreadable",
+  "without capture",
+];
+it.each(replyCases)(
+  "reports the isolated setup sample result through the submission client for %s",
   async (scenario) => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-certificate-"));
     dirs.push(stateDir);
@@ -146,6 +155,11 @@ it.each(["certificate", "soap", "timeout", "unreadable", "without capture"])(
     const now = new Date(Date.now() + 60_000);
     const certificate = makeAuthority().issue();
 
+    const fault =
+      scenario === "server fault"
+        ? "<faultcode>env:Server</faultcode><faultstring>Codigo[103].Internal error</faultstring>"
+        : "";
+    const envelope = `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault>${fault}</env:Fault></env:Body></env:Envelope>`;
     let sends = 0;
     const args: Parameters<typeof submitFiscalReadiness>[0] = {
       captureReply: scenario !== "without capture",
@@ -175,6 +189,7 @@ it.each(["certificate", "soap", "timeout", "unreadable", "without capture"])(
                 fetchFor: () => ({
                   fetch: async () => {
                     if (++sends > 1) throw new Error("timeout");
+                    if (scenario.endsWith("fault")) return new Response(envelope, { status: 500 });
                     if (scenario === "soap")
                       return new Response(
                         '<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:Client</faultcode><faultstring>Codigo[4112].Certificate refused.</faultstring></env:Fault></env:Body></env:Envelope>',
@@ -220,6 +235,13 @@ it.each(["certificate", "soap", "timeout", "unreadable", "without capture"])(
       expect(result).toEqual({
         status: "rejected",
         rejections: [{ code: "4112", message: "Certificate refused." }],
+      });
+      return;
+    }
+    if (scenario === "empty fault") {
+      expect(result).toEqual({
+        status: "uncertain",
+        reply: { status: 500, receivedAt: expect.any(String), body: envelope },
       });
       return;
     }

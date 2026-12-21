@@ -45,7 +45,7 @@ async function testVenue(
       ...input,
     });
   }
-  // Shop edits do not change the fiscal binding or rename the isolated sample venue.
+  // Trading name edits do not change the fiscal binding or rename the isolated sample venue.
   const saved = await readVenue(db);
   return recoverProvisionedVenue(
     db,
@@ -168,6 +168,9 @@ export async function submitFiscalReadiness(args: {
           skipRetryMs: 0,
           setupSample: args.captureReply
             ? {
+                unavailable() {
+                  reply = undefined;
+                },
                 refused(code, message) {
                   refusal = { status: "rejected", rejections: [{ code, message }] };
                 },

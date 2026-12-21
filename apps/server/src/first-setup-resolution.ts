@@ -107,7 +107,7 @@ function unused(state: FirstSetupState) {
       attempt.result === null &&
       Object.keys(attempt.inputs).length === 0 &&
       attempt.history.every((event) =>
-        ["claim", "candidates", "checked", "abandoned"].includes(event.kind),
+        ["claim", "edit", "candidates", "checked", "abandoned"].includes(event.kind),
       ),
   );
 }

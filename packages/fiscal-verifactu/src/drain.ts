@@ -9,11 +9,7 @@ import { AppError, isAppError, jobOrigin } from "@waitron/shared";
 import type { ErrorParams, SaleId } from "@waitron/shared";
 import { setTimeout as delay } from "node:timers/promises";
 import type { FiscalDutyDeps } from "@waitron/fiscal";
-import {
-  VerifactuTransportError,
-  MAX_REGISTROS_POR_ENVIO,
-  resolveEstadoEfectivo,
-} from "@waitron/verifactu";
+import { MAX_REGISTROS_POR_ENVIO, resolveEstadoEfectivo } from "@waitron/verifactu";
 import type {
   Cabecera,
   EnvioRegistro,
@@ -24,7 +20,7 @@ import type {
   VerifactuClient,
   RegistroAlta,
 } from "@waitron/verifactu";
-import type { DrainClient } from "./aeat-transport.js";
+import { reportSampleFault, type DrainClient } from "./aeat-transport.js";
 import {
   certificateNotAccepted,
   clearCertificateRefusal,
@@ -432,13 +428,7 @@ async function drainDue(
       if (certificateNotAccepted(error)) {
         refused = client.certificateFingerprint?.() ?? null;
         sample?.refused("fiscal.certificate_not_accepted", null);
-      } else if (sample && error instanceof VerifactuTransportError && error.kind === "soap") {
-        const match = /^Codigo\[(\d+)\]\.(.*)$/s.exec(error.faultReason ?? "");
-        sample.refused(
-          match?.[1] ?? error.faultCode ?? "",
-          match?.[2] ?? error.faultReason ?? null,
-        );
-      }
+      } else if (sample) reportSampleFault(sample, error);
       const failure = rememberTechnicalFailure(
         db,
         environment,

@@ -27,7 +27,10 @@ export interface FiscalDutyDeps {
   readonly environment: DeploymentEnvironment;
   readonly skipRetryMs: number;
   /** Only the isolated, explicitly requested setup submission can bypass local retry delays. */
-  readonly setupSample?: { refused: (code: string, message: string | null) => void };
+  readonly setupSample?: {
+    unavailable: () => void;
+    refused: (code: string, message: string | null) => void;
+  };
   readonly observeTestReply?: (reply: { status: number; receivedAt: string; body: string }) => void;
   readonly log?: FiscalDutyLog;
   readonly observeAuthorityTime?: (sample: {

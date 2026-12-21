@@ -59,7 +59,7 @@ row when another clock reads the box's minute), then **The box**, **This device*
 **Both times are wrong**. **The box** and **Both times are wrong** send nothing and say to correct
 this device's time and reconnect (the same file's "%s: clocks that differ show one time per clock,
 ask which is correct; The box and Both times are wrong send nothing"). **This device** sets the box's clock
-from the device showing the page, under the owner's pass, and the page then makes the series with
+from the device showing the page, using the browser’s hold on the setup attempt, and the page then makes the series with
 nobody pressing (the same file's "after Proceed on clocks that differ, This device sets the box's
 clock and the series are made with nobody pressing"); a refusal says what happened and what to do
 (the same file's "in %s a refusal for %s says what happened and what to do, compares nothing and
