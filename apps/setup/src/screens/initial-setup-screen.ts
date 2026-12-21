@@ -47,6 +47,11 @@ export class InitialSetupScreen extends LitElement {
   @property({ attribute: false }) session!: FirstSetupSession;
   @property({ attribute: false }) contributions: readonly SetupContribution[] = [];
   @property({ attribute: false }) offerings: readonly { module: string; version: string }[] = [];
+  @property({ attribute: false }) flow?: {
+    beforeSelection(): Promise<boolean>;
+    selectionFailed(error: unknown): void;
+    ready(): void;
+  };
   @property() locale = "en-GB";
   @state() private moduleScreens: HTMLElement[] = [];
   @state() private unavailable = true;
@@ -137,6 +142,8 @@ export class InitialSetupScreen extends LitElement {
             return value.request;
           };
           const api: InitialSetupActions = {
+            beforeSelection: this.flow?.beforeSelection,
+            selectionFailed: this.flow?.selectionFailed,
             reissueNodeKey: () =>
               run(async () => {
                 const password = await this.#password("node-key-reissue");
@@ -178,7 +185,10 @@ export class InitialSetupScreen extends LitElement {
                 return pending === undefined ? request() : pending;
               }),
             request: () => run(request),
-            importInput: (input) => run(() => this.session.importInput(module, input)),
+            importInput: async (input) => {
+              await run(() => this.session.importInput(module, input));
+              this.flow?.ready();
+            },
             enrol: (key, comparison) => run(() => this.session.enrol(module, key, comparison)),
             confirm: (statement) =>
               run(async () => {
@@ -230,6 +240,7 @@ export class InitialSetupScreen extends LitElement {
     resolve?.(password);
   }
   override render() {
+    if (this.flow && !this.unavailable) return html`${this.moduleScreens}`;
     const t = initialSetupWords(this.locale);
     const canContinue =
       !this.unavailable &&

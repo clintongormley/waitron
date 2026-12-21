@@ -1733,6 +1733,8 @@ export class SetupApp extends LitElement {
     this.firstReady = false;
     this.#firstReplacing = false;
   }
+  @state()
+  private firstFlow?: import("./screens/initial-setup-screen.js").InitialSetupScreen["flow"];
   async #claimFirstSetup(provision = false): Promise<void> {
     if (this.firstOwnerBusy) return;
     const submitted = structuredClone(this.draft);
@@ -1781,16 +1783,27 @@ export class SetupApp extends LitElement {
       if (provision) {
         this.#firstReplacing = false;
         session.reviewing = true;
-        const test = await this.#runFiscalTest();
-        if (!current()) return;
-        if (test.status === "rejected" || test.status === "uncertain") {
-          this.fiscalResult = test;
-          this.screen = "review";
-        } else {
-          session.reviewing = false;
-          this.#acceptFirstIdentity();
-          this.screen = "first-setup";
-        }
+        await new Promise<void>((ready, selectionFailed) => {
+          this.firstFlow = {
+            beforeSelection: async () => {
+              const test = await this.#runFiscalTest();
+              if (!current()) return false;
+              if (test.status !== "rejected" && test.status !== "uncertain") return true;
+              this.fiscalResult = test;
+              this.screen = "review";
+              ready();
+              return false;
+            },
+            selectionFailed,
+            ready,
+          };
+        });
+        if (!current() || this.fiscalResult) return;
+        session.reviewing = false;
+        this.#acceptFirstIdentity();
+        this.firstReady = true;
+        this.firstFlow = undefined;
+        await this.#provision();
         return;
       }
       this.#acceptFirstIdentity();
@@ -1832,7 +1845,10 @@ export class SetupApp extends LitElement {
       this.screen = "first-owner";
       this.firstOwnerError = this.#describeRepairError(error, noReply);
     } finally {
-      if (current()) this.firstOwnerBusy = false;
+      if (current()) {
+        this.firstOwnerBusy = false;
+        this.firstFlow = undefined;
+      }
     }
   }
   #describeFirstError(error: unknown, stage: "read" | "abandon" | "activate"): Message {
@@ -2116,6 +2132,9 @@ export class SetupApp extends LitElement {
       this.reviewError = undefined;
       return this.#claimFirstSetup(true);
     }
+    return this.#provision();
+  }
+  async #provision(): Promise<void> {
     if (this.#firstSession && (!this.firstReady || this.#firstSession.recoveryRequired)) {
       this.firstReady = false;
       this.screen = "first-owner";
@@ -3401,14 +3420,25 @@ export class SetupApp extends LitElement {
         ></setup-review-screen>`;
       case "provisioning":
         return html`<setup-provisioning-screen
-          data-test="screen-provisioning"
-          .legalName=${this.draft.venue?.legalName}
-          .onboardingIntent=${this.draft.mode}
-          .message=${this.provisionMessage?.()}
-          .canRetry=${this.provisionCanRetry}
-          .reloadLabel=${this.provisionReloadLabel?.()}
-          .canReset=${this.provisionCanReset}
-        ></setup-provisioning-screen>`;
+            data-test="screen-provisioning"
+            .legalName=${this.draft.venue?.legalName}
+            .onboardingIntent=${this.draft.mode}
+            .message=${this.provisionMessage?.()}
+            .canRetry=${this.provisionCanRetry}
+            .reloadLabel=${this.provisionReloadLabel?.()}
+            .canReset=${this.provisionCanReset}
+          ></setup-provisioning-screen
+          >${
+            this.firstFlow
+              ? html`<setup-initial-setup-screen
+                  .session=${this.#firstSession}
+                  .offerings=${this.firstOfferings}
+                  .contributions=${SETUP_MODULES}
+                  .locale=${currentLocale()}
+                  .flow=${this.firstFlow}
+                ></setup-initial-setup-screen>`
+              : nothing
+          }`;
       case "reset":
         return html`<setup-reset-screen
           data-test="screen-reset"

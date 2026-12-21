@@ -301,7 +301,7 @@ export class FirstSetupHour extends LitElement {
   #delivery?: ReturnType<typeof createRecoveryDelivery<void>>;
   #reference?: InitialSetupRecoveryReference;
   #wait = new ClockWait<Selected>(this, () => void this.#run(true));
-  /** Proceed was pressed and no field has changed since: the page carries on to the series. */
+  #tested = false;
   #confirmed = false;
   /** The box had recorded a wait before this page asked it for one or any field changed. */
   #recordedWait = false;
@@ -344,6 +344,11 @@ export class FirstSetupHour extends LitElement {
     }
     if (changed.has("context") || changed.has("api")) {
       this.#clear();
+      this.#tested = false;
+      if (this.api?.beforeSelection) {
+        this.draft.reviewed = true;
+        this.#confirmed = true;
+      }
       void this.#run();
     }
   }
@@ -436,7 +441,10 @@ export class FirstSetupHour extends LitElement {
       const comparison = press ? await this.#wait.confirm(send) : await readClocks(send);
       this.comparison = comparison;
       const { clock } = comparison;
-      if (clock.releaseBlocked || clock.rangeBlocked) return this.#wait.show();
+      if (clock.releaseBlocked || clock.rangeBlocked) {
+        if (api.selectionFailed) return api.selectionFailed({ code: "sif.allocation_invalid" });
+        return this.#wait.show();
+      }
       const claimed = context.status === "claimed";
       if (claimed && !clock.secondClock) return this.#wait.waitForSecondClock();
       if (!this.#confirmed && !recorded) {
@@ -450,6 +458,14 @@ export class FirstSetupHour extends LitElement {
       }
       const select = claimed ? this.#wait.toSelect(comparison) : undefined;
       if (claimed && !select) return;
+      if (api.beforeSelection && !this.#tested) {
+        this.sending = undefined;
+        this.#clockInFlight = undefined;
+        if (!(await api.beforeSelection()) || !current()) return;
+        this.#tested = true;
+        this.busy = false;
+        return this.#run(true);
+      }
       let result: unknown;
       this.#askedOrEdited = true;
       if (select) result = await api.candidates(select, "browser-owner");
@@ -481,7 +497,13 @@ export class FirstSetupHour extends LitElement {
       this.#wait.show(undefined, result as unknown as Selected);
     } catch (error) {
       if (!current()) return;
-      if (!this.#confirmed && !recorded && clockProblem(error)?.kind === "disagreement") {
+      const problem = clockProblem(error);
+      if (
+        api.selectionFailed &&
+        (!problem || problem.kind === "later" || problem.kind === "in-use")
+      )
+        return api.selectionFailed(error);
+      if (!this.#confirmed && !recorded && problem?.kind === "disagreement") {
         this.#wait.show();
       } else {
         this.#wait.settle(error, automatic, () => {
@@ -510,6 +532,7 @@ export class FirstSetupHour extends LitElement {
     } catch (error) {
       if (current())
         this.#wait.settle(error, false, () => {
+          if (this.api.selectionFailed) return this.api.selectionFailed(error);
           this.error = true;
         });
     } finally {
@@ -730,6 +753,22 @@ export class FirstSetupHour extends LitElement {
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
     const clockOpen = clockView !== undefined && (this.draft.reviewed || clockView.differs);
+    const dialog = html`${
+      clockView
+        ? html`<wt-box-time-dialog
+            required
+            seconds
+            .locale=${locale}
+            .timeZone=${venue.timeZone}
+            .open=${clockOpen}
+            .view=${clockView}
+            @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => this.#clockAction(event, clockView)}
+            ><wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser
+          ></wt-box-time-dialog>`
+        : nothing
+    }`;
+    if (this.api.beforeSelection)
+      return html`${dialog}${problem === "second-clock" ? html`<p role="status">${t.onBox}</p>` : nothing}`;
     const action =
       sending === "yes" || sending === "device" || sending === "check-again" || clockOpen
         ? undefined
@@ -846,21 +885,7 @@ export class FirstSetupHour extends LitElement {
         undefined,
         { comparisonInDialog: clockView !== undefined },
       )}
-      ${
-        clockView
-          ? html`<wt-box-time-dialog
-              required
-              seconds
-              .locale=${locale}
-              .timeZone=${venue.timeZone}
-              .open=${clockOpen}
-              .view=${clockView}
-              @wt-box-time-action=${(event: CustomEvent<{ action: BoxTimeAction }>) => this.#clockAction(event, clockView)}
-              ><wt-language-chooser slot="help" .active=${locale} below-only></wt-language-chooser
-            ></wt-box-time-dialog>`
-          : nothing
-      }
-      ${this.#wait.counting ? this.#wait.renderWait(t) : nothing} ${failure}`;
+      ${dialog} ${this.#wait.counting ? this.#wait.renderWait(t) : nothing} ${failure}`;
   }
 }
 declare global {
