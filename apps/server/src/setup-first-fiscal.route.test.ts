@@ -996,6 +996,14 @@ it("refuses changed operator module selection before any outside-use export whil
   expect(abandon.status).toBe(200);
   expect((await f.host.store.read())?.status).toBe("abandoned");
 });
+it("refuses owned Provision over a plain connection before activation", async () => {
+  const f = await fixture();
+  const response = await f.post("/setup-api/provision", { mode: "live" }, f.headers());
+  expect(response.status).toBe(403);
+  expect((await response.json()).error.code).toBe("setup.connection_insecure");
+  expect((await f.host.store.read())?.revision).toBe(1);
+});
+
 const foreignOrigins: Record<string, string>[] = [
   { Origin: "https://elsewhere.example" },
   { Origin: "null" },

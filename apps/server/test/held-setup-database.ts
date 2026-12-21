@@ -17,7 +17,7 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
-import { hourFirstFiscalFixture } from "./hour-first-fiscal.js";
+import { hourFirstFiscalFixture, secureSetupPost } from "./hour-first-fiscal.js";
 import { migratedTemplate } from "./migrated-template.js";
 import { keepHourRecoveryDocument } from "./hour-recovery-delivery.js";
 import { MODULE, PASSWORD } from "./first-fiscal.js";
@@ -163,7 +163,7 @@ export async function heldSetup(options: HeldSetupOptions = {}): Promise<HeldSet
             pfxBase64: issued.pfx.toString("base64"),
             passphrase: issued.passphrase,
           };
-    const activated = await app.request("/setup-api/provision", {
+    const activated = await secureSetupPost(app, "/setup-api/provision", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

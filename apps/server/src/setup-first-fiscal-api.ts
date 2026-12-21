@@ -121,6 +121,9 @@ function shownSummary(value: unknown): StartAgainSummary {
     ...(unreadable && { databaseUnreadable: true as const }),
   };
 }
+function assertHttps(c: Context) {
+  if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
+}
 function assertFirstFiscalRequest(c: Context): void {
   if (!sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
   if (
@@ -300,6 +303,8 @@ export function mountSetupFirstFiscalApi(
               }),
             );
           }
+          assertHttps(c);
+          c.header("Cache-Control", "no-store");
           const persistTrading = deps.persistTrading;
           const cloudSignIn = deps.cloudSignIn;
           const cloudPublication =
@@ -805,9 +810,6 @@ export function mountFirstSetupResolutionApi(
       return c.json(inspection);
     }),
   );
-  const assertHttps = (c: Context) => {
-    if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
-  };
   if (options.summary !== undefined)
     app.post(START_AGAIN_ROUTES.summary.path, (c) =>
       boundary(c, log, async () => {
