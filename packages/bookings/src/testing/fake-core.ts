@@ -11,8 +11,8 @@
 // does unless the waiting payments are exactly those confirmed; a give-back refuses
 // `advance.not_waiting` once a credit has named the payment.
 //
-// `table.inactive`/`tab.already_open`/`advance.not_waiting` are apps/server's codes, declared here so the package's
-// production errors.ts does not claim them.
+// `table.inactive`/`tab.already_open`/`advance.not_waiting` are apps/server's codes, declared here
+// so the package's production errors.ts does not claim them.
 import "@waitron/shared";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull } from "drizzle-orm";

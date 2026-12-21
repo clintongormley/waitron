@@ -154,6 +154,17 @@ function emailPayment(saleId: string, recipient: string) {
   );
 }
 
+/** The booking payments piece 4's Pay lists as waiting for the bill `billId`, by sale. */
+async function waitingOn(billId: string): Promise<string[]> {
+  const res = await send(
+    venue().app,
+    venue().cookie,
+    "GET",
+    `/api/working-orders/${billId}/payments`,
+  );
+  return (res.json.bookingPaymentsWaiting as { saleId: string }[]).map(({ saleId }) => saleId);
+}
+
 async function takenOffAtTheTill(party: { billId: string; advanceSaleId: string }) {
   const takenOff = await send(
     venue().app,
@@ -179,10 +190,11 @@ async function chooseReceiptPrinter(receiptPrinterId: string | null) {
 afterEach(() => chooseReceiptPrinter(null));
 
 describe("giveBackBookingAdvance, from the dashboard", () => {
-  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, no money moved", async () => {
+  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, no money moved, and piece 4's waiting list no longer lists it", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const payment = await shownFor(party.advanceSaleId);
     expect(payment.amount).toBe("40.00");
+    expect(await waitingOn(party.billId)).toContain(party.advanceSaleId);
     const before = written();
 
     const credited = await giveBack(party.advanceSaleId, payment);
@@ -217,9 +229,10 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
       outcomes: before.outcomes! + 1,
       deliveries: before.deliveries! + 1,
     });
+    expect(await waitingOn(party.billId)).not.toContain(party.advanceSaleId);
   });
 
-  it("K6: R1 article_80 −1,000.00 naming Acme SL on a completed booking, given_back 1,000.00, and piece 4's waiting list no longer lists it", async () => {
+  it("K6: R1 article_80 −1,000.00 naming Acme SL on a completed booking, given_back 1,000.00", async () => {
     const party = await bookedParty(at, "Set dinner");
     await inTx(venue(), (tx) =>
       tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, party.bookingId)),
@@ -251,10 +264,6 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
       left: null,
       outcome: { kind: "given_back" },
     });
-    const waiting = (
-      await send(venue().app, venue().cookie, "GET", `/api/working-orders/${party.billId}/payments`)
-    ).json.bookingPaymentsWaiting as { saleId: string }[];
-    expect(waiting.map(({ saleId }) => saleId)).not.toContain(party.advanceSaleId);
   });
 
   it("K7: advance.not_waiting, nothing written", async () => {

@@ -38,7 +38,7 @@ export interface DescribedAdvance {
   waiting: boolean;
   /** What its correctives leave, while it is waiting. */
   left: Decimal | null;
-  /** What a No-show or Cancel recorded for it, on the venue day its corrective was issued. */
+  /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */
@@ -58,7 +58,7 @@ export interface ConfirmedAdvance {
 }
 
 export interface CreditBookingAdvancesRequest {
-  /** Every payment the booking holds. */
+  /** The payments to credit (a No-show or Cancel names every one the booking holds). */
   saleIds: readonly string[];
   /** The waiting payments the person confirmed, exactly; nothing is credited unless they match. */
   payments: readonly ConfirmedAdvance[];
