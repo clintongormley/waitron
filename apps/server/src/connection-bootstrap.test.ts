@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { mintSelfSignedServerCert, type SelfSignedMaterial } from "./self-signed-cert.js";
 import { mountConnectionBootstrap } from "./connection-bootstrap.js";
-import { CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { certChain, fixtureBoxKeys } from "./testing/box-tls.js";

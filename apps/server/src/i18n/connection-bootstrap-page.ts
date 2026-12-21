@@ -1,4 +1,4 @@
-import { DEVICE_HELP, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
+import { DEVICE_HELP, type DeviceHelp, type DeviceId } from "../trust-page-devices.js";
 
 const connectionCa = {
   title: "Configura la connexió segura",

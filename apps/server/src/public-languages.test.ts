@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { beforeAll, afterAll, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { mountConnectionBootstrap } from "./connection-bootstrap.js";
-import { CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
 import { mountDeclarationPages } from "./declaration-pages.js";
 import { FREE_SPACE } from "./i18n/recovery-page.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";

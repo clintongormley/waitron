@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type BrowserContextOptions, type Page } from "playwright";
 import { renderTrustPage, type TrustPageInput } from "./trust-page.js";
 import { DEVICE_HELP, type DeviceId } from "./trust-page-devices.js";
-import { CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
+import { CONNECTION_DEVICE_ES } from "./i18n/connection-bootstrap-page.js";
 import { TRUST_PAGE_WORDS } from "./i18n/trust-page.js";
 
 let browser: Browser | undefined;

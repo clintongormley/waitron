@@ -7,7 +7,7 @@ import {
   type TrustPageInput,
 } from "./trust-page.js";
 import { DEVICE_HELP, DEVICE_ORDER } from "./trust-page-devices.js";
-import { CONNECTION_DEVICE_ES, CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_DEVICE_ES, CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/trust-page.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
@@ -419,7 +419,7 @@ describe("a box that is not set up yet", () => {
   });
 });
 
-import { CONNECTION_DEVICES } from "./connection-bootstrap-strings.js";
+import { CONNECTION_DEVICES } from "./i18n/connection-bootstrap-page.js";
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
   "shows %s device steps and warns in Spanish second",
   (locale) => {

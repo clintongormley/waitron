@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type BrowserContextOptions, type Page } from "playwright";
 import { renderTrustPage, type TrustPageInput } from "./trust-page.js";
 import { connectionLocale } from "./connection-bootstrap-page.js";
-import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./i18n/connection-bootstrap-page.js";
 import type { BoxTlsInspection } from "./box-tls-repair.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";

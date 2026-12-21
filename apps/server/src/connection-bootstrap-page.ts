@@ -8,7 +8,7 @@ import {
   renderBoxPage,
 } from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
-import { CONNECTION_TEXT, CONNECTION_DEVICES } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT, CONNECTION_DEVICES } from "./i18n/connection-bootstrap-page.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
 import { DEVICE_ORDER, type DeviceId } from "./trust-page-devices.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
