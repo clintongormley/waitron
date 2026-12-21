@@ -210,7 +210,14 @@ Recommendations, each with why. None changes what the owner decided, except wher
   `percent_bp`; `amount`; `origin` (`given` or `bill_share`, D8); `shared_from` (the row an amount
   share was split from, so a declined card can give it back, D10; a foreign key to this table set to
   empty when that row goes, because the source bill can be invoiced, and its rows deleted, while Pay
-  for items' card is still in the reader, `pay-for-items.ts:294-298`); `given_together` (one id for the
+  for items' card is still in the reader, `pay-for-items.ts:294-298`; 2026-12-20: `moveShare` re-links
+  the rows shared from a row it uses up to that row's own parent before deleting it; 2026-12-21:
+  `deletePendingDiscounts` does that for every row it deletes, and a merge, a close and a cancel
+  delete the bill's rows through it before the abandon trigger runs); `first_given` (2026-12-21,
+  watcher's choice B: on a copy of a whole-bill percentage, and on an amount made from one on a
+  dish, the id of the percentage first given, with no foreign key so it outlives that row; an
+  invoice's `adjustments` row keeps it, and Reopen to split gives it back, so a discount coming
+  home is recognised on every path, spec 6.4's note of that date); `given_together` (one id for the
   portions of one till row, removed together, spec 6.1); `position` (order given); the reason id,
   name and policy snapshot as `adjustments` copies them (`adjustments.ts:56-60`); `requested_by`,
   `approved_by`, `note`, `given_at`. CHECKs pin one target shape per row and the action/percent/amount
@@ -275,7 +282,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   (the builder, answering the run-it review, 2026-11-28).
 - **D8. A share of a whole-bill discount arriving on an existing bill** (owner Q4: "calculate the
   amount and apply it to the individual items that move") is a pending amount on each moved line
-  with `origin = bill_share`. Such a share never takes a dish out of its set menu (a dish's own
+  with `origin = bill_share`. _(2026-12-20: into a bill holding a whole-bill percentage, only when
+  the waiter keeps them; a share coming home is dropped or goes back into its amount. Spec 6.4's
+  note of that date.)_ Such a share never takes a dish out of its set menu (a dish's own
   discount does, spec 6.7), never replaces a set menu's own discount (spec 6.7's one-per-set-menu
   rule), is crystallised after the set menus' step and before the whole bill's, where the move
   worked it out (review of PR 4a, 2026-11-28: in the dishes' step a moved set menu's own 10% came
@@ -964,7 +973,8 @@ mode, `into_new`, `into_existing` or `undo`:
    new bill taking only what its lines can take, the rest staying on the source (spec 6.4; the
    owner's 50.00/10.00 → 3.00 and 7.00); to an **existing** bill, the moved dishes' share (a
    percentage worked out on them, an amount's share) becomes an amount on each moved line, origin
-   `bill_share` (D8), the source's amount reduced by it; from several bills, D9.
+   `bill_share` (D8), the source's amount reduced by it; from several bills, D9. _(2026-12-20: into
+   an existing bill, see D8's note of that date.)_
 4. A set-menu discount whose set menu's every dish moved moves with them and attaches to the
    destination's set-menu row of the same type holding them, else stays with no row (spec 6.4's last
    paragraph); `resolveMoveLines` reads pending set-menu discounts beside today's.
@@ -973,7 +983,9 @@ mode, `into_new`, `into_existing` or `undo`:
    `bill-payment-settlement.ts`, which moves the items back with `moveOrderLines` into the existing
    source): no share is worked out. Once the lines have crossed back and before both bills are
    worked out again, each of the Pay for items bill's whole-bill amounts goes back into the row
-   named by `shared_from`, or onto the source when that row is gone; a copied percentage stays for
+   named by `shared_from`, or onto the source when that row is gone _(2026-12-20: into that row only
+   when it is on the source, else onto the source; `moveShare` now re-links a used-up row's shares
+   to its own parent)_; a copied percentage stays for
    the bill's abandoning to delete (`working_orders_abandoned_clears_bill_discounts`). A source
    invoiced while the card was in the reader is no longer open, so `moveOrderLines` refuses the move
    back first, and the items stay on their own bill with their share, as the put-back already does
@@ -982,7 +994,8 @@ mode, `into_new`, `into_existing` or `undo`:
 **Tests (failing first).** With inserted rows: the owner's 50.00/10.00 example to a new bill (3.00
 and 7.00) and to an existing one (amounts on the two moved items adding to 3.00); 10% to a new bill
 copied, to an existing bill 10% of the moved items as per-item amounts, the destination's other
-items untouched (the assertion the owner's Q4 sets); a set menu moved whole keeps its discount on the
+items untouched (the assertion the owner's Q4 sets) _(2026-12-20: into an existing bill, see D8's
+note of that date.)_; a set menu moved whole keeps its discount on the
 destination's row; a table split from two discounted bills (D9); a declined card's put-back from a
 bill holding 10% and from one holding 10.00 off: the source's shown total is the same before Pay for
 items and after the put-back (the assertion that fails if the put-back worked out a share again, which

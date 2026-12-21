@@ -230,9 +230,8 @@ export async function writtenAdjustments(tx: Transaction, billId: string) {
     }
   }
   const written = [];
-  for (const { id, workingOrderId, createdAt, lineId, splits, ...columns } of records) {
-    void workingOrderId;
-    void createdAt;
+  for (const { id, workingOrderId, createdAt, lineId, splits, firstGiven, ...columns } of records) {
+    void [workingOrderId, createdAt, firstGiven];
     const lines = linesOf.get(id) ?? [];
     written.push({
       ...columns,

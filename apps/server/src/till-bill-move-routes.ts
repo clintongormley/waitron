@@ -42,6 +42,7 @@ import {
   dishMoveTarget,
   otherPartyRead,
   parseClosedZoneConfirmation,
+  parseOriginalDiscounts,
 } from "./till-request-fields.js";
 import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -71,7 +72,10 @@ export function mountTillBillMoveRoutes(
       const lineIds = requireLineIds(body.lineIds);
       const part = readDishPart(body.part, lineIds);
       const target = dishMoveTarget(body);
-      const command = billCommand(personId, body);
+      const command = {
+        ...billCommand(personId, body),
+        originalDiscounts: parseOriginalDiscounts(body.originalDiscounts),
+      };
       const attendance =
         deps.attendance === undefined
           ? undefined
@@ -170,7 +174,11 @@ export function mountTillBillMoveRoutes(
       const intoBillId = requireTabParam(c.req.param("id"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const fromBillId = requireOtherBill(body.fromBillId, "fromBillId");
-      const command = { ...billCommand(personId, body), invoiceChoice: body.invoiceChoice };
+      const command = {
+        ...billCommand(personId, body),
+        invoiceChoice: body.invoiceChoice,
+        originalDiscounts: parseOriginalDiscounts(body.originalDiscounts),
+      };
       await withTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
         await checkZones(tx, session, [{ orderId: intoBillId }, { orderId: fromBillId }]);

@@ -10,6 +10,7 @@ import {
   moveDishes as moveLines,
   type BillCommand,
 } from "../bill-actions.js";
+import type { OriginalDiscounts } from "../bill-discounts-moves.js";
 import type { BillEditExpected } from "../order-drafts.js";
 import type { TradingAdmission } from "../trading-admission.js";
 import type { OriginConfig, TradingContext } from "../trading-context.js";
@@ -163,6 +164,7 @@ export async function moveDishes(
     expectedEdits?: BillEditExpected[];
     admission?: TradingAdmission;
     invoiceChoice?: unknown;
+    originalDiscounts?: OriginalDiscounts;
   },
 ) {
   return moveLines(tx, cfg, from, to, lineIds, {
@@ -182,6 +184,7 @@ export async function mergeBills(
     expectedEdits?: BillEditExpected[];
     admission?: TradingAdmission;
     invoiceChoice?: unknown;
+    originalDiscounts?: OriginalDiscounts;
   },
   attendance?: OrderAttendance,
 ) {

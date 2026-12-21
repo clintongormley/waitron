@@ -9,6 +9,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { decimalToCents } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { moveDishes } from "./testing/bill-action-fixture.js";
+import { commandFor } from "./testing/party-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { billDiscountReads, holdDiscount, writtenAdjustments } from "./testing/bill-discounts.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -467,6 +469,32 @@ describe("Reopen to split and an amount the printed invoice took nothing of", ()
 });
 
 describe("Reopen to split and a share of another bill's discount", () => {
+  it("takes 10% once when the dish moved off before printing comes back from its copy to the bill reopened, the waiter keeping it", async () => {
+    const party = await seat("Steak", "Tarta");
+    await give(party.tabId, null, { action: "discount_percent", percentBp: 1000 });
+    const move = async (from: string, to: string | null, name: string, keep?: "keep") => {
+      const line = (await fixture.dishesOf(venue, from)).find((one) => one.name === name)!;
+      const sent = {
+        ...(await commandFor(venue, party.partyId)),
+        operatorId: venue.operatorId,
+        partyId: party.partyId,
+      };
+      const { billId } = await inTx(venue, (tx) =>
+        moveDishes(tx, venue.cfg, from, to, [line.id], { ...sent, originalDiscounts: keep }),
+      );
+      return billId;
+    };
+    const copy = await move(party.tabId, null, "Tarta");
+    expect(await reads.shown(copy)).toBe("16.20");
+    await fixture.printed(venue, party);
+
+    const newBill = await reopen(party.tabId);
+    await move(copy, newBill, "Tarta", "keep");
+
+    // The Steak 25.00, its Croquettes 1.00 and the Tarta 18.00, less 10% once.
+    expect(await reads.shown(newBill)).toBe("39.60");
+  });
+
   it("holds a dish's share again as a share, which takes from the Steak alone and records at the new invoice as on the same bill never printed", async () => {
     /** A Steak with its Croquettes and a Tarta, the Steak holding 4.00 as a share of Table 4's
      * discount, printed: its bill's lines and records once printed. */

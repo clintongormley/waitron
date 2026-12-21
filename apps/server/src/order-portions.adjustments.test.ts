@@ -2857,6 +2857,8 @@ describe("A803 portions: the per-dish floor (plan D36)", () => {
         invoiceChoice: undefined,
       });
     });
+    const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
+    expect(held.map(({ origin }) => origin)).toContain("bill_share");
     const [line] = await dishesNamed(billId, "Burger");
     const oneBurger = (amount: string): Ask => ({
       ...off({ lineId: line! }, amount),

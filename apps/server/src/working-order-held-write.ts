@@ -1,5 +1,7 @@
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { deleteDiscountsHeldOn } from "@waitron/adjustments";
+import { giveAmountSharesBack } from "./bill-discounts-moves.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   type Database,
@@ -428,6 +430,8 @@ export async function abandonHeldOrder(
       )
     )
       throw new AppError("ticket.already_fired", { workingOrderId: id });
+    await giveAmountSharesBack(tx, id);
+    await deleteDiscountsHeldOn(tx, id);
     await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, id));
     if (locked.partyId !== null && (await ensureFamilyBill(tx, cfg, locked.partyId))) {
       await bumpPartyRevision(tx, locked.partyId);

@@ -16,7 +16,10 @@ export type NewPendingDiscount = typeof billDiscounts.$inferInsert;
 export type PendingDiscount = typeof billDiscounts.$inferSelect & { billId: string };
 
 /** The new share's own columns: it is an amount, split from the row it moves from. */
-export type NewShare = Omit<NewPendingDiscount, "action" | "percentBp" | "amount" | "sharedFrom">;
+export type NewShare = Omit<
+  NewPendingDiscount,
+  "action" | "percentBp" | "amount" | "sharedFrom" | "firstGiven"
+>;
 
 export async function insertPendingDiscount(
   tx: Transaction,
@@ -26,12 +29,62 @@ export async function insertPendingDiscount(
   return inserted!.id;
 }
 
+/**
+ * Deletes the rows `ids`. Each row shared from one of them, and not deleted with it, is first
+ * linked to the row that one was shared from instead.
+ */
 export async function deletePendingDiscounts(
   tx: Transaction,
   ids: readonly string[],
 ): Promise<void> {
   if (ids.length === 0) return;
+  await relinkSharesOf(tx, new Set(ids));
   await tx.delete(billDiscounts).where(inArray(billDiscounts.id, [...ids]));
+}
+
+/** Deletes every discount held on `billId`, on the whole bill or on its lines, as abandoning it
+ * would, but through {@link deletePendingDiscounts}, so the rows shared from them stay linked. */
+export async function deleteDiscountsHeldOn(tx: Transaction, billId: string): Promise<void> {
+  await deletePendingDiscounts(
+    tx,
+    (await readPendingDiscounts(tx, [billId])).map(({ id }) => id),
+  );
+}
+
+const linkColumns = { id: billDiscounts.id, sharedFrom: billDiscounts.sharedFrom };
+
+async function relinkSharesOf(tx: Transaction, gone: ReadonlySet<string>): Promise<void> {
+  const shares = (
+    await tx
+      .select(linkColumns)
+      .from(billDiscounts)
+      .where(inArray(billDiscounts.sharedFrom, [...gone]))
+  ).filter(({ id }) => !gone.has(id));
+  if (shares.length === 0) return;
+  const deleted = new Map(
+    (
+      await tx
+        .select(linkColumns)
+        .from(billDiscounts)
+        .where(inArray(billDiscounts.id, [...gone]))
+    ).map((row) => [row.id, row.sharedFrom]),
+  );
+  const above = (id: string): string | null => {
+    let at = deleted.get(id)!;
+    while (at !== null && deleted.has(at)) at = deleted.get(at)!;
+    return at;
+  };
+  for (const parentId of new Set(shares.map(({ sharedFrom }) => sharedFrom!))) {
+    await tx
+      .update(billDiscounts)
+      .set({ sharedFrom: above(parentId) })
+      .where(
+        inArray(
+          billDiscounts.id,
+          shares.filter(({ sharedFrom }) => sharedFrom === parentId).map(({ id }) => id),
+        ),
+      );
+  }
 }
 
 /** Records `approvedBy` as the person who approved each of the rows `ids`. */
@@ -83,18 +136,27 @@ export async function readPendingDiscounts(
     );
 }
 
-async function amountOf(tx: Transaction, id: string): Promise<number> {
+async function amountRow(
+  tx: Transaction,
+  id: string,
+): Promise<{ amount: number; firstGiven: string | null }> {
   const [row] = await tx
-    .select({ action: billDiscounts.action, amount: billDiscounts.amount })
+    .select({
+      action: billDiscounts.action,
+      amount: billDiscounts.amount,
+      firstGiven: billDiscounts.firstGiven,
+    })
     .from(billDiscounts)
     .where(eq(billDiscounts.id, id));
   if (row?.action !== "discount_amount") throw new RangeError(`discount ${id} is not an amount`);
-  return row.amount!;
+  return { amount: row.amount!, firstGiven: row.firstGiven };
 }
 
 /**
  * Moves `cents` of amount row `from` into amount row `to`, or into a new share of `from` when `to`
- * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted.
+ * is a new row's columns, naming the percentage `from` was taken of; answers the row it moved
+ * into. A `from` left at nothing is deleted, and each row shared from it is then linked to the row
+ * `from` was shared from instead.
  */
 export async function moveShare(
   tx: Transaction,
@@ -103,13 +165,13 @@ export async function moveShare(
   to: string | NewShare,
 ): Promise<string> {
   if (to === from) throw new RangeError(`discount ${from} cannot move into itself`);
-  const held = await amountOf(tx, from);
+  const { amount: held, firstGiven } = await amountRow(tx, from);
   if (!Number.isSafeInteger(cents) || cents <= 0 || cents > held) {
     throw new RangeError(`discount ${from} holds ${held}, not ${cents} to move`);
   }
   let into: string;
   if (typeof to === "string") {
-    const has = await amountOf(tx, to);
+    const { amount: has } = await amountRow(tx, to);
     await tx
       .update(billDiscounts)
       .set({ amount: has + cents })
@@ -122,6 +184,7 @@ export async function moveShare(
       percentBp: null,
       amount: cents,
       sharedFrom: from,
+      firstGiven,
     });
   }
   if (cents === held) await deletePendingDiscounts(tx, [from]);

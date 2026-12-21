@@ -27,11 +27,14 @@ import {
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
+  billCharges,
+  dropSharesMovedIn,
   giveSharesBack,
   noteDiscountOrigin,
   setMenuDiscountsArriving,
   shareMovedDiscounts,
   type DiscountMove,
+  type OriginalDiscounts,
 } from "./bill-discounts-moves.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { CANCELLED } from "./cancelled-bill.js";
@@ -106,6 +109,7 @@ export async function moveOrderLines(
     actorId?: string;
     deferTarget?: boolean;
     discounts?: DiscountMove;
+    originalDiscounts?: OriginalDiscounts;
   } = {},
 ): Promise<string[]> {
   const deferTarget = opts.deferTarget === true;
@@ -189,6 +193,14 @@ export async function moveOrderLines(
   const checksTarget = source.length > 0 && !deferTarget;
   const before = checksTarget ? await totalBeforeEdit(tx, cfg, toTabId) : null;
 
+  const intoExisting =
+    opts.discounts === "into_existing" && source.length > 0
+      ? {
+          into: opts.discounts,
+          chargedBefore: new Map([[fromTabId, await billCharges(tx, fromTabId)]]),
+          originalDiscounts: opts.originalDiscounts,
+        }
+      : null;
   // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
   // current maximum, so no update collides on `(working_order_id, line_no)`.
   for (let index = 0; index < source.length; index++) {
@@ -209,8 +221,17 @@ export async function moveOrderLines(
       into === undefined
         ? []
         : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
+    if (into === "into_existing")
+      await dropSharesMovedIn(tx, toTabId, lineIds, opts.originalDiscounts);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
-    if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
+    if (into !== undefined)
+      await shareMovedDiscounts(
+        tx,
+        toTabId,
+        into === "into_existing" ? intoExisting! : into,
+        moved,
+        arriving,
+      );
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);
 
     await recordPortionEvents(tx, lineIds, {
@@ -393,6 +414,7 @@ export async function carveOffLines(
     actorId?: string;
     deferTarget?: boolean;
     discounts?: DiscountMove;
+    originalDiscounts?: OriginalDiscounts;
   },
 ): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
   return carveLines(tx, cfg, fromTabId, toTabId, transfers, opts);
@@ -411,6 +433,7 @@ async function carveLines(
     actorId?: string;
     deferTarget?: boolean;
     discounts?: DiscountMove;
+    originalDiscounts?: OriginalDiscounts;
   },
 ): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
   // Every line, not only the named ones: which dishes carry modifiers needs the whole tab.
@@ -538,6 +561,7 @@ async function carveLines(
           actorId: opts.actorId,
           deferTarget: opts.deferTarget,
           discounts: opts.discounts,
+          originalDiscounts: opts.originalDiscounts,
         })
       : [];
 

@@ -261,6 +261,7 @@ describe("the adjustments table", () => {
       reapplies_adjustment_id: 0,
       shared_from_bill_name: 0,
       shared_from_percent_bp: 0,
+      first_given: 0,
       created_at: 1,
     });
   });

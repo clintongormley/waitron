@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "27e41a50-555a-4b75-93f5-8366037477c5",
+  "id": "7a8a0199-27b5-4105-841f-977934083c89",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -17295,6 +17295,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "first_given": {
+          "name": "first_given",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -17692,6 +17699,13 @@
         },
         "shared_from": {
           "name": "shared_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_given": {
+          "name": "first_given",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

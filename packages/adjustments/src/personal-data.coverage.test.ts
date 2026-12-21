@@ -58,6 +58,7 @@ const ADJUSTMENTS_COLUMNS = {
     "reapplies_adjustment_id",
     "shared_from_bill_name",
     "shared_from_percent_bp",
+    "first_given",
   ],
 };
 
