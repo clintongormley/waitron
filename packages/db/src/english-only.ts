@@ -642,8 +642,8 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/server/src/kitchen-ticket.test.ts": {
     reason:
-      "the kitchen ticket's Spanish wording, an accented dish printed to show the ticket is drawn as an image with no character table, and accented names in its wrap cases, one of which fails if a line's width is counted in bytes",
-    findings: 22,
+      "the kitchen ticket's Spanish wording, an accented dish printed to show the ticket is drawn as an image with no character table, and an accented name in its QUITAR wrap case, which fails if a line's width is counted in bytes",
+    findings: 15,
   },
   "apps/server/src/kitchen.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
   "apps/server/src/station-outputs-down.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },

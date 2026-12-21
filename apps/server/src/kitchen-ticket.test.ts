@@ -783,12 +783,12 @@ describe("formatMovedSlip", () => {
   });
 
   it.each([
-    ["en-GB", ["From: Cumpleaños de la abuela", "      García", "To:   Table 6, Table 9"]],
-    ["es-ES", ["De: Cumpleaños de la abuela", "    García", "A:  Table 6, Table 9"]],
+    ["en-GB", ["From: Birthday for grandma", "      Robertson", "To:   Table 6, Table 9"]],
+    ["es-ES", ["De: Birthday for grandma", "    Robertson", "A:  Table 6, Table 9"]],
   ])("wraps a long From name under itself at 58 mm for %s", (locale, expected) => {
     const lines = printedLines(
       formatMovedSlip(
-        { ...slip, locale, fromText: "Cumpleaños de la abuela García", toText: "Table 6, Table 9" },
+        { ...slip, locale, fromText: "Birthday for grandma Robertson", toText: "Table 6, Table 9" },
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -802,7 +802,7 @@ describe("formatMovedSlip", () => {
         {
           ...sameNumberNoName,
           fromNumber: "7",
-          partyName: "Cumpleaños de la abuela",
+          partyName: "Birthday for the grandmother",
           locale: "es-ES",
         },
         KITCHEN_58,
@@ -810,8 +810,8 @@ describe("formatMovedSlip", () => {
       ),
     );
     expect(lines.slice(2, 5)).toEqual([
-      "Pedido 7 · Cumpleaños de la",
-      "           abuela",
+      "Pedido 7 · Birthday for the",
+      "           grandmother",
       "De: Table 91",
     ]);
   });
@@ -1644,13 +1644,13 @@ describe("a kitchen ticket for a named party", () => {
   });
 
   it("wraps a long name under the text after the order number at 58 mm, as a MOVED slip does", () => {
-    const party = { name: "Cumpleaños de la abuela", locale: "es-ES" };
+    const party = { name: "Birthday for the grandmother", locale: "es-ES" };
     const ticket = printedLines(
       formatKitchenTicket({ ...unnamed, orderNumber: "7", party }, KITCHEN_58, TEST_TIME_ZONE),
     );
     expect(ticket.slice(2, 5)).toEqual([
-      "Pedido 7 · Cumpleaños de la",
-      "           abuela",
+      "Pedido 7 · Birthday for the",
+      "           grandmother",
       "13:24",
     ]);
     const slip = printedLines(

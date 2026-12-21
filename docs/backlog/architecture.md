@@ -147,8 +147,8 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   "Cliente SL".
   The kitchen-ticket renderer suite (`apps/server/src/kitchen-ticket.test.ts`) uses English
   station, table, dish, note and place names; it keeps the Spanish ticket words its es-ES cases
-  print, the accented samples its wrapping and character checks read ("Cumpleaños de la abuela"
-  with and without "García", "Jalapeños en vinagre con eneldo" and "Café"), and one French sample,
+  print, the accented samples its wrapping and character checks read ("Jalapeños
+  en vinagre con eneldo" and "Café"), and one French sample,
   "Cornichons".
   The kitchen-print suites give English station, printer, course, dish, extra, note and table names
   to what they create. `kitchen-print.test.ts` keeps the piece-unit and Spanish alphabetical-order
@@ -214,8 +214,8 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   kitchen-delete integration suite (`kitchen-delete.integration.test.ts`) give English reader,
   profile, device, location, course, table and order names to what they create, and the
   delete-impact naming suite (`delete-impact.test.ts`) uses English labels for its sample targets;
-  the card-reader suite keeps its es-ES locale and the operation description "Venta", the
-  device-delete suite the names its shared venue creates, and the course and kitchen-delete suites
+  the card-reader suite keeps its es-ES locale and the operation description "Venta", and
+  the course and kitchen-delete suites
   only the Spanish names their shared party venue creates.
   The error, alert, clearing, configuration-import and print-agent suites
   (`apps/server/src/errors.test.ts`, `apps/server/src/alerts-api.test.ts`,
@@ -582,8 +582,8 @@ also qualifies the historical operation-description references in this section.
   kitchen-delete integration suite (`kitchen-delete.integration.test.ts`) give English reader,
   profile, device, location, course, table and order names to what they create, and the
   delete-impact naming suite (`delete-impact.test.ts`) uses English labels for its sample targets;
-  the card-reader suite keeps its es-ES locale and the operation description "Venta", the
-  device-delete suite the names its shared venue creates, and the course and kitchen-delete suites
+  the card-reader suite keeps its es-ES locale and the operation description "Venta", and
+  the course and kitchen-delete suites
   only the Spanish names their shared party venue creates.
   The error, alert, clearing, configuration-import and print-agent suites
   (`apps/server/src/errors.test.ts`, `apps/server/src/alerts-api.test.ts`,

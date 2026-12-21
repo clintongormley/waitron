@@ -1437,7 +1437,7 @@ describe("ordering extras and options — parent + child lines", () => {
       workingOrderId,
     );
 
-    // 9.00 dish + 0.50 bacon + 0.75 queso = 10.25 gross.
+    // 9.00 dish + 0.50 bacon + 0.75 cheese = 10.25 gross.
     expect(result.total).toBe("10.25");
     expect(result.tender).toEqual({ method: "cash", change: "9.75" });
     // Each child shows the picked product's CUSTOMER-facing text.
@@ -2115,7 +2115,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
     });
 
-    // Tab: dish#1 (line_no 1) + bacon child (line_no 2); dish#2 (line_no 3) + queso child (line_no 4).
+    // Tab: dish#1 (line_no 1) + bacon child (line_no 2); dish#2 (line_no 3) + cheese child (line_no 4).
     // Then remove the bacon child (line_no 2), leaving {1,3,4} — non-contiguous. A cancel takes a
     // dish only, so the row is deleted directly.
     const tabId = await withTransaction(suite.db, async (tx) => {
@@ -2139,7 +2139,7 @@ describe("ordering extras and options — parent + child lines", () => {
     });
 
     const result = await paySavedCash(v.cfg, tabId, "30.00");
-    // Two dishes (9.00 each) + queso (0.75) = 18.75, unchanged by line_no compaction.
+    // Two dishes (9.00 each) + cheese (0.75) = 18.75, unchanged by line_no compaction.
     expect(result.total).toBe("18.75");
     expect(result.lines).toHaveLength(3);
 
@@ -2154,12 +2154,12 @@ describe("ordering extras and options — parent + child lines", () => {
         .where(eq(saleLines.saleId, sale!.id))
         .orderBy(saleLines.lineNo);
     });
-    // Filed (sorted by line_no): dish#1, dish#2, queso — the compaction gives emitted lineNo 1,2,3.
+    // Filed (sorted by line_no): dish#1, dish#2, cheese — the compaction gives emitted lineNo 1,2,3.
     expect(filed).toHaveLength(3);
     const [dish1, dish2, cheeseChild] = filed;
     expect(dish1!.parentLineId).toBeNull();
     expect(dish2!.parentLineId).toBeNull();
-    // The queso child points at DISH#2's filed id — never at itself, null, or dish#1.
+    // The cheese child points at DISH#2's filed id — never at itself, null, or dish#1.
     expect(cheeseChild!.parentLineId).toBe(dish2!.id);
     expect(cheeseChild!.parentLineId).not.toBe(cheeseChild!.id);
     expect(cheeseChild!.parentLineId).not.toBeNull();
@@ -2221,7 +2221,7 @@ describe("ordering extras and options — parent + child lines", () => {
       params: { optionListId: v.sizeListId },
     });
 
-    // (b2) more picks than the list's own cap (Extras allows three; bacon ×3 plus queso is four) →
+    // (b2) more picks than the list's own cap (Extras allows three; bacon ×3 plus cheese is four) →
     // extras.limit_exceeded.
     await expect(
       payCounterCash(
