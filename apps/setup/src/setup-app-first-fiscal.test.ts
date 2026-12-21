@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, leaveCoordinatorFor } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
+import { actionRefusal } from "./widgets/test-helpers.js";
 import { SetupApp } from "./setup-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
@@ -301,6 +302,9 @@ it("keeps a refused replacement for an abandoned setup on the owner step", async
   const details = await screen(app, "venue");
   expect(nativeInput(details, "legalName").value).toBe(venue.legalName);
   emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
   await expect.poll(() => claims(requests)).toHaveLength(2);
   const refused = await screen(app, "first-owner");
   await expect.poll(() => ownerWords(refused)).toBe("Request unsuccessful, please try again.");
@@ -1375,19 +1379,24 @@ it("keeps a fresh Live choice when Start empty goes straight on from an untouche
   clickStep(cert, "next");
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "fiscal-test");
+  await screen(app, "email");
+  expect(claims(requests)).toHaveLength(0);
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await screen(app, "first-setup");
   expect(requests.filter((request) => request.path.endsWith("/claim"))).toHaveLength(1);
 });
 
+const testEmail = {
+  server: "smtp.example.test",
+  port: 465,
+  encryption: "tls" as const,
+  from: "owner@example.test",
+  user: "owner",
+  password: "mail-password",
+};
 it("tests email as the current owner without sending a replacement administrator", async () => {
-  const email = {
-    server: "smtp.example.test",
-    port: 465,
-    encryption: "tls" as const,
-    from: "owner@example.test",
-    user: "owner",
-    password: "mail-password",
-  };
+  const email = testEmail;
   const { app, requests } = await mount({
     intercept(path) {
       if (path.endsWith("/email-test")) return Response.json({ accepted: true });
@@ -1524,14 +1533,22 @@ async function selectCertificate(form: HTMLElement, content: string) {
 const inspections = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/certificate/inspect"));
 
-it("reads the live certificate before reserving the venue and keeps a corrected legal name", async () => {
+it("claims only on Provision and retests corrected details on the same attempt after AEAT refuses", async () => {
   expect(
     VENUE_SETUP_COUNTRY_PACKS.flatMap(({ fiscalJurisdictions }) =>
       fiscalJurisdictions.filter(({ supported }) => supported).map(({ id }) => id),
     ),
   ).toEqual(["ES-common"]);
+  let tests = 0;
   const { app, requests } = await mount({
-    intercept(path) {
+    intercept(path, _body, headers) {
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({
+          status: "rejected",
+          rejections: [{ code: "4109", message: "Invalid ID" }],
+        });
+      if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Owner"))
+        return Response.json({ state: { ...initial, revision: 2 } });
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: "B12345674", legalName: "Certificate Company" });
     },
@@ -1564,13 +1581,139 @@ it("reads the live certificate before reserving the venue and keeps a corrected 
   clickStep(await screen(app, "cert"), "next");
   expect(nativeInput(await screen(app, "venue"), "legalName").value).toBe("Corrected Company");
   emit(app, "setup-advance");
-  await screen(app, "fiscal-test");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  const review = await screen(app, "review");
+  expect(claims(requests)).toHaveLength(0);
+  clickStep(review, "provision");
+  await expect
+    .poll(() => {
+      const current = app.shadowRoot!.querySelector<HTMLElement>("setup-review-screen");
+      return current && actionRefusal(current)?.textContent;
+    })
+    .toContain("4109: Invalid ID");
   expect(claims(requests)).toHaveLength(1);
   expect(claims(requests)[0]!.body).toMatchObject({
     venue: { legalName: "Corrected Company", taxId: "B12345674" },
   });
-  expect(inspections(requests)).toHaveLength(2);
+  clickStep(await screen(app, "review"), "edit-cert");
+  const replacement = await screen(app, "cert");
+  await selectCertificate(replacement, "replacement");
+  clickStep(replacement, "next");
+  await screen(app, "venue");
+  expect(inspections(requests).at(-1)?.headers.get("X-Waitron-Setup-Attempt")).toBe(
+    initial.attemptId,
+  );
+  emit(app, "setup-patch", { patch: { venue: { legalName: "New Company" } } });
+  emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await expect.poll(() => tests).toBe(2);
+  expect(claims(requests)[1]?.body).toMatchObject({ venue: { legalName: "New Company" } });
+  expect(claims(requests)[1]?.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+  expect(requests.filter((r) => r.path.endsWith("/fiscal-test")).map((r) => r.body)).toMatchObject([
+    {
+      firstSetup: { attemptId: initial.attemptId, revision: 1 },
+      aeatCert: { pfxBase64: btoa("certificate") },
+    },
+    {
+      firstSetup: { attemptId: initial.attemptId, revision: 2 },
+      aeatCert: { pfxBase64: btoa("replacement") },
+    },
+  ]);
 });
+
+it.each(["claim", "edit", "lost edit", "certificate", "recipient"])(
+  "keeps a live setup editable after a refusal: %s",
+  async (failure) => {
+    let claimed = false;
+    const { app, requests } = await mount({
+      intercept(path) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/claim")) {
+          if (failure === "claim" || (claimed && failure === "edit")) return sameTaxIdRefusal();
+          if (claimed && failure === "lost edit")
+            return Promise.reject(new TypeError("disconnected"));
+          if (claimed) return Response.json({ state: { ...initial, revision: 2 } });
+          claimed = true;
+        }
+        if (path.endsWith("/email-test")) return Response.json({ accepted: true });
+        if (path.endsWith("/fiscal-test"))
+          return failure === "certificate"
+            ? Response.json(
+                {
+                  error: {
+                    code: "setup.certificate_refused",
+                    params: { field: "pfxBase64", reason: "expired" },
+                  },
+                },
+                { status: 400 },
+              )
+            : Response.json({ status: "uncertain" });
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "original");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    if (failure !== "claim") {
+      await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
+      const review = await screen(app, "review");
+      if (failure === "certificate") {
+        expect(actionRefusal(review)?.textContent).toContain("This certificate has expired.");
+        return;
+      }
+      if (failure === "recipient") {
+        emit(app, "setup-goto", { screen: "admin" });
+        await screen(app, "admin");
+        emit(app, "setup-patch", {
+          patch: { venue: { admin: { email: "replacement@example.test" } } },
+        });
+        emit(app, "setup-goto", { screen: "email" });
+      } else {
+        clickStep(review, "provision");
+        await expect.poll(() => claims(requests)).toHaveLength(2);
+        if (failure === "lost edit") {
+          expect(actionRefusal(await screen(app, "review"))?.textContent?.trim()).toBeTruthy();
+          return;
+        }
+      }
+    }
+    if (failure !== "recipient") {
+      expect(
+        (await screen(app, "venue"))
+          .shadowRoot!.querySelector("[data-test=taxId]")
+          ?.hasAttribute("invalid"),
+      ).toBe(true);
+      emit(app, "setup-advance");
+    }
+    const mail = await screen(app, "email");
+    clickStep(mail, "test");
+    await expect.poll(() => requests.some((r) => r.path.endsWith("/email-test"))).toBe(true);
+    if (failure === "recipient") {
+      expect(claims(requests)[1]?.body).toMatchObject({
+        venue: { admin: { email: "replacement@example.test" } },
+      });
+      expect(
+        requests
+          .find((r) => r.path.endsWith("/email-test"))
+          ?.headers.get("X-Waitron-Setup-Revision"),
+      ).toBe("2");
+    }
+    await expect
+      .poll(() => mail.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
+      .toBe(false);
+    clickStep(mail, "next");
+    await screen(app, "review");
+  },
+);
 
 it("drops the earlier company's details when the replacement identifies no company", async () => {
   let count = 0;

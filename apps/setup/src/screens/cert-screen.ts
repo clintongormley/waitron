@@ -45,6 +45,33 @@ const REFUSAL_MESSAGES: Readonly<Record<string, StringKey>> = {
   other_taxpayer: "cert.refusal.other_taxpayer",
 };
 
+export function certificateRefusal(error: unknown): CertificateRefusal | undefined {
+  const { code, params } = (error ?? {}) as Partial<ApiError>;
+  if (
+    code !== "setup.certificate_refused" ||
+    (params?.field !== "pfxBase64" &&
+      params?.field !== "passphrase" &&
+      !(params?.field === "body" && params?.reason === "unavailable"))
+  )
+    return undefined;
+  return {
+    field: params.field,
+    reason: typeof params.reason === "string" ? params.reason : "unreadable",
+    ...(params.reason === "other_taxpayer" &&
+    typeof params.certificateTaxId === "string" &&
+    typeof params.taxId === "string"
+      ? { certificateTaxId: params.certificateTaxId, taxId: params.taxId }
+      : {}),
+  };
+}
+
+export function certificateRefusalText(refusal: CertificateRefusal) {
+  return format(REFUSAL_MESSAGES[refusal.reason] ?? "cert.refusal.unreadable", {
+    certificateTaxId: refusal.certificateTaxId ?? "",
+    taxId: refusal.taxId ?? "",
+  });
+}
+
 interface CertificateForm {
   pfxBase64: string;
   fileName: string;
@@ -270,10 +297,7 @@ export class SetupCertScreen extends LitElement {
           : refusal.field === "passphrase"
             ? "passphrase"
             : "pfx";
-      errors[field] ??= format(REFUSAL_MESSAGES[refusal.reason] ?? "cert.refusal.unreadable", {
-        certificateTaxId: refusal.certificateTaxId ?? "",
-        taxId: refusal.taxId ?? "",
-      });
+      errors[field] ??= certificateRefusalText(refusal);
     }
     return errors;
   }
