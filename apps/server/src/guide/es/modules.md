@@ -19,7 +19,7 @@ Elige **Todas las categorías** para ver todos los módulos opcionales.
 Si configuras el local desde cero con Pagos activado, las propinas están activadas. Esto incluye
 la demo. Para cambiar el ajuste, abre **Ajustes del local → Local** y busca **Pagos**. Cambia
 **Ofrecer propina en la caja** y pulsa **Guardar**. Con las propinas activadas, introduce hasta
-tres porcentajes en **Propinas sugeridas**. Los valores iniciales son 5 %, 10 % y 15 %. Deja casillas
+tres porcentajes en **Propinas sugeridas**. Los valores iniciales son 5 %, 10 % y 15 %. Deja casillas
 vacías para ofrecer menos e introduce al menos un porcentaje. El cliente también puede elegir
 **Otro importe**. Al desactivar las propinas, se guardan los porcentajes para la próxima vez.
 

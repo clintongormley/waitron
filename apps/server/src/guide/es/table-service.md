@@ -19,7 +19,7 @@ En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Desc
 La hoja muestra la cantidad de cada extra por plato.
 
 Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
-El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.
+El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.
 Gratis o un porcentaje en un plato cubren también los extras que se
 le añadan después. El Gratis o el descuento de un extra aparece bajo el extra, o bajo su plato,
 seguido del nombre del extra.
@@ -50,7 +50,7 @@ PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de
 Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites** y
 fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
-**Comida de personal** empieza con un límite del 50 % por artículo.
+**Comida de personal** empieza con un límite del 50 % por artículo.
 
 Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 

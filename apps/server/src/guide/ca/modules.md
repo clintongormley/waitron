@@ -20,7 +20,7 @@ Tria **Totes les categories** per veure tots els mòduls opcionals.
 Si configures el local des de zero amb Pagaments activat, les propines estan activades.
 També a la demostració. Per canviar-ho, obre **Ajustos del local → Local** i busca **Pagaments**.
 Ajusta **Oferir propina a la caixa** i tria **Desa**. Amb les propines activades, introdueix
-fins a tres percentatges a **Propines suggerides**. Els inicials són 5 %, 10 % i 15 %.
+fins a tres percentatges a **Propines suggerides**. Els inicials són 5 %, 10 % i 15 %.
 Deixa caselles buides per oferir menys opcions, però introdueix almenys un percentatge.
 Els clients també poden triar **Un altre import**. Si desactives les propines, es conserven els percentatges desats.
 

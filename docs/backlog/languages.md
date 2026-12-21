@@ -14,6 +14,8 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
+- **Galician Help (A2218).** You can preview Servers, Backups and Backup recovery locally.
+  Check their links from the Dashboard when Galician is available in the release build.
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).

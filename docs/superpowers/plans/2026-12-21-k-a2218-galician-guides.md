@@ -75,6 +75,18 @@ Allow three hours per PR and under 1,000 changed lines except for Table service.
     tests: 4-10
     files:
     - apps/server/src/guide-box-word.test.ts
+    - apps/server/src/guide/ca/appearance.md
+    - apps/server/src/guide/ca/card-readers.md
+    - apps/server/src/guide/ca/content-and-images.md
+    - apps/server/src/guide/ca/modules.md
+    - apps/server/src/guide/ca/products.md
+    - apps/server/src/guide/ca/table-service.md
+    - apps/server/src/guide/es/appearance.md
+    - apps/server/src/guide/es/card-readers.md
+    - apps/server/src/guide/es/modules.md
+    - apps/server/src/guide/es/products.md
+    - apps/server/src/guide/es/table-service.md
+    - docs/superpowers/plans/2026-12-21-k-a2218-galician-guides.md
     - apps/server/src/guide/gl/servers.md
     - apps/server/src/guide/gl/backups.md
     - apps/server/src/guide/gl/backup-recovery.md
