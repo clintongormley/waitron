@@ -383,7 +383,7 @@ describe("A803 no tab panel", () => {
     const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
       "wt-top-bar[data-order-top-bar]",
     )!;
-    expect(bar.backLabel).toBe(t("tab.floor"));
+    expect(bar.backLabel).toBe("");
     expect(q(el, "[data-draft-pane] [data-order-top-bar]")).toBeNull();
     expect(
       head.map((node) =>
