@@ -48,7 +48,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
-const kinds = ["any", "sale", "full-invoice", "corrective", "refund"] as const;
+const kinds = ["any", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -652,6 +652,7 @@ export class TillFindBillScreen extends LitElement {
   #setKind(kind: (typeof kinds)[number]): void {
     if (kind === this.kind) return;
     this.kind = kind;
+    if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
   }
   #filterChips() {
@@ -659,7 +660,8 @@ export class TillFindBillScreen extends LitElement {
       { key: "any", label: label("any_staff") },
       ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
     ];
-    const kindLabel = (kind: string) => label(kind === "any" ? "any_kind" : kind);
+    const kindLabel = (kind: string) =>
+      kind === "overpaid" ? t("bill_pay.overpaid") : label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
     const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
@@ -701,7 +703,7 @@ export class TillFindBillScreen extends LitElement {
     return this.search.trim() !== "";
   }
   #subtitle(): string {
-    if (this.#searching && this.found !== null)
+    if ((this.#searching || this.kind === "overpaid") && this.found !== null)
       return countText(this.found, "find_page.found", "find_page.found_one");
     if (this.dates.preset === "today") return "";
     const period =

@@ -208,7 +208,7 @@ export class FoundBillOpening {
   }
 
   async #onFindTransactionOpen({ detail }: CustomEvent<TransactionOpen>): Promise<void> {
-    if (this.host.drill?.kind !== "find-bill") return;
+    if (this.host.drill?.kind !== "find-bill" || detail.row.saleId === null) return;
     this.host.deferredClose().foundSelectionChanged();
     await this.openHistoricalReceipt({
       saleId: detail.row.saleId,

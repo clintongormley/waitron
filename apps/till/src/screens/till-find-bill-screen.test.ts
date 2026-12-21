@@ -473,6 +473,50 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
+it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
+  const tip = transactionRow({
+    transactionId: "tip:empty",
+    type: "tip",
+    workingOrderId: "empty",
+    invoiceNumber: null,
+    saleId: null,
+    amount: "4.00",
+    staff: { id: "staff", name: "Ana" },
+    issuedAt: "2026-12-01T21:41:00Z",
+  });
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : url.pathname === "/api/bills"
+            ? listPage([])
+            : {
+                ...listPage([url.searchParams.get("type") === "overpaid" ? tip : transactionRow()]),
+                dates: resolvedDates,
+              },
+      ),
+    ),
+  );
+  await ready(el);
+  const menu = await openSheet(el, "kind");
+  const option = menu.querySelector<HTMLElement>('[data-choice="overpaid"]');
+  expect(option).not.toBeNull();
+  expect(rowLabel(option!)).toBe("Overpaid");
+  await userEvent.click(option!);
+  await vi.waitFor(() => expect(row(el, "tip:empty")).toBeTruthy());
+  expect(requests(fetcher)[1]!.searchParams.get("preset")).toBe("any");
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
+  const result = row(el, "tip:empty");
+  expect(words(result.querySelector('[data-tag][tone="neutral"]'))).toBe("Tip");
+  expect(words(result.querySelector("[data-way]"))).toContain("Kept as tip by Ana");
+  expect(words(result.querySelector("[data-amount]"))).toBe("€4.00");
+  await choose(el, "yesterday");
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(4));
+  expect(requests(fetcher)[3]!.searchParams.get("preset")).toBe("yesterday");
+});
+
 it("shows Issued for a custom period and leaves Today on the date button", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
@@ -2181,7 +2225,7 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund"],
+    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
     "Correction or credit",
   ],
 ])(

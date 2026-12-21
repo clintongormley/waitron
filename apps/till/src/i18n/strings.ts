@@ -196,6 +196,7 @@ export const en = {
   "refund_ack.print_failed": "Could not print the acknowledgment.",
   "refund_ack.load_failed": "The refund acknowledgment could not be opened.",
   "find_page.refund": "Refund",
+  "find_page.kept_by": "Kept as tip by {name}",
 
   "tender_refund.refresh_failed":
     "The refund was recorded, but the payment balances could not be refreshed.",
@@ -3353,6 +3354,7 @@ export const es: Record<StringKey, string> = {
   "refund_ack.print_failed": "No se pudo imprimir el justificante.",
   "refund_ack.load_failed": "No se pudo abrir el justificante de devolución.",
   "find_page.refund": "Devolución",
+  "find_page.kept_by": "Dejado de propina por {name}",
   "tender_refund.refresh_failed":
     "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
   "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",

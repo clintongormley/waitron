@@ -52,6 +52,7 @@ export const galicianFindBill = {
   "find_page.sale": "Venda",
   "find_page.corrective": "Corrección ou abono",
   "find_page.refund": "Devolución",
+  "find_page.kept_by": "Deixado de propina por {name}",
   "find_page.staff_chip": "{staff}, escolle a persoa",
   "find_page.kind_chip": "{kind}, escolle o tipo",
   "find_page.refunds_under_way": "{n} devolucións en curso",

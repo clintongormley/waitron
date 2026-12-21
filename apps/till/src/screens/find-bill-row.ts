@@ -1,5 +1,10 @@
 import { css, html, nothing } from "lit";
-import { calendarDateKey, formatMoney, formatRecentDate } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatBusinessDate,
+  formatMoney,
+  formatRecentDate,
+} from "@waitron/shared";
 import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -91,6 +96,27 @@ export function findBillRow(
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
     : nothing;
   const amount = formatMoney(row.amount, currentLocale());
+  if (row.type === "tip") {
+    const day = formatBusinessDate(
+      calendarDateKey(new Date(row.issuedAt), options.timeZone),
+      currentLocale(),
+    );
+    return html`<button
+      type="button"
+      class="sale tip"
+      data-transaction=${row.transactionId}
+      disabled
+    >
+      <span class="place" data-place>${where}</span>
+      <wt-lozenge data-tag tone="neutral">${t("bill_pay.tip")}</wt-lozenge>
+      <span class="way" data-way
+        ><span class="detail"
+          >${day} · ${fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
+        ></span
+      >
+      <span class="amount" data-amount>${amount}</span>
+    </button>`;
+  }
   return html`<button
     type="button"
     class="sale"
@@ -116,7 +142,7 @@ export function findBillRow(
       ${row.type === "sale" ? icon : nothing}
       <span class="detail">${detail(row, where)}</span>
     </span>
-    <span class="number" data-number>${receiptNumber(row.invoiceNumber)}</span>
+    <span class="number" data-number>${receiptNumber(row.invoiceNumber!)}</span>
   </button>`;
 }
 
@@ -142,6 +168,15 @@ export const findBillRowStyles = css`
     font-size: var(--wt-font-size-md);
     text-align: start;
     cursor: pointer;
+  }
+  .sale.tip {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .tip .way {
+    grid-column: 1;
+  }
+  .tip wt-lozenge {
+    justify-self: end;
   }
   .sale:disabled {
     cursor: not-allowed;

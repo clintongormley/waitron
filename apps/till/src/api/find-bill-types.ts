@@ -28,7 +28,7 @@ export type BillsQuery = FindBillQuery & {
  * `corrective` asks for every `correction`, `full-correction`, `cancellation`, `full-cancellation`,
  * `replacement`, `full-replacement` and `receipt-credit`.
  */
-export type TransactionKind = TransactionType | "corrective";
+export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
   type?: TransactionKind;
@@ -84,14 +84,14 @@ export interface BillRow {
 export interface TransactionRow {
   transactionId: string;
   refundId: string | null;
-  saleId: string;
+  saleId: string | null;
   workingOrderId: string | null;
   orderNumber: number | null;
   zoneName: string | null;
   scopeOrderIds: string[];
   issuedAt: string;
-  invoiceNumber: string;
-  type: TransactionType;
+  invoiceNumber: string | null;
+  type: TransactionType | "tip";
   tableName: string | null;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];

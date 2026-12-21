@@ -50,6 +50,7 @@ export const catalanFindBill = {
   "find_page.sale": "Venda",
   "find_page.corrective": "Correcció o abonament",
   "find_page.refund": "Devolució",
+  "find_page.kept_by": "Deixat de propina per {name}",
   "find_page.staff_chip": "{staff}, tria la persona",
   "find_page.kind_chip": "{kind}, tria el tipus",
   "find_page.refunds_under_way": "{n} devolucions en curs",
