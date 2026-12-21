@@ -2909,7 +2909,7 @@ describe("till-app counter menus and service zones", () => {
         menus: [...lunchOffers.menus, { id: "menu-drinks", name: "Drinks", isDefault: false }],
         products: [
           ...lunchOffers.products,
-          { ...coffee, id: "tinto", name: "Red wine", menuId: "menu-drinks" },
+          { ...coffee, id: "tea", name: "Tea", menuId: "menu-drinks" },
         ],
       },
       "zone-a",
