@@ -5,11 +5,11 @@ import { formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
-import { billLabel, stillOwed } from "../state/bill-state.js";
+import { overpaidOf, billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 import type { SettlementNext } from "../state/till-app-types.js";
@@ -19,6 +19,15 @@ import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./paid-screen.js";
+import {
+  pendingReplacements,
+  followEarlierCards,
+  type EarlierCards,
+} from "../state/pending-card-watch.js";
+import { pendingCheck } from "./payment-taken.js";
+import { moneyPlus } from "../state/bill-payment.js";
+import { billPayBalance } from "./bill-payments-list.js";
+
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
@@ -27,6 +36,29 @@ export type SettlementDocumentClose = SettlementNext | { done: true } | { counte
 
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
+  @property({ attribute: false }) earlierCards?: EarlierCards;
+  readonly #earlier = followEarlierCards(this);
+
+  #cardAnswer() {
+    const cards = this.earlierCards;
+    if (!cards) return nothing;
+    const { balance } = cards;
+    return html`
+      ${pendingReplacements(balance).map(
+        (p) =>
+          html` <div class="paid-receipt">
+            <p>
+              ${fill(t("bill_pay.earlier_pending"), { amount: formatMoney(moneyPlus(p.applied, p.tip), currentLocale()) })}
+            </p>
+            ${p.readerCheckedAt ? html`<p>${fill(t("bill_pay.last_checked"), { time: clockTime(Date.parse(p.readerCheckedAt)) })}</p>` : nothing}
+            ${pendingCheck(() => this.#earlier.check(p.submissionId), this.#earlier.busy)}
+          </div>`,
+      )}
+      ${this.#earlier.failed ? formMessage(t("first_read.failed")) : nothing}
+      ${overpaidOf(balance) === null ? nothing : billPayBalance(balance)}
+    `;
+  }
+
   @property() captureMessage = "";
 
   @property({ attribute: false }) actionError: string | TemplateResult = "";
@@ -494,7 +526,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       ${this.paidDelivery ? nothing : formMessage(this.captureMessage, "message")}
-      ${this.#paidReceipt()}
+      ${this.#paidReceipt()} ${this.#cardAnswer()}
       ${
         counter !== undefined &&
         payment.change !== null &&

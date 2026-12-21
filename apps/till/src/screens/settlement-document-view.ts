@@ -47,6 +47,7 @@ export function settlementDocumentView({
     .result=${result}
     .cashChange=${document.cashChange}
     .paid=${document.paid ?? null}
+    .earlierCards=${document.earlierCards}
     .paidTable=${paidTable}
     .panelInset=${panelInset}
     .newSale=${document.surface === "counter" && !document.keepsBasket}

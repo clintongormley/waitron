@@ -2774,6 +2774,7 @@ export const en = {
   "bill_pay.uncertain_title": "We don’t know yet whether it was charged",
   "bill_pay.uncertain":
     "The reader has not answered. {amount} stays held on the bill and this screen updates itself.",
+  "bill_pay.earlier_pending": "The earlier card of {amount} has no answer yet.",
   "bill_pay.late_received": "The earlier card of {amount} was charged.",
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.read_failed": "The bill's payments could not be read again.",
@@ -5903,6 +5904,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.uncertain_title": "Aún no sabemos si se ha cobrado",
   "bill_pay.uncertain":
     "El lector aún no ha respondido. Quedan {amount} reservados en la cuenta y esta pantalla se actualiza sola.",
+  "bill_pay.earlier_pending": "La tarjeta anterior de {amount} aún no ha tenido respuesta.",
   "bill_pay.late_received": "La tarjeta anterior de {amount} se ha cobrado.",
   "bill_pay.late_not_charged": "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
   "bill_pay.read_failed": "No se pudieron volver a cargar los pagos de la cuenta.",

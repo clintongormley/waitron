@@ -1,3 +1,5 @@
+import type { TillApi } from "../api/client.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import type { ReactiveControllerHost } from "lit";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -68,4 +70,77 @@ export function watchReaderChoice(
     },
     hostDisconnected: stop,
   });
+}
+
+export function pendingReplacements(balance: BillBalance) {
+  return balance.payments.filter((p) => p.state === "pending" && p.readerChoice === "replace");
+}
+
+export interface EarlierCards {
+  balance: BillBalance;
+  api: TillApi;
+  live: TillLiveConnection | undefined;
+}
+
+export function followEarlierCards(host: ReactiveControllerHost & { earlierCards?: EarlierCards }) {
+  let active: EarlierCards | undefined;
+  let stop: (() => void) | undefined;
+  let generation = 0;
+  const state = { busy: false, failed: false, check: (id: string) => read(id) };
+  function close() {
+    generation++;
+    stop?.();
+    stop = undefined;
+    active = undefined;
+    state.busy = state.failed = false;
+  }
+  async function read(id?: string) {
+    const source = active;
+    if (!source || state.busy) return;
+    const bill = source.balance.workingOrderId;
+    const pending = pendingReplacements(source.balance);
+    const current = ++generation;
+    if (id) {
+      state.busy = true;
+      host.requestUpdate();
+    }
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const options = { signal: limit.signal };
+      const next = id
+        ? (await source.api.checkBillReaderPayment(bill, id, options))?.balance
+        : await source.api.getBillBalance(bill, options);
+      if (current !== generation || source !== host.earlierCards) return;
+      if (
+        next?.workingOrderId === bill &&
+        pending.every((p) => next.payments.some((row) => row.submissionId === p.submissionId))
+      ) {
+        source.balance = next;
+        state.failed = false;
+      } else if (id) state.failed = true;
+    } catch {
+      if (current === generation && id) state.failed = true;
+    } finally {
+      limit.done();
+      if (current === generation) {
+        state.busy = false;
+        host.requestUpdate();
+      }
+    }
+  }
+  host.addController({
+    hostUpdated() {
+      const source = host.earlierCards;
+      if (!source || !pendingReplacements(source.balance).length) {
+        if (active) close();
+        return;
+      }
+      if (source === active) return;
+      close();
+      active = source;
+      stop = watchPendingCard(source.live, { retry: () => true, run: () => read() });
+    },
+    hostDisconnected: close,
+  });
+  return state;
 }

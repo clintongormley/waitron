@@ -1899,7 +1899,9 @@ If that covers the bill, **Paid** shows the pending card without a tick. **Check
 checks the original payment. If the card is later declined, reopen the bill in
 **Find a bill or receipt**. The card amount includes any tip. Collect only what the bill still owes.
 
-You can also take a replacement payment. If both go through, refund the excess.
+You can also take a replacement payment. If the guest pays in cash and the card still has
+no answer, choose **Check again** on **Paid** to check the original card payment.
+If both payments go through, refund the excess.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment

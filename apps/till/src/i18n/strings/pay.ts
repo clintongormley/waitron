@@ -113,6 +113,7 @@ export const catalanPay = {
   "bill_pay.kind_ticket": "Tiquet",
   "bill_pay.late_not_charged":
     "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
+  "bill_pay.earlier_pending": "La targeta anterior de {amount} encara no ha tingut resposta.",
   "bill_pay.late_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
   "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",

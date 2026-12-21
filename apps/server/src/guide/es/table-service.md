@@ -2012,7 +2012,9 @@ Si así cubres el total, **Pagado** muestra el cobro pendiente sin la marca de c
 vuelve a abrir la cuenta en **Buscar cuenta o ticket**. El importe de la tarjeta incluye la
 propina. Cobra solo lo que quede por pagar de la cuenta.
 
-También puedes aceptar otro pago en su lugar. Si se completan los dos cobros, devuelve el exceso.
+También puedes aceptar otro pago en su lugar. Si el cliente paga en efectivo y la tarjeta sigue
+sin respuesta, pulsa **Comprobar de nuevo** en **Pagado** para consultar el cobro original.
+Si se completan los dos cobros, devuelve el exceso.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
