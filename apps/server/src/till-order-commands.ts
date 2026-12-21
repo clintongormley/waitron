@@ -2,6 +2,7 @@ import type { Transaction } from "@waitron/db";
 import { canUseDeviceProfile } from "@waitron/identity";
 import type { AllergyCommand } from "@waitron/module";
 import { isUuid, AppError } from "@waitron/shared";
+import { passReleaseRefusal } from "./pass-release.js";
 import { invalid } from "./bill-allocation.js";
 import { submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -31,8 +32,7 @@ export function stationMoveRequest(
     throw new AppError("station.not_found", { stationId: String(body.stationId) });
   return { submissionId, lineIds, stationId: body.stationId };
 }
-/** What every group command carries: its submission id, the party revision read, and who acts —
- *  the signed-in person or the kitchen display. */
+
 export function readyCommand(body: Record<string, unknown>) {
   if (body.undoOf === undefined)
     return {
@@ -66,13 +66,20 @@ export function allergyCommand(body: Record<string, unknown>): AllergyCommand | 
   };
 }
 
+export function assertRunsPass(device: Parameters<typeof passReleaseRefusal>[0]) {
+  const refused = passReleaseRefusal(device);
+  if (refused !== null) throw new AppError("device.forbidden_action", { action: refused });
+}
+
 export async function recheckFireSession(
   tx: Transaction,
   session: Awaited<ReturnType<typeof requireSession>>,
+  action: "take-orders" | "prepare-orders" = "take-orders",
 ) {
   await assertStillSignedIn(tx, session);
   const device = await assertDeviceStillProven(tx, { device: session.device, tokenHash: null });
-  assertProfileAction(device, "take-orders");
+  if (action === "prepare-orders") assertRunsPass(device);
+  else assertProfileAction(device, action);
   if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
     throw new AppError("device_profile.not_admitted", {});
   return { ...session, device };
