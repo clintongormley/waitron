@@ -34,8 +34,13 @@ export const tableOrderLoadingStyles = [
       box-sizing: border-box;
     }
 
-    .loading-screen:not([data-embedded]) {
-      min-block-size: 100dvh;
+    :host([wide]) .loading-screen {
+      block-size: 100%;
+    }
+
+    .loading-screen .browsing {
+      background: var(--wt-color-surface);
+      overflow: auto;
     }
 
     .loading-screen:has(> .loading-foot):not([data-embedded]) {
@@ -47,19 +52,13 @@ export const tableOrderLoadingStyles = [
       margin-block-start: auto;
       position: sticky;
       inset-block-end: 0;
+    }
+
+    .loading-foot:has(.form-message) {
       padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-4)
         max(calc(var(--wt-space-5) + var(--wt-space-1) / 2), env(safe-area-inset-bottom));
       border-block-start: 1px solid var(--wt-color-border);
       background: var(--wt-color-surface);
-    }
-
-    .loading-foot wt-button {
-      display: block;
-    }
-
-    .loading-foot wt-button::part(button) {
-      inline-size: 100%;
-      min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
     }
   `,
 ];
@@ -72,8 +71,6 @@ export function tableOrderLoading({
   retry,
   embedded,
   orderId,
-  backLabel,
-  back,
   wide,
 }: {
   message: TemplateResult | typeof nothing;
@@ -83,8 +80,6 @@ export function tableOrderLoading({
   retry: (() => void) | undefined;
   embedded: boolean;
   orderId: string | undefined;
-  backLabel: string;
-  back(): void;
   wide: boolean;
 }): TemplateResult {
   const guests = table?.party?.guestCount;
@@ -101,7 +96,7 @@ export function tableOrderLoading({
   );
   return html`
     <section
-      class="screen loading-screen"
+      class=${wide ? "screen loading-screen columns" : "screen loading-screen"}
       ?data-embedded=${embedded}
       data-order-id=${orderId ?? nothing}
       aria-label=${t("table.title")}
@@ -111,11 +106,8 @@ export function tableOrderLoading({
       <wt-top-bar
         data-order-top-bar
         single-line
-        ?data-beside=${wide}
         .heading=${table === undefined ? t("table.title") : detailsHeading(table, table.today?.joinName ?? null)}
         .subtitle=${guests == null ? "" : countText(guests, "table.menu_guests", "table.menu_guest")}
-        .backLabel=${backLabel}
-        @wt-back=${back}
       ></wt-top-bar>
       ${
         wide
@@ -124,10 +116,7 @@ export function tableOrderLoading({
               <div class="draft-pane">${order}</div>
             </div>`
           : html`${menuRead === undefined ? order : menu}
-              <footer class="loading-foot">
-                ${message}
-                <wt-button variant="secondary" disabled>${t("table.view_menu")}</wt-button>
-              </footer>`
+              <footer class="loading-foot">${message}</footer>`
       }
     </section>
   `;

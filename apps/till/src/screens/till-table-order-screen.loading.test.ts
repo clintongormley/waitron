@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 import { seated } from "../../test/party-app-fixture.js";
-import type { WtButton } from "@waitron/ui";
 import { cleanupWidgets, pageAt, resetPage, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -22,7 +20,7 @@ describe("till-table-order-screen while loading", () => {
   it.each([
     [390, 844],
     [700, 390],
-  ] as const)("keeps Menu visible at the foot of a %i × %i phone", async (width, height) => {
+  ] as const)("reserves no space for a second Menu on a %i × %i phone", async (width, height) => {
     await pageAt(width, height);
     try {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -30,16 +28,16 @@ describe("till-table-order-screen while loading", () => {
       host.id = "app";
       await vi.advanceTimersByTimeAsync(300);
       const foot = shown(el, "footer")!.getBoundingClientRect();
-      const menu = shown(el, "footer wt-button")!.getBoundingClientRect();
-      expect(menu.bottom).toBeLessThanOrEqual(height);
-      expect(foot.bottom).toBeCloseTo(height, 0);
+      expect(shown(el, "footer wt-button")).toBeNull();
+      expect(foot.height).toBe(0);
+      expect(foot.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
     } finally {
       vi.useRealTimers();
       await resetPage();
     }
   });
 
-  it("while loading it keeps Back and draws quiet rows after a short wait", async () => {
+  it("while loading it draws quiet rows after a short wait", async () => {
     const problems: PrintProblem[] = [
       {
         workingOrderId: "wo-4",
@@ -64,9 +62,7 @@ describe("till-table-order-screen while loading", () => {
     const row = root.querySelector(".loading-order-row")!;
     const quantity = row.querySelector("wt-placeholder")!;
     expect(quantity.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(16);
-    const menu = root.querySelector<WtButton>("footer wt-button");
-    expect(menu?.textContent?.trim()).toBe("Menu");
-    expect(menu?.disabled).toBe(true);
+    expect(shown(el, "footer wt-button")).toBeNull();
     expect(shown(el, "section.screen")?.getAttribute("aria-busy")).toBe("true");
     expect(shown(el, "wt-top-bar[data-order-top-bar]")).not.toBeNull();
     expect(shown(el, "[data-draft-pane]")).toBeNull();
@@ -132,7 +128,7 @@ describe("till-table-order-screen while loading", () => {
     [true, 1, "1 guest"],
     [false, 2, "2 guests"],
   ] as const)(
-    "while loading (embedded %s), keeps the table, guests and Back",
+    "while loading (embedded %s), keeps the table and guests without Back",
     async (embedded, guestCount, subtitle) => {
       const { el } = await mount({
         loading: true,
@@ -143,10 +139,7 @@ describe("till-table-order-screen while loading", () => {
       expect(bar?.shadowRoot?.querySelector(".title")?.textContent).toBe("4");
       expect(bar?.shadowRoot?.querySelector('[part="subtitle"]')?.textContent).toBe(subtitle);
       expect(shown(el, "[data-party-menu]")).toBeNull();
-      let backs = 0;
-      el.addEventListener("back-to-floor", () => backs++);
-      await userEvent.click(bar!.shadowRoot!.querySelector("wt-button")!);
-      expect(backs).toBe(1);
+      expect(bar!.shadowRoot!.querySelector("wt-button")).toBeNull();
     },
   );
 

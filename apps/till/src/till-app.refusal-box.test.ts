@@ -340,7 +340,7 @@ describe("A2037 moving between an order and the floor", () => {
     expect(line.borderTopColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger-pulse-dim"));
   });
 
-  it("keeps the loading order’s Menu button clear of the line", async () => {
+  it("keeps the refusal in the loading foot without a second Menu", async () => {
     const { el, order } = await atOrder(PHONE);
     Object.assign(el, { tableOpening: true });
     await refuse(el, "held.stale");
@@ -350,8 +350,9 @@ describe("A2037 moving between an order and the floor", () => {
     expect(words(line)).toBe(t("held.stale"));
     expect(line!.getBoundingClientRect().top - foot.getBoundingClientRect().top).toBeCloseTo(11, 0);
     expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      foot.querySelector("wt-button")!.getBoundingClientRect().top,
+      foot.getBoundingClientRect().bottom,
     );
+    expect(foot.querySelector("wt-button")).toBeNull();
     expect(box(el)).toBeNull();
   });
 

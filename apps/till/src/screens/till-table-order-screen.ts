@@ -390,7 +390,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) takesCash = true;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backLabelKey: "tab.floor" | "tab.counter" = "tab.floor";
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
@@ -1329,11 +1328,6 @@ export class TillTableOrderScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("adjust", { detail, bubbles: true, composed: true }));
   }
 
-  #back(): void {
-    this.#actionWindow.invalidateOpening();
-    this.dispatchEvent(new CustomEvent("back-to-floor", { bubbles: true, composed: true }));
-  }
-
   readonly #menuPane = new TableOrderMenuPane(this, {
     draftStore: () => this.#draftStore,
     shownBill: () => this.#shownBill,
@@ -1407,8 +1401,6 @@ export class TillTableOrderScreen extends LitElement {
       retry: this.retryMenuRead,
       embedded: this.embedded,
       orderId: this.orderId,
-      backLabel: t(this.backLabelKey),
-      back: () => this.#back(),
       wide: this.wide,
     });
   }

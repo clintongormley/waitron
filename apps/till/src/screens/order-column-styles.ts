@@ -189,26 +189,6 @@ export const orderColumnStyles = css`
     position: relative;
   }
 
-  .loading-screen .side-by-side {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
-  .loading-screen .side-by-side .browsing {
-    flex: 1 1 0;
-  }
-
-  .loading-screen .side-by-side .draft-pane {
-    box-sizing: border-box;
-    flex: none;
-    width: var(--order-column-width);
-    align-self: stretch;
-    margin-inline-end: calc(-1 * var(--order-end-reach));
-    padding-inline: ${WIDE_ORDER_INLINE};
-    border-inline-start: 1px solid var(--wt-color-border);
-    background: var(--wt-color-surface);
-  }
-
   /* Windows and panels draw over the screen; they take no row of the grid, and while closed no
      room over the order, where a box stretched to the cell would take its taps. */
   .columns > :not([data-order-top-bar], .screen-head, .layout, .order-dock),
