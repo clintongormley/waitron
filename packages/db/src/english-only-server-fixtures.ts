@@ -1,5 +1,7 @@
 export const VERIFACTU_NAMES =
   "names Veri*Factu tables or columns, which packages/fiscal-verifactu's schema spells in Spanish";
+export const ACCENTED_INPUTS =
+  "accented or Spanish-ordered sample input that the test exists to sort, search or keep through cleaning";
 
 export const SERVER_FIXTURE_KEEPS = {
   "apps/server/scripts/cloud-translation-vectors.ts": {
