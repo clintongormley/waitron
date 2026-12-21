@@ -432,7 +432,7 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
   it (`transaction-receipt-api.ts:307-330`, READ); read, not run, so Task 2 tests it (Q6).
 - **VAT given back has no method** (5b). Waitron records only that and how much; cash taken from a
   drawer is a Cash out there, as any cash removed is (`apps/server/src/drawer-api.ts:93`, READ). The
-  adviser's question on keeping the €3.64 stays open (`2026-11-19-adviser-advances.md:549-552`, READ; on 2026-12-21 it is at `:573-576`).
+  adviser's question on keeping the €3.64 stays open (`2026-11-19-adviser-advances.md:549-552`, READ; on 2026-12-21 it is at `:575-578`).
 - **Money given back is read only by the workbook** (5b). The takings report keeps the payment's
   `other` tender on the day it was recorded (`packages/reporting/src/cash-up.ts:102-112`, READ) and
   nothing takes it out when it goes back by transfer; the takings report stays as it is (Q7).
@@ -678,7 +678,7 @@ task and the revision differ, the revision won; the text below it is the plan as
 - `accountant-export.test.ts`'s heading checks changed: they pin the heading tail and its count,
   which three new columns cannot leave alone. The file also gained one case: a corrective's figures
   sit on its first VAT line only.
-- Held as 5b-v, for the adviser's Q9 (now at `2026-11-19-adviser-advances.md:573-576`, not
+- Held as 5b-v, for the adviser's Q9 (now at `2026-11-19-adviser-advances.md:575-578`, not
   `:549-552`) and the owner: the VAT button. D8 asks for the report, not the record. If it is built,
   it uses one code, `advance.vat_not_owed` (neither `advance.nothing_kept` nor
   `advance.vat_already_given_back` exists), the route helper `gated(…, withIssuance)` (there is no
