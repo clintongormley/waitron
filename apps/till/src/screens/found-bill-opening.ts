@@ -237,6 +237,7 @@ export class FoundBillOpening {
         const balance = await api.getBillBalance(id, { signal });
         if (signal.aborted || !current()) return;
         if (!balance.saleId || balance.reissued) {
+          h.setErrorKey("find_bill.receipt_gone");
           await h.opening.loadPartyBills(undefined, true, true);
           return;
         }

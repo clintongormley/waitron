@@ -1964,7 +1964,8 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
       }
       await expect.poll(() => getPartyBills.mock.calls.length).toBeGreaterThan(0);
       await flush(el);
-      expect(tableOrder(el).bills).toEqual([paid]);
+      if (elsewhere) expect(appText(el)).toContain("This receipt is no longer available.");
+      await expect.poll(() => tableOrder(el)?.bills).toEqual([paid]);
       expect(tableOrder(el).shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
     },
   );
@@ -2025,6 +2026,7 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
       getPartyBills.mockResolvedValue([{ ...paid, latestCustomer: "Guest" }]);
       read.resolve(balanceOf(over));
       await expect.poll(() => tableOrder(el).bills[0]?.latestCustomer).toBe("Guest");
+      expect(appText(el)).toContain("This receipt is no longer available.");
       expect(api.getTransactionReceipt).not.toHaveBeenCalled();
     },
   );
