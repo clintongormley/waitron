@@ -42,7 +42,7 @@ const venue: VenueRequest = {
   admin: { displayName: "Admin", email: "admin@example.test", pinHash: "pin", passwordHash: "pw" },
 };
 
-it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
+it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refusals) => {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-verifactu-"));
   dirs.push(stateDir);
   const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
@@ -53,19 +53,22 @@ it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
   const real = aeat.client();
   let sent = 0;
   const refusesFirst: VerifactuClient = {
-    submit: (header, records) => {
+    submit: async (header, records) => {
+      if (sent > 0) expect(waits).toEqual([17_000]);
       sent += records.length;
       for (const entry of records) {
         const record: RegistroAlta | RegistroAnulacion =
           "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
-        if (sent === 1) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
+        if (sent <= refusals) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
       }
-      return real.submit(header, records);
+      return { ...(await real.submit(header, records)), TiempoEsperaEnvio: 17 };
     },
     consultar: (...args) => real.consultar(...args),
   };
 
+  const waits: number[] = [];
   const args: Parameters<typeof submitFiscalReadiness>[0] = {
+    captureReply: true,
     stateDir,
     modules,
     venue,
@@ -77,8 +80,20 @@ it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
         validate: (raw: unknown) => raw,
         seal: async () => {},
       },
-      drain: ({ db, environment, skipRetryMs }, at) =>
-        drain({ db, resolveClient: async () => refusesFirst, environment, skipRetryMs }, at),
+      drain: ({ db, environment, skipRetryMs, setupSample }, at) =>
+        drain(
+          {
+            db,
+            setupSample,
+            wait: async (ms) => {
+              waits.push(ms);
+            },
+            resolveClient: async () => refusesFirst,
+            environment,
+            skipRetryMs,
+          },
+          at,
+        ),
     },
     secret: undefined,
     ring: {} as never,
@@ -104,15 +119,20 @@ it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
     status: "rejected",
     rejections: [{ code: "1161", message: "Valor incorrecto" }],
   });
-  await expect(submitFiscalReadiness(args)).resolves.toEqual({ status: "uncertain" });
-  expect(sent).toBe(1);
-  now.setMinutes(now.getMinutes() + 2);
+  for (let attempt = 2; attempt <= refusals; attempt++) {
+    expect(await submitFiscalReadiness(args)).toEqual(result);
+    expect(sent).toBe(attempt);
+    expect(waits).toEqual([17_000]);
+    waits.length = 0;
+    now.setSeconds(now.getSeconds() + 17);
+  }
   const retry = await submitFiscalReadiness({ ...args, venue: { ...venue, name: "Corrected" } });
-  expect(sent).toBe(2);
+  expect(waits).toEqual([17_000]);
+  expect(sent).toBe(refusals + 1);
   expect(retry).toEqual({ status: "accepted" });
 });
 
-it.each(["certificate", "timeout", "unreadable", "without capture"])(
+it.each(["certificate", "soap", "timeout", "unreadable", "without capture"])(
   "reports the sample result for %s",
   async (scenario) => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-certificate-"));
@@ -126,7 +146,8 @@ it.each(["certificate", "timeout", "unreadable", "without capture"])(
     const now = new Date(Date.now() + 60_000);
     const certificate = makeAuthority().issue();
 
-    const result = await submitFiscalReadiness({
+    let sends = 0;
+    const args: Parameters<typeof submitFiscalReadiness>[0] = {
       captureReply: scenario !== "without capture",
       stateDir,
       modules,
@@ -134,12 +155,17 @@ it.each(["certificate", "timeout", "unreadable", "without capture"])(
       contribution: {
         ...selected.contribution!,
         activationReadiness: "accepted-test-submission" as const,
-        drain: ({ db, ring: sampleRing, environment, skipRetryMs, observeTestReply }, at) =>
+        drain: (
+          { db, ring: sampleRing, environment, skipRetryMs, observeTestReply, setupSample },
+          at,
+        ) =>
           drain(
             {
               db,
               environment,
               skipRetryMs,
+              setupSample,
+              wait: async () => {},
               resolveClient: aeatClientResolver({
                 db,
                 ring: sampleRing,
@@ -148,6 +174,11 @@ it.each(["certificate", "timeout", "unreadable", "without capture"])(
                 // What mtlsFetch throws when AEAT redirects the certificate to its refusal page.
                 fetchFor: () => ({
                   fetch: async () => {
+                    if (++sends > 1) throw new Error("timeout");
+                    if (scenario === "soap")
+                      return new Response(
+                        '<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:Client</faultcode><faultstring>Codigo[4112].Certificate refused.</faultstring></env:Fault></env:Body></env:Envelope>',
+                      );
                     if (scenario === "timeout") throw new Error("timeout");
                     if (scenario !== "certificate")
                       return new Response(" <broken>\n", { status: 502 });
@@ -182,8 +213,16 @@ it.each(["certificate", "timeout", "unreadable", "without capture"])(
         applicationVersion: "0.0.0",
       },
       now: () => now,
-    });
+    };
 
+    const result = await submitFiscalReadiness(args);
+    if (scenario === "soap") {
+      expect(result).toEqual({
+        status: "rejected",
+        rejections: [{ code: "4112", message: "Certificate refused." }],
+      });
+      return;
+    }
     if (scenario === "unreadable") {
       expect(result).toEqual({
         status: "uncertain",
@@ -199,6 +238,12 @@ it.each(["certificate", "timeout", "unreadable", "without capture"])(
       status: "rejected",
       rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
     });
+    for (let attempt = 2; attempt <= 3; attempt++) {
+      const retry = await submitFiscalReadiness(args);
+      expect(sends).toBe(attempt);
+      expect(retry).toEqual({ status: "uncertain" });
+      now.setMinutes(now.getMinutes() + 1);
+    }
   },
 );
 

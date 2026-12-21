@@ -154,6 +154,7 @@ export async function submitFiscalReadiness(args: {
         );
       });
     }
+    let refusal: FiscalTestResult | undefined;
     let reply: FiscalTestResult["reply"];
     const uncertain = (): FiscalTestResult =>
       reply === undefined ? { status: "uncertain" } : { status: "uncertain", reply };
@@ -165,6 +166,13 @@ export async function submitFiscalReadiness(args: {
           ring: args.ring,
           environment: "preproduction",
           skipRetryMs: 0,
+          setupSample: args.captureReply
+            ? {
+                refused(code, message) {
+                  refusal = { status: "rejected", rejections: [{ code, message }] };
+                },
+              }
+            : undefined,
           observeTestReply: args.captureReply
             ? (sample) => {
                 reply = sample;
@@ -177,7 +185,12 @@ export async function submitFiscalReadiness(args: {
       return uncertain();
     }
     if (result.recordsAccepted > 0) return { status: "accepted" };
-    const rejections = await args.contribution.readinessRejections?.(db, venue.nodeId, "latest");
+    if (refusal) return refusal;
+    const rejections = await args.contribution.readinessRejections?.(
+      db,
+      venue.nodeId,
+      args.captureReply ? "latest-record-only" : "latest",
+    );
     if (result.recordsHalted > 0 || (rejections?.length ?? 0) > 0) {
       return rejections === undefined ? { status: "rejected" } : { status: "rejected", rejections };
     }

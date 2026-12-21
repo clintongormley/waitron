@@ -97,7 +97,17 @@ export const FISCAL_SLOT: FiscalContribution = {
   // vault-scoped `resolveClient`. `environment` doubles as `runDrain`'s `Entorno` guard and
   // `aeatEndpointFor`'s host selector — the same `"production" | "preproduction"` union — so no cast.
   drain: async (
-    { db, ring, environment, skipRetryMs, log, observeAuthorityTime, observeTestReply, signal },
+    {
+      db,
+      ring,
+      environment,
+      skipRetryMs,
+      log,
+      observeAuthorityTime,
+      observeTestReply,
+      setupSample,
+      signal,
+    },
     now,
   ) => {
     const resolver = aeatClientResolver(
@@ -113,7 +123,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     );
     try {
       return await runDrain(
-        { db, resolveClient: resolver.resolve, skipRetryMs, environment, signal },
+        { db, resolveClient: resolver.resolve, skipRetryMs, environment, setupSample, signal },
         now,
       );
     } finally {
