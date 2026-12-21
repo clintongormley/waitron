@@ -64,7 +64,6 @@ export function counters(selection: DeviceZoneSelection | null, navigation: Navi
 export function newOrderZone(navigation: Navigation) {
   if (!navigation) return;
   const { counterZoneIds, startingZoneId, floorZoneIds } = navigation;
-  if (counterZoneIds.length === 1) return counterZoneIds[0];
   if (startingZoneId) return startingZoneId;
   const first = navigation.firstSelected;
   return first && (floorZoneIds.includes(first) || counterZoneIds.includes(first))

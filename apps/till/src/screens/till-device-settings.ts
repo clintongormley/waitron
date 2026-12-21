@@ -169,7 +169,12 @@ export class DeviceSettings {
         // A till without browser storage still opens its profile's starting zone.
       }
     }
-    return { start, counter: ids.length === 1 ? ids[0] : savedCounter, savedCounter };
+    return {
+      start,
+      counter: ids.length === 1 ? ids[0] : savedCounter,
+      savedCounter,
+      menuCounter: ids.length > 1 ? savedCounter : undefined,
+    };
   }
 
   orderChoices(counters: readonly { id: string; name: string }[]) {

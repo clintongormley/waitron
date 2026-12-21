@@ -316,9 +316,8 @@ other stays beside it, smaller:
 **20 December 2026, A2110.** For an order with no place, Menu and Pay use the starting zone
 or the first selected zone. At 22:28 the watcher applied the owner’s 16 December rule in §1
 to dining rooms and chose **Send** as the main button, with **Pay** beside it (Lane H,
-`questions.md`). The owner’s rule covers counters. With just one counter, Menu still starts
-there until dishes can be matched across menus. This keeps collection available when the room
-and counter serve different dishes.
+`questions.md`). The owner’s rule covers counters. With just one counter, **A name** shows
+that counter and skips **Which counter?** (A2110 6d).
 
 **How it looks.** The foot's two 52 px buttons: the secondary one at the left, the main teal one at
 the right and wider (1 : 1.3).

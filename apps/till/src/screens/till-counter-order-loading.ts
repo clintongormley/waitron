@@ -187,11 +187,16 @@ export class TillCounterOrderLoading {
     await this.options.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
 
+  loadCollectedOrder(id: string, left: () => boolean) {
+    return this.loadHeldOrder(id, left, undefined, null, "collection");
+  }
+
   async loadHeldOrder(
     id: string,
     left?: () => boolean,
     signal?: AbortSignal,
     stationChoiceOwner: object | null = null,
+    mode: "collection" | "retrieval" = "retrieval",
   ): Promise<boolean | undefined> {
     const offerOf = this.counterOffers(signal, id);
     const [order, listed] = await Promise.all([
@@ -202,7 +207,7 @@ export class TillCounterOrderLoading {
     ]);
     const offered = await offerOf(order.zoneId);
     if (left?.() === true) return undefined;
-    this.#loadIntoBasket(order, listed, stationChoiceOwner, offered);
+    this.#loadIntoBasket(order, listed, stationChoiceOwner, offered, mode);
     this.options.setStage("order");
     return listed !== null;
   }
@@ -212,6 +217,7 @@ export class TillCounterOrderLoading {
     listed: StoredLines | null,
     stationChoiceOwner: object | null = null,
     offered: readonly TillProduct[] = this.options.products(),
+    mode: "collection" | "retrieval" = "retrieval",
   ): void {
     this.options.stationChoices.basketLoaded(stationChoiceOwner);
     this.options.handOver.loaded(order.id);
@@ -239,7 +245,13 @@ export class TillCounterOrderLoading {
     if (banner !== undefined) this.options.say(banner);
     this.options.store.loadFrom(
       order.id,
-      foldRetrievedPortions(lines, listed, this.holdsMoney(order.id), order.discounts),
+      foldRetrievedPortions(
+        lines,
+        listed,
+        this.holdsMoney(order.id),
+        order.discounts,
+        mode === "collection" ? this.options.store.lines : undefined,
+      ),
       order.label ?? undefined,
       order.revision,
       {

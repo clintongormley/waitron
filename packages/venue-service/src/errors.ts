@@ -123,7 +123,12 @@ declare module "@waitron/shared" {
     };
     "zone.name_taken": { name: string };
     "service_zone.default_missing": Record<string, never>;
-    "service_zone.offer_not_allowed": { zoneId: string; menuItemId: string };
+    "service_zone.offer_not_allowed": {
+      zoneId: string;
+      menuItemId: string;
+      reason?: "missing" | "ambiguous" | "allergens" | "extra" | "set_menu";
+      extraId?: string;
+    };
     "service_zone.mode_incompatible": {
       zoneId: string;
       expected: string;

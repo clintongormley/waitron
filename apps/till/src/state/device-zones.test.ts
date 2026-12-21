@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
-import { deviceZoneNavigation } from "./device-zones.js";
+import { deviceZoneNavigation, navigationFor, newOrderZone } from "./device-zones.js";
 
 const selection: DeviceZoneSelection = {
   profileId: "profile",
@@ -43,6 +43,7 @@ const selection: DeviceZoneSelection = {
 };
 
 it("uses only selected permitted zones in display order and starts on the selected table zone", () => {
+  expect(newOrderZone(navigationFor("till", selection))).toBe("room");
   expect(deviceZoneNavigation("till", selection)).toEqual({
     counterZoneIds: ["shop"],
     floorZoneIds: ["room"],

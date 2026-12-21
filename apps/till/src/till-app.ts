@@ -3048,7 +3048,8 @@ export class TillApp extends LitElement {
     const initialDrill = this.drill;
     if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined) {
       const menu = !offerLoadFailed && !invalidTable && !this.#startingScreen;
-      if (menu && this.#deviceSettings.orderStart().start === "menu") this.startNewOrder();
+      const { start, counter } = this.#deviceSettings.orderStart();
+      if (menu && start === "menu") this.startNewOrder(counter);
       else this.#openStartingScreen();
     }
     const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
@@ -3148,7 +3149,7 @@ export class TillApp extends LitElement {
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
-  startNewOrder(counter = this.#deviceSettings.orderStart().counter): void {
+  startNewOrder(counter = this.#deviceSettings.orderStart().menuCounter): void {
     const zone = counter ?? deviceZones.newOrderZone(this.#deviceNavigation());
     if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
   }
@@ -7158,10 +7159,10 @@ export class TillApp extends LitElement {
               if (left()) return false;
               this.counterServiceZoneId = zoneId;
               this.api.setServiceZone(zoneId);
-              this.#menuOffers.loadCounterOffers(offers);
+              this.#menuOffers.loadCounterOffers(offers, true, zoneId);
               const { serviceMode } = offers.context;
               this.orderFlow = serviceMode === "table_tab" ? "ticket_then_pay" : serviceMode;
-              return (await this.#loading.loadHeldOrder(id, left)) === true;
+              return (await this.#loading.loadCollectedOrder(id, left)) === true;
             } catch {
               if (!left()) this.errorKey = "held.reread_failed";
               return false;

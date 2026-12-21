@@ -214,13 +214,19 @@ export class TillMenuOffers {
     zoneOffers: Pick<ZoneOffers, "offers" | "menus" | "service" | "liveFields" | "setMenus"> &
       Partial<Pick<ZoneOffers, "context" | "defaultMenuId">>,
     loaded = true,
+    collectionZoneId?: string,
   ): void {
     if (this.host.heldPlaceEditLocked()) {
       // Keep the pending Send's menu versions until its answer or a replacement basket.
       this.#counterOffersDue = true;
       return;
     }
+    const { menus, service } = zoneOffers;
+    const changeMenu =
+      collectionZoneId !== undefined &&
+      !menus.some((menu) => menu.id === this.host.selectedMenuId());
     const deferGrid =
+      !changeMenu &&
       loaded &&
       (this.#pendingCounterMenus !== undefined ||
         (this.counterOffers.loaded &&
@@ -286,6 +292,15 @@ export class TillMenuOffers {
       zoneOffers.defaultMenuId === undefined
         ? (zoneOffers.menus.find((menu) => menu.isDefault)?.id ?? null)
         : zoneOffers.defaultMenuId;
+    if (changeMenu)
+      this.selectMenu(
+        this.resolveZoneMenu(
+          collectionZoneId,
+          service.periodOccurrenceKey,
+          menus,
+          this.#counterDefaultMenuId,
+        ),
+      );
     this.host.setCounterService(loaded ? zoneOffers.service : null);
     if (loaded && zoneOffers.context !== undefined)
       this.host.store().setDiningStart(zoneOffers.context.dining ?? null);

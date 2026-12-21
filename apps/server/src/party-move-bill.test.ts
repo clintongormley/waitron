@@ -1,4 +1,9 @@
+import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { addExtraList } from "./testing/working-order.test-support.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { updateProduct } from "@waitron/menu";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { discountsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -42,6 +47,7 @@ import { createOpenOrder, parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
+  BEER,
   OPERATOR,
   activeTablesOf,
   billRow,
@@ -1080,9 +1086,71 @@ describe("move a counter order into a party", () => {
     },
   );
 
-  it("keeps a room order parked when the chosen counter lacks its offer", async () => {
+  it.each(["1", "2"])(
+    "uses the counter offer and price for a room dish on another menu (quantity %s)",
+    async (quantity) => {
+      const id = randomUUID();
+      const menuItemId = await pricedInZone(v, v.tables.zoneId, "Burger", "10.00");
+      const lines = [{ menuItemId, quantity }];
+      await parkOrder({ db: v.db }, v.cfg, {
+        id,
+        unplaced: true,
+        operatorId: OPERATOR,
+        zoneId: v.tables.zoneId,
+        lines,
+      });
+      expect((await lineRows(id)).map((row) => row.wholePortion)).toEqual(
+        Array(Number(quantity)).fill(true),
+      );
+      const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+      await move(
+        id,
+        { counter: { zoneId: v.counter.zoneId } },
+        { partyId: null, otherPartyId: null, placement },
+      );
+      expect(await lineRows(id)).toMatchObject(
+        Array(Number(quantity)).fill({
+          menuItemId: v.counterItem("Burger"),
+          unitPriceGross: 1200,
+          wholePortion: true,
+        }),
+      );
+      expect(await ticketsOf(id)).toEqual([]);
+    },
+  );
+
+  it("seats a counter dish under the table menu entry without sending it", async () => {
     const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Water", "2.00");
+    const tableId = await v.table("Another menu");
+    const lines = [counterBeer, v.counterItem(BEER)].map((menuItemId) => ({
+      menuItemId,
+      quantity: "1",
+    }));
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      {
+        billId: id,
+        lines: lines.map(() => ({
+          menuItemId: v.item(BEER),
+          menuVersionId: expect.any(String),
+          noMerge: true,
+        })),
+      },
+    ]);
+    expect(await ticketsOf(id)).toEqual([]);
+  });
+
+  it("keeps a room order parked when two counter offers match", async () => {
+    const id = randomUUID();
+    const menuItemId = await pricedInZone(v, v.tables.zoneId, BEER, "2.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1098,15 +1166,65 @@ describe("move a counter order into a party", () => {
       move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement }),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId, menuItemId },
+      params: { zoneId, menuItemId, reason: "ambiguous" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
   });
 
-  it("keeps the table free and the basket parked when the table lacks the original offer", async () => {
+  it("explains why a dish stays parked even when the table offers the same set menu", async () => {
+    const tableId = await v.table("Daily lunch");
+    const id = randomUUID();
+    const zoneId = v.tables.zoneId;
+    const { menuItemId, menuId, versionId } = await inTx(v, (tx) =>
+      setMenuOnFullMenu(tx, v.tables.menuId, v.productId("Paella")),
+    );
+    const lines = [{ menuItemId, menuVersionId: versionId, setMenuId: menuId, quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId,
+      lines: parseSetMenuWireLines(lines),
+    });
+    const before = await snapshot([], [id], []);
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({
+      code: "service_zone.offer_not_allowed",
+      params: { zoneId, menuItemId, reason: "set_menu" },
+    });
+    expect(await snapshot([], [id], [])).toEqual(before);
+  });
+
+  it("seats the original entry after a correction to its published allergens", async () => {
+    const tableId = await v.table("Same menu");
+    const id = randomUUID();
+    const lines = [{ menuItemId: v.item("Red wine bottle"), quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.tables.zoneId,
+      lines,
+    });
+    await inTx(v, async (tx) => {
+      await updateProduct(tx, v.productId("Red wine bottle"), { allergens: { milk: {} } });
+      await publishWorkingMenu(tx, v.tables.menuId);
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId: v.item("Red wine bottle") }] },
+    ]);
+  });
+
+  it("keeps the table free and the basket parked when published allergens differ", async () => {
     const tableId = await v.table("Table with another menu");
     const id = randomUUID();
-    const lines = [{ menuItemId: counterBeer, quantity: "1" }];
+    await inTx(v, (tx) => updateProduct(tx, v.productId("Water"), { allergens: { milk: {} } }));
+    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Water", "2.00");
+    const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
       unplaced: true,
@@ -1120,9 +1238,35 @@ describe("move a counter order into a party", () => {
       move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
-      params: { zoneId: v.tables.zoneId, menuItemId: counterBeer },
+      params: { zoneId: v.tables.zoneId, menuItemId, reason: "allergens" },
     });
     expect(await snapshot([], [id], [tableId])).toEqual(before);
+  });
+
+  it("names the missing extra from the parked dish when changing menus", async () => {
+    const tableId = await v.table("No topping");
+    const id = randomUUID();
+    const { listId, productId } = await inTx(v, (tx) =>
+      addExtraList(tx, v.productId("Flan"), "Cream"),
+    );
+    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Flan", "5.00");
+    const lines = [
+      { menuItemId, quantity: "1", extras: [{ listId, picks: [{ productId, quantity: 1 }] }] },
+    ];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({
+      code: "service_zone.offer_not_allowed",
+      params: { menuItemId, reason: "extra", extraId: productId },
+    });
   });
 
   it("keeps a discounted dish parked when a table draft cannot carry its discount", async () => {
