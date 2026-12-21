@@ -18,7 +18,7 @@ per a imprimir un tiquet o enviar-lo per correu electrònic.
 
 ## Estació de preparació {#device-station}
 
-En **Dispositius**, edita la caixa on prens les comandes. En **És esta caixa en una estació de preparació?**,
+A **Dispositius**, edita la caixa on prens les comandes. En **És esta caixa en una estació de preparació?**,
 tria una estació. Els plats d’esta estació es preparen ací mateix. No se n’imprimix cap tiquet
 ni es mostren a les pantalles de cuina. Tria **No** per a enviar els plats a la cuina com de costum.
 Configura cada caixa per separat, encara que compartisquen perfil.
@@ -35,7 +35,7 @@ com a **Llima × 2**.
 Si la caixa no pot confirmar l’enviament d’una comanda del taulell, torna-ho a provar sense tocar
 la cistella. Si el primer enviament ja havia arribat al servidor, en tornar-ho a provar reps
 el resultat original i la caixa dona la comanda per feta. No s’imprimix cap altre tiquet d’estació
-ni cap altre resguard amb el número de recollida. Mentre el servidor no tinga espai al disc,
+ni cap altre resguard amb el número de recollida. Mentre el servidor no tinga espai en el disc,
 rebutja el nou intent i la caixa diu que no s’ha guardat la comanda, encara que el primer enviament
 ja haguera arribat al servidor.
 
@@ -98,9 +98,9 @@ Si es canvia o se suprimix la nota de la comanda per a l’estació, la teua est
 amb tots els plats afectats. **D’acord** el tanca. Cada impressora d’estació imprimix un sol full
 amb els plats de les estacions que atén. Si un grup té més d’un compte afectat, cada estació rep
 un avís i cada impressora imprimix un full amb els números dels comptes. Llig la llista
-abans de confirmar-la.
+abans de confirmar l’avís.
 
-Si el servidor rebutja **D’acord** perquè no té espai al disc, l’avís es queda a la pantalla.
+Si el servidor rebutja **D’acord** perquè no té espai en el disc, l’avís es queda a la pantalla.
 Avisa un responsable i seguix les instruccions de l’avís fins que el pugues confirmar.
 
 ## Relaciona els canvis de nom amb les comandes originals {#party-names}
@@ -185,7 +185,7 @@ es continue cobrant al compte.
 Una comanda del taulell continua visible després de cobrar-la fins que la reculls o la tanques.
 Si acabes el servici d’una taula cobrada amb **Ho recolliran en el taulell**, els plats pendents passen
 a ser una comanda del taulell. Cada estació amb plats pendents rep un avís del trasllat al taulell
-i imprimix un full **TRASLLADAT** si té activat **Imprimeix un avís quan els plats enviats canvien de taula**.
+i imprimix un full **TRASLLADAT** si té activat **Imprimix un avís quan els plats enviats canvien de taula**.
 Els plats es queden al passe fins que es lliura la comanda. Cada passe només gestiona les estacions
 i les zones de servici que té assignades. Si una targeta inclou un plat d’una altra estació, el veus
 atenuat, tret que el passe amague els plats d’altres estacions. Consulta
@@ -193,7 +193,8 @@ atenuat, tret que el passe amague els plats d’altres estacions. Consulta
 
 Tu tries quan dones l’ordre de preparació des de la caixa. No hi ha cap mode únic per a tot el local.
 
-Per a ajustar quan l’estació marca els plats, edita-la en **Estacions de preparació** i obri
+Per a ajustar quan l’estació assigna a un plat els estats **Demora**, **Retard** o **Oblidat**,
+edita-la a **Estacions de preparació** i obri
 **Pantalla d’estació**. A **Demora a partir de**, **Retard a partir de** i **Oblidat a partir de**,
 usa − o + o escriu els minuts. Cada temps ha de ser superior a l’anterior.
 **A punt sense recollir** compta des que el plat està a punt. Passat este temps, es ressalta
@@ -533,8 +534,8 @@ i **Després de les últimes comandes**. Al tiquet, una ratlla abans del plat se
 indica on s’acaben els plats marcats. Una capçalera de grup o d’estació també en marca el final.
 
 Cada departament decidix si cal ser responsable o tindre el PIN d’un responsable per a enviar
-estos plats. Al tauler, obri la pestanya **Servei** del departament i ves a **Ordre dels plats i estacions**
-→ **PIN del responsable per enviar després de l’última comanda**. Si està desactivat, qualsevol
+estos plats. Al panell de gestió, obri la pestanya **Servei** del departament i ves a **Ordre dels plats i estacions**
+→ **PIN del responsable per a enviar després de l’última comanda**. Si està desactivat, qualsevol
 persona que puga enviar plats ho confirma amb l’estació. Si està activat i qui envia els plats
 no és responsable, després de tocar el botó de confirmació la caixa demana el PIN d’un responsable.
 
@@ -566,7 +567,7 @@ les correccions.
 
 Quan arriba el moment d’enviar un torn en espera, a **Taules** en veuràs el nom, per exemple
 **Envia ara: Principals**. Obri la comanda de la taula i toca **Envia ara** per a enviar el grup
-a la cuina o **Ajorna 5 min** per a tornar-hi més tard. A **Ordre dels plats** del tauler,
+a la cuina o **Ajorna 5 min** per a tornar-hi més tard. A **Ordre dels plats** del panell de gestió,
 tria quant ha de trigar l’avís. Tria **En espera · avisa quan se servisquen els plats anteriors**
 per a rebre el recordatori de seguida o **En espera · sense avís** per a desactivar-lo.
 
@@ -606,7 +607,7 @@ Pots guardar una estació que espera el passe encara que cap passe no la cobrisc
 la cobrisca algun passe, **Estacions de preparació** t’ho indica damunt de les pestanyes,
 zona per zona. Per exemple, **Cap passe envia els plats de Brasa a Terrassa. Configuració del passe: Dispositius.**
 Si hi ha més d’una zona al local i cap passe no cobrix l’estació enlloc, veuràs una sola línia:
-**Cap passe cobreix Brasa en cap zona. Configuració del passe: Dispositius.** L’avís també
+**Cap passe cobrix Brasa en cap zona. Configuració del passe: Dispositius.** L’avís també
 esmenta les estacions amb plats que ja esperen el passe sense que cap passe els puga enviar,
 encara que l’estació ja no espere el passe. Es torna a comprovar cada minut i quan canvien
 les estacions, les zones, els dispositius o els perfils.
@@ -620,13 +621,13 @@ o en preparació i torna-ho a provar.
 
 ## Tria l’idioma dels tiquets de l’estació {#paper-language}
 
-Per a canviar les capçaleres dels tiquets d’estació i dels comprovants amb el número de recollida,
+Per a canviar les capçaleres dels tiquets d’estació i dels resguards amb el número de recollida,
 obri **Ajustos del local → Idiomes** i tria **Edita**. Canvia l’**Idioma principal** i llig
 **En guardar** per a veure en quin idioma s’imprimiran els tiquets abans de guardar. Pots imprimir-los
 en anglés, castellà, català, valencià, gallec i basc. Amb qualsevol altre idioma principal
 s’imprimixen en anglés. Per a editar els noms dels plats, obri **Productes i cartes → Traduccions**.
 
-El tiquet, la correcció o la reimpressió següent ja fa servir l’idioma que has guardat.
+El tiquet, la correcció o la reimpressió següent ja usa l’idioma que has guardat.
 Les reimpressions mantenen els noms dels plats, les notes i les dades d’al·lèrgies originals,
 amb les etiquetes dels avisos en l’idioma del tiquet. Per a repetir una impressió fallida
 amb el text original, torna-la a enviar.

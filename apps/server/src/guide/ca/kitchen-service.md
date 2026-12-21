@@ -98,7 +98,7 @@ Si es canvia o se suprimeix la nota de la comanda per a l’estació, la teva es
 amb tots els plats afectats. **D’acord** el tanca. Cada impressora d’estació imprimeix un sol full
 amb els plats de les estacions que atén. Si un grup té més d’un compte afectat, cada estació rep
 un avís i cada impressora imprimeix un full amb els números dels comptes. Llegeix la llista
-abans de confirmar-la.
+abans de confirmar l’avís.
 
 Si el servidor rebutja **D’acord** perquè no té espai al disc, l’avís es queda a la pantalla.
 Avisa un responsable i segueix les instruccions de l’avís fins que el puguis confirmar.
@@ -193,7 +193,8 @@ atenuat, tret que el passe amagui els plats d’altres estacions. Consulta
 
 Tu tries quan dones l’ordre de preparació des de la caixa. No hi ha cap mode únic per a tot el local.
 
-Per ajustar quan l’estació marca els plats, edita-la a **Estacions de preparació** i obre
+Per ajustar quan l’estació assigna a un plat els estats **Demora**, **Retard** o **Oblidat**,
+edita-la a **Estacions de preparació** i obre
 **Pantalla d’estació**. A **Demora a partir de**, **Retard a partir de** i **Oblidat a partir de**,
 fes servir − o + o escriu els minuts. Cada temps ha de ser superior a l’anterior.
 **A punt sense recollir** compta des que el plat està a punt. Passat aquest temps, es ressalta
@@ -533,7 +534,7 @@ i **Després de les últimes comandes**. Al tiquet, una ratlla abans del plat se
 indica on s’acaben els plats marcats. Una capçalera de grup o d’estació també en marca el final.
 
 Cada departament decideix si cal ser responsable o tenir el PIN d’un responsable per enviar
-aquests plats. Al tauler, obre la pestanya **Servei** del departament i ves a **Ordre dels plats i estacions**
+aquests plats. Al panell de gestió, obre la pestanya **Servei** del departament i ves a **Ordre dels plats i estacions**
 → **PIN del responsable per enviar després de l’última comanda**. Si està desactivat, qualsevol
 persona que pugui enviar plats ho confirma amb l’estació. Si està activat i qui envia els plats
 no és responsable, després de tocar el botó de confirmació la caixa demana el PIN d’un responsable.
@@ -566,7 +567,7 @@ les correccions.
 
 Quan arriba el moment d’enviar un torn en espera, a **Taules** en veuràs el nom, per exemple
 **Envia ara: Principals**. Obre la comanda de la taula i toca **Envia ara** per enviar el grup
-a la cuina o **Ajorna 5 min** per tornar-hi més tard. A **Ordre dels plats** del tauler,
+a la cuina o **Ajorna 5 min** per tornar-hi més tard. A **Ordre dels plats** del panell de gestió,
 tria quant ha de trigar l’avís. Tria **En espera · avisa quan se serveixin els plats anteriors**
 per rebre el recordatori de seguida o **En espera · sense avís** per desactivar-lo.
 
@@ -620,7 +621,7 @@ o en preparació i torna-ho a provar.
 
 ## Tria l’idioma dels tiquets de l’estació {#paper-language}
 
-Per canviar les capçaleres dels tiquets d’estació i dels comprovants amb el número de recollida,
+Per canviar les capçaleres dels tiquets d’estació i dels resguards amb el número de recollida,
 obre **Ajustos del local → Idiomes** i tria **Edita**. Canvia l’**Idioma principal** i llegeix
 **En desar** per veure en quin idioma s’imprimiran els tiquets abans de desar. Pots imprimir-los
 en anglès, castellà, català, valencià, gallec i basc. Amb qualsevol altre idioma principal

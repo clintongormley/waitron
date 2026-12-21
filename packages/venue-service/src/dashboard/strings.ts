@@ -3290,6 +3290,7 @@ const valencian = {
     "Marca la taula si ha passat este temps des que han segut els comensals i no s’ha enviat res.",
   "venue.quiet_warn_hint":
     "Marca la taula si durant este temps no s’ha enviat, servit, demanat ni pagat res. L’avís s’acaba quan es paga el compte.",
+  "venue.late_send_needs_manager": "PIN del responsable per a enviar després de l’última comanda",
   "venue.late_send_needs_manager_hint":
     "Desactivat: qui tinga permís per enviar ho confirma amb l’estació.",
   "venue.print_trading_name": "Imprimix el nom comercial sobre la raó social",
@@ -3507,6 +3508,7 @@ const valencian = {
   "prep.printers_every_station":
     "Les impressores que fan servir totes les estacions ja estan marcades. Deixa marcada la impressora del passe perquè els plats d’esta estació isquen en el tiquet del passe.",
   "prep.shows_rest_of_order_hint": "En els tiquets i en la pantalla d’estació del punt de venda",
+  "prep.moved_slips": "Imprimix un avís quan els plats enviats canvien de taula",
   "prep.mark.overdue": "Tota la vora de la targeta de l’estació es torna roja.",
   "prep.mark.forgotten": "La vora roja de la targeta de l’estació parpelleja.",
   "prep.mark.ready_warning":
@@ -3521,6 +3523,8 @@ const valencian = {
   "prep.save": "Guarda",
   "prep.pass_gap_no_zone":
     "Els plats de {stations} que no tenen zona de servei només els pot enviar un passe que cobrisca totes les zones. Configuració del passe: {devices}.",
+  "prep.pass_gap_every_zone":
+    "Cap passe cobrix {stations} en cap zona. Configuració del passe: {devices}.",
   "prep.pass_gap_error": "No s’ha pogut comprovar quins passes cobrixen estes estacions.",
   "prep.save_error": "No s’ha pogut guardar el canvi.",
   "prep.station_disabled": "Esta estació està desactivada.",
