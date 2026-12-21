@@ -1273,7 +1273,7 @@ checks the destination, handles refusals and closes the sheet.
 
 `wt-row-actions` draws its bottom sheets through `wt-step-sheet`; use `bottom-sheet` on it for the
 till's menu sheet, a panel above `--wt-menu-sheet-panel-breakpoint`. Set `bottom-only` on a dish
-sheet to keep it at the bottom of the order column at every width.
+sheet to align it with the order column and cover the till bar at every width.
 
 The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.ts`. A sheet has a
 `--wt-color-border` line over its top and down its sides, and all the way round when it is a wide

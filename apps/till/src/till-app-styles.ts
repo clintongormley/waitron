@@ -1,7 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { baseStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
-import { PHONE_WIDTH, POS_WIDE } from "./widgets/chooser-styles.js";
+import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
   floatingPanelShadow,
   serverConnectionNoticeStyles,
@@ -68,17 +68,6 @@ export const tillAppStyles = css`
 
   .refresh-notice[data-active] {
     margin: 0 0 var(--wt-space-3);
-  }
-
-  @media not all and ${unsafeCSS(POS_WIDE)} {
-    :host {
-      --order-sheet-bottom: max(var(--wt-keyboard-inset), var(--order-bar-reach, 0px));
-    }
-
-    till-order-destination,
-    till-late-send-dialog {
-      --wt-keyboard-inset: var(--order-sheet-bottom);
-    }
   }
 
   /* On phones, line up the notices with the screen’s inset controls. */

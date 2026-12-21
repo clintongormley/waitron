@@ -1188,7 +1188,12 @@ async function checkOrderMenu(width: number) {
       const root = el
         .shadowRoot!.querySelector(host)!
         .shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
-      await aboveBar(root.querySelector('[part="sheet"]')!);
+      const sheet = root.querySelector('[part="sheet"]')!;
+      await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+      const { x, y, width, height } = bar();
+      expect(el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2)).toBe(
+        el.shadowRoot!.querySelector(host),
+      );
       const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
       expect(getComputedStyle(dialog, "::backdrop").borderBottomWidth).toBe("0px");
     };
