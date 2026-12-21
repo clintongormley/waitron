@@ -152,6 +152,7 @@ describe("the user guides", () => {
 
   const linkCases: [Page, Language][] = [
     ["time-zone", "gl"],
+    ["staff", "gl"],
     ["opening-hours", "gl"],
     ["products", "ca"],
     ["data-protection", "ca"],

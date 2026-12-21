@@ -852,6 +852,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Both previews include Cloud services, Email, receipt settings, Purchases, Handover intervals
   and the list of bills from before a switch or restore.
   Users list sorting by role and status is staged for Catalan, Valencian and Galician.
+  The Galician Users, Opening hours and Time zone guides are staged for local preview.
   The Catalan and Valencian previews include Calendar, opening hours, Periods, departments, zones, tables and the floor plan editor.
   Both previews include the till’s Make now and counter send prompts and the Kitchen service guide.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
