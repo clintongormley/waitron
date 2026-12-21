@@ -502,6 +502,37 @@ describe("accountant workbook", () => {
     expect(strFromU8(files["xl/styles.xml"]!)).toContain('numFmtId="2"');
   });
 
+  it("puts a corrective's booking payment figures on its first VAT line only", async () => {
+    const files = unzipSync(
+      await renderAccountantWorkbook(
+        {
+          invoices: [
+            {
+              ...invoice,
+              id: "correction-2",
+              invoiceType: "corrective",
+              voidedAt: null,
+              bookingPayment: {
+                kept: decimal("36.36"),
+                refunded: null,
+                vatOwed: decimal("3.64"),
+              },
+            },
+          ],
+          purchases: [],
+          outsidePayments: [],
+          deferredPayments: [],
+          refundsWithoutCorrective: [],
+        },
+        "en",
+      ),
+    );
+    const xml = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    expect(row(xml, 2).slice(21)).toEqual(["36.36", "", "3.64"]);
+    expect(row(xml, 3)[11]).toBe("21.00");
+    expect(row(xml, 3)).toHaveLength(19);
+  });
+
   it.each([
     [
       "en",
