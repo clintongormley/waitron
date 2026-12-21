@@ -22,7 +22,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   billPayments,
@@ -62,7 +62,14 @@ import {
   partyRevisionOf,
 } from "./testing/bill-venue.js";
 
-import { revokedDeviceSessionCookie } from "./testing/session-device.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { personHolding } from "./testing/session-holding.js";
+import { loginWithPin } from "@waitron/identity";
+import {
+  sessionCookieForTest,
+  seedSessionDevice,
+  revokedDeviceSessionCookie,
+} from "./testing/session-device.js";
 import "./errors.js";
 
 // A card on a reader against a bill (bill payments design §5, §8 tests 1, 3, 10 and 12): three
@@ -536,6 +543,10 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
       expect(issued).not.toHaveProperty("failedCountedCard");
       if (answer === "declined" || answer === "declined-tip") {
+        expect(issued).not.toHaveProperty("restoredCardIds");
+        expect((await attest(billId, billPaymentId, { outcome: "failed" })).json.code).toBe(
+          "bill.payment_not_stuck",
+        );
         await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
         await venue.db
           .update(payments)
@@ -1448,6 +1459,16 @@ it("only a manager with a fresh PIN can release the exact restored reservation",
   const id = await strandedPending(venue, bill, 500);
   expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const personId = await personHolding(venue.db, [], { pinHash: fixturePinHash("5555") });
+  const deviceId = await seedSessionDevice(venue.db);
+  const { token } = await inTx(venue, (tx) =>
+    loginWithPin(tx, { personId, deviceId, pin: "5555" }),
+  );
+  const cookie = await sessionCookieForTest(venue.db, token);
+  expect((await attest(bill, id, {}, venue.app, cookie)).json).toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "payment.take" },
+  });
   const revoked = await revokedDeviceSessionCookie(venue.db, venue.operatorId, "5555");
   expect((await attest(bill, id, {}, venue.app, revoked)).json.code).toBe("device.unauthorized");
   expect((await attest(bill, id, {}, venue.appWith({ isPrimary: () => false }))).json.code).toBe(
@@ -1469,7 +1490,9 @@ it("only a manager with a fresh PIN can release the exact restored reservation",
     (await attest(bill, id, { override: { personId: venue.adminId, pin: "0000" } })).json.code,
   ).toBe("pin.invalid");
   expect((await attest(bill, id, { note: " " })).json.code).toBe("management.request_invalid");
+  expect((await cashContribution(bill, "10.00")).json.code).toBe("copied_bill.unanswered");
   expect((await attest(bill, id, { outcome: "failed" })).json).toEqual({ outcome: "not_charged" });
+  expect((await cashContribution(bill, "10.00")).json.code).toBe("copied_bill.unanswered");
   expect(await venue.db.select().from(billPayments).where(eq(billPayments.id, id))).toMatchObject([
     { state: "failed", attestedBy: venue.adminId, attestationNote: "Confirmed" },
   ]);
@@ -1508,8 +1531,8 @@ it("Find a bill keeps the pending reader flag when a restored card covers the bi
   });
 });
 
-it.each(["print", "email", "later restore", "printer assigned"])(
-  "advance original — %s",
+it.each(["print", "email", "later restore", "printer assigned", "final print", "final email"])(
+  "restored card original — %s",
   async (action) => {
     for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
       await seedDepartmentReceipt(venue.db, department.id, {
@@ -1517,11 +1540,51 @@ it.each(["print", "email", "later restore", "printer assigned"])(
         email: "dining@example.test",
       });
     const bill = await tabWithDishes("Seafood rice");
+    const till = eq(devices.id, venue.device2Id);
+    const [device] = await venue.db.select().from(devices).where(till);
+    onTestFinished(async () => {
+      await venue.db
+        .update(devices)
+        .set({ receiptPrinterId: device!.receiptPrinterId })
+        .where(till);
+    });
     if (action !== "printer assigned")
       await venue.db
         .update(devices)
         .set({ receiptPrinterId: null })
         .where(eq(devices.id, venue.device2Id));
+    const app = venue.appWith({ invoiceEmailAvailable: async () => true });
+    if (action.startsWith("final")) {
+      const card = await strandedPending(venue, bill, 3500);
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+      expect((await attest(bill, card)).json).toEqual({
+        outcome: "received",
+        invoiceNumber: expect.any(String),
+      });
+      const base = "/api/sales/" + bill;
+      if (action === "final email") {
+        expect(
+          (
+            await send(app, venue.cookie, "POST", base + "/deliveries", {
+              medium: "email",
+              recipient: "guest@example.org",
+              requestKey: randomUUID(),
+            })
+          ).json,
+        ).toMatchObject({ medium: "email", designation: "original", status: "queued" });
+      } else {
+        const jobs = () =>
+          venue.db.all(
+            sql`select j.receipt_copy from print_jobs j join sales s on s.id=j.sale_id where s.working_order_id=${bill} and j.kind='document'`,
+          );
+        expect(jobs()).toEqual([]);
+        expect(
+          (await send(app, venue.cookie, "POST", base + "/receipt", { ifOwed: true })).status,
+        ).toBe(200);
+        expect(jobs()).toEqual([{ receipt_copy: 0 }]);
+      }
+      return;
+    }
     const id = await strandedPending(
       venue,
       bill,
@@ -1565,7 +1628,6 @@ it.each(["print", "email", "later restore", "printer assigned"])(
       ).toEqual([]);
       return;
     }
-    const app = venue.appWith({ invoiceEmailAvailable: async () => true });
     const base = "/api/transactions/" + saleId;
     const email = () =>
       send(app, venue.cookie, "POST", base + "/deliveries", {
