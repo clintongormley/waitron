@@ -9,7 +9,12 @@ import {
   workingOrderLines,
 } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, earlierBusinessDayCheck, rawCentsToDecimal } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  earlierBusinessDayCheck,
+  rawCentsToDecimal,
+} from "@waitron/shared";
 import type { BillsQuery, BillRow, FindBillPage } from "./find-bill-types.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
@@ -308,6 +313,8 @@ export async function readFindBills(
   };
 }
 
+export const failedCountedCardSql = sql`bp.reader_choice = 'count-paid' and bp.state in ('failed','declined')`;
+
 /** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
  * one bill Reopen bill takes onto a table or the counter. */
 export async function readFindBill(
@@ -317,6 +324,7 @@ export async function readFindBill(
   now: Date = new Date(),
 ): Promise<
   BillRow & {
+    failedCountedCard?: string;
     pendingReader?: true;
     partyClosed?: true;
     latestCustomer?: string;
@@ -325,6 +333,7 @@ export async function readFindBill(
 > {
   const { rows } = await tx.execute<
     RawBill & {
+      failed_card: number | null;
       pending_reader: number;
       latest_customer: string | null;
       latest_customer_tax_id: string | null;
@@ -334,6 +343,9 @@ export async function readFindBill(
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
+      (select sum(bp.applied + bp.tip) from bill_payments bp
+        where bp.working_order_id = r.id and r.owing_cents > 0
+          and ${failedCountedCardSql}) as failed_card,
       newest_customer.counterparty_legal_name as latest_customer,
       newest_customer.counterparty_tax_id as latest_customer_tax_id
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
@@ -341,10 +353,13 @@ export async function readFindBill(
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
   const projected = (await projectBills(tx, rows, now))[0]!;
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
-  const bill =
-    latestCustomer === null || latestCustomerTaxId === null
+  const failed = rows[0]!.failed_card;
+  const bill = {
+    ...(failed ? { failedCountedCard: centsToDecimal(failed) } : {}),
+    ...(latestCustomer === null || latestCustomerTaxId === null
       ? projected
-      : { ...projected, latestCustomer, latestCustomerTaxId };
+      : { ...projected, latestCustomer, latestCustomerTaxId }),
+  };
   if (rows[0]!.pending_reader) return { ...bill, pendingReader: true };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&

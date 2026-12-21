@@ -277,6 +277,8 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120, "charged"],
     ["stripe", 60, "charged"],
     ["sumup", 120, "declined"],
+    ["sumup", 120, "declined-tip"],
+    ["stripe", 60, "declined"],
     ["sumup", 120, "partial"],
     ["sumup", 120, "email"],
     ["sumup", 120, "email unavailable"],
@@ -305,7 +307,8 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
         );
       }
-      const billPaymentId = await strandedPending(venue, billId, 3500);
+      const tip = answer === "declined-tip" ? 200 : 0;
+      const billPaymentId = await strandedPending(venue, billId, 3500, tip);
       const paymentRef = randomUUID();
       const sent = Date.now() + 30_000;
       const balance = (elapsed: number) =>
@@ -318,7 +321,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           origin: venue.cfg.origin,
           nodeId: venue.cfg.nodeId,
           workingOrderId: workingOrderId(billId),
-          amount: centsToDecimal(3500),
+          amount: centsToDecimal(3500 + tip),
           paymentRef,
         }),
       );
@@ -474,7 +477,8 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       expect(await notices()).toEqual([]);
       expect(issued.countedPending).toBe(count ? true : undefined);
       expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
-      if (answer === "declined") {
+      expect(issued).not.toHaveProperty("failedCountedCard");
+      if (answer === "declined" || answer === "declined-tip") {
         await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
         await venue.db
           .update(payments)
@@ -486,7 +490,14 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           })
           .where(eq(payments.paymentRef, paymentRef));
         expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "failed" });
+        if (!count) {
+          expect((await found()).stillOwed).toBe("35.00");
+          expect(await found()).not.toHaveProperty("failedCountedCard");
+          return;
+        }
+        const amount = tip ? "37.00" : "35.00";
         expect(await found()).toMatchObject({
+          failedCountedCard: amount,
           saleId: issued.saleId,
           stillOwed: "35.00",
           collectionStatus: "waiting_for_payment",
@@ -494,7 +505,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         expect(await notices()).toMatchObject([
           {
             code: "card.not_charged",
-            params: { bill: issued.invoiceNumber, amount: "35.00", difference: "35.00" },
+            params: { bill: issued.invoiceNumber, amount, difference: "35.00" },
           },
         ]);
         const rollback = new Error("restore profile");
@@ -517,12 +528,19 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
             throw rollback;
           }),
         ).rejects.toBe(rollback);
-        expect((await cashContribution(billId, "35.00")).json).toMatchObject({
+        if (tip) {
+          expect((await cashContribution(billId, "10.00")).json).toMatchObject({
+            outcome: "received",
+          });
+          expect(await found()).toMatchObject({ failedCountedCard: amount, stillOwed: "25.00" });
+        }
+        expect((await cashContribution(billId, tip ? "25.00" : "35.00")).json).toMatchObject({
           outcome: "received",
         });
         expect(await statusOf(venue, billId)).toBe("settled");
         expect(fiscalRecordCount(venue, billId)).toBe(1);
         expect(await notices()).toEqual([]);
+        await expect(found()).rejects.toMatchObject({ code: "working_order.not_found" });
         expect(originals()).toEqual(beforeCapture);
         return;
       }
