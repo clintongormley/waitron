@@ -384,7 +384,7 @@ export class SetupCertScreen extends LitElement {
     dispatchSetupPatch(this, { aeatCert });
     this.#baseline = submitted;
     this.#scope?.commit(this.#baseline);
-    dispatchSetupGoto(this, inspect ? "venue" : "fiscal-test");
+    dispatchSetupGoto(this, inspect ? "venue" : "email");
   }
 
   #back(): void {

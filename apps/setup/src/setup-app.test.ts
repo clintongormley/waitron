@@ -3721,34 +3721,23 @@ describe("connection checks", () => {
 });
 
 describe("provision refusals that need a fiscal test", () => {
-  it("sends setup.fiscal_test_required back to the fiscal test, clearing an earlier acceptance", async () => {
+  it("returns to Review with the refusal and lets the person retry Provision", async () => {
     const provision = vi.fn().mockRejectedValue({ code: "setup.fiscal_test_required", params: {} });
     const el = await mountSetupApp(stubApi({ provision }));
     fiscalTestRequest(el);
     await flush(el);
     provisionRequest(el);
     await flush(el);
-    const screen = await screenHost(el, "fiscal-test");
-    expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
+    const review = await screenHost(el, "review");
+    expect(actionRefusal(review)?.textContent).toBe(
       "Production could not be activated without an accepted fiscal test.",
     );
-    expect(screen.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
-    expect(screen.shadowRoot!.querySelector("[data-test=run]")).not.toBeNull();
-  });
-
-  it("clears the routed fiscal-test banner on a manual re-navigation so it doesn't reappear stale", async () => {
-    const provision = vi.fn().mockRejectedValue({ code: "setup.fiscal_test_required", params: {} });
-    const el = await mountSetupApp(stubApi({ provision }));
-    provisionRequest(el);
-    await flush(el);
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe(
-      "Production could not be activated without an accepted fiscal test.",
-    );
+    expect(review.shadowRoot!.querySelector("[data-test=provision]")).not.toBeNull();
+    goto(el, "venue");
+    await el.updateComplete;
     goto(el, "review");
     await el.updateComplete;
-    goto(el, "fiscal-test");
-    await el.updateComplete;
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBeNull();
+    expect(actionRefusal(await screenHost(el, "review"))).toBeNull();
   });
 });
 
@@ -4406,10 +4395,11 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       const certScreen = await screenHost(el, "cert");
       certScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-test=screen-fiscal-test]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=screen-email]")).not.toBeNull();
       expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe("accepted");
-      const screen = await screenHost(el, "fiscal-test");
-      expect(screen.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
+      expect(
+        (await screenHost(el, "email")).shadowRoot!.querySelector("[data-test=next]"),
+      ).not.toBeNull();
     });
 
     it.each([

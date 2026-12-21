@@ -147,7 +147,7 @@ describe("setup-cert-screen", () => {
           },
         },
       },
-      { kind: "goto", detail: { screen: "fiscal-test" } },
+      { kind: "goto", detail: { screen: "email" } },
     ]);
     const patch = (events[0].detail as { patch: DeepPartial<ProvisionBody> }).patch;
     const pfx = patch.aeatCert?.pfxBase64 ?? "";
@@ -270,7 +270,7 @@ describe("setup-cert-screen", () => {
     q(el, "[data-test=passphrase]")!.shadowRoot!.querySelector("input")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(events.map((event) => event.kind)).toEqual(["patch", "goto"]);
-    expect(events[1]!.detail).toEqual({ screen: "fiscal-test" });
+    expect(events[1]!.detail).toEqual({ screen: "email" });
   });
 
   it("seeds only the fields a partial draft cert carries, leaving the rest at their defaults", async () => {

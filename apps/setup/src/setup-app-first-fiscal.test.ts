@@ -1956,15 +1956,36 @@ it("ignores the certificate reply after the passphrase changes", async () => {
   expect(nativeInput(details, "taxId").readOnly).toBe(false);
 });
 
-it("uses a newly chosen file in a resumed setup without inspecting or claiming again", async () => {
-  const { app, requests } = await reloadHoldingKey(ownerStatus({ status: "claimed" }));
-  const cert = await screen(app, "cert");
-  await selectCertificate(cert, "resume");
-  clickStep(cert, "next");
-  await screen(app, "fiscal-test");
-  expect(inspections(requests)).toEqual([]);
-  expect(claims(requests)).toEqual([]);
-});
+it.each(["reload", "Reconnect", "reload before selection"])(
+  "%s takes the new certificate straight to email",
+  async (entry) => {
+    let unavailable = entry === "Reconnect";
+    const selected = entry !== "reload before selection";
+    const { app, requests } = await reloadHoldingKey((path, body, headers) => {
+      if (path.endsWith("/offerings") && unavailable) {
+        unavailable = false;
+        return new Response(null, { status: 503 });
+      }
+      return ownerStatus({
+        status: selected ? "consumption-intent" : "claimed",
+        consumptionIntent: selected,
+      })(path, body, headers);
+    });
+    if (entry === "Reconnect") {
+      const owner = await screen(app, "first-owner");
+      await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    }
+    const cert = await screen(app, "cert");
+    await selectCertificate(cert, "resume");
+    clickStep(cert, "next");
+    clickStep(await screen(app, "email"), "back");
+    await screen(app, "cert");
+    expect(inspections(requests)).toEqual([]);
+    expect(claims(requests)).toEqual([]);
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toEqual([]);
+  },
+);
 
 it("reselects Live and imports a different venue without carrying its earlier certificate", async () => {
   const { app, api, requests } = await mount({
