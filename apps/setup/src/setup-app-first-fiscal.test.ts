@@ -84,8 +84,22 @@ async function liveVenue(app: SetupApp, mode = "live") {
   emit(app, "setup-advance");
 }
 
-it("tests the claimed Live identity only on Provision from Review", async () => {
-  const { app, requests } = await mountLive();
+it("retries a refused passphrase on the same claimed Live setup from Review", async () => {
+  let attempts = 0;
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/fiscal-test") && ++attempts === 1)
+        return Response.json(
+          {
+            error: {
+              code: "setup.certificate_refused",
+              params: { field: "passphrase", reason: "passphrase_wrong" },
+            },
+          },
+          { status: 422 },
+        );
+    },
+  });
   await liveVenue(app);
   await screen(app, "cert");
   const claims = requests.filter((r) => r.path.endsWith("/claim"));
@@ -100,7 +114,22 @@ it("tests the claimed Live identity only on Provision from Review", async () => 
   await screen(app, "email");
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
+  await expect.poll(() => attempts).toBe(1);
+  expect(actionRefusal(await screen(app, "review"))?.textContent).toContain(
+    "The certificate passphrase is incorrect.",
+  );
+  emit(app, "setup-goto", { screen: "cert" });
+  const cert = await screen(app, "cert");
+  await userEvent.fill(nativeInput(cert, "passphrase"), "corrected");
+  clickStep(cert, "next");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
   await screen(app, "done");
+  expect(requests.filter((r) => r.path.endsWith("/fiscal-test")).at(-1)?.body).toMatchObject({
+    firstSetup: { attemptId: initial.attemptId },
+    aeatCert: { passphrase: "corrected" },
+  });
   const read = requests.find((r) => r.path.endsWith("/fiscal-test"))!;
   expect(read.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
   expect(read.body).toEqual({

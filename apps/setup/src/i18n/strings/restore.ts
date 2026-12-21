@@ -1,4 +1,4 @@
-// The restore, restore-bucket, cloud-restore, live-source, configuration-preview and fiscal-test screens.
+// The restore, restore-bucket, cloud-restore, live-source and configuration-preview screens.
 
 export const restoreEn = {
   "restore.allocation_heading": "Recovery allocation",
@@ -173,19 +173,7 @@ export const restoreEn = {
   "config_preview.new.copy": "A new owner or company. You'll enter its details.",
   "config_preview.back": "Back",
 
-  "fiscal_test.heading": "Check fiscal readiness",
-  "fiscal_test.intro":
-    "Waitron will file one small sample with the AEAT test service using this restaurant's tax identity and certificate. It does not file to AEAT's production service.",
-  "fiscal_test.name_limit":
-    "An accepted test submission does not prove the registered name matches. Check that your legal name and tax ID match your tax registration.",
-  "fiscal_test.accepted": "AEAT accepted the test submission.",
-  "fiscal_test.rejected": "AEAT rejected the test submission.",
   "fiscal_test.certificate_not_accepted": "AEAT did not accept this certificate.",
-  "fiscal_test.uncertain": "The result is uncertain.",
-  "fiscal_test.back": "Back",
-  "fiscal_test.continue": "Continue",
-  "fiscal_test.running": "Running test…",
-  "fiscal_test.run": "Run fiscal test",
 } as const;
 
 export const restoreEs: Record<keyof typeof restoreEn, string> = {
@@ -374,19 +362,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.copy": "Un nuevo titular o empresa. Introducirás sus datos.",
   "config_preview.back": "Volver",
 
-  "fiscal_test.heading": "Comprueba la preparación fiscal",
-  "fiscal_test.intro":
-    "Waitron enviará un pequeño registro de muestra al servicio de pruebas de la AEAT con la identidad fiscal y el certificado de este restaurante. No se envía nada al servicio de producción de la AEAT.",
-  "fiscal_test.name_limit":
-    "Un envío de prueba aceptado no demuestra que el nombre coincida con el registrado. Comprueba que tu razón social y NIF coincidan con tus datos fiscales.",
-  "fiscal_test.accepted": "La AEAT ha aceptado el envío de prueba.",
-  "fiscal_test.rejected": "La AEAT ha rechazado el envío de prueba.",
   "fiscal_test.certificate_not_accepted": "La AEAT no ha aceptado este certificado.",
-  "fiscal_test.uncertain": "El resultado no es seguro.",
-  "fiscal_test.back": "Volver",
-  "fiscal_test.continue": "Continuar",
-  "fiscal_test.running": "Haciendo la prueba…",
-  "fiscal_test.run": "Hacer la prueba fiscal",
 };
 
 export const restoreCa: Record<keyof typeof restoreEn, string> = {
@@ -574,19 +550,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.copy": "Un titular o una empresa nous. N’introduiràs les dades.",
   "config_preview.back": "Enrere",
 
-  "fiscal_test.heading": "Comprova la configuració fiscal",
-  "fiscal_test.intro":
-    "Waitron enviarà un petit registre de mostra al servei de proves de l’AEAT amb les dades fiscals i el certificat del restaurant. No l’enviarà al servei de producció de l’AEAT.",
-  "fiscal_test.name_limit":
-    "Que l’enviament de prova s’accepti no demostra que el nom coincideixi. Comprova que el nom legal i el NIF coincideixen amb els del registre fiscal.",
-  "fiscal_test.accepted": "L’AEAT ha acceptat l’enviament de prova.",
-  "fiscal_test.rejected": "L’AEAT ha rebutjat l’enviament de prova.",
   "fiscal_test.certificate_not_accepted": "L’AEAT no ha acceptat el certificat.",
-  "fiscal_test.uncertain": "El resultat és incert.",
-  "fiscal_test.back": "Enrere",
-  "fiscal_test.continue": "Continua",
-  "fiscal_test.running": "Prova en curs…",
-  "fiscal_test.run": "Executa la prova fiscal",
 };
 
 export const restoreValencia = {
@@ -638,8 +602,6 @@ export const restoreValencia = {
   "live_source.empty_intro":
     "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",
   "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
-  "fiscal_test.name_limit":
-    "Que s’accepte l’enviament de prova no demostra que el nom coincidisca. Comprova que el nom legal i el NIF coincidixen amb els del registre fiscal.",
   "restore.review.heading": "Vols restaurar esta còpia de seguretat?",
   "restore.review.replaces":
     "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",

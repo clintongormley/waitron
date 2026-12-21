@@ -74,7 +74,6 @@ export const shellEn = {
 
   "shell.fiscal_test.required":
     "Production could not be activated without an accepted fiscal test.",
-  "shell.fiscal_test.could_not_run": "Request unsuccessful, please try again.",
 
   "shell.provision.usb_demo_refused": "Demo is unavailable on this box.",
   "shell.provision.throwaway_refused":
@@ -272,7 +271,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
 
   "shell.fiscal_test.required":
     "No se ha podido activar el entorno de producción sin una prueba fiscal aceptada.",
-  "shell.fiscal_test.could_not_run": "No se pudo completar la solicitud. Inténtalo de nuevo.",
 
   "shell.provision.usb_demo_refused": "Demostración no está disponible en este servidor.",
   "shell.provision.throwaway_refused":
@@ -480,7 +478,6 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 
   "shell.fiscal_test.required":
     "No s’ha pogut activar l’entorn de producció sense una prova fiscal acceptada.",
-  "shell.fiscal_test.could_not_run": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 
   "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":

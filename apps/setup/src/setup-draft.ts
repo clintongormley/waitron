@@ -65,24 +65,3 @@ export function switchMode(
   delete switched.errorReportsEnabled;
   return switched;
 }
-
-/** Only an acceptance can survive edits outside the readiness key. */
-export function fiscalTestInputs(
-  draft: DeepPartial<ProvisionBody>,
-  status: "accepted" | "rejected" | "uncertain" | undefined,
-) {
-  const venue = draft.venue;
-  return {
-    mode: draft.mode,
-    aeatCert: draft.aeatCert,
-    venue:
-      status === "accepted"
-        ? {
-            country: venue?.country,
-            taxId: venue?.taxId,
-            legalName: venue?.legalName,
-            fiscalTerritory: venue?.fiscalTerritory,
-          }
-        : venue,
-  };
-}

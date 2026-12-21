@@ -1,4 +1,4 @@
-import { deepMerge, sameDraftValue, switchMode, fiscalTestInputs } from "./setup-draft.js";
+import { deepMerge, sameDraftValue, switchMode } from "./setup-draft.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import {
   FirstSetupSession,
@@ -50,7 +50,6 @@ import "./screens/cloud-restore-screen.js";
 import "./screens/cloud-sign-in-screen.js";
 import { SetupLiveSourceScreen } from "./screens/live-source-screen.js";
 import "./screens/configuration-preview-screen.js";
-import "./screens/fiscal-test-screen.js";
 import type { CloudStaffEmailCheck } from "./screens/email-screen.js";
 import "./screens/email-screen.js";
 import "./screens/mode-screen.js";
@@ -137,7 +136,6 @@ const SCREENS = [
   "cloud-sign-in",
   "live-source",
   "configuration-preview",
-  "fiscal-test",
   "email",
   "mode",
   "admin",
@@ -1155,12 +1153,7 @@ export class SetupApp extends LitElement {
     request: ConfigurationRequestDetail;
   };
   @state() private configurationPreview?: ConfigurationPreview;
-  @state() private fiscalTestStatus?: "accepted" | "rejected" | "uncertain";
-  @state() private fiscalTestRejections: { code: string | null; message: string | null }[] = [];
-  @state() private fiscalTestRunning = false;
-  @state() private fiscalTestError?: Message;
   @state() private certificateRefusal?: CertificateRefusal;
-  #fiscalTestGeneration = 0;
   @state() private emailError?: Message;
 
   @state() private cloudStaffEmailUnavailable = false;
@@ -1327,10 +1320,6 @@ export class SetupApp extends LitElement {
       !this.#certificateFirst
     )
       this.#acceptedMail = undefined;
-    const status = this.fiscalTestStatus;
-    if (!sameDraftValue(fiscalTestInputs(before, status), fiscalTestInputs(this.draft, status))) {
-      this.#invalidateFiscalTest();
-    }
     // A mode or Start empty choice is not staged input: only authored values count as changed.
     const startsEmpty = configurationImport === false;
     if (this.#rootBaseline && (mode !== undefined || startsEmpty)) {
@@ -1524,7 +1513,6 @@ export class SetupApp extends LitElement {
     this.cloudLiveUnknown = false;
     this.cloudRetryConfirmation = undefined;
     this.configurationError = undefined;
-    this.fiscalTestError = undefined;
     this.certificateRefusal = undefined;
     this.emailError = undefined;
     this.resetBusy = false;
@@ -1815,8 +1803,10 @@ export class SetupApp extends LitElement {
         await session?.refresh().catch(() => {});
         if (!current()) return;
       }
+      const cert = provision && certificateRefusal(error);
       if (
-        (!session?.recoveryRequired && (!session?.state || (provision && this.developmentMode))) ||
+        (!session?.recoveryRequired &&
+          (!session?.state || (provision && this.developmentMode) || cert)) ||
         this.#editingClaim
       ) {
         if (refusal) {
@@ -1824,7 +1814,6 @@ export class SetupApp extends LitElement {
           return;
         }
         if (provision) {
-          const cert = certificateRefusal(error);
           this.reviewError = cert
             ? () => certificateRefusalText(cert)
             : this.#describeRepairError(error, noReply);
@@ -2295,7 +2284,6 @@ export class SetupApp extends LitElement {
         this.screen = "cert";
         return;
       case "setup.fiscal_test_required":
-        this.fiscalTestStatus = undefined;
         this.reviewError = say("shell.fiscal_test.required");
         this.screen = "review";
         return;
@@ -2767,16 +2755,8 @@ export class SetupApp extends LitElement {
     if (event.detail.newTaxpayer) draft.newTaxpayer = true;
     else delete draft.newTaxpayer;
     this.draft = draft;
-    this.#invalidateFiscalTest();
     this.#rootScope?.changed();
     this.#goto("admin");
-  }
-
-  /** A test still in flight was run on the draft before this change, so its answer is dropped. */
-  #invalidateFiscalTest(): void {
-    ++this.#fiscalTestGeneration;
-    this.fiscalTestStatus = undefined;
-    this.fiscalTestRunning = false;
   }
 
   #runFiscalTest() {
@@ -2789,32 +2769,9 @@ export class SetupApp extends LitElement {
       : this.api.runFiscalTest(assembleBody(this.draft));
   }
 
-  async #onFiscalTestRequested(event: CustomEvent): Promise<void> {
-    event.stopPropagation();
-    this.#invalidateFiscalTest();
-    const generation = this.#fiscalTestGeneration;
-    const current = () => this.isConnected && generation === this.#fiscalTestGeneration;
-    this.fiscalTestRejections = [];
-    this.fiscalTestRunning = true;
-    this.fiscalTestError = undefined;
-    try {
-      const result = await this.#runFiscalTest();
-      if (!current()) return;
-      this.fiscalTestStatus = result.status === "not-applicable" ? "accepted" : result.status;
-      this.fiscalTestRejections = result.status === "rejected" ? (result.rejections ?? []) : [];
-    } catch (error) {
-      if (!current()) return;
-      if (this.#mapCertificateError(error)) return;
-      this.fiscalTestError = say("shell.fiscal_test.could_not_run");
-    } finally {
-      if (current()) this.fiscalTestRunning = false;
-    }
-  }
-
   #mapCertificateError(error: unknown): boolean {
     const refusal = certificateRefusal(error);
     if (!refusal) return false;
-    this.#invalidateFiscalTest();
     this.certificateRefusal = refusal;
     this.screen = "cert";
     return true;
@@ -2980,7 +2937,6 @@ export class SetupApp extends LitElement {
         @configuration-requested=${(e: CustomEvent<{ request: ConfigurationRequestDetail }>) =>
           void this.#onConfigurationRequested(e)}
         @taxpayer-chosen=${(e: CustomEvent<{ newTaxpayer: boolean }>) => this.#onTaxpayerChosen(e)}
-        @fiscal-test-requested=${(e: CustomEvent) => void this.#onFiscalTestRequested(e)}
         @reset-requested=${(e: Event) => void this.#onResetRequested(e)}
       >
         <header>
@@ -3288,15 +3244,6 @@ export class SetupApp extends LitElement {
           data-test="screen-configuration-preview"
           .preview=${this.configurationPreview}
         ></setup-configuration-preview-screen>`;
-      case "fiscal-test":
-        return html`<setup-fiscal-test-screen
-          data-test="screen-fiscal-test"
-          .nextScreen=${this.draft.mode === "live" && !this.developmentMode ? "email" : "review"}
-          .status=${this.fiscalTestStatus}
-          .rejections=${this.fiscalTestRejections}
-          .running=${this.fiscalTestRunning}
-          .errorMessage=${this.fiscalTestError?.()}
-        ></setup-fiscal-test-screen>`;
       case "email":
         return html`<setup-email-screen
           data-test="screen-email"

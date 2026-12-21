@@ -178,17 +178,5 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.heading": "NIF novo",
   "config_preview.new.copy": "Un novo titular ou empresa. Introducirás os seus datos.",
   "config_preview.back": "Volve",
-  "fiscal_test.heading": "Comproba a preparación fiscal",
-  "fiscal_test.intro":
-    "Waitron enviará un pequeno rexistro de mostra ao servizo de probas da AEAT coa identidade fiscal e o certificado deste restaurante. Non se envía nada ao servizo de produción da AEAT.",
-  "fiscal_test.name_limit":
-    "Un envío de proba aceptado non demostra que o nome coincida co rexistrado. Comproba que a túa razón social e NIF coincidan cos teus datos fiscais.",
-  "fiscal_test.accepted": "A AEAT aceptou o envío de proba.",
-  "fiscal_test.rejected": "A AEAT rexeitou o envío de proba.",
   "fiscal_test.certificate_not_accepted": "A AEAT non aceptou este certificado.",
-  "fiscal_test.uncertain": "O resultado non é seguro.",
-  "fiscal_test.back": "Volve",
-  "fiscal_test.continue": "Continúa",
-  "fiscal_test.running": "Facendo a proba…",
-  "fiscal_test.run": "Fai a proba fiscal",
 };
