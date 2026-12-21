@@ -1,4 +1,11 @@
-import { billPicker, openBills, type OpenBills } from "./open-bill-picker.js";
+import { codeMessage } from "../i18n/codes.js";
+import { billEditConflictRows } from "../state/bill-edit-conflicts.js";
+import { takeOverRemoteConflict } from "../till-app-helpers.js";
+import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
+import { counterBillEdit, expectedEditOf } from "../state/bill-edit.js";
+import { priceWasStyles } from "../widgets/price-was.js";
+import { billPicker, openBills, type OpenBills, type OpenBill } from "./open-bill-picker.js";
+import { draftRow, draftRowStyles } from "../widgets/draft-row.js";
 import { placementOffer } from "@waitron/menu/src/placement-offer.js";
 import { lineBlock } from "../state/menu-refresh.js";
 import { LitElement, html, css, nothing } from "lit";
@@ -13,7 +20,6 @@ import { partyActionRow, tablePartyActionStyles } from "../widgets/table-party-a
 import { pickableTables, tablePicker, tablePickerStyles } from "../widgets/table-picker.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
-import { counterBillEdit } from "../state/bill-edit.js";
 import { saveCollectionName } from "./counter-order-check.js";
 import { counterSaleLines } from "../state/counter-round.js";
 import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
@@ -41,6 +47,8 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 export class OrderDestination extends LitElement {
   static override styles = [
     baseStyles,
+    draftRowStyles,
+    priceWasStyles,
     formMessageStyles,
     tableWarningBandStyles,
     ...firstReadNoticeStyles,
@@ -170,7 +178,7 @@ export class OrderDestination extends LitElement {
         ),
       );
     }
-    return { before, immediate: this.#unchanged(before, after) };
+    return { before, after, immediate: this.#unchanged(before, after) };
   }
   @state() private table?: TableState;
   @state() private guests = "";
@@ -191,6 +199,8 @@ export class OrderDestination extends LitElement {
       const [tables, zones] = await Promise.all([api.getTablesState(), api.listZones()]);
       const bills = await openBills(api, tables, zones).catch(() => undefined);
       if (visit === o.store.loadGeneration && this.isConnected && o.store.unplaced) {
+        this.conflict = undefined;
+        this.named = undefined;
         this.bills = bills;
         this.choosingBill = false;
         this.table = undefined;
@@ -204,11 +214,86 @@ export class OrderDestination extends LitElement {
     }
   }
 
+  @state() private named?: {
+    bill: OpenBill;
+    lines: OrderLine[];
+    send: () => void;
+  };
+
+  @state() private conflict?: BillEditConflictsPrompt;
+
+  async #choose(bill: OpenBill, refresh = false) {
+    const o = this.options;
+    if (o.placing() || !this.floor) return;
+    if ("partyId" in bill.order) {
+      if (!bill.table?.party) {
+        this.refusal = t("place.error");
+        return;
+      }
+      return this.#seat(null, bill);
+    }
+    const floor = this.floor;
+    const { id } = bill.order;
+    const placed = [...o.store.lines];
+    const payload = o.basketPayload();
+    this.refusal = "";
+    o.setPlacing(true);
+    try {
+      const order = await o.api().retrievePlacedOrder(id);
+      if (!order.zoneId || !order.canAddRound) throw { code: "working_order.not_placed" };
+      const zoneId = order.zoneId;
+      const preview = await this.#preview(zoneId, placed);
+      if (this.floor !== floor || floor.visit !== o.store.loadGeneration || !this.isConnected)
+        return o.setPlacing(false);
+      if (!preview || payload !== o.basketPayload()) throw { code: "place.error" };
+      const send = () => {
+        if (o.placing()) return;
+        if (payload !== o.basketPayload()) return void this.#choose(bill, true);
+        void this.#move({ counter: { zoneId } }, placed, null, undefined, {
+          bill,
+          revision: order.revision,
+          before: preview.before,
+        });
+      };
+      this.#review(preview.before, preview.after, bill.name, bill.place);
+      if (refresh || !preview.immediate) this.named = { bill, lines: preview.after, send };
+      else {
+        o.setPlacing(false);
+        send();
+        return;
+      }
+    } catch {
+      if (this.floor === floor) {
+        this.named = undefined;
+        this.refusal = t("place.error");
+      }
+    }
+    o.setPlacing(false);
+  }
+
+  #priceStep({ bill, lines, send }: NonNullable<OrderDestination["named"]>) {
+    return html`<wt-banner
+        tone="warning"
+        .message=${fill(t("floor.destination_check"), { place: bill.name })}
+      ></wt-banner>
+      <div class="order-lines">
+        ${lines.map((line, index) => draftRow({ line, index, price: draftLinePrice(line), nutrition: nothing, extraNutrition: () => undefined, lastAdded: false, opened: false, dragging: false, plain: true, disabled: true, open: () => {} }))}
+      </div>
+      <wt-foot-button-bar layout="row">
+        <wt-button disabled variant="secondary">${t("action.pay")}</wt-button>
+        <wt-button variant="primary" ?disabled=${this.options.placing()} @click=${send}
+          >${fill(t("table.foot_send"), { n: String(newOrderItems(lines)) })}</wt-button
+        >
+      </wt-foot-button-bar>`;
+  }
+
   async #move(
     target: { tableId: string } | { counter: { zoneId: string } },
     placed: OrderLine[],
     guestCount: number | null,
     label?: string,
+    named?: { bill: OpenBill; revision: number; before: OrderLine[] },
+    selected?: OpenBill,
   ) {
     const o = this.options;
     const tableId = "tableId" in target ? target.tableId : undefined;
@@ -217,6 +302,7 @@ export class OrderDestination extends LitElement {
     const session = o.operatorSession();
     const current = () =>
       !o.hasLeftCounterOrder(id, session) && loadGeneration === store.loadGeneration;
+    let earlier = new Set<string>();
     let recovered = false;
     const unlock = store.lockEdits();
     let preview;
@@ -224,11 +310,19 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
-      if ("counter" in target) {
+      if (selected?.table?.zoneId) {
+        preview = await this.#preview(selected.table.zoneId, placed).catch(() => undefined);
+        if (!current()) return;
+      }
+      if (!named && "counter" in target) {
         preview = await this.#preview(target.counter.zoneId, placed).catch(() => undefined);
         if (!current()) return;
       }
       const lines = placed.map(toDraftLineInput);
+      if (named)
+        lines.forEach(
+          (line, i) => (line.menuVersionId = named.before[i]!.product.menuVersionId ?? null),
+        );
       const saved = store.persisted
         ? await this.placement.syncIfDirty(
             id,
@@ -244,7 +338,22 @@ export class OrderDestination extends LitElement {
       }
       const bill = await o.api().getFindBill(id);
       if (!current()) return;
-      const edit = counterBillEdit(bill, id);
+      const edits = [counterBillEdit(bill, id)];
+      const targetBillId = named?.bill.order.id ?? selected?.order.id;
+      const party = selected?.table?.party;
+      if (party && targetBillId) {
+        const snapshot = await o.api().listDrafts(party.id);
+        if (!current()) return;
+        const dest = snapshot.billEdits.find((row) => row.billId === targetBillId);
+        if (!dest) throw { code: "draft.out_of_date" };
+        edits.push(expectedEditOf(dest));
+        earlier = new Set(
+          snapshot.drafts.find((row) => row.billId === targetBillId)?.lines.map((line) => line.id),
+        );
+      } else if (targetBillId) {
+        edits.push(counterBillEdit(await o.api().getFindBill(targetBillId), targetBillId));
+        if (!current()) return;
+      }
       const api = o.api();
       try {
         const moved = await writeWithClosedZone(
@@ -254,17 +363,77 @@ export class OrderDestination extends LitElement {
               target,
               {
                 partyId: null,
-                otherPartyId: null,
-                expectedEdits: [edit],
+                otherPartyId: party?.id ?? null,
+                ...(party && { expectedOtherPartyRevision: party.revision }),
+                expectedEdits: edits.sort((a, b) => a.billId.localeCompare(b.billId)),
                 ...(closedZoneId && { closedZoneId }),
               },
-              { placement: { revision: store.revision, guestCount, lines } },
+              {
+                placement: {
+                  revision: store.revision,
+                  guestCount,
+                  lines,
+                  ...(targetBillId && { targetBillId }),
+                  ...(named && { targetRevision: named.revision }),
+                },
+              },
             ),
           o.presentLateSend,
           current,
         );
-        if (!moved) return;
+        if (!moved || !current()) return;
+        if (named) {
+          this.floor = undefined;
+          o.setPlacing(false);
+          o.clearBasket();
+          if (moved.invoice) {
+            o.setResult(moved.invoice);
+            o.showTicket(moved.billId, true, { surface: "counter", cashChange: null });
+          } else if (!o.afterFirstSend()) {
+            o.setStage("collect");
+            o.navigation.openCounterCollect(moved.billId);
+          }
+          void o.refreshListsAfterWrite(session, [
+            ["waiting", "refresh.waiting_after_place"],
+            ["held", "refresh.held"],
+          ]);
+          return;
+        }
       } catch (error) {
+        if (selected && party && current()) {
+          const rows = billEditConflictRows(error, [
+            {
+              partyId: party.id,
+              edits: edits.filter((edit) => edit.billId === targetBillId),
+              label: () => selected.name,
+            },
+          ]);
+          if (rows.length) {
+            this.conflict = {
+              rows,
+              resume: "table",
+              takeOver: (row) => takeOverRemoteConflict(api, row),
+              close: (resume) => {
+                this.conflict = undefined;
+                if (resume && current()) void this.#choose(selected);
+              },
+            };
+            return;
+          }
+          throw error;
+        }
+        if (named) {
+          if (
+            isNetworkFailure(error) &&
+            (await o.recoverSettlingEdit(named.bill.order.id, error, "counter", current))
+          ) {
+            this.floor = undefined;
+            o.setPlacing(false);
+            o.clearBasket();
+            return;
+          }
+          throw error;
+        }
         if (!current() || !isNetworkFailure(error)) throw error;
         if ("counter" in target) {
           const order = await api.retrieveWorkingOrder(id).catch(() => undefined);
@@ -286,6 +455,19 @@ export class OrderDestination extends LitElement {
     } catch (error) {
       if (!current()) return;
       const e = error as { code?: string; menuItemId?: string; reason?: string; extraId?: string };
+      if (named && e?.code === "menu.version_changed") {
+        unlock();
+        o.setPlacing(false);
+        await this.#choose(named.bill, true);
+        return;
+      }
+      if (named || selected) {
+        this.named = undefined;
+        this.query = undefined;
+        this.choosingBill = false;
+        this.refusal = e?.code ? codeMessage(e.code) : t("place.error");
+        return;
+      }
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
       if (e.code === "service_zone.offer_not_allowed" && line) {
         if (e.reason === "extra") {
@@ -325,34 +507,39 @@ export class OrderDestination extends LitElement {
     }
     if (!current()) return;
     this.floor = undefined;
-    return { id, recovered, preview };
+    return { id: selected?.order.id ?? id, recovered, preview, earlier };
   }
 
-  async #seat(guestCount: number | null) {
+  async #seat(guestCount: number | null, selected?: OpenBill) {
     const o = this.options;
-    if (!this.table || !this.floor || o.placing()) return;
-    const tableId = this.table.id;
-    const place = shownName(this.table);
-    const destination = this.#destinationZone;
-    const zone = destination?.name ?? place;
-    const placed = this.#placed(this.table);
-    const immediate = this.immediate;
-    const before = this.#comparison ?? placed;
-    const moved = await this.#move({ tableId }, placed, guestCount);
+    const table = selected?.table ?? this.table;
+    if (!table || !this.floor || o.placing()) return;
+    const destination = this.floor.zones.find((z) => z.id === table.zoneId);
+    const placed = this.#placed(table);
+    const moved = await this.#move(
+      { tableId: table.id },
+      placed,
+      guestCount,
+      undefined,
+      undefined,
+      selected,
+    );
     if (!moved) return;
-    const { id } = moved;
+    const { id, earlier } = moved;
     o.clearBasket();
-    const screen = await this.seated(tableId, id);
+    const screen = await this.seated(table.id, id);
     if (!screen) return;
     await screen.updateComplete;
     const draft = screen.draftStore;
     if (screen.orderId !== id || !draft || !screen.isConnected) return;
-    if (immediate && this.#unchanged(before, draft.lines)) {
-      if (!destination?.tablePayFirst) screen.sendPlacedOrder();
-      return;
-    }
-    this.#review(before, draft.lines, place, zone);
-    draft.emit("changed");
+    const added = draft.lines.filter((line) => !earlier.has(line.draftLineId ?? ""));
+    const before = moved.preview?.before ?? (selected ? placed : (this.#comparison ?? placed));
+    const place = shownName(table);
+    const immediate =
+      (selected ? moved.preview?.immediate : this.immediate) && this.#unchanged(before, added);
+    if (!immediate) this.#review(before, added, place, destination?.name ?? place);
+    screen.sendPlacedOrder(earlier, !!immediate && !destination?.tablePayFirst);
+    if (!immediate) draft.emit("changed");
   }
 
   #review(placed: OrderLine[], lines: readonly OrderLine[], place: string, zone: string) {
@@ -477,6 +664,10 @@ export class OrderDestination extends LitElement {
   override render() {
     const { store } = this.options;
     if (!this.floor || !store.unplaced || this.floor.visit !== store.loadGeneration) return nothing;
+    if (this.conflict)
+      return html`<till-bill-edit-conflicts-dialog
+        .prompt=${this.conflict}
+      ></till-bill-edit-conflicts-dialog>`;
     const { tables, zones } = this.floor;
     const newOrder = { ownZoneId: this.options.counterZone(), query: this.query ?? "" };
     const counter = this.counters.find((c) => c.id === newOrder.ownZoneId);
@@ -492,12 +683,15 @@ export class OrderDestination extends LitElement {
       focus-sheet
       heading-back
       .busy=${this.options.placing()}
-      .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(pickBill ? "floor.destination_bill" : picking ? "floor.destination_table" : "floor.destination_heading")}
+      .heading=${this.named?.bill.name ?? (this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(pickBill ? "floor.destination_bill" : picking ? "floor.destination_table" : "floor.destination_heading"))}
       .backLabel=${picking ? t("action.back") : ""}
       style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
-        if (this.table) this.table = undefined;
+        if (this.named) {
+          this.floor = undefined;
+          this.named = undefined;
+        } else if (this.table) this.table = undefined;
         else {
           this.query = undefined;
           this.choosingBill = false;
@@ -505,8 +699,10 @@ export class OrderDestination extends LitElement {
       }}
     >
       ${
-        this.table
-          ? this.#guestStep()
+        this.named || this.table
+          ? this.named
+            ? this.#priceStep(this.named)
+            : this.#guestStep()
           : picking
             ? html`<wt-input
                   type="search"
@@ -520,7 +716,7 @@ export class OrderDestination extends LitElement {
                 ></wt-input>
                 ${
                   pickBill && this.bills
-                    ? billPicker(this.bills, this.query ?? "")
+                    ? html`${billPicker(this.bills, this.query ?? "", (bill) => void this.#choose(bill))}${this.refusal ? formMessage(this.refusal) : nothing}`
                     : tablePicker(
                         tables,
                         (table) => {

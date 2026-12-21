@@ -945,6 +945,10 @@ Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pe
   Si se cobra después y todos los platos pueden salir ya sin cambios, se envían directamente
   a cocina. Si se te pide que revises el pedido, comprueba los platos y los precios en la
   cuenta y vuelve a tocar **Enviar**.
+- Para añadir platos a **Una cuenta abierta**, toca esa opción y busca por el nombre
+  de la mesa o del cliente. Si hay varias cuentas en la mesa, comprueba el número
+  antes de elegir una. Solo se envían a cocina los platos nuevos. Si cambia un precio,
+  revísalo y vuelve a tocar **Enviar**.
 - Si el dispositivo tiene mostrador, puedes elegir la recogida en el mostrador.
   Toca **Un nombre** e introduce el nombre del cliente. Si ves **¿Qué mostrador?**, elige
   dónde recogerá el pedido. Toca **Enviar**. Si cambia el precio, revisa el nuevo importe

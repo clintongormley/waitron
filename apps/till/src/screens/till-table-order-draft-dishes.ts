@@ -703,7 +703,24 @@ export class TableOrderDraftDishes {
       ?.focus();
   }
 
+  #placement?: { earlier: Set<string>; added: Set<string> };
+
+  sendPlacedOrder(earlier: Set<string>, immediate: boolean) {
+    const store = this.options.draftStore();
+    if (!store) return;
+    const added = store.lines.filter((line) => !earlier.has(line.draftLineId ?? ""));
+    this.#placement = { earlier, added: new Set(added.map((line) => line.draftLineId!)) };
+    if (immediate && !this.#host.tablePayFirst && added.every((line) => this.draftSendable(line)))
+      this.submitArrangement(store, false);
+  }
+
   draftSendable(line: OrderLine): boolean {
+    const placement = this.#placement;
+    if (
+      placement?.earlier.has(line.draftLineId ?? "") &&
+      this.options.draftStore()?.lines.some((row) => placement.added.has(row.draftLineId ?? ""))
+    )
+      return false;
     return (
       !flagged(line) && (this.#routingRows.get(line) === undefined || line.makeAt !== undefined)
     );

@@ -46,14 +46,17 @@ export async function openBills(api: TillApi, tables: TableState[], zones: Floor
 
 export type OpenBills = Awaited<ReturnType<typeof openBills>>;
 
-export function billPicker(bills: OpenBills, query: string) {
+export type OpenBill = OpenBills[number];
+export function billPicker(bills: OpenBills, query: string, choose: (bill: OpenBill) => void) {
   const rows = searchBy(query, bills, (bill) => bill.name);
   if (!rows.length) return html`<p>${t("floor.no_open_bills")}</p>`;
-  return rows.map(({ order, name, place }) => {
+  return rows.map((bill) => {
+    const { order, name, place } = bill;
     const age = formatDayLength(
       Math.max(0, Math.floor((Date.now() - Date.parse(order.openedAt)) / 60000)),
     );
     return html`<wt-answer-row
+      @click=${() => choose(bill)}
       .label=${name}
       .description=${[place, age].filter(Boolean).join(" · ")}
       .amount=${formatMoney(order.total, currentLocale())}

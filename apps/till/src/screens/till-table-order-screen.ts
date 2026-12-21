@@ -1500,14 +1500,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   readonly #undo = new DraftUndo(this);
-  sendPlacedOrder() {
-    const store = this.#draftStore;
-    if (
-      store &&
-      !this.tablePayFirst &&
-      store.lines.every((line) => this.#draftDishes.draftSendable(line))
-    )
-      this.#draftDishes.submitArrangement(store, false);
+  sendPlacedOrder(earlier: Set<string>, immediate: boolean) {
+    this.#draftDishes.sendPlacedOrder(earlier, immediate);
   }
 
   readonly #draftDishes = new TableOrderDraftDishes({
