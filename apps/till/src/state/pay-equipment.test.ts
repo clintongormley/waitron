@@ -60,7 +60,7 @@ function equipment(
   };
 }
 
-const cardReader = item("r1", { name: "Lector barra", portable: true, provider: "sumup" });
+const cardReader = item("r1", { name: "Bar reader", portable: true, provider: "sumup" });
 
 describe("payReaderOf", () => {
   it("a chosen, switched-on reader on a till provider is ready, not from the default", () => {
@@ -69,7 +69,7 @@ describe("payReaderOf", () => {
       {
         selection: "item",
         chosenId: "r1",
-        resolved: { id: "r1", name: "Lector barra", available: true, provider: "sumup" },
+        resolved: { id: "r1", name: "Bar reader", available: true, provider: "sumup" },
         chosen: cardReader,
         choices: [cardReader],
       },
@@ -78,7 +78,7 @@ describe("payReaderOf", () => {
     expect(payReaderOf(read)).toEqual({
       kind: "ready",
       id: "r1",
-      name: "Lector barra",
+      name: "Bar reader",
       provider: "sumup_cloud",
     });
   });
@@ -87,7 +87,7 @@ describe("payReaderOf", () => {
     const read = equipment(
       {},
       {
-        resolved: { id: "r1", name: "Lector barra", available: true, provider: "stripe" },
+        resolved: { id: "r1", name: "Bar reader", available: true, provider: "stripe" },
         default: { ...cardReader, provider: "stripe" },
       },
     );
@@ -95,7 +95,7 @@ describe("payReaderOf", () => {
     expect(payReaderOf(read)).toEqual({
       kind: "ready",
       id: "r1",
-      name: "Lector barra",
+      name: "Bar reader",
       provider: "stripe_terminal",
     });
   });
@@ -106,7 +106,7 @@ describe("payReaderOf", () => {
       {
         selection: "item",
         chosenId: "r1",
-        resolved: { id: "r1", name: "Lector barra", available: true, provider: "adyen" },
+        resolved: { id: "r1", name: "Bar reader", available: true, provider: "adyen" },
         chosen: { ...cardReader, provider: "adyen" },
       },
     );
@@ -123,13 +123,13 @@ describe("payReaderOf", () => {
       {
         selection: "item",
         chosenId: "r1",
-        resolved: { id: "r1", name: "Lector barra", available: false, provider: "sumup" },
+        resolved: { id: "r1", name: "Bar reader", available: false, provider: "sumup" },
         chosen: { ...cardReader, available: false },
         choices: [],
       },
     );
 
-    expect(payReaderOf(read)).toEqual({ kind: "switched_off", id: "r1", name: "Lector barra" });
+    expect(payReaderOf(read)).toEqual({ kind: "switched_off", id: "r1", name: "Bar reader" });
   });
 
   it("a chosen reader that resolves to nothing and is not available is switched_off", () => {
@@ -138,7 +138,7 @@ describe("payReaderOf", () => {
       { selection: "item", chosenId: "r1", chosen: { ...cardReader, available: false } },
     );
 
-    expect(payReaderOf(read)).toEqual({ kind: "switched_off", id: "r1", name: "Lector barra" });
+    expect(payReaderOf(read)).toEqual({ kind: "switched_off", id: "r1", name: "Bar reader" });
   });
 
   it("no reader chosen and no default is none", () => {
@@ -157,15 +157,15 @@ describe("payReaderOf", () => {
   });
 });
 
-const counterPrinter = item("p1", { name: "Barra", kind: "receipt" });
-const terracePrinter = item("p2", { name: "Terraza", kind: "receipt" });
+const counterPrinter = item("p1", { name: "Bar", kind: "receipt" });
+const terracePrinter = item("p2", { name: "Terrace", kind: "receipt" });
 
 describe("payPrinterOf", () => {
   it("a chosen, switched-on printer is ready, not from the default", () => {
     const read = equipment({
       selection: "item",
       chosenId: "p1",
-      resolved: { id: "p1", name: "Barra", available: true },
+      resolved: { id: "p1", name: "Bar", available: true },
       chosen: counterPrinter,
       choices: [counterPrinter, terracePrinter],
     });
@@ -173,13 +173,13 @@ describe("payPrinterOf", () => {
     expect(payPrinterOf(read)).toEqual({
       kind: "ready",
       id: "p1",
-      name: "Barra",
+      name: "Bar",
     });
   });
 
   it("the profile's default printer, switched on, is ready from the default", () => {
     const read = equipment({
-      resolved: { id: "p1", name: "Barra", available: true },
+      resolved: { id: "p1", name: "Bar", available: true },
       default: counterPrinter,
       choices: [counterPrinter],
     });
@@ -187,7 +187,7 @@ describe("payPrinterOf", () => {
     expect(payPrinterOf(read)).toEqual({
       kind: "ready",
       id: "p1",
-      name: "Barra",
+      name: "Bar",
     });
   });
 
@@ -197,25 +197,25 @@ describe("payPrinterOf", () => {
     const read = equipment({
       selection: "item",
       chosenId: "p1",
-      resolved: { id: "p1", name: "Barra", available: false },
+      resolved: { id: "p1", name: "Bar", available: false },
       chosen: { ...counterPrinter, available: false },
       default: terracePrinter,
       choices: [terracePrinter],
     });
 
-    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Barra" });
+    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Bar" });
   });
 
   // `apps/server/src/device-equipment.test.ts`, "reads a profile-default printer that was switched
   // off as the default, unavailable printer".
   it("the profile's default printer, switched off, is switched_off", () => {
     const read = equipment({
-      resolved: { id: "p1", name: "Barra", available: false },
+      resolved: { id: "p1", name: "Bar", available: false },
       default: { ...counterPrinter, available: false },
       choices: [],
     });
 
-    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Barra" });
+    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Bar" });
   });
 
   it("receipt choices with none chosen and no default is unset", () => {
@@ -233,10 +233,10 @@ describe("payPrinterOf", () => {
   // holds as resolving to nothing".
   it("a portable default printer this phone does not hold is unset, with or without choices", () => {
     const held = item("p3", {
-      name: "Portátil",
+      name: "Portable",
       kind: "receipt",
       portable: true,
-      heldBy: { deviceId: "d2", deviceName: "Móvil 2", personName: null },
+      heldBy: { deviceId: "d2", deviceName: "Mobile 2", personName: null },
     });
     const notHeld = { resolved: null, default: held };
 
@@ -253,11 +253,11 @@ describe("payPrinterOf", () => {
       resolved: null,
       chosen: null,
       default: item("p3", {
-        name: "Portátil",
+        name: "Portable",
         kind: "receipt",
         portable: true,
         available: false,
-        heldBy: { deviceId: "d2", deviceName: "Móvil 2", personName: null },
+        heldBy: { deviceId: "d2", deviceName: "Mobile 2", personName: null },
       }),
       choices: [],
     });
@@ -322,7 +322,7 @@ describe("printerWantsRowOpen", () => {
 describe("the choices the drop-downs offer", () => {
   it("readerChoices keeps a reader another device is paying on, marked busy, in list order", () => {
     const busy = item("r2", {
-      name: "Lector terraza",
+      name: "Terrace reader",
       portable: true,
       provider: "sumup",
       busy: true,
@@ -350,11 +350,11 @@ describe("the choices the drop-downs offer", () => {
 
 describe("the payment's hold for its equipment", () => {
   const ready = equipment(
-    { selection: "item", chosenId: "p1", resolved: { id: "p1", name: "Barra", available: true } },
+    { selection: "item", chosenId: "p1", resolved: { id: "p1", name: "Bar", available: true } },
     {
       selection: "item",
       chosenId: "r1",
-      resolved: { id: "r1", name: "Lector barra", available: true, provider: "sumup" },
+      resolved: { id: "r1", name: "Bar reader", available: true, provider: "sumup" },
       chosen: cardReader,
       choices: [cardReader],
     },
@@ -362,12 +362,12 @@ describe("the payment's hold for its equipment", () => {
   const noReader = equipment({
     selection: "item",
     chosenId: "p1",
-    resolved: { id: "p1", name: "Barra", available: true },
+    resolved: { id: "p1", name: "Bar", available: true },
   });
   const simulator = { name: "Instant simulator" };
 
   it("charges the equipment's ready reader, the instant simulator before it, and none before a read", () => {
-    expect(readyPayReader(ready, null)).toMatchObject({ id: "r1", name: "Lector barra" });
+    expect(readyPayReader(ready, null)).toMatchObject({ id: "r1", name: "Bar reader" });
     expect(readyPayReader(ready, simulator)).toEqual(simulator);
     expect(readyPayReader(null, simulator)).toEqual(simulator);
     expect(readyPayReader(null, null)).toBeNull();
@@ -430,7 +430,7 @@ describe("autoPickReader: a phone's first payment takes the one free reader", ()
   });
 
   it("a phone that already has a reader, ready or switched off, or chose one, picks nothing", () => {
-    const resolved = { id: "r1", name: "Lector barra", available: true, provider: "sumup" };
+    const resolved = { id: "r1", name: "Bar reader", available: true, provider: "sumup" };
     expect(
       autoPickReader(
         equipment({}, { choices: [cardReader], resolved, chosen: cardReader, chosenId: "r1" }),
@@ -454,9 +454,9 @@ describe("autoPickReader: a phone's first payment takes the one free reader", ()
 });
 
 describe("readerLoss: why a phone no longer has the reader it had (default 19)", () => {
-  const secondReader = item("r2", { name: "Lector 2", portable: true, provider: "sumup" });
-  const marc = { deviceId: "d2", deviceName: "Móvil 2", personName: "Marc" };
-  const resolved = { id: "r2", name: "Lector 2", available: true, provider: "sumup" };
+  const secondReader = item("r2", { name: "Reader 2", portable: true, provider: "sumup" });
+  const marc = { deviceId: "d2", deviceName: "Mobile 2", personName: "Marc" };
+  const resolved = { id: "r2", name: "Reader 2", available: true, provider: "sumup" };
   const holding = equipment(
     {},
     { selection: "item", chosenId: "r2", resolved, chosen: secondReader, choices: [secondReader] },
@@ -468,8 +468,8 @@ describe("readerLoss: why a phone no longer has the reader it had (default 19)",
     expect(readerLoss(holding, after)).toEqual({
       kind: "taken",
       text: t("equipment.taken_person")
-        .replace("{item}", "Lector 2")
-        .replace("{device}", "Móvil 2")
+        .replace("{item}", "Reader 2")
+        .replace("{device}", "Mobile 2")
         .replace("{person}", "Marc"),
     });
   });
@@ -477,7 +477,7 @@ describe("readerLoss: why a phone no longer has the reader it had (default 19)",
   it("a reader no longer offered at all has gone", () => {
     expect(readerLoss(holding, equipment({}, { choices: [item("r3")] }))).toEqual({
       kind: "gone",
-      name: "Lector 2",
+      name: "Reader 2",
     });
   });
 
@@ -519,8 +519,8 @@ describe("readerLoss: why a phone no longer has the reader it had (default 19)",
   });
 
   it("a receipt printer another device took is not the reader's loss", () => {
-    const counterPrinter = item("p1", { name: "Barra", portable: true });
-    const printerResolved = { id: "p1", name: "Barra", available: true };
+    const counterPrinter = item("p1", { name: "Bar", portable: true });
+    const printerResolved = { id: "p1", name: "Bar", available: true };
     const before = equipment(
       {
         selection: "item",
@@ -537,13 +537,13 @@ describe("readerLoss: why a phone no longer has the reader it had (default 19)",
 });
 
 describe("readerReasonOf: the line above the open row", () => {
-  const taken: ReaderLoss = { kind: "taken", text: "Móvil 2 (Marc) took Lector 2" };
-  const gone: ReaderLoss = { kind: "gone", name: "Lector 2" };
+  const taken: ReaderLoss = { kind: "taken", text: "Mobile 2 (Marc) took Reader 2" };
+  const gone: ReaderLoss = { kind: "gone", name: "Reader 2" };
   const none: PayReader = { kind: "none" };
 
   it("a reader taken says who took it, and to choose the reader in use", () => {
     expect(readerReasonOf(none, taken)).toEqual({
-      line: "Móvil 2 (Marc) took Lector 2",
+      line: "Mobile 2 (Marc) took Reader 2",
       hint: t("pay_equipment.choose_reader_in_use"),
     });
   });
@@ -555,14 +555,14 @@ describe("readerReasonOf: the line above the open row", () => {
 
   it("a reader gone says it is no longer available", () => {
     expect(readerReasonOf(none, gone)).toEqual({
-      line: t("pay_equipment.reader_gone").replace("{item}", "Lector 2"),
+      line: t("pay_equipment.reader_gone").replace("{item}", "Reader 2"),
       hint: null,
     });
   });
 
   it("a switched-off reader says so from the current read, whatever was remembered", () => {
-    const off: PayReader = { kind: "switched_off", id: "r2", name: "Lector 2" };
-    const line = { line: t("equipment.switched_off").replace("{item}", "Lector 2"), hint: null };
+    const off: PayReader = { kind: "switched_off", id: "r2", name: "Reader 2" };
+    const line = { line: t("equipment.switched_off").replace("{item}", "Reader 2"), hint: null };
     expect(readerReasonOf(off, null)).toEqual(line);
     expect(readerReasonOf(off, taken)).toEqual(line);
   });
@@ -571,7 +571,7 @@ describe("readerReasonOf: the line above the open row", () => {
     const ready: PayReader = {
       kind: "ready",
       id: "r2",
-      name: "Lector 2",
+      name: "Reader 2",
       provider: "sumup_cloud",
     };
     expect(readerReasonOf(ready, taken)).toBeNull();

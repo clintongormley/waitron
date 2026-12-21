@@ -24,7 +24,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
+    name: "Beer",
     productId: "cana",
     parentProductId: null,
     parentLineNo: null,
@@ -93,7 +93,7 @@ const sorted = (picks: Picks) => [...picks].sort();
 const fourBeers = () => [line("c3", 3), line("c1", 1), line("c4", 4), line("c2", 2)];
 
 describe("A803 selection:", () => {
-  it("4 identical Cañas form one counted row; ticking it picks all four; count 2 then picks the first two line ids", () => {
+  it("4 identical Beers form one counted row; ticking it picks all four; count 2 then picks the first two line ids", () => {
     const [row] = rowsOf(fourBeers());
 
     expect(rowsOf(fourBeers())).toHaveLength(1);
@@ -112,18 +112,18 @@ describe("A803 selection:", () => {
     expect(toggleRow(row!, setCount(row!, 2, new Set())).size).toBe(0);
   });
 
-  it("€52.00 with €40.00 received and 4 × €5.00 Caña: ticking the row picks the first two (€10.00 leaves €42.00; a third would leave €37.00) and the row is then blocked floor, so + cannot add a third", () => {
+  it("€52.00 with €40.00 received and 4 × €5.00 Beer: ticking the row picks the first two (€10.00 leaves €42.00; a third would leave €37.00) and the row is then blocked floor, so + cannot add a third", () => {
     const lines = [
       dish("p", 1, "Paella", "32.00"),
       ...fourBeers().map((c) => ({ ...c, lineNo: c.lineNo + 1 })),
     ];
     const paid = balance("52.00", "40.00");
-    const beer = rowsOf(lines, paid).find((row) => row.members[0]!.name === "Caña")!;
+    const beer = rowsOf(lines, paid).find((row) => row.members[0]!.name === "Beer")!;
 
     expect(beer.blocked).toBeNull();
     const picks = toggleRow(beer, new Set());
     expect(sorted(picks)).toEqual(["c1", "c2"]);
-    const after = rowsOf(lines, paid, picks).find((row) => row.members[0]!.name === "Caña")!;
+    const after = rowsOf(lines, paid, picks).find((row) => row.members[0]!.name === "Beer")!;
     expect(after.blocked).toEqual({ reason: "floor", kept: "40.00" });
     expect(sorted(setCount(after, 3, picks))).toEqual(["c1", "c2"]);
   });
@@ -134,7 +134,7 @@ describe("A803 selection:", () => {
       ...fourBeers().map((c) => ({ ...c, lineNo: c.lineNo + 1 })),
     ];
     const paid = balance("52.00", "35.00", "5.00");
-    const beer = rowsOf(lines, paid).find((row) => row.members[0]!.name === "Caña")!;
+    const beer = rowsOf(lines, paid).find((row) => row.members[0]!.name === "Beer")!;
 
     const picks = toggleRow(beer, new Set());
     expect(sorted(picks)).toEqual(["c1", "c2"]);
@@ -170,9 +170,9 @@ describe("A803 selection:", () => {
 
   it("€52.00 with €40.00 received: a €12.00 row is pickable, and once picked, a €0.01 row is blocked floor with kept 40.00", () => {
     const lines = [
-      dish("a", 1, "Arroz", "12.00"),
-      dish("b", 2, "Pan", "0.01"),
-      dish("c", 3, "Chuletón", "39.99"),
+      dish("a", 1, "Rice", "12.00"),
+      dish("b", 2, "Bread", "0.01"),
+      dish("c", 3, "Rib steak", "39.99"),
     ];
     const paid = balance("52.00", "40.00");
     const before = rowsOf(lines, paid);
@@ -188,10 +188,10 @@ describe("A803 selection:", () => {
     expect(toggleRow(rowsOf(lines, paid, picks)[1]!, picks)).toEqual(picks);
   });
 
-  it("€0.35 with €0.05 received: with the three €0.05 Pan picked (exactly €0.15), the row of four €0.05 Olivas has limit exactly 3, which leaves exactly €0.05", () => {
+  it("€0.35 with €0.05 received: with the three €0.05 Bread picked (exactly €0.15), the row of four €0.05 Olives has limit exactly 3, which leaves exactly €0.05", () => {
     const lines = [
-      ...["p1", "p2", "p3"].map((id, i) => dish(id, i + 1, "Pan", "0.05")),
-      ...["o1", "o2", "o3", "o4"].map((id, i) => dish(id, i + 4, "Olivas", "0.05")),
+      ...["p1", "p2", "p3"].map((id, i) => dish(id, i + 1, "Bread", "0.05")),
+      ...["o1", "o2", "o3", "o4"].map((id, i) => dish(id, i + 4, "Olives", "0.05")),
     ];
     const paid = balance("0.35", "0.05");
     const [breadRow] = rowsOf(lines, paid);
@@ -214,7 +214,7 @@ describe("A803 selection:", () => {
   });
 
   it("with no balance read, nothing is blocked", () => {
-    const rows = rowsOf([dish("c", 1, "Chuletón", "39.99")]);
+    const rows = rowsOf([dish("c", 1, "Rib steak", "39.99")]);
 
     expect(rows[0]!.blocked).toBeNull();
     expect(sorted(toggleRow(rows[0]!, new Set()))).toEqual(["c"]);
@@ -277,10 +277,10 @@ describe("A803 selection:", () => {
     expect(sorted(tidy(before, [line("c2", 2)], null, picks))).toEqual(["c2"]);
   });
 
-  it("tidyPicks keeps the floor when two rows gain picks in one re-read: €30.00 with €15.00 received, after a1 and b4 left the bill, keeps a2, a3 and b5, and the Bravas row gives the floor reason", () => {
+  it("tidyPicks keeps the floor when two rows gain picks in one re-read: €30.00 with €15.00 received, after a1 and b4 left the bill, keeps a2, a3 and b5, and the Spicy potatoes row gives the floor reason", () => {
     const lines = [
-      ...[1, 2, 3].map((n) => dish(`a${n}`, n, "Arroz", "5.00")),
-      ...[4, 5, 6].map((n) => dish(`b${n}`, n, "Bravas", "5.00")),
+      ...[1, 2, 3].map((n) => dish(`a${n}`, n, "Rice", "5.00")),
+      ...[4, 5, 6].map((n) => dish(`b${n}`, n, "Spicy potatoes", "5.00")),
       dish("p7", 7, "Paella", "10.00"),
     ];
     const before = rowsOf(lines);
@@ -299,12 +299,12 @@ describe("A803 selection:", () => {
     });
   });
 
-  it("tidyPicks drops only the picks the re-read floor cannot hold: 2 Arroz and 2 Bravas at €5.00, all picked, then €20.00 with €10.00 received, keeps the two Arroz", () => {
+  it("tidyPicks drops only the picks the re-read floor cannot hold: 2 Rice and 2 Spicy potatoes at €5.00, all picked, then €20.00 with €10.00 received, keeps the two Rice", () => {
     const lines = [
-      dish("a1", 1, "Arroz", "5.00"),
-      dish("a2", 2, "Arroz", "5.00"),
-      dish("b3", 3, "Bravas", "5.00"),
-      dish("b4", 4, "Bravas", "5.00"),
+      dish("a1", 1, "Rice", "5.00"),
+      dish("a2", 2, "Rice", "5.00"),
+      dish("b3", 3, "Spicy potatoes", "5.00"),
+      dish("b4", 4, "Spicy potatoes", "5.00"),
     ];
     const before = rowsOf(lines);
     let picks: Picks = new Set();
@@ -317,7 +317,7 @@ describe("A803 selection:", () => {
     const served = { servedAt: "2026-11-01T12:00:00Z" };
     const croquette = (n: number, over: Partial<TabLine> = {}) =>
       line(`k${n}`, n, {
-        name: "Croqueta",
+        name: "Croquette",
         productId: "croqueta",
         menuItemId: "croqueta",
         ...over,
@@ -331,7 +331,7 @@ describe("A803 selection:", () => {
     expect(sorted(tidy(before, lines, null, picks))).toEqual(["k1", "k2"]);
   });
 
-  it("tidyPicks follows the row a pick was in, not the picked dish: the only picked Caña of four, c1, gone from the bill, hands its count to c2", () => {
+  it("tidyPicks follows the row a pick was in, not the picked dish: the only picked Beer of four, c1, gone from the bill, hands its count to c2", () => {
     const lines = fourBeers();
     const before = rowsOf(lines);
     const picks = setCount(before[0]!, 1, new Set());
@@ -352,7 +352,7 @@ describe("A803 selection:", () => {
     expect(sorted(tidy(before, left, paid, picks))).toEqual(["c3"]);
   });
 
-  it("tidyPicks hands a count to the first-drawn of two rows that hold equally many of its members: c1 and c2 picked of 4 Cañas, then c1 and c2 served, keeps c1 and c2", () => {
+  it("tidyPicks hands a count to the first-drawn of two rows that hold equally many of its members: c1 and c2 picked of 4 Beers, then c1 and c2 served, keeps c1 and c2", () => {
     const lines = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
     const before = rowsOf(lines);
     const picks = setCount(before[0]!, 2, new Set());
@@ -382,7 +382,7 @@ describe("A803 selection:", () => {
     expect(sorted(tidyPicks(before, split, picks))).toEqual(["k1", "k2"]);
   });
 
-  it("tidyPicks hands a split row's count to the row holding most of its members first: c1, c2 and c3 picked of 4 Cañas, then a discount held on c1 alone, picks c2, c3 and c4", () => {
+  it("tidyPicks hands a split row's count to the row holding most of its members first: c1, c2 and c3 picked of 4 Beers, then a discount held on c1 alone, picks c2, c3 and c4", () => {
     const lines = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
     const before = rowsOf(lines);
     const picks = setCount(before[0]!, 3, new Set());
@@ -409,7 +409,7 @@ describe("A803 selection:", () => {
     expect(sorted(tidyPicks(before, split, picks))).toEqual(["c1", "c2"]);
   });
 
-  it("tidyPicks hands a split row's count past a row the floor fills: 3 Cañas at €5.00, c1 and c2 picked, then c3 made free on €10.00 with €5.00 received, keeps c1 and c3", () => {
+  it("tidyPicks hands a split row's count past a row the floor fills: 3 Beers at €5.00, c1 and c2 picked, then c3 made free on €10.00 with €5.00 received, keeps c1 and c3", () => {
     const lines = [line("c1", 1), line("c2", 2), line("c3", 3)];
     const before = rowsOf(lines);
     const picks = setCount(before[0]!, 2, new Set());
@@ -423,14 +423,14 @@ describe("A803 selection:", () => {
     expect(sorted(tidyPicks(before, split, picks))).toEqual(["c1", "c3"]);
   });
 
-  it("tidyPicks keeps a row's count when picked members leave the bill: c1 and c2 picked of 4 Cañas, then both moved off, picks c3 and c4", () => {
+  it("tidyPicks keeps a row's count when picked members leave the bill: c1 and c2 picked of 4 Beers, then both moved off, picks c3 and c4", () => {
     const before = rowsOf(fourBeers());
     const picks = setCount(before[0]!, 2, new Set());
 
     expect(sorted(tidy(before, [line("c3", 3), line("c4", 4)], null, picks))).toEqual(["c3", "c4"]);
   });
 
-  it("a row picked past its limit gives the floor reason: 4 Cañas all picked on €20.00 with €10.00 received, and one €10.00 dish picked on €10.00 with €5.00 received", () => {
+  it("a row picked past its limit gives the floor reason: 4 Beers all picked on €20.00 with €10.00 received, and one €10.00 dish picked on €10.00 with €5.00 received", () => {
     const lines = fourBeers();
     const all = new Set(lines.map((row) => row.id));
     const [beers] = rowsOf(lines, balance("20.00", "10.00"), all);

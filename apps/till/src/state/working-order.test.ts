@@ -13,8 +13,8 @@ const ROW_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 // A gross-1.50 espresso.
 const coffee: TillProduct = {
   id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  name: "Coffee",
+  customerName: { es: "Coffee for guests" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -24,11 +24,11 @@ const coffee: TillProduct = {
 // A weight product priced per kg: 10.00/kg gross.
 const ham: TillProduct = {
   id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  name: "Ham",
+  customerName: { es: "Ham for guests" },
   pricingUnit: "weight",
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "deli",
   allergens: null,
 };
 
@@ -830,14 +830,14 @@ describe("WorkingOrderStore", () => {
         {
           ...sellingValuesOf(coffee),
           id: "v-small",
-          name: "Pequeño",
+          name: "Small",
           unitPrice: "1.50",
           available: true,
         },
         {
           ...sellingValuesOf(coffee),
           id: "v-large",
-          name: "Grande",
+          name: "Large",
           unitPrice: "2.50",
           available: true,
         },
@@ -1004,7 +1004,7 @@ describe("WorkingOrderStore", () => {
     const s = new WorkingOrderStore();
     let n = 0;
     s.subscribe(() => n++);
-    s.loadFrom("held-1", [{ product: coffee, quantity: "1" }], "Barra");
+    s.loadFrom("held-1", [{ product: coffee, quantity: "1" }], "Bar");
     expect(n).toBe(1);
   });
 
@@ -1151,23 +1151,23 @@ describe("WorkingOrderStore", () => {
 
     it("refuses every staff edit while it is being sent, and takes them again once it is not", () => {
       const s = new WorkingOrderStore();
-      s.addProduct(coffee, "1", { note: "sin azúcar" });
+      s.addProduct(coffee, "1", { note: "no sugar" });
       let notified = 0;
       s.subscribe(() => notified++);
       s.sending = true;
       expect(notified).toBe(1);
       s.addProduct(ham, "0.500");
       s.setLineQuantity(0, "2");
-      s.setLineExtras(0, { note: "con hielo" });
+      s.setLineExtras(0, { note: "with ice" });
       expect(
         s.setLineDetails(0, {
           quantity: "1",
-          note: "sin azúcar",
+          note: "no sugar",
           selection: { options: [{ listId: "l", labelId: "x" }] },
         }),
       ).toBe(false);
       s.removeLine(0);
-      expect(s.lines).toEqual([{ product: coffee, quantity: "1", note: "sin azúcar" }]);
+      expect(s.lines).toEqual([{ product: coffee, quantity: "1", note: "no sugar" }]);
       s.sending = false;
       s.setLineQuantity(0, "2");
       expect(s.lines[0]!.quantity).toBe("2");
@@ -1207,7 +1207,7 @@ describe("WorkingOrderStore", () => {
     const oatMilk: SelectedExtra = {
       listId: "list-milk",
       productId: "p-oat",
-      name: "Leche de avena",
+      name: "Oat milk",
       price: "0.50",
       quantity: 1,
     };
@@ -1258,7 +1258,7 @@ describe("WorkingOrderStore", () => {
     const milk = {
       productId: "p-milk",
       listId: "list-milk",
-      name: "Leche",
+      name: "Milk",
       price: "0.75",
       quantity: 2,
     };
@@ -1283,7 +1283,7 @@ describe("WorkingOrderStore", () => {
         "setLineDetails",
         (s: WorkingOrderStore) => s.setLineDetails(1, { quantity: "1", note: "", selection: {} }),
       ],
-      ["setLineExtras", (s: WorkingOrderStore) => s.setLineExtras(1, { note: "sin azúcar" })],
+      ["setLineExtras", (s: WorkingOrderStore) => s.setLineExtras(1, { note: "no sugar" })],
       ["removeLine", (s: WorkingOrderStore) => s.removeLine(1)],
     ])("%s on another line keeps them, and the total with them", (_, edit) => {
       const s = loaded();
@@ -1575,7 +1575,7 @@ describe("WorkingOrderStore.addMerging (D10)", () => {
     const s = new WorkingOrderStore();
     s.addMerging(coffee, "1");
     s.addMerging(beer, "1");
-    expect(rows(s)).toEqual(["Café ×1", "beer ×1"]);
+    expect(rows(s)).toEqual(["Coffee ×1", "beer ×1"]);
   });
 
   it("refuses a quantity the unit cannot take, and changes nothing while the basket is sending", () => {
@@ -2379,7 +2379,7 @@ describe("WorkingOrderStore.addCustomItem", () => {
     expect(store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
       ["Birthday cake", "1"],
       ["Birthday cake", "1"],
-      ["Café", "2"],
+      ["Coffee", "2"],
     ]);
     expect(store.lines[0]!.product.id).not.toBe(store.lines[1]!.product.id);
   });

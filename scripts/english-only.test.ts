@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 624;
+const STILL_TO_CLEAN_COUNT = 595;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -361,7 +361,16 @@ describe("the lists", () => {
       "apps/server/src/zone-preservation.restore.test.ts",
       "apps/server/src/zone-preservation.test.ts",
       "apps/server/src/zone-script-callers.test.ts",
+      "apps/till/src/state/bill-unsent.test.ts",
       "apps/till/src/state/printer-order.test.ts",
+      "apps/till/src/till-app-boot-and-counter.test.ts",
+      "apps/till/src/till-app-chain-handed-over.test.ts",
+      "apps/till/src/till-app-counter-adjustments.test.ts",
+      "apps/till/src/till-app-late-send.test.ts",
+      "apps/till/src/till-app-menu-timetable.test.ts",
+      "apps/till/src/till-app-move-dishes.test.ts",
+      "apps/till/src/till-app.a11y.test.ts",
+      "apps/till/src/till-app.test.ts",
       "packages/country-packs/src/registry.test.ts",
       "packages/country-packs/src/starter-languages.test.ts",
       "packages/db/src/configuration-transfer.test.ts",

@@ -14,14 +14,14 @@ function list(id: string, staff: string, labels: [string, string][]): OfferedMod
     kind: "options",
     id,
     name: staff,
-    customerName: { es: `${staff} para el cliente` },
-    kitchenName: `${staff} cocina`,
+    customerName: { es: `${staff} for guests` },
+    kitchenName: `${staff} kitchen`,
     defaultLabelId: null,
     labels: labels.map(([labelId, labelStaff]) => ({
       id: labelId,
       name: labelStaff,
-      customerName: { es: `${labelStaff} para el cliente` },
-      kitchenName: `${labelStaff} cocina`,
+      customerName: { es: `${labelStaff} for guests` },
+      kitchenName: `${labelStaff} kitchen`,
       available: true,
     })),
   };
@@ -31,25 +31,25 @@ function frozen(listId: string, listStaff: string, labelStaff: string): OptionSn
   return {
     listId,
     listName: { es: listStaff },
-    listCustomerName: { es: `${listStaff} para el cliente` },
-    listKitchenName: `${listStaff} cocina`,
+    listCustomerName: { es: `${listStaff} for guests` },
+    listKitchenName: `${listStaff} kitchen`,
     labelName: { es: labelStaff },
-    labelCustomerName: { es: `${labelStaff} para el cliente` },
-    labelKitchenName: `${labelStaff} cocina`,
+    labelCustomerName: { es: `${labelStaff} for guests` },
+    labelKitchenName: `${labelStaff} kitchen`,
   };
 }
 
-const doneness = list("list-punto", "Punto", [
-  ["label-medium", "Al punto"],
-  ["label-rare", "Poco hecho"],
+const doneness = list("list-punto", "Doneness", [
+  ["label-medium", "Medium"],
+  ["label-rare", "Rare"],
 ]);
-const breadOptions = list("list-pan", "Pan", [["label-white", "Blanco"]]);
+const breadOptions = list("list-pan", "Bread", [["label-white", "White"]]);
 const toppings: OfferedModifier = {
   kind: "extras",
   id: "list-toppings",
   name: "Toppings",
-  customerName: { es: "Toppings para el cliente" },
-  kitchenName: "Toppings cocina",
+  customerName: { es: "Toppings for guests" },
+  kitchenName: "Toppings kitchen",
   minPicks: 0,
   maxPicks: null,
   items: [],
@@ -104,14 +104,12 @@ describe("deriveOptionSelections", () => {
       optionLabels: ["label-rare"],
     });
     expect(
-      deriveOptionSelections(live!.offeredModifiers, [frozen("list-punto", "Punto", "Poco hecho")]),
+      deriveOptionSelections(live!.offeredModifiers, [frozen("list-punto", "Doneness", "Rare")]),
     ).toEqual({ options: [], unanswered: [] });
   });
 
   it("names the list and the label whose staff names the answer froze", () => {
-    expect(
-      deriveOptionSelections([doneness], [frozen("list-punto", "Punto", "Poco hecho")]),
-    ).toEqual({
+    expect(deriveOptionSelections([doneness], [frozen("list-punto", "Doneness", "Rare")])).toEqual({
       options: [{ listId: "list-punto", labelId: "label-rare" }],
       unanswered: [],
     });
@@ -120,7 +118,7 @@ describe("deriveOptionSelections", () => {
   it("answers every offered list, in the order the dish offers them", () => {
     const result = deriveOptionSelections(
       [doneness, toppings, breadOptions],
-      [frozen("list-pan", "Pan", "Blanco"), frozen("list-punto", "Punto", "Al punto")],
+      [frozen("list-pan", "Bread", "White"), frozen("list-punto", "Doneness", "Medium")],
     );
     expect(result.options).toEqual([
       { listId: "list-punto", labelId: "label-medium" },
@@ -130,10 +128,10 @@ describe("deriveOptionSelections", () => {
   });
 
   it("reports a list no frozen answer names, rather than filling it in", () => {
-    // The dish's Pan list was answered before Punto was attached to it. Inventing an answer would
+    // The dish's Bread list was answered before Doneness was attached to it. Inventing an answer would
     // change what the diner asked for on a line that is about to be billed.
     expect(
-      deriveOptionSelections([doneness, breadOptions], [frozen("list-pan", "Pan", "Blanco")]),
+      deriveOptionSelections([doneness, breadOptions], [frozen("list-pan", "Bread", "White")]),
     ).toEqual({
       options: [{ listId: "list-pan", labelId: "label-white" }],
       unanswered: ["list-punto"],
@@ -142,7 +140,7 @@ describe("deriveOptionSelections", () => {
 
   it("keeps a recorded answer whose chosen label was renamed without selecting a substitute", () => {
     expect(
-      deriveOptionSelections([doneness], [frozen("list-punto", "Punto", "A la brasa")]),
+      deriveOptionSelections([doneness], [frozen("list-punto", "Doneness", "Grilled")]),
     ).toEqual({
       options: [],
       unanswered: [],
@@ -150,21 +148,21 @@ describe("deriveOptionSelections", () => {
   });
 
   it("leaves out an answer no offered list matches, since nothing may name it", () => {
-    // The Pan list was deactivated between the park and the edit, so the server would refuse an
+    // The Bread list was deactivated between the park and the edit, so the server would refuse an
     // answer to it.
     expect(
       deriveOptionSelections(
         [doneness],
-        [frozen("list-pan", "Pan", "Blanco"), frozen("list-punto", "Punto", "Al punto")],
+        [frozen("list-pan", "Bread", "White"), frozen("list-punto", "Doneness", "Medium")],
       ),
     ).toEqual({ options: [{ listId: "list-punto", labelId: "label-medium" }], unanswered: [] });
   });
 
   it("gives two lists sharing a staff name one answer each", () => {
-    const otherDoneness = list("list-punto-2", "Punto", [["label-medium-2", "Al punto"]]);
+    const otherDoneness = list("list-punto-2", "Doneness", [["label-medium-2", "Medium"]]);
     const result = deriveOptionSelections(
       [doneness, otherDoneness],
-      [frozen("list-punto-2", "Punto", "Al punto"), frozen("list-punto", "Punto", "Al punto")],
+      [frozen("list-punto-2", "Doneness", "Medium"), frozen("list-punto", "Doneness", "Medium")],
     );
     expect(result.options).toEqual([
       { listId: "list-punto", labelId: "label-medium" },
@@ -174,14 +172,14 @@ describe("deriveOptionSelections", () => {
   });
 
   it("does not let a new list claim a deleted list's answer even when the wording matches", () => {
-    const replacement = list("list-punto-2", "Punto", [["label-medium-2", "Al punto"]]);
+    const replacement = list("list-punto-2", "Doneness", [["label-medium-2", "Medium"]]);
     expect(
-      deriveOptionSelections([replacement], [frozen("list-punto", "Punto", "Al punto")]),
+      deriveOptionSelections([replacement], [frozen("list-punto", "Doneness", "Medium")]),
     ).toEqual({ options: [], unanswered: ["list-punto-2"] });
   });
 
   it("matches nothing when an answer arrives with no staff name in it", () => {
-    const nameless = { ...frozen("list-punto", "Punto", "Al punto"), listName: {} };
+    const nameless = { ...frozen("list-punto", "Doneness", "Medium"), listName: {} };
     expect(deriveOptionSelections([doneness], [nameless])).toEqual({
       options: [],
       unanswered: [],
@@ -189,12 +187,12 @@ describe("deriveOptionSelections", () => {
   });
 
   it("answers nothing for a dish offering no options list, and for a line that froze none", () => {
-    expect(deriveOptionSelections([toppings], [frozen("list-punto", "Punto", "Al punto")])).toEqual(
-      {
-        options: [],
-        unanswered: [],
-      },
-    );
+    expect(
+      deriveOptionSelections([toppings], [frozen("list-punto", "Doneness", "Medium")]),
+    ).toEqual({
+      options: [],
+      unanswered: [],
+    });
     expect(deriveOptionSelections([doneness], undefined)).toEqual({
       options: [],
       unanswered: ["list-punto"],

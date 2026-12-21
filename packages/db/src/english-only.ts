@@ -588,6 +588,25 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 18,
   },
+  "apps/till/src/state/bill-unsent.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 1 },
+  "apps/till/src/till-app-boot-and-counter.test.ts": {
+    reason: SPANISH_SCREEN_WORDING,
+    findings: 13,
+  },
+  "apps/till/src/till-app-chain-handed-over.test.ts": {
+    reason: SPANISH_SCREEN_WORDING,
+    findings: 9,
+  },
+  "apps/till/src/till-app-counter-adjustments.test.ts": {
+    reason:
+      "checks the Spanish, Catalan and Valencian wording when the station may have received the order",
+    findings: 5,
+  },
+  "apps/till/src/till-app-late-send.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 2 },
+  "apps/till/src/till-app-menu-timetable.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 2 },
+  "apps/till/src/till-app-move-dishes.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 4 },
+  "apps/till/src/till-app.a11y.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 2 },
+  "apps/till/src/till-app.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 2 },
   "apps/till/src/state/printer-order.test.ts": { reason: ACCENTED_INPUTS, findings: 6 },
   "packages/venue-service/src/configuration-transfer.test.ts": {
     reason: REAL_HOLIDAY_NAMES,

@@ -19,19 +19,19 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 
-const defaultMenu = { id: "cat-default", name: "Carta", isDefault: true };
+const defaultMenu = { id: "cat-default", name: "Menu", isDefault: true };
 
 const products: TillProduct[] = [
   {
     id: "p1",
-    name: "Café",
-    customerName: { "es-ES": "Café para el cliente" },
+    name: "Coffee",
+    customerName: { "es-ES": "Coffee for guests" },
     pricingUnit: "each",
     unitPrice: "1.50",
     category: null,
     allergens: null,
     menuId: "cat-default",
-    menuName: "Carta",
+    menuName: "Menu",
   },
 ];
 
@@ -44,7 +44,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -118,7 +118,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listStations: vi
       .fn()
       .mockResolvedValue([
-        { id: "st-default", name: "Cocina", displayOrder: 0, isDefault: true, active: true },
+        { id: "st-default", name: "Kitchen", displayOrder: 0, isDefault: true, active: true },
       ]),
     getStationQueue: vi.fn().mockResolvedValue({ items: [], notices: [] }),
     advanceTicketItem: vi.fn().mockResolvedValue(undefined),
@@ -269,11 +269,15 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
         formFactor: "pos",
       }),
       listZoneOffers: base.listDefaultZoneOffers,
-      listZones: vi
-        .fn()
-        .mockResolvedValue([
-          { id: "z1", name: "Comedor", displayOrder: 0, active: true, serviceMode: "table_tab" },
-        ]),
+      listZones: vi.fn().mockResolvedValue([
+        {
+          id: "z1",
+          name: "Dining room",
+          displayOrder: 0,
+          active: true,
+          serviceMode: "table_tab",
+        },
+      ]),
       getTablesState: vi.fn().mockResolvedValue([
         {
           id: "t4",

@@ -97,7 +97,7 @@ const offers: ZoneOffers = {
     serviceMode: "prepay",
   },
   defaultMenuId: null,
-  menus: servedMenus([{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }], []),
+  menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
   offers: [],
 };
 
@@ -169,13 +169,13 @@ function heldOrder(
         workingOrderLineId: "l-1",
         productId: "croquetas",
         quantity: "1.000",
-        product: product("croquetas", "Croquetas", "6.00"),
+        product: product("croquetas", "Croquettes", "6.00"),
       },
       {
         workingOrderLineId: "l-2",
         productId: "cana",
         quantity: draughtBeerQuantity,
-        product: product("cana", "Caña", draughtBeerPrice),
+        product: product("cana", "Beer", draughtBeerPrice),
       },
     ],
   };
@@ -193,7 +193,7 @@ function listing(
       tabLine({
         id: "l-1",
         lineNo: 1,
-        name: "Croquetas",
+        name: "Croquettes",
         productId: "croquetas",
         unitPriceGross: "6.00",
         sentAt: "2026-09-30T09:00:00.000Z",
@@ -203,7 +203,7 @@ function listing(
       tabLine({
         id: "l-2",
         lineNo: 2,
-        name: "Caña",
+        name: "Beer",
         productId: "cana",
         quantity: draughtBeerQuantity,
         unitPriceGross: draughtBeerPrice,
@@ -213,7 +213,7 @@ function listing(
   };
 }
 
-/** Sends wo-9's Croquetas (l-1) to the kitchen with a €1.00 Cheese extra, line l-extra. */
+/** Sends wo-9's Croquettes (l-1) to the kitchen with a €1.00 Cheese extra, line l-extra. */
 function withCheese(held: HeldOrder, listed: TabLines): void {
   held.lines[0]!.product!.offeredModifiers = [
     {
@@ -312,7 +312,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",
@@ -529,7 +529,7 @@ const partPaidReceipt: TillSaleResult = {
   issuedAt: "2026-10-17T11:00:00.000Z",
   total: "2.50",
   vatBreakdown: [],
-  lines: [{ descriptions: { en: "Caña" }, quantity: "1", gross: "2.50" }],
+  lines: [{ descriptions: { en: "Beer" }, quantity: "1", gross: "2.50" }],
   tender: { method: "cash", change: "0.00" },
   qr: "",
 };
@@ -578,7 +578,7 @@ async function chooseReason(el: TillApp, name: string): Promise<void> {
   await sheet(el)?.updateComplete;
 }
 
-/** Opens the Discount sheet on the caña and chooses Complaint, which previews Free. */
+/** Opens the Discount sheet on the beer and chooses Complaint, which previews Free. */
 async function previewComp(el: TillApp): Promise<void> {
   await press(el, (await openedDiscount(el, 1))!);
   await expect.poll(() => sheet(el)).not.toBeNull();
@@ -677,7 +677,7 @@ describe("till-app: counter station choice", () => {
     emit(counter(el), "park-order", {});
     await flush(el);
     expect(counter(el).store.lineCount).toBe(0);
-    counter(el).store.addProduct(product("new-cana", "New caña", "2.50"), "1");
+    counter(el).store.addProduct(product("new-cana", "New beer", "2.50"), "1");
     await flush(el);
     emitMakeAt(el, 0);
     await flush(el);
@@ -823,7 +823,7 @@ describe("till-app: counter station choice", () => {
     emit(el.shadowRoot!.querySelector("till-table-order-screen")!, "move-station", {
       workingOrderId: "table-order",
       lineId: "table-line",
-      name: "Bravas",
+      name: "Spicy potatoes",
       stationId: "bar",
     });
     read.resolve(stations);
@@ -1368,8 +1368,8 @@ describe("till-app: comping a stored counter order", () => {
     expect(counter(el).store.revision).toBe(5);
   });
 
-  /** Retrieves wo-9 with its Croquetas free and their €1.00 Cheese extra charged; giving the
-   * Cheese away in the Croquetas' Discount sheet makes the whole dish free. */
+  /** Retrieves wo-9 with its Croquettes free and their €1.00 Cheese extra charged; giving the
+   * Cheese away in the Croquettes' Discount sheet makes the whole dish free. */
   async function freeDishWithCheese() {
     const held = heldOrder(4);
     const listed = listing(4);
@@ -1565,7 +1565,7 @@ describe("till-app: comping a stored counter order", () => {
       const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 5 });
       const setWorkingOrderLabel = vi.fn().mockResolvedValue({ revision: 5 });
       const el = await retrieved({ updateWorkingOrder, setWorkingOrderLabel });
-      if (changed) counter(el).store.addProduct(product("cana", "Caña", "2.50"), "1");
+      if (changed) counter(el).store.addProduct(product("cana", "Beer", "2.50"), "1");
       emit(counter(el), "park-order", { label: "Ana" });
       await flush(el);
       const sent = changed ? updateWorkingOrder : setWorkingOrderLabel;
@@ -1582,7 +1582,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(vi.mocked(api.applyAdjustment).mock.calls[0]![1]).toHaveProperty("expectedEdit", null);
   });
 
-  it("opens the Discount sheet on a stored dish and sends one of two cañas", async () => {
+  it("opens the Discount sheet on a stored dish and sends one of two beers", async () => {
     const el = await retrieved({
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(4, "2.50", "2.000")),
       getTabLines: vi.fn().mockResolvedValue(listing(4, "2.50", "2.000")),
@@ -1638,10 +1638,10 @@ describe("till-app: comping a stored counter order", () => {
     await press(el, inBasket(el, '[data-draft-row="1"]')!);
     const dish = inBasket(el, '[data-draft-dish-sheet="1"]')!;
     expect(dish.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    expect(dish.getAttribute("sheet-label")).toBe("Caña");
+    expect(dish.getAttribute("sheet-label")).toBe("Beer");
     const controls = basket(el).querySelector('[data-draft-open="1"]')!;
     const facts = controls.querySelector("wt-dish-facts")!;
-    expect(facts.heading).toBe("Caña");
+    expect(facts.heading).toBe("Beer");
     expect(facts.shadowRoot!.textContent).toContain(t("floor.job_not_sent"));
     const discount = controls.querySelector<HTMLElement>('[data-comp-line="1"]')!;
     expect(discount.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Discount");
@@ -1649,7 +1649,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(discount.nextElementSibling).toHaveAttribute("data-draft-open-remove");
     await press(el, discount);
     await expect.poll(() => sheet(el)).not.toBeNull();
-    expect(sheet(el)!.target!.name).toBe("Caña");
+    expect(sheet(el)!.target!.name).toBe("Beer");
   });
 
   for (const width of [390, 700, 1024])
@@ -1827,7 +1827,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(counter(el).store.lines).toHaveLength(2);
       expect(offered(el)).toBe(0);
 
-      const target = { lineId, name: "Croquetas", quantity: null, total: "6.00", unitTotal: null };
+      const target = { lineId, name: "Croquettes", quantity: null, total: "6.00", unitTotal: null };
       emit(basket(el), "adjust", { kind, target, counter: true });
       await flush(el);
 
@@ -2533,8 +2533,8 @@ describe("till-app: comping a stored counter order", () => {
       total: "0.00",
       vatBreakdown: [],
       lines: [
-        { descriptions: { en: "Croquetas" }, quantity: "1", gross: "0.00" },
-        { descriptions: { en: "Caña" }, quantity: "1", gross: "0.00" },
+        { descriptions: { en: "Croquettes" }, quantity: "1", gross: "0.00" },
+        { descriptions: { en: "Beer" }, quantity: "1", gross: "0.00" },
       ],
       tender: { method: "unpaid" },
       qr: "",
@@ -2654,7 +2654,7 @@ describe("till-app: comping a stored counter order", () => {
         id: "l-1x",
         lineNo: 9,
         parentLineNo: 1,
-        name: "Alioli",
+        name: "Garlic sauce",
         productId: "alioli",
         unitPriceGross: "0.00",
         sentAt: "2026-09-30T09:00:00.000Z",
@@ -2809,7 +2809,7 @@ describe("till-app: comping a stored counter order", () => {
     });
 
     it("reads a started weighed dish back after a raise to exactly one, as the two lines the server keeps", async () => {
-      const ham: TillProduct = { ...product("jamon", "Jamón", "10.00"), pricingUnit: "weight" };
+      const ham: TillProduct = { ...product("jamon", "Ham", "10.00"), pricingUnit: "weight" };
       const weighed = (revision: number, extra: HeldOrder["lines"] = []): HeldOrder => {
         const order = heldOrder(revision);
         const dish = { ...order.lines[0]!, productId: "jamon", quantity: "0.500", product: ham };
@@ -2819,7 +2819,7 @@ describe("till-app: comping a stored counter order", () => {
         const lines = startedListing(revision);
         lines.lines[0] = {
           ...lines.lines[0]!,
-          name: "Jamón",
+          name: "Ham",
           productId: "jamon",
           quantity: "0.500",
           unitPrecision: 3,
@@ -3011,7 +3011,7 @@ describe("till-app: comping a stored counter order", () => {
 
     it("is headed for the dish, with no Back, and shows what the bill loses from the Counter's lines", async () => {
       const { sheet, step } = await opened();
-      expect(step.heading).toBe("Cancel Croquetas");
+      expect(step.heading).toBe("Cancel Croquettes");
       expect(step.shadowRoot!.querySelector(".back")).toBeNull();
       expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
     });
@@ -3431,7 +3431,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
     });
 
-    /** Opens the sheet on Croquetas, then has the box refuse the cancel with `refusal` and answer
+    /** Opens the sheet on Croquettes, then has the box refuse the cancel with `refusal` and answer
      * the reads that follow with `after`. */
     async function refusedThen(
       refusal: Record<string, unknown>,
@@ -3739,12 +3739,12 @@ describe("till-app: comping a stored counter order", () => {
         workingOrderLineId: "l-0",
         productId: "pan",
         quantity: "1.000",
-        product: product("pan", "Pan", "1.50"),
+        product: product("pan", "Bread", "1.50"),
       };
       const sentBread = tabLine({
         id: "l-0",
         lineNo: 0,
-        name: "Pan",
+        name: "Bread",
         productId: "pan",
         unitPriceGross: "1.50",
         sentAt: "2026-09-30T09:00:00.000Z",
@@ -3768,7 +3768,7 @@ describe("till-app: comping a stored counter order", () => {
           .mockResolvedValue(listing(5)),
       });
       const opener = inBasket(el, '[data-cancel-line="1"]')!;
-      expect(opener.getAttribute("aria-label")).toContain("Croquetas");
+      expect(opener.getAttribute("aria-label")).toContain("Croquettes");
       await userEvent.click(page.elementLocator(opener));
       await flush(el);
       await expect.poll(() => cancelSheet(el)).not.toBeNull();
@@ -3776,7 +3776,7 @@ describe("till-app: comping a stored counter order", () => {
       await flush(el, 8);
       expect(cancelSheet(el)).toBeNull();
       const drawnAgain = inBasket(el, '[data-cancel-line="0"]')!;
-      expect(drawnAgain.getAttribute("aria-label")).toContain("Croquetas");
+      expect(drawnAgain.getAttribute("aria-label")).toContain("Croquettes");
       await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
     });
   });
@@ -3919,7 +3919,7 @@ describe("till-app: comping a stored counter order", () => {
   });
 
   describe("a cancel the box confirms after the person went to the Floor", () => {
-    /** On a till with tables as well as counters, sends a cancel of Croquetas on Counter order wo-9,
+    /** On a till with tables as well as counters, sends a cancel of Croquettes on Counter order wo-9,
      * goes to the Floor by its tab before the box gives `answer`, then returns to the Counter.
      * `unansweredFirst`: the first try gets no answer, and `answer` is the retry's. */
     async function answeredAfterLeaving(
@@ -3960,8 +3960,8 @@ describe("till-app: comping a stored counter order", () => {
       return el;
     }
 
-    /** The order and its lines read at revision 4, then at 5 without Croquetas. */
-    function readsWithoutCroquetas() {
+    /** The order and its lines read at revision 4, then at 5 without Croquettes. */
+    function readsWithoutCroquettes() {
       const after = heldOrder(5);
       const afterLines = listing(5);
       return {
@@ -3981,12 +3981,12 @@ describe("till-app: comping a stored counter order", () => {
     });
 
     it("shows the cancelled dish gone from the basket", async () => {
-      const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquetas());
+      const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquettes());
       expect(basketRead(el)).toEqual({ revision: 5, lineIds: ["l-2"] });
     });
 
     it("keeps trying a cancel the box did not answer, and shows the dish gone once it does", async () => {
-      const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquetas(), {
+      const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquettes(), {
         unansweredFirst: true,
       });
       expect(basketRead(el)).toEqual({ revision: 5, lineIds: ["l-2"] });
@@ -3995,7 +3995,7 @@ describe("till-app: comping a stored counter order", () => {
     it.each([true, false])(
       "returns the order to Parked on the next Floor exit after Cancel answers (refused %s)",
       async (refused) => {
-        const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquetas(), {
+        const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquettes(), {
           refused,
         });
         const store = counter(el).store;
@@ -4048,7 +4048,7 @@ describe("till-app: comping a stored counter order", () => {
         {
           getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
           cancelItem,
-          ...readsWithoutCroquetas(),
+          ...readsWithoutCroquettes(),
         },
         { fromFloor: true },
       );
@@ -4254,7 +4254,7 @@ describe("till-app: comping a stored counter order", () => {
 });
 
 describe("till-app: a counter save refused for a dish already sent", () => {
-  // The till read the Caña as not sent; by the time the basket is saved, it has been.
+  // The till read the Beer as not sent; by the time the basket is saved, it has been.
   const sentListing = (revision: number): TabLines => {
     const lines = listing(revision);
     lines.lines[1] = { ...lines.lines[1]!, sentAt: "2026-09-30T09:05:00.000Z" };
@@ -4274,10 +4274,10 @@ describe("till-app: a counter save refused for a dish already sent", () => {
     "ticket.already_sent": "held.sent_dish_sent",
   } as const;
   const codes = Object.keys(words) as (keyof typeof words)[];
-  const removeCanaAddBravas = async (el: TillApp) => {
+  const removeBeerAddPotatoes = async (el: TillApp) => {
     const store = counter(el).store;
     store.removeLine(1);
-    store.addProduct(product("bravas", "Bravas", "5.00"), "1");
+    store.addProduct(product("bravas", "Spicy potatoes", "5.00"), "1");
     await flush(el);
   };
   const inLanguage = async (language: "en" | "es", body: () => Promise<void>) => {
@@ -4303,7 +4303,7 @@ describe("till-app: a counter save refused for a dish already sent", () => {
       const el = await retrieved({ ...sentMeanwhile(), updateWorkingOrder });
       await inLanguage(language, async () => {
         expect(inBasket(el, '[data-cancel-line="1"]')).toBeNull();
-        await removeCanaAddBravas(el);
+        await removeBeerAddPotatoes(el);
 
         emit(counter(el), "park-order", {});
         await flush(el);
@@ -4353,7 +4353,7 @@ describe("till-app: a counter save refused for a dish already sent", () => {
         updateWorkingOrder: combined ? onward : refuse,
         [next]: combined ? refuse : onward,
       });
-      await removeCanaAddBravas(el);
+      await removeBeerAddPotatoes(el);
 
       emit(counter(el), event, detail);
       await flush(el, 6);
@@ -4381,7 +4381,7 @@ describe("till-app: a counter save refused for a dish already sent", () => {
         .mockRejectedValue(new TypeError("Failed to fetch")),
       updateWorkingOrder: vi.fn().mockRejectedValue({ code: "ticket.already_sent", status: 409 }),
     });
-    await removeCanaAddBravas(el);
+    await removeBeerAddPotatoes(el);
 
     emit(counter(el), "park-order", {});
     await flush(el);
@@ -4414,7 +4414,7 @@ describe("till-app: a stored counter order changed elsewhere", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(6);
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
-    expect(banner(el)!.textContent).toBe(t("adjust.changed_line").replace("{line}", "Caña"));
+    expect(banner(el)!.textContent).toBe(t("adjust.changed_line").replace("{line}", "Beer"));
   });
 
   it("says the order could not be read again, rather than what changed, when its lines cannot be", async () => {
@@ -4661,10 +4661,10 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
     emit(basket(el), "adjust", {
       kind: "comp",
       counter: true,
-      target: { lineId: "l-2", name: "Caña", quantity: "1", total: "2.50", unitTotal: null },
+      target: { lineId: "l-2", name: "Beer", quantity: "1", total: "2.50", unitTotal: null },
     });
 
-  /** Presses Discount on the caña and holds the reasons' answer until `reasons` resolves. */
+  /** Presses Discount on the beer and holds the reasons' answer until `reasons` resolves. */
   async function pressedWhileReasonsLoad(
     overrides: Record<string, unknown>,
   ): Promise<{ el: TillApp; reasons: ReturnType<typeof deferred<AdjustmentReason[]>> }> {
@@ -5008,7 +5008,7 @@ describe("till-app: the basket while the order is loaded again", () => {
 });
 
 describe("till-app: the basket's lock while the order is loaded again", () => {
-  const coffee = product("cafe", "Café", "1.50");
+  const coffee = product("cafe", "Coffee", "1.50");
 
   async function givenAway(reload: Promise<HeldOrder>): Promise<TillApp> {
     const el = await retrieved({
@@ -5205,7 +5205,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
         workingOrderLineId: id,
         productId: "cana",
         quantity: "1.000",
-        product: product("cana", "Caña", "2.50"),
+        product: product("cana", "Beer", "2.50"),
       })),
     }) as HeldOrder;
   const portionsListed = (): TabLines => ({
@@ -5215,7 +5215,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       tabLine({
         id,
         lineNo: i + 1,
-        name: "Caña",
+        name: "Beer",
         productId: "cana",
         unitPriceGross: "2.50",
         portion: true,
@@ -5234,15 +5234,15 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       ...overrides,
     });
 
-  it("shows the three cañas as one row of three", async () => {
+  it("shows the three beers as one row of three", async () => {
     const el = await rowOfThree();
     expect(counter(el).store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-      ["Caña", "3"],
+      ["Beer", "3"],
     ]);
   });
 
   it.each([["data-comp-line", "Complaint", "comp"]] as const)(
-    "asks about every caña in the row from %s",
+    "asks about every beer in the row from %s",
     async (attribute, reason, action) => {
       const el = await rowOfThree();
 
@@ -5258,7 +5258,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     },
   );
 
-  it("discounts the cheese under every caña in the row when the Discount sheet's What picks it", async () => {
+  it("discounts the cheese under every beer in the row when the Discount sheet's What picks it", async () => {
     const cheesed = heldOrder(4);
     withCheese(cheesed, listing(4));
     const { product: cheesedProduct, extras } = cheesed.lines[0]!;
@@ -5356,7 +5356,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       },
     });
     /** The row of three opened, then the cancel refused on its lines, after which the box lists
-     * `left` of the cañas. */
+     * `left` of the beers. */
     async function refusedRow(left: readonly string[]) {
       let refused = false;
       const now = () => (refused ? left : ["b-1", "b-2", "b-3"]);
@@ -5398,7 +5398,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       sheetOf(el)?.shadowRoot!.querySelector("wt-step-sheet .form-message[role=alert]")
         ?.textContent;
 
-    it("opens the sheet afresh on the cañas left when the order now lists fewer of them, saying the dish changed", async () => {
+    it("opens the sheet afresh on the beers left when the order now lists fewer of them, saying the dish changed", async () => {
       const { el, getCancellation } = await refusedRow(["b-2", "b-3"]);
       await expect.poll(() => messageOf(el)).toBe(codeMessage("tab.cancel_context_changed"));
       expect(getCancellation).toHaveBeenLastCalledWith({ billId: "wo-9" }, "b-2", {
@@ -5414,7 +5414,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
     });
 
-    it("keeps the whole row, saying only that the request failed, when the order still lists every caña", async () => {
+    it("keeps the whole row, saying only that the request failed, when the order still lists every beer", async () => {
       const { el } = await refusedRow(["b-1", "b-2", "b-3"]);
       await expect.poll(() => messageOf(el)).toBe(codeMessage("server.internal"));
       const sheet = sheetOf(el)!;
@@ -5425,7 +5425,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     });
   });
 
-  it("moves every caña in the row to the chosen station", async () => {
+  it("moves every beer in the row to the chosen station", async () => {
     const el = await rowOfThree({
       listStations: vi.fn().mockResolvedValue(stations),
       moveDishStation: vi.fn().mockResolvedValue({ revision: 5 }),
@@ -5850,12 +5850,12 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       workingOrderLineId: "l-0",
       productId: "pan",
       quantity: "1.000",
-      product: product("pan", "Pan", "1.50"),
+      product: product("pan", "Bread", "1.50"),
     };
     const sentBread = tabLine({
       id: "l-0",
       lineNo: 0,
-      name: "Pan",
+      name: "Bread",
       productId: "pan",
       unitPriceGross: "1.50",
       sentAt: "2026-09-30T09:00:00.000Z",
@@ -5881,13 +5881,13 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         .mockResolvedValueOnce({ ...listing(4), lines: [sentBread, ...listing(4).lines] })
         .mockResolvedValue(listing(5)),
     });
-    expect(opener.getAttribute("aria-label")).toContain("Croquetas");
+    expect(opener.getAttribute("aria-label")).toContain("Croquettes");
     await tapSheet(el, '[data-reason="r-house"]');
     await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
     await flush(el, 8);
     expect(sheet(el)).toBeNull();
     const drawnAgain = inBasket(el, '[data-comp-line="0"]')!;
-    expect(drawnAgain.getAttribute("aria-label")).toContain("Croquetas");
+    expect(drawnAgain.getAttribute("aria-label")).toContain("Croquettes");
     await expect.poll(() => basket(el).shadowRoot!.activeElement).toBe(drawnAgain);
   });
 
@@ -6000,7 +6000,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
   });
   const leaves = (after: string) =>
     preview({ reduction: "1.00", nominalValue: "1.00", billTotal: { before: "9.50", after } });
-  /** The box's cancellation read of the Croquetas (l-1) with its Cheese, the dish's ticket in
+  /** The box's cancellation read of the Croquettes (l-1) with its Cheese, the dish's ticket in
    * `state`. */
   const dishRead = (state: TabLine["state"]) => {
     const read = counterCancellationRead();
@@ -6026,7 +6026,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     };
   };
 
-  /** Retrieves wo-9 with a sent Croquetas and its €1.00 Cheese (l-extra), nothing paid, and opens
+  /** Retrieves wo-9 with a sent Croquettes and its €1.00 Cheese (l-extra), nothing paid, and opens
    * the Cheese's Cancel. The box's cancellation read gives the dish's kitchen state as the basket
    * loaded it, unless `overrides` replaces `getCancellation`. */
   async function opened(
@@ -6070,7 +6070,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       expect(opener.closest(".entry")!.hasAttribute("data-cancelling")).toBe(true);
       const step = extraSheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
       await step.updateComplete;
-      expect(step.heading).toBe("Cancel Cheese (with Croquetas)");
+      expect(step.heading).toBe("Cancel Cheese (with Croquettes)");
       expect(step.shadowRoot!.querySelector(".back")).toBeNull();
       expect(
         [...extraSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
@@ -6791,7 +6791,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
       unit: productUnit(line.product!),
     })),
     {
-      ...menuOffer("mi-jamon", "Jamón"),
+      ...menuOffer("mi-jamon", "Ham"),
       menuId: "cat-default",
       productId: "jamon",
       unit: kilogram,
@@ -6834,7 +6834,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
       .find((found) => found !== null)!;
     await userEvent.click(menuButton);
     await flush(el);
-    expect(tile(el, "Croquetas")).toBeDefined();
+    expect(tile(el, "Croquettes")).toBeDefined();
     return el;
   }
 
@@ -6857,7 +6857,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   const weighPay = (el: TillApp) =>
     browser(el).shadowRoot!.querySelector<HTMLElement>("till-tender-pay.weigh")!;
 
-  /** Jamón, weighed, with Tortilla's sizes as its options. */
+  /** Ham, weighed, with Tortilla's sizes as its options. */
   function weighedOptionsMenu(): Record<string, unknown> {
     const sized = {
       ...menu,
@@ -6880,9 +6880,9 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     };
   }
 
-  /** Weighs 0.25 of Jamón and presses the pad's Add, which opens its options. */
+  /** Weighs 0.25 of Ham and presses the pad's Add, which opens its options. */
   async function weighedOptions(el: TillApp): Promise<HTMLElement> {
-    await tap(el, "Jamón");
+    await tap(el, "Ham");
     const pad = weighPay(el).shadowRoot!.querySelector("till-numeric-pad")!;
     for (const key of "0.25") {
       pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
@@ -6914,18 +6914,18 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
 
   it("adds a dish and a dish's options while the order takes edits, with no refusal", async () => {
     const el = await phoneCounter();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     await addLarge(el);
     expect(counter(el).store.lines).toHaveLength(4);
     expect(banner(el)).toBeNull();
-    await tap(el, "Jamón");
+    await tap(el, "Ham");
     expect(weighing(el)).toBe(true);
   });
 
   it("says the order can't be changed when a plain dish is tapped", async () => {
     const el = await phoneCounter();
     counter(el).store.lockEdits();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(2);
     expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
   });
@@ -6933,7 +6933,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("says the order can't be changed when a weighed dish is tapped", async () => {
     const el = await phoneCounter();
     counter(el).store.lockEdits();
-    await tap(el, "Jamón");
+    await tap(el, "Ham");
     expect(weighing(el)).toBe(false);
     expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
   });
@@ -6949,7 +6949,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("says why a held basket takes no dish", async () => {
     const el = await phoneCounter();
     counter(el).store.holdEditsUntilLoad();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(2);
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
   });
@@ -6964,7 +6964,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     emit(counter(el), "order-edit-refused");
     await flush(el);
     expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(2);
     expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
   });
@@ -6976,12 +6976,12 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     const store = counter(el).store;
     store.sending = true;
     expect(store.editsLocked).toBe(false);
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(store.lines).toHaveLength(2);
     expect(refused).not.toHaveBeenCalled();
     expect(banner(el)).toBeNull();
     store.sending = false;
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(store.lines).toHaveLength(3);
   });
 
@@ -6990,7 +6990,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     const refused = vi.fn();
     counter(el).addEventListener("order-edit-refused", refused);
     counter(el).store.lockEdits();
-    await addFromInfo(el, "Croquetas");
+    await addFromInfo(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(2);
     expect(refused).toHaveBeenCalledOnce();
     expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
@@ -7006,7 +7006,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
 
   it("adds a dish from its information while the order takes edits", async () => {
     const el = await phoneCounter();
-    await addFromInfo(el, "Croquetas");
+    await addFromInfo(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(3);
     expect(banner(el)).toBeNull();
   });
@@ -7038,12 +7038,12 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("takes the refusal down when the lock ends, and the next dish adds", async () => {
     const el = await phoneCounter();
     const unlock = counter(el).store.lockEdits();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("basket.edits_paused"));
     unlock();
     await flush(el);
     expect(banner(el)).toBeNull();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(counter(el).store.lines).toHaveLength(3);
     expect(banner(el)).toBeNull();
   });
@@ -7051,7 +7051,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("takes a held basket's refusal down when the hold ends", async () => {
     const el = await phoneCounter();
     counter(el).store.holdEditsUntilLoad("card_unanswered");
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("held.card_unanswered"));
     counter(el).store.endEditsHold();
     await flush(el);
@@ -7068,7 +7068,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
     counter(el).store.holdEditsUntilLoad();
     emit(counter(el), "dining-change", { dining: "takeaway" });
     await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(2));
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
     reload.resolve(heldOrder(5));
     await flush(el);
@@ -7079,7 +7079,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("leaves a banner that replaced the refusal when the lock ends", async () => {
     const el = await phoneCounter();
     const unlock = counter(el).store.lockEdits();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     emit(counter(el), "custom-item-error", "custom_item.order_sending");
     await flush(el);
     unlock();
@@ -7090,7 +7090,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("leaves the same words when another path said them again before the hold ended", async () => {
     const el = await phoneCounter();
     counter(el).store.holdEditsUntilLoad();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
     emit(counter(el), "custom-item-error", "held.reread_failed");
     counter(el).store.endEditsHold();
@@ -7101,7 +7101,7 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
   it("keeps the refusal when a lock is released and another taken at once", async () => {
     const el = await phoneCounter();
     const unlock = counter(el).store.lockEdits();
-    await tap(el, "Croquetas");
+    await tap(el, "Croquettes");
     unlock();
     const relock = counter(el).store.lockEdits();
     await flush(el);

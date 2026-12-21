@@ -80,7 +80,7 @@ export async function discardUnsavedLeave(el: TillApp): Promise<void> {
 
 export const zone: FloorZone = {
   id: "z1",
-  name: "Comedor",
+  name: "Dining room",
   displayOrder: 0,
   active: true,
   closesAt: null,
@@ -185,11 +185,11 @@ export function line(over: Partial<TabLine>): TabLine {
   };
 }
 
-// The owner's €120.00 bill: Paella, Chuletón, Ensalada, and two items a guest takes onto a bill of
+// The owner's €120.00 bill: Paella, Rib steak, Salad, and two items a guest takes onto a bill of
 // their own, Tarta and Vino, €30.00 between them.
 export const paella = line({ lineNo: 1, name: "Paella", unitPriceGross: "40.00" });
-export const chuleton = line({ lineNo: 2, name: "Chuletón", unitPriceGross: "35.00" });
-export const ensalada = line({ lineNo: 3, name: "Ensalada", unitPriceGross: "15.00" });
+export const chuleton = line({ lineNo: 2, name: "Rib steak", unitPriceGross: "35.00" });
+export const ensalada = line({ lineNo: 3, name: "Salad", unitPriceGross: "15.00" });
 export const tarta = line({ lineNo: 4, name: "Tarta", unitPriceGross: "12.00" });
 export const vino = line({ lineNo: 5, name: "Vino", unitPriceGross: "18.00" });
 export const bill120 = [paella, chuleton, ensalada, tarta, vino];
@@ -320,7 +320,7 @@ export const invoiceOf = (total: string): TillSaleResult => ({
   payments: [
     { method: "cash", amount: total, tip: "0.00", tendered: total, change: "0.00", refunds: [] },
   ],
-  qr: "https://example.test/vf?nif=B1&num=F-0007&fecha=30-09-2026&total=30.00",
+  qr: "https://example.test/vf?nif=B1&num=F-0007&date=30-09-2026&total=30.00",
 });
 
 export const formFactor = "pos" as const;
@@ -364,7 +364,7 @@ export const offers: ZoneOffers = {
     serviceMode: "prepay",
   },
   defaultMenuId: null,
-  menus: servedMenus([{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }], []),
+  menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
   offers: [],
 };
 
@@ -378,7 +378,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",
@@ -930,8 +930,6 @@ export async function answerOwnReceipt(el: TillApp, answer: "yes" | "no"): Promi
   await flush(el);
 }
 
-/** A phone's equipment: `reader` chosen as its card reader (none when null), and Barra as its
- * receipt printer. */
 export function equipmentWith(reader: EquipmentItem | null): DeviceEquipment {
   return {
     roles: [

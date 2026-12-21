@@ -290,22 +290,22 @@ describe("lineBlock", () => {
   it("names the variant when the offer no longer has it or it cannot be sold", () => {
     const bottle = menuOfferToTillProduct(wine, "v1");
     const line: OrderLine = {
-      product: { ...bottle, variantId: "bottle", variantName: "Botella" },
+      product: { ...bottle, variantId: "bottle", variantName: "Bottle" },
       quantity: "1",
     };
     expect(lineBlock(line, { ...wine, variants: [variant("glass", "4.00")] })).toEqual({
       reason: "variant_removed",
-      name: "wine (Botella)",
+      name: "wine (Bottle)",
     });
     expect(
       lineBlock(line, { ...wine, variants: [variant("bottle", "18.00", { available: false })] }),
-    ).toEqual({ reason: "unavailable", name: "wine (Botella)" });
+    ).toEqual({ reason: "unavailable", name: "wine (Bottle)" });
   });
 
   it("blocks a variant only by the unavailable set and the offer's variants", () => {
     const bottle = menuOfferToTillProduct(wine, "v1");
     const line: OrderLine = {
-      product: { ...bottle, variantId: "bottle", variantName: "Botella" },
+      product: { ...bottle, variantId: "bottle", variantName: "Bottle" },
       quantity: "1",
     };
     const loaded = offer({
@@ -316,14 +316,14 @@ describe("lineBlock", () => {
     const [served] = withUnavailable([loaded], NOTHING);
     expect(lineBlock(line, served)).toBeUndefined();
     const [soldOut] = withUnavailable([loaded], { ...NOTHING, products: ["bottle"] });
-    expect(lineBlock(line, soldOut)).toEqual({ reason: "unavailable", name: "wine (Botella)" });
+    expect(lineBlock(line, soldOut)).toEqual({ reason: "unavailable", name: "wine (Bottle)" });
     const [withoutBottle] = withUnavailable(
       [{ ...loaded, variants: [variant("glass", "4.00")] }],
       NOTHING,
     );
     expect(lineBlock(line, withoutBottle)).toEqual({
       reason: "variant_removed",
-      name: "wine (Botella)",
+      name: "wine (Bottle)",
     });
   });
 
@@ -539,7 +539,7 @@ describe("refreshBasket", () => {
     id: "unit-portion",
     staffName: "Staff unit",
     staffAbbreviation: "su",
-    name: { es: "ración" },
+    name: { es: "portion" },
     abbreviation: { es: "rac" },
     precision: 0,
     hardwareUnit: null,
