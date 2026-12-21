@@ -156,7 +156,7 @@ async function setupVenue(): Promise<Venue> {
       {
         country: "ES",
         taxId: nifWithControlLetter(63_000_000 + taxIds),
-        legalName: "Comandas SL",
+        legalName: "Orders Ltd",
         name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
@@ -189,7 +189,7 @@ async function setupVenue(): Promise<Venue> {
   });
   return inTx(async (tx) => {
     const menu = await createMenu(tx, { name: `Current orders menu` });
-    const category = await createCategory(tx, { name: "Platos" });
+    const category = await createCategory(tx, { name: "Dishes" });
     const productId = {} as Record<Dish, string>;
     // Three different names, so a row showing the customer's or the kitchen's name fails.
     for (const [dish, unitPrice] of Object.entries(DISHES) as [Dish, string][]) {
@@ -207,7 +207,7 @@ async function setupVenue(): Promise<Venue> {
     const extras = await createExtraList(
       tx,
       {
-        name: "Salsas",
+        name: "Sauces",
         customerName: null,
         kitchenName: null,
         minPicks: 0,

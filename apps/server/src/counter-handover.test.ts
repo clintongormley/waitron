@@ -406,8 +406,8 @@ async function creditWholeInvoice(billId: string): Promise<void> {
       lines: [
         {
           lineNo: 1,
-          name: "Descuento",
-          descriptions: { [venue.cfg.locale]: "Descuento" },
+          name: "Discount",
+          descriptions: { [venue.cfg.locale]: "Discount" },
           quantity: "-1",
           unitPrice: "14.88",
           vatRate: "21.00",

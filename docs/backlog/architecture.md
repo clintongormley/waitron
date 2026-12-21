@@ -656,10 +656,9 @@ also qualifies the historical operation-description references in this section.
   output, accented inputs, shared table labels and module names listed in `KEEPS_NON_ENGLISH`.
   The category sales page test uses English category samples and keeps its Spanish output checks
   and printer character sample.
-  Server tests use English refund notes, counter names, staff names and sample rejection
-  messages. The handover tests still reference the shared `Tarta` dish.
-  The server checks keep Spanish and Catalan output, accented sorting and
-  byte-count inputs, and the names used by Veri*Factu and AEAT.
+  The card refund tests use English notes, current orders uses English dish and staff samples,
+  and fiscal readiness uses English sample rejection messages. The counter handover tests use
+  English zone names and still reference the shared `Tarta` dish.
   The separate `report-api.categories-reconcile.test.ts` still has Spanish sample names.
   The server alert, device, kitchen, station and till suites A2188 took off
   `scripts/english-only-still-to-clean.ts` use English table, dish, device and customer samples.
