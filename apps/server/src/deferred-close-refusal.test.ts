@@ -105,7 +105,7 @@ function correctDetails(saleId: string): Promise<string> {
   return correctCustomer(
     t.venue,
     saleId,
-    { taxId: RECIPIENT.taxId, legalName: "Cliente Nuevo SL", countryCode: "ES" },
+    { taxId: RECIPIENT.taxId, legalName: "New Customer SL", countryCode: "ES" },
     RECIPIENT.address,
   );
 }
@@ -882,7 +882,7 @@ describe("closeBillDeferredTx compares the staged invoice choice", () => {
   const printerId = randomUUID();
 
   it.each([
-    ["recipient", { recipient: { ...RECIPIENT, legalName: "Otro Cliente SL" } }],
+    ["recipient", { recipient: { ...RECIPIENT, legalName: "Other Customer SL" } }],
     ["missing recipient", { recipient: null }],
     ["delivery", { delivery: { medium: "a4", pagePrinterId: randomUUID() } }],
     ["delivery medium", { delivery: { medium: "receipt" } }],

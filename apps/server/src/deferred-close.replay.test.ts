@@ -93,7 +93,7 @@ const changes: [string, (request: CloseDeferredRequest) => CloseDeferredRequest]
   ["total", (r) => ({ ...r, expectedTotal: "12.01" })],
   ["revision", (r) => ({ ...r, expectedRevision: r.expectedRevision + 1 })],
   ["invoice type", (r) => ({ ...r, invoiceType: "F2", recipient: null, delivery: null })],
-  ["recipient", (r) => ({ ...r, recipient: { ...RECIPIENT, legalName: "Otro Cliente SL" } })],
+  ["recipient", (r) => ({ ...r, recipient: { ...RECIPIENT, legalName: "Other Customer SL" } })],
   ["receipt language", (r) => ({ ...r, receiptLanguage: "en" })],
   [
     "delivery destination",

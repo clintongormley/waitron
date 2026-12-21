@@ -82,14 +82,14 @@ function validBody(overrides: { supplierInvoiceNumber?: string } = {}): unknown 
   return {
     header: {
       supplierTaxId: "B12345678",
-      supplierName: "Distribuciones García SL",
+      supplierName: "Smith Supplies SL",
       supplierInvoiceNumber: overrides.supplierInvoiceNumber ?? "F-2026/001",
       issuedOn: "2026-08-10",
       receivedOn: "2026-08-12",
       total: "121.00",
       regime: "general",
       deductibleProportion: "100.00",
-      note: "Compra de género",
+      note: "Stock purchase",
     },
     lines: [{ rate: "21.00", base: "100.00", tax: "21.00", kind: "ordinary" }],
   };
@@ -158,7 +158,7 @@ describe("mountPurchasingApi — create", () => {
       total: "121.00",
       regime: "general",
       deductibleProportion: "100.00",
-      note: "Compra de género",
+      note: "Stock purchase",
     });
     expect(body.lines).toEqual([{ rate: "21.00", base: "100.00", tax: "21.00", kind: "ordinary" }]);
   });
@@ -168,7 +168,7 @@ describe("mountPurchasingApi — create", () => {
       body: {
         header: {
           supplierTaxId: "B99999999",
-          supplierName: "Proveedor mínimo",
+          supplierName: "Basic supplier",
           supplierInvoiceNumber: "MIN-1",
           issuedOn: "2026-08-01",
           receivedOn: "2026-08-02",
@@ -452,21 +452,21 @@ describe("mountPurchasingApi — get one", () => {
 describe("mountPurchasingApi — update", () => {
   it("PATCH /:id replaces every header field and the VAT lines (204) and they land", async () => {
     // A FULL header patch — every screenable field present and valid — so each present-and-valid
-    // branch of the PATCH header screen is exercised, plus a full desglose replacement.
+    // branch of the PATCH header screen is exercised, plus a full breakdown replacement.
     const app = mountApp();
     const created = await createVia(app, { supplierInvoiceNumber: "UPD-1" });
     const res = await send(app, "PATCH", `/management-api/purchase-invoices/${created.id}`, {
       body: {
         header: {
           supplierTaxId: "B87654321",
-          supplierName: "Nombre corregido",
+          supplierName: "Corrected name",
           supplierInvoiceNumber: "UPD-1-REV",
           issuedOn: "2026-08-09",
           receivedOn: "2026-08-11",
           total: "242.00",
           regime: "equivalence_surcharge",
           deductibleProportion: "50.00",
-          note: "Rectificado",
+          note: "Corrected",
         },
         lines: [
           { rate: "21.00", base: "100.00", tax: "21.00", kind: "ordinary" },
@@ -491,14 +491,14 @@ describe("mountPurchasingApi — update", () => {
     };
     expect(body).toMatchObject({
       supplierTaxId: "B87654321",
-      supplierName: "Nombre corregido",
+      supplierName: "Corrected name",
       supplierInvoiceNumber: "UPD-1-REV",
       issuedOn: "2026-08-09",
       receivedOn: "2026-08-11",
       total: "242.00",
       regime: "equivalence_surcharge",
       deductibleProportion: "50.00",
-      note: "Rectificado",
+      note: "Corrected",
     });
     expect(body.lines.map((l) => l.rate)).toEqual(["10.00", "21.00"]);
   });
@@ -507,16 +507,16 @@ describe("mountPurchasingApi — update", () => {
     const app = mountApp();
     const created = await createVia(app, { supplierInvoiceNumber: "PARTIAL-1" });
     const res = await send(app, "PATCH", `/management-api/purchase-invoices/${created.id}`, {
-      body: { header: { supplierName: "Solo el nombre" } },
+      body: { header: { supplierName: "Name only" } },
     });
     expect(res.status).toBe(204);
     const read = await send(app, "GET", `/management-api/purchase-invoices/${created.id}`);
     expect(await read.json()).toMatchObject({
       supplierTaxId: "B12345678",
-      supplierName: "Solo el nombre",
+      supplierName: "Name only",
       supplierInvoiceNumber: "PARTIAL-1",
       total: "121.00",
-      note: "Compra de género",
+      note: "Stock purchase",
     });
   });
 
@@ -645,7 +645,7 @@ describe("mountPurchasingApi — delete", () => {
 function goodHeader(): Record<string, unknown> {
   return {
     supplierTaxId: "B12345678",
-    supplierName: "Proveedor",
+    supplierName: "Supplier",
     supplierInvoiceNumber: "SCREEN-1",
     issuedOn: "2026-08-10",
     receivedOn: "2026-08-12",

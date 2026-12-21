@@ -155,7 +155,7 @@ interface Venue {
   app: Hono;
 }
 
-/** A fresh venue selling one 1.50 Café, a connected Stripe seat, and a manager and a staff session. */
+/** A fresh venue selling one 1.50 Coffee, a connected Stripe seat, and a manager and a staff session. */
 async function setup(
   opts: {
     isPrimary?: boolean;
@@ -210,14 +210,14 @@ async function setup(
     const drinks = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     await assignMenuToVenue(tx, cat.id);
     const available = (await listAvailableProducts(tx)).products;
     const offers = await offerProducts(tx);
-    const coffee = available.find((p) => p.name === "Café")!;
+    const coffee = available.find((p) => p.name === "Coffee")!;
     const [mgr] = await seedPersons(tx, {
       displayName: "The Manager",
       pinHash: hashPin("1234"),
@@ -294,8 +294,8 @@ async function setup(
     noopLog,
   );
   const devices = [
-    await seedDevice(suite.db, { label: "Barra 1" }),
-    await seedDevice(suite.db, { label: "Barra 2" }),
+    await seedDevice(suite.db, { label: "Bar 1" }),
+    await seedDevice(suite.db, { label: "Bar 2" }),
   ];
   return {
     cfg,
@@ -312,7 +312,7 @@ async function setup(
   };
 }
 
-/** An open order for one Café. */
+/** An open order for one Coffee. */
 async function openOrder(v: Venue, id: string = randomUUID()): Promise<string> {
   await withTransaction(suite.db, (tx) =>
     createOpenOrder(tx, v.cfg, id, [{ menuItemId: v.menuItemId, quantity: "1" }], null, {
@@ -655,7 +655,7 @@ type Provided =
   | { kind: "failed" };
 
 /**
- * What a crash in the middle of a card bill payment leaves: the payment `pending` for the Café's
+ * What a crash in the middle of a card bill payment leaves: the payment `pending` for the Coffee's
  * €1.50, and its provider row as `provided` says. Returns the bill payment's id.
  */
 async function strandBillPayment(
@@ -1136,7 +1136,7 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     const id = await strandBillPayment(v, orderId, { kind: "captured" }, "1.50", v.otherDeviceId);
     await suite.db.update(devices).set({ active: false }).where(eq(devices.id, v.otherDeviceId));
     const list = await send(v, "GET", "/management-api/payments/bill-payments");
-    expect(await list.json()).toMatchObject([{ billPaymentId: id, deviceName: "Barra 2" }]);
+    expect(await list.json()).toMatchObject([{ billPaymentId: id, deviceName: "Bar 2" }]);
 
     const res = await send(v, "POST", billResolvePath(id));
 

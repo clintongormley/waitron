@@ -125,7 +125,7 @@ function invoiceBody(supplierInvoiceNumber: string): unknown {
   return {
     header: {
       supplierTaxId: "B12345678",
-      supplierName: "Distribuciones García SL",
+      supplierName: "Smith Supplies SL",
       supplierInvoiceNumber,
       issuedOn: "2026-08-10",
       receivedOn: "2026-08-12",

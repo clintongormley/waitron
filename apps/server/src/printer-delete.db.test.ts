@@ -208,7 +208,7 @@ async function newSale(): Promise<string> {
         {
           lineNo: 1,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "Coffee" },
           quantity: "1",
           unitPrice: "1.00",
           vatRate: "0",

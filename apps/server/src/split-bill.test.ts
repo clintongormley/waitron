@@ -72,7 +72,7 @@ interface Seeded {
 
 async function setupVenue(): Promise<Seeded> {
   await seedVenue(db, {
-    name: "Barra",
+    name: "Bar",
     invoiceLocales: [LOCALE],
   });
   await seedLegacySellingUnits(db);
@@ -87,13 +87,13 @@ async function setupVenue(): Promise<Seeded> {
     const drinks = await createCategory(tx, { name: "Drinks" });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const ham = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Jamón",
+      name: "Ham",
       pricingUnit: "weight",
       unitPrice: "24.90",
     });
@@ -297,7 +297,7 @@ describe("splitBill", () => {
 
 /** A default kitchen station, with each product's route re-pointed at it, so a round fires there. */
 async function withKitchen(cfg: OriginConfig): Promise<string> {
-  const stationId = await seedKitchenStation(db, {});
+  const stationId = await seedKitchenStation(db, { name: "Kitchen" });
   const offers = await asApp((tx) => offerProducts(tx, { zone: "tables" }));
   offersByCfg.set(cfg, offers);
   return stationId;
@@ -484,7 +484,7 @@ describe("splitting a line the kitchen has", () => {
     const numbers = `${await orderNumberOf(from)} -> ${await orderNumberOf(checkId)}`;
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip("T1", "T1", numbers, "4 × Agua"),
+      movedSlip("T1", "T1", numbers, "4 × Water"),
     ]);
     expect(await noticesOn(from, checkId)).toEqual([
       { orderId: checkId, kind: "moved", quantity: 4000 },
@@ -511,7 +511,7 @@ describe("splitting a line the kitchen has", () => {
     ]);
     const slip = (await printedBy(printerId)).at(-1)!;
     expect(slip).toContain("*** CANCELLED ***");
-    expect(slip).toContain("1 × Agua");
+    expect(slip).toContain("1 × Water");
     expect(await queueAt(stationId)).toEqual({ [from]: [thousandthsToDecimal(1000)] });
   });
 
@@ -557,7 +557,7 @@ describe("splitting a line the kitchen has", () => {
     expect(kept!.sentAt).toBeNull();
     expect((await ticketOf(kept!.id))!.firedAt).toBeNull();
     expect(await printedBy(printerId)).toHaveLength(1);
-    expect((await printedBy(printerId))[0]).toContain("1 × Agua");
+    expect((await printedBy(printerId))[0]).toContain("1 × Water");
 
     await asApp((tx) => sendLines(tx, cfg, from, []));
 
@@ -566,8 +566,8 @@ describe("splitting a line the kitchen has", () => {
     expect((await ticketOf(kept!.id))!.firedAt).not.toBeNull();
     const printed = await printedBy(printerId);
     expect(printed).toHaveLength(2);
-    expect(printed[1]).toContain("1 × Agua");
-    expect(printed[1]).not.toContain("2 × Agua");
+    expect(printed[1]).toContain("1 × Water");
+    expect(printed[1]).not.toContain("2 × Water");
   });
 
   it("names the origin's table on the slip voiding part of a dish moved to a check", async () => {
@@ -592,7 +592,7 @@ describe("splitting a line the kitchen has", () => {
     const slip = (await printedBy(printerId)).at(-1)!;
     expect(slip).toContain("*** CANCELLED ***");
     expect(slip).toContain("T1");
-    expect(slip).toContain("1 × Agua");
+    expect(slip).toContain("1 × Water");
     expect(await noticesOn(checkId)).toEqual([
       { orderId: checkId, kind: "moved", quantity: 2000 },
       { orderId: checkId, kind: "void", quantity: 1000 },
@@ -613,7 +613,7 @@ describe("splitting a line the kitchen has", () => {
       splitPartyBill(tx, cfg, tabId, [{ lineNo: 1 }]),
     );
     // The party's table wins over the order's own label.
-    await db.update(workingOrders).set({ label: "Terraza" }).where(eq(workingOrders.id, tabId));
+    await db.update(workingOrders).set({ label: "Terrace" }).where(eq(workingOrders.id, tabId));
 
     const board = await asApp((tx) => readScopedPassBoard(tx, EVERY));
     const orders = boardCards(board).flatMap((card) => card.orders);
@@ -674,7 +674,7 @@ async function orderNumberOf(orderId: string): Promise<number> {
 function movedSlip(from: string, to: string, orderNumber: string, item: string): unknown[] {
   return [
     `*** ${kitchenTicketWords("en").moved} ***`,
-    "Cocina",
+    "Kitchen",
     `${kitchenTicketWords("en").order} ${orderNumber}`,
     `${kitchenTicketWords("en").fromPlace}${from}`,
     `${kitchenTicketWords("en").toPlace}${to}`,
@@ -714,7 +714,7 @@ describe("moving sent work to another table tells the kitchen", () => {
     const notice = {
       stationId,
       kind: "moved",
-      lineName: "Agua",
+      lineName: "Water",
       quantity: thousandthsToDecimal(1000),
       unitName: { es: EACH_UNIT.abbreviation.es },
       note: null,
@@ -727,7 +727,7 @@ describe("moving sent work to another table tells the kitchen", () => {
     ]);
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip("T1", "T1", `${checkNumber} -> ${tabNumber}`, "1 × Agua"),
+      movedSlip("T1", "T1", `${checkNumber} -> ${tabNumber}`, "1 × Water"),
     ]);
     expect(await queueAt(stationId)).toEqual({
       [tabId]: [thousandthsToDecimal(1000), thousandthsToDecimal(1000)],
@@ -761,7 +761,7 @@ describe("moving sent work to another table tells the kitchen", () => {
         workingOrderId: tabId,
         orderLabel: `#${number}`,
         kind: "moved",
-        lineName: "Agua",
+        lineName: "Water",
         quantity: thousandthsToDecimal(2000),
         unitName: { es: EACH_UNIT.abbreviation.es },
         note: null,
@@ -771,6 +771,6 @@ describe("moving sent work to another table tells the kitchen", () => {
     ]);
     const printed = await printedBy(printerId);
     expect(printed).toHaveLength(2);
-    expect(printed[1]).toEqual(movedSlip("T1", "T2", `${number}`, "2 × Agua"));
+    expect(printed[1]).toEqual(movedSlip("T1", "T2", `${number}`, "2 × Water"));
   });
 });

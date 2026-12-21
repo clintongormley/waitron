@@ -31,6 +31,7 @@ import { cancelItem } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { numbersOf } from "./testing/bill-identities.js";
 import {
+  BEER,
   OPERATOR,
   cashContribution,
   commandFor,
@@ -301,9 +302,9 @@ async function total(billId: string): Promise<number> {
 }
 
 describe("A803 move dishes: the moves that succeed", () => {
-  it("A803 move dishes: moves two of four identical Cañas to a new bill, Bill 3, holding exactly those two lines with their portions and ticket items", async () => {
-    const p = await party([dish("Caña", "4")]);
-    const beerLines = await dishIds(p.bill1, "Caña");
+  it("A803 move dishes: moves two of four identical beers to a new bill, Bill 3, holding exactly those two lines with their portions and ticket items", async () => {
+    const p = await party([dish(BEER, "4")]);
+    const beerLines = await dishIds(p.bill1, BEER);
     expect(beerLines).toHaveLength(4);
     const moving = beerLines.slice(0, 2);
     const boundBefore = bindings(moving);
@@ -364,7 +365,7 @@ describe("A803 move dishes: the moves that succeed", () => {
   });
 
   it("A803 move dishes: moves a whole 0.350 kg Ham portion", async () => {
-    const p = await party([{ productId: ids.ham, quantity: "0.350" }, dish("Caña")]);
+    const p = await party([{ productId: ids.ham, quantity: "0.350" }, dish(BEER)]);
     const [ham] = await dishIds(p.bill1, "Ham");
     const [binding] = bindings([ham!]);
     expect(binding).toBeDefined();
@@ -376,7 +377,7 @@ describe("A803 move dishes: the moves that succeed", () => {
   });
 
   it("A803 move dishes: after a €10 contribution on Bill 1 (€30), its unpaid €12 Burger moves to Bill 2 and the payment stays on Bill 1", async () => {
-    const p = await party([dish("Burger"), dish("Tarta"), dish("Caña")]);
+    const p = await party([dish("Burger"), dish("Tarta"), dish(BEER)]);
     expect(await total(p.bill1)).toBe(3000);
     const paymentId = await cashContribution(v, p.bill1, "10.00");
     const [burger] = await dishIds(p.bill1, "Burger");
@@ -390,9 +391,9 @@ describe("A803 move dishes: the moves that succeed", () => {
     expect(await paymentsOf(v, p.bill2)).toEqual([]);
   });
 
-  it("A803 move dishes: after a part payment of one Caña's price, two of three Cañas move, leaving exactly what was received", async () => {
-    const p = await party([dish("Caña", "3")]);
-    const beerLines = await dishIds(p.bill1, "Caña");
+  it("A803 move dishes: after a part payment of one beer's price, two of three beers move, leaving exactly what was received", async () => {
+    const p = await party([dish(BEER, "3")]);
+    const beerLines = await dishIds(p.bill1, BEER);
     await cashContribution(v, p.bill1, "3.00");
 
     await move(p.partyId, p.bill1, p.bill2, beerLines.slice(1));
@@ -401,23 +402,23 @@ describe("A803 move dishes: the moves that succeed", () => {
     expect(await dishIds(p.bill2)).toEqual(beerLines.slice(1));
   });
 
-  it("A803 move dishes: onto Bill 2 holding a €5 contribution, the Caña moves, Bill 2 owes more and its payment is unchanged", async () => {
-    const p = await party([dish("Caña"), dish("Burger")], "fire", [dish("Red wine bottle")]);
+  it("A803 move dishes: onto Bill 2 holding a €5 contribution, the beer moves, Bill 2 owes more and its payment is unchanged", async () => {
+    const p = await party([dish(BEER), dish("Burger")], "fire", [dish("Red wine bottle")]);
     const paymentId = await cashContribution(v, p.bill2, "5.00");
     const before = await total(p.bill2);
-    const [beerLine] = await dishIds(p.bill1, "Caña");
+    const [beerLine] = await dishIds(p.bill1, BEER);
     const payments = await paymentsOf(v, p.bill2);
 
     await move(p.partyId, p.bill1, p.bill2, [beerLine!]);
 
-    expect(await dishIds(p.bill2, "Caña")).toEqual([beerLine]);
+    expect(await dishIds(p.bill2, BEER)).toEqual([beerLine]);
     expect(await total(p.bill2)).toBe(before + 300);
     expect(await paymentsOf(v, p.bill2)).toEqual(payments);
     expect(payments.map((payment) => payment.id)).toEqual([paymentId]);
   });
 
-  it("A803 move dishes: onto Bill 2 holding a received €20 card payment, the Caña moves and the payment is unchanged", async () => {
-    const p = await party([dish("Caña"), dish("Burger")], "fire", [dish("Red wine bottle")]);
+  it("A803 move dishes: onto Bill 2 holding a received €20 card payment, the beer moves and the payment is unchanged", async () => {
+    const p = await party([dish(BEER), dish("Burger")], "fire", [dish("Red wine bottle")]);
     await inTx(v, (tx) =>
       tx.insert(billPayments).values({
         workingOrderId: p.bill2,
@@ -435,11 +436,11 @@ describe("A803 move dishes: the moves that succeed", () => {
     );
     const payments = await paymentsOf(v, p.bill2);
     const before = await total(p.bill2);
-    const [beerLine] = await dishIds(p.bill1, "Caña");
+    const [beerLine] = await dishIds(p.bill1, BEER);
 
     await move(p.partyId, p.bill1, p.bill2, [beerLine!]);
 
-    expect(await dishIds(p.bill2, "Caña")).toEqual([beerLine]);
+    expect(await dishIds(p.bill2, BEER)).toEqual([beerLine]);
     expect(await total(p.bill2)).toBe(before + 300);
     expect(await paymentsOf(v, p.bill2)).toEqual(payments);
   });
@@ -450,7 +451,7 @@ describe("A803 move dishes: the moves that succeed", () => {
       dish("Burger"),
       dish("Water"),
       dish("Flan"),
-      dish("Caña"),
+      dish(BEER),
     ]);
     expect(await total(p.bill1)).toBe(5200);
     await cashContribution(v, p.bill1, "40.00");
@@ -651,7 +652,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card payment of the whole bill under way on the source is order.payment_in_flight", async () => {
-    const p = await party([dish("Caña", "2")]);
+    const p = await party([dish(BEER, "2")]);
     const [beerLine] = await dishIds(p.bill1);
     await seedPendingCardPayment(v.db, p.bill1);
     await refused(() => move(p.partyId, p.bill1, p.bill2, [beerLine!]), "order.payment_in_flight", {
@@ -660,7 +661,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card payment of the whole bill under way on the destination is order.payment_in_flight naming it", async () => {
-    const p = await party([dish("Caña", "2")]);
+    const p = await party([dish(BEER, "2")]);
     const [beerLine] = await dishIds(p.bill1);
     await seedPendingCardPayment(v.db, p.bill2);
     await refused(() => move(p.partyId, p.bill1, p.bill2, [beerLine!]), "order.payment_in_flight", {
@@ -669,7 +670,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card contribution still at the reader on the source is order.payment_in_flight", async () => {
-    const p = await party([dish("Caña", "2"), dish("Red wine bottle")]);
+    const p = await party([dish(BEER, "2"), dish("Red wine bottle")]);
     const [beerLine] = await dishIds(p.bill1);
     await inTx(v, (tx) =>
       tx.insert(billPayments).values({
@@ -691,7 +692,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card contribution still at the reader on the destination is order.payment_in_flight naming it", async () => {
-    const p = await party([dish("Caña", "2"), dish("Red wine bottle")], "fire", [dish("Water")]);
+    const p = await party([dish(BEER, "2"), dish("Red wine bottle")], "fire", [dish("Water")]);
     const [beerLine] = await dishIds(p.bill1);
     await inTx(v, (tx) =>
       tx.insert(billPayments).values({
@@ -713,7 +714,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card refund in progress on the destination is bill.refund_in_progress naming it", async () => {
-    const p = await party([dish("Caña", "2"), dish("Red wine bottle")], "fire", [
+    const p = await party([dish(BEER, "2"), dish("Red wine bottle")], "fire", [
       dish("Water"),
       dish("Red wine bottle"),
     ]);
@@ -740,7 +741,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a card refund in progress on the source is bill.refund_in_progress", async () => {
-    const p = await party([dish("Caña", "2"), dish("Red wine bottle")]);
+    const p = await party([dish(BEER, "2"), dish("Red wine bottle")]);
     const paymentId = await cashContribution(v, p.bill1, "5.00");
     const [beerLine] = await dishIds(p.bill1);
     await inTx(v, (tx) =>
@@ -768,7 +769,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
     ["settled", "bill.paid", (id: string) => ({ workingOrderId: id })],
     ["abandoned", "tab.not_open", (id: string) => ({ tabId: id })],
   ] as const)("A803 move dishes refuses: a destination %s is %s", async (status, code, params) => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, p.bill2);
     await setStatus(p.bill2, status);
@@ -780,7 +781,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
     ["settled", "bill.paid", (id: string) => ({ workingOrderId: id })],
     ["abandoned", "tab.not_open", (id: string) => ({ tabId: id })],
   ] as const)("A803 move dishes refuses: a source %s is %s", async (status, code, params) => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, p.bill2);
     await setStatus(p.bill1, status);
@@ -788,7 +789,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: another party's bill is bill.other_party", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const other = await party([dish("Flan")]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, other.bill2);
@@ -807,7 +808,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a destination served another way is service_zone.mode_incompatible", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     await inTx(v, (tx) => VENUE_SERVICE.retargetOrderContext(tx, p.bill2, v.counter.zoneId));
     await refused(
@@ -817,7 +818,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: the source as its own destination is tab.transfer_self", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     await refused(() => move(p.partyId, p.bill1, p.bill1, [beerLine!]), "tab.transfer_self", {
       tabId: p.bill1,
@@ -827,7 +828,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   it("A803 move dishes refuses: an id not on the source is tab.line_not_found naming it, and no line of the source with its number moves", async () => {
     // Bill 2's first dish is its line 1, and Bill 1 has a line 1 too: a check that found the id on
     // any bill and moved by its number would move Bill 1's line 1 instead.
-    const p = await party([dish("Caña")], "fire", [dish("Flan")]);
+    const p = await party([dish(BEER)], "fire", [dish("Flan")]);
     const [foreign] = await dishIds(p.bill2);
     expect(await lineNoOf(p.bill2, foreign!)).toBe(1);
     expect((await rowsOf(p.bill1))[0]!.lineNo).toBe(1);
@@ -839,7 +840,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: two dishes asked for under a fresh revision, one already on another bill, is tab.line_not_found and neither moves", async () => {
-    const p = await party([dish("Caña"), dish("Flan")]);
+    const p = await party([dish(BEER), dish("Flan")]);
     const [beer, flan] = await dishIds(p.bill1);
     await move(p.partyId, p.bill1, p.bill2, [flan!]);
     const third = await inTx(v, (tx) => insertPartyBill(tx, v.cfg, p.partyId));
@@ -853,7 +854,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: two dishes asked to go, under a fresh revision, to a bill merged away is tab.not_open and neither moves", async () => {
-    const p = await party([dish("Caña"), dish("Flan")]);
+    const p = await party([dish(BEER), dish("Flan")]);
     const [beer, flan] = await dishIds(p.bill1);
     const third = await inTx(v, (tx) => insertPartyBill(tx, v.cfg, p.partyId));
     const command = await commandFor(v, p.partyId);
@@ -877,7 +878,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: the same id twice is tab.transfer_duplicate_line", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     await refused(
       () => move(p.partyId, p.bill1, p.bill2, [beerLine!, beerLine!]),
@@ -887,7 +888,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: one id named more times than a statement can bind is tab.transfer_duplicate_line", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     await refused(
       () =>
@@ -898,12 +899,12 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: no dish is sale.empty_basket", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     await refused(() => move(p.partyId, p.bill1, p.bill2, []), "sale.empty_basket");
   });
 
   it("A803 move dishes refuses: another person's unsent dishes on the destination are draft.taken_over naming them", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     await saveCakeDraft(p.partyId, p.bill2, adminId());
     const [edit] = await editsOf(p.bill2);
@@ -915,7 +916,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a stale editor version on the source is draft.out_of_date", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, p.bill2, adminId());
     await saveCakeDraft(p.partyId, p.bill1, adminId());
@@ -925,7 +926,7 @@ describe("A803 move dishes refuses, and changes nothing", () => {
   });
 
   it("A803 move dishes refuses: a stale party revision is party.out_of_date", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, p.bill2);
     await inTx(v, (tx) =>
@@ -959,7 +960,7 @@ describe("A803 move dishes race: the second of two writes is refused, changing n
   });
 
   it("A803 move dishes race: Bill 2 is taken by another person first; the move is draft.taken_over", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     const [beerLine] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, p.bill2);
     await saveCakeDraft(p.partyId, p.bill2, adminId());
@@ -970,7 +971,7 @@ describe("A803 move dishes race: the second of two writes is refused, changing n
   });
 
   it("A803 move dishes race: two moves from one read; the second is party.out_of_date and one new bill exists", async () => {
-    const p = await party([dish("Caña", "2")]);
+    const p = await party([dish(BEER, "2")]);
     const [first, second] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, null);
     await sendMove(p.bill1, null, [first!], ask);
@@ -981,7 +982,7 @@ describe("A803 move dishes race: the second of two writes is refused, changing n
   });
 
   it("A803 move dishes race: a resend of a successful move, its reply lost, is party.out_of_date and makes no second bill or notice", async () => {
-    const p = await party([dish("Caña", "2")]);
+    const p = await party([dish(BEER, "2")]);
     const [first] = await dishIds(p.bill1);
     const ask = await readMove(p.partyId, p.bill1, null);
     await sendMove(p.bill1, null, [first!], ask);
@@ -1018,7 +1019,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   }
 
   it("A1519 move dishes refuses: every dish of a full-invoice bill onto a simplified bill without a choice is bill.merge_invoice_choice_required", async () => {
-    const p = await party([dish("Caña"), dish("Burger")]);
+    const p = await party([dish(BEER), dish("Burger")]);
     await fullInvoice(v, p.bill1, ACME);
     const dishes = await dishIds(p.bill1);
 
@@ -1030,7 +1031,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes: carries the customer, delivery and language onto the bill the dishes join when told to keep the moved-from bill's", async () => {
-    const p = await party([dish("Caña"), dish("Burger")]);
+    const p = await party([dish(BEER), dish("Burger")]);
     await fullInvoice(v, p.bill1, ACME, { medium: "receipt" });
     await setReceiptLanguage(v, p.bill1, "en-GB");
     const dishes = await dishIds(p.bill1);
@@ -1047,7 +1048,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes: every dish to a new bill carries the customer when told to, and without a choice is bill.merge_invoice_choice_required, leaving no new bill", async () => {
-    const p = await party([dish("Caña"), dish("Burger")]);
+    const p = await party([dish(BEER), dish("Burger")]);
     await fullInvoice(v, p.bill1, ACME);
     const dishes = await dishIds(p.bill1);
 
@@ -1063,7 +1064,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes: keeps the receiving bill's own customer when told to", async () => {
-    const p = await party([dish("Caña")], "fire", [dish("Water")]);
+    const p = await party([dish(BEER)], "fire", [dish("Water")]);
     await fullInvoice(v, p.bill1, ACME);
     await fullInvoice(v, p.bill2, BAR_SOL);
     const dishes = await dishIds(p.bill1);
@@ -1079,7 +1080,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes refuses: the receiving bill's invoice changed after the till asked is bill.merge_invoice_choice_required", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     await fullInvoice(v, p.bill1, ACME);
     // The till asked with Bill 2 simplified; another till then set it for Bar Sol SL.
     await fullInvoice(v, p.bill2, BAR_SOL);
@@ -1093,7 +1094,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes: asks nothing when one dish stays on the full-invoice bill", async () => {
-    const p = await party([dish("Caña"), dish("Burger")]);
+    const p = await party([dish(BEER), dish("Burger")]);
     await fullInvoice(v, p.bill1, ACME);
     const [beer, burger] = await dishIds(p.bill1);
 
@@ -1105,7 +1106,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes: asks nothing when the receiving bill names the same customer", async () => {
-    const p = await party([dish("Caña")]);
+    const p = await party([dish(BEER)]);
     await fullInvoice(v, p.bill1, ACME, { medium: "receipt" });
     await setReceiptLanguage(v, p.bill1, "en-GB");
     await fullInvoice(v, p.bill2, ACME);
@@ -1122,7 +1123,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   });
 
   it("A1519 move dishes refuses: a choice sent with a move that leaves a dish on the bill is bill.merge_invoice_choice_required", async () => {
-    const p = await party([dish("Caña"), dish("Burger")]);
+    const p = await party([dish(BEER), dish("Burger")]);
     await fullInvoice(v, p.bill1, ACME);
     const [beer] = await dishIds(p.bill1);
 
@@ -1141,7 +1142,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   ])(
     "A1519 move dishes refuses: %s is management.request_invalid whether or not the move empties the bill",
     async (_, invoiceChoice) => {
-      const p = await party([dish("Caña"), dish("Burger")]);
+      const p = await party([dish(BEER), dish("Burger")]);
       await fullInvoice(v, p.bill1, ACME);
       const dishes = await dishIds(p.bill1);
       const invalid = { field: "invoiceChoice" };
@@ -1160,7 +1161,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
   );
 
   it("A1519 move dishes refuses: every dish, one with an extra, counts as emptying and is bill.merge_invoice_choice_required", async () => {
-    const p = await party([{ ...dish("Burger"), cheese: 1 }, dish("Caña")]);
+    const p = await party([{ ...dish("Burger"), cheese: 1 }, dish(BEER)]);
     await fullInvoice(v, p.bill1, ACME);
     expect((await rowsOf(p.bill1)).some((row) => row.parentLineId !== null)).toBe(true);
     const dishes = await dishIds(p.bill1);
