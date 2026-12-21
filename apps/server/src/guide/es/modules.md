@@ -95,10 +95,11 @@ rectificativos** además de **Gestionar reservas**. Sin ellos, el diálogo lo in
 opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Waitron aplica esa
 opción.
 
-Un pago pendiente tiene **Devolver**, sea cual sea el estado de la reserva. Abre un diálogo que dice
+Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
+el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €…**. Abre un diálogo que dice
 cuánto se devuelve al cliente. **Devolver** el importe **en efectivo** registra como devuelto en
 efectivo todo lo que queda, y Waitron rectifica a cero el ticket o la factura del pago en ese
-momento. **Devolver** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
+momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)
@@ -112,8 +113,9 @@ no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido c
 (EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
 **Devuelto al cliente (EUR)**.
 
-Cuando una cuenta descuenta el pago de una reserva **Reservada** o **Sentada**, y ningún otro pago de
-la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola.
+Una señal se usa añadiéndola a una cuenta. Por eso, cuando una cuenta descuenta el pago de una
+reserva **Reservada** o **Sentada**, y ningún otro pago de la reserva sigue pendiente, la reserva
+pasa a **Completada** por sí sola.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 

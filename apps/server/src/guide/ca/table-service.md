@@ -330,7 +330,7 @@ En un tiquet o justificant de devolució, tria **Cerca un compte** o torna enrer
 la cerca.
 
 La correcció que Waitron registra quan un encarregat marca com a no presentada, o cancel·la, una
-reserva amb un pagament també surt aquí
+reserva amb un pagament, o retorna el pagament, també surt aquí
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)). Obre una correcció de
 factura que no s’hagi enviat per correu i tria **Envia per correu electrònic**.
 
@@ -1969,6 +1969,9 @@ descomptat amb el número de factura, la data i l’import.
 El descompte és definitiu. El pagament es queda en aquest compte. Cap caixa no el pot tornar a descomptar, es
 rebutja qualsevol devolució i, si reobres el compte imprès, el pagament es conserva al compte reobert. El dia del servei no es mouen diners i
 el tancament de caixa de la jornada deixa fora aquest pagament.
+
+Quan cap altre pagament de la reserva no està pendent, la reserva passa sola a **Completada**
+([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 Es rebutja el descompte si el compte ja no és obert, si hi té un pagament amb targeta que encara no ha acabat,
 si el pagament de la reserva ja no està pendent, per exemple perquè una altra caixa ja l’ha descomptat, si encara hi ha una rectificació oberta d’un pagament del

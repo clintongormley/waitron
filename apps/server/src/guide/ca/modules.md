@@ -98,10 +98,11 @@ factures rectificatius** a més de **Gestiona les reserves**. Sense aquests perm
 indica i manté les opcions: torna a triar-ne una perquè iniciï la sessió algú que els tingui, i
 Waitron aplica aquella opció.
 
-Un pagament pendent té **Retornar**, sigui quin sigui l’estat de la reserva. Obre un diàleg que diu
+Un pagament pendent té **Retornar…**, sigui quin sigui l’estat de la reserva. Al mòbil, és al
+menú de la fila de la reserva, per exemple **Retornar el senyal de 40,00 €…**. Obre un diàleg que diu
 quant es retorna al client. **Retornar** l’import **en efectiu** registra com a retornat en
 efectiu tot el que queda, i Waitron rectifica a zero el tiquet o la factura del pagament al
-moment. **Retornar** necessita **Gestiona les reserves** i **Emet rebuts i factures
+moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.
 
 El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
@@ -116,8 +117,9 @@ mateixa, no la de l’original, mostra els diners que et quedes, sense el seu IV
 indemnització (EUR)**, aquest IVA a **IVA que el client podria reclamar (EUR)**, o els diners que
 has retornat a **Retornat al client (EUR)**.
 
-Quan un compte descompta el pagament d’una reserva **Reservada** o **A taula**, i cap altre
-pagament de la reserva no està pendent, la reserva passa sola a **Completada**.
+Un senyal es fa servir afegint-lo a un compte. Per això, quan un compte descompta el pagament
+d’una reserva **Reservada** o **A taula**, i cap altre pagament de la reserva no està pendent, la
+reserva passa sola a **Completada**.
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 
