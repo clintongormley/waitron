@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, leaveCoordinatorFor } from "@waitron/ui";
+import { applyTokens } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
 import { actionRefusal } from "./widgets/test-helpers.js";
 import { SetupApp } from "./setup-app.js";
@@ -18,8 +18,7 @@ afterEach(async () => {
     sessionStorage.removeItem("waitron-setup-cloud-" + key);
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
-async function mountLive(options: Parameters<typeof wizardApi>[0] = {}) {
-  let retained = initial;
+async function mountLive(options: Parameters<typeof wizardApi>[0] = {}, retained = initial) {
   return mount({
     ...options,
     intercept(path, body, headers) {
@@ -85,8 +84,8 @@ async function liveVenue(app: SetupApp, mode = "live") {
   emit(app, "setup-advance");
 }
 
-it("claims the frozen Live identity before certificate/readiness and mounts its module screen before review", async () => {
-  const { app, requests } = await mount();
+it("tests the claimed Live identity only on Provision from Review", async () => {
+  const { app, requests } = await mountLive();
   await liveVenue(app);
   await screen(app, "cert");
   const claims = requests.filter((r) => r.path.endsWith("/claim"));
@@ -97,12 +96,11 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
       aeatCert: { pfxBase64: "certificate", passphrase: "certificate password" },
     },
   });
-  emit(app, "setup-goto", { screen: "fiscal-test" });
-  const readiness = await screen(app, "fiscal-test");
-  readiness.dispatchEvent(
-    new CustomEvent("fiscal-test-requested", { bubbles: true, composed: true }),
-  );
-  await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
+  emit(app, "setup-goto", { screen: "email" });
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await screen(app, "done");
   const read = requests.find((r) => r.path.endsWith("/fiscal-test"))!;
   expect(read.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
   expect(read.body).toEqual({
@@ -110,47 +108,8 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
     firstSetup: { attemptId: initial.attemptId, revision: 1 },
     aeatCert: { pfxBase64: "certificate", passphrase: "certificate password" },
   });
-  emit(app, "setup-goto", { screen: "email" });
-  await screen(app, "email");
-  emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).not.toBeNull();
-  expect(requests.filter((r) => r.path.endsWith("/provision"))).toEqual([]);
+  expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
-});
-
-it("keeps the mounted fiscal setup in the language selected in the wizard", async () => {
-  const { app } = await mount();
-  const previous = currentLocale();
-  try {
-    await liveVenue(app);
-    await screen(app, "cert");
-    emit(app, "setup-patch", {
-      patch: { aeatCert: { pfxBase64: "public-test-cert", passphrase: "pw" } },
-    });
-    setLocale("ca-ES");
-    emit(app, "setup-goto", { screen: "review" });
-    const allocation = await screen(app, "first-setup");
-    const fiscal = allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")!;
-    const fiscalHeading = () =>
-      fiscal.shadowRoot?.querySelector("vf-first-setup-hour")?.shadowRoot?.querySelector("h2")
-        ?.textContent;
-    await expect.poll(fiscalHeading).toBe("Comprova aquest local");
-    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuració fiscal");
-
-    setLocale("ca-ES-valencia");
-    await expect.poll(fiscalHeading).toBe("Comprova este local");
-    expect(fiscal.lang).toBe("ca-ES-valencia");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
-
-    setLocale("gl-ES");
-    await expect.poll(fiscalHeading).toBe("Comproba este local");
-    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuración fiscal");
-    expect(fiscal.lang).toBe("gl-ES");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
-  } finally {
-    setLocale(previous);
-  }
 });
 
 it.each([
@@ -409,7 +368,7 @@ it("claims development Live and activates from Review with no certificate or ema
 });
 type Intercept = NonNullable<Parameters<typeof wizardApi>[0]>["intercept"];
 /** Claims in one tab, closes it, and opens a second tab holding the first one's saved key. */
-async function reloadHoldingKey(intercept?: Intercept) {
+async function reloadHoldingKey(intercept?: Intercept, retained?: typeof initial) {
   const first = await mount();
   await liveVenue(first.app);
   await screen(first.app, "cert");
@@ -421,7 +380,9 @@ async function reloadHoldingKey(intercept?: Intercept) {
       ),
     )
     .toBe(false);
-  return mount({ claimed: true, intercept });
+  return retained
+    ? mountLive({ claimed: true, intercept }, retained)
+    : mount({ claimed: true, intercept });
 }
 const ownerStatus = (state: Record<string, unknown>): NonNullable<Intercept> =>
   function (path, _body, headers) {
@@ -448,8 +409,7 @@ it.each(["claimed", "consumption-intent"])(
     expect(JSON.stringify(requests.map((r) => r.body))).not.toContain(venue.admin.password);
     expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
     emit(app, "setup-goto", { screen: "review" });
-    const allocation = await screen(app, "first-setup");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).not.toBeNull();
+    await screen(app, "review");
   },
 );
 it.each(["claimed", "consumption-intent"])(
@@ -801,15 +761,6 @@ async function checkActivationReply({
   const { app, requests } = await mount({
     intercept(path, _body, headers) {
       if (path.endsWith("/preparation")) return clockResponse(_body, retained);
-      if (path.endsWith("/node-key"))
-        return Response.json({
-          stage: { stageId: "stage", nodeId: initial.nodeId, name: "Olivo key" },
-          masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-          masterKeyName: "2026-11-23 · QZJV",
-        });
-      if (path.endsWith("/recovery-document") || path.endsWith("/recovery-document-kept"))
-        return Response.json({ accepted: true });
-      if (path.endsWith("/reconfirm")) return Response.json({ reconfirmation: "proof" });
       if (path.endsWith("/candidates")) {
         retained = {
           ...retained,
@@ -828,8 +779,6 @@ async function checkActivationReply({
         retained = { ...retained, revision: 4 };
         return Response.json({ state: retained });
       }
-      if (path.endsWith("/enrol") || path.endsWith("/current-master"))
-        return Response.json({ state: retained });
       if (path.endsWith("/provision")) {
         retained = { ...retained, status, revision: 7 };
         return reply();
@@ -849,66 +798,14 @@ async function checkActivationReply({
     },
   });
   emit(app, "setup-goto", { screen: "review" });
-  const shell = await screen(app, "first-setup");
-  const module = shell.shadowRoot!.querySelector<
-    HTMLElement & { updateComplete: Promise<unknown> }
-  >("vf-first-fiscal-screen")!;
-  await module.updateComplete;
-  const click = async (el: HTMLElement, test: string) => {
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`)!.click();
-    await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  };
-  const field = async (el: HTMLElement, test: string, value: string) => {
-    el.shadowRoot!.querySelector(`[data-test=${test}]`)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value } }),
-    );
-    await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  };
-  const proof = async () => {
-    await expect
-      .poll(() => shell.shadowRoot!.querySelector("[data-test=owner-password]"))
-      .not.toBeNull();
-    await field(shell, "owner-password", venue.admin.password);
-    await click(shell, "reconfirm");
-  };
-  const hour = module.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    "vf-first-setup-hour",
-  )!;
-  await hour.updateComplete;
-  await expect.poll(() => hour.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull();
-  await userEvent.click(
-    hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
-  );
-  await click(hour, "compare");
-  await expect.poll(() => requests.some((r) => r.path.endsWith("/candidates"))).toBe(true);
-  expect(requests.some((r) => r.path.endsWith("/reconfirm"))).toBe(false);
-  expect(shell.shadowRoot!.querySelector("[data-test=owner-password]")).toBeNull();
-  await expect
-    .poll(() => hour.shadowRoot!.querySelector("[data-test=selected-hour]"))
-    .not.toBeNull();
-  expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(true);
-  await click(hour, "prepare-pdf");
-  await proof();
-  const keyBox = () => hour.shadowRoot!.querySelector<HTMLElement>("wt-master-key-box");
-  await expect
-    .poll(() => keyBox()?.shadowRoot!.querySelector("[data-test=download]") ?? null, {
-      timeout: 10_000,
-    })
-    .not.toBeNull();
-  await click(keyBox()!, "download");
-  await click(hour, "kept");
-  await proof();
-  await expect
-    .poll(() => shell.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
-    .toBe(false);
+  clickStep(await screen(app, "review"), "provision");
   expect(
-    requests.filter((r) => r.path.endsWith("/enrol") || r.path.endsWith("/current-master")),
+    requests.filter((r) =>
+      /\/(reconfirm|node-key|recovery-document|recovery-document-kept|enrol|current-master)$/.test(
+        r.path,
+      ),
+    ),
   ).toEqual([]);
-  expect(requests.filter((r) => r.path.endsWith("/recovery-document-kept"))).toHaveLength(1);
-  expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(false);
-  await click(shell, "next");
-  const review = await screen(app, "review");
-  await click(review, "provision");
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => ownerWords(owner))
@@ -936,9 +833,9 @@ async function checkActivationReply({
 }
 it.each(activationReplies)("$name", checkActivationReply, 60_000);
 
-/** Claims, readies the allocation screen and sends activation, which `refusal` answers. */
+/** Claims and sends activation, which `refusal` answers. */
 async function activationRefused(refusal: { code: string; params: Record<string, unknown> }) {
-  const fixture = await mount({
+  const fixture = await mountLive({
     intercept(path) {
       if (path.endsWith("/provision"))
         return Response.json(
@@ -954,10 +851,6 @@ async function activationRefused(refusal: { code: string; params: Record<string,
     patch: { aeatCert: { pfxBase64: "public-test-cert", passphrase: "pw" } },
   });
   emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
   await screen(app, "review");
   emit(app, "provision-requested");
   const owner = await screen(app, "first-owner");
@@ -1269,10 +1162,6 @@ it("omits series bases on the owner-bound review", async () => {
   await liveVenue(app);
   await screen(app, "cert");
   emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
   const review = await screen(app, "review");
   expect(review.shadowRoot!.textContent).not.toMatch(/series/i);
 });
@@ -1612,23 +1501,6 @@ it("claims a staged preview's venue with only the venue fields the claim accepts
   expect(claim.venue.dayCutover).toBe("05:00:00");
 });
 
-it("Edit these details on the series page asks for the venue step, which a claimed attempt answers with its frozen-details page", async () => {
-  const { app, requests } = await mount();
-  await liveVenue(app);
-  await screen(app, "cert");
-  emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  const sent = requests.length;
-  allocation.dispatchEvent(
-    new CustomEvent("initial-edit-details", { bubbles: true, composed: true }),
-  );
-  const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
-  expect(requests.slice(sent).filter((r) => r.path.endsWith("/claim"))).toEqual([]);
-});
-
 const nativeInput = (form: HTMLElement, key: string) =>
   form.shadowRoot!.querySelector("[data-test=" + key + "]")!.shadowRoot!.querySelector("input")!;
 const clickStep = (form: HTMLElement, action: string) =>
@@ -1752,6 +1624,24 @@ it("claims only on Provision and retests corrected details on the same attempt a
   await expect.element(yes).toBeVisible();
   expect(app.shadowRoot!.querySelector("setup-review-screen")).not.toBeNull();
   expect(tests).toBe(1);
+  const dialog = app
+    .shadowRoot!.querySelector("setup-initial-setup-screen")!
+    .shadowRoot!.querySelector("vf-first-fiscal-screen")!
+    .shadowRoot!.querySelector("vf-first-setup-hour")!
+    .shadowRoot!.querySelector("wt-box-time-dialog")!;
+  const chooser = dialog.querySelector("wt-language-chooser")!;
+  for (const locale of ["es-ES", "en-GB"]) {
+    clickStep(chooser, "lang-trigger");
+    await expect
+      .poll(() => chooser.shadowRoot!.querySelector("[data-test=lang-" + locale + "]"))
+      .not.toBeNull();
+    clickStep(chooser, "lang-" + locale);
+    await expect.poll(() => dialog.locale).toBe(locale);
+    expect(dialog.open).toBe(true);
+    expect(
+      app.shadowRoot!.querySelector("header")?.querySelector("wt-language-chooser")?.active,
+    ).toBe(locale);
+  }
   await yes.click();
   await expect.poll(() => tests).toBe(2);
   expect(testingScreen).toBe(true);
@@ -1961,16 +1851,18 @@ it.each(["reload", "Reconnect", "reload before selection"])(
   async (entry) => {
     let unavailable = entry === "Reconnect";
     const selected = entry !== "reload before selection";
+    const retained: typeof initial = {
+      ...initial,
+      status: selected ? "consumption-intent" : "claimed",
+      consumptionIntent: selected,
+    };
     const { app, requests } = await reloadHoldingKey((path, body, headers) => {
       if (path.endsWith("/offerings") && unavailable) {
         unavailable = false;
         return new Response(null, { status: 503 });
       }
-      return ownerStatus({
-        status: selected ? "consumption-intent" : "claimed",
-        consumptionIntent: selected,
-      })(path, body, headers);
-    });
+      return ownerStatus(retained)(path, body, headers);
+    }, retained);
     if (entry === "Reconnect") {
       const owner = await screen(app, "first-owner");
       await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
@@ -1984,6 +1876,14 @@ it.each(["reload", "Reconnect", "reload before selection"])(
     expect(inspections(requests)).toEqual([]);
     expect(claims(requests)).toEqual([]);
     expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toEqual([]);
+    clickStep(await screen(app, "cert"), "next");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await screen(app, "done");
+    expect(claims(requests)).toEqual([]);
+    expect(requests.filter((r) => r.path.endsWith("/candidates"))).toHaveLength(selected ? 0 : 1);
+    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   },
 );
 
