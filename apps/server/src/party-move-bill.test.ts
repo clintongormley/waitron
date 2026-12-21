@@ -1338,6 +1338,29 @@ describe("move a counter order into a party", () => {
       guestCount: 3,
       lines: [{ menuItemId: v.item("Tarta"), quantity: "1", note: "Warm" }],
     };
+    const occupied = await v.table("Table with open bill");
+    const table = await seat(v, occupied);
+    await order(v, table.tabId, "Burger");
+    const counter = await counterOrder(v, "Flan");
+    const read = () => snapshot([table.partyId], [id, table.tabId, counter]);
+    const before = await read();
+    for (const [targetBillId, to, menuItemId] of [
+      [counter, { counter: { zoneId: v.counter.zoneId } }, v.counterItem("Tarta")],
+      [table.tabId, { tableId: occupied }, v.item("Tarta")],
+    ] as const) {
+      await expect(
+        move(id, to, {
+          partyId: null,
+          placement: {
+            ...placement,
+            guestCount: null,
+            targetBillId,
+            lines: [{ menuItemId, quantity: "1", note: "Warm" }],
+          },
+        }),
+      ).rejects.toMatchObject({ code: "bill.payments_received", params: { workingOrderId: id } });
+      expect(await read()).toEqual(before);
+    }
     const options = { partyId: null, otherPartyId: null, placement };
     await expect(
       move(id, { tableId }, { ...options, placement: { ...placement, revision: revision + 1 } }),

@@ -14,6 +14,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
+import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
@@ -25,6 +26,7 @@ import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import {
   readEditableOrder,
   refusePaymentInFlight,
+  refusePendingPartPayment,
   requireEditableOrder,
 } from "./working-order-edit-state.js";
 import { placementLines } from "./placement-lines.js";
@@ -89,7 +91,12 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
-  placement?: { revision: number; guestCount: number | null; lines: unknown };
+  placement?: {
+    revision: number;
+    guestCount: number | null;
+    lines: unknown;
+    targetBillId?: string;
+  };
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
   allergy?: AllergyPatch;
@@ -240,6 +247,10 @@ async function moveBillOnce(
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
   if (placement) {
+    if (placement.targetBillId !== undefined) {
+      await refusePendingPartPayment(tx, [billId], "any");
+      await refuseBillWithPayments(tx, billId);
+    }
     if (
       path.partyId !== null ||
       destination.kind === "party" ||
