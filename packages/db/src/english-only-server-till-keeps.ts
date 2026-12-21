@@ -1,7 +1,6 @@
 import { ACCENTED_INPUTS, VERIFACTU_NAMES } from "./english-only-server-fixtures.js";
 
-const FISCAL_ERROR_CODE =
-  "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish";
+const FISCAL_ERROR_CODE = "a fiscal error code that spells its Veri*Factu term in Spanish";
 
 export const SERVER_TILL_KEEPS = {
   "apps/server/src/alerts-api.full-disk.test.ts": {
@@ -14,7 +13,7 @@ export const SERVER_TILL_KEEPS = {
   },
   "apps/server/src/alerts.brake-probe.test.ts": {
     reason:
-      "names Veri*Factu test helpers and keys and the fiscal error code `fiscal.registro_rechazado`",
+      "names Veri*Factu test helpers and keys and a fiscal error code that spells its Veri*Factu term in Spanish",
     findings: 8,
   },
   "apps/server/src/alerts.test.ts": {
@@ -35,18 +34,18 @@ export const SERVER_TILL_KEEPS = {
   "apps/server/src/kitchen.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
   "apps/server/src/station-outputs-down.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
   "apps/server/src/till-api.deliveries.test.ts": {
-    reason: "the Spanish invoice's printed FACTURA heading and Cliente label",
+    reason: "the Spanish invoice's printed heading and customer label",
     findings: 2,
   },
   "apps/server/src/till-attendance-api.test.ts": {
-    reason: "workforce-es's `convenioConfig` table, named for the Spanish collective agreement",
+    reason: "workforce-es's collective agreement settings table, whose name is Spanish",
     findings: 2,
   },
   "apps/server/src/till-box-clock-api.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/till-money.write-session.test.ts": { reason: VERIFACTU_NAMES, findings: 1 },
   "apps/server/src/till-sale-integrated.db.test.ts": {
     reason:
-      "names Veri*Factu columns and fields and the fiscal error codes `fiscal.huella_divergente` and `fiscal.duplicado_anulado`",
+      "names Veri*Factu columns and fields and two fiscal error codes that spell their Veri*Factu terms in Spanish",
     findings: 9,
   },
   "apps/server/src/till-sale-integrated.test.ts": { reason: VERIFACTU_NAMES, findings: 25 },
