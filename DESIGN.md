@@ -1957,7 +1957,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
   line, sits above Finish table (approved 12 Dec). In both
   menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
-  Guests carry the two-person icon (`menu-guests`). Move dishes: `till/h` 3. Opened from one
+  Guests carry the two-person icon (`menu-guests`). The same action has the same icon in both:
+  naming the tag, Move to another table and Move dishes the → arrow, Join tables and Merge bills
+  the two linked boxes, Bill requested the outlined receipt, Finish table the circled tick (`b2`
+  frames 4–5). Allergies keeps the till's allergies icon and Kitchen note its pencil, not frame 5's
+  (watcher, 20 Dec 2026 23:49, A2186; not an owner decision). The first row of the bill's menu has
+  its › at the far right, like every other row. The floor plan's copy opens with the table and, on a
+  line of its own, when it was seated ("seated 15:17"); a free table shows its state, seats and
+  shape there. An occupied table's heading lines up with the row icons. Under it come any
+  unsent-order line and the warning strip, then **Open the order** and the rows. Outside
+  the strip it has no lines for dishes to serve or ready, a course due to fire, a booking or a
+  delivery, and no signal chips (watcher, 20 Dec 2026 23:49, building to frame 5; #6634). Move
+  dishes: `till/h` 3. Opened from one
   portion of a saved line, it lists that portion alone, its count fixed at one and its price in
   place of "n on the bill", with no "How many of each" heading; a served portion reads "Sent", as a
   whole served dish does. Back returns to the portion's sheet. When the move would leave the bill
