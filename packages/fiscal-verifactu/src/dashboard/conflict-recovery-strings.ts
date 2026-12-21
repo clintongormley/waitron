@@ -24,7 +24,7 @@ const catalan = {
   "conflict_recovery.confirm_time": "Confirma l’hora",
   "conflict_recovery.clock_disagrees": "Les hores dels rellotges no coincideixen.",
   "conflict_recovery.clock_missing": "Ha fallat la comprovació de l’hora.",
-  "conflict_recovery.complete": "S’ha canviat la identitat. Noves sèries de factures",
+  "conflict_recovery.complete": "S’ha canviat la identitat.",
   "conflict_recovery.uncertain":
     "No s’ha confirmat el resultat del canvi. «Atura» no pot desfer un canvi ja aplicat.",
   "conflict_recovery.restart":
@@ -66,7 +66,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.confirm_time": "Confirm the time",
     "conflict_recovery.clock_disagrees": "The clocks do not agree.",
     "conflict_recovery.clock_missing": "The time check failed.",
-    "conflict_recovery.complete": "Identity switched. New invoice series:",
+    "conflict_recovery.complete": "Identity switched.",
     "conflict_recovery.uncertain":
       "The switch result is not confirmed. Stop cannot undo a switch already committed.",
     "conflict_recovery.restart":
@@ -136,7 +136,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.confirm_time": "Confirma a hora",
     "conflict_recovery.clock_disagrees": "As horas dos reloxos non coinciden.",
     "conflict_recovery.clock_missing": "Fallou a comprobación da hora.",
-    "conflict_recovery.complete": "Cambiouse a identidade. Novas series de facturación",
+    "conflict_recovery.complete": "Cambiouse a identidade.",
     "conflict_recovery.uncertain":
       "Non se confirmou o resultado do cambio. «Detén» non pode desfacer un cambio xa aplicado.",
     "conflict_recovery.restart":
@@ -178,7 +178,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.confirm_time": "Confirmar la hora",
     "conflict_recovery.clock_disagrees": "Los relojes no coinciden.",
     "conflict_recovery.clock_missing": "Falló la comprobación de la hora.",
-    "conflict_recovery.complete": "Identidad cambiada. Nuevas series de facturas:",
+    "conflict_recovery.complete": "Identidad cambiada.",
     "conflict_recovery.uncertain":
       "No se ha confirmado el resultado del cambio. Detener no puede deshacer un cambio ya confirmado en el servidor.",
     "conflict_recovery.restart":
