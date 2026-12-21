@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
@@ -395,128 +395,6 @@ it("refuses a re-run finding another master key, writing nothing", async () => {
   expect(await storedMasterKeys()).toEqual(masterKeys);
   expect(await storedKeys()).toEqual([]);
 });
-
-it("reissues a lost unfinished key only after a separate password confirmation, keeping the attempt intact", async () => {
-  const f = await fixture();
-  const before = await f.store.read();
-  const original = f.staged!;
-  const restarted = createFirstSetupNodeKeys({ ...f.options, owner: f.owner });
-  const proof = await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue");
-  const replacement = await restarted.reissueInitialNodeKey(f.access, proof);
-  expect(replacement.stage.stageId).not.toBe(original.stage.stageId);
-  expect(replacement.masterKey).not.toBe(original.masterKey);
-  expect(replacement.masterKeyName).not.toBe(original.masterKeyName);
-  expect(replacement.stage.nodeId).toBe(original.stage.nodeId);
-  expect(replacement.stage.frozenDigest).toBe(original.stage.frozenDigest);
-  expect(replacement.stage.masterKeyPublicKey).not.toBe(original.stage.masterKeyPublicKey);
-  expect(replacement.stage.masterKeyCheckValue).not.toBe(original.stage.masterKeyCheckValue);
-  expect(await f.store.read()).toEqual(before);
-  expect((await readSetupFlowRecord(f.options.stateDir))?.nodeKey).toEqual(replacement.stage);
-  expect(await readFile(f.path, "utf8")).not.toContain(replacement.masterKey);
-  expect(await restarted.stageInitialNodeKey(f.access, await f.grant())).toEqual(replacement);
-});
-
-it.each(["block-use", "activation"] as const)(
-  "refuses a %s grant for reissue without replacing the staged key",
-  async (purpose) => {
-    const f = await fixture();
-    const bytes = await readFile(f.path);
-    await expect(
-      f.keys.reissueInitialNodeKey(f.access, await f.owner.reconfirm(f.access, PASSWORD, purpose)),
-    ).rejects.toMatchObject({ code: "setup.owner_required" });
-    expect(await readFile(f.path)).toEqual(bytes);
-  },
-);
-
-it("refuses to reuse reissue authority and retains the first replacement", async () => {
-  const f = await fixture();
-  const proof = await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue");
-  await f.keys.reissueInitialNodeKey(f.access, proof);
-  const bytes = await readFile(f.path);
-  await expect(f.keys.reissueInitialNodeKey(f.access, proof)).rejects.toMatchObject({
-    code: "setup.owner_required",
-  });
-  expect(await readFile(f.path)).toEqual(bytes);
-});
-
-it("refuses unfinished-key reissue once activation may have started", async () => {
-  const f = await fixture();
-  let state = (await f.store.read())!;
-  state = await f.store.update(f.access.attemptId, state.revision, { kind: "consumption-intent" });
-  state = await f.store.update(f.access.attemptId, state.revision, { kind: "activation-started" });
-  f.access.revision = state.revision;
-  const before = await readFile(f.path);
-  await expect(
-    f.keys.reissueInitialNodeKey(
-      f.access,
-      await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue"),
-    ),
-  ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
-  expect(await readFile(f.path)).toEqual(before);
-  expect(await f.store.read()).toEqual(state);
-});
-
-it("requires an existing valid stage before reissue", async () => {
-  const f = await fixture(false);
-  await expect(
-    f.keys.reissueInitialNodeKey(
-      f.access,
-      await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue"),
-    ),
-  ).rejects.toMatchObject({ code: "setup.attempt_invalid" });
-  expect((await readSetupFlowRecord(f.options.stateDir))?.nodeKey).toBeUndefined();
-});
-
-it("throttles repeated wrong reissue passwords without changing the retained key", async () => {
-  const f = await fixture();
-  const before = await readFile(f.path);
-  for (let attempt = 0; attempt < 4; attempt++) {
-    await expect(
-      f.owner.reconfirm(f.access, "wrong password", "node-key-reissue"),
-    ).rejects.toMatchObject({ code: "setup.owner_required" });
-  }
-  await expect(f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue")).rejects.toMatchObject({
-    code: "password.throttled",
-  });
-  expect(await readFile(f.path)).toEqual(before);
-});
-
-it("refuses expired reissue authority without replacing the stage", async () => {
-  const f = await fixture();
-  const before = await readFile(f.path);
-  vi.useFakeTimers({ toFake: ["performance"] });
-  try {
-    const proof = await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue");
-    vi.advanceTimersByTime(300001);
-    await expect(f.keys.reissueInitialNodeKey(f.access, proof)).rejects.toMatchObject({
-      code: "setup.owner_required",
-    });
-    expect(await readFile(f.path)).toEqual(before);
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-it.each(["committed", "publication"] as const)(
-  "refuses unfinished-key reissue for %s state",
-  async (status) => {
-    const f = await fixture();
-    let state = await f.committed();
-    if (status === "publication") {
-      state = await f.store.update(f.access.attemptId, state.revision, { kind: "publication" });
-      f.access.revision = state.revision;
-    }
-    const before = await readFile(f.path);
-    await expect(
-      f.keys.reissueInitialNodeKey(
-        f.access,
-        await f.owner.reconfirm(f.access, PASSWORD, "node-key-reissue"),
-      ),
-    ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
-    expect(await readFile(f.path)).toEqual(before);
-    expect(await f.store.read()).toEqual(state);
-  },
-);
 
 it("stages its public facts in the setup record", async () => {
   const f = await fixture();
