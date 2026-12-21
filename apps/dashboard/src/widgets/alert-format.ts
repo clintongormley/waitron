@@ -188,7 +188,7 @@ export function alertButtonTemplates(
           data-own-click
           @click=${(e: MouseEvent) => {
             if (href) {
-              if (leftToBrowser(e)) return e.stopPropagation();
+              if (leftToBrowser(e)) return;
               e.preventDefault();
             }
             emitFrom(e, "wt-alert-go-to", destination);

@@ -959,7 +959,7 @@ describe("dashboard Orders", () => {
     const view = menu.querySelector<HTMLAnchorElement>("a[href]");
     expect(view?.pathname).toBe(`/orders/order/${ROW.id}/status/paid/q/gin%20`);
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
-    await userEvent.click(view!, { modifiers: ["Meta"] });
+    await userEvent.click(view!, { modifiers: ["ControlOrMeta"] });
     expect(location.pathname).toBe("/orders/status/paid/q/gin%20");
     expect(detail.orderId).not.toBe(ROW.id);
     if (!view!.getClientRects().length) await userEvent.click(trigger);

@@ -9738,7 +9738,17 @@ describe("alerts in the shell", () => {
         cancelable: true,
         ...modifier,
       });
-      expect(button.dispatchEvent(click)).toBe(true);
+      let leftToBrowser = false;
+      button.addEventListener(
+        "click",
+        (event) => {
+          leftToBrowser = !event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      link!.dispatchEvent(click);
+      expect(leftToBrowser).toBe(true);
       await flush(el);
       expect(panel(el).matches(":popover-open")).toBe(true);
       expect(link!.matches(":focus")).toBe(true);
