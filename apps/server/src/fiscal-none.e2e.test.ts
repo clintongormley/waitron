@@ -174,7 +174,6 @@ async function asApp<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   });
 }
 
-/** Ring an ordinary café sale through `recordSale`, immediate cash settlement. Returns its id. */
 async function ringSale(venue: GbVenue): Promise<{ saleId: SaleId; backendId: string }> {
   return asApp(async (tx) => {
     const { saleId, fiscal } = await recordSale(tx, backend, {
@@ -255,7 +254,7 @@ describe("a GB (no-regime) venue writes NO fiscal record", () => {
       ),
     );
 
-    // 4. A rectificativa correcting the second sale, drawn from the corrective series.
+    // 4. Correct the second sale using the corrective series.
     await asApp((tx) =>
       recordCorrection(tx, backend, {
         operationDescription: "Sale on premises",
@@ -280,8 +279,6 @@ describe("a GB (no-regime) venue writes NO fiscal record", () => {
       }),
     );
 
-    // The proof: no fiscal record exists anywhere for this venue — not a registro, not a SIF row,
-    // not a chain head, not an outbox envío — across a sale, a void and a correction.
     for (const table of ["verifactu_records", "verifactu_identities", "verifactu_submissions"]) {
       expect(await countRows(table)).toBe(0);
     }

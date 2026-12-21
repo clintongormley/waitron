@@ -171,7 +171,7 @@ describe("handing over a counter order sent without payment", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer Ltd",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -183,7 +183,7 @@ describe("handing over a counter order sent without payment", () => {
     expect(after.status).toBe("placed");
     expect(after.invoiceType).toBe("F1");
     expect(after.recipientTaxId).toBe("B12345674");
-    expect(after.recipientLegalName).toBe("Cliente SL");
+    expect(after.recipientLegalName).toBe("Customer Ltd");
     expect(after.recipientAddress).toBe("2 Main Street, 28013 Madrid, Madrid");
     expect(after.recipientCountryCode).toBe("ES");
     expect(saleCount(id)).toBe(0);
@@ -205,7 +205,7 @@ describe("handing over a counter order sent without payment", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer Ltd",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },

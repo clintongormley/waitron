@@ -189,7 +189,7 @@ interface RefundAsk {
   cookie?: string;
 }
 
-const REASON = "El cliente pagó de más";
+const REASON = "The customer overpaid";
 
 /** A refund request, authorised by the administrator's PIN; answers the request and its id. */
 async function refund(billId: string, paymentId: string, ask: RefundAsk) {
@@ -1964,7 +1964,7 @@ describe("one resolver at a time", () => {
 });
 
 describe("design §8 test 22: the manager needs a confirmed outcome", () => {
-  const NOTE = "El panel de SumUp muestra la devolución 11233372107 como REFUNDED";
+  const NOTE = "The SumUp dashboard shows refund 11233372107 as REFUNDED";
   const attest = (refundId: string, body: Record<string, unknown>, clock?: TrustedClock) =>
     send(
       managerApp(clock),
@@ -2801,7 +2801,7 @@ describe("manual confirmation on a connected card", () => {
 });
 
 describe("the refund attestation checks the manager's PIN before the write lock is taken", () => {
-  const NOTE = "El panel de SumUp muestra la devolución 11233372107 como REFUNDED";
+  const NOTE = "The SumUp dashboard shows refund 11233372107 as REFUNDED";
 
   afterEach(async () => {
     await watchedOrder();
@@ -2867,7 +2867,7 @@ describe("the refund attestation checks the manager's PIN before the write lock 
 const send = observedOrderSender(() => venue.db, rawSend);
 
 describe("a stuck refund's outcome is a Give cash refunds decision", () => {
-  const NOTE = "El panel de SumUp muestra la devolución como REFUNDED";
+  const NOTE = "The SumUp dashboard shows refund as REFUNDED";
   const holding = (permissions: string[]) =>
     sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
 

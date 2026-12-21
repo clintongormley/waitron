@@ -2223,7 +2223,7 @@ describe("when each group was sent and who sent it (spec §4; owner 2026-09-28)"
     const v = await setupVenue();
     const s = await seated(v);
     const alex = await staff("Alex");
-    const mia = await staff("Mía");
+    const mia = await staff("Mia");
     const mains = await at(T(0), () => submitAs(v, s.partyId, alex, "hold", [line(v, "steak")]));
     await at(T(7), () => fireAs(v, s.partyId, mains.id, mia));
 
@@ -2233,14 +2233,14 @@ describe("when each group was sent and who sent it (spec §4; owner 2026-09-28)"
       submittedBy: alex,
       firedBy: mia,
     });
-    expect(await sent(s.partyId)).toEqual([[mains.id, T(7), "Mía"]]);
+    expect(await sent(s.partyId)).toEqual([[mains.id, T(7), "Mia"]]);
   });
 
   it("shows a group moved lines start as sent when they moved, by the person who moved them", async () => {
     const v = await setupVenue();
     const s = await seated(v);
     const alex = await staff("Alex");
-    const mia = await staff("Mía");
+    const mia = await staff("Mia");
     const mains = await at(T(0), () =>
       submitAs(v, s.partyId, alex, "hold", [line(v, "steak"), line(v, "flan")]),
     );
@@ -2261,7 +2261,7 @@ describe("when each group was sent and who sent it (spec §4; owner 2026-09-28)"
     const read = await currentOrders(s.partyId);
     expect(read.groups.map((g) => [g.rows.map((r) => r.name), g.sentAt, g.sentBy])).toEqual([
       [["steak"], T(0), "Alex"],
-      [["flan"], T(9), "Mía"],
+      [["flan"], T(9), "Mia"],
     ]);
   });
 });

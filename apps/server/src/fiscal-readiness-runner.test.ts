@@ -307,11 +307,11 @@ describe("fiscal readiness submission runner", () => {
         submitWith(
           () => Promise.resolve({ ...emptyDrainResult(), recordsHalted: 1 }),
           undefined,
-          async () => [{ code: "1161", message: "Importe total incorrecto" }],
+          async () => [{ code: "1161", message: "Incorrect total amount" }],
         ),
       ).resolves.toEqual({
         status: "rejected",
-        rejections: [{ code: "1161", message: "Importe total incorrecto" }],
+        rejections: [{ code: "1161", message: "Incorrect total amount" }],
       });
     });
 
@@ -320,11 +320,11 @@ describe("fiscal readiness submission runner", () => {
         submitWith(
           () => Promise.resolve(emptyDrainResult()),
           undefined,
-          async () => [{ code: "1161", message: "Importe total incorrecto" }],
+          async () => [{ code: "1161", message: "Incorrect total amount" }],
         ),
       ).resolves.toEqual({
         status: "rejected",
-        rejections: [{ code: "1161", message: "Importe total incorrecto" }],
+        rejections: [{ code: "1161", message: "Incorrect total amount" }],
       });
     });
 

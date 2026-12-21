@@ -307,12 +307,12 @@ it("preserves an unsuitable existing ordinary cancellation instead of generating
 
 it.each(["pendiente", "enviando", "detenido"])(
   "keeps an existing staff refund and cancellation unchanged while the original outcome is unknown (%s)",
-  async (estado) => {
+  async (state) => {
     const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
     const originalCase = await rejectOriginal();
     await store.db
       .update(verifactuSubmissions)
-      .set({ estado })
+      .set({ estado: state })
       .where(eq(verifactuSubmissions.registroId, originalId));
     const before = await fiscalFacts();
     for (const kind of ["record-correction", "absent-original-cancellation"] as const) {
@@ -455,12 +455,12 @@ it("releases the old chain's cancellation once a correction issued on another ch
 
 it.each(["pendiente", "enviando", "aceptado", "aceptado_con_errores", "rechazado", "detenido"])(
   "refuses a record correction while its existing ordinary cancellation is %s",
-  async (estado) => {
+  async (state) => {
     const { cancellationId, facts } = await cancelAndRefund();
     const originalCase = await rejectOriginal();
     await store.db
       .update(verifactuSubmissions)
-      .set({ estado })
+      .set({ estado: state })
       .where(eq(verifactuSubmissions.registroId, cancellationId));
     const before = await fiscalFacts();
     const response = await remedy(
