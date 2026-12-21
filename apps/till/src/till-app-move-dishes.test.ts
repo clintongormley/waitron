@@ -8,7 +8,7 @@ import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
-import { catalogues, es } from "./i18n/strings.js";
+import { es } from "./i18n/strings.js";
 import {
   cleanupWidgets,
   expectActionsSideBySide,
@@ -2001,6 +2001,21 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     expect(bannerText(el)).toBe("");
   });
 
+  it("says the statement before the question, under the short heading", async () => {
+    const { el } = await moveToBill2();
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
+
+    expect(question(el)!.heading).toBe("Original discounts");
+    expect(
+      [...question(el)!.querySelectorAll("p")].map((p) =>
+        p.textContent!.replace(/\s+/g, " ").trim(),
+      ),
+    ).toEqual([
+      "One or more items from Bill 1 are discounted, but Bill 2 has 10% off the whole bill already.",
+      "Keep or Discard the original discounts?",
+    ]);
+  });
+
   it.each(["keep", "discard"] as const)("%s moves again with that answer", async (answer) => {
     const { el, move } = await moveToBill2();
 
@@ -2047,20 +2062,14 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     }
   });
 
-  it("uses Valencian's own Keep and question in Valencian", async () => {
+  it("words Keep in Valencian as the till's other Keep for a discount does", async () => {
     const { el } = await moveToBill2();
-    const valencian = catalogues["ca-ES-valencia"]!;
     try {
       setLocale("ca-ES-valencia");
       await flush(el);
-      expect(question(el)!.textContent).toContain(valencian["table.original_discounts_question"]);
-      expect(answerButton(el, "keep").textContent!.trim()).toBe(
-        valencian["table.original_discounts_keep"],
-      );
-      setLocale("ca-ES");
-      await flush(el);
-      expect(answerButton(el, "keep").textContent!.trim()).not.toBe(
-        valencian["table.original_discounts_keep"],
+      expect(answerButton(el, "keep").textContent!.trim()).toBe(t("discount_check.keep"));
+      expect(question(el)!.textContent).toContain(
+        `${t("discount_check.keep")} o descarta els descomptes originals?`,
       );
     } finally {
       setLocale("en");
@@ -2077,6 +2086,23 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
 
     expect(question(el)).toBeNull();
     expect(bannerText(el)).toContain("The bills have changed.");
+    expect(move).toHaveBeenCalledOnce();
+  });
+
+  it("says only that the request was unsuccessful when the bills cannot be read again", async () => {
+    let readFails = false;
+    const move = vi.fn(async () => {
+      readFails = true;
+      throw unanswered;
+    });
+    const getPartyBills = vi.fn(async () => {
+      if (readFails) throw new TypeError("Failed to fetch");
+      return twoBills();
+    });
+    const { el } = await moveToBill2(move, { getPartyBills });
+
+    expect(question(el)).toBeNull();
+    expect(bannerText(el)).toBe("Request unsuccessful, please try again.");
     expect(move).toHaveBeenCalledOnce();
   });
 });

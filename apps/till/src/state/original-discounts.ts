@@ -40,8 +40,9 @@ interface AskHost {
 
 /**
  * On a `bill.original_discounts_choice_required` refusal, reads the bills again and opens the
- * question over them; an answer sends again with it. When the bills cannot be read, or no longer
- * hold both bills, says the code's words. False for any other error.
+ * question over them; an answer sends again with it. When the bills cannot be read, says the
+ * request was unsuccessful; when they no longer hold both bills, says the code's words. False for
+ * any other error.
  */
 export async function askOriginalDiscounts(
   host: AskHost,
@@ -57,7 +58,11 @@ export async function askOriginalDiscounts(
   if ((error as { code?: unknown } | undefined)?.code !== CODE) return false;
   const bills = await ask.read();
   if (!ask.current()) return true;
-  const question = bills === null ? null : originalDiscountsQuestionOf(error, bills);
+  if (bills === null) {
+    host.errorKey = "table.error";
+    return true;
+  }
+  const question = originalDiscountsQuestionOf(error, bills);
   if (question === null) {
     host.errorKey = { code: CODE };
     return true;

@@ -239,8 +239,6 @@ export const valencianDiscounts = {
     "Si ho cancel·les, el compte queda per davall del que ja s’ha pagat.",
   "cancel_below_paid.remove_percent": "Trau el descompte ({value})",
   "cancel_below_paid.remove_amount": "Trau el descompte ({value})",
-  "table.original_discounts_question": "Mantén o descarta els descomptes originals?",
-  "table.original_discounts_keep": "Mantén",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const galicianDiscounts = {

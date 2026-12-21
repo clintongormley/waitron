@@ -6,6 +6,7 @@ import { TillApp } from "./till-app.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { appText } from "../test/order-refusal.js";
+import { codeMessage } from "./i18n/codes.js";
 import type { CloseWithoutPayingView, TillApi } from "./api/client.js";
 import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -436,6 +437,29 @@ it.each([
   );
   await press(el);
   expect(footLine(el)).toBe(`${named}This order already has a card payment in progress.`);
+});
+
+it("drops the other bill's name when a later refusal is not about it", async () => {
+  const { el } = await openClose(
+    closeApi({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 3 })]),
+      closeWithoutPaying: vi
+        .fn()
+        .mockRejectedValueOnce({
+          code: "order.payment_in_flight",
+          status: 409,
+          workingOrderId: "wo-5",
+        })
+        .mockRejectedValue({ code: "draft.out_of_date", status: 409, workingOrderId: "wo-4" }),
+    }),
+  );
+  await press(el);
+  expect(footLine(el)).toBe("Bill 3: This order already has a card payment in progress.");
+
+  await press(el);
+  await expect.poll(() => footLine(el)).toBe(codeMessage("draft.out_of_date"));
 });
 
 it("draws the box's own refusal in the view with the button unavailable", async () => {
