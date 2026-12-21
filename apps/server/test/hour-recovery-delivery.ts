@@ -34,10 +34,5 @@ export async function keepHourRecoveryDocument(
     documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
   };
   await host.recoveryDelivery.registerRecoveryDocumentDelivery(owner, { ...ref, statement });
-  await host.recoveryDelivery.confirmRecoveryDocumentKept(
-    owner,
-    { ...ref, kept: true },
-    await host.owner.reconfirm(owner, password, "activation"),
-  );
   return { ...staged, statement, ref };
 }

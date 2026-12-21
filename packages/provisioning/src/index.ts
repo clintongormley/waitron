@@ -134,7 +134,6 @@ export {
   readFirstSetupRecoveryDeliverySnapshot,
   type RecoveryDeliveryReference,
   type RecoveryDeliveryInput,
-  type RecoveryKeptInput,
 } from "./first-setup-recovery-delivery.js";
 
 export {

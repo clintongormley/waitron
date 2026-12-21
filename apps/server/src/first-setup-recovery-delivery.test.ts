@@ -218,19 +218,12 @@ async function documentFixture() {
   };
   const register = (value = { ...ref, statement }) =>
     f.host.recoveryDelivery.registerRecoveryDocumentDelivery(f.owner, value);
-  const kept = async (value = { ...ref, kept: true as const }) =>
-    f.host.recoveryDelivery.confirmRecoveryDocumentKept(
-      f.owner,
-      value,
-      await f.host.owner.reconfirm(f.owner, PASSWORD, "activation"),
-    );
   return {
     ...f,
     staged,
     ref,
     statement,
     register,
-    kept,
     path: join(f.stateDir, "flows/setup/record.json"),
   };
 }
@@ -346,31 +339,6 @@ it("a refused secret-bearing API document logs no raw key, password or PDF", asy
   }
 });
 
-it.each(["stageId", "inputDigest", "bindingDigest", "documentDigest"] as const)(
-  "a changed %s cannot confirm keeping another document",
-  async (field) => {
-    const f = await documentFixture();
-    await f.register();
-    await expect(
-      f.kept({
-        ...f.ref,
-        [field]: field === "stageId" ? "00000000-0000-4000-8000-000000000000" : "b".repeat(64),
-        kept: true,
-      }),
-    ).rejects.toMatchObject({ code: "setup.not_ready" });
-    expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  },
-);
-
-it("a declined kept flag refuses without starting activation", async () => {
-  const f = await documentFixture();
-  await f.register();
-  await expect(f.kept({ ...f.ref, kept: false as never })).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-});
-
 it("an edited public statement cannot reuse the original document binding", async () => {
   const f = await documentFixture();
   await expect(
@@ -392,24 +360,9 @@ it.each(["stageId", "inputDigest"] as const)(
   },
 );
 
-it("an expired kept grant refuses and a fresh explicit kept confirmation restores the delivery grant", async () => {
-  const f = await documentFixture();
-  await f.register();
-  await f.kept();
-  vi.advanceTimersByTime(300000);
-  await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  await f.kept();
-  await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-});
-
 it("an empty never-activated setup deletes its recovery document when starting again", async () => {
   const f = await documentFixture();
   await f.register();
-  await f.kept();
   await suite.db.archiveTo(join(f.venueDir, "venue.db"));
   const inspection = await f.host.resolution.inspectFirstSetupResolution();
   expect(inspection.emptyDatabase).toBe(true);
@@ -441,10 +394,9 @@ it("an empty never-activated setup deletes its recovery document when starting a
   ).resolves.toBeDefined();
 });
 
-it("reissues an unfinished key without another hour selection and requires a newly kept document", async () => {
+it("reissues an unfinished key without another hour selection and requires delivery for the replacement", async () => {
   const f = await documentFixture();
   await f.register();
-  await f.kept();
   const state = await f.host.store.read();
   const fiscalBefore = await allocationRows(suite.db);
   const replacement = await f.host.keys.reissueInitialNodeKey(
@@ -454,7 +406,7 @@ it("reissues an unfinished key without another hour selection and requires a new
   expect(await f.host.store.read()).toEqual(state);
   expect(await allocationRows(suite.db)).toEqual(fiscalBefore);
   expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
+  await expect(f.host.recoveryDelivery.checkDelivery(f.owner, MODULE)).rejects.toMatchObject({
     code: "setup.not_ready",
   });
   expect(JSON.parse(await readFile(f.path, "utf8")).recoveryManifests[MODULE].stage).not.toEqual(
@@ -476,17 +428,8 @@ it("reissues an unfinished key without another hour selection and requires a new
       statement,
     }),
   ).resolves.toBeUndefined();
-  await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  await expect(f.kept()).rejects.toMatchObject({ code: "setup.not_ready" });
-  await f.host.recoveryDelivery.confirmRecoveryDocumentKept(
-    f.owner,
-    { ...reference, kept: true },
-    await f.host.owner.reconfirm(f.owner, PASSWORD, "activation"),
-  );
   expect(await f.host.keys.readStage(f.owner)).toEqual(replacement.stage);
-  await expect(f.host.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
+  await expect(f.host.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
   expect(await f.host.store.read()).toEqual(state);
   expect(await allocationRows(suite.db)).toEqual(fiscalBefore);
   expect(f.counts()).toEqual({ activations: 0, publications: 0 });

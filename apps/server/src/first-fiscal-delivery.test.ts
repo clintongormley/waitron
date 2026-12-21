@@ -258,7 +258,7 @@ it("an interrupted public-chunk write cannot publish or grant an incomplete hist
 });
 describe("configured hour delivery", () => {
   const venue = useVenueDb({ migrations: TEST_MIGRATIONS });
-  it("the configured host routes the kept-document grant into real module preparation", async () => {
+  it("the configured host checks the saved document before real module preparation", async () => {
     vi.useFakeTimers({ toFake: ["Date", "performance"] });
     vi.setSystemTime(new Date("2026-10-16T11:40:00Z"));
     const f = await hourFirstFiscalFixture({
@@ -271,7 +271,7 @@ describe("configured hour delivery", () => {
     const host = f.host;
     const prepare = () =>
       host.coordinator.run(async (hold) => {
-        await host.recoveryDelivery.consume(f.ownerAttempt, f.module, hold);
+        await host.recoveryDelivery.checkDelivery(f.ownerAttempt, f.module, hold);
         return withOperationAuthority(f.context.binding, f.context.administratorId, (authority) =>
           withPreparedModuleOperations(
             host.modules,
@@ -283,7 +283,7 @@ describe("configured hour delivery", () => {
         );
       });
     await expect(prepare()).resolves.toBe(true);
-    await expect(prepare()).rejects.toMatchObject({ code: "setup.not_ready", params: {} });
+    await expect(prepare()).resolves.toBe(true);
   });
 });
 it("keeps a public history larger than the legacy grant file in separately bounded chunks", async () => {

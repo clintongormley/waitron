@@ -239,8 +239,6 @@ function boundedPublic(value: unknown, depth = 0): void {
     boundedPublic(item, depth + 1);
   }
 }
-/** The staged master key exists only in memory until publication, so its backup key is written
- * when it is shown. */
 export function mountSetupFirstFiscalApi(
   app: Hono,
   host: FirstFiscalHost,
