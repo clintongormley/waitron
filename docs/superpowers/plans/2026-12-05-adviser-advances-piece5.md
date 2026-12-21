@@ -231,6 +231,11 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    Refund to card (owner, answer 1: later item, with taking a booking's payment on the reader).
    Gone everywhere: "You send the money back yourself. Waitron records the refund.", "If you refund
    it, …", "paid in advance", "Mark no-show", "Keep the payment", "Give it back", "Stop".
+   _Changed 21 Dec 2026 (watcher, questions.md 03:20; the answer change accepted 04:35): after a
+   partial correction the sentence adds "; {left} of it is left."; a booking holding both kinds
+   reads "a corrected receipt and a corrected invoice"; when the dialog said emailed and one could
+   not go, the list's floating red box says "Corrected receipt|invoice|receipt and invoice: not
+   sent"; and No-show and Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
 4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
    "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
    {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES
