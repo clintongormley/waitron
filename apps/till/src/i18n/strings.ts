@@ -2788,6 +2788,7 @@ export const en = {
   "bill_pay.last_checked": "Last checked {time}.",
   "bill_pay.count_paid": "Count as paid",
   "bill_pay.no_answer": "No answer",
+  "bill_pay.unanswered_card": "The card of {amount} got no answer and may have gone through.",
   "bill_pay.counted_pending": "Pending: no answer yet",
   "bill_pay.state_pending": "No answer yet",
   "bill_pay.state_failed": "Failed",
@@ -5916,6 +5917,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.no_answer": "Sin respuesta",
+  "bill_pay.unanswered_card":
+    "La tarjeta de {amount} no ha tenido respuesta y puede que se haya cobrado.",
   "bill_pay.counted_pending": "Pendiente: sin respuesta aún",
   "bill_pay.state_pending": "Sin respuesta aún",
   "bill_pay.state_failed": "Fallido",

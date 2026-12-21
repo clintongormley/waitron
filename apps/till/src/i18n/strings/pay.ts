@@ -179,6 +179,8 @@ export const catalanPay = {
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "bill_pay.count_paid": "Dona per pagat",
   "bill_pay.no_answer": "Sense resposta",
+  "bill_pay.unanswered_card":
+    "La targeta de {amount} no ha tingut resposta i pot ser que s’hagi cobrat.",
   "bill_pay.counted_pending": "Pendent: encara sense resposta",
   "bill_pay.state_pending": "Encara sense resposta",
   "bill_pay.state_received": "Cobrat",

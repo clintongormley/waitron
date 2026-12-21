@@ -1896,7 +1896,8 @@ tap **Card**, then **Take another**. If the waiting card covers everything left 
 **If the reader stops waiting**, the card may still go through. When **Count as paid** appears
 on **Pay** or at the **Counter**, you can leave the card pending and count it towards the bill.
 If that covers the bill, **Paid** shows the pending card without a tick. **Check again** still
-checks the original payment. If the card is later declined, open the bill and collect what it owes.
+checks the original payment. If the card is later declined, reopen the bill in
+**Find a bill or receipt**. The card amount includes any tip. Collect only what the bill still owes.
 
 You can also take a replacement payment. If both go through, refund the excess.
 

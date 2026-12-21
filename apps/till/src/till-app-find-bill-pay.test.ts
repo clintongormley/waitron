@@ -3228,6 +3228,9 @@ it.each([
     const button = (selector: string) =>
       dialog(el)?.shadowRoot?.querySelector<HTMLElement>(selector);
     await vi.waitFor(() => expect(button("[data-count-paid]")).toBeTruthy());
+    expect(dialog(el)?.shadowRoot?.querySelector("wt-form-actions")?.error).toBe(
+      `The card of ${money("52.00")} got no answer and may have gone through.`,
+    );
     expect(button("[data-check-pending]")).toBeTruthy();
     button(choice === "replace" ? "[data-quiet-pay-cash]" : "[data-count-paid]")!.click();
     await flush(el, 8);
@@ -3247,5 +3250,46 @@ it.each([
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     }
+  },
+);
+
+it.each(["collection", "table", "Counter"] as const)(
+  "Find a bill shows the failed card with tip separately from the debt on %s",
+  async (route) => {
+    const row = {
+      ...found,
+      partyId: route === "Counter" ? null : found.partyId,
+      collectionStatus: route === "collection" ? found.collectionStatus : null,
+      state: "part-paid" as const,
+      total: "120.00",
+      paid: "80.00",
+      stillOwed: "40.00",
+      failedCountedCard: "42.00",
+    };
+    const boxBalance = {
+      ...owing,
+      total: row.total,
+      received: row.paid,
+      outstanding: row.stillOwed,
+    };
+    const { el, api, posts } = await findBill(
+      [],
+      {},
+      { boxBalance, smallScreen: route === "Counter" },
+    );
+    emit(windowOf(el)!, "find-bill-close");
+    await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+    vi.mocked(api.getFindBill).mockResolvedValue(row);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+    if (route !== "table") {
+      await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("40.00"));
+      await openPay(el);
+    }
+    const panel = () => pay(el) ?? contribution(el);
+    await expect
+      .poll(() => panel()?.shadowRoot?.querySelector("wt-form-actions")?.error)
+      .toBe(`The ${money("42.00")} card payment was not charged. ${money("40.00")} is still owed.`);
+    expect(panel()?.amount).toBe("40.00");
+    expect(posts).toEqual([]);
   },
 );

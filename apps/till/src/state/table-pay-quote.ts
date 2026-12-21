@@ -34,7 +34,7 @@ export interface PayingOrder {
   found?: {
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
-    invoice?: StoredInvoice;
+    invoice?: StoredInvoice & { failedCountedCard?: string };
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

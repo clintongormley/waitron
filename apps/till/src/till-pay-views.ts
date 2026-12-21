@@ -27,6 +27,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { BillBalance, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
+import { failedCard } from "./state/counter-owed.js";
 export class TillPayViews {
   constructor(private readonly options: TillApp["viewOptions"]) {}
   paymentSlip(
@@ -119,7 +120,7 @@ export class TillPayViews {
         .preview=${open.preview}
         .quoteContext=${quiet ? this.options.paymentChecks().billPayQuoteContext(open) : ""}
         .checkedQuote=${open.quote ?? null}
-        .refusal=${open.refusal}
+        .refusal=${open.refusal ?? failedCard(open.found?.invoice?.failedCountedCard, open.balance?.outstanding)}
         .taken=${open.taken}
         .partyBills=${this.options.bill.partyBills}
         .replacePending=${(id: string, done: (balance: BillBalance) => void) => results.checkPending(open, id, "replace", done)}
@@ -349,7 +350,7 @@ export class TillPayViews {
       .checkingReader=${this.options.checkingReaderDialog() === open.id}
       .readerStop=${this.options.directReaderControl(open.billId, open.id)}
       .pendingSimulationOutcome=${this.options.cardProvider() === "simulator" ? this.options.app.api.pendingSimulationOutcome(open.billId) : undefined}
-      .refusal=${open.refusal}
+      .refusal=${open.refusal ?? failedCard(found?.failedCountedCard, view.amount)}
       .confirmation=${this.options.found.unanswered.get(open.billId)}
       .canPayInParts=${canPayInParts}
       .deferredOffered=${view.deferredOffered}

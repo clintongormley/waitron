@@ -47,7 +47,7 @@ import {
   separateRow,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
@@ -277,7 +277,12 @@ export class BillPayEntry {
       way: !reviewingAmount,
       tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),
     });
-    const line = html`${this.opts.warnings("message")}${this.#footLine(feedback)}`;
+    const warning = replacement
+      ? fill(t("bill_pay.unanswered_card"), {
+          amount: this.opts.money(moneyPlus(replacement.applied, replacement.tip)),
+        })
+      : "";
+    const line = html`${this.opts.warnings("message")}${this.#footLine(feedback || warning)}`;
     const review = () => {
       if (this.pay.busy || this.charge.openingQuote() !== quote || !quoted) return;
       this.opts.setItemsReview(true);

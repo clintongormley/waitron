@@ -216,6 +216,7 @@ export const galicianPay = {
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.no_answer": "Sen resposta",
+  "bill_pay.unanswered_card": "A tarxeta de {amount} non tivo resposta e pode que se cobrase.",
   "bill_pay.counted_pending": "Pendente: aínda sen resposta",
   "bill_pay.state_pending": "Aínda sen resposta",
   "bill_pay.state_received": "Recibido",

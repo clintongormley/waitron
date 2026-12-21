@@ -209,7 +209,8 @@ with Lane P’s `2026-12-16-card-no-answer/` frames 10–14 (owner, 17 December 
 draft is open by 09:29, take frame 14 (the Find a bill reply and all reopening
 routes including Counter) into 3c-2 with its own Land-check. Continue 10–13.
 
-- Use `bill_pay.late_not_charged` for the failed card, keeping the debt separate.
+- Keep `bill_pay.late_not_charged` for the live decline. On reopening use
+  `staff_notice.card.not_charged` so the tip is separate from the debt.
 - Use `bill_pay.counted_pending` for a counted card awaiting confirmation.
 - Use `bill_pay.last_checked` for the last check time.
 - Use `bill_pay.recheck` for the action on the result.
@@ -261,6 +262,8 @@ files:
 - apps/till/src/screens/found-bill-reopen.ts
 - apps/till/src/state/pending-card-watch.ts
 - apps/till/src/state/counter-owed.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/till-app-find-bill.test.ts
 - apps/till/src/till-app-counter-*.test.ts
 - apps/till/src/widgets/tender-pay-pending.ts
 - docs/superpowers/specs/2026-12-16-a2092-card-no-answer.md
