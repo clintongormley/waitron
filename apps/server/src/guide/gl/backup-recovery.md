@@ -1,4 +1,4 @@
-# Recupera desde unha copia de seguridade
+# Recupera unha copia de seguridade
 
 Conserva o paquete de recuperación de cada chave mestra que aínda precisen as túas copias de seguridade.
 
@@ -72,7 +72,7 @@ Cando restaures un ficheiro de copia, mantén aberta esta páxina mentres o serv
 
 Despois escolle **Revisa a copia**. A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo** ou **Preparación ou demostración**. **Máis sobre esta copia** amosa o resto. O servidor restaurado funciona nese modo. Comproba eses datos antes de continuar. Mantén separados os contornos de produción e preprodución. Se o manifesto está danado ou incompleto, escolle outra copia completa. Se o formato non é compatible, instala unha versión de Waitron que o admita antes de volver intentalo.
 
-En «Restaurar esta copia de seguridade?», comproba de cando é a copia. Para a localización das copias de seguridade, **Desconhecida** significa que o servidor non ten a data da última escritura nesa localización. Poden faltar vendas e cambios recentes. A restauración substitúe a base de datos deste servidor. Perderás as vendas e os cambios posteriores á copia.
+En «Restaurar esta copia de seguridade?», comproba de cando é a copia. Para a localización das copias de seguridade, **Descoñecida** significa que o servidor non ten a data da última escritura nesa localización. Poden faltar vendas e cambios recentes. A restauración substitúe a base de datos deste servidor. Perderás as vendas e os cambios posteriores á copia.
 
 En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre.
 
@@ -140,7 +140,7 @@ Mantén o servidor anterior apagado e desconectado da rede. Se volve arrancar an
 
 Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no historial](fiscal-filing.md#missing-history). En **Cambios de identidade sen traspaso** figura a restauración coa última factura que contén a copia, se a hai. O servidor anterior puido emitir facturas posteriores que non están na copia. Na caixa, se unha conta estaba aberta na copia, aparece a pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala. Esas contas aparecen en [**Contas anteriores a un traspaso ou a unha restauración**](servers.md#reconciliation), en **Intervalos do traspaso**.
 
-Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas que a AEAT ten e que este servidor non emitiu aparecen en **Facturas que ten a AEAT e que non emitiu este servidor**. Escolle **Exporta estes casos para a asesoría fiscal** e entrégalle o ficheiro. Evita volver rexistrar esas vendas, porque a AEAT xa as ten.
+Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas que a AEAT ten e que este servidor non emitiu aparecen en **Facturas que ten a AEAT e que non emitiu este servidor**. Escolle **Exporta estes casos para a asesoría fiscal** e entrégalle o ficheiro. Non volvas rexistrar esas vendas, porque a AEAT xa as ten.
 
 ## Un conflito de facturación nun servidor en marcha {#invoice-conflict}
 

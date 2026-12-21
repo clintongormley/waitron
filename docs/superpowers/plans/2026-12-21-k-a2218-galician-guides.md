@@ -70,8 +70,10 @@ Allow three hours per PR and under 1,000 changed lines except for Table service.
 
 ### 05 · Servers and recovery · 879 lines
 
+On 22 December the watcher cleared one Setup string correction in this batch. The guide and Setup both show “Descoñecida” when the backup date is unknown.
+
     Land-check:
-    product: 0-0
+    product: 1-1
     tests: 4-10
     files:
     - apps/server/src/guide-box-word.test.ts
@@ -83,6 +85,8 @@ Allow three hours per PR and under 1,000 changed lines except for Table service.
     - apps/server/src/guide/ca/table-service.md
     - apps/server/src/guide/es/appearance.md
     - apps/server/src/guide/es/card-readers.md
+    - apps/server/src/guide/es/content-and-images.md
+    - apps/setup/src/i18n/strings/restore-gl.ts
     - apps/server/src/guide/es/modules.md
     - apps/server/src/guide/es/products.md
     - apps/server/src/guide/es/table-service.md

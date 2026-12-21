@@ -18,7 +18,7 @@ Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mens
 
 ## Exportación da configuración {#configuration-export}
 
-Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, sigue [Recupera desde unha copia de seguridade](backup-recovery.md#source).
+Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, sigue [Recupera unha copia de seguridade](backup-recovery.md#source).
 
 Se usas o modo Preparación cunha conexión activa con Cloud, só podes exportar cando cada carta publicada coincide co seu borrador. Abre **Revisa e publica** para ver os cambios. Podes publicalos ou editar o borrador para que coincida coa carta publicada.
 
@@ -30,7 +30,7 @@ Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósi
 
 Escolle os días e a hora, cantas copias queres conservar e que antigüidade máxima poden ter. Deixa seleccionada a opción **Deixa que escolla o servidor (tras o peche e os informes do día)** se queres facer as copias despois do peche e dos informes do día. Despois escolle **Activa as copias de seguridade**.
 
-Se a mensaxe sobre os controis indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
+Se a mensaxe por riba dos controis indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
 
 Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
 

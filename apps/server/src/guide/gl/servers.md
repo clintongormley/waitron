@@ -8,7 +8,7 @@ Nun móbil ou nunha tableta Android, a páxina pode indicar primeiro que non se 
 
 Se ves **Este é o servidor de reserva do local**, abre o servidor principal para acceder ás pantallas e aos datos do restaurante. Usa **Abre o servidor principal** cando apareza na páxina. O servidor de reserva non fai vendas nin ofrece acceso ao panel.
 
-Na páxina do servidor de reserva tamén podes ver se este pode contactar co principal. Se o principal deixou de responder, a páxina indica desde cando e enlaza á [páxina de cambio](servers.md#emergency). Se indica que o servidor de reserva non pode contactar co principal, revisa o cable de rede de cada servidor. Ata que poida contactar con el, o de reserva non podería substituílo se o principal fallase.
+Na páxina do servidor de reserva tamén podes ver se este pode contactar co principal. Se o principal deixou de responder, a páxina indica canto tempo leva sen responder e enlaza á [páxina de cambio](servers.md#emergency). Se indica que o servidor de reserva non pode contactar co principal, revisa o cable de rede de cada servidor. Ata que poida contactar con el, o de reserva non podería substituílo se o principal fallase.
 
 ## Engade un servidor de reserva {#adding-a-spare}
 
@@ -115,9 +115,9 @@ Se ao traspasar o local a reserva indica que non hai bastante espazo no disco, e
 
 Antes de que paren as vendas, este servidor comproba os datos do seu local. Se a comprobación rexeita o traspaso, escolle **Detén** e segue vendendo aquí. Conserva este servidor e os seus datos. Podes volver intentar o traspaso máis tarde. Se segue a rexeitalo, mantén o local neste servidor. Para un cambio urxente, sigue o [procedemento de emerxencia](servers.md#emergency) cunha copia de seguridade que funcione.
 
-Mantén conectados os dous servidores. A páxina de traspaso ábrese na reserva e amosa o progreso. Cando a copia estea lista, introduce os datos da mesma conta de Administrador e escolle **Continúa á comprobación do reloxo**. Marca **Estes datos son correctos.** e escolle **Continúa**. Agarda mentres a páxina compara os reloxos. Se a reserva non pode comprobar a súa hora por internet, a páxina amosa primeiro a hora da reserva e a deste dispositivo, ambas no fuso horario do local. Comproba que as dúas son correctas e escolle **Confirma a hora**. Se os reloxos non coinciden, a páxina pregunta cal é a hora correcta. **Este dispositivo** pon a reserva en hora co dispositivo que estás a usar e a páxina continúa. Se escolles **O servidor** ou **Ningunha das dúas horas é correcta**, corrixe a hora deste dispositivo e volve conectar. Escolle **Continúa** para iniciar o local na reserva. Un código do autenticador dura menos dun minuto. Se caduca antes de que a páxina o use, pídeche que comprobes o contrasinal e o código. Introduce un código novo e escolle **Téntao de novo** para continuar. Antes de premer **Continúa**, **Edita estes datos** volve ao inicio de sesión. Se a páxina indica que este servidor está a reiniciarse, déixaa aberta ata que apareza **Continúa neste servidor**. Os pagamentos xa rexistrados quedan na copia trasladada.
+Mantén conectados os dous servidores. A páxina de traspaso ábrese na reserva e amosa o progreso. Cando a copia estea lista, introduce os datos da mesma conta de Administrador e escolle **Continúa á comprobación do reloxo**. Marca **Estes datos son correctos.** e escolle **Continúa**. Agarda mentres a páxina compara os reloxos. Se a reserva non pode comprobar a súa hora por internet, a páxina amosa primeiro a hora da reserva e a deste dispositivo, ambas no fuso horario do local. Comproba que as dúas son correctas e escolle **Confirma a hora**. Se os reloxos non coinciden, a páxina pregunta cal é a hora correcta. **Este dispositivo** pon a reserva en hora co dispositivo que estás a usar e a páxina continúa. Se escolles **O servidor** ou **Ningunha das dúas horas é correcta**, corrixe a hora deste dispositivo e volve conectar. Escolle **Continúa** para iniciar o local na reserva. Un código do autenticador dura menos dun minuto. Se caduca antes de que a páxina o use, pídeche que comprobes o contrasinal e o código. Introduce un código novo e escolle **Téntao de novo** para continuar. Antes de premer **Continúa** na comprobación do reloxo, **Edita estes datos** volve ao inicio de sesión. Se a páxina indica que este servidor está a reiniciarse, déixaa aberta ata que apareza **Continúa neste servidor**. Os pagamentos xa rexistrados quedan na copia trasladada.
 
-Se se perde unha resposta na páxina Servidores, mantén aberta a xanela e escolle **Comproba o progreso**. Podes recargar a páxina de traspaso na reserva para ver o progreso. Evita comezar outro traspaso. Se aparece unha mensaxe de espera, indica o que ocorreu no último intento. Mantén os dous servidores conectados mentres volven intentalo. Se segue a fallar a comprobación da copia, consulta [como cambiar a un servidor de reserva](servers.md#emergency).
+Se se perde unha resposta na páxina Servidores, mantén aberta a xanela e escolle **Comproba o progreso**. Podes recargar a páxina de traspaso na reserva para ver o progreso. Non comeces outro traspaso. Se aparece unha mensaxe de espera, indica o que ocorreu no último intento. Mantén os dous servidores conectados mentres volven intentalo. Se segue a fallar a comprobación da copia, consulta [como cambiar a un servidor de reserva](servers.md#emergency).
 
 ## Despois do traspaso {#after-hand-over}
 
@@ -143,7 +143,7 @@ Se a páxina indica que o principal non puido gardar parte das horas traballadas
 
 Se hai diferenzas noutros datos devoltos, mantén os dous servidores acendidos cos datos intactos. A API interna só permite aceptar as diferenzas de pagamento que cumpran os requisitos. Unha persoa co rol de Administrador pode consultalas con GET `/management-api/return-clashes` no principal e aceptar unha con POST `/management-api/return-clashes/:clashId/accept`, indicando `actionKey` e `reason`. Aínda non hai unha pantalla para esta operación. Despois, apaga e acende o servidor detido para volver intentalo. Cada novo lote no que se atopa un conflito precisa a súa propia aceptación. Só conta o grupo exacto que se aceptou.
 
-Se a páxina avisa dunha diferenza de hora, comproba os reloxos dos dous servidores e mantén ambos acendidos mentres se volve intentar a devolución. Conserva os datos do servidor anterior.
+Se a páxina avisa dunha diferenza de hora, comproba os reloxos dos dous servidores e mantén ambos acendidos mentres se volve intentar a devolución. Non borres o servidor anterior.
 
 A páxina aparece en castelán se o teu navegador prefire o castelán, e en inglés nos demais casos.
 
@@ -211,7 +211,7 @@ Se restauras unha copia feita antes de conectar con Cloud, abre **Servizos na nu
 
 Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción engade o local a Waitron Cloud como un local novo.
 
-Se **Servizos na nube** indica **Caducou a demostración de Cloud.**, podes seguir usando a demostración no servidor.
+Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 
 Se Cloud indica que outro servidor se fixo cargo do local e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
 
@@ -237,7 +237,7 @@ Abre **Sistema → Servizos na nube** no servidor principal e consulta **Arranqu
 
 Se o arranque está desactivado, o plan Conectado non está activo ou falta un método de pagamento, abre a conta de Cloud para corrixilo. **Cloud aínda non pode arrancar este local.** indica que o aloxamento non está dispoñible para este local. Os datos anteriores indícanse como tales. O prezo diario é aproximado e non inclúe o IVE.
 
-Co permiso para xestionar servidores, a tarxeta tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. Para iniciar o local, usa o enderezo de Cloud que figura na tarxeta.
+Co permiso para xestionar servidores, a tarxeta tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. A tarxeta non inicia o local.
 
 Se o servidor principal deixa de responder, mantén a caixa aberta. Cando a pantalla vermella ofreza **Inicia o local na nube**, escolle esa opción para ver un código QR do enderezo de Cloud. Escanéao co móbil ou escolle **Abre aquí** para saír da caixa e abrilo neste navegador. **Pecha** volve á caixa.
 
