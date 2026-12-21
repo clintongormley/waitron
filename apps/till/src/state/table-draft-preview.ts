@@ -13,6 +13,7 @@ type Authority = {
   draftId: string;
   draftRevision: number;
   held?: Held;
+  ordered?: readonly DraftLineInput[];
 };
 
 /** A removal whose save is held: `key` tells one removal from the next; `lines` are what to price. */
@@ -28,6 +29,7 @@ export function draftPreviewAuthority({
   routingRevision,
   others,
   held,
+  ordered,
 }: {
   api: TillApi | undefined;
   bill: PartyBill | undefined;
@@ -38,6 +40,7 @@ export function draftPreviewAuthority({
   routingRevision: number | null;
   others: readonly { id: string; revision: number }[];
   held?: Held;
+  ordered?: readonly DraftLineInput[];
 }): Authority | undefined {
   if (
     api === undefined ||
@@ -66,6 +69,7 @@ export function draftPreviewAuthority({
     billRevision: bill.revision,
     draftId: edit.draftId,
     draftRevision: edit.draftRevision,
+    ...(ordered === undefined ? {} : { ordered }),
     ...(held === undefined ? {} : { held }),
   };
 }
@@ -102,7 +106,10 @@ export class TableDraftPreview {
       next?.billRevision === current?.billRevision &&
       next?.draftId === current?.draftId &&
       next?.draftRevision === current?.draftRevision &&
-      next?.held?.key === current?.held?.key
+      next?.held?.key === current?.held?.key &&
+      next?.ordered?.length === current?.ordered?.length &&
+      (next?.ordered === undefined ||
+        next.ordered.every((line, index) => line.id === current?.ordered?.[index]?.id))
     )
       return;
     this.#current = next;
@@ -131,15 +138,11 @@ export class TableDraftPreview {
     const limit = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
     try {
       const options = { signal: limit.signal };
+      const lines = target.ordered ?? target.held?.lines;
       const quote =
-        target.held === undefined
+        lines === undefined
           ? await target.api.getDraftPreview(target.partyId, target.billId, options)
-          : await target.api.previewDraftLines(
-              target.partyId,
-              target.billId,
-              target.held.lines,
-              options,
-            );
+          : await target.api.previewDraftLines(target.partyId, target.billId, lines, options);
       if (
         this.#current === target &&
         quote.billId === target.billId &&

@@ -16,6 +16,7 @@ import {
   tableSetMenuBill,
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
+import { toDraftLineInput } from "../state/draft-lines.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { t } from "../i18n/t.js";
 import type { SetMenuDiscountChoice } from "./table-set-menu-discount.js";
@@ -25,6 +26,7 @@ interface TableOrderSetMenuOptions {
   readonly host: TillTableOrderScreen;
   readonly shownBill: PartyBill | undefined;
   draftLines(): readonly OrderLine[];
+  sendOrder(lines: readonly OrderLine[]): OrderLine[];
   held(): Held | undefined;
   nameForLine(line: TabLine): string;
   adjustable(): boolean;
@@ -70,6 +72,14 @@ export class TableOrderSetMenuDisplay {
     return Object.fromEntries(this.options.host.courses.map(({ id, name }) => [id, name]));
   }
 
+  #previewLines(draft: readonly OrderLine[]) {
+    const held = this.options.held();
+    if (draft.length < 2 || draft.some((line) => line.draftLineId === undefined)) return { held };
+    const ordered = this.options.sendOrder(draft);
+    if (ordered.every((line, index) => line === draft[index])) return { held };
+    return { held, ordered: ordered.map(toDraftLineInput) };
+  }
+
   refresh(): void {
     const { host } = this.options;
     const bill = this.options.shownBill;
@@ -92,7 +102,7 @@ export class TableOrderSetMenuDisplay {
             edit: host.billEdit,
             routingRevision: host.routingRevision,
             others: host.otherDrafts,
-            held: this.options.held(),
+            ...this.#previewLines(draft),
           })
         : undefined,
     );

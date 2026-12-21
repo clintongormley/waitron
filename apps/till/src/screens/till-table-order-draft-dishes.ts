@@ -352,10 +352,14 @@ export class TableOrderDraftDishes {
   }
 
   draftLayout(store: WorkingOrderStore): LayoutGroup[] {
+    return this.#layout(store.lines);
+  }
+
+  #layout(lines: readonly OrderLine[]): LayoutGroup[] {
     return draftLayout({
       lines: this.#host.tablePayFirst
-        ? store.lines.map((line) => ({ ...line, place: { kind: "fire" } }))
-        : store.lines,
+        ? lines.map((line) => ({ ...line, place: { kind: "fire" } }))
+        : lines,
       courses: this.#host.courses,
       groups: this.#host.groups,
       locale: currentLocale(),
@@ -705,7 +709,20 @@ export class TableOrderDraftDishes {
     );
   }
 
-  /** Whether it dispatched `submit-draft`. */
+  sendOrder(draft: readonly OrderLine[]): OrderLine[] {
+    const lines = this.#displayOrder(draft);
+    if (this.#host.tablePayFirst) return lines;
+    return sendAllGroups(lines, this.#host.groups, () => true).flatMap(({ indexes }) =>
+      indexes.map((index) => lines[index]!),
+    );
+  }
+
+  #displayOrder(lines: readonly OrderLine[]): OrderLine[] {
+    return this.#layout(lines).flatMap((group) =>
+      group.sections.flatMap((section) => section.indexes.map((index) => lines[index]!)),
+    );
+  }
+
   submitArrangement(store: WorkingOrderStore, selectedOnly: boolean): boolean {
     if (
       !this.#host.isConnected ||
@@ -718,9 +735,7 @@ export class TableOrderDraftDishes {
         (selectedOnly || !this.#host.takesPayment || !this.options.payOffered()))
     )
       return false;
-    const lines = this.draftLayout(store).flatMap((group) =>
-      group.sections.flatMap((section) => section.indexes.map((index) => store.lines[index]!)),
-    );
+    const lines = this.#displayOrder(store.lines);
     const sendable = (index: number) => this.draftSendable(lines[index]!);
     if (this.#host.tablePayFirst && !lines.every((line) => this.draftSendable(line))) return false;
     const groups = this.#host.tablePayFirst

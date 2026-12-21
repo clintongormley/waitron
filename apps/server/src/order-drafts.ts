@@ -967,7 +967,7 @@ export async function submitDraft(
       await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
       const stored = await storedLines(tx, [id]);
       const lines = stored.map(({ line }) => line);
-      const known = new Set(lines.map((line) => line.id));
+      const known = new Map(lines.map((line) => [line.id, line]));
       const named = new Set<string>();
       for (const lineId of groups.flatMap((group) => group.lineIds)) {
         if (!known.has(lineId) || named.has(lineId)) throw invalid("groups");
@@ -992,16 +992,15 @@ export async function submitDraft(
       await assertPartyAllergyAnswered(tx, partyId);
       const { assigned, offers } = await draftRoundFacts(tx, partyId, lines);
       const positionOf = new Map(lines.map(({ id }, position) => [id, position]));
-      const freshGroups = groups.map(({ lineIds }) => {
-        const selected = new Set(lineIds);
-        return normaliseDraftLines(
+      const freshGroups = groups.map(({ lineIds }) =>
+        normaliseDraftLines(
           shapeDraftRound(
-            lines.filter((line) => selected.has(line.id)),
+            lineIds.map((lineId) => known.get(lineId)!),
             assigned,
             offers,
           ),
-        );
-      });
+        ),
+      );
       const placed = await placeGroups(
         tx,
         cfg,
