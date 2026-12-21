@@ -6,7 +6,8 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import * as receipts from "./receipt-print.js";
-import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -56,6 +57,7 @@ import {
   fiscalRecordCount,
   send,
   statusOf,
+  seatedWith,
   tabWith,
   tendersOfBill,
   type BillVenue,
@@ -180,6 +182,55 @@ async function providerRowOf(billPaymentId: string) {
   );
   return row;
 }
+
+async function settleInTwoShares(billId: string) {
+  const sales = () =>
+    venue.db.all<{
+      id: string;
+      counterparty_tax_id: string | null;
+      settled_at: string | null;
+    }>(sql`select s.id, s.counterparty_tax_id, t.settled_at
+    from sales s left join sale_settlements t on t.sale_id = s.id
+    where s.working_order_id = ${billId}`);
+  const original = sales();
+  expect(original).toMatchObject([{ settled_at: null }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  for (const shareOf of [2, 1]) {
+    const ask = { kind: "share", shareOf, method: "cash", tendered: "17.50" } as const;
+    expect((await preview(billId, ask)).json).toMatchObject({
+      kind: "allocated",
+      applied: "17.50",
+    });
+    const body = { ...ask, submissionId: randomUUID(), applied: "17.50", tip: "0.00" };
+    const paid = await pay(billId, body);
+    expect(paid.json).toMatchObject({
+      outcome: "received",
+      balance: { outstanding: shareOf === 2 ? "17.50" : "0.00" },
+    });
+    expect((await pay(billId, body)).json).toMatchObject({ outcome: "received" });
+    if (shareOf === 2) expect(sales()).toEqual(original);
+  }
+  expect(sales()).toEqual([{ ...original[0], settled_at: expect.any(String) }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  expect((await tendersOfBill(venue, billId)).map((row) => row.amount)).toEqual([1750, 1750]);
+  return original[0];
+}
+
+it.each(["receipt", "full invoice"])(
+  "settles a %s left unpaid once across two shares",
+  async (kind) => {
+    const { partyId, tabId } = await seatedWith(venue, "Seafood rice");
+    if (kind === "full invoice") {
+      await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
+      await chooseFullInvoice(venue, tabId);
+    }
+    const left = await settledBillSteps(() => venue).leaveUnpaid(partyId, tabId);
+    expect(left.status, JSON.stringify(left.json)).toBe(200);
+    expect(await settleInTwoShares(tabId)).toMatchObject({
+      counterparty_tax_id: kind === "full invoice" ? CUSTOMER_TAX_ID : null,
+    });
+  },
+);
 
 describe("a card on a reader: the three phases (design §5.3)", () => {
   it("reserves the payment while the reader runs, then records it received", async () => {
@@ -596,15 +647,19 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
             throw rollback;
           }),
         ).rejects.toBe(rollback);
-        if (tip) {
-          expect((await cashContribution(billId, "10.00")).json).toMatchObject({
+        if (provider === "stripe") {
+          await settleInTwoShares(billId);
+        } else {
+          if (tip) {
+            expect((await cashContribution(billId, "10.00")).json).toMatchObject({
+              outcome: "received",
+            });
+            expect(await found()).toMatchObject({ failedCountedCard: amount, stillOwed: "25.00" });
+          }
+          expect((await cashContribution(billId, tip ? "25.00" : "35.00")).json).toMatchObject({
             outcome: "received",
           });
-          expect(await found()).toMatchObject({ failedCountedCard: amount, stillOwed: "25.00" });
         }
-        expect((await cashContribution(billId, tip ? "25.00" : "35.00")).json).toMatchObject({
-          outcome: "received",
-        });
         expect(await statusOf(venue, billId)).toBe("settled");
         expect(fiscalRecordCount(venue, billId)).toBe(1);
         expect(await notices()).toEqual([]);
