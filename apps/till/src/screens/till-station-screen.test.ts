@@ -6544,6 +6544,8 @@ describe("moving the dishes a card names", () => {
       const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
       expect(bar.getAttribute("message")).toBe("Table 4 moved to Preparing");
       expect(getComputedStyle(bar).position).toBe("fixed");
+      expect(bar.getBoundingClientRect().bottom).toBe(innerHeight - 26);
+      expect(bar.getBoundingClientRect().height).toBe(60);
       vi.advanceTimersByTime(4000);
       await pressCard(el);
       vi.advanceTimersByTime(4999);

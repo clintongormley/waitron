@@ -93,7 +93,7 @@ export const kitchenUndoStyles = css`
     --wt-color-on-toast-bar: var(--wt-color-bg);
     --wt-color-toast-bar-action: var(--kitchen-undo-action);
     position: fixed;
-    bottom: 26px;
+    bottom: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
