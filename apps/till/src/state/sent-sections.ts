@@ -171,8 +171,7 @@ function compareRows(
   if (aPlace.rank === 2) return readOrder.get(aLeft)! - readOrder.get(bLeft)!;
   const byTime = byNumber(aPlace.when, bPlace.when);
   if (byTime !== 0) return byTime;
-  if (aPlace.rank === 1 && Number.isFinite(aPlace.when) && aLeft.lineNo !== bLeft.lineNo)
-    return aLeft.lineNo - bLeft.lineNo;
+  if (aPlace.rank === 1) return aLeft.lineNo - bLeft.lineNo;
   return aLeft.lineId.localeCompare(bLeft.lineId);
 }
 

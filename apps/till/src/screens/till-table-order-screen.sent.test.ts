@@ -352,7 +352,16 @@ it("serves a fired row's entire active remainder through the table's real event 
 });
 
 it("each fired heading's Serve all sends only its own group's fired rows of this bill, and no held or other-bill row", async () => {
-  const { el } = await sent();
+  const orders = current();
+  let lineNo = 0;
+  const currentOrders = {
+    ...orders,
+    groups: orders.groups.map((group) => ({
+      ...group,
+      rows: group.rows.map((dish) => ({ ...dish, lineNo: ++lineNo })),
+    })),
+  };
+  const { el } = await sent({ currentOrders });
   const events = collect(el, "serve-lines");
   expect(panel(el).shadowRoot!.querySelectorAll("[data-serve-all]")).toHaveLength(3);
   expect(panel(el).shadowRoot!.querySelector("[data-held-group] [data-serve-all]")).toBeNull();
@@ -362,15 +371,15 @@ it("each fired heading's Serve all sends only its own group's fired rows of this
   expect(events.map((e) => e.detail)).toEqual([
     {
       items: [
+        { lineId: "l-croq", quantity: "2" },
         { lineId: "l-beer", quantity: "1" },
         { lineId: "l-bravas", quantity: "1" },
-        { lineId: "l-croq", quantity: "2" },
       ],
     },
     {
       items: [
-        { lineId: "l-fish", quantity: "1" },
         { lineId: "l-steak", quantity: "1" },
+        { lineId: "l-fish", quantity: "1" },
       ],
     },
     { items: [{ lineId: "l-coffee", quantity: "1" }] },
