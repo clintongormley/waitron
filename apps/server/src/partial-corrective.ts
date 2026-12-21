@@ -1,14 +1,16 @@
 import {
+  correctionTargetsFor,
   recordCorrection,
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceDeliveries,
   outgoingMail,
   readLiveSeriesIdTx,
+  saleLines,
   sales,
   type InvoiceCorrectionDelivery,
   type Transaction,
@@ -19,6 +21,7 @@ import {
   decimal,
   decimalToCents,
   negateDecimal,
+  saleId as brandSaleId,
   seriesId as brandSeriesId,
   type Decimal,
   type SaleId,
@@ -31,7 +34,9 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 import {
   deviceMayPrintReceipts,
   enqueueOriginalReceipt,
+  readOriginalReceiptPrints,
   resolveReceiptPrinter,
+  type OriginalReceiptPrint,
 } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import {
@@ -88,6 +93,95 @@ export async function correctiveReceiptPrints(
   return (
     (await deviceMayPrintReceipts(tx, origin.deviceId)) &&
     (await resolveReceiptPrinter(tx, origin)) !== undefined
+  );
+}
+
+export type CorrectionReceiptPrint = OriginalReceiptPrint & {
+  /** The corrective was filed at the device asking. */
+  thisDevice: boolean;
+};
+
+const PRINT_ORDER: readonly OriginalReceiptPrint["status"][] = [
+  "not_queued",
+  "failed",
+  "queued",
+  "printing",
+  "done",
+];
+
+/**
+ * How the receipts a filing printed stand: the corrective `correctiveSaleId` and, for each deposit
+ * whose deduction line it reverses, the newest corrective of that deposit, keeping only receipts'
+ * that were not emailed. Answers the one furthest from printed; undefined when none is left.
+ */
+export async function readFilingReceiptPrint(
+  tx: Transaction,
+  correctiveSaleId: SaleId,
+  deviceId: string | null,
+): Promise<CorrectionReceiptPrint | undefined> {
+  const reversed = alias(saleLines, "reversed");
+  const deposits = await tx
+    .selectDistinct({ id: reversed.deductsSaleId })
+    .from(saleLines)
+    .innerJoin(reversed, eq(reversed.id, saleLines.correctsLineId))
+    .where(and(eq(saleLines.saleId, correctiveSaleId), isNotNull(reversed.deductsSaleId)));
+  const targets = await correctionTargetsFor(
+    tx,
+    deposits.map(({ id }) => brandSaleId(id!)),
+  );
+  const credits = await Promise.all(
+    [...targets.values()].map(async (target) => {
+      const [credit] = await tx
+        .select({ id: sales.id })
+        .from(sales)
+        .where(eq(sales.correctsSaleId, target))
+        .orderBy(desc(sql`${sales}.rowid`))
+        .limit(1);
+      return credit?.id;
+    }),
+  );
+  const printed = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        inArray(sales.id, [correctiveSaleId, ...credits.filter((id) => id !== undefined)]),
+        isNull(sales.counterpartyTaxId),
+        notExists(
+          tx
+            .select({ id: invoiceDeliveries.id })
+            .from(invoiceDeliveries)
+            .where(
+              and(eq(invoiceDeliveries.saleId, sales.id), eq(invoiceDeliveries.medium, "email")),
+            ),
+        ),
+      ),
+    );
+  if (printed.length === 0) return undefined;
+  const statuses = await readOriginalReceiptPrints(
+    tx,
+    printed.map(({ id }) => id),
+  );
+  const worst = [...statuses.values()].reduce((a, b) =>
+    PRINT_ORDER.indexOf(b.status) < PRINT_ORDER.indexOf(a.status) ? b : a,
+  );
+  const [corrective] = await tx
+    .select({ deviceId: sales.deviceId })
+    .from(sales)
+    .where(eq(sales.id, correctiveSaleId));
+  return { ...worst, thisDevice: deviceId !== null && corrective?.deviceId === deviceId };
+}
+
+/** {@link readFilingReceiptPrint} of the corrective a correction filed, for `cfg`'s device;
+ * undefined when it filed none or the read failed, which never undoes the request. */
+export async function readCorrectionReceiptPrint(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  { correctiveSaleId }: { correctiveSaleId: string | null },
+): Promise<CorrectionReceiptPrint | undefined> {
+  if (correctiveSaleId === null) return undefined;
+  return optionalDocument(tx, "readFilingReceiptPrint", correctiveSaleId, () =>
+    readFilingReceiptPrint(tx, brandSaleId(correctiveSaleId), cfg.origin.deviceId),
   );
 }
 

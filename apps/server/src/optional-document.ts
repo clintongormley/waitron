@@ -8,6 +8,7 @@ type SaleDocument =
   | "emailCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"
+  | "readFilingReceiptPrint"
   | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"

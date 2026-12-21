@@ -68,7 +68,13 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
-import { deliverPartialCorrective, filePartialCorrective, splitOf } from "./partial-corrective.js";
+import {
+  deliverPartialCorrective,
+  filePartialCorrective,
+  readCorrectionReceiptPrint,
+  splitOf,
+  type CorrectionReceiptPrint,
+} from "./partial-corrective.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import {
   AdvanceNotStanding,
@@ -120,6 +126,8 @@ export interface InvoiceCorrectionView {
   correctiveSaleId: string | null;
   /** The filed corrective, when it is a full invoice's and reading it did not fail. */
   corrective?: SentCorrective;
+  /** How the receipts its filing printed stand ({@link readFilingReceiptPrint}). */
+  receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the
    * correction's lineIds, its split the change filed (`splitOf`), or the code it refused with, the refusal's `reason` when it gave one, and
@@ -453,9 +461,11 @@ export async function readInvoiceCorrection(
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
   const corrective = await readFiledCorrective(tx, cfg, row);
+  const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
   return {
     ...view,
     ...(corrective == null ? {} : { corrective }),
+    ...(receiptPrint === undefined ? {} : { receiptPrint }),
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null
