@@ -112,6 +112,7 @@ export interface BillVenue {
   appAt(clock: TrustedClock): Hono;
   /** The same routes, tips on, with these deps. */
   appWith(opts: {
+    isPrimary?: () => boolean;
     clock?: TrustedClock;
     disk?: DiskFullState;
     log?: Logger;
@@ -318,6 +319,7 @@ export async function provisionBillVenue(
   };
   await setTipsForTest(db, true);
   const mount = ({
+    isPrimary = () => true,
     clock: at = clock,
     disk,
     log = quiet,
@@ -335,6 +337,7 @@ export async function provisionBillVenue(
       app,
       {
         admission,
+        isPrimary,
         db,
         backend: seat,
         clock: at,

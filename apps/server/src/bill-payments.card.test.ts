@@ -1,6 +1,5 @@
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
-import { recordRestoredAdvance } from "./receipt-undelivered.js";
 
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
@@ -28,6 +27,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   billPayments,
   billAdvances,
+  billPayments,
   printJobs,
   deviceProfiles,
   printers,
@@ -1427,23 +1427,74 @@ describe("several devices (design §8 test 12, §5.2), each race in both orders"
   });
 });
 
+function attest(
+  bill: string,
+  id: string,
+  changes: Record<string, unknown> = {},
+  app = venue.app,
+  cookie = venue.cookie,
+) {
+  return send(app, cookie, "POST", `/api/working-orders/${bill}/payments/${id}/attest`, {
+    outcome: "received",
+    note: " Confirmed ",
+    override: { personId: venue.adminId, pin: "1234" },
+    ...changes,
+  });
+}
+
+it("only a manager with a fresh PIN can release the exact restored reservation", async () => {
+  const bill = await tabWithDishes("Seafood rice");
+  const other = await tabWithDishes("Seafood rice");
+  const id = await strandedPending(venue, bill, 500);
+  expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const revoked = await revokedDeviceSessionCookie(venue.db, venue.operatorId, "5555");
+  expect((await attest(bill, id, {}, venue.app, revoked)).json.code).toBe("device.unauthorized");
+  expect((await attest(bill, id, {}, venue.appWith({ isPrimary: () => false }))).json.code).toBe(
+    "bill.payment_not_stuck",
+  );
+  expect(
+    (await attest(bill, id, { override: { personId: venue.operatorId, pin: "5555" } })).json.code,
+  ).toBe("authorization.not_permitted");
+  const refuse = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect((await attest(bill, id)).json.code).toBe("clock.unconfirmed");
+  } finally {
+    refuse.mockRestore();
+  }
+  expect((await attest(other, id)).json.code).toBe("bill.payment_not_stuck");
+  expect(
+    (await attest(bill, id, { override: { personId: venue.adminId, pin: "0000" } })).json.code,
+  ).toBe("pin.invalid");
+  expect((await attest(bill, id, { note: " " })).json.code).toBe("management.request_invalid");
+  expect((await attest(bill, id, { outcome: "failed" })).json).toEqual({ outcome: "not_charged" });
+  expect(await venue.db.select().from(billPayments).where(eq(billPayments.id, id))).toMatchObject([
+    { state: "failed", attestedBy: venue.adminId, attestationNote: "Confirmed" },
+  ]);
+  expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+});
+
 it("Find a bill offers only the restored part payment without a provider record", async () => {
   const billId = await tabWithDishes("Seafood rice");
   const missing = await strandedPending(venue, billId, 500);
-  await capturedPendingPayment(venue, billId, 700);
+  const captured = await capturedPendingPayment(venue, billId, 700);
   const found = () => inTx(venue, (tx) => readFindBill(tx, billId));
   expect(await found()).not.toHaveProperty("restoredCardIds");
   await inTx(venue, (tx) =>
     tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
   );
   expect(await found()).toMatchObject({ restoredCardIds: [missing] });
+  expect((await attest(billId, captured)).json.code).toBe("bill.payment_not_stuck");
 });
 
 it("Find a bill excludes an emergency switch even after a later restore", async () => {
   const bill = await tabWithDishes("Seafood rice");
-  await strandedPending(venue, bill, 500);
+  const switched = await strandedPending(venue, bill, 500);
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect((await attest(bill, switched)).json.code).toBe("bill.payment_not_stuck");
   expect(await inTx(venue, (tx) => readFindBill(tx, bill))).not.toHaveProperty("restoredCardIds");
 });
 
@@ -1479,26 +1530,30 @@ it.each(["print", "email", "later restore", "printer assigned"])(
       action === "printer assigned" ? { deviceId: venue.deviceId } : undefined,
       true,
     );
+    if (action !== "later restore") {
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+      expect((await attest(bill, id)).json).toMatchObject({ outcome: "received" });
+    }
     const saleId = await inTx(venue, async (tx) => {
-      if (action !== "later restore") await leaveOpenBillsForStaffTx(tx, "restore");
-      await completeBillPayment(
-        tx,
-        { ...venue, admission: testTradingAdmission(), log: () => {} },
-        venue.cfg,
-        id,
-        venue.clock.now().instant,
-        {
-          attestation: { attestedBy: venue.operatorId, note: "Confirmed" },
-          datedByLatestAcceptance: true,
-        },
-      );
+      if (action === "later restore")
+        await completeBillPayment(
+          tx,
+          { ...venue, admission: testTradingAdmission(), log: () => {} },
+          venue.cfg,
+          id,
+          venue.clock.now().instant,
+          {
+            attestation: { attestedBy: venue.operatorId, note: "Confirmed" },
+            datedByLatestAcceptance: true,
+          },
+        );
       const [advance] = await tx
         .select()
         .from(billAdvances)
         .where(eq(billAdvances.billPaymentId, id));
       const saleId = advance!.advanceSaleId;
       if (action === "later restore") await leaveOpenBillsForStaffTx(tx, "restore");
-      else await recordRestoredAdvance(tx, id, venue.operatorId);
+
       return saleId;
     });
     if (action === "printer assigned") {
