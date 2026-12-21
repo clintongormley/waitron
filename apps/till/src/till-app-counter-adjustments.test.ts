@@ -5470,8 +5470,8 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
         ? (inBasket(el, '[data-draft-row="1"]') ?? choice!)
         : choice!;
 
-    if (selector === '[data-comp-line="1"]')
-      await endSlideOf(inBasket(el, '[data-draft-dish-sheet="1"]')!);
+    const dish = inBasket(el, "[data-draft-dish-sheet][data-open]");
+    if (dish) await endSlideOf(dish);
     await userEvent.click(page.elementLocator(choice!));
     await flush(el);
     await expect.poll(() => sheet(el)).not.toBeNull();
