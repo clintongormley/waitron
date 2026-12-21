@@ -812,6 +812,58 @@ describe("saved-zone readiness clocks", () => {
       "venue.db",
     );
   }
+  it("returns the saved duplicate refusal without issuing or sending another sample", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "readiness-conflict-"));
+    dirs.push(stateDir);
+    const args = argsFor(stateDir);
+    args.contribution.drain.mockResolvedValueOnce({ ...emptyDrainResult(), recordsHalted: 1 });
+    const rejections = [{ code: "3000", message: "Duplicate" }];
+    const retry = () =>
+      submit({
+        ...args,
+        captureReply: true,
+        contribution: {
+          ...args.contribution,
+          readinessSampleState: async () => "conflict",
+          readinessRejections: async () => rejections,
+        },
+      });
+    await expect(retry()).resolves.toEqual({ status: "rejected", rejections });
+    args.contribution.drain.mockClear();
+    await expect(retry()).resolves.toEqual({ status: "rejected", rejections });
+    expect(args.clock).toHaveBeenCalledTimes(1);
+    expect(args.contribution.drain).not.toHaveBeenCalled();
+  });
+
+  it("reports only the current reply when retrying a pending browser sample", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "readiness-reply-"));
+    dirs.push(stateDir);
+    const args = argsFor(stateDir);
+    const reply = { status: 200, receivedAt: args.now().toISOString(), body: "<broken>" };
+    const retry = (outcome: "unreadable" | "unavailable" | "refused") =>
+      submit({
+        ...args,
+        captureReply: true,
+        contribution: {
+          ...args.contribution,
+          readinessSampleState: async () => "pending",
+          drain: async ({ observeTestReply, setupSample }) => {
+            observeTestReply!(reply);
+            if (outcome === "unavailable") setupSample!.unavailable();
+            if (outcome === "refused") setupSample!.refused("4112", "Certificate refused");
+            return emptyDrainResult();
+          },
+        },
+      });
+    await expect(retry("unreadable")).resolves.toEqual({ status: "uncertain", reply });
+    await expect(retry("unavailable")).resolves.toEqual({ status: "uncertain" });
+    await expect(retry("refused")).resolves.toEqual({
+      status: "rejected",
+      rejections: [{ code: "4112", message: "Certificate refused" }],
+    });
+    expect(args.clock).toHaveBeenCalledTimes(1);
+  });
+
   it("acquires one issue clock and dates the sample from its own London zone, independent of tender time", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "readiness-saved-clock-"));
     dirs.push(stateDir);

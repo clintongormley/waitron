@@ -1,6 +1,6 @@
 import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Agent, fetch as undiciFetch } from "undici";
 import { CORE_MIGRATIONS, captureError, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -12,6 +12,7 @@ import {
   aeatEndpointFor,
   certMaterialFrom,
   mtlsFetch,
+  reportSampleFault,
   readCertMaterial,
 } from "./aeat-transport.js";
 import type { CertKind, CertMaterial } from "./aeat-transport.js";
@@ -692,3 +693,44 @@ it("preserves a failed submission when its diagnostic observer throws", async ()
     await resolver.closeAll();
   }
 });
+
+it.each(["Client", "Server"])(
+  "captures the reply and distinguishes a SOAP %s fault during setup",
+  async (kind) => {
+    await provision("sello");
+    const body = `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">
+    <env:Body><env:Fault><faultcode>env:${kind}</faultcode>
+    <faultstring>Codigo[4112].Certificate refused.</faultstring></env:Fault></env:Body></env:Envelope>`;
+    const sample = { refused: vi.fn(), unavailable: vi.fn(), nextSend: vi.fn() };
+    const observeTestReply = vi.fn();
+    const resolver = aeatClientResolver({
+      db: suite.db,
+      ring,
+      endpointFor: () => "https://example.test/soap",
+      fetchFor: () => ({
+        fetch: async () => new Response(body, { status: 500 }),
+        close: async () => {},
+      }),
+      observeTestReply,
+    });
+    try {
+      const client = await resolver.resolve();
+      const error = await captureError(() => client.submit(anyCabecera(), [anyRegistro()]));
+      reportSampleFault(sample, error);
+      expect(observeTestReply).toHaveBeenCalledWith({
+        status: 500,
+        body,
+        receivedAt: expect.any(String),
+      });
+      if (kind === "Client") {
+        expect(sample.refused).toHaveBeenCalledWith("4112", "Certificate refused.");
+        expect(sample.unavailable).not.toHaveBeenCalled();
+      } else {
+        expect(sample.unavailable).toHaveBeenCalledOnce();
+        expect(sample.refused).not.toHaveBeenCalled();
+      }
+    } finally {
+      await resolver.closeAll();
+    }
+  },
+);

@@ -410,7 +410,7 @@ it("does not claim over an unreadable operation or filesystem entry", async () =
   expect(await f.store.read()).toBeNull();
 });
 
-it("returns selected module names and versions without their frozen private requests", async () => {
+async function moduleFixture() {
   const f = await fixture();
   const owner = createFirstSetupOwner({
     ...f.options,
@@ -421,7 +421,31 @@ it("returns selected module names and versions without their frozen private requ
       ],
     }),
   });
+  return { ...f, owner };
+}
+
+it("returns selected module names and versions without their frozen private requests", async () => {
+  const { owner } = await moduleFixture();
   const claim = await owner.claimFirstSetup(structuredClone(payload));
   expect(claim.state.modules).toEqual([{ module: "test-regime", version: "1.0.0" }]);
   expect(claim.state).not.toHaveProperty("inputs");
+});
+
+it("keeps the setup identity on correction and refuses a change of environment", async () => {
+  const f = await moduleFixture();
+  const first = await f.owner.claimFirstSetup(structuredClone(payload));
+  const owner = { ...first.state, capability: first.capability };
+  const { frozen } = await f.owner.authorize(owner);
+  const request = { ...frozen.request, legalName: "Corrected Ltd" };
+  await expect(
+    f.owner.claimPreparedFirstSetup({ environment: "preproduction", request }, owner),
+  ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
+  const edited = await f.owner.claimPreparedFirstSetup(
+    { environment: "production", request },
+    owner,
+  );
+  expect(edited.capability).toBe(first.capability);
+  expect(edited.state.revision).toBe(2);
+  expect((await f.store.read())?.frozen).toEqual({ ...frozen, request });
+  await expect(f.owner.authorize(owner)).rejects.toMatchObject({ code: "setup.owner_required" });
 });

@@ -366,6 +366,15 @@ describe("the fiscal deployment probe before fiscal migrations", () => {
 describe("the fiscal readiness rejection reader", () => {
   const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
+  it("reuses a pending sample and needs a fresh one after rejection", async () => {
+    const { nodeId, registroIds } = await seedPendingEnvios(suite.db, { count: 1 });
+    expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("pending");
+    await suite.db.execute(sql`
+      update verifactu_submissions set estado = 'rechazado' where registro_id = ${registroIds[0]}
+    `);
+    expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("fresh");
+  });
+
   it("returns saved rejection details without changing fiscal records or other outcomes", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 3 });
     const [rejected, halted, pending] = seeded.registroIds;
