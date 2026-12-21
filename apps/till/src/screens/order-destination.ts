@@ -21,7 +21,9 @@ import { pickableTables, tablePicker, tablePickerStyles } from "../widgets/table
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
 import { saveCollectionName } from "./counter-order-check.js";
-import { counterSaleLines } from "../state/counter-round.js";
+import { isOrderGone } from "../state/counter-copies-read.js";
+import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
+import { readPlacedAfterFirstSend, counterSaleLines } from "../state/counter-round.js";
 import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { readSeatBooking, type FloorSeating } from "./floor-seating.js";
@@ -106,10 +108,18 @@ export class OrderDestination extends LitElement {
   @property({ attribute: false }) collected!: (zoneId: string, id: string) => Promise<boolean>;
   @state() private immediate = false;
 
-  #placed(table: TableState) {
+  @property({ attribute: false }) allowsZone!: (id: string) => boolean;
+  #placed(table: TableState, orders: CurrentOrders | null = null, groups: OrderGroup[] = []) {
     const lines = this.options.store.lines.map((line) => ({ ...line }));
     placeDraftLines(
-      draftPlacementContext(lines, this.courses, table.zoneId ?? undefined, null, [], true),
+      draftPlacementContext(
+        lines,
+        this.courses,
+        table.zoneId ?? undefined,
+        orders,
+        groups,
+        orders === null,
+      ),
       new Map(),
       lines,
     );
@@ -144,7 +154,31 @@ export class OrderDestination extends LitElement {
 
   #comparison?: OrderLine[];
 
-  async #preview(zoneId: string, lines: OrderLine[]) {
+  #offerError(line: OrderLine, e: { reason?: string; extraId?: string }, tableId = false) {
+    if (e.reason === "extra") {
+      const extra = this.options.store.lines
+        .flatMap((l) => l.extras ?? [])
+        .find((x) => x.productId === e.extraId);
+      return extra
+        ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
+            extra: extra.name,
+            dish: lineProductName(line.product),
+          })
+        : t("place.error");
+    }
+    const key =
+      e.reason === "set_menu"
+        ? "floor.destination_set_menu"
+        : e.reason === "ambiguous"
+          ? "floor.destination_ambiguous"
+          : e.reason === "allergens"
+            ? "floor.destination_allergens"
+            : tableId
+              ? "floor.destination_missing"
+              : "floor.counter_missing";
+    return fill(t(key), { dish: lineProductName(line.product) });
+  }
+  async #preview(zoneId: string, lines: OrderLine[], named = false) {
     const menus = this.options.menuOffers;
     const offers = new ZoneOfferIndex();
     offers.load(await menus.readZoneOffers(zoneId));
@@ -153,7 +187,13 @@ export class OrderDestination extends LitElement {
     const after: OrderLine[] = [];
     for (const line of lines) {
       const source = menus.counterOffers.byId.get(line.product.menuItemId ?? "");
-      if (!source || line.setMenuId !== undefined) return;
+      if (!source || line.setMenuId !== undefined) {
+        if (named)
+          this.refusal = this.#offerError(line, {
+            reason: line.setMenuId !== undefined ? "set_menu" : "missing",
+          });
+        return;
+      }
       const match = placementOffer(
         source,
         line.product.variantId ?? null,
@@ -166,8 +206,18 @@ export class OrderDestination extends LitElement {
         typeof match === "string" ||
         "missingExtra" in match ||
         lineBlock(line, offers.byId.get(match.menuItemId))
-      )
+      ) {
+        if (named)
+          this.refusal = this.#offerError(
+            line,
+            typeof match === "string"
+              ? { reason: match }
+              : "missingExtra" in match
+                ? { reason: "extra", extraId: match.missingExtra }
+                : { reason: "missing" },
+          );
         return;
+      }
       // Compare the same selling identity on both sides while keeping the original price.
       before.push({ ...line, product: { ...line.product, ...match } });
       after.push(
@@ -201,7 +251,10 @@ export class OrderDestination extends LitElement {
       if (visit === o.store.loadGeneration && this.isConnected && o.store.unplaced) {
         this.conflict = undefined;
         this.named = undefined;
-        this.bills = bills;
+        this.bills = bills?.filter(({ order, table }) => {
+          const zone = table?.zoneId ?? order.zoneId;
+          return !!zone && this.allowsZone(zone);
+        });
         this.choosingBill = false;
         this.table = undefined;
         this.query = undefined;
@@ -242,7 +295,7 @@ export class OrderDestination extends LitElement {
       const order = await o.api().retrievePlacedOrder(id);
       if (!order.zoneId || !order.canAddRound) throw { code: "working_order.not_placed" };
       const zoneId = order.zoneId;
-      const preview = await this.#preview(zoneId, placed);
+      const preview = await this.#preview(zoneId, placed, true);
       if (this.floor !== floor || floor.visit !== o.store.loadGeneration || !this.isConnected)
         return o.setPlacing(false);
       if (!preview || payload !== o.basketPayload()) throw { code: "place.error" };
@@ -265,7 +318,7 @@ export class OrderDestination extends LitElement {
     } catch {
       if (this.floor === floor) {
         this.named = undefined;
-        this.refusal = t("place.error");
+        this.refusal ||= t("place.error");
       }
     }
     o.setPlacing(false);
@@ -285,6 +338,19 @@ export class OrderDestination extends LitElement {
           >${fill(t("table.foot_send"), { n: String(newOrderItems(lines)) })}</wt-button
         >
       </wt-foot-button-bar>`;
+  }
+
+  async #showNamed(id: string, session: number, recovered = false) {
+    const o = this.options;
+    if (!recovered && o.afterFirstSend()) return;
+    const visit = o.store.loadGeneration;
+    const left = () => visit !== o.store.loadGeneration || session !== o.operatorSession();
+    o.setSavedCounterFlow("ticket_then_pay");
+    const loaded = await readPlacedAfterFirstSend((signal) =>
+      o.loadPlacedCounterOrder(id, left, signal),
+    );
+    if (loaded !== undefined) o.navigation.openCounterCollect(id);
+    else if (!left()) o.say("held.reread_failed");
   }
 
   async #move(
@@ -310,6 +376,15 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
+      if (selected?.table?.party) {
+        const partyId = selected.table.party.id;
+        const [orders, groups] = await Promise.all([
+          o.api().readCurrentOrders(partyId),
+          o.api().listGroups(partyId),
+        ]);
+        if (!current()) return;
+        placed = this.#placed(selected.table, orders, groups.groups);
+      }
       if (selected?.table?.zoneId) {
         preview = await this.#preview(selected.table.zoneId, placed).catch(() => undefined);
         if (!current()) return;
@@ -389,10 +464,7 @@ export class OrderDestination extends LitElement {
           if (moved.invoice) {
             o.setResult(moved.invoice);
             o.showTicket(moved.billId, true, { surface: "counter", cashChange: null });
-          } else if (!o.afterFirstSend()) {
-            o.setStage("collect");
-            o.navigation.openCounterCollect(moved.billId);
-          }
+          } else await this.#showNamed(moved.billId, session);
           void o.refreshListsAfterWrite(session, [
             ["waiting", "refresh.waiting_after_place"],
             ["held", "refresh.held"],
@@ -420,11 +492,11 @@ export class OrderDestination extends LitElement {
             };
             return;
           }
-          throw error;
         }
-        if (named) {
+        if (!current() || !isNetworkFailure(error)) throw error;
+        if (named || selected) {
           if (
-            isNetworkFailure(error) &&
+            named &&
             (await o.recoverSettlingEdit(named.bill.order.id, error, "counter", current))
           ) {
             this.floor = undefined;
@@ -432,10 +504,18 @@ export class OrderDestination extends LitElement {
             o.clearBasket();
             return;
           }
-          throw error;
-        }
-        if (!current() || !isNetworkFailure(error)) throw error;
-        if ("counter" in target) {
+          if (!current()) return;
+          const gone = await api.retrieveWorkingOrder(id).then(() => false, isOrderGone);
+          if (!gone || !current()) throw error;
+          if (named) {
+            this.floor = undefined;
+            o.setPlacing(false);
+            o.clearBasket();
+            await this.#showNamed(named.bill.order.id, session, true);
+            return;
+          }
+          recovered = true;
+        } else if ("counter" in target) {
           const order = await api.retrieveWorkingOrder(id).catch(() => undefined);
           if (order?.id !== id || order.unplaced || order.zoneId !== target.counter.zoneId)
             throw error;
@@ -461,7 +541,13 @@ export class OrderDestination extends LitElement {
         await this.#choose(named.bill, true);
         return;
       }
-      if (named || selected) {
+      if (selected && e?.code === "party.out_of_date") {
+        unlock();
+        o.setPlacing(false);
+        await this.open();
+        if (!current()) return;
+      }
+      if ((named || selected) && e?.code !== "service_zone.offer_not_allowed") {
         this.named = undefined;
         this.query = undefined;
         this.choosingBill = false;
@@ -469,30 +555,9 @@ export class OrderDestination extends LitElement {
         return;
       }
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
+      if (named || selected) this.named = undefined;
       if (e.code === "service_zone.offer_not_allowed" && line) {
-        if (e.reason === "extra") {
-          const extra = store.lines
-            .flatMap((l) => l.extras ?? [])
-            .find((x) => x.productId === e.extraId);
-          this.refusal = extra
-            ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
-                extra: extra.name,
-                dish: lineProductName(line.product),
-              })
-            : t("place.error");
-          return;
-        }
-        const key =
-          e.reason === "set_menu"
-            ? "floor.destination_set_menu"
-            : e.reason === "ambiguous"
-              ? "floor.destination_ambiguous"
-              : e.reason === "allergens"
-                ? "floor.destination_allergens"
-                : tableId
-                  ? "floor.destination_missing"
-                  : "floor.counter_missing";
-        this.refusal = fill(t(key), { dish: lineProductName(line.product) });
+        this.refusal = this.#offerError(line, e, !!tableId);
       } else if (e.code === "line_recall.discounted")
         this.refusal = t("floor.destination_discount");
       else if (e.code === "meal_end.already_issued") this.refusal = t("meal_end.ticket_found");
@@ -529,6 +594,7 @@ export class OrderDestination extends LitElement {
     o.clearBasket();
     const screen = await this.seated(table.id, id);
     if (!screen) return;
+    if (moved.recovered) return;
     await screen.updateComplete;
     const draft = screen.draftStore;
     if (screen.orderId !== id || !draft || !screen.isConnected) return;

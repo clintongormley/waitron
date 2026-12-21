@@ -1492,6 +1492,22 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
   });
 
+  it("open bill picker excludes tables outside the device areas", async () => {
+    const { el } = await mount(selection(["bar"], "bar"), {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([
+          { ...parkedOrder, partyId: "party", tableLabel: "Terrace", zoneId: "room" },
+        ]),
+    });
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
+  });
+
   it("open bill picker searches sent names and separate table bills newest first", async () => {
     const table = { ...parkedOrder, partyId: "party", tableLabel: "Terrace", zoneId: "room" };
     const sam = {
@@ -1543,7 +1559,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it.each(["changed", "invoice", "lost", "allergy"])(
+  it.each(["changed", "invoice", "lost", "allergy", "missing", "unpaid", "unread"])(
     "open bill picker sends to a named order (%s)",
     async (kind) => {
       const sam = {
@@ -1567,7 +1583,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         moveBill.mockReset().mockRejectedValue({ code: "bill.allergy_answered" });
       if (kind === "invoice")
         moveBill.mockReset().mockResolvedValue({ partyId: null, billId: "sam", invoice });
-      if (kind === "lost") moveBill.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+      if (["lost", "unpaid", "unread"].includes(kind))
+        moveBill.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
       const getFiledTicket = vi.fn().mockResolvedValue(invoice);
       const edit = (billId: string) => ({
         billId,
@@ -1577,11 +1594,38 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       });
       const { el, api } = await mount(selection(["room", "shop"], "room"), {
         listCounterWaiting: vi.fn().mockResolvedValue([sam]),
-        retrievePlacedOrder: vi.fn().mockResolvedValue({ ...sam, revision: 7, canAddRound: true }),
+        retrievePlacedOrder: vi
+          .fn()
+          .mockResolvedValue({
+            ...sam,
+            revision: 7,
+            canAddRound: true,
+            discounts: [],
+            kitchenNote: {
+              scope: { workingOrderId: "sam" },
+              note: null,
+              revision: 0,
+              ownerRevision: 7,
+            },
+            lines: [{ workingOrderLineId: "sent", menuItemId: "other-coffee", quantity: "1.000" }],
+          }),
         getFindBill: async (id: string) => ({ workingOrderId: id, partyId: null, edit: edit(id) }),
         parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51 }),
         getFiledTicket,
-        getBillBalance: vi.fn().mockResolvedValue({ status: "settled" }),
+        getBillBalance: vi.fn().mockResolvedValue({ status: kind === "lost" ? "settled" : "open" }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockRejectedValue(
+            kind === "unread"
+              ? new TypeError("Failed to fetch")
+              : { code: "working_order.not_found" },
+          ),
+        getTabLines: vi
+          .fn()
+          .mockResolvedValue({
+            revision: 7,
+            lines: [line({ id: "sent", name: "Coffee", quantity: "1", unitPriceGross: "2.00" })],
+          }),
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
         moveBill,
       });
@@ -1593,8 +1637,24 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       await sendNewOrder(screen);
       await page.getByText("An open bill", { exact: true }).click();
       api.listZoneOffers.mockResolvedValue(otherMenu("shop", kind === "changed" ? "3.00" : "2.00"));
+      if (kind === "missing")
+        api.listZoneOffers.mockResolvedValue({ ...zoneOffers("shop"), offers: [] });
       const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
       await sheet.getByText("Sam", { exact: true }).click();
+      if (kind === "unpaid") {
+        await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
+        expect(moveBill).toHaveBeenCalledOnce();
+        return;
+      }
+      if (kind === "missing" || kind === "unread") {
+        const message =
+          kind === "missing"
+            ? "Coffee is not on this counter’s menu."
+            : "Request unsuccessful, please try again.";
+        await vi.waitFor(() => expect(sheet.getByText(message).query()).toBeTruthy());
+        expect(screen.store.id).toBe(source);
+        return;
+      }
       if (kind === "allergy") {
         await vi.waitFor(() =>
           expect(sheet.getByText("This order already has an allergy answer.").query()).toBeTruthy(),
@@ -1643,7 +1703,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           },
         ]);
       }
-      await vi.waitFor(() => expect(screen.store.id).not.toBe(source));
+      await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
+      expect(screen.store.lines).toHaveLength(1);
     },
   );
 
@@ -2858,7 +2919,7 @@ describe("a handheld's zones", () => {
     };
   }
 
-  it.each(["cancel", "accept", "price", "pay first"])(
+  it.each(["cancel", "accept", "price", "pay first", "course", "stale", "missing", "lost"])(
     "open bill picker takes over only on acceptance and sends just the new coffee (%s)",
     async (kind) => {
       const table = tableIn("T1", "room");
@@ -2866,6 +2927,13 @@ describe("a handheld's zones", () => {
       const billId = "second";
       const drafts = draftServer(() => ({ tabId: billId, revision: 2, groups: [] }));
       drafts.bills.add(table.party.openingBillId);
+      const main = {
+        id: "main",
+        name: "Main",
+        displayOrder: 2,
+        fireAnyTime: false,
+        fireNowZoneIds: [],
+      };
       const { el, api } = await mount(selection(["room", "shop"], "room"), {
         getTablesState: vi.fn().mockResolvedValue([table]),
         listWorkingOrders: vi.fn().mockResolvedValue([
@@ -2890,10 +2958,12 @@ describe("a handheld's zones", () => {
           revision: 1,
           hasGroups: false,
           nextDisplayNumber: 1,
-          retainedCourses: [],
+          retainedCourses:
+            kind === "course" ? [main, { ...main, id: "starter", displayOrder: 1 }] : [],
           reminder: null,
           groups: [],
-          ungrouped: [],
+          ungrouped:
+            kind === "course" ? [{ courseId: "starter", quantity: "1", servedQuantity: "0" }] : [],
         }),
       });
       await navigate(el, "Menu");
@@ -2901,6 +2971,8 @@ describe("a handheld's zones", () => {
       const screen = counter(el)!;
       const id = screen.store.id;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (kind === "course")
+        Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
       const earlier = drafts.save(partyId, {
         billId,
         draftId: null,
@@ -2926,6 +2998,15 @@ describe("a handheld's zones", () => {
       drafts.personId = "person";
       let added: string | undefined;
       const moveBill = vi.fn(async (_id, _to, _rev, { placement }) => {
+        if (kind === "stale") {
+          api.getTablesState.mockResolvedValue([
+            { ...table, party: { ...table.party, revision: 2 } },
+          ]);
+          throw { code: "party.out_of_date" };
+        }
+        if (kind === "lost") throw new TypeError("Failed to fetch");
+        if (kind === "missing")
+          throw { code: "service_zone.offer_not_allowed", menuItemId: "coffee-offer" };
         if (kind === "pay first") throw { code: "bill.unsent_dishes" };
         const edit = drafts.edit(billId);
         if (edit.editorId !== "person") throw { code: "draft.taken_over", conflicts: [edit] };
@@ -2940,6 +3021,7 @@ describe("a handheld's zones", () => {
       });
       Object.assign(api, {
         moveBill,
+        retrieveWorkingOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
         parkOrder: vi.fn().mockResolvedValue({ id, orderNumber: 1 }),
         getFindBill: async () => ({ workingOrderId: id, partyId: null, edit: drafts.edit(id) }),
       });
@@ -2958,6 +3040,31 @@ describe("a handheld's zones", () => {
         { otherPartyId: partyId, expectedOtherPartyRevision: 1 },
         { placement: { targetBillId: billId } },
       ]);
+      if (kind === "missing") {
+        await vi.waitFor(() =>
+          expect(page.getByText("Coffee is not on this table’s menu.").query()).toBeTruthy(),
+        );
+        return;
+      }
+      if (kind === "lost") {
+        await vi.waitFor(() =>
+          expect(el.shadowRoot!.querySelector("till-table-order-screen")?.orderId).toBe(billId),
+        );
+        expect(moveBill).toHaveBeenCalledOnce();
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
+      if (kind === "course") {
+        expect(moveBill.mock.calls[0]![3].placement.lines[0].slot).toBe(1);
+      }
+      if (kind === "stale") {
+        await page.getByText("An open bill", { exact: true }).click();
+        await page.getByText("T1 · Bill 2", { exact: true }).click();
+        await vi.waitFor(() =>
+          expect(moveBill.mock.calls[1]?.[2].expectedOtherPartyRevision).toBe(2),
+        );
+        return;
+      }
       if (kind === "cancel" || kind === "pay first") {
         if (kind === "pay first") {
           await vi.waitFor(() =>
@@ -2975,6 +3082,13 @@ describe("a handheld's zones", () => {
       await page.getByRole("button", { name: /Take over draft/ }).click({ timeout: 1500 });
       await page.getByRole("button", { name: "Take over", exact: true }).click({ timeout: 1500 });
       await page.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1500 });
+      if (kind === "course") {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
+      }
       if (kind === "price") {
         await vi.waitFor(() =>
           expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
