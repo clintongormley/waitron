@@ -223,8 +223,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/till/src/widgets/invoice-details-screen.address-lookup.test.ts",
   "apps/till/src/widgets/invoice-details-screen.saving.test.ts",
   "apps/till/src/widgets/invoice-email-dialog.test.ts",
-  "apps/till/src/widgets/menu-browser.test.ts",
-  "apps/till/src/widgets/station-queue.test.ts",
   "apps/till/src/widgets/test-helpers.ts",
   "apps/till/src/widgets/till-shell.help-phone.test.ts",
   "apps/till/src/widgets/till-shell.help.test.ts",

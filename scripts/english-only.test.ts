@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 231;
+const STILL_TO_CLEAN_COUNT = 229;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -588,6 +588,7 @@ describe("the lists", () => {
       "apps/till/src/widgets/find-bill-dialog.test.ts",
       "apps/till/src/widgets/floor-zone-menu.test.ts",
       "apps/till/src/widgets/late-send-dialog.test.ts",
+      "apps/till/src/widgets/menu-browser.test.ts",
       "apps/till/src/widgets/modifier-picker.test.ts",
       "apps/till/src/widgets/notice-strip.test.ts",
       "apps/till/src/widgets/pass-board.dishes.test.ts",
@@ -597,6 +598,7 @@ describe("the lists", () => {
       "apps/till/src/widgets/reprint-language-dialog.test.ts",
       "apps/till/src/widgets/split-picker.test.ts",
       "apps/till/src/widgets/station-choice-dialog.test.ts",
+      "apps/till/src/widgets/station-queue.test.ts",
       "apps/till/src/widgets/station-today.test.ts",
       "apps/till/src/widgets/table-details-sheet.actions.test.ts",
       "apps/till/src/widgets/table-details-sheet.test.ts",
