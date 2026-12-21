@@ -643,7 +643,12 @@ describe("renderCaption: the job", () => {
   });
 
   it("uses separate lines for a short job and time only where both fit the circle", () => {
-    const at = (round: boolean, compactTime = "4m", compact = "Order") =>
+    const at = (
+      round: boolean,
+      compactTime = "4m",
+      compact = "Order",
+      over: Partial<typeof base> = {},
+    ) =>
       shown(
         renderCaption({
           ...base,
@@ -652,6 +657,7 @@ describe("renderCaption: the job", () => {
           round,
           width: 56,
           height: 56,
+          ...over,
           job: { ...job, time: "4 min ago", compact, compactTime },
           metrics: fakeMetrics({ fitsJob: (text, width) => text.length * 8 <= width }),
         }),
@@ -662,6 +668,12 @@ describe("renderCaption: the job", () => {
     expect(at(false).querySelector('[part="job"]')).toBeNull();
     expect(at(true, "1234567").querySelector('[part="time"]')).toBeNull();
     expect(at(true, "4m", "Collect").querySelector('[part="job"]')).toBeNull();
+    const ring = at(true, "4m", "Order", { width: 50, height: 50, outlined: true });
+    expect(ring.querySelector('[part="job"]')).toBeNull();
+    const badge = at(true, "123m", "Order", { width: 54, height: 54, allergy: true });
+    expect(badge.querySelector('[part="time"]')).toBeNull();
+    const named = at(true, "4m", "Order", { label: "T1234" });
+    expect(named.querySelector<HTMLElement>('[part="name"] span')?.style.fontSize).toBe("7px");
   });
 
   it("fits a round table's compact job in the wider band through its middle", () => {

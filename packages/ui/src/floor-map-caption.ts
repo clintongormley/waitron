@@ -301,8 +301,7 @@ interface CaptionBox {
   allergy: boolean;
 }
 
-/** The spaces a caption lays its name, job and cue out in; `renderCaption` and `nameSpace` both
- * read them, so the room's name form is chosen from the spaces the tables are drawn with. */
+/** Splitting a short job and time can narrow the name line after the room has chosen its names. */
 function spacesOf(box: CaptionBox) {
   const { width, height, round = false, turned, fill, metrics, outlined, allergy } = box;
   const inset = metrics?.inset ?? 0;
