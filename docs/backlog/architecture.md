@@ -681,6 +681,8 @@ also qualifies the historical operation-description references in this section.
   widgets and till app tests on the list.
   In setup, keep translated labels, local street prefixes and province names in the tests.
   Review the remaining setup tests separately from the two initial setup translation files.
+  In provisioning, review the CLI and venue application tests with their shared samples.
+  The bookings dashboard tests and dashboard-kit code tests still need review.
   Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.
   [Detail](architecture.md#a913s-fix-items-general-code-english-only)
   BillVenue's receipt printer, card readers and cash till use English display names.
