@@ -142,6 +142,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         font-variant-numeric: tabular-nums;
       }
 
+      .paid-receipt[slot="result"]:has(.receipt-status) {
+        margin-block-start: var(--wt-space-4);
+      }
+
       .paid-receipt {
         margin: 0 var(--wt-space-3);
         color: var(--wt-color-text-muted);

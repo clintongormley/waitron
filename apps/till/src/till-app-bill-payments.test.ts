@@ -8612,6 +8612,7 @@ describe("till-app: a bill payment on the card reader", () => {
         expect(text(screen)).toContain("€30.00");
         const line = screen.querySelector('[slot="result"]')!;
         expect(getComputedStyle(line).textAlign).toBe("center");
+        expect(getComputedStyle(line).marginTop).toBe("16px");
         expect(getComputedStyle(line).color).toBe(
           getComputedStyle(screen.querySelector(".receipt-status")!).color,
         );
