@@ -1524,6 +1524,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
             lines: rows.map((id, i) => ({
               id,
               lineNo: i + 1,
+              firedAt: null,
+              state: null,
               unitPrecision: 0,
               portion: true,
               quantity: "1",
@@ -1585,6 +1587,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
               screen.store.lines.map((l) => l.placementReview?.before?.product.unitPrice),
             ).toEqual(pair ? ["2.00", "4.00"] : ["2.00"]);
           }
+          if (pair) expect(page.getByText("Shop price").all()).toHaveLength(2);
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
