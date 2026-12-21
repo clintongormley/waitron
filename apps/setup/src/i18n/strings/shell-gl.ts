@@ -71,7 +71,6 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.review.email_invalid": "O correo electrónico do administrador non é válido.",
   "shell.fiscal_test.required":
     "Non se puido activar o contorno de produción sen unha proba fiscal aceptada.",
-  "shell.fiscal_test.could_not_run": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.provision.usb_demo_refused": "A demostración non está dispoñible neste servidor.",
   "shell.provision.throwaway_refused":
     "Este servidor está marcado para produción, polo que non ofrece Demostración nin Prepara o teu restaurante.",

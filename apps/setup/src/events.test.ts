@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import {
   dispatchBucketRestoreRequested,
   dispatchConfigurationRequested,
-  dispatchFiscalTestRequested,
   dispatchProvisionRequested,
   dispatchResetRequested,
   dispatchRestoreRequested,
@@ -102,13 +101,6 @@ test("dispatchBucketRestoreRequested fires a composed, bubbling bucket-restore-r
     dispatchBucketRestoreRequested(el, request),
   );
   expect(e.detail).toEqual({ request });
-  expect(e.bubbles).toBe(true);
-  expect(e.composed).toBe(true);
-});
-
-test("dispatchFiscalTestRequested fires a composed, bubbling fiscal-test-requested with no detail", () => {
-  const e = capture("fiscal-test-requested", (el) => dispatchFiscalTestRequested(el));
-  expect(e.detail).toBeNull();
   expect(e.bubbles).toBe(true);
   expect(e.composed).toBe(true);
 });

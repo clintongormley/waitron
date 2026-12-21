@@ -101,7 +101,7 @@ for (const theme of ["light", "dark"] as const) {
   );
 }
 
-it("retires an earlier accepted readiness answer when provisioning refuses the certificate", async () => {
+it("marks an expired certificate at Provision and returns to Email after Next", async () => {
   const fixture = wizardApi({
     offering: false,
     intercept(path) {
@@ -132,21 +132,11 @@ it("retires an earlier accepted readiness answer when provisioning refuses the c
       aeatCert: { pfxBase64: "c3ludGhldGlj", passphrase: "SYNTHETIC" },
     },
   });
-  emit(app, "setup-goto", { screen: "fiscal-test" });
-  const readiness = await screen(app, "fiscal-test");
-  await userEvent.click(readiness.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
-  await expect
-    .poll(() => readiness.shadowRoot!.querySelector("[data-test=continue]"))
-    .not.toBeNull();
-  emit(app, "setup-goto", { screen: "review" });
-  await screen(app, "review");
-  emit(app, "provision-requested");
+  await provision(app);
   const refused = await screen(app, "cert");
   expect(pfxError(refused.shadowRoot!)!.textContent).toContain(t("cert.refusal.expired"));
   await userEvent.click(refused.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!);
-  const retry = await screen(app, "fiscal-test");
-  expect(retry.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
-  expect(retry.shadowRoot!.querySelector("[data-test=run]")).not.toBeNull();
+  await screen(app, "email");
 });
 function emit(app: SetupApp, name: string, detail?: unknown) {
   app
@@ -164,95 +154,94 @@ async function screen(app: SetupApp, name: string) {
   return el;
 }
 
-it.each([false, true])(
-  "returns a local certificate refusal to the passphrase and allows correction/retry (owned=%s)",
-  async (offering) => {
-    let attempts = 0;
-    const fixture = wizardApi({
-      offering,
-      intercept(path) {
-        if (path.endsWith("/fiscal-test") && ++attempts === 1)
-          return Response.json(
-            {
-              error: {
-                code: "setup.certificate_refused",
-                params: { field: "passphrase", reason: "passphrase_wrong" },
-              },
+it("returns a local certificate refusal to the passphrase and sends the correction on the next Provision", async () => {
+  let attempts = 0;
+  const fixture = wizardApi({
+    offering: false,
+    intercept(path) {
+      if (path.endsWith("/provision") && ++attempts === 1)
+        return Response.json(
+          {
+            error: {
+              code: "setup.certificate_refused",
+              params: { field: "passphrase", reason: "passphrase_wrong" },
             },
-            { status: 422 },
-          );
-      },
-    });
-    const host = document.createElement("div");
-    document.body.append(host);
-    applyTokens(host);
-    mounted.push(host);
-    const app = new SetupApp();
-    app.api = fixture.api;
-    host.append(app);
-    await screen(app, "mode");
-    emit(app, "setup-patch", { patch: { mode: "live", venue } });
-    emit(app, "setup-goto", { screen: "venue" });
-    await screen(app, "venue");
-    emit(app, "setup-advance");
-    const cert = await screen(app, "cert");
-    chooseFiles(
-      cert.shadowRoot!.querySelector("[data-test=pfx]")!,
-      new File(["SYNTHETIC-certificate"], "company.p12"),
-    );
-    await expect
-      .poll(() => cert.shadowRoot!.querySelector("[data-test=file-status]"))
-      .not.toBeNull();
-    cert.shadowRoot!.querySelector("[data-test=passphrase]")!.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "SYNTHETIC-wrong" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await userEvent.click(cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!);
-    const test = await screen(app, "fiscal-test");
-    await userEvent.click(test.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
-    const refused = (await screen(app, "cert")) as SetupCertScreen;
-    const passphrase = refused.shadowRoot!.querySelector<
-      HTMLElement & { error: string; value: string }
-    >("[data-test=passphrase]")!;
-    expect(passphrase.error).toBe("The certificate passphrase is incorrect.");
-    expect(passphrase.value).toBe("SYNTHETIC-wrong");
-    expect(pfxError(refused.shadowRoot!)).toBeNull();
-    const next = refused.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      "[data-test=next]",
-    )!;
-    expect(next.disabled).toBe(false);
-    passphrase.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "SYNTHETIC-correct" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await refused.updateComplete;
-    expect(passphrase.error).toBe("");
-    await userEvent.click(next);
-    const retry = await screen(app, "fiscal-test");
-    await userEvent.click(retry.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
-    await expect.poll(() => retry.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
-    expect(attempts).toBe(2);
-    const request = fixture.requests.filter((r) => r.path.endsWith("/fiscal-test")).at(-1)!;
-    expect((request.body as { aeatCert: { passphrase: string } }).aeatCert.passphrase).toBe(
-      "SYNTHETIC-correct",
-    );
-    expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY) ?? "").not.toContain(
-      "SYNTHETIC-correct",
-    );
-  },
-);
+          },
+          { status: 422 },
+        );
+    },
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  mounted.push(host);
+  const app = new SetupApp();
+  app.api = fixture.api;
+  host.append(app);
+  await screen(app, "mode");
+  emit(app, "setup-patch", { patch: { mode: "live", venue } });
+  emit(app, "setup-goto", { screen: "venue" });
+  await screen(app, "venue");
+  emit(app, "setup-advance");
+  const cert = await screen(app, "cert");
+  chooseFiles(
+    cert.shadowRoot!.querySelector("[data-test=pfx]")!,
+    new File(["SYNTHETIC-certificate"], "company.p12"),
+  );
+  await expect.poll(() => cert.shadowRoot!.querySelector("[data-test=file-status]")).not.toBeNull();
+  cert.shadowRoot!.querySelector("[data-test=passphrase]")!.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: "SYNTHETIC-wrong" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await userEvent.click(cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!);
+  await screen(app, "email");
+  await provision(app);
+  const refused = (await screen(app, "cert")) as SetupCertScreen;
+  const passphrase = refused.shadowRoot!.querySelector<
+    HTMLElement & { error: string; value: string }
+  >("[data-test=passphrase]")!;
+  expect(passphrase.error).toBe("The certificate passphrase is incorrect.");
+  expect(passphrase.value).toBe("SYNTHETIC-wrong");
+  expect(pfxError(refused.shadowRoot!)).toBeNull();
+  const next = refused.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+    "[data-test=next]",
+  )!;
+  expect(next.disabled).toBe(false);
+  passphrase.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: "SYNTHETIC-correct" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await refused.updateComplete;
+  expect(passphrase.error).toBe("");
+  await userEvent.click(next);
+  await screen(app, "email");
+  await provision(app);
+  await screen(app, "done");
+  expect(attempts).toBe(2);
+  const request = fixture.requests.filter((r) => r.path.endsWith("/provision")).at(-1)!;
+  expect((request.body as { aeatCert: { passphrase: string } }).aeatCert.passphrase).toBe(
+    "SYNTHETIC-correct",
+  );
+  expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY) ?? "").not.toContain("SYNTHETIC-correct");
+});
+
+async function provision(app: SetupApp) {
+  emit(app, "setup-goto", { screen: "review" });
+  await screen(app, "review");
+  emit(app, "provision-requested");
+}
 
 it("returns an unavailable fiscal check to the certificate form for retry without a bad field", async () => {
   const fixture = wizardApi({
     offering: false,
     intercept(path) {
-      if (path.endsWith("/fiscal-test"))
+      if (path.endsWith("/provision"))
         return Response.json(
           {
             error: {
@@ -279,9 +268,7 @@ it("returns an unavailable fiscal check to the certificate form for retry withou
       aeatCert: { pfxBase64: "c3ludGhldGlj", passphrase: "SYNTHETIC" },
     },
   });
-  emit(app, "setup-goto", { screen: "fiscal-test" });
-  const readiness = await screen(app, "fiscal-test");
-  await userEvent.click(readiness.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
+  await provision(app);
   const form = await screen(app, "cert");
   const actions = form.shadowRoot!.querySelector<
     HTMLElement & { error: string; updateComplete: Promise<unknown> }
@@ -322,15 +309,7 @@ it("explains a stopped publication and offers the existing reconnect path to Sta
       aeatCert: { pfxBase64: "c3ludGhldGlj", passphrase: "SYNTHETIC" },
     },
   });
-  emit(app, "setup-goto", { screen: "fiscal-test" });
-  const readiness = await screen(app, "fiscal-test");
-  await userEvent.click(readiness.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
-  await expect
-    .poll(() => readiness.shadowRoot!.querySelector("[data-test=continue]"))
-    .not.toBeNull();
-  emit(app, "setup-goto", { screen: "review" });
-  await screen(app, "review");
-  emit(app, "provision-requested");
+  await provision(app);
   const stopped = await screen(app, "first-owner");
   const actions = stopped.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
     "wt-form-actions",
@@ -350,7 +329,7 @@ it.each([
     const fixture = wizardApi({
       offering: false,
       intercept(path) {
-        if (path.endsWith("/fiscal-test"))
+        if (path.endsWith("/provision"))
           return Response.json(
             {
               error: {
@@ -383,9 +362,7 @@ it.each([
         aeatCert: { pfxBase64: "c3ludGhldGlj", passphrase: "SYNTHETIC" },
       },
     });
-    emit(app, "setup-goto", { screen: "fiscal-test" });
-    const readiness = await screen(app, "fiscal-test");
-    await userEvent.click(readiness.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!);
+    await provision(app);
     const refused = await screen(app, "cert");
     expect(pfxError(refused.shadowRoot!)?.textContent?.trim()).toBe(sentence);
   },

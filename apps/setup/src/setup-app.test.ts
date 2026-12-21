@@ -246,12 +246,6 @@ function configurationRequest(el: SetupApp, artifact: File, passphrase: string):
   );
 }
 
-function fiscalTestRequest(el: SetupApp): void {
-  wizard(el).dispatchEvent(
-    new CustomEvent("fiscal-test-requested", { bubbles: true, composed: true }),
-  );
-}
-
 function deferred<T>(): {
   promise: Promise<T>;
   resolve: (value: T) => void;
@@ -757,7 +751,6 @@ describe("setup-app", () => {
       "restore",
       "live-source",
       "configuration-preview",
-      "fiscal-test",
       "admin",
       "venue",
       "cert",
@@ -892,12 +885,8 @@ describe("setup-app", () => {
     it("asks afresh for a new taxpayer's details and sends them with newTaxpayer", async () => {
       const provision = vi.fn().mockResolvedValue({ provisioned: true, restarting: true });
       const el = await staged({ provision });
-      fiscalTestRequest(el);
-      await flush(el);
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe("accepted");
       await choose(el, true);
       expect(el.shadowRoot!.querySelector("[data-test=screen-admin]")).not.toBeNull();
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBeUndefined();
       goto(el, "venue");
       await el.updateComplete;
       const venue = await screenHost(el, "venue");
@@ -1042,85 +1031,6 @@ describe("setup-app", () => {
       expect(body.venue).toMatchObject(taxpayerFields);
     });
 
-    it("ignores a fiscal test answer for the old taxpayer that arrives after New tax ID", async () => {
-      const answer = deferred<{ status: "accepted" }>();
-      const runFiscalTest = vi.fn(() => answer.promise);
-      const el = await staged({ runFiscalTest });
-      await choose(el, false);
-      goto(el, "fiscal-test");
-      await flush(el);
-      fiscalTestRequest(el);
-      await flush(el);
-      goto(el, "live-source");
-      await flush(el);
-      configurationRequest(el, new File(["encrypted"], "old.waitron-config"), "passphrase");
-      await flush(el);
-      await choose(el, true);
-      patch(el, { venue: typed });
-      answer.resolve({ status: "accepted" });
-      await flush(el);
-      goto(el, "fiscal-test");
-      await flush(el);
-      const screen = await screenHost(el, "fiscal-test");
-      expect(screen.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
-      expect(screen.shadowRoot!.querySelector("[data-test=run]")).not.toBeNull();
-      expect(readState(el, ["fiscalTestRunning"]).fiscalTestRunning).toBe(false);
-    });
-
-    it("lets a fiscal test started after New tax ID own its answer and its running state", async () => {
-      const old = deferred<{ status: "accepted" }>();
-      const fresh = deferred<{ status: "rejected"; rejections: [] }>();
-      const runFiscalTest = vi
-        .fn()
-        .mockReturnValueOnce(old.promise)
-        .mockReturnValueOnce(fresh.promise);
-      const el = await staged({ runFiscalTest });
-      fiscalTestRequest(el);
-      await flush(el);
-      await choose(el, true);
-      patch(el, { venue: typed });
-      fiscalTestRequest(el);
-      await flush(el);
-      old.reject(new Error("network"));
-      await flush(el);
-      expect(readState(el, ["fiscalTestRunning", "fiscalTestError"])).toEqual({
-        fiscalTestRunning: true,
-        fiscalTestError: undefined,
-      });
-      fresh.resolve({ status: "rejected", rejections: [] });
-      await flush(el);
-      expect(readState(el, ["fiscalTestRunning", "fiscalTestStatus"])).toEqual({
-        fiscalTestRunning: false,
-        fiscalTestStatus: "rejected",
-      });
-    });
-
-    it("lets a repeated fiscal test own its answer and its running state", async () => {
-      const first = deferred<{ status: "accepted" }>();
-      const second = deferred<{ status: "rejected"; rejections: [] }>();
-      const runFiscalTest = vi
-        .fn()
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
-      const el = await staged({ runFiscalTest });
-      fiscalTestRequest(el);
-      await flush(el);
-      fiscalTestRequest(el);
-      await flush(el);
-      first.reject(new Error("network"));
-      await flush(el);
-      expect(readState(el, ["fiscalTestRunning", "fiscalTestError"])).toEqual({
-        fiscalTestRunning: true,
-        fiscalTestError: undefined,
-      });
-      second.resolve({ status: "rejected", rejections: [] });
-      await flush(el);
-      expect(readState(el, ["fiscalTestRunning", "fiscalTestStatus"])).toEqual({
-        fiscalTestRunning: false,
-        fiscalTestStatus: "rejected",
-      });
-    });
-
     it("clears an earlier screen's refusal when the choice moves on", async () => {
       const provision = vi
         .fn()
@@ -1155,20 +1065,6 @@ describe("setup-app", () => {
       patch(el, { mode: "demo" });
       expect(Object.hasOwn(readDraft(el), "newTaxpayer")).toBe(false);
       expect(readDraft(el).configurationImport).toBeUndefined();
-    });
-
-    it("ignores a fiscal test answer that arrives after the mode switches to demo", async () => {
-      const answer = deferred<{ status: "accepted" }>();
-      const el = await staged({ runFiscalTest: vi.fn(() => answer.promise) });
-      fiscalTestRequest(el);
-      await flush(el);
-      patch(el, { mode: "demo" });
-      answer.resolve({ status: "accepted" });
-      await flush(el);
-      expect(readState(el, ["fiscalTestRunning", "fiscalTestStatus"])).toEqual({
-        fiscalTestRunning: false,
-        fiscalTestStatus: undefined,
-      });
     });
 
     it("sends a refused new tax ID back to the venue form, marked and focused", async () => {
@@ -1542,26 +1438,6 @@ describe("setup-app", () => {
     advance(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-  });
-
-  it("runs the fiscal test and exposes Continue only after the server reports acceptance", async () => {
-    const runFiscalTest = vi.fn().mockResolvedValue({
-      status: "accepted",
-      testedAt: "2026-09-09T00:00:00.000Z",
-    });
-    const el = await mountSetupApp(stubApi({ runFiscalTest }));
-    goto(el, "fiscal-test");
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=screen-fiscal-test]")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!
-      .click();
-    await flush(el);
-    expect(runFiscalTest).toHaveBeenCalledOnce();
-    expect(
-      el
-        .shadowRoot!.querySelector<HTMLElement>("[data-test=screen-fiscal-test]")!
-        .shadowRoot!.querySelector("[data-test=continue]"),
-    ).not.toBeNull();
   });
 
   it("routes a live non-ES-common draft to Email on setup-advance (both operands matter)", async () => {
@@ -3549,7 +3425,6 @@ describe("page shell", () => {
     "cloud-restore",
     "live-source",
     "configuration-preview",
-    "fiscal-test",
     "mode",
     "admin",
     "venue",
@@ -3725,7 +3600,7 @@ describe("provision refusals that need a fiscal test", () => {
   it("returns to Review with the refusal and lets the person retry Provision", async () => {
     const provision = vi.fn().mockRejectedValue({ code: "setup.fiscal_test_required", params: {} });
     const el = await mountSetupApp(stubApi({ provision }));
-    fiscalTestRequest(el);
+    goto(el, "review");
     await flush(el);
     provisionRequest(el);
     await flush(el);
@@ -3742,7 +3617,7 @@ describe("provision refusals that need a fiscal test", () => {
   });
 });
 
-describe("restore, configuration and fiscal-test outcomes", () => {
+describe("restore and configuration outcomes", () => {
   it("reports a failed restore when the refusal carries no code", async () => {
     const el = await mountSetupApp(
       stubApi({ restore: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
@@ -4326,180 +4201,6 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
       "This export contains duplicate names.",
     );
-  });
-
-  it("treats a fiscal test the regime does not need as accepted", async () => {
-    const el = await mountSetupApp(
-      stubApi({ runFiscalTest: vi.fn().mockResolvedValue({ status: "not-applicable" }) }),
-    );
-    goto(el, "fiscal-test");
-    fiscalTestRequest(el);
-    await flush(el);
-    const screen = await screenHost(el, "fiscal-test");
-    expect(screen.shadowRoot!.querySelector("[role=status]")?.textContent).toContain(
-      "AEAT accepted",
-    );
-    expect(screen.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
-  });
-
-  describe("a fiscal test result and a later change to what it ran on", () => {
-    const cert = { pfxBase64: "AAAA", passphrase: "pw" } as const;
-    const venue = {
-      country: "ES",
-      fiscalTerritory: "ES-common",
-      taxId: "B00000000",
-      legalName: "Bar Uno SL",
-      name: "Bar Uno",
-      seriesCode: "A",
-    } as const;
-
-    async function tested(status: "accepted" | "rejected" | "uncertain"): Promise<SetupApp> {
-      const el = await mountSetupApp(
-        stubApi({ runFiscalTest: vi.fn().mockResolvedValue({ status, rejections: [] }) }),
-      );
-      patch(el, { mode: "live", aeatCert: cert, venue });
-      goto(el, "fiscal-test");
-      fiscalTestRequest(el);
-      await flush(el);
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe(status);
-      return el;
-    }
-
-    const accepted = () => tested("accepted");
-
-    it.each([
-      ["a different certificate file", { aeatCert: { pfxBase64: "b3RoZXI=" } }],
-      ["a different passphrase", { aeatCert: { passphrase: "other" } }],
-      ["a tax number change", { venue: { taxId: "B12345674" } }],
-      ["a legal name change", { venue: { legalName: "Bar Dos SL" } }],
-      ["a fiscal territory change", { venue: { fiscalTerritory: "ES-navarra" } }],
-      ["a country change", { venue: { country: "PT" } }],
-      ["a mode choice", { mode: "prepare" }],
-      ["a switch to demo", { mode: "demo" }],
-    ] as const)("asks for the test again after %s", async (_label, change) => {
-      const el = await accepted();
-      goto(el, "cert");
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-test=screen-cert]")).not.toBeNull();
-      patch(el, change as DeepPartial<ProvisionBody>);
-      goto(el, "fiscal-test");
-      await flush(el);
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBeUndefined();
-      const screen = await screenHost(el, "fiscal-test");
-      expect(screen.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
-    });
-
-    it("keeps the result when the certificate screen's Next sends the same certificate", async () => {
-      const el = await accepted();
-      goto(el, "cert");
-      await flush(el);
-      const certScreen = await screenHost(el, "cert");
-      certScreen.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-test=screen-email]")).not.toBeNull();
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe("accepted");
-      expect(
-        (await screenHost(el, "email")).shadowRoot!.querySelector("[data-test=next]"),
-      ).not.toBeNull();
-    });
-
-    it.each([
-      ["the sender email", { email: { from: "venue@example.com" } }],
-      ["the administrator's name", { venue: { admin: { firstNames: "Another" } } }],
-      ["the venue's trading name", { venue: { name: "Bar Tres" } }],
-      ["the venue values it already holds", { venue: { ...venue } }],
-      ["the same mode and certificate", { mode: "live", aeatCert: { ...cert } }],
-    ] as const)("keeps the result after a patch of %s", async (_label, change) => {
-      const el = await accepted();
-      patch(el, change as DeepPartial<ProvisionBody>);
-      goto(el, "fiscal-test");
-      await flush(el);
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe("accepted");
-      const screen = await screenHost(el, "fiscal-test");
-      expect(screen.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
-    });
-
-    it.each([
-      ["rejected", "a series code change", { venue: { seriesCode: "B" } }],
-      ["rejected", "a trading name change", { venue: { name: "Bar Tres" } }],
-      ["uncertain", "a series code change", { venue: { seriesCode: "B" } }],
-    ] as const)("drops a result that was %s after %s", async (status, _label, change) => {
-      const el = await tested(status);
-      patch(el, change as DeepPartial<ProvisionBody>);
-      goto(el, "fiscal-test");
-      await flush(el);
-      expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBeUndefined();
-    });
-
-    it.each(["rejected", "uncertain"] as const)(
-      "keeps a %s result when the same venue, mode and certificate are sent again",
-      async (status) => {
-        const el = await tested(status);
-        patch(el, { mode: "live", aeatCert: { ...cert }, venue: { ...venue } });
-        goto(el, "fiscal-test");
-        await flush(el);
-        expect(readState(el, ["fiscalTestStatus"]).fiscalTestStatus).toBe(status);
-      },
-    );
-  });
-
-  it("shows the authority rejection from the API and clears it after an uncertain retry", async () => {
-    const el = await mountSetupApp(
-      stubApi({
-        runFiscalTest: vi
-          .fn()
-          .mockResolvedValueOnce({
-            status: "rejected",
-            rejections: [{ code: "1161", message: "Importe total incorrecto" }],
-          })
-          .mockResolvedValueOnce({ status: "uncertain" }),
-      }),
-    );
-    goto(el, "fiscal-test");
-    fiscalTestRequest(el);
-    await flush(el);
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toContain("1161");
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toContain(
-      "Importe total incorrecto",
-    );
-    fiscalTestRequest(el);
-    await flush(el);
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).not.toContain("1161");
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe("The result is uncertain.");
-  });
-
-  it("reports a fiscal test that could not run and offers the run again", async () => {
-    const el = await mountSetupApp(
-      stubApi({ runFiscalTest: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
-    );
-    goto(el, "fiscal-test");
-    fiscalTestRequest(el);
-    await flush(el);
-    const screen = await screenHost(el, "fiscal-test");
-    expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      "Request unsuccessful, please try again.",
-    );
-    const run = screen.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      "[data-test=run]",
-    )!;
-    expect(run.disabled).toBe(false);
-  });
-
-  it("clears a could-not-run banner once the operator leaves the fiscal test and comes back", async () => {
-    const el = await mountSetupApp(
-      stubApi({ runFiscalTest: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
-    );
-    goto(el, "fiscal-test");
-    fiscalTestRequest(el);
-    await flush(el);
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBe(
-      "Request unsuccessful, please try again.",
-    );
-    goto(el, "review");
-    await el.updateComplete;
-    goto(el, "fiscal-test");
-    await el.updateComplete;
-    expect(await screenText(el, "fiscal-test", "[role=alert]")).toBeNull();
   });
 });
 
@@ -6141,20 +5842,6 @@ describe("an answer that arrives after the element is detached", () => {
       settle: (d: ReturnType<typeof deferred>) => d.reject({ code: "server.internal", params: {} }),
       unchanged: { screen: "live-source", configurationError: undefined },
     },
-    {
-      name: "a fiscal test result",
-      method: "runFiscalTest",
-      fire: fiscalTestRequest,
-      settle: (d: ReturnType<typeof deferred>) => d.resolve({ status: "accepted" }),
-      unchanged: { fiscalTestStatus: undefined },
-    },
-    {
-      name: "a fiscal test failure",
-      method: "runFiscalTest",
-      fire: fiscalTestRequest,
-      settle: (d: ReturnType<typeof deferred>) => d.reject(new TypeError("Failed to fetch")),
-      unchanged: { fiscalTestError: undefined },
-    },
   ])("writes nothing for $name", async ({ method, fire, settle, unchanged }) => {
     const pending = deferred();
     const el = await mountSetupApp(stubApi({ [method]: vi.fn().mockReturnValue(pending.promise) }));
@@ -6518,18 +6205,6 @@ describe("Prepare and Live email setup journey", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(assembleBody({ mode: "prepare" }).email).toBeUndefined();
-  });
-  it("collects email after the accepted fiscal test", async () => {
-    const el = await mountSetupApp();
-    patch(el, { mode: "live" });
-    goto(el, "fiscal-test");
-    await flush(el);
-    const fiscal = await screenHost(el, "fiscal-test");
-    fiscal.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!.click();
-    await flush(el);
-    fiscal.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=screen-email]")).not.toBeNull();
   });
   it.each(["live", "prepare"] as const)(
     "tests the current draft and includes it in final %s provisioning",
