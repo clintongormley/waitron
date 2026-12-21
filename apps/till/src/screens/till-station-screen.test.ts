@@ -6600,6 +6600,33 @@ describe("moving the dishes a card names", () => {
     expect(undoButton(el)).toBeNull();
   });
 
+  it("still reverses later dishes if another cook moved one in the middle", async () => {
+    const api = stubApi({
+      moveStationCardItem: vi.fn(async (_device, itemId) => ({ ...firstMove, itemId })),
+      undoStationCardItem: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce({ code: "ticket.invalid_transition" })
+        .mockResolvedValueOnce(undefined),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+    await flush(el);
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-dishes", {
+        detail: { itemIds: ids, stationId: "st-1", to: "preparing", card: "D3" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    undoButton(el)!.click();
+    await flush(el);
+    expect(vi.mocked(api.undoStationCardItem).mock.calls.map(([, dish]) => dish.itemId)).toEqual(
+      ids,
+    );
+    expect(el.shadowRoot!.textContent).toContain("This order changed.");
+  });
+
   it("undoes only confirmed dishes when the next bill refuses, then reloads on a stale Undo", async () => {
     const api = deviceApi({
       moveStationCardItem: vi

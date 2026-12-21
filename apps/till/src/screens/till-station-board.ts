@@ -1,3 +1,4 @@
+import { dishChanged } from "./kitchen-undo.js";
 import { codeMessage } from "../i18n/codes.js";
 import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
 import { ref } from "lit/directives/ref.js";
@@ -536,11 +537,7 @@ export function renderStationStatus(view: {
             "bumpErrorCode",
             view.bumpErrorCode === "storage.disk_full"
               ? codeMessage(view.bumpErrorCode)
-              : [
-                    "ticket.invalid_transition",
-                    "ticket_item.not_found",
-                    "device.forbidden_station",
-                  ].includes(view.bumpErrorCode)
+              : dishChanged(view.bumpErrorCode)
                 ? t("station.order_changed")
                 : t("first_read.failed"),
           )

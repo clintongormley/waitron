@@ -11,6 +11,14 @@ export type StationStep = {
   card?: string;
 } & ({ itemId: string } | { itemIds: readonly string[] });
 
+export function dishChanged(code: string | undefined) {
+  return (
+    code === "ticket.invalid_transition" ||
+    code === "ticket_item.not_found" ||
+    code === "device.forbidden_station"
+  );
+}
+
 export class KitchenUndo {
   #offer?: { message: string; moves: StationMoveResult[]; busy: boolean };
   constructor(private readonly update: () => void) {}
@@ -48,7 +56,16 @@ export class KitchenUndo {
     offer.busy = true;
     this.update();
     try {
-      for (const move of offer.moves) await send(move);
+      let changed: unknown;
+      for (const move of offer.moves) {
+        try {
+          await send(move);
+        } catch (error) {
+          if (!dishChanged((error as { code?: string } | null)?.code)) throw error;
+          changed = error;
+        }
+      }
+      if (changed) throw changed;
     } finally {
       if (this.#offer === offer) this.clear();
     }
