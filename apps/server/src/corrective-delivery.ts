@@ -568,7 +568,7 @@ export async function sendFiledCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
   cfg: SaleOriginConfig,
-  correction: { id: string; requestedBy: string },
+  correction: { id: string; requestedBy: string; waitsOn?: string },
   correctiveSaleId: string,
   chosen?: InvoiceCorrectionDelivery,
 ): Promise<void> {
@@ -580,6 +580,7 @@ export async function sendFiledCorrective(
       operation: "sendFiledCorrective",
       requestKey: correctiveRequestKey(correction.id),
       personId: correction.requestedBy,
+      waitsOn: correction.waitsOn,
     },
     correctiveSaleId,
     chosen,
@@ -589,7 +590,7 @@ export async function sendFiledCorrective(
 /**
  * Sends the filed full invoice, or receipt's replacement, `saleId` under `request`: the way
  * `chosen` while this box can still email it, or its printer is still on and not deleted, whichever
- * till files it, since a device that chose it at the press was checked then. When that way is gone,
+ * till files it (receipt printer `waitsOn`, the venue's, may be switched off: the job waits), since a device that chose it at the press was checked then. When that way is gone,
  * sending it threw, or there is no way, it tries to record a failed attempt, so the document shows
  * as undelivered, keeping the filing if that fails; a receipt print the receipt path does not queue
  * (`"exists"`, `"not_queued"`) records none.
@@ -603,6 +604,7 @@ export async function sendFiledInvoice(
       "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement" | "printOnVenuePrinter";
     requestKey: string;
     personId: string;
+    waitsOn?: string;
   },
   saleId: string,
   chosen?: InvoiceCorrectionDelivery,
@@ -639,7 +641,9 @@ export async function sendFiledInvoice(
       .from(printers)
       .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, chosen.printerId)));
     if (printer?.kind === "a4") unsent = { medium: "a4", pagePrinterId: chosen.printerId };
-    if (printer === undefined || !printer.active || printer.deletedAt !== null)
+    // An A4 printer has no switched-off state: its delete only switches it off.
+    const waits = printer?.kind === "receipt" && chosen.printerId === request.waitsOn;
+    if (printer === undefined || (!printer.active && !waits) || printer.deletedAt !== null)
       return "invoice_delivery.printer_invalid" as const;
     if (printer.kind === "a4") {
       await reserveInvoiceDelivery(tx, saleId, {
@@ -658,14 +662,19 @@ export async function sendFiledInvoice(
       {
         personId,
         requestKey,
-        printers: receiptPrinterLookup(tx, cfg, {
-          id: chosen.printerId,
-          hasCashDrawer: printer.hasCashDrawer,
-          // printers_kind_fields_ck gives a receipt printer both.
-          paperWidth: printer.paperWidth!,
-          resolution: printer.resolution!,
-          opensDrawer: false,
-        }),
+        printers: receiptPrinterLookup(
+          tx,
+          cfg,
+          {
+            id: chosen.printerId,
+            hasCashDrawer: printer.hasCashDrawer,
+            // printers_kind_fields_ck gives a receipt printer both.
+            paperWidth: printer.paperWidth!,
+            resolution: printer.resolution!,
+            opensDrawer: false,
+          },
+          { whileSwitchedOff: waits },
+        ),
         // Find a bill resends a kept print on the pressing device's own receipt printer (marked at
         // the press) wherever it went, as for any receipt; any other only while the device
         // resending it is offered its printer.

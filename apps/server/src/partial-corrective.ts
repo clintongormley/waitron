@@ -118,7 +118,14 @@ export async function deliverPartialCorrective(
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
   if (fullInvoice)
-    await sendFiledCorrective(tx, deps, cfg, request, saleId, request.delivery ?? undefined);
+    await sendFiledCorrective(
+      tx,
+      deps,
+      cfg,
+      { ...request, waitsOn: request.venue?.invoice?.id },
+      saleId,
+      request.delivery ?? undefined,
+    );
   else {
     if (
       !request.personAsked &&

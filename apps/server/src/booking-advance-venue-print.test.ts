@@ -377,3 +377,78 @@ describe("describeAdvances reads where a waiting payment's correction would prin
     expect(await goes(party.advanceSaleId)).toBe("none");
   });
 });
+
+describe("a switched-off venue printer holds the job until it is back on", () => {
+  const switchOff = (printerId: string) =>
+    inTx(venue(), (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, printerId)),
+    );
+
+  it("a receipt payment and its Keep correction each wait on a switched-off receipt printer", async () => {
+    const printer = await receiptPrinter(true);
+    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    await switchOff(printer.id);
+
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const [credited] = await credit([party.advanceSaleId]);
+
+    expect(await jobsFor([party.advanceSaleId])).toEqual([
+      { printerId: printer.id, kind: "document", status: "queued" },
+    ]);
+    expect(await jobsFor([credited!.correctiveSaleId])).toEqual([
+      { printerId: printer.id, kind: "document", status: "queued" },
+    ]);
+    expect((await allJobsOn(printer.id)).map(({ kind }) => kind)).toEqual(["document", "document"]);
+    expect(await deliveriesOf(credited!.correctiveSaleId)).not.toContainEqual(
+      expect.objectContaining({ status: "failed" }),
+    );
+  });
+
+  it("a full invoice payment and its Keep correction each wait on a switched-off receipt-kind invoice printer", async () => {
+    const printer = await receiptPrinter();
+    await choose({ receiptPrinterId: null, invoicePrinterId: printer.id });
+    await switchOff(printer.id);
+
+    const party = await bookedParty(at, "Set dinner");
+    const goes = (
+      await inTx(venue(), (tx) => services().describeAdvances(tx, [party.advanceSaleId]))
+    )[0]!.correctiveGoes;
+    const [credited] = await credit([party.advanceSaleId]);
+
+    expect(goes).toEqual({ kind: "print", printer: printer.name });
+    for (const saleId of [party.advanceSaleId, credited!.correctiveSaleId]) {
+      expect(await jobsFor([saleId])).toEqual([
+        { printerId: printer.id, kind: "document", status: "queued" },
+      ]);
+      expect(await deliveriesOf(saleId)).not.toContainEqual(
+        expect.objectContaining({ status: "failed" }),
+      );
+    }
+    expect((await allJobsOn(printer.id)).map(({ kind }) => kind)).toEqual(["document", "document"]);
+  });
+
+  it.each(["receipt", "a4"] as const)(
+    "a deleted %s invoice printer takes no job, and the full invoice is listed as not delivered",
+    async (kind) => {
+      const printer = kind === "receipt" ? (await receiptPrinter()).id : await a4Printer();
+      await choose({ receiptPrinterId: null, invoicePrinterId: printer });
+      await inTx(venue(), (tx) =>
+        tx
+          .update(printers)
+          .set(
+            kind === "receipt"
+              ? { active: false, deletedAt: new Date().toISOString() }
+              : { active: false },
+          )
+          .where(eq(printers.id, printer)),
+      );
+
+      const party = await bookedParty(at, "Set dinner");
+
+      expect(await jobsFor([party.advanceSaleId])).toEqual([]);
+      expect(await deliveriesOf(party.advanceSaleId)).toMatchObject([
+        { medium: "receipt", status: "failed" },
+      ]);
+    },
+  );
+});

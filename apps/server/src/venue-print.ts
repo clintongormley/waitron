@@ -12,7 +12,8 @@ import type { VenueReceiptPrinter } from "./venue-printers.js";
 
 /**
  * Queues filed receipt `saleId`'s original on the venue's receipt `printer`, which never opens a
- * drawer; records it as not delivered when none is set, or nothing was queued.
+ * drawer, the job waiting while it is switched off; records it as not delivered when none is set,
+ * or nothing was queued.
  */
 export async function printOnVenueReceiptPrinter(
   tx: Transaction,
@@ -29,7 +30,10 @@ export async function printOnVenueReceiptPrinter(
       cfg,
       await readTransactionReceipt(deps.backend, tx, cfg, saleId),
       saleId,
-      { personId, printers: receiptPrinterLookup(tx, cfg, printer) },
+      {
+        personId,
+        printers: receiptPrinterLookup(tx, cfg, printer, { whileSwitchedOff: true }),
+      },
     );
     return typeof made === "object";
   });
@@ -38,7 +42,7 @@ export async function printOnVenueReceiptPrinter(
 
 /**
  * Sends filed full invoice `saleId` to the venue's invoice `printer` by {@link sendFiledInvoice},
- * which records it as unsent when none is set.
+ * the job waiting while it is switched off; recorded as unsent when none is set.
  */
 export async function printOnVenueInvoicePrinter(
   tx: Transaction,
@@ -52,7 +56,12 @@ export async function printOnVenueInvoicePrinter(
     tx,
     deps,
     cfg,
-    { operation: "printOnVenuePrinter", requestKey: `issuance:${saleId}`, personId },
+    {
+      operation: "printOnVenuePrinter",
+      requestKey: `issuance:${saleId}`,
+      personId,
+      waitsOn: printer?.id,
+    },
     saleId,
     printer === undefined ? undefined : { medium: "print", printerId: printer.id },
   );
