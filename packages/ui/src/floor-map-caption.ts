@@ -523,6 +523,15 @@ export function renderCaption({
     }
   };
   const split = splitRound();
+  const fitsPlainCircle = () => {
+    if (!round || Math.abs(width - height) >= 0.01 || outlined || allergy || fill) return false;
+    if (!metrics || compact === undefined || !s.tallForCompactJob) return false;
+    // The CSS inset and the curve both start at the outer edge. Allow about
+    // a third of a job line for the space below the letters on both sides.
+    const band = metrics.compactHeight - metrics.lineHeight.job / 3;
+    const text = metrics.jobWidthOf(compact);
+    return text <= width - 2 * inset && Math.hypot(text, band) <= width;
+  };
   const full = job !== null && (jobFits || split !== undefined);
   const compactCue = job === null && cue?.compact !== undefined;
   const cueWidth = s.cueAcross - 2 * (s.cueInset(compactCue) + fillInset);
@@ -545,7 +554,7 @@ export function renderCaption({
           style=${styleMap({ fontSize: fittedNameSize(metrics.nameSize, metrics.widthOf(name), fitted) })}
           >${name}</span
         >`;
-  if (cue === null || (job !== null && !full && !showCompact)) {
+  if (cue === null || (job !== null && !full && !showCompact && !fitsPlainCircle())) {
     const turnedSpace = s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset);
     const space = s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset);
     const edge = 2 * s.outlineInset + inset;

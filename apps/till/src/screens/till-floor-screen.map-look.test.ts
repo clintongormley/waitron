@@ -258,6 +258,22 @@ describe("till-floor-screen: the map's look", () => {
     return mapOf(el);
   }
 
+  it("keeps the short payment request and age on a 45 px phone circle", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      const map = await phoneMap({ signals: [bill] }, 41.3);
+      const tile = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
+      await expect
+        .poll(() => tile()?.querySelector('[part="shape"]')?.getBoundingClientRect().width)
+        .toBeCloseTo(45, 0);
+      await expect.poll(() => tile()?.querySelector('[part="cue"]')?.textContent).toBe("Pay 3′");
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
   it("keeps Tell table on a 62 px phone circle", async () => {
     const face = await loadPhoneFont();
     await pageAt(390, 844);
