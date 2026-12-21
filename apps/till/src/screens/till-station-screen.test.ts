@@ -6550,6 +6550,10 @@ describe("moving the dishes a card names", () => {
       .poll(() => bar.getBoundingClientRect().bottom - refusal.getBoundingClientRect().top)
       .toBeLessThan(0);
     expect(parseFloat(getComputedStyle(undoButton(el)!).fontSize)).toBeCloseTo(19 * 1.15);
+    el.style.setProperty("--wt-floor-controls-height", "65px");
+    expect(bar.getBoundingClientRect().bottom - refusal.getBoundingClientRect().top).toBeLessThan(
+      0,
+    );
   });
 
   it("lets a cook scroll the last card button above Undo", async () => {
@@ -6583,6 +6587,8 @@ describe("moving the dishes a card names", () => {
     await flush(el);
     await pressCard(el);
     const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+    el.style.setProperty("--wt-floor-controls-height", "65px");
+    expect(innerHeight - bar.getBoundingClientRect().bottom).toBe(91);
     const message = getComputedStyle(bar.shadowRoot!.querySelector(".message")!);
     const action = getComputedStyle(undoButton(el)!);
     expect.soft(message.fontSize).toBe("19px");
