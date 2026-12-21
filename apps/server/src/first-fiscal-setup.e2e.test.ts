@@ -47,6 +47,7 @@ import { ownedHourSetup } from "../test/owned-hour-setup.js";
 
 useTestProducer();
 
+const drain = vi.hoisted(() => vi.fn());
 vi.mock("@waitron/composition", async (original) => {
   const actual = await original<typeof import("@waitron/composition")>();
   return {
@@ -60,11 +61,12 @@ vi.mock("@waitron/composition", async (original) => {
               ...module.fiscal!,
               provisioningSecret: {
                 required: () => true,
+                inspect: async () => ({ taxId: request.taxId }),
                 // Stands in for reading the type from the file.
                 validate: (raw: unknown) => ({ ...(raw as object), certKind: "sello" }),
                 seal: async () => {},
               },
-              drain: async () => ({ ...emptyDrainResult(), recordsAccepted: 1 }),
+              drain,
             },
           },
     ),
@@ -87,6 +89,7 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
 beforeEach(() => {
+  drain.mockResolvedValue({ ...emptyDrainResult(), recordsAccepted: 1 });
   vi.useFakeTimers({ toFake: ["Date"] });
   const instant = Date.parse("2026-10-16T11:40:00Z"),
     monotonic = performance.now();
@@ -339,6 +342,70 @@ it.each([
           from: "owner@example.test",
         },
       };
+      if (staffLanguage === "en") {
+        const route = "/setup-api/first-setup/claim";
+        const edit = {
+          venue: { ...venue, staffLanguage, name: "Corrected shop" },
+          configurationImport: true,
+          newTaxpayer,
+        };
+        expect(
+          await post("/setup-api/certificate/inspect", {
+            fiscalTerritory: venue.fiscalTerritory,
+            aeatCert: live.aeatCert,
+          }),
+        ).toEqual({ status: 200, body: { taxId: request.taxId } });
+        drain.mockResolvedValueOnce({ ...emptyDrainResult(), recordsHalted: 1 });
+        expect(await post("/setup-api/fiscal-test", live)).toMatchObject({
+          status: 200,
+          body: { status: "rejected" },
+        });
+        expect(
+          await post(route, { ...edit, venue: { ...venue, taxId: "B12345674" } }),
+        ).toMatchObject({
+          status: 400,
+          body: { error: { params: { field: "configurationImport" } } },
+        });
+        expect((await post(route, { venue })).status).toBe(409);
+        expect(
+          (
+            await post(route, {
+              ...edit,
+              newTaxpayer: true,
+              venue: { ...venue, taxId: "B12345674" },
+            })
+          ).status,
+        ).toBe(409);
+        const file = join(stateDir, "flows/setup/import/artifact");
+        const replacement = decodeConfigurationBundle(artifact, "synthetic import passphrase");
+        replacement.createdAt = "2026-10-16T12:00:00.000Z";
+        await writeFile(
+          file,
+          encodeConfigurationBundle(replacement, "synthetic import passphrase"),
+        );
+        expect((await post(route, edit)).status).toBe(409);
+        await writeFile(file, artifact);
+        const updated = await post(route, edit);
+        expect(updated).toMatchObject({
+          status: 200,
+          body: {
+            state: {
+              attemptId: state.attemptId,
+              revision: state.revision + 1,
+              venue: { name: edit.venue.name },
+            },
+          },
+        });
+        state = updated.body.state;
+        venue = edit.venue;
+      }
+      const resumed = await fetch(url + "/setup-api/first-setup/status", {
+        dispatcher: agent,
+        headers: headers(),
+      } as RequestInit);
+      const saved = await resumed.json();
+      expect(saved.state).toMatchObject({ configurationImport: true, newTaxpayer });
+      expect(JSON.stringify(saved)).not.toContain("digest");
       if (!readinessAfterImport) {
         const readiness = await post("/setup-api/fiscal-test", live);
         expect(readiness).toEqual({
