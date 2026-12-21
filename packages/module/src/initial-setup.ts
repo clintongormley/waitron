@@ -32,6 +32,7 @@ export type InitialSetupCommandResult =
   { readonly status: "ready"; readonly input: unknown } | { readonly status: "cancelled" };
 
 export interface InitialSetupContribution {
+  readonly browserPublicationFromLocalCommit?: true;
   commandBeforeActivation?(
     context: InitialSetupContext,
     actions: InitialSetupCommandActions,

@@ -3,6 +3,7 @@ import { Socket } from "node:net";
 import * as invoiceFont from "./invoice-font.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
+import { checkTypedMasterKey } from "./master-key-record.js";
 import { readModuleConfig } from "./module-config.js";
 import { dirname, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -11,10 +12,12 @@ import { seedTermZeroMembership } from "./membership-seed.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceSeries, taxpayer, nodes } from "@waitron/db";
+import { invoiceSeries, taxpayer, nodes, readCurrentMasterKey } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import { parseModuleConfig, type ModuleConfig } from "@waitron/module";
-import { loadKeyRing } from "@waitron/credentials";
+import { BACKUP_ENV_FILE } from "@waitron/store";
+import { parseEnvFile } from "./env-file.js";
+import { backupKey, loadKeyRing } from "@waitron/credentials";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { publicFirstSetupState } from "./first-setup-owner.js";
 import { hourFirstFiscalFixture, secureSetupPost } from "../test/hour-first-fiscal.js";
@@ -24,7 +27,7 @@ import { mountSetup } from "./setup-api.js";
 import { type SetupDeps } from "./setup-api-deps.js";
 import { PASSWORD, MODULE } from "../test/first-fiscal.js";
 import { createFakeTimersHourClock } from "./testing/hour-test-clock.js";
-import { AppError } from "@waitron/shared";
+import { AppError, decodeMasterKeyCode } from "@waitron/shared";
 
 vi.mock("./module-config.js", { spy: true });
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -205,15 +208,21 @@ async function fixture(
     db: suite.db,
   };
 }
-it("reports a busy disk host during browser publication", async () => {
+it("retries publication after a busy disk host without activating again", async () => {
+  let busy = true;
   const f = await fixture(undefined, undefined, {
     writeDiskMasterKey: async () => {
-      throw new AppError("box_host.busy", {});
+      if (busy) throw new AppError("box_host.busy", {});
     },
   });
   const response = await f.activate();
   expect((await response.json()).error.code).toBe("box_host.busy");
   expect(response.status).toBe(409);
+  busy = false;
+  await f.refresh();
+  const retry = await f.activate();
+  expect(retry.status).toBe(200);
+  expect(f.counts().applied).toBe(1);
 });
 
 it("returns the master key even if the PDF cannot be drawn", async () => {
@@ -399,6 +408,8 @@ it("refuses replay when the independently read current statement says never acti
   await f.confirm();
   expect((await f.activate()).status).toBe(500);
   await f.refresh();
+  const setup = f.host.modules.find((m) => m.name === MODULE)!.provisioning!.initialSetup!;
+  Reflect.deleteProperty(setup, "browserPublicationFromLocalCommit");
   vi.spyOn(f.host.evidence, "read").mockResolvedValue({
     current: { priorActivation: "none" },
   } as never);
@@ -495,14 +506,34 @@ it("an ordinary retry from the publication step finishes without another activat
     }
     return update(...args);
   });
-  await f.confirm();
   expect((await f.activate()).status).toBe(500);
   expect((await f.host.store.read())?.status).toBe("publication");
+  const first = await readCurrentMasterKey(f.db);
+  expect(first?.number).toBe(1);
+  const assignments = await allocationRows(f.db);
+  expect(assignments).toHaveLength(1);
   await f.refresh();
-  vi.spyOn(f.host.evidence, "read").mockResolvedValue({
-    current: { priorActivation: "committed" },
-  } as never);
-  expect((await f.activate()).status).toBe(200);
+  const other = await f.post(
+    "/setup-api/provision",
+    { mode: "live" },
+    {
+      ...f.headers(),
+      "X-Waitron-Setup-Owner": "x".repeat(f.claim.capability.length),
+    },
+  );
+  expect(other.status).toBe(403);
+  expect(await readCurrentMasterKey(f.db)).toEqual(first);
+  const retry = await f.activate();
+  expect(retry.status).toBe(200);
+  const { masterKey } = await retry.json();
+  const { current } = await checkTypedMasterKey(f.db, masterKey);
+  const held = parseEnvFile(await readFile(join(f.stateDir, BACKUP_ENV_FILE), "utf8"));
+  expect(held.WAITRON_BACKUP_RECOVERY_KEY).toBe(
+    backupKey(decodeMasterKeyCode(masterKey), 1).toString("base64url"),
+  );
+  expect(current.number).toBe(2);
+  expect(current.checkValue).not.toBe(first?.checkValue);
+  expect(await allocationRows(f.db)).toEqual(assignments);
   expect(f.counts().applied).toBe(1);
   expect((await f.host.store.read())?.status).toBe("complete");
 });

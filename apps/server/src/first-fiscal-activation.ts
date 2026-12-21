@@ -164,7 +164,8 @@ export async function activateFirstFiscal(
       },
       confirmCommitted: async (current) => {
         for (const module of current.frozen.modules) {
-          if (initialSetupFor(host.modules, module.module) === undefined) continue;
+          const setup = initialSetupFor(host.modules, module.module);
+          if (setup === undefined || setup.browserPublicationFromLocalCommit) continue;
           const evidence = await host.evidence.read(
             firstSetupModuleContext(current, module.module).binding,
           );
