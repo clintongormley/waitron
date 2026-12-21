@@ -134,7 +134,7 @@ describe("the full invoice's address search", () => {
     const search = lookup(el)!;
     await vi.waitFor(() => expect(search.provider).toBeDefined());
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await choose(el, MADRID);
     const input = search.shadowRoot!.querySelector("input")!;
     search.delay = 0;
@@ -194,8 +194,8 @@ describe("the full invoice's address search", () => {
     );
     await flush(el);
     expect(lookup(el)!.provider).toBeUndefined();
-    await fill(el, "address", "Calle Mía 5");
-    expect(value(el, "address")).toBe("Calle Mía 5");
+    await fill(el, "address", "5 Café Lane");
+    expect(value(el, "address")).toBe("5 Café Lane");
   });
 
   it("shows search when availability returns after manual entry and a refused save", async () => {
@@ -207,7 +207,7 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog({ lookupAddress });
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await fill(el, "address", "Calle Mayor 1");
     await fill(el, "postalCode", "28013");
     await fill(el, "locality", "Madrid");
@@ -258,7 +258,7 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog();
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     const street = q<WtAddressLookup>(el, '[name="address"]')!;
     street.delay = 0;
     const input = street.shadowRoot!.querySelector("input")!;
@@ -289,7 +289,7 @@ describe("the full invoice's address search", () => {
       });
       const saved = confirmed(el);
       await fill(el, "taxId", "12345678Z");
-      await fill(el, "legalName", "Ana García");
+      await fill(el, "legalName", "Ana Garcia");
       await fill(el, "postalCode", "28013");
       await fill(el, "locality", "Madrid");
       await fill(el, "province", "Madrid");
@@ -315,7 +315,7 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog();
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await choose(el, MADRID);
     expect(value(el, "address")).toBe("Calle Mayor 1");
     expect(value(el, "postalCode")).toBe("28013");
@@ -363,7 +363,7 @@ describe("the full invoice's address search", () => {
       const el = await mountDialog();
       const saved = confirmed(el);
       await fill(el, "taxId", "12345678Z");
-      await fill(el, "legalName", "Ana García");
+      await fill(el, "legalName", "Ana Garcia");
       await choose(el, { ...MADRID, administrativeAreaCode: code, postalCode, locality });
       expect(value(el, "province")).toBe(province);
       save(el).click();
@@ -393,9 +393,9 @@ describe("the full invoice's address search", () => {
 
   it("fills nothing from an address in another country and says why", async () => {
     const el = await mountDialog();
-    await fill(el, "address", "Calle Mía 5");
+    await fill(el, "address", "5 Café Lane");
     await choose(el, { ...MADRID, countryCode: "PT" });
-    expect(value(el, "address")).toBe("Calle Mía 5");
+    expect(value(el, "address")).toBe("5 Café Lane");
     expect(value(el, "postalCode")).toBe("");
     expect(lookup(el)!.message).toBe("That address is not in Spain.");
     await chooseCountry(el, "PT");
@@ -474,18 +474,18 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog({ addressProvider: resolving });
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await fill(el, "postalCode", "28001");
     await fill(el, "locality", "Madrid");
     await fill(el, "province", "Madrid");
-    await startChoosing(el, "Calle Mía 5");
+    await startChoosing(el, "5 Café Lane");
     await vi.waitFor(() => expect(answers).toHaveLength(1));
     save(el).click();
     await el.updateComplete;
-    expect(saved[0]?.recipient.address).toBe("Calle Mía 5, 28001 Madrid, Madrid");
+    expect(saved[0]?.recipient.address).toBe("5 Café Lane, 28001 Madrid, Madrid");
     answers[0]!(MADRID);
     await flush(el);
-    expect(value(el, "address")).toBe("Calle Mía 5");
+    expect(value(el, "address")).toBe("5 Café Lane");
   });
 
   it("drops an address still on its way once Receipt instead is pressed", async () => {
@@ -516,7 +516,7 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog();
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     const search = lookup(el)!;
     search.delay = 0;
     await userEvent.fill(search.shadowRoot!.querySelector("input")!, "Calle Mayor");
@@ -534,7 +534,7 @@ describe("the full invoice's address search", () => {
     const el = await mountDialog({ addressProvider: resolving });
     const saved = confirmed(el);
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await fill(el, "postalCode", "08001");
     await fill(el, "locality", "Barcelona");
     await fill(el, "province", "Barcelona");

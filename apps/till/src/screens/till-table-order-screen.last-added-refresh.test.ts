@@ -43,7 +43,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         const { el } = await mounted(width);
         const menu = browser(el);
         const tile = [...menu.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
-          (entry) => entry.querySelector(".name")?.textContent === "Jamón",
+          (entry) => entry.querySelector(".name")?.textContent === "Ham",
         )!;
         await userEvent.click(tile);
         await menu.updateComplete;
@@ -58,7 +58,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         const draft = store(el);
         const original = draft.lines[0]!;
         original.draftLineId = "weighed-line";
-        original.product = { ...original.product, name: "Jamón 1.5, 2 small" };
+        original.product = { ...original.product, name: "Ham 1.5, 2 small" };
         // Side by side the table draws no Last added; the store still follows the saved line.
         const drawn = width < 800;
         expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
@@ -74,7 +74,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
           expect(bar(el)?.textContent).toContain(
             locale === "es" ? "0,375\u00a0kg" : "0.375\u00a0kg",
           );
-          expect(bar(el)?.textContent).toContain("Jamón 1.5, 2 small");
+          expect(bar(el)?.textContent).toContain("Ham 1.5, 2 small");
           expect(lastAddedStepper(bar(el)!)).toBeNull();
         } else expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
         expect(draft.lines[0]!.quantity).toBe("0.375");

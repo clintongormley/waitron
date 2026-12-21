@@ -6,6 +6,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
+import { spanishLocaleLabel } from "../../test/i18n/till-app-text.js";
 
 type JoinVerbs =
   "join" | "withdrawJoin" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
@@ -854,15 +855,15 @@ it("shows the language's full name at 1280 wide and its short code at 390, alway
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", { api: stubApi() });
   await flush(el);
   await expectChooserFaces(el.shadowRoot!.querySelector("wt-language-chooser")!, {
-    wide: { shown: ["Español"], name: "Español" },
-    phone: { shown: ["ES"], name: "ES Español" },
+    wide: { shown: [spanishLocaleLabel], name: spanishLocaleLabel },
+    phone: { shown: ["ES"], name: `ES ${spanishLocaleLabel}` },
   });
 });
 
 it("feeds its language chooser from the venue's locale list", async () => {
   const getLocales = vi.fn().mockResolvedValue({
     locales: [
-      { code: "es-ES", label: "Español" },
+      { code: "es-ES", label: spanishLocaleLabel },
       { code: "en-GB", label: "English" },
     ],
     venueDefault: "es-ES",

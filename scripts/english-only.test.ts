@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 156;
+const STILL_TO_CLEAN_COUNT = 135;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -602,6 +602,8 @@ describe("the lists", () => {
       "apps/setup/src/setup-app-resolution.test.ts",
       "apps/setup/src/setup-app.theme.test.ts",
       "apps/till/src/screens/service-periods.a11y.test.ts",
+      "apps/till/src/screens/till-enrol-screen.test.ts",
+      "apps/till/src/screens/till-find-bill-screen.test.ts",
       "apps/till/src/screens/till-floor-screen.a11y.test.ts",
       "apps/till/src/screens/till-floor-screen.layout.test.ts",
       "apps/till/src/screens/till-floor-screen.needs-moving.test.ts",
@@ -611,6 +613,7 @@ describe("the lists", () => {
       "apps/till/src/screens/till-floor-screen.today.test.ts",
       "apps/till/src/screens/till-lock-screen.test.ts",
       "apps/till/src/screens/till-pass-screen.fire.test.ts",
+      "apps/till/src/screens/till-pass-screen.levers.test.ts",
       "apps/till/src/screens/till-pass-screen.test.ts",
       "apps/till/src/screens/till-refund-acknowledgment.test.ts",
       "apps/till/src/screens/till-schedule-screen.test.ts",
@@ -638,7 +641,11 @@ describe("the lists", () => {
       "apps/till/src/widgets/cancel-credit-dialog.test.ts",
       "apps/till/src/widgets/dead-ends-section.test.ts",
       "apps/till/src/widgets/find-bill-dialog.test.ts",
+      "apps/till/src/widgets/finish-table-dialog.a11y.test.ts",
       "apps/till/src/widgets/floor-zone-menu.test.ts",
+      "apps/till/src/widgets/invoice-details-screen.address-lookup.test.ts",
+      "apps/till/src/widgets/invoice-details-screen.saving.test.ts",
+      "apps/till/src/widgets/invoice-email-dialog.test.ts",
       "apps/till/src/widgets/late-send-dialog.test.ts",
       "apps/till/src/widgets/menu-browser.test.ts",
       "apps/till/src/widgets/modifier-picker.test.ts",

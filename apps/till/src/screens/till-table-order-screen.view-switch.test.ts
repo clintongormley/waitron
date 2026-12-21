@@ -143,7 +143,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(viewToggles()).toEqual([]);
   });
 
-  it("Spanish: Pedido 3 nuevos at the foot of the menu", async () => {
+  it("Spanish: the order view with its three new dishes at the foot of the menu", async () => {
     setLocale("es");
     try {
       expect(t("table.view_menu")).not.toBe("Menu");

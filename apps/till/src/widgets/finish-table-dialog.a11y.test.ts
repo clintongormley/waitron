@@ -33,9 +33,9 @@ for (const locale of ["en-GB", "es-ES"]) {
                 "Coffee",
               ]
             : [
-                "Flan con nata",
-                "Croquetas con verduras asadas y salsa de champiñones casera",
-                "Café",
+                "Flan with cream (es)",
+                "Croquettes with roasted vegetables and homemade mushroom sauce (es)",
+                "Coffee (es)",
               ];
         const dishes: UnservedDish[] = ["held", "started", "fired"].map((stage, index) => ({
           lineId: `line-${index}`,
@@ -70,7 +70,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             reasons: [
               {
                 id: "other",
-                name: locale === "en-GB" ? "Other" : "Otro motivo",
+                name: locale === "en-GB" ? "Other" : "Other reason",
                 actions: ["cancel"],
                 noteRequired: true,
                 maxPercentBp: null,
@@ -135,7 +135,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         await note.updateComplete;
         await userEvent.fill(
           page.elementLocator(note.shadowRoot!.querySelector("input")!),
-          locale === "en-GB" ? "Guests left" : "Los clientes se han ido",
+          locale === "en-GB" ? "Guests left" : "The guests have gone",
         );
         await el.updateComplete;
         expect(confirm.disabled).toBe(false);
@@ -221,7 +221,7 @@ for (const [theme, refunded] of [
     const { el, host } = await mountWidget<TillFinishTableDialog>(
       "till-finish-table-dialog",
       {
-        dishes: [dish("salad", "Ensalada"), dish("water", "Agua mineral")],
+        dishes: [dish("salad", "Salad"), dish("water", "Mineral water")],
         refunds: { salad: "8.33", water: "1.67" },
         freeItems: { water: refunded ? ["salad"] : [] },
         reasons: [],
