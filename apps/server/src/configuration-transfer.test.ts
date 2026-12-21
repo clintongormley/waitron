@@ -287,14 +287,14 @@ it("transfers two photo identities sharing replacement bytes with framing, names
     const a = (
       await uploadImage(tx, {
         image: originalA,
-        names: { es: "Primera" },
+        names: { es: "First" },
         originalFilename: "first.webp",
       })
     ).image;
     const b = (
       await uploadImage(tx, {
         image: originalB,
-        names: { es: "Segunda" },
+        names: { es: "Second" },
         originalFilename: "second.webp",
       })
     ).image;
@@ -409,7 +409,7 @@ it("refuses corrupt photo override configuration before writing any target rows"
     modules: ALL_MODULES,
   });
   await withTransaction(suite.db, async (tx) => {
-    const { image } = await uploadImage(tx, { image: original, names: { es: "Foto" } });
+    const { image } = await uploadImage(tx, { image: original, names: { es: "Photo" } });
     await saveImage(
       tx,
       image.id,
@@ -458,11 +458,11 @@ function venue(taxId: string): VenueRequest {
     country: "ES",
     taxId,
     legalName: "Prepared SL",
-    taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid",
+    taxpayerDomicile: "8 Tax Street, 28001 Madrid",
     name: "Prepared",
     invoiceLocales: ["es-ES"],
     fiscalTerritory: "ES-common",
-    addressLine1: "Calle 1",
+    addressLine1: "1 Main Street",
     addressLine2: null,
     postalCode: "28001",
     city: "Madrid",
@@ -492,11 +492,11 @@ const bundle: ConfigurationBundle = {
     country: "ES",
     taxId: "B12345678",
     legalName: "Prepared SL",
-    taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid",
+    taxpayerDomicile: "8 Tax Street, 28001 Madrid",
     name: "Prepared",
     invoiceLocales: ["es-ES"],
     fiscalTerritory: "ES-common",
-    addressLine1: "Calle 1",
+    addressLine1: "1 Main Street",
     addressLine2: null,
     postalCode: "28001",
     city: "Madrid",
@@ -900,7 +900,7 @@ describe("configuration transfer database path", () => {
         tx,
         {
           image: photo,
-          names: { es: "Pan" },
+          names: { es: "Bread" },
         },
         {},
       );
@@ -1080,7 +1080,7 @@ describe("configuration transfer database path", () => {
     );
     expect(transferred.tables.products![0]!.unit_id).toEqual(expect.stringMatching(/.+/));
     expect(transferred.venue.fullSeriesCode).toBe("FF");
-    expect(transferred.venue.taxpayerDomicile).toBe("Calle Fiscal 8, 28001 Madrid");
+    expect(transferred.venue.taxpayerDomicile).toBe("8 Tax Street, 28001 Madrid");
     expect(transferred.venue).not.toHaveProperty("tillName");
     expect(transferred.venue).not.toHaveProperty("orderFlow");
     for (const person of transferred.tables.persons ?? []) {
@@ -2202,7 +2202,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
     modules: ALL_MODULES,
   });
   const original = await withTransaction(suite.db, async (tx) => {
-    const { image } = await uploadImage(tx, { image: photo, names: { es: "Bebidas" } }, {});
+    const { image } = await uploadImage(tx, { image: photo, names: { es: "Guest drinks" } }, {});
     const menu = await createMenu(tx, { name: "Sections menu" });
     const water = await createProduct(tx, {
       categoryId: null,
@@ -2212,7 +2212,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
     });
     const drinksMenu = await createMenu(tx, {
       name: "Drinks (internal)",
-      names: { es: "Bebidas" },
+      names: { es: "Guest drinks" },
       image: image.filename,
       color: "teal",
     });
@@ -2255,7 +2255,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
     const [beer] = await tx.select().from(sections).where(eq(sections.internalName, "Beers"));
     expect(drinks.id).not.toBe(original.drinks);
     expect(drinks).toMatchObject({
-      names: { es: "Bebidas" },
+      names: { es: "Guest drinks" },
       image: original.image,
       color: "teal",
     });
@@ -2290,13 +2290,9 @@ it("an include's folder photo and named colour travel with the configuration", a
     modules: ALL_MODULES,
   });
   const fixed = await withTransaction(suite.db, async (tx) => {
-    const { image } = await uploadImage(
-      tx,
-      { image: photo, names: { es: "Foto de la barra" } },
-      {},
-    );
+    const { image } = await uploadImage(tx, { image: photo, names: { es: "Bar photo" } }, {});
     const lunch = await createMenu(tx, { name: "Folder lunch" });
-    const drinks = await createMenu(tx, { name: "Drinks (staff)", names: { es: "Bebidas" } });
+    const drinks = await createMenu(tx, { name: "Drinks (staff)", names: { es: "Guest drinks" } });
     const desserts = await createMenu(tx, { name: "Desserts (staff)" });
     const { rootSectionId } = await readMenuStructure(tx, lunch.id);
     const folder = await addMember(tx, rootSectionId, {
@@ -2309,7 +2305,7 @@ it("an include's folder photo and named colour travel with the configuration", a
     });
     const overrides = {
       image: image.filename,
-      names: { en: "Bar", es: "Barra" },
+      names: { en: "Bar", es: "Guest bar" },
       color: "blue",
     } as const;
     await tx
@@ -2371,7 +2367,7 @@ it("refuses a bundle whose photo still carries alt text and labels, as it refuse
     modules: ALL_MODULES,
   });
   await withTransaction(suite.db, (tx) =>
-    uploadImage(tx, { image: photo, names: { es: "Pan" } }, {}),
+    uploadImage(tx, { image: photo, names: { es: "Bread" } }, {}),
   );
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
   const transferred = await buildConfigurationBundle(
@@ -2387,7 +2383,7 @@ it("refuses a bundle whose photo still carries alt text and labels, as it refuse
     tables: {
       ...transferred.tables,
       media_images: [
-        { ...row, alt_text: JSON.stringify({ es: "Una hogaza" }), labels: JSON.stringify([]) },
+        { ...row, alt_text: JSON.stringify({ es: "A loaf" }), labels: JSON.stringify([]) },
       ],
     },
   };
@@ -2426,7 +2422,7 @@ it.each([3, 2])(
       modules: ALL_MODULES,
     });
     await withTransaction(suite.db, async (tx) => {
-      const { image } = await uploadImage(tx, { image: photo, names: { es: "Limonada" } }, {});
+      const { image } = await uploadImage(tx, { image: photo, names: { es: "Lemonade" } }, {});
       const menu = await createMenu(tx, { name: "Published menu" });
       const lemonade = await createProduct(tx, {
         categoryId: null,
@@ -2503,7 +2499,7 @@ it("transfers the adjustment reasons with their limits and order", async () => {
   });
   const prepared = await withTransaction(suite.db, async (tx) => {
     const policy = {
-      names: { en: "Guest complaint", es: "Queja" },
+      names: { en: "Guest complaint", es: "Complaint" },
       kind: "comp" as const,
       actions: ["comp", "discount_percent"] as ("comp" | "discount_percent")[],
       maxPercentBp: null,
@@ -4707,7 +4703,7 @@ it("keeps a name that equals another row's id, while the ids that point at rows 
       [
         {
           name: product.id,
-          customerName: { es: "Grande" },
+          customerName: { es: "Large" },
           kitchenName: null,
           image: null,
           unitPrice: "2.50",
@@ -4874,7 +4870,7 @@ it("refuses an Inactive product in a menu list and a menu price for an Inactive 
       [
         {
           name: "Single",
-          customerName: { es: "Sencillo" },
+          customerName: { es: "Single serving" },
           kitchenName: null,
           image: null,
           unitPrice: "5.50",
@@ -6347,7 +6343,7 @@ describe("venue detail edits and configuration boundaries", () => {
         expected: initial.details,
         changes: {
           name: "Corrected source",
-          city: "Madrid",
+          city: "Toledo",
         },
       }),
     );
@@ -6371,7 +6367,7 @@ describe("venue detail edits and configuration boundaries", () => {
     const targetRequest = venue("B33221177");
     Object.assign(targetRequest, {
       name: "Created target",
-      addressLine1: "Calle target 2",
+      addressLine1: "2 Target Street",
       addressLine2: "Upper floor",
       postalCode: "28014",
       city: "Madrid",
@@ -6386,7 +6382,7 @@ describe("venue detail edits and configuration boundaries", () => {
     const model = await withTransaction(targetSuite.db, (tx) => readVenueDetails(tx));
     expect(model.details).toEqual({
       name: "Created target",
-      addressLine1: "Calle target 2",
+      addressLine1: "2 Target Street",
       addressLine2: "Upper floor",
       postalCode: "28014",
       city: "Madrid",

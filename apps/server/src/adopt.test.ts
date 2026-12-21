@@ -272,7 +272,7 @@ describe("adoptFromPrimary (mirror adopt)", () => {
     const { name: firstMasterKey } = await mintMasterKey(suite.db);
     const socket = new TLSSocket(new Socket());
     try {
-      await seedVenue(suite.db, { name: "Sala" });
+      await seedVenue(suite.db, { name: "Hall" });
       const admin = await openManagementSession(suite.db, "admin");
       await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, admin.token));
       const backups = new Hono();

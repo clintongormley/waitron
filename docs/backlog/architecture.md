@@ -142,8 +142,8 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   printer, device, location and administrator names. Its legal name and operation description
   remain; it keeps its street address, its es-ES locale, its reasons' Spanish translations, setup's default station
   "Cocina" and the Spanish ticket and receipt words its es-ES venue prints. Some of its suites
-  keep their own Spanish samples, among them the apply suite's "Barra" counter zones,
-  the collect-at-counter suite's "Fríos" printer and the receipt and portions suites' customer
+  keep their own Spanish samples, among them the apply suite's "Barra" counter zones
+  and the receipt and portions suites' customer
   "Cliente SL".
   The kitchen-ticket renderer suite (`apps/server/src/kitchen-ticket.test.ts`) uses English
   station, table, dish, note and place names; it keeps the Spanish ticket words its es-ES cases
@@ -232,9 +232,8 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   hold other Spanish samples, among them "Mesa 7" and "Terraza" in the party suites. The
   configuration-transfer suite (`apps/server/src/configuration-transfer.test.ts`) gives English
   names to what it creates; it still reads the default kitchen station setup names "Cocina" for a
-  Spanish venue (`packages/provisioning/src/starter-content.ts`), and keeps Spanish values inside
-  its translation maps, its accented name-key case, official holiday and place names, its street
-  lines, and "Fiesta" (also an English word). The device-api pass suite
+  Spanish venue (`packages/provisioning/src/starter-content.ts`), and keeps its accented product key, official holiday
+  names and "Fiesta" (also an English word). The device-api pass suite
   (`apps/server/src/device-api.pass.test.ts`) and the device, join-request,
   join-api, join-api database and device-session suites keep only the Spanish names the shared
   test helpers create, and the device and device-session suites' operation description "Venta en
@@ -322,9 +321,8 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   Native kitchen-notice samples use English menu, dish, table, note and removed-extra text;
   unit translations, unit identities, quantities and all six day-boundary readings stay.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
-  product, variant, kitchen, options-list, label and extras-list names to what it creates; it
-  keeps the customer names and descriptions it gives under `es`, `fr` and other language keys,
-  its `es-ES` locale and the operation description "Venta". The full-manifest suite
+  product, variant, kitchen, options-list, label and extras-list names to what it creates.
+  Keep its multibyte description limit case and its language keys. The full-manifest suite
   (`apps/server/src/menu-api.full-manifest.test.ts`) gives its location, administrator,
   category, product and section English names, and keeps its `es-ES` locale, its Spanish street
   address and the operation description "Venta en establecimiento". The setup API suite
@@ -603,8 +601,8 @@ also qualifies the historical operation-description references in this section.
   character samples and one French sample.
   The server's station-alert and party suites still hold Spanish sample names. The
   configuration-transfer suite gives English names to what it creates; it still reads setup's
-  Spanish default station "Cocina", and keeps Spanish translation-map values, its accented
-  name-key case, official holiday and place names, its street lines and "Fiesta". The device,
+  Spanish default station "Cocina", and keeps its accented product key, official
+  holiday names and "Fiesta". The device,
   device-api, device-api pass, join-request, join-api, join-api database and
   device-session suites give English names to what they create; the names the shared test helpers
   create stay Spanish, as does the device and device-session suites' operation description.
@@ -632,9 +630,8 @@ also qualifies the historical operation-description references in this section.
   Native kitchen-notice samples use English menu, dish, table, note and removed-extra text;
   unit translations, unit identities, quantities and all six day-boundary readings stay.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
-  product, variant, kitchen, options-list, label and extras-list names to what it creates; it
-  keeps the customer names and descriptions it gives under `es`, `fr` and other language keys,
-  its `es-ES` locale and the operation description "Venta". The full-manifest suite
+  product, variant, kitchen, options-list, label and extras-list names to what it creates.
+  Keep its multibyte description limit case and its language keys. The full-manifest suite
   (`apps/server/src/menu-api.full-manifest.test.ts`) gives its location, administrator,
   category, product and section English names, and keeps its `es-ES` locale, its Spanish street
   address and the operation description "Venta en establecimiento". The setup API suite

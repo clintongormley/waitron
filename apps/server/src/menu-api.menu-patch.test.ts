@@ -242,7 +242,7 @@ describe("reading and patching a menu's live version", () => {
         )
       ).versionId;
     };
-    const queued = [await queue("SOPA 1", "2099-01-05"), await queue("SOPA 2", "2099-01-06")];
+    const queued = [await queue("SOUP 1", "2099-01-05"), await queue("SOUP 2", "2099-01-06")];
     await suite.db.execute(
       sql`update products set allergens = '{"milk":{}}' where id = ${rows[0]!.id}`,
     );
@@ -320,7 +320,7 @@ describe("reading and patching a menu's live version", () => {
       suite.db.execute(
         sql`update products set ${sql.identifier(column)} = ${value} where name = 'Soup'`,
       );
-    await setSoup("kitchen_name", "SOPA");
+    await setSoup("kitchen_name", "SOUP");
     const preview = await json<MenuPreview>(
       await send(app, "GET", `/management-api/menus/${menuId}/preview`),
       200,

@@ -320,7 +320,7 @@ async function fixture() {
     await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca", "en"] });
     const menu = await createMenu(tx, {
       name: "STAFF Lunch",
-      names: { es: "CLIENT Almuerzo" },
+      names: { es: "CLIENT Lunch" },
     });
     const child = await createMenu(tx, {
       name: "STAFF Drinks",
@@ -380,7 +380,7 @@ async function fixture() {
       .returning();
     const [section] = await tx
       .insert(sections)
-      .values({ internalName: "STAFF Mains", names: { es: "CLIENT Platos" }, ownerMenuId: menu.id })
+      .values({ internalName: "STAFF Mains", names: { es: "CLIENT Dishes" }, ownerMenuId: menu.id })
       .returning();
     const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
     await setIncludeFolder(
@@ -399,7 +399,7 @@ async function fixture() {
         staffName: "Staff unit",
         staffAbbreviation: "su",
         name: { es: "CLIENT Portion" },
-        abbreviation: { es: "rac" },
+        abbreviation: { es: "ptn" },
         precision: 2,
       })
       .returning();

@@ -64,7 +64,7 @@ interface Venue {
 
 async function setupVenue(): Promise<Venue> {
   await seedVenue(db, {
-    name: "Barra",
+    name: "Counter service",
     invoiceLocales: [LOCALE],
   });
   const nodeId = await seedNode(db);
