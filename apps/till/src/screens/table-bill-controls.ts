@@ -168,7 +168,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
           </wt-menu-row>
           ${wait ? alertWords(wait, Date.now(), course?.name) : nothing}
-          ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
+          ${bill.workingOrderId === billId ? nothing : billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
         </button>`;
       })}
       <button

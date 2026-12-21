@@ -673,6 +673,19 @@ describe("A797 slice 11: the switcher marks another bill holding this person's u
       .filter((row) => row.querySelector("[data-bill-row-unsent-mark]") !== null)
       .map((row) => row.dataset.switchBill);
 
+  it("only other bills show saved unsent counts and names", async () => {
+    const el = await mountFor([draft("wo-1", 1, "p-clint", 3), draft("wo-2", 2, "p-ana")]);
+    expect(items(el)[0]).toBe("Bill 1 €67.00");
+    expect(items(el)[1]).toBe("Bill 2 · Clint €54.00 Unsent Your unsent order: 2 items");
+    expect(markedRows(el)).toEqual(["wo-2"]);
+
+    el.orderId = "wo-2";
+    await el.updateComplete;
+    expect(items(el)[0]).toBe("Bill 1 €67.00 Clint has an unsent order: 3 items");
+    expect(items(el)[1]).toBe("Bill 2 · Clint €54.00");
+    expect(markedRows(el)).toEqual([]);
+  });
+
   it("another bill: only Bill 2’s row says Unsent and carries its decorative icon", async () => {
     const el = await mountFor([draft("wo-2", 2, "p-ana")]);
 

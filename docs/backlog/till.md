@@ -621,7 +621,7 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **Faults (§8.3):** check counts, totals, set-menu prices, dish order after Send,
+- **Faults (§8.3):** check totals, set-menu prices, dish order after Send,
   course names, elapsed times and the bill name on the menu sheet.
 
 ## Decisions and deliberate limits
