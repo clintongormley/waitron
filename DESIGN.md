@@ -1924,6 +1924,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (`apps/till/src/widgets/close-without-paying-screen.ts`). A printed cancelled bill's ⋮ offers
   neither Reopen bill nor Close without paying (the watcher, 16 Dec 2026 06:57 and 07:08, A1986,
   #6294).
+  A sent Counter order's ⋮ offers it as its last row too, a plain row with no line under its words,
+  and the bill decides the ending the same way. It is greyed while a card payment is unconfirmed, and
+  not shown while the order has changes not yet sent (owner approved the pictures, 20 Dec 2026 23:39,
+  A1988-2, #6618).
   - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"), else the
     payments ("Paid €20.00 by card"), else nothing.
   - **Groups:** the list is read-only: Served, with a green check, "stays on the bill"; then Sent and
@@ -2028,7 +2032,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   them, the Counter shows the part-paid Paid screen, as a table does, whose Back reads **Counter** as
   in the Counter Paid frame (**Find a bill** when Pay was opened from Find a bill), while Pay's own
   Back keeps the zone ("Counter · {zone}"): **Pay the rest · {amount}**, **Another amount** and
-  **Back to** the same place. An unprinted parked Counter bill keeps its own form until A1988-2.
+  **Back to** the same place. An unpaid parked Counter bill reopened from Find a bill keeps its older
+  Pay form, but **An amount** there opens the same keypad, full screen, with Back reading **Pay**;
+  confirming the amount returns to that form with it chosen (owner approved the pictures, 20 Dec 2026
+  23:39, A1988-2, #6618).
   After a card reader times out on a table bill, the wide till opens Pay directly; the phone first
   offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the
   earlier card's result arrives: Received shows "Payment taken." above the question; Declined or
