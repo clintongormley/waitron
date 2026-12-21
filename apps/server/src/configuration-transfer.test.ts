@@ -4492,7 +4492,7 @@ it("preserves imported product names and refuses their duplicates without stored
     const fields = { menuId: menu.id, categoryId: null, pricingUnit: "each" as const };
     await createProduct(tx, {
       ...fields,
-      name: " Café Solo ",
+      name: " Café Blend ",
       unitPrice: "1.20",
     });
     const name = menu.id.toUpperCase();
@@ -4515,10 +4515,10 @@ it("preserves imported product names and refuses their duplicates without stored
   const imported = await targetSuite.db
     .select({ name: products.name })
     .from(products)
-    .where(inArray(products.name, [" Café Solo ", idShaped]));
-  expect(imported).toEqual(expect.arrayContaining([{ name: " Café Solo " }, { name: idShaped }]));
+    .where(inArray(products.name, [" Café Blend ", idShaped]));
+  expect(imported).toEqual(expect.arrayContaining([{ name: " Café Blend " }, { name: idShaped }]));
   expect(imported).toHaveLength(2);
-  for (const name of ["café solo", idShaped]) {
+  for (const name of ["café blend", idShaped]) {
     await expect(
       withTransaction(targetSuite.db, (tx) =>
         createProduct(tx, {
@@ -6347,7 +6347,7 @@ describe("venue detail edits and configuration boundaries", () => {
         expected: initial.details,
         changes: {
           name: "Corrected source",
-          city: "Alcalá de Henares",
+          city: "Madrid",
         },
       }),
     );
@@ -7803,8 +7803,8 @@ it("transfers department receipt maps and pictures with remapped ids and no venu
     operationDescription: "Dining service",
     logo,
     email: "dining@example.com",
-    headerSubtitle: { "es-ES": "Hola", "ca-ES": "Bon dia" },
-    footerMessage: { "ca-ES": "Gràcies" },
+    headerSubtitle: { "es-ES": "Hello", "ca-ES": "Good morning" },
+    footerMessage: { "ca-ES": "Thank you" },
   };
   const ids = await withTransaction(suite.db, async (tx) => {
     const own = await createDepartment(tx, { name: "Own receipt" });

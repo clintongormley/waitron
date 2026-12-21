@@ -292,7 +292,7 @@ let salads: Promise<{ stationId: string; printerId: string }> | undefined;
 function saladStation() {
   salads ??= inTx(venue, async (tx) => {
     const printer = await createPrinter(tx, {
-      name: "Fríos",
+      name: "Cold dishes",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
     });

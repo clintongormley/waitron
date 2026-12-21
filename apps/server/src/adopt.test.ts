@@ -121,7 +121,7 @@ function makeBundle(over: Partial<MirrorBundle> = {}): MirrorBundle {
   return {
     designated: DESIGNATED,
     taxpayer: { country: "ES", taxId: "80000001K" },
-    primaryNode: { name: "Caja 1", filingModule: "fiscal-verifactu", taxModule: null },
+    primaryNode: { name: "Box 1", filingModule: "fiscal-verifactu", taxModule: null },
     environment: "preproduction",
     boxHostname: "waitron.local",
     boxCaPem: MAIN_AUTHORITY.caCertPem,
@@ -376,7 +376,7 @@ describe("adoptFromPrimary (mirror adopt)", () => {
     expect(pending.standby.nodeId).toBe(STANDBY.nodeId);
     expect(pending.standby.publicKey).toBe(STANDBY.publicKey);
     expect(pending.standby).not.toHaveProperty("privateKey");
-    expect(pending.nodeName).toBe("Caja 1 (standby)");
+    expect(pending.nodeName).toBe("Box 1 (standby)");
     expect(pending.filingModule).toBe("fiscal-verifactu");
     expect(pending.reserved).toEqual(RESERVED);
   });

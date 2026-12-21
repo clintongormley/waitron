@@ -193,7 +193,7 @@ async function stationGroup(station: keyof typeof stations, billId: string) {
 
 describe("the numbers an order's sent dishes were sent under, on the kitchen reads", () => {
   it("after Merge bills, the expo board and both stations show the merged bill's number, and the merged bill is gone", async () => {
-    const { partyId, bills } = await party("Mesa 91", 2);
+    const { partyId, bills } = await party("Table 91", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await send(partyId, b28, "Burger");
@@ -209,7 +209,7 @@ describe("the numbers an order's sent dishes were sent under, on the kitchen rea
   });
 
   it("after two merges, lists both numbers lowest first", async () => {
-    const { partyId, bills } = await party("Mesa 92", 3);
+    const { partyId, bills } = await party("Table 92", 3);
     const [b27, b28, b30] = bills as [string, string, string];
     await send(partyId, b27, "Paella");
     // 30's dish is sent before 28's, so its kitchen item is written first.
@@ -226,7 +226,7 @@ describe("the numbers an order's sent dishes were sent under, on the kitchen rea
   });
 
   it("leaves the key out on an order that never merged, and leaves out an order's own number", async () => {
-    const { partyId, bills } = await party("Mesa 93", 2);
+    const { partyId, bills } = await party("Table 93", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await send(partyId, b28, "Burger");
@@ -250,7 +250,7 @@ describe("the numbers an order's sent dishes were sent under, on the kitchen rea
   });
 
   it("leaves out a made-here drink, which no kitchen paper or screen showed", async () => {
-    const { partyId, bills } = await party("Mesa 96", 2);
+    const { partyId, bills } = await party("Table 96", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await send(partyId, b28, "Red wine bottle");
@@ -262,7 +262,7 @@ describe("the numbers an order's sent dishes were sent under, on the kitchen rea
   });
 
   it("drops a moved dish's number once the dish is cancelled", async () => {
-    const { partyId, bills } = await party("Mesa 97", 2);
+    const { partyId, bills } = await party("Table 97", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await send(partyId, b28, "Burger");
@@ -277,7 +277,7 @@ describe("the numbers an order's sent dishes were sent under, on the kitchen rea
   });
 
   it("is carried by a device's pass screen and pass monitor", async () => {
-    const { partyId, bills } = await party("Mesa 94", 2);
+    const { partyId, bills } = await party("Table 94", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await send(partyId, b28, "Burger");
@@ -350,7 +350,7 @@ describe("the numbers an order's sent dishes were sent under, on the counter rea
 
 describe("readFormerNumbers", () => {
   it("answers no entry for no orders, and one entry for an order named twice", async () => {
-    const { partyId, bills } = await party("Mesa 95", 2);
+    const { partyId, bills } = await party("Table 95", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b27, "Paella");
     await transfer(partyId, b27, b28, "Paella");

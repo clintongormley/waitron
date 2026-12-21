@@ -40,6 +40,7 @@ import { cancelLine } from "./testing/cancel-line.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { useSplitExtrasDb } from "./testing/split-extras-venue.js";
 import {
+  BEER,
   OPERATOR,
   inTx,
   revisionOf,
@@ -87,7 +88,7 @@ async function kitchen(grillWaits: boolean): Promise<Kitchen> {
     const desserts = await createCourse(tx, { name: "Desserts", displayOrder: 3 });
     await routeProductTo(tx, v.productId("Tarta"), grill);
     await routeProductTo(tx, v.productId("Red wine bottle"), bar);
-    await routeProductTo(tx, v.productId("Caña"), bar);
+    await routeProductTo(tx, v.productId(BEER), bar);
     await setProductCourse(tx, v.productId("Tarta"), desserts.id);
     await setProductCourse(tx, v.productId("Red wine bottle"), desserts.id);
     const printer = async (name: string, stationId: string) => {
@@ -461,7 +462,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
     it("A773 fire paper: no cue on a group with nothing at a station that waits", async () => {
       const k = await kitchen(true);
-      const [drinks] = await place(k, [{ names: ["Red wine bottle", "Caña"], release: "hold" }]);
+      const [drinks] = await place(k, [{ names: ["Red wine bottle", BEER], release: "hold" }]);
       await fire(k, drinks!);
       const bar = await papers(k, k.barPrinter);
       expect(bar).toHaveLength(1);
@@ -485,7 +486,7 @@ describe("A773 fire paper: the cue on the station card", () => {
     const k = await kitchen(true);
     const [desserts, drinks] = await place(k, [
       { names: ["Tarta", "Red wine bottle"], release: "hold" },
-      { names: ["Caña"], release: "hold" },
+      { names: [BEER], release: "hold" },
     ]);
     await fire(k, desserts!);
     await fire(k, drinks!);

@@ -257,16 +257,16 @@ describe("device made-here stations", () => {
         {
           ...extra,
           lineNo: 2,
-          name: "Jamón",
-          descriptions: { "es-ES": "Jamón" },
+          name: "Ham",
+          descriptions: { "es-ES": "Ham" },
           quantity: 500,
           unitName: { en: "kg", es: "kg" },
         },
         {
           ...extra,
           lineNo: 3,
-          name: "Lima",
-          descriptions: { "es-ES": "Lima" },
+          name: "Lime",
+          descriptions: { "es-ES": "Lime" },
           quantity: 4000,
         },
       ]);
@@ -278,14 +278,14 @@ describe("device made-here stations", () => {
     expect(items[0]!.quantity).toBe("1.000");
     expect(items[0]!.extras).toEqual([
       {
-        name: "Jamón",
+        name: "Ham",
         quantity: "0.500",
         amountPerDish: "0.250",
         unitName: { en: "kg", es: "kg" },
         soldInEach: false,
         perDish: 1,
       },
-      { name: "Lima", quantity: "4.000", unitName: null, soldInEach: false, perDish: 2 },
+      { name: "Lime", quantity: "4.000", unitName: null, soldInEach: false, perDish: 2 },
     ]);
   });
   it("makes Bar work here and prints Grill work in the same send", async () => {
@@ -545,7 +545,7 @@ describe("device made-here stations", () => {
           lineNo: 1,
           productId: venue.coffeeId,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "House coffee" },
           quantity: 1000,
           unitPriceGross: 150,
           lineTotal: 150,
