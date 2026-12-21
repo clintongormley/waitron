@@ -49,8 +49,8 @@ export function cardMessage(recorded?: RecordedCard): FoundBillError | undefined
       received: recorded.answer.outcome === "received",
       cardNotice: t(
         recorded.answer.outcome === "received"
-          ? "bill_pay.late_received"
-          : "bill_pay.late_not_charged",
+          ? "bill_pay.restored_received"
+          : "bill_pay.restored_not_charged",
       ).replace("{amount}", recorded.amount),
     };
   else if (recorded) {

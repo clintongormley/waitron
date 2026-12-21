@@ -155,6 +155,9 @@ export const galicianPay = {
   "bill_pay.late_not_charged": "Rexeitouse o pagamento anterior de {amount} con tarxeta.",
   "bill_pay.earlier_pending":
     "O pagamento anterior de {amount} con tarxeta aínda non tivo resposta.",
+  "bill_pay.restored_not_charged":
+    "O pagamento anterior de {amount} con tarxeta non se cobrou. O importe segue por pagar.",
+  "bill_pay.restored_received": "Cobrouse o pagamento anterior de {amount} con tarxeta.",
   "bill_pay.late_received":
     "O pagamento anterior de {amount} con tarxeta realizouse correctamente.",
   "bill_pay.method": "Pagado con",

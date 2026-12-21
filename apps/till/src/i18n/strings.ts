@@ -2784,6 +2784,9 @@ export const en = {
   "bill_pay.uncertain":
     "The reader has not answered. {amount} stays held on the bill and this screen updates itself.",
   "bill_pay.earlier_pending": "The earlier card payment of {amount} has no answer yet.",
+  "bill_pay.restored_received": "The earlier card of {amount} was charged.",
+  "bill_pay.restored_not_charged":
+    "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.late_received": "The earlier card payment of {amount} was successful.",
   "bill_pay.late_not_charged": "The earlier card payment of {amount} was declined.",
   "bill_pay.read_failed": "The bill's payments could not be read again.",
@@ -5931,6 +5934,9 @@ export const es: Record<StringKey, string> = {
     "El lector aún no ha respondido. Quedan {amount} reservados en la cuenta y esta pantalla se actualiza sola.",
   "bill_pay.earlier_pending":
     "El pago anterior con tarjeta de {amount} aún no ha recibido respuesta.",
+  "bill_pay.restored_received": "La tarjeta anterior de {amount} se ha cobrado.",
+  "bill_pay.restored_not_charged":
+    "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
   "bill_pay.late_received":
     "El pago anterior con tarjeta de {amount} se ha realizado correctamente.",
   "bill_pay.late_not_charged": "Se ha rechazado el pago anterior con tarjeta de {amount}.",

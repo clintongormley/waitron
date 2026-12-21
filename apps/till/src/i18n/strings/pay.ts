@@ -114,6 +114,9 @@ export const catalanPay = {
   "bill_pay.late_not_charged": "S’ha rebutjat el pagament anterior de {amount} amb targeta.",
   "bill_pay.earlier_pending":
     "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
+  "bill_pay.restored_not_charged":
+    "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
+  "bill_pay.restored_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
   "bill_pay.late_received": "El pagament anterior de {amount} amb targeta s’ha fet correctament.",
   "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",

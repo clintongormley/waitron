@@ -28,7 +28,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   billPayments,
   billAdvances,
-  billPayments,
   printJobs,
   deviceProfiles,
   printers,
