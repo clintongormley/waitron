@@ -59,7 +59,7 @@ function fixture(changes: MenuChange[] = [change()]): MenuPreview {
     { dish: "Counter lemonade" },
     "Frozen lunch",
   );
-  document.offers.mi!.customerName = { en: "House lemonade", es: "Limonada" };
+  document.offers.mi!.customerName = { en: "House lemonade", es: "Fresh lemonade" };
   return {
     setMenuProblems: [],
     document,
@@ -129,7 +129,7 @@ it("connects Preview to the frozen Structure tree and switches its content names
   const table = node.shadowRoot!.querySelector("wt-data-table")!;
   await table.revealRow("outer/inner/mi");
   expect(rows(node).querySelector('tr[data-row-key="outer/inner/mi"]')!.textContent).toContain(
-    "Limonada",
+    "Fresh lemonade",
   );
   const selector = el.shadowRoot!.querySelector("wt-combobox")!;
   selector.dispatchEvent(
@@ -168,7 +168,7 @@ it("uses a grouped name link to reveal a nested product without taking focus", a
   await userEvent.keyboard("{Enter}");
   await expect
     .poll(() => rows(node).querySelector('[aria-current="true"]')?.textContent)
-    .toContain("Limonada");
+    .toContain("Fresh lemonade");
   expect(
     rows(node)
       .querySelector('tr[data-row-key="outer"] .row-activate')!

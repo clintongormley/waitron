@@ -1798,7 +1798,7 @@ const extraLists: ExtraList[] = [
   {
     id: "shared",
     name: "Extra bread",
-    customerName: { en: "More bread", es: "Extra bread" },
+    customerName: { en: "More bread", es: "Bread on the side" },
     kitchenName: "BREAD",
     minPicks: 0,
     maxPicks: null,
@@ -4696,15 +4696,15 @@ it("hints a variant's blank language with its own default-language description, 
     value: {
       ...glass,
       description: { es: "Served by the glass" },
-      inherited: { ...parentValues, description: { es: "House roasted", ca: "Torrat a casa" } },
+      inherited: { ...parentValues, description: { es: "House roasted", ca: "Roasted here" } },
     },
     locales: ["es", "ca"],
     units: [unit, litre],
     categories,
   });
   expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served by the glass"]);
-  await input(el, "description-es", "Servido en copa");
-  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Servido en copa"]);
+  await input(el, "description-es", "Served in a goblet");
+  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served in a goblet"]);
 });
 
 it("saves a variant's description as null once every language is blanked again", async () => {

@@ -253,7 +253,7 @@ describe("product-list", () => {
       ],
       products: [
         product({
-          id: "cerveza",
+          id: "brew",
           name: "Beer",
           categoryId: "mix",
           unitPrice: "2.50",
@@ -264,7 +264,7 @@ describe("product-list", () => {
             { ...bunVariant, id: "jarra", name: "Jug", unitPrice: null },
           ],
         }),
-        product({ id: "agua", name: "Artesian water", categoryId: null }),
+        product({ id: "water", name: "Artesian water", categoryId: null }),
       ],
       extraLists: [{ id: "ex-1", name: "Tapas" }],
     });
@@ -274,9 +274,9 @@ describe("product-list", () => {
       await table.updateComplete;
       return rowKeys(root);
     };
-    expect(await searchFor("jug")).toContain("cerveza");
-    expect(await searchFor("beer glass")).toContain("cerveza");
-    const price = cellUnder(root, "cerveza", t("product.price")).textContent!;
+    expect(await searchFor("jug")).toContain("brew");
+    expect(await searchFor("beer glass")).toContain("brew");
+    const price = cellUnder(root, "brew", t("product.price")).textContent!;
     expect(price).toContain("2,50");
     for (const other of [
       "2,50",
@@ -4783,7 +4783,7 @@ describe("a product's variants in the list", () => {
         ],
       }),
       product({
-        id: "racion",
+        id: "portion",
         name: "Octopus",
         variants: [
           { ...bunVariant, id: "z", name: "Portion 10", unitPrice: "1.00" },
@@ -4800,7 +4800,7 @@ describe("a product's variants in the list", () => {
       });
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
       const root = await tableRoot(el);
-      for (const id of ["solo", "racion"]) await openVariants(root, table, id);
+      for (const id of ["solo", "portion"]) await openVariants(root, table, id);
       return { table, root };
     }
 
@@ -4808,7 +4808,12 @@ describe("a product's variants in the list", () => {
       rowKeys(root).filter((key) => key.startsWith(`${id}:`));
     const expectProductOrder = (root: ShadowRoot) => {
       expect(variantsOf(root, "solo")).toEqual(["solo:b", "solo:c", "solo:a"]);
-      expect(variantsOf(root, "racion")).toEqual(["racion:z", "racion:y", "racion:m", "racion:x"]);
+      expect(variantsOf(root, "portion")).toEqual([
+        "portion:z",
+        "portion:y",
+        "portion:m",
+        "portion:x",
+      ]);
     };
 
     it("under the Name sort, either way", async () => {
@@ -4817,7 +4822,7 @@ describe("a product's variants in the list", () => {
       root.querySelector<HTMLButtonElement>('button[data-sort="name"]')!.click();
       await table.updateComplete;
       expect(table.sortDirection).toBe("descending");
-      expect(rowKeys(root).indexOf("solo")).toBeLessThan(rowKeys(root).indexOf("racion"));
+      expect(rowKeys(root).indexOf("solo")).toBeLessThan(rowKeys(root).indexOf("portion"));
       expectProductOrder(root);
     });
 
@@ -6574,10 +6579,10 @@ describe("a colour a row inherits", () => {
 describe("variant media slot", () => {
   const roastChicken = () =>
     product({
-      id: "pollo",
+      id: "chicken",
       name: "Roast chicken",
       categoryId: "f",
-      image: mediaTestReference("pollo.webp"),
+      image: mediaTestReference("chicken.webp"),
       color: "blue",
       variants: [
         { ...bunVariant, id: "half", name: "1/2", image: mediaTestReference("half.webp") },
@@ -6593,7 +6598,7 @@ describe("variant media slot", () => {
     });
   const omelette = () =>
     product({
-      id: "tortilla",
+      id: "omelette",
       name: "Spanish omelette",
       categoryId: "f",
       color: "red",
@@ -6606,7 +6611,7 @@ describe("variant media slot", () => {
       products: [roastChicken(), omelette()],
     });
     await openRow(el, "folder:f");
-    for (const key of ["pollo", "tortilla"]) {
+    for (const key of ["chicken", "omelette"]) {
       branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
       await table.updateComplete;
     }
@@ -6624,7 +6629,7 @@ describe("variant media slot", () => {
     );
     await vi.waitFor(() =>
       expect(photo("quarter")).toBe(
-        `/media/renditions/v1/${mediaTestReference("pollo.webp")}/square/7500-2500-200.webp`,
+        `/media/renditions/v1/${mediaTestReference("chicken.webp")}/square/7500-2500-200.webp`,
       ),
     );
     const placeholder = root.querySelector<HTMLElement>(
@@ -6671,15 +6676,15 @@ describe("variant media slot", () => {
     const box = (id: string) =>
       root.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!.getBoundingClientRect();
     for (const id of ["half", "quarter"]) {
-      expect(box(id).left - box("pollo").left, id).toBeCloseTo(16, 0);
-      expect(box(id).width, id).toBe(box("pollo").width);
+      expect(box(id).left - box("chicken").left, id).toBeCloseTo(16, 0);
+      expect(box(id).width, id).toBe(box("chicken").width);
     }
-    expect(box("pollo").width).toBeGreaterThan(0);
+    expect(box("chicken").width).toBeGreaterThan(0);
     await page.viewport(390, 844);
     await vi.waitFor(() => expect(root.host.hasAttribute("narrow")).toBe(true));
     for (const id of ["half", "quarter"]) {
-      expect(box(id).left, id).toBeCloseTo(box("pollo").left, 0);
-      expect(box(id).width, id).toBe(box("pollo").width);
+      expect(box(id).left, id).toBeCloseTo(box("chicken").left, 0);
+      expect(box(id).width, id).toBe(box("chicken").width);
     }
   });
 });

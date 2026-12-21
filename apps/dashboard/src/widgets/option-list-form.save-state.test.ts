@@ -30,7 +30,7 @@ const COOKED: OptionList = {
     {
       id: RARE,
       name: "Rare",
-      customerName: { en: "Barely cooked", es: "Lightly cooked", ca: "Rare" },
+      customerName: { en: "Barely cooked", es: "Lightly cooked", ca: "Cooked rare" },
       kitchenName: "R",
       available: true,
     },
