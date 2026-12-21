@@ -15,6 +15,7 @@
       "document_page_reprints",
       "invoice_pdf_downloads",
       "drawer_entries",
+      "bill_kept_tips",
       "bill_advances",
       "advance_outcomes",
       "invoice_correction_refunds",

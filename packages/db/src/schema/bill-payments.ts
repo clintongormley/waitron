@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import {
   bigCount,
   count,
@@ -134,5 +134,32 @@ export const billPayments = table(
       "bill_payments_attestation_ck",
       sql`(${t.attestedBy} is null) = (${t.attestationNote} is null) and (${t.attestedBy} is null or (${t.state} <> 'pending' and coalesce(length(trim(${t.attestationNote})), 0) > 0))`,
     ),
+  ],
+);
+
+// A reopened bill can yield another tip from the same payment on a different business day.
+export const billKeptTips = table(
+  "bill_kept_tips",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    billPaymentId: id("bill_payment_id").notNull(),
+    amount: money("amount").notNull(),
+    keptBy: id("kept_by").notNull(),
+    keptAt: tsString("kept_at").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.billPaymentId],
+      foreignColumns: [billPayments.id],
+      name: "bill_kept_tips_payment_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.keptBy],
+      foreignColumns: [persons.id],
+      name: "bill_kept_tips_keeper_fk",
+    }).onDelete("restrict"),
+    check("bill_kept_tips_amount_ck", sql`${t.amount} > 0`),
+    index("bill_kept_tips_payment_idx").on(t.billPaymentId),
+    index("bill_kept_tips_at_idx").on(t.keptAt),
   ],
 );

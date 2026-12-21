@@ -918,6 +918,17 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       return row;
     }
 
+    it("a Keep share must be positive", async () => {
+      const payment = await receivedPayment();
+      const error = await captureError(() =>
+        inTx(async (tx) => {
+          await tx.execute(sql`insert into bill_kept_tips (id,bill_payment_id,amount,kept_by,kept_at)
+          values (${payment},${payment},0,${PERSON},${AT})`);
+        }),
+      );
+      expect(checkFailed(error, "bill_kept_tips_amount_ck")).toBe(true);
+    });
+
     it("a received payment on an open bill may move money from applied to tip", async () => {
       const id = await receivedPayment({ applied: 1500, tip: 0 });
       await updatePayment(id, `applied = 1000, tip = 500`);

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7a8a0199-27b5-4105-841f-977934083c89",
+  "id": "12da153f-2f89-44ff-9e70-9a92ca08bd3f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9229,6 +9229,98 @@
         "custom_themes_logo_ck": {
           "name": "custom_themes_logo_ck",
           "value": "\"custom_themes\".\"logo_dark_image\" is null or \"custom_themes\".\"logo_light_image\" is not null"
+        }
+      }
+    },
+    "bill_kept_tips": {
+      "name": "bill_kept_tips",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bill_payment_id": {
+          "name": "bill_payment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kept_by": {
+          "name": "kept_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kept_at": {
+          "name": "kept_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "bill_kept_tips_payment_idx": {
+          "name": "bill_kept_tips_payment_idx",
+          "columns": [
+            "bill_payment_id"
+          ],
+          "isUnique": false
+        },
+        "bill_kept_tips_at_idx": {
+          "name": "bill_kept_tips_at_idx",
+          "columns": [
+            "kept_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "bill_kept_tips_payment_fk": {
+          "name": "bill_kept_tips_payment_fk",
+          "tableFrom": "bill_kept_tips",
+          "tableTo": "bill_payments",
+          "columnsFrom": [
+            "bill_payment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_kept_tips_keeper_fk": {
+          "name": "bill_kept_tips_keeper_fk",
+          "tableFrom": "bill_kept_tips",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "kept_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "bill_kept_tips_amount_ck": {
+          "name": "bill_kept_tips_amount_ck",
+          "value": "\"bill_kept_tips\".\"amount\" > 0"
         }
       }
     },

@@ -112,12 +112,22 @@ function cashMovements(input: DailyCloseInput) {
         and ${window(sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}
       union all
-      select bp.source, bp.device_id, bp.method, bp.applied + bp.tip, bp.tip, null, bp.working_order_id, 0
+      select bp.source, bp.device_id, bp.method, bp.applied + bp.tip,
+        bp.tip - (select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = bp.id),
+        null, bp.working_order_id, 0
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and bp.method <> 'booking_advance'
         and ${window(sql`bp.received_at`)}
+        ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
+      union all
+      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0
+      from bill_kept_tips k
+      join bill_payments bp on bp.id = k.bill_payment_id
+      join working_orders wo on wo.id = bp.working_order_id
+      where bp.state = 'received'
+        and ${window(sql`k.kept_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
       select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id,
