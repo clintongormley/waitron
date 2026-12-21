@@ -168,3 +168,9 @@ export function passOverviewDishes(board: PassBoard): OverviewDish[] {
   }
   return dishes;
 }
+
+export function passCourses(items: readonly PassCardItem[]) {
+  return [...new Set(items.flatMap((item) => (item.course?.name ? [item.course.name] : [])))].join(
+    " + ",
+  );
+}

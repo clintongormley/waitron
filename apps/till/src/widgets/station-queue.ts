@@ -31,6 +31,7 @@ import {
   lateCards,
   overviewDishes,
   queueOrderPlaces,
+  kitchenUndoPlace,
   thousandthsToMake,
 } from "../state/kitchen-cards.js";
 import { overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -353,9 +354,8 @@ export class TillStationQueue extends LitElement {
           ? t(single ? "station.start" : "station.start_all")
           : t(single ? "station.state.ready" : "station.all_ready");
     const run = () => {
-      const places = [...new Set(card.orders.flatMap(queueOrderPlaces))];
       const name = [
-        places.join(" · ") || card.orders.map((order) => "#" + order.orderNumber).join(" · "),
+        kitchenUndoPlace(card.orders, card.orders.flatMap(queueOrderPlaces)),
         card.sections.length === 1 ? card.sections[0]!.course?.name : undefined,
       ]
         .filter(Boolean)

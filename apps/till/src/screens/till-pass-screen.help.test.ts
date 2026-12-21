@@ -453,7 +453,9 @@ describe("A773 pass screen: help badges", () => {
     const { el, api } = await mountPass();
     await helpOn(el);
     await userEvent.click(levers(el)[0]!);
-    expect(api.bumpDeviceBillReady).toHaveBeenCalledWith("wo-5");
+    expect(api.bumpDeviceBillReady).toHaveBeenCalledWith("wo-5", {
+      submissionId: expect.any(String),
+    });
   });
 
   it("the first lever is as wide with help on as off, and as wide as the next card's lever", async () => {

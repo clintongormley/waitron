@@ -21,9 +21,14 @@ import { listOrderGroups, readCurrentOrdersWithState } from "./order-group-reads
 import { fireGroup, fireHeldLine } from "./order-group-release.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
 import { type SubmitGroupsInput, submitGroups } from "./order-group-submission.js";
-import { passReleaseRefusal } from "./pass-release.js";
 import { requestCfg } from "./request-config.js";
-import { groupCommand, allergyCommand, recheckFireSession } from "./till-order-commands.js";
+import {
+  assertRunsPass,
+  readyCommand,
+  groupCommand,
+  allergyCommand,
+  recheckFireSession,
+} from "./till-order-commands.js";
 import {
   requirePartyParam,
   parseSubmittedGroups,
@@ -146,15 +151,16 @@ export function mountTillGroupRoutes(
     app.post(`/api/parties/:id/groups/:gid/${step}`, (c) =>
       run(c, log, async () => {
         const session = await requireSession(deps, c, { action });
-        const refused = passReleaseRefusal(session.device);
-        if (refused !== null) throw new AppError("device.forbidden_action", { action: refused });
+        assertRunsPass(session.device);
         const { personId } = session;
         const partyId = requirePartyParam(c.req.param("id"));
         const groupId = c.req.param("gid");
         if (!isUuid(groupId)) throw new AppError("group.not_found", { groupId });
-        const args = groupCommand(personId, asObject(await readRawJsonBody<unknown>(c)));
+        const body = asObject(await readRawJsonBody<unknown>(c));
+        const args = { ...groupCommand(personId, body), ...readyCommand(body) };
         const answer = await withTransaction(deps.db, async (tx) => {
-          await checkZones(tx, session, [{ partyId }]);
+          const current = await recheckFireSession(tx, session, "run-the-pass");
+          await checkZones(tx, current, [{ partyId }]);
           return command(
             tx,
             partyId,

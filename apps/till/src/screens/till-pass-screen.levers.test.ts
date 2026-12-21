@@ -185,6 +185,178 @@ afterEach(() => {
 });
 
 describe("A773 pass screen: levers", () => {
+  it("discards the offer when the pass becomes view only", async () => {
+    const el = await mountDisplay(fakeApi());
+    await press(el, '[data-ready="order-1"]');
+    const offer = () => el.shadowRoot!.querySelector("[data-undo]");
+    expect(offer()).not.toBeNull();
+    el.runsPass = false;
+    await flush(el);
+    expect(offer()).toBeNull();
+    el.runsPass = true;
+    await flush(el);
+    expect(offer()).toBeNull();
+  });
+
+  it.each([
+    [undefined, "#3"],
+    ["Riley", "Riley"],
+  ] as const)("names counter order %s in Undo", async (billName, name) => {
+    const card = passCard({
+      orders: [
+        {
+          orderId: "order-1",
+          orderNumber: 3,
+          counter: true,
+          billName,
+          dining: "eat_in",
+          kitchenNote: null,
+        },
+      ],
+    });
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+    });
+    await press(el, '[data-ready="order-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+      name + " · Mains moved to Ready",
+    );
+  });
+
+  it("keeps the counter order name after the destination table in Undo", async () => {
+    const card = passCard({
+      orders: [
+        {
+          ...passCard().orders[0]!,
+          tableLabel: "Table 4",
+          tableShortNames: ["T4"],
+          billName: "Ana",
+        },
+      ],
+    });
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+    });
+    await press(el, '[data-ready="order-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+      "T4 · Ana · Mains moved to Ready",
+    );
+  });
+
+  it.each(["T4", "T5"])(
+    "names each table once for two named bills including %s",
+    async (second) => {
+      const order = groupCard().orders[0]!;
+      const card = groupCard({
+        orders: [
+          { ...order, tableShortNames: ["T4"], billName: "Ana" },
+          {
+            ...order,
+            orderId: "order-8",
+            orderNumber: 8,
+            tableShortNames: [second],
+            billName: "Luis",
+          },
+        ],
+        items: [...groupCard().items, passItem({ id: "g-b", orderId: "order-8" })],
+      });
+      const el = await mount({
+        api: fakeApi(),
+        deviceMode: true,
+        initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+      });
+      await press(el, '[data-group-ready="g-1"]');
+      expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+        (second === "T4" ? "T4" : "T4 · T5") + " · Mains moved to Ready",
+      );
+    },
+  );
+
+  it("explains an Undo with no remaining move as a changed order", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await press(el, '[data-ready="order-1"]');
+    api.bumpDeviceBillReady.mockRejectedValueOnce({
+      ...refused("management.request_invalid", 400),
+      field: "undoOf",
+    });
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(text(leverError(el))).toContain(t("station.order_changed"));
+  });
+
+  it("uses the pass text size for Undo", async () => {
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(),
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false, size: "extra" },
+    });
+    await press(el, '[data-group-ready="g-1"]');
+    expect(
+      parseFloat(getComputedStyle(el.shadowRoot!.querySelector("[data-undo]")!).fontSize),
+    ).toBeCloseTo(19 * 1.3);
+  });
+
+  it("keeps Ready Undo when a different card still awaits a Fire reply", async () => {
+    const el = await mountDisplay(
+      fakeApi({ releaseDevicePass: vi.fn().mockRejectedValue(new TypeError()) }),
+    );
+    await press(el, '[data-pass-fire="group:g-2"]');
+    await press(el, '[data-group-ready="g-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo]")).not.toBeNull();
+  });
+
+  it.each(surfaces)(
+    "undoes the group with the confirmed revision on $where",
+    async ({ mountOne, group }) => {
+      const api = fakeApi();
+      const el = await mountOne(api);
+      await press(el, '[data-group-ready="g-1"]');
+      const bar = el.shadowRoot!.querySelector("[data-undo-bar]");
+      expect(bar?.getAttribute("message")).toBe("T7 · Mains moved to Ready");
+      expect(bar?.getAttribute("duration")).toBe("5000");
+      const undoOf = api[group].mock.calls[0]![2].submissionId;
+      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+      await flush(el);
+      expect(api[group]).toHaveBeenLastCalledWith("p-1", "g-1", {
+        submissionId: expect.stringMatching(UUID),
+        undoOf,
+        expectedPartyRevision: 8,
+      });
+      expect(api[group].mock.calls[1]![2].submissionId).not.toBe(undoOf);
+      expect(el.shadowRoot!.querySelector("[data-undo]")).toBeNull();
+    },
+  );
+
+  it.each(surfaces)(
+    "reloads after a changed bill refuses Undo on $where",
+    async ({ mountOne, bill }) => {
+      const api = fakeApi();
+      const el = await mountOne(api);
+      await press(el, '[data-ready="order-1"]');
+      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-undo]");
+      expect(button).not.toBeNull();
+      const undoOf = api[bill].mock.calls[0]![1].submissionId;
+      const reads = api.getDevicePassBoard.mock.calls.length;
+      api[bill].mockRejectedValueOnce(refused("ticket.invalid_transition", 409));
+      await userEvent.click(button!);
+      await flush(el);
+      expect(api[bill]).toHaveBeenLastCalledWith("order-1", {
+        submissionId: expect.stringMatching(UUID),
+        undoOf,
+      });
+      expect(api[bill].mock.calls[1]![1].submissionId).not.toBe(undoOf);
+      expect(text(leverError(el))).toContain(t("station.order_changed"));
+      expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
+      expect(el.shadowRoot!.querySelector("[data-undo]")).toBeNull();
+    },
+  );
+
   it.each(surfaces)(
     "Group Ready on $where sends the card's party, group and revision, then reloads",
     async ({ mountOne, group }) => {
@@ -249,7 +421,9 @@ describe("A773 pass screen: levers", () => {
       const el = await mountOne(api);
       const reads = api.getDevicePassBoard.mock.calls.length;
       await press(el, '[data-ready="order-1"]');
-      expect(api[bill]).toHaveBeenCalledExactlyOnceWith("order-1");
+      expect(api[bill]).toHaveBeenCalledExactlyOnceWith("order-1", {
+        submissionId: expect.stringMatching(UUID),
+      });
       expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
     },
   );
@@ -307,7 +481,9 @@ describe("A773 pass screen: levers", () => {
     el.addEventListener("kitchen-screen-changed", changed);
     const reads = api.getDevicePassBoard.mock.calls.length;
     await press(el, '[data-ready="order-1"]');
-    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1");
+    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1", {
+      submissionId: expect.stringMatching(UUID),
+    });
     expect(api.getDevicePassBoard).toHaveBeenCalledTimes(reads + 1);
     expect(changed).not.toHaveBeenCalled();
     expect(text(leverError(el))).toBe(`#1 T1: ${codeMessage("kitchen_screen.not_allowed")}`);
@@ -630,7 +806,9 @@ describe("A773 pass screen: levers on a till's configured Pass", () => {
     const api = allApi(allBoard());
     const el = await mountTill(api);
     await press(el, '[data-ready="order-1"]');
-    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1");
+    expect(api.bumpBillReady).toHaveBeenCalledExactlyOnceWith("order-1", {
+      submissionId: expect.stringMatching(UUID),
+    });
     expect(api.bumpDeviceBillReady).not.toHaveBeenCalled();
     expect(api.getDevicePassBoard).toHaveBeenCalledTimes(2);
   });

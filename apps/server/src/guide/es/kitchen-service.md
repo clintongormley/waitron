@@ -396,6 +396,13 @@ En cada tarjeta en **En curso**, toca **Listo** para marcar como listos sus plat
 las estaciones, también los que oculta este pase. El botón cubre toda la tarjeta, incluidos los
 pedidos de mostrador y los platos sin orden del plato. Los platos en espera o esperando al pase se quedan
 como están. **Marchar** y **Listo** requieren **Lleva el pase** en el perfil del dispositivo.
+
+Después de tocar **Listo**, tienes cinco segundos para tocar **Deshacer** en esa pantalla.
+Cada plato vuelve a su estado anterior, también en las estaciones ocultas. Los que ya estaban
+listos siguen listos. Si alguien ha servido o movido uno de los platos que acabas de marcar
+como listos, toda la tarjeta se queda como está.
+Un cambio en la mesa, como añadir otro grupo de platos, también puede impedir que deshagas **Listo** para un grupo.
+
 En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** por cada una de sus cuentas.
 
 Una **Pantalla de pase** dedicada indica **Solo lectura** y abre con **Por marchar**, **En curso** y

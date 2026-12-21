@@ -15,6 +15,7 @@ import {
   type PassMode,
   passCardViews,
   passOrderPlace,
+  passCourses,
   passOverdueCount,
   passOverviewDishes,
 } from "../state/pass-view.js";
@@ -301,9 +302,6 @@ export class TillPassBoard extends LitElement {
     const { card } = view;
     const badge = this.#help.on && !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;
-    const courses = new Set(
-      view.items.flatMap(({ item }) => (item.course?.name ? [item.course.name] : [])),
-    );
     const asked = view.column === "toFire";
     const askedTimes = asked
       ? card.items.flatMap((item) =>
@@ -337,7 +335,7 @@ export class TillPassBoard extends LitElement {
         return { orderNumber, formerNumbers, dining, counter, places: place ? [place] : [] };
       }),
       groupName: card.group?.numberPartyLabel ? groupName(card.group) : undefined,
-      course: [...courses].join(" + "),
+      course: passCourses(view.items.map((row) => row.item)),
       note:
         view.column === "held"
           ? html`<span class="ticket-status">${t("station.group_held")}</span>`

@@ -743,13 +743,16 @@ export class KitchenApi extends DeviceSessionApi {
   releaseDevicePass(ask: PassReleaseAsk): Promise<PassReleaseResult> {
     return this.#request<PassReleaseResult>("/api/device/pass-screen/release", "POST", ask);
   }
-  async bumpDeviceBillReady(orderId: string): Promise<void> {
-    await this.#request<void>(`/api/device/orders/${orderId}/ready`, "POST", {});
+  async bumpDeviceBillReady(
+    orderId: string,
+    command?: { submissionId: string; undoOf?: string },
+  ): Promise<void> {
+    await this.#request<void>(`/api/device/orders/${orderId}/ready`, "POST", command ?? {});
   }
   bumpDeviceGroupReady(
     partyId: string,
     groupId: string,
-    command: GroupCommand,
+    command: GroupCommand & { undoOf?: string },
   ): Promise<{ revision: number }> {
     return this.#request(`/api/device/parties/${partyId}/groups/${groupId}/ready`, "POST", command);
   }
@@ -762,8 +765,11 @@ export class KitchenApi extends DeviceSessionApi {
   async deviceAdvance(itemId: string, to: Exclude<TicketState, "queued">): Promise<void> {
     await this.#request<void>(`/api/device/ticket-items/${itemId}/advance`, "POST", { to });
   }
-  async bumpBillReady(orderId: string): Promise<void> {
-    await this.#request<void>(`/api/orders/${orderId}/ready`, "POST", {});
+  async bumpBillReady(
+    orderId: string,
+    command?: { submissionId: string; undoOf?: string },
+  ): Promise<void> {
+    await this.#request<void>(`/api/orders/${orderId}/ready`, "POST", command ?? {});
   }
   /** Send a held group to the kitchen → `POST /api/parties/:partyId/groups/:groupId/fire`. Rejects
    * `group.not_held`, `group.not_found`, `product.unavailable` and the command refusals. */
@@ -786,7 +792,7 @@ export class KitchenApi extends DeviceSessionApi {
   bumpGroupReady(
     partyId: string,
     groupId: string,
-    command: GroupCommand,
+    command: GroupCommand & { undoOf?: string },
   ): Promise<{ revision: number }> {
     return this.#request(`/api/parties/${partyId}/groups/${groupId}/ready`, "POST", command);
   }

@@ -3,13 +3,13 @@ import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { submissionIdOf } from "./bill-payments-api.js";
+import { assertRunsPass, recheckFireSession, readyCommand } from "./till-order-commands.js";
+import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import { listStationsToday } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readScopedPassBoard } from "./pass-board.js";
-import { passReleaseRefusal } from "./pass-release.js";
 import { requestCfg } from "./request-config.js";
 import { stationPrintersDown } from "./station-outputs-down.js";
 import { requireUuidId } from "./till-request-fields.js";
@@ -32,12 +32,13 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
   app.post("/api/orders/:id/ready", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "prepare-orders" });
-      const refused = passReleaseRefusal(session.device);
-      if (refused !== null) throw new AppError("device.forbidden_action", { action: refused });
+      assertRunsPass(session.device);
       const { personId } = session;
       const orderId = requireUuidId(c.req.param("id"), "working_order.not_found");
+      const command = readyCommand(asObject(await readJsonBody(c)));
       await withTransaction(deps.db, async (tx) => {
-        await checkKitchenOrderZone(tx, session, orderId);
+        const current = await recheckFireSession(tx, session, "run-the-pass");
+        await checkKitchenOrderZone(tx, current, orderId);
         await bumpBillReady(
           tx,
           orderId,
@@ -45,6 +46,7 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },
+          command,
         );
       });
       return c.body(null, 200);

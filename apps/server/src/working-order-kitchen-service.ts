@@ -9,13 +9,14 @@ import {
 } from "@waitron/db";
 import type { AllergyCommand } from "@waitron/module";
 import { AppError } from "@waitron/shared";
-import { sql, type SQL, eq, and, inArray, notInArray, isNull, ne, isNotNull } from "drizzle-orm";
+import { sql, type SQL, eq, and, inArray, notInArray } from "drizzle-orm";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { onDishesOrTheirExtras } from "./dish-kitchen.js";
 import { freezeKitchenAllergyItems, notifyKitchenAllergyDestination } from "./kitchen-allergy.js";
 import { heldItem, initiatedItem } from "./kitchen-phase.js";
-import { liveKitchenDish, kitchenWork } from "./kitchen-ticket-state.js";
+import { passReady, type ReadyCommand } from "./pass-undo.js";
+import { kitchenWork } from "./kitchen-ticket-state.js";
 import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { type FiredItem } from "./kitchen-ticket-items.js";
 import { requestHeldItems } from "./kitchen-release.js";
@@ -343,38 +344,9 @@ export async function bumpBillReady(
   orderId: string,
   firer?: Firer,
   attendance?: OrderAttendance,
+  command: ReadyCommand = { submissionId: crypto.randomUUID() },
 ): Promise<void> {
-  const changed = await tx
-    .update(ticketItems)
-    .set(advanceSet("ready"))
-    .where(
-      and(
-        inArray(
-          ticketItems.id,
-          tx
-            .select({ id: ticketItems.id })
-            .from(ticketItems)
-            .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-            .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
-            .where(
-              and(
-                eq(workingOrderLines.workingOrderId, orderId),
-                isNull(workingOrderLines.groupId),
-                liveKitchenDish(),
-              ),
-            ),
-        ),
-        ne(ticketItems.state, "ready"),
-        isNotNull(ticketItems.firedAt),
-      ),
-    )
-    .returning({ lineId: ticketItems.workingOrderLineId });
-  await captureKitchenActivity(
-    tx,
-    attendance,
-    firer && "personId" in firer ? firer.personId : undefined,
-    changed.length === 0 ? [] : [orderId],
-  );
+  await passReady(tx, { workingOrderId: orderId }, command, firer ?? null, attendance);
 }
 /**
  * Move ONE held line of an OPEN tab into another kitchen course, or clear its course to null.
