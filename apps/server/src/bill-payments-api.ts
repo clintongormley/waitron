@@ -855,7 +855,6 @@ export function mountBillPaymentsApi(
       const submissionId = submissionIdOf(body);
       const ask = {
         overpaid: decimal(moneyField(body.overpaid, "overpaid")),
-        tip: decimal(moneyField(body.tip, "tip")),
       };
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       return c.json(

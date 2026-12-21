@@ -15,7 +15,6 @@ import {
   centsToDecimal,
   compareDecimal,
   decimalToCents,
-  isZeroDecimal,
   rawCentsToDecimal,
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
@@ -25,7 +24,12 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
 import { refundableOf, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
-import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import {
+  type PaymentRow,
+  advancesTakenOff,
+  readBillExcess,
+  stillOwedOnIssuedBill,
+} from "./bill-payment-rows.js";
 import { correctionsCents } from "./sale-due.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
@@ -73,7 +77,7 @@ export async function keepOverpaidAsTip(
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   submissionId: string,
-  ask: { overpaid: Decimal; tip: Decimal },
+  ask: { overpaid: Decimal },
   operator: { personId: string; sessionId: string },
 ): Promise<BillBalance> {
   await requireEconomicWrite(tx, cfg, deps.admission);
@@ -92,15 +96,13 @@ export async function keepOverpaidAsTip(
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
-  const { excess: billExtra, total, held, advances } = await readBillExcess(tx, workingOrderId);
+  const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
   const excess = (await isReopenedIn(tx, null, workingOrderId))
     ? await reopenedOverpaid(tx, workingOrderId)
     : (issuedExtra ?? billExtra);
   if (excess === undefined) throw new AppError("bill.not_overpaid", { workingOrderId });
   if (compareDecimal(excess, ask.overpaid) !== 0)
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
-  if (total !== undefined && isZeroDecimal(total))
-    throw new AppError("bill.tip_needs_a_sale", { workingOrderId });
 
   const received = held.filter(
     ({ row }) => row.state === "received" && !advances.payments.has(row.id),
@@ -128,10 +130,13 @@ export async function keepOverpaidAsTip(
     moves.push({ row, cents });
     left -= cents;
   }
-  if (moves.length === 0) throw new AppError("bill.tip_needs_card", { workingOrderId });
-  const kept = decimalToCents(excess) - left;
-  if (kept !== decimalToCents(ask.tip))
-    throw new AppError("bill.tip_changed", { workingOrderId, tip: centsToDecimal(kept) });
+  // Money already receipted as an advance needs a correction before it can become a tip.
+  if (left > 0)
+    throw new AppError("bill.below_advances", {
+      workingOrderId,
+      advances: money(advancesTakenOff(advances, workingOrderId)),
+      excess: centsToDecimal(left),
+    });
   const keptAt = deps.clock.now().instant.toISOString();
   for (const { row, cents } of moves) {
     await tx
@@ -148,7 +153,7 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     deviceId: cfg.origin.deviceId,
     data: {
-      amount: centsToDecimal(kept),
+      amount: money(excess),
       payments: moves.map(({ row, cents }) => ({
         billPaymentId: row.id,
         amount: centsToDecimal(cents),
@@ -156,6 +161,7 @@ export async function keepOverpaidAsTip(
     },
   });
   await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+    keptAt,
     moneyMoved: issuedExtra !== undefined,
   });
   return readBillBalance(tx, workingOrderId, { now: deps.clock.now().instant });

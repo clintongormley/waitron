@@ -1,3 +1,5 @@
+import { inArray } from "drizzle-orm";
+import type { PaymentRow } from "./bill-payment-rows.js";
 import {
   issueClockIn,
   readIssueZone,
@@ -69,4 +71,36 @@ export function earlier(a: string | undefined, b: string | undefined): string | 
   if (a === undefined) return b;
   if (b === undefined) return a;
   return Date.parse(b) < Date.parse(a) ? b : a;
+}
+
+/** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
+ * a cash payment's, or a card's with no settled card row, when its own row was written; undefined
+ * for none, which files the issue date alone. The caller passes only payments that still hold
+ * money: one given back in full paid for nothing, so its later acceptance would move the sale off
+ * the day it happened. */
+export async function latestAcceptance(
+  tx: Transaction,
+  received: readonly PaymentRow[],
+): Promise<string | undefined> {
+  const cards = await tx
+    .select({
+      billPaymentId: payments.billPaymentId,
+      ...CARD_TIMING_COLUMNS,
+    })
+    .from(payments)
+    .where(
+      inArray(
+        payments.billPaymentId,
+        received.map((row) => row.id),
+      ),
+    );
+  return received
+    .map((row) => {
+      const card = cards.find((candidate) => candidate.billPaymentId === row.id);
+      return (card === undefined ? null : cardSaleMoment(card)) ?? row.createdAt;
+    })
+    .reduce<string | undefined>(
+      (latest, at) => (latest === undefined || at > latest ? at : latest),
+      undefined,
+    );
 }

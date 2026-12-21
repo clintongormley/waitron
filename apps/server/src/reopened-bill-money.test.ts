@@ -106,11 +106,10 @@ async function sendFlan(partyId: string, billId: string) {
 }
 
 /** Keep as tip, as a till showing the bill paid `overpaid` over its total asks to keep it all. */
-const keepAsTip = (billId: string, overpaid: string, tip: string) =>
+const keepAsTip = (billId: string, overpaid: string) =>
   send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
     submissionId: randomUUID(),
     overpaid,
-    tip,
   });
 
 describe("the money on a reopened bill", () => {
@@ -275,14 +274,14 @@ describe("the money on a reopened bill", () => {
     expect(given.json).toMatchObject({ refund: { state: "completed" } });
     expect(await moneyOf(tabId)).toEqual({ due: 2700, kept: 3150, owed: -450 });
 
-    expect(await keepAsTip(tabId, "9.50", "9.50")).toEqual({
+    expect(await keepAsTip(tabId, "9.50")).toEqual({
       status: 409,
       json: {
         code: "bill.overpaid_changed",
         params: { workingOrderId: tabId, overpaid: "4.50" },
       },
     });
-    const kept = await keepAsTip(tabId, "4.50", "4.50");
+    const kept = await keepAsTip(tabId, "4.50");
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     const [row] = await inTx(venue(), (tx) =>
