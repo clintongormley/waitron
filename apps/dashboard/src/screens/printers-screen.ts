@@ -143,9 +143,12 @@ import {
   printerListNotice,
   PRINTER_NOTICE_MS,
   printerPhoneRow,
+  printerRowId,
   printerStatusColumn,
   printerUses,
   type PrinterTableRow,
+  type PrinterUsage,
+  type PrinterUsageKind,
   type PrinterUsageRead,
 } from "./printer-list-presentation.js";
 import {
@@ -206,9 +209,6 @@ import type {
   Printer,
   PrinterPatch,
   PrinterAddressProbe,
-  PrinterProfileOffer,
-  PrinterStationName,
-  VenuePrinters,
 } from "../api/printing-api.js";
 import type { JoinRequestRow, PairingModeState } from "../api/devices-api.js";
 
@@ -234,10 +234,6 @@ interface DetailEditValues extends DetailTextFields {
 type DetailEditErrors = Record<keyof DetailTextFields, string>;
 
 type PrinterFilterOptions = NonNullable<DataTableColumn<PrinterTableRow>["filter"]>["options"];
-
-function printerRowId(r: PrinterTableRow): string {
-  return r.kind === "receipt" ? r.printer.id : r.row.id;
-}
 
 function hasErrors(errors: DetailEditErrors): boolean {
   return Object.values(errors).some((error) => error !== "");
@@ -468,7 +464,6 @@ export class PrintersScreen extends LitElement {
   @state() private agents: PrintAgentRow[] = [];
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
-  @state() private venuePrinters?: VenuePrinters;
   @state() private pagePrinterSummaries = new Map<string, PagePrinterJobSummary>();
   /** `#pagePrinterReads` when the live query last delivered, so a one-off read begun earlier is dropped. */
   #pagePrinterLiveAt = 0;
@@ -826,10 +821,8 @@ export class PrintersScreen extends LitElement {
   /** The last print the edit or calibration dialog sent. */
   @state() private calibrationJobId: string | null = null;
 
-  @state() private printerProfiles: PrinterProfileOffer[] = [];
-  @state() private printerStations: PrinterStationName[] = [];
+  @state() private usage: PrinterUsage = { profiles: [], stations: [], read: new Set() };
   /** Which of the Used by reads have answered: until both have, no usage does not mean none. */
-  @state() private usageRead: PrinterUsageRead = new Set();
 
   @state() private deletingAgent: PrintAgentRow | null = null;
   #agentDeleteOpener: HTMLElement | null = null;
@@ -1155,14 +1148,12 @@ export class PrintersScreen extends LitElement {
         this.#restorePrinterTarget();
       }),
       this.#watchJobs(jobsPage),
-      this.#queries.watch("listPrinterProfiles", [], (printerProfiles) => {
-        this.printerProfiles = printerProfiles;
-        this.usageRead = new Set([...this.usageRead, "profiles"]);
-      }),
-      this.#queries.watch("listPrinterStationNames", [], (printerStations) => {
-        this.printerStations = printerStations;
-        this.usageRead = new Set([...this.usageRead, "stations"]);
-      }),
+      this.#queries.watch("listPrinterProfiles", [], (profiles) =>
+        this.#used("profiles", { profiles }),
+      ),
+      this.#queries.watch("listPrinterStationNames", [], (stations) =>
+        this.#used("stations", { stations }),
+      ),
       this.#queries.watch("listPagePrinters", [], (pagePrinters) => {
         this.pagePrinters = pagePrinters;
         this.#pagePrintersReady = true;
@@ -1173,12 +1164,7 @@ export class PrintersScreen extends LitElement {
         this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
       }),
       ...(this.canManage
-        ? [
-            this.#queries.watch("getVenuePrinters", [], (doc) => {
-              this.venuePrinters = doc;
-              this.usageRead = new Set([...this.usageRead, "venue"]);
-            }),
-          ]
+        ? [this.#queries.watch("getVenuePrinters", [], (venue) => this.#used("venue", { venue }))]
         : []),
       this.#queries.watch("pairingMode", [], (pairing) => {
         this.pairing = pairing;
@@ -1264,8 +1250,12 @@ export class PrintersScreen extends LitElement {
     }
   }
 
-  get #usageAnswering(): typeof this.usageRead {
-    const answering = new Set(this.usageRead);
+  #used(read: PrinterUsageKind, change: Partial<PrinterUsage>): void {
+    this.usage = { ...this.usage, ...change, read: new Set([...this.usage.read, read]) };
+  }
+
+  get #usageAnswering(): PrinterUsageRead {
+    const answering = new Set(this.usage.read);
     if (this.#queries.failing("listPrinterProfiles")) answering.delete("profiles");
     if (this.#queries.failing("listPrinterStationNames")) answering.delete("stations");
     if (this.#queries.failing("getVenuePrinters")) answering.delete("venue");
@@ -3270,12 +3260,9 @@ export class PrintersScreen extends LitElement {
                   ? this.#renderDetailEditForm(a4.id, false, a4Errors)
                   : row
                     ? renderPrinterDetails(row, {
-                        profiles: this.printerProfiles,
-                        stations: this.printerStations,
-                        usageRead: this.#usageAnswering,
+                        usage: { ...this.usage, read: this.#usageAnswering },
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
-                        venuePrinters: this.venuePrinters,
                         reach:
                           p?.transport === "cloud_poll"
                             ? t("printers.connection_direct")
@@ -3625,14 +3612,7 @@ export class PrintersScreen extends LitElement {
         key: "prints",
         choosable: "shown",
         label: t("printers.list_prints"),
-        cell: (r) =>
-          printerUses(
-            r,
-            this.printerProfiles,
-            this.printerStations,
-            this.usageRead,
-            this.venuePrinters,
-          ),
+        cell: (r) => printerUses(r, this.usage),
       },
       {
         key: "reachedThrough",
@@ -3778,7 +3758,7 @@ export class PrintersScreen extends LitElement {
       ${this.#renderTabRefreshError("printers", unread)}
       <dashboard-venue-printers
         .api=${this.api}
-        .saved=${this.venuePrinters}
+        .saved=${this.usage.venue}
         .printers=${this.printers}
         .pagePrinters=${this.pagePrinters}
       ></dashboard-venue-printers>
@@ -3825,10 +3805,7 @@ export class PrintersScreen extends LitElement {
             .phoneRow=${(row: PrinterTableRow) =>
               printerPhoneRow(
                 row,
-                this.printerProfiles,
-                this.printerStations,
-                this.usageRead,
-                this.venuePrinters,
+                this.usage,
                 row.kind === "a4" ? this.#testPages.noteFor(row.row) : nothing,
               )}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
