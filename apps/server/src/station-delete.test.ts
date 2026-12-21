@@ -771,9 +771,9 @@ describe("permanent station deletion", () => {
   });
   it("names preparation by its current tables or the name typed for the counter", async () => {
     const { v, id } = await fixture();
-    const single = await seat(v, await v.table("Mesa 4"));
-    const multi = await seat(v, await v.table("Mesa 5"));
-    await join(v, multi.partyId, await v.table("Mesa 6"));
+    const single = await seat(v, await v.table("Patio 4"));
+    const multi = await seat(v, await v.table("Patio 5"));
+    await join(v, multi.partyId, await v.table("Patio 6"));
     const first = await food(v, id);
     const second = await food(v, id);
     const released = await food(v, id);
@@ -796,8 +796,8 @@ describe("permanent station deletion", () => {
         code: "station.work_in_progress",
         params: { stationId: id, count: 3 },
         targets: [
-          { id: first.order.id, name: "Mesa 4" },
-          { id: second.order.id, name: "Mesa 5, Mesa 6" },
+          { id: first.order.id, name: "Patio 4" },
+          { id: second.order.id, name: "Patio 5, Patio 6" },
           { id: released.order.id, name: "Riley" },
         ],
       },

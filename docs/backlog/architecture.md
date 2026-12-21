@@ -657,6 +657,9 @@ also qualifies the historical operation-description references in this section.
   Server attendance, bill, floor, order, party, report and time zone tests keep the translated
   output, accented inputs, shared table labels and module names listed in `KEEPS_NON_ENGLISH`.
   The separate `report-api.categories-reconcile.test.ts` still has Spanish sample names.
+  Server alerts, device, kitchen, station and till suites use English table, dish, device and
+  customer samples; Veri*Factu names, fiscal error codes, the kitchen ticket's and invoice's
+  Spanish wording and accent sort cases remain.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`.

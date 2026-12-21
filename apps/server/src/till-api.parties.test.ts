@@ -113,7 +113,7 @@ async function cookie(): Promise<string> {
 async function table(): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
     const { id } = await createTable(tx, {
-      label: `Mesa ${randomUUID()}`,
+      label: `Table ${randomUUID()}`,
       zoneId: (await createZone(tx, { name: `Tables ${randomUUID()}` })).id,
     });
     return id;
@@ -236,14 +236,14 @@ describe("POST /api/tables/:id/seat", () => {
       const drinks = await createCategory(tx, { name: "Drinks" });
       const coffee = await createProduct(tx, {
         categoryId: drinks.id,
-        name: "Café",
+        name: "Coffee",
         pricingUnit: "each",
         unitPrice: "1.50",
       });
       await assignMenuToVenue(tx, menu.id);
       const offers = await offerProducts(tx, { zone: "tables" });
       const { id } = await createTable(tx, {
-        label: `Mesa ${randomUUID()}`,
+        label: `Table ${randomUUID()}`,
         zoneId: offers.zoneId,
       });
       return { menuItemId: offers.offerFor(coffee.id), tableId: id };

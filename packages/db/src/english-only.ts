@@ -615,6 +615,57 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 18,
   },
+  "apps/server/src/alerts-api.full-disk.test.ts": {
+    reason:
+      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    findings: 4,
+  },
+  "apps/server/src/alerts-api.test.ts": {
+    reason:
+      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    findings: 5,
+  },
+  "apps/server/src/alerts.brake-probe.test.ts": {
+    reason:
+      "names Veri*Factu test helpers and keys and the fiscal error code `fiscal.registro_rechazado`",
+    findings: 8,
+  },
+  "apps/server/src/alerts.test.ts": {
+    reason:
+      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    findings: 7,
+  },
+  "apps/server/src/device-after-offline-restore.test.ts": { reason: VERIFACTU_NAMES, findings: 4 },
+  "apps/server/src/kitchen-print.test.ts": {
+    reason:
+      "the kitchen ticket's Spanish order line, a unit name given per language, and an accented name the Spanish sort order is checked with",
+    findings: 7,
+  },
+  "apps/server/src/kitchen-ticket.test.ts": {
+    reason:
+      "the kitchen ticket's Spanish wording, and an accented dish printed to show the ticket is drawn as an image with no character table",
+    findings: 13,
+  },
+  "apps/server/src/kitchen.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
+  "apps/server/src/station-outputs-down.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
+  "apps/server/src/till-api.deliveries.test.ts": {
+    reason: "the Spanish invoice's printed FACTURA heading and Cliente label",
+    findings: 2,
+  },
+  "apps/server/src/till-attendance-api.test.ts": {
+    reason: "workforce-es's `convenioConfig` table, named for the Spanish collective agreement",
+    findings: 2,
+  },
+  "apps/server/src/till-box-clock-api.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
+  "apps/server/src/till-money.write-session.test.ts": { reason: VERIFACTU_NAMES, findings: 1 },
+  "apps/server/src/till-sale-integrated.db.test.ts": {
+    reason:
+      "names Veri*Factu columns and fields and the fiscal error codes `fiscal.huella_divergente` and `fiscal.duplicado_anulado`",
+    findings: 9,
+  },
+  "apps/server/src/till-sale-integrated.test.ts": { reason: VERIFACTU_NAMES, findings: 25 },
+  "apps/server/src/till-sale-reconciliation.test.ts": { reason: VERIFACTU_NAMES, findings: 5 },
+  "apps/server/src/till-sale.test.ts": { reason: VERIFACTU_NAMES, findings: 4 },
   "apps/till/src/state/bill-unsent.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 1 },
   "apps/till/src/till-app-boot-and-counter.test.ts": {
     reason: SPANISH_SCREEN_WORDING,

@@ -49,7 +49,7 @@ async function seedVenueWithTill(): Promise<{ deviceId: DeviceId }> {
     name: "Sala",
     invoiceLocales: ["es-ES"],
   });
-  const { deviceId } = await seedDevice(db, { label: "Caja 1" });
+  const { deviceId } = await seedDevice(db, { label: "Till 1" });
   return { deviceId };
 }
 
@@ -169,7 +169,7 @@ describe("readOpenAlerts", () => {
       area: "payments",
       source: "device",
       deviceId: v.deviceId,
-      deviceName: "Caja 1",
+      deviceName: "Till 1",
     });
   });
 

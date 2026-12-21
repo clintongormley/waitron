@@ -62,7 +62,7 @@ async function seated(
   ...names: string[]
 ): Promise<{ partyId: string; tabId: string; tableId: string; label: string }> {
   return inTx(venue, async (tx) => {
-    const label = `Mesa ${randomUUID().slice(0, 8)}`;
+    const label = `Table ${randomUUID().slice(0, 8)}`;
     const table = await createTable(tx, { label, zoneId: venue.zoneId });
     const { partyId, tabId } = await seatTable(tx, venue.cfg, {
       tableId: table.id,

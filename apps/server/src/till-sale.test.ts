@@ -150,7 +150,7 @@ function nextNif(): string {
 async function readyDepartment(): Promise<void> {
   const [department] = await suite.db.select({ id: departments.id }).from(departments);
   await seedDepartmentReceipt(suite.db, department!.id, {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "Sale on premises",
   });
 }
 
@@ -216,7 +216,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
     const drinks = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: food.id,
-      name: "Jamón cortado",
+      name: "Sliced ham",
       pricingUnit: "weight",
       unitPrice: "24.90",
     });
@@ -247,7 +247,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
         [
           {
             name: "Doble",
-            customerName: { es: "Doble ración" },
+            customerName: { es: "Double serving" },
             kitchenName: "DBL",
             image: null,
             unitPrice: "3.20",
@@ -485,7 +485,7 @@ describe("counter basket payment", () => {
       kitchen_name: "COLD BAR",
       variant_kitchen_name: "DBL",
       descriptions: { [LOCALE]: "Agua mineral" },
-      variant_descriptions: { [LOCALE]: "Doble ración" },
+      variant_descriptions: { [LOCALE]: "Double serving" },
     };
     expect(snapshots.rows.map(decodeNames)).toEqual([
       { ...names, unit_price_gross: 410 },
@@ -579,8 +579,8 @@ describe("counter basket payment", () => {
         },
       }),
     ).join("\n");
-    expect(result.lines[0]!.descriptions).toEqual({ [LOCALE]: "Agua mineral (Doble ración)" });
-    expect(paper).toContain("Doble ración");
+    expect(result.lines[0]!.descriptions).toEqual({ [LOCALE]: "Agua mineral (Double serving)" });
+    expect(paper).toContain("Double serving");
     expect(paper).toContain("Agua mineral");
   });
 
@@ -656,7 +656,7 @@ describe("counter basket payment", () => {
         kitchen_name: "COLD BAR",
         variant_kitchen_name: "DBL",
         descriptions: { [LOCALE]: "Agua mineral" },
-        variant_descriptions: { [LOCALE]: "Doble ración" },
+        variant_descriptions: { [LOCALE]: "Double serving" },
       },
       {
         name: "Agua mineral",
@@ -925,7 +925,7 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
   }
 
   it("re-keys bare `es` to full-tag `es-ES` — reading invoice_locales FRESH from the DB, not cfg", async () => {
-    const { cfg, zoneId, menuItemId } = await setupBareVenue(["es-ES"], { es: "Café" });
+    const { cfg, zoneId, menuItemId } = await setupBareVenue(["es-ES"], { es: "Coffee" });
     const driftedCfg = await deviceRequestCfg(suite.db, {
       ...cfg,
       invoiceLocales: ["ca-ES"],
@@ -958,15 +958,15 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
     });
 
     expect(woLines).toHaveLength(1);
-    expect(woLines[0]!.descriptions).toEqual({ "es-ES": "Café" });
+    expect(woLines[0]!.descriptions).toEqual({ "es-ES": "Coffee" });
     expect(slLines).toHaveLength(1);
-    expect(slLines[0]!.descriptions).toEqual({ "es-ES": "Café" });
+    expect(slLines[0]!.descriptions).toEqual({ "es-ES": "Coffee" });
   });
 
   it("keys a bilingual bare product to both venue locales, each holding the default content language's text", async () => {
     const { cfg, zoneId, menuItemId } = await setupBareVenue(["es-ES", "ca-ES"], {
-      es: "Café",
-      ca: "Cafè",
+      es: "Coffee",
+      ca: "Coffee in Catalan",
     });
     const workingOrderId = randomUUID();
 
@@ -985,15 +985,15 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
       defaultLanguage: (await readContentLanguages(tx, cfg.locale)).defaultLanguage,
     }));
     expect(defaultLanguage).toBe("es");
-    expect(lines[0]!.descriptions).toEqual({ "es-ES": "Café", "ca-ES": "Café" });
+    expect(lines[0]!.descriptions).toEqual({ "es-ES": "Coffee", "ca-ES": "Coffee" });
   });
 
   it("stores a walk-up line's names and unit in the default content language, on the order and the sale", async () => {
     // Catalan is the first receipt language and Spanish the default, so a line keyed or worded by
     // the first receipt language reads differently from one worded by the default.
     const { cfg, zoneId, menuItemId } = await setupBareVenue(["ca-ES", "es-ES"], {
-      es: "Café",
-      ca: "Cafè",
+      es: "Coffee",
+      ca: "Coffee in Catalan",
     });
     const defaultLanguage = await withTransaction(suite.db, async (tx) => {
       await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca"] });
@@ -1028,13 +1028,16 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
           .where(eq(saleLines.saleId, sale!.id)),
       };
     });
-    const stored = { descriptions: { "ca-ES": "Café", "es-ES": "Café" }, unitName: { es: "ud" } };
+    const stored = {
+      descriptions: { "ca-ES": "Coffee", "es-ES": "Coffee" },
+      unitName: { es: "ud" },
+    };
     expect(woLines).toEqual([stored]);
     expect(slLines).toEqual([stored]);
   });
 
   it("credits a walk-up's lines to the operator who rang it, in no group", async () => {
-    const { cfg, zoneId, menuItemId } = await setupBareVenue(["es-ES"], { es: "Café" });
+    const { cfg, zoneId, menuItemId } = await setupBareVenue(["es-ES"], { es: "Coffee" });
     const workingOrderId = randomUUID();
     const operatorId = await withTransaction(suite.db, (tx) =>
       ensureOperator(tx, "cccccccc-0000-4000-8000-00000000000a"),
@@ -1068,7 +1071,7 @@ describe("priceOrderLines re-keys bare menu content to the venue invoice_locales
  * Ordering extras and options: `priceOrderLines` expands each picked extra into a CHILD line under
  * the dish's line, validating every answer server-side. A filed order carries parent and child
  * `sale_lines`, and a parked-then-paid one re-prices its children from their add-time lock to the
- * same total and desglose.
+ * same total and VAT breakdown.
  */
 describe("ordering extras and options — parent + child lines", () => {
   interface ModifierVenue {
@@ -1089,11 +1092,11 @@ describe("ordering extras and options — parent + child lines", () => {
     potatoesId: string;
     /** "Extras": Bacon 0.50 at 10%, Queso 0.75 at 21%; at most three picks. */
     extrasListId: string;
-    /** "Guarnición": at least two picks, at most three. */
+    /** "Sides": at least two picks, at most three. */
     sideDishListId: string;
-    /** "Tamaño": an active options list, so every Menú line must answer it. */
+    /** "Size": an active options list, so every Set menu line must answer it. */
     sizeListId: string;
-    /** "Grande" — an available label of "Tamaño", the one answer these tests send. */
+    /** "Large staff" — an available label of "Size", the one answer these tests send. */
     largeSizeLabelId: string;
     /** The venue's default content language, the key every frozen staff-name map is stored under. */
     defaultLanguage: string;
@@ -1106,11 +1109,11 @@ describe("ordering extras and options — parent + child lines", () => {
   /**
    * A fresh venue with these dishes and the extras and options lists they attach:
    *  - "Hamburguesa" (each, 9.00) + extras "Extras" (min 0, max 3): Bacon 0.50, Queso 0.75.
-   *  - "Menú" (each, 12.00) + options "Tamaño" (Pequeño / Grande), which must be answered.
-   *  - "Jamón" (weight, 24.90), carrying "Extras" too — a pick on a weighed dish is what
+   *  - "Set menu" (each, 12.00) + options "Size" (Small / Large staff), which must be answered.
+   *  - "Ham" (weight, 24.90), carrying "Extras" too — a pick on a weighed dish is what
    *    `extras.unsupported_product` refuses, so the list has to be genuinely offered there.
    *  - "Combo" (each, 8.00) + options "Salsa", whose "Alioli" label is withdrawn.
-   *  - "Plato" (each, 10.00) + extras "Guarnición" (min 2, max 3): Patatas 1.00, Ensalada 1.50.
+   *  - "Plato" (each, 10.00) + extras "Sides" (min 2, max 3): Patatas 1.00, Ensalada 1.50.
    *
    * An extra's price is the LIST ITEM's, never the product's own — so every extra product is priced
    * 3.00 of itself, and a child line reading 3.00 would mean the offer was never read.
@@ -1172,8 +1175,8 @@ describe("ordering extras and options — parent + child lines", () => {
         });
 
       const burger = await dish("Hamburguesa", "9.00");
-      const menu = await dish("Menú", "12.00");
-      const ham = await dish("Jamón", "24.90", "weight");
+      const menu = await dish("Set menu", "12.00");
+      const ham = await dish("Ham", "24.90", "weight");
       const combo = await dish("Combo", "8.00");
       const platedDish = await dish("Plato", "10.00");
       const bacon = await extraProduct("Bacon");
@@ -1236,7 +1239,7 @@ describe("ordering extras and options — parent + child lines", () => {
       const sideDishList = await createExtraList(
         tx,
         {
-          name: "Guarnición",
+          name: "Sides",
           customerName: null,
           kitchenName: null,
           minPicks: 2,
@@ -1255,12 +1258,12 @@ describe("ordering extras and options — parent + child lines", () => {
           // Six DIFFERENT strings across the list's and the labels' three names, so a surface that
           // prints or files the wrong one of them cannot match (CLAUDE.md §3).
           name: "Size staff",
-          customerName: { [defaultLanguage]: "Tamaño customer" },
-          kitchenName: "Tamaño kitchen",
+          customerName: { [defaultLanguage]: "Size customer" },
+          kitchenName: "Size kitchen",
           defaultLabelId: null,
           active: true,
           labels: [
-            { name: "Pequeño", customerName: null, kitchenName: null, available: true },
+            { name: "Small", customerName: null, kitchenName: null, available: true },
             {
               name: "Large staff",
               customerName: { [defaultLanguage]: "Grande customer" },
@@ -1557,8 +1560,8 @@ describe("ordering extras and options — parent + child lines", () => {
    *  language. Every name differs, so an assertion cannot pass while the wrong one was copied. */
   const largeSnapshot = (defaultLanguage: string) => ({
     listName: { [defaultLanguage]: "Size staff" },
-    listCustomerName: { [defaultLanguage]: "Tamaño customer" },
-    listKitchenName: "Tamaño kitchen",
+    listCustomerName: { [defaultLanguage]: "Size customer" },
+    listKitchenName: "Size kitchen",
     labelName: { [defaultLanguage]: "Large staff" },
     labelCustomerName: { [defaultLanguage]: "Grande customer" },
     labelKitchenName: "Grande kitchen",
@@ -1825,7 +1828,7 @@ describe("ordering extras and options — parent + child lines", () => {
     expect(columns).not.toContain("extra_list_item_id");
   });
 
-  it("park → retrieve → pay re-prices children from their lock to the same total and desglose", async () => {
+  it("park → retrieve → pay re-prices children from their lock to the same total and VAT breakdown", async () => {
     const v = await setupModifierVenue();
     const workingOrderId = randomUUID();
 
@@ -2019,7 +2022,7 @@ describe("ordering extras and options — parent + child lines", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
     expect(stored.map((line) => line.productId).sort()).toEqual([v.burgerId, v.hamId].sort());
-    // Hamburguesa 9.00 + 0.2 kg of Jamón at 24.90, and no Bacon.
+    // Hamburguesa 9.00 + 0.2 kg of Ham at 24.90, and no Bacon.
     const result = await paySavedCash(v.cfg, id, "50.00");
     expect(result.total).toBe("13.98");
     expect((await filedLinesOf(id)).filter((line) => line.parentLineId !== null)).toEqual([]);
@@ -2034,7 +2037,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.insert(diningTables).values({
         id: tableId,
         zoneId: v.tablesZoneId,
-        label: "Mesa 1",
+        label: "Table 1",
       });
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
     });
@@ -2083,7 +2086,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.insert(diningTables).values({
         id: tableId,
         zoneId: v.tablesZoneId,
-        label: "Mesa 1",
+        label: "Table 1",
       });
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
       const { tabId } = await openPartyTab(tx, v.cfg, { tableId });
@@ -2107,7 +2110,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.insert(diningTables).values({
         id: tableId,
         zoneId: v.tablesZoneId,
-        label: "Mesa NC",
+        label: "Table NC",
       });
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
     });
@@ -2203,7 +2206,7 @@ describe("ordering extras and options — parent + child lines", () => {
       ),
     ).rejects.toMatchObject({ code: "extras.invalid", params: { field: "productId" } });
 
-    // (b) an ACTIVE options list (Tamaño) left unanswered → options.label_required.
+    // (b) an ACTIVE options list (Size) left unanswered → options.label_required.
     await expect(
       payCounterCash(
         v.cfg,
@@ -2265,7 +2268,7 @@ describe("ordering extras and options — parent + child lines", () => {
       params: { productId: v.hamId, soldBy: "weight" },
     });
 
-    // (d) fewer picks than a list's floor (Guarnición demands two, one sent) → extras.limit_exceeded.
+    // (d) fewer picks than a list's floor (Sides demands two, one sent) → extras.limit_exceeded.
     await expect(
       payCounterCash(
         v.cfg,
@@ -2377,7 +2380,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.insert(diningTables).values({
         id: tableId,
         zoneId: v.tablesZoneId,
-        label: `Mesa ${tableId.slice(0, 4)}`,
+        label: `Table ${tableId.slice(0, 4)}`,
       });
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
       const { tabId } = await openPartyTab(tx, v.cfg, { tableId });
@@ -2458,7 +2461,7 @@ describe("ordering extras and options — parent + child lines", () => {
 
   it("still refuses an empty answer to a required extras list on a dish in a counted unit", async () => {
     const v = await setupModifierVenue();
-    const breadListId = await requireBread(v, "Ración", 0);
+    const breadListId = await requireBread(v, "Portion", 0);
     const burger = v.offerFor(v.burgerId);
     const refused = { code: "extras.limit_exceeded", params: { extraListId: breadListId } };
 
@@ -2566,9 +2569,9 @@ describe("ordering extras and options — parent + child lines", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("a ración still takes extras", async () => {
+  it("a portion still takes extras", async () => {
     const v = await setupModifierVenue();
-    const breadListId = await requireBread(v, "Ración", 0);
+    const breadListId = await requireBread(v, "Portion", 0);
 
     // 2 × 9.00 dish + 2 × 1.00 Pan.
     const sale = await payCounterCash(
@@ -2716,8 +2719,8 @@ describe("ordering extras and options — parent + child lines", () => {
       ],
     });
     const result = await paySavedCash(v.cfg, id, "50.00");
-    // What each stored line was added at — Menú 12.00, Hamburguesa 9.00 + Bacon 0.50, Bacon 3.00 —
-    // and the new 0.1 kg of Jamón at 24.90.
+    // What each stored line was added at — Set menu 12.00, Hamburguesa 9.00 + Bacon 0.50, Bacon 3.00 —
+    // and the new 0.1 kg of Ham at 24.90.
     expect(result.total).toBe("26.99");
     const filed = await filedLinesOf(id);
     expect(filed[0]!.optionSnapshots).toEqual([largeSnapshot(v.defaultLanguage)]);
@@ -2911,7 +2914,7 @@ describe("ordering extras and options — parent + child lines", () => {
       await tx.insert(diningTables).values({
         id: tableId,
         zoneId: v.tablesZoneId,
-        label: "Mesa V",
+        label: "Table V",
       });
       await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
       const { tabId } = await openPartyTab(tx, v.cfg, { tableId });
@@ -2977,7 +2980,7 @@ describe("per-answer receipt presentation", () => {
       await suite.db
         .update(departments)
         .set({
-          operationDescription: "Venta en establecimiento",
+          operationDescription: "Sale on premises",
           receiptText: {
             headerSubtitle: { "es-ES": "Department subtitle" },
             footerMessage: { "es-ES": "Department footer" },
@@ -3076,7 +3079,7 @@ describe("receipt presentation sources", () => {
           tradingName: "Must not borrow this name",
           printsTradingName: true,
         },
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
         origin: cfg.origin,
         nodeId: cfg.nodeId,
         seriesId,
@@ -3128,7 +3131,7 @@ describe("receipt presentation sources", () => {
       await suite.db
         .update(departments)
         .set({
-          operationDescription: "Venta en establecimiento",
+          operationDescription: "Sale on premises",
           receiptText: {
             footerMessage: { "es-ES": "Own footer" },
             email: "own@example.test",
@@ -3188,7 +3191,7 @@ describe("receipt presentation address failure", () => {
     await suite.db
       .update(departments)
       .set({
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
         receiptText: {
           headerSubtitle: { "es-ES": "Surviving subtitle" },
         },

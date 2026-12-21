@@ -81,7 +81,7 @@ function lineIdsOf(billId: string): string[] {
 
 async function freeTable(): Promise<string> {
   const { id } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
   );
   return id;
 }
@@ -2381,7 +2381,7 @@ describe("a party holding a bill reopened in place", () => {
     const anna = await reopened("Small beer");
     const { id: tableId } = await withTransaction(venue.db, async (tx) =>
       createTable(tx, {
-        label: `Mesa ${randomUUID().slice(0, 8)}`,
+        label: `Table ${randomUUID().slice(0, 8)}`,
         zoneId: (
           await createServiceZone(tx, {
             name: `Terraza ${randomUUID().slice(0, 8)}`,

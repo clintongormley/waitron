@@ -255,7 +255,7 @@ async function placeOrder(names: string[]): Promise<string> {
 async function tabWithSoupAndSteak(): Promise<string> {
   const ids = await offerIdsByName();
   const { id: tableId } = await withTransaction(suite.db, (tx) =>
-    createTable(tx, { label: `Mesa-${randomUUID().slice(0, 8)}`, zoneId: tablesZoneId }),
+    createTable(tx, { label: `Table-${randomUUID().slice(0, 8)}`, zoneId: tablesZoneId }),
   );
   const opened = await app.request(`/api/tables/${tableId}/seat`, {
     method: "POST",

@@ -783,12 +783,12 @@ describe("formatMovedSlip", () => {
   });
 
   it.each([
-    ["en-GB", ["From: Cumpleaños de la abuela", "      García", "To:   Table 6, Table 9"]],
-    ["es-ES", ["De: Cumpleaños de la abuela", "    García", "A:  Table 6, Table 9"]],
+    ["en-GB", ["From: Birthday for grandma", "      Robertson", "To:   Table 6, Table 9"]],
+    ["es-ES", ["De: Birthday for grandma", "    Robertson", "A:  Table 6, Table 9"]],
   ])("wraps a long From name under itself at 58 mm for %s", (locale, expected) => {
     const lines = printedLines(
       formatMovedSlip(
-        { ...slip, locale, fromText: "Cumpleaños de la abuela García", toText: "Table 6, Table 9" },
+        { ...slip, locale, fromText: "Birthday for grandma Robertson", toText: "Table 6, Table 9" },
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -802,7 +802,7 @@ describe("formatMovedSlip", () => {
         {
           ...sameNumberNoName,
           fromNumber: "7",
-          partyName: "Cumpleaños de la abuela",
+          partyName: "Birthday for the grandmother",
           locale: "es-ES",
         },
         KITCHEN_58,
@@ -810,8 +810,8 @@ describe("formatMovedSlip", () => {
       ),
     );
     expect(lines.slice(2, 5)).toEqual([
-      "Pedido 7 · Cumpleaños de la",
-      "           abuela",
+      "Pedido 7 · Birthday for the",
+      "           grandmother",
       "De: Table 91",
     ]);
   });
@@ -1566,7 +1566,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
         ...slip,
         kind: "EXTRA CANCELLED",
         held: false,
-        cancelledExtra: "Jalapeños en vinagre con eneldo",
+        cancelledExtra: "Pickled peppers with fresh dill",
         locale: "es-ES",
         item: { qty: "1.000", name: "BURG" },
       },
@@ -1575,7 +1575,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
     );
     const lines = printedLines(bytes);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(30);
-    expect(lines.slice(-3)).toEqual(["  QUITAR: Jalapeños en vinagre", "          con eneldo", ""]);
+    expect(lines.slice(-3)).toEqual(["  QUITAR: Pickled peppers with", "          fresh dill", ""]);
   });
 });
 
@@ -1644,13 +1644,13 @@ describe("a kitchen ticket for a named party", () => {
   });
 
   it("wraps a long name under the text after the order number at 58 mm, as a MOVED slip does", () => {
-    const party = { name: "Cumpleaños de la abuela", locale: "es-ES" };
+    const party = { name: "Birthday for the grandmother", locale: "es-ES" };
     const ticket = printedLines(
       formatKitchenTicket({ ...unnamed, orderNumber: "7", party }, KITCHEN_58, TEST_TIME_ZONE),
     );
     expect(ticket.slice(2, 5)).toEqual([
-      "Pedido 7 · Cumpleaños de la",
-      "           abuela",
+      "Pedido 7 · Birthday for the",
+      "           grandmother",
       "13:24",
     ]);
     const slip = printedLines(
@@ -2334,13 +2334,13 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
     const spanning = lines(
       ticket([
-        { qty: 1, name: "Caña", group: 3 },
+        { qty: 1, name: "Lager", group: 3 },
         { qty: 2, name: "Moscatel", group: 4, course: desserts, goesWith: ["Grill"] },
       ]),
     );
     expect(spanning.slice(4)).toEqual([
       "GROUP 3",
-      "1 × Caña",
+      "1 × Lager",
       "GROUP 4 · DESSERTS",
       "Goes with Grill",
       "2 × Moscatel",

@@ -171,7 +171,7 @@ interface SeededVenue {
   coffee: OfferedProduct;
 }
 
-/** A fresh venue with one "Café" (each, 1.50 gross) product offered in the counter
+/** A fresh venue with one "Coffee" (each, 1.50 gross) product offered in the counter
  * zone under `orderFlow`. */
 async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue> {
   const venue = await applyVenue(
@@ -208,7 +208,7 @@ async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue>
   const rows = await suite.db.select().from(departments);
   for (const department of rows)
     await seedDepartmentReceipt(suite.db, department.id, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
     });
   const { available, offers } = await withTransaction(suite.db, async (tx) => {
     await ensureOperator(tx, OPERATOR);
@@ -223,7 +223,7 @@ async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue>
     const drinks = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
@@ -236,7 +236,7 @@ async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue>
       }),
     };
   });
-  const coffee = available.find((p) => p.name === "Café")!;
+  const coffee = available.find((p) => p.name === "Coffee")!;
   return {
     cfg,
     seriesId: brandSeriesId(venue.seriesIds[0]!),
@@ -387,7 +387,7 @@ function correctiveSeries(cfg: DeviceRequestConfig): string {
   `)[0]!.id;
 }
 
-/** Café's 1.50 invoice (a 1.24 base at 21%), reversed whole by a corrective through
+/** Coffee's 1.50 invoice (a 1.24 base at 21%), reversed whole by a corrective through
  *  `recordCorrection`. */
 async function correctToZero(cfg: DeviceRequestConfig, saleId: string): Promise<void> {
   const adminId = suite.db.all<{ id: string }>(
@@ -401,7 +401,7 @@ async function correctToZero(cfg: DeviceRequestConfig, saleId: string): Promise<
       pin: "1234",
     });
     await recordCorrection(tx, backend, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       origin: cfg.origin,
       nodeId: cfg.nodeId,
       seriesId: brandSeriesId(correctiveSeries(cfg)),
@@ -766,7 +766,7 @@ describe("a box the held chart does not name primary takes no new money", () => 
 describe("walk-up invoice preparation", () => {
   const recipient = {
     taxId: "b12345674",
-    legalName: "  Cliente SL  ",
+    legalName: "  Customer Ltd  ",
     address: "2 Main Street, 28013 Madrid, Madrid",
     countryCode: "es",
   };
@@ -793,7 +793,7 @@ describe("walk-up invoice preparation", () => {
         revision: 0,
         invoiceType: "F1",
         recipientTaxId: "B12345674",
-        recipientLegalName: "Cliente SL",
+        recipientLegalName: "Customer Ltd",
         recipientAddress: "2 Main Street, 28013 Madrid, Madrid",
         recipientCountryCode: "ES",
       });
@@ -1101,8 +1101,8 @@ describe("invoice series during reader payment", () => {
 
 describe("a party's bill request goes when a card or collect settles its last owing bill", () => {
   /**
-   * A party at a table, asking for the bill, with one café on its tab. With `owingSibling`, a second
-   * café is split onto another bill of the party, left unpaid. For any other `serviceMode` the tab
+   * A party at a table, asking for the bill, with one coffee on its tab. With `owingSibling`, a second
+   * coffee is split onto another bill of the party, left unpaid. For any other `serviceMode` the tab
    * is then moved to a counter zone serving it, as `collect-by-invoice.test.ts` moves a counter
    * bill: a tab opens only in a `table_tab` zone, and placing a bill there issues no invoice.
    */
@@ -1351,7 +1351,7 @@ describe("integrated answer receipt presentation", () => {
       })
       .where(eq(departments.id, departmentId));
     suite.db.run(
-      sql`update departments set operation_description = 'Venta en establecimiento', receipt_text = '{"headerSubtitle":{"es-ES":"Connected subtitle"},"printAddress":true}', receipt_updated_at = '2026-10-10T00:00:00Z' where id = ${departmentId}`,
+      sql`update departments set operation_description = 'Sale on premises', receipt_text = '{"headerSubtitle":{"es-ES":"Connected subtitle"},"printAddress":true}', receipt_updated_at = '2026-10-10T00:00:00Z' where id = ${departmentId}`,
     );
 
     const provider = new SimulatorPaymentProvider(suite.db);

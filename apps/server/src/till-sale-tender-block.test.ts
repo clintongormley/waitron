@@ -175,7 +175,7 @@ async function seedSale(
   const { gross } = await priceStoredOrderForIssuance(tx, workingOrderId);
   const priced = rateLines(gross, "2026-09-27");
   const { saleId } = await recordSale(tx, backend, {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "Sale on premises",
     origin: cfg.origin,
     nodeId: cfg.nodeId,
     seriesId,
@@ -340,7 +340,7 @@ describe("readTenderBlock", () => {
       const { gross } = await priceStoredOrderForIssuance(tx, workingOrderId);
       const priced = rateLines(gross, "2026-09-27");
       const { saleId } = await recordSale(tx, backend, {
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
         origin: cfg.origin,
         nodeId: cfg.nodeId,
         seriesId,
