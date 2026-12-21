@@ -677,6 +677,8 @@ also qualifies the historical operation-description references in this section.
   including `till-app-pay-for-items.test.ts` and `till-app-parties.test.ts`.
   In the till, keep the translated refusals, badges and button labels listed in
   `KEEPS_NON_ENGLISH`. Screens, widgets, table and floor tests still have samples to review.
+  In setup, keep translated labels, local street prefixes and province names in the tests.
+  Review the remaining setup tests separately from the two initial setup translation files.
   Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.
   [Detail](architecture.md#a913s-fix-items-general-code-english-only)
   BillVenue's receipt printer, card readers and cash till use English display names.

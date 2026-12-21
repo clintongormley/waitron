@@ -25,7 +25,7 @@ describe.each(["light", "dark"] as const)("readiness refusal (%s theme)", (theme
   it("shows the reason in both languages at phone and desktop widths", async () => {
     const { host, el } = await mountWidget<SetupFiscalTestScreen>(
       "setup-fiscal-test-screen",
-      { status: "rejected", rejections: [{ code: "1161", message: "Importe total incorrecto" }] },
+      { status: "rejected", rejections: [{ code: "1161", message: "Incorrect total amount" }] },
       theme,
     );
     try {

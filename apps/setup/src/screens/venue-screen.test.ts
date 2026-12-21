@@ -94,13 +94,13 @@ const ticked = (el: SetupVenueScreen): string[] =>
 const VALID: Record<string, string> = {
   country: "ES",
   taxId: "b 1234567 4",
-  legalName: "Deli del Sol SL",
+  legalName: "Sunny Deli SL",
   registeredSameAsVenue: "off",
-  registeredStreet: "Calle Fiscal 8",
+  registeredStreet: "Tax Road 8",
   registeredPostalCode: "28013",
   registeredCity: "Madrid",
-  name: "Calle Mayor",
-  addressLine1: "Calle Mayor 1",
+  name: "Main Street",
+  addressLine1: "Main Street 1",
   postalCode: "28013",
   city: "Madrid",
   province: "28",
@@ -121,10 +121,10 @@ async function fillValid(
 }
 
 const EXPECTED_LOCATION = {
-  name: "Calle Mayor",
+  name: "Main Street",
   fiscalTerritory: "ES-common",
   invoiceLocales: ["es-ES"],
-  addressLine1: "Calle Mayor 1",
+  addressLine1: "Main Street 1",
   addressLine2: null,
   postalCode: "28013",
   city: "Madrid",
@@ -136,8 +136,8 @@ const EXPECTED_LOCATION = {
 const EXPECTED_VENUE = {
   country: "ES",
   taxId: "B12345674",
-  legalName: "Deli del Sol SL",
-  taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+  legalName: "Sunny Deli SL",
+  taxpayerDomicile: "Tax Road 8, 28013 Madrid",
   ...EXPECTED_LOCATION,
   seriesCode: "FA",
   fullSeriesCode: "FF",
@@ -148,7 +148,7 @@ const EXPECTED_VENUE = {
 /** The parts `VALID` types, which the draft keeps beside the line it sends. */
 const EXPECTED_REGISTERED = {
   sameAsVenue: false,
-  street: "Calle Fiscal 8",
+  street: "Tax Road 8",
   line2: "",
   postalCode: "28013",
   city: "Madrid",
@@ -512,8 +512,8 @@ describe("setup-venue-screen", () => {
     });
     const events = collect(host);
     for (const [field, value] of Object.entries({
-      name: "Calle Mayor",
-      addressLine1: "Calle Mayor 1",
+      name: "Main Street",
+      addressLine1: "Main Street 1",
       postalCode: "28013",
       city: "Madrid",
     }))
@@ -529,12 +529,12 @@ describe("setup-venue-screen", () => {
       venue: {
         country: "ES",
         taxId: "B12345674",
-        legalName: "Bar Pepe SL",
-        name: "Plaza Vieja",
+        legalName: "Joe’s Bar SL",
+        name: "Old Square",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["ca-ES"],
-        addressLine1: "Plaza Vieja 3",
-        addressLine2: "Local B",
+        addressLine1: "Old Square 3",
+        addressLine2: "Unit B",
         postalCode: "08002",
         city: "Barcelona",
         province: "Barcelona",
@@ -548,9 +548,9 @@ describe("setup-venue-screen", () => {
     const val = (field: string) =>
       (q(el, `[data-test=${field}]`) as unknown as { value: string }).value;
     expect(val("taxId")).toBe("B12345674");
-    expect(val("legalName")).toBe("Bar Pepe SL");
-    expect(val("name")).toBe("Plaza Vieja");
-    expect(val("addressLine2")).toBe("Local B");
+    expect(val("legalName")).toBe("Joe’s Bar SL");
+    expect(val("name")).toBe("Old Square");
+    expect(val("addressLine2")).toBe("Unit B");
     expect(val("city")).toBe("Barcelona");
     expect(val("seriesCode")).toBe("AA");
     expect(q(el, "[data-test=timeZone]")!.textContent).toContain("Central European Time");
@@ -946,7 +946,7 @@ describe("setup-venue-screen form errors", () => {
     next(el).click();
     await el.updateComplete;
 
-    await type(el, "legalName", "Deli del Sol SL");
+    await type(el, "legalName", "Sunny Deli SL");
     expect(errorOf(el, "legalName")).toBe("");
     expect(errorOf(el, "city")).not.toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(true);
@@ -954,7 +954,7 @@ describe("setup-venue-screen form errors", () => {
     await type(el, "legalName", " ");
     expect(errorOf(el, "legalName")).toBe("Enter the legal name.");
 
-    await type(el, "legalName", "Deli del Sol SL");
+    await type(el, "legalName", "Sunny Deli SL");
     await type(el, "city", "Madrid");
     expect(errorOf(el, "city")).toBe("");
     expect(await bottomOf(el)).toBe("");
@@ -1057,7 +1057,7 @@ describe("setup-venue-screen form errors", () => {
       expect(errorOf(el, "seriesCode")).toBe("");
       expect((next(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 
-      await type(el, "name", "Deli del Sol");
+      await type(el, "name", "Sunny Deli");
       expect(errorOf(el, "correctiveSeriesCode")).toBe(t("venue.error.series_codes"));
 
       await type(el, edited, "FT");
@@ -1177,9 +1177,9 @@ describe("the registered business address in parts", () => {
     } = VALID;
     void [registeredSameAsVenue, registeredStreet, registeredPostalCode, registeredCity];
     for (const [key, value] of Object.entries(rest)) await type(el, key, value);
-    await type(el, "addressLine2", "2º 1ª");
+    await type(el, "addressLine2", "Flat 2A");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 2º 1ª, 28013 Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Main Street 1, Flat 2A, 28013 Madrid");
     expect(events.map(({ kind }) => kind)).toEqual(["patch", "advance"]);
   });
 
@@ -1218,7 +1218,7 @@ describe("the registered business address in parts", () => {
     await type(el, "registeredSameAsVenue", "on");
     expect(q(el, "[data-test=registeredStreet]")!.hasAttribute("hidden")).toBe(true);
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Main Street 1, 28013 Madrid");
   });
 
   it("refuses a malformed postal code and a province the postal code is not in", async () => {
@@ -1241,34 +1241,34 @@ describe("the registered business address in parts", () => {
     expect(q(el, "[data-test=registeredPostalCode]")!.hasAttribute("invalid")).toBe(false);
     await type(el, "registeredProvince", "28");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Tax Road 8, 28013 Madrid");
   });
 
   it("opens a saved line in its parts and gains the province from the postal code", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: {
         mode: "prepare",
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Carrer de Mallorca, 123, 08013 Barcelona" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Island Road, 123, 08013 Barcelona" },
       },
     });
     const events = collect(host);
     expect(sameSwitch(el).checked).toBe(false);
-    expect(valueOf(el, "registeredStreet")).toBe("Carrer de Mallorca, 123");
+    expect(valueOf(el, "registeredStreet")).toBe("Island Road, 123");
     expect(valueOf(el, "registeredLine2")).toBe("");
     expect(valueOf(el, "registeredPostalCode")).toBe("08013");
     expect(valueOf(el, "registeredCity")).toBe("Barcelona");
     expect(valueOf(el, "registeredProvince")).toBe("08");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Carrer de Mallorca, 123, 08013 Barcelona");
+    expect(venueOf(events).taxpayerDomicile).toBe("Island Road, 123, 08013 Barcelona");
   });
 
   it("opens a line it cannot split in Street, and marks postal code and city only on Next", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      draft: { mode: "prepare", venue: { ...EXPECTED_VENUE, taxpayerDomicile: "2º 1ª" } },
+      draft: { mode: "prepare", venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Flat 2A" } },
     });
     const events = collect(host);
     expect(sameSwitch(el).checked).toBe(false);
-    expect(valueOf(el, "registeredStreet")).toBe("2º 1ª");
+    expect(valueOf(el, "registeredStreet")).toBe("Flat 2A");
     expect(valueOf(el, "registeredPostalCode")).toBe("");
     expect(valueOf(el, "registeredCity")).toBe("");
     expect(el.shadowRoot!.querySelectorAll("[invalid]")).toHaveLength(0);
@@ -1284,7 +1284,7 @@ describe("the registered business address in parts", () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: {
         mode: "prepare",
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Main Street 1, 28013 Madrid" },
       },
     });
     expect(sameSwitch(el).checked).toBe(true);
@@ -1293,8 +1293,8 @@ describe("the registered business address in parts", () => {
   it("keeps line 2 from the draft's parts when they still make the saved line", async () => {
     const parts = {
       sameAsVenue: false,
-      street: "Calle Fiscal 8",
-      line2: "2º 1ª",
+      street: "Tax Road 8",
+      line2: "Flat 2A",
       postalCode: "28013",
       city: "Madrid",
       province: "Madrid",
@@ -1305,17 +1305,17 @@ describe("the registered business address in parts", () => {
         registeredAddress: parts,
         venue: {
           ...EXPECTED_VENUE,
-          taxpayerDomicile: "Calle Fiscal 8, 2º 1ª, 28013 Madrid",
+          taxpayerDomicile: "Tax Road 8, Flat 2A, 28013 Madrid",
         },
       },
     });
     const events = collect(host);
-    expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
-    expect(valueOf(el, "registeredLine2")).toBe("2º 1ª");
+    expect(valueOf(el, "registeredStreet")).toBe("Tax Road 8");
+    expect(valueOf(el, "registeredLine2")).toBe("Flat 2A");
     q(el, "[data-test=next]")!.click();
     const patch = (events[0]!.detail as { patch: ProvisionBody }).patch;
     expect(patch.registeredAddress).toEqual(parts);
-    expect(patch.venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid");
+    expect(patch.venue.taxpayerDomicile).toBe("Tax Road 8, Flat 2A, 28013 Madrid");
   });
 
   it("splits the saved line again when the draft's parts no longer make it", async () => {
@@ -1324,16 +1324,16 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         registeredAddress: {
           sameAsVenue: false,
-          street: "Calle Vieja 1",
-          line2: "Bajo",
+          street: "Old Street 1",
+          line2: "Ground floor",
           postalCode: "28001",
           city: "Madrid",
           province: "Madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Nueva 2, 28002 Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "New Street 2, 28002 Madrid" },
       },
     });
-    expect(valueOf(el, "registeredStreet")).toBe("Calle Nueva 2");
+    expect(valueOf(el, "registeredStreet")).toBe("New Street 2");
     expect(valueOf(el, "registeredLine2")).toBe("");
     expect(valueOf(el, "registeredPostalCode")).toBe("28002");
   });
@@ -1343,7 +1343,7 @@ describe("the registered business address in parts", () => {
       draft: { mode: "prepare" },
     });
     const events = collect(host);
-    await fillValid(el, { registeredCity: "Madrid, Centro" });
+    await fillValid(el, { registeredCity: "Madrid, Centre" });
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
@@ -1354,7 +1354,7 @@ describe("the registered business address in parts", () => {
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await type(el, "registeredCity", "Madrid");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Tax Road 8, 28013 Madrid");
   });
 
   it("refuses the venue's address as the registered one when its line could not be read back, marking the venue's City", async () => {
@@ -1362,7 +1362,7 @@ describe("the registered business address in parts", () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: {
         mode: "prepare",
-        venue: { ...EXPECTED_VENUE, city: "Madrid, Centro", taxpayerDomicile: "" },
+        venue: { ...EXPECTED_VENUE, city: "Madrid, Centre", taxpayerDomicile: "" },
       },
     });
     const events = collect(host);
@@ -1376,7 +1376,7 @@ describe("the registered business address in parts", () => {
     expect(await bottomOf(el)).toBe("1 campo no es válido.");
     await type(el, "city", "Madrid");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Main Street 1, 28013 Madrid");
   });
 
   it.each([
@@ -1417,7 +1417,7 @@ describe("the registered business address in parts", () => {
       await type(el, "country", "ZZ");
       expect(valueOf(el, "registeredPostalCode")).toBe("");
       expect(valueOf(el, "registeredProvince")).toBe("");
-      expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
+      expect(valueOf(el, "registeredStreet")).toBe("Tax Road 8");
     } finally {
       packs.pop();
     }
@@ -1429,19 +1429,19 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         registeredAddress: {
           sameAsVenue: true,
-          street: "Calle Fiscal 8",
-          line2: "2º 1ª",
+          street: "Tax Road 8",
+          line2: "Flat 2A",
           postalCode: "28013",
           city: "Madrid",
           province: "Madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Main Street 1, 28013 Madrid" },
       },
     });
     expect(sameSwitch(el).checked).toBe(true);
     await type(el, "registeredSameAsVenue", "off");
-    expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
-    expect(valueOf(el, "registeredLine2")).toBe("2º 1ª");
+    expect(valueOf(el, "registeredStreet")).toBe("Tax Road 8");
+    expect(valueOf(el, "registeredLine2")).toBe("Flat 2A");
   });
 
   it("opens an empty saved line with the switch on, even beside a venue address", async () => {
@@ -1457,19 +1457,19 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         registeredAddress: {
           sameAsVenue: false,
-          street: "Calle Fiscal 8",
+          street: "Tax Road 8",
           line2: "",
           postalCode: "28901",
           city: "Getafe",
           province: "madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Fiscal 8, 28901 Getafe, madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Tax Road 8, 28901 Getafe, madrid" },
       },
     });
     const events = collect(host);
-    expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
+    expect(valueOf(el, "registeredStreet")).toBe("Tax Road 8");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28901 Getafe, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Tax Road 8, 28901 Getafe, Madrid");
   });
 
   it("sends the pack's own spelling of the venue's province while the switch is on", async () => {
@@ -1478,7 +1478,7 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         venue: {
           ...EXPECTED_VENUE,
-          addressLine1: "Rúa Real 1",
+          addressLine1: "Royal Road 1",
           postalCode: "15701",
           city: "Santiago de Compostela",
           province: "A Coruña",
@@ -1490,7 +1490,7 @@ describe("the registered business address in parts", () => {
     await type(el, "registeredSameAsVenue", "on");
     q(el, "[data-test=next]")!.click();
     expect(venueOf(events).taxpayerDomicile).toBe(
-      "Rúa Real 1, 15701 Santiago de Compostela, Coruña, A",
+      "Royal Road 1, 15701 Santiago de Compostela, Coruña, A",
     );
   });
 
@@ -1500,7 +1500,7 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         venue: {
           ...EXPECTED_VENUE,
-          addressLine1: "Rúa Real 1",
+          addressLine1: "Royal Road 1",
           postalCode: "15001",
           city: "A Coruña",
           province: "A Coruña",
@@ -1511,7 +1511,7 @@ describe("the registered business address in parts", () => {
     const events = collect(host);
     await type(el, "registeredSameAsVenue", "on");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Rúa Real 1, 15001 A Coruña");
+    expect(venueOf(events).taxpayerDomicile).toBe("Royal Road 1, 15001 A Coruña");
   });
 
   it("opens with the switch on when the saved line is the venue's address less a province naming the city", async () => {
@@ -1520,11 +1520,11 @@ describe("the registered business address in parts", () => {
         mode: "prepare",
         venue: {
           ...EXPECTED_VENUE,
-          addressLine1: "Calle Mayor 1",
+          addressLine1: "Main Street 1",
           postalCode: "03001",
           city: "Alicante",
           province: "Alicante/Alacant",
-          taxpayerDomicile: "Calle Mayor 1, 03001 Alicante",
+          taxpayerDomicile: "Main Street 1, 03001 Alicante",
         },
       },
     });
@@ -1534,8 +1534,8 @@ describe("the registered business address in parts", () => {
   it("keeps line 2 from the draft's parts when they make the saved line less a province naming the city", async () => {
     const parts = {
       sameAsVenue: false,
-      street: "Calle Fiscal 8",
-      line2: "Bajo",
+      street: "Tax Road 8",
+      line2: "Ground floor",
       postalCode: "03001",
       city: "Alicante",
       province: "Alicante/Alacant",
@@ -1544,11 +1544,11 @@ describe("the registered business address in parts", () => {
       draft: {
         mode: "prepare",
         registeredAddress: parts,
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Fiscal 8, Bajo, 03001 Alicante" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Tax Road 8, Ground floor, 03001 Alicante" },
       },
     });
-    expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
-    expect(valueOf(el, "registeredLine2")).toBe("Bajo");
+    expect(valueOf(el, "registeredStreet")).toBe("Tax Road 8");
+    expect(valueOf(el, "registeredLine2")).toBe("Ground floor");
   });
 
   it("shows neither the switch nor the parts in Demo, and sends no registered address", async () => {
@@ -1558,8 +1558,8 @@ describe("the registered business address in parts", () => {
     const events = collect(host);
     expect(sameSwitch(el)).toBeNull();
     for (const [key, value] of Object.entries({
-      name: "Calle Mayor",
-      addressLine1: "Calle Mayor 1",
+      name: "Main Street",
+      addressLine1: "Main Street 1",
       postalCode: "28013",
       city: "Madrid",
     }))
@@ -1578,12 +1578,12 @@ describe("A2 shop form", () => {
     });
     const events = collect(host);
     await fillValid(el);
-    await type(el, "registeredLine2", "2º 1ª");
+    await type(el, "registeredLine2", "Flat 2A");
 
     q(el, "[data-test=next]")!.click();
     const venue = (events[0]!.detail as { patch: ProvisionBody }).patch.venue;
-    expect(venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid");
-    expect(venue.addressLine1).toBe("Calle Mayor 1");
+    expect(venue.taxpayerDomicile).toBe("Tax Road 8, Flat 2A, 28013 Madrid");
+    expect(venue.addressLine1).toBe("Main Street 1");
   });
 
   it("asks for no till name, in any mode", async () => {
@@ -1625,8 +1625,8 @@ describe("A2 shop form", () => {
     ])
       expect(q(el, `[data-test=${field}]`)).toBeNull();
     for (const [field, value] of Object.entries({
-      name: "Calle Mayor",
-      addressLine1: "Calle Mayor 1",
+      name: "Main Street",
+      addressLine1: "Main Street 1",
       postalCode: "28013",
       city: "Madrid",
     }))
@@ -1636,7 +1636,7 @@ describe("A2 shop form", () => {
     const venue = (events[0]!.detail as { patch: ProvisionBody }).patch.venue;
     expect(venue.taxId).toBe("B00000000");
     expect(venue.legalName).toBe("Waitron Demo S.L.");
-    expect(venue.name).toBe("Calle Mayor");
+    expect(venue.name).toBe("Main Street");
     expect(venue.seriesCode).toBe("S");
     expect(venue.fullSeriesCode).toBe("F");
     expect(venue.correctiveSeriesCode).toBe("SR");
@@ -1693,7 +1693,7 @@ it("starts the Demo venue name as the demo identity's venue name, which the oper
   expect((q(el, "[data-test=name]") as HTMLInputElement).value).toBe("Casa Delgado");
   const events = collect(host);
   for (const [field, value] of Object.entries({
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "Main Street 1",
     postalCode: "28013",
     city: "Madrid",
   }))
@@ -1705,9 +1705,9 @@ it("starts the Demo venue name as the demo identity's venue name, which the oper
 });
 it("keeps a venue name the Demo draft already holds rather than the demo identity's", async () => {
   const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-    draft: { mode: "demo", venue: { name: "Bar Pepe" } },
+    draft: { mode: "demo", venue: { name: "Joe’s Bar" } },
   });
-  expect((q(el, "[data-test=name]") as HTMLInputElement).value).toBe("Bar Pepe");
+  expect((q(el, "[data-test=name]") as HTMLInputElement).value).toBe("Joe’s Bar");
 });
 it("explains the Demo venue name with a ? rather than a hint the filled-in field would never show", async () => {
   const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
@@ -1747,11 +1747,11 @@ it.each(["prepare", "live"] as const)(
 );
 it("sends the current country's demo identity in Demo, not a tax ID or legal name the draft held", async () => {
   const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-    draft: { mode: "demo", venue: { taxId: "B12345674", legalName: "Otra Empresa SL" } },
+    draft: { mode: "demo", venue: { taxId: "B12345674", legalName: "Another Company SL" } },
   });
   const events = collect(host);
   for (const [field, value] of Object.entries({
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "Main Street 1",
     postalCode: "28013",
     city: "Madrid",
   }))
@@ -1787,8 +1787,8 @@ it.each([
     });
     const events = collect(host);
     for (const [field, value] of Object.entries({
-      name: "Calle Mayor",
-      addressLine1: "Calle Mayor 1",
+      name: "Main Street",
+      addressLine1: "Main Street 1",
       postalCode: "28013",
       city: "Madrid",
     }))
@@ -1809,8 +1809,8 @@ it("explains an unsupported Demo province", async () => {
   });
   const events = collect(host);
   for (const [field, value] of Object.entries({
-    name: "Local",
-    addressLine1: "Calle Mayor 1",
+    name: "Main Street",
+    addressLine1: "Main Street 1",
     postalCode: "35001",
     city: "Las Palmas",
   }))
@@ -2137,13 +2137,13 @@ describe("setup-venue-screen in Spanish", () => {
 
   it("redraws in Spanish when the language is switched, keeping what was typed", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    await type(el, "legalName", "Bar Pepe SL");
+    await type(el, "legalName", "Joe’s Bar SL");
     setLocale("es-ES");
     await el.updateComplete;
     expect(q(el, "h1")!.textContent).toBe("Tu tienda");
     expect(q(el, "[data-test=legalName]")!.getAttribute("label")).toBe("Razón social");
     expect((q(el, "[data-test=legalName]") as unknown as { value: string }).value).toBe(
-      "Bar Pepe SL",
+      "Joe’s Bar SL",
     );
   });
 });

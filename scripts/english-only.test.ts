@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 433;
+const STILL_TO_CLEAN_COUNT = 409;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -483,6 +483,28 @@ describe("the lists", () => {
       "apps/server/test/attendance-export-fixture.ts",
       "apps/server/test/cloud-translation-vector.json",
       "apps/server/test/hour-recovery-host.ts",
+      "apps/setup/src/mode-pill.test.ts",
+      "apps/setup/src/screens/admin-screen.test.ts",
+      "apps/setup/src/screens/cert-screen.test.ts",
+      "apps/setup/src/screens/cloud-restore-screen.test.ts",
+      "apps/setup/src/screens/configuration-preview-screen.test.ts",
+      "apps/setup/src/screens/connection-screen.test.ts",
+      "apps/setup/src/screens/email-screen.test.ts",
+      "apps/setup/src/screens/fiscal-test-screen.test.ts",
+      "apps/setup/src/screens/live-source-screen.test.ts",
+      "apps/setup/src/screens/old-box-question.test.ts",
+      "apps/setup/src/screens/provisioning-screen.test.ts",
+      "apps/setup/src/screens/reset-screen.test.ts",
+      "apps/setup/src/screens/restore-bucket-screen.test.ts",
+      "apps/setup/src/screens/restore-preview.test.ts",
+      "apps/setup/src/screens/restore-screen.test.ts",
+      "apps/setup/src/screens/review-screen.test.ts",
+      "apps/setup/src/screens/role-screen.test.ts",
+      "apps/setup/src/screens/venue-screen.address-lookup.test.ts",
+      "apps/setup/src/screens/venue-screen.test.ts",
+      "apps/setup/src/server-fields.test.ts",
+      "apps/setup/src/setup-app-resolution.test.ts",
+      "apps/setup/src/setup-app.theme.test.ts",
       "apps/till/src/state/bill-unsent.test.ts",
       "apps/till/src/state/printer-order.test.ts",
       "apps/till/src/till-app-boot-and-counter.test.ts",
