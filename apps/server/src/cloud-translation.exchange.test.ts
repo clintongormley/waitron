@@ -3,7 +3,12 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { translationCloudFixture } from "../test/translation-cloud-fixture.js";
+import {
+  type FakeJobBody,
+  type FakePage,
+  type FakeResult,
+  translationCloudFixture,
+} from "../test/translation-cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 import { COLLECT_REPLY_BYTES, refusalOf, translationStatus } from "./cloud-translation.js";
@@ -475,6 +480,37 @@ const padded = (value: unknown, bytes: number) => {
   const text = JSON.stringify(value);
   return text + " ".repeat(bytes - Buffer.byteLength(text));
 };
+
+it("Translate all collects Cloud’s shared pages", () =>
+  withFake(async (f) => {
+    expect.hasAssertions();
+    const vectors = JSON.parse(
+      await readFile(new URL("../test/cloud-collect-vectors.json", import.meta.url), "utf8"),
+    ) as {
+      job: FakeJobBody;
+      results: FakeResult[];
+      failed: string[];
+      cases: ({ limit: number; cursor: number } & (
+        { page: FakePage } | { error: "translation_outcome_too_large" }
+      ))[];
+    };
+    f.failRefs(vectors.failed);
+    f.translator((item) => vectors.results.find((r) => r.ref === item.ref)!);
+    const { jobId } = await f.client.translation.submit(op(), JSON.stringify(vectors.job));
+    await f.client.translation.status(jobId);
+    await f.client.translation.status(jobId);
+    for (const example of vectors.cases) {
+      f.pageBytes(example.limit);
+      const page = f.client.translation.collect(jobId, example.cursor);
+      if ("error" in example) {
+        expect(example.error).toBe("translation_outcome_too_large");
+        await expect(page).rejects.toMatchObject({ code: "cloud.unavailable" });
+      } else {
+        const { state, results, failed, nextCursor } = example.page;
+        await expect(page).resolves.toEqual({ state, results, failed, nextCursor });
+      }
+    }
+  }));
 
 it("signs the cursor it is given and returns the page's nextCursor", () =>
   withFake(async (f) => {

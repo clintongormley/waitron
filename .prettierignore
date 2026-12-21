@@ -43,3 +43,6 @@ packages/country-es/test-fixtures/demo/madrid-before-move.en.json
 packages/country-es/test-fixtures/demo/madrid-before-move.es.json
 packages/country-es/test-fixtures/demo/madrid-before-move.manifest.json
 packages/country-es/test-fixtures/demo/original-exporter.ts.txt
+
+# Copy Cloud's generated paging examples byte for byte.
+apps/server/test/cloud-collect-vectors.json
