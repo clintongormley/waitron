@@ -90,13 +90,13 @@ export class TillPayViews {
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.options.placement.navigation : undefined}
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
-        .panelInset=${this.options.payOrderPanePlacement()(open).start}
+        .panelInset=${this.options.payOrderPanePlacement()(open.found ? "find-bill" : open).start}
         .unpaidPark=${open.unpaidPark === true}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
         .billName=${billName}
-        .openingBack=${openingBack}
+        .openingBack=${open.found ? t("action.back") : openingBack}
         .paidBack=${counterBack}
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.options.sumUpConnected()}
@@ -239,8 +239,11 @@ export class TillPayViews {
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}
         @bill-pay-close=${() => {
-          if (this.options.billPaying !== null)
-            this.options.placement.navigation.dismissPay(this.options.billPaying.surface);
+          if (
+            this.options.billPaying?.id === open.id &&
+            !this.options.opening().backToCollection(open)
+          )
+            this.options.placement.navigation.dismissPay(open.surface);
         }}
         @bill-refund=${(event: Event) => this.options.refunds().onBillRefund(event)}
         @bill-refund-acknowledgment-close=${() => void this.options.refunds().closeBillRefundAcknowledgment(true)}

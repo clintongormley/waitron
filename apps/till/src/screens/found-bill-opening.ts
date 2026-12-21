@@ -813,6 +813,12 @@ export class FoundBillOpening {
     this.host.releaseCounterOrder(open.billId);
   }
 
+  backToCollection(open: BillPaying): boolean {
+    if (!open.found || !this.host.findingBill()) return false;
+    this.host.closeBillPaying();
+    return true;
+  }
+
   closeFoundPaid(): void {
     this.host.renderRoot().querySelector("till-find-bill-dialog")?.closeSaved();
     this.host.setFoundSlip(null);

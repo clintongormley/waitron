@@ -3289,6 +3289,8 @@ it.each([
 it.each(["unpaid", "part-paid"] as const)(
   "on a fresh till and after Back, a %s issued table bill with a pending reader share checks the original payment",
   async (state) => {
+    await pageAt(1280, 800);
+    onTestFinished(resetPage);
     const payment = cardPaymentOf({ state: "pending", applied: "60.00", entry: "reader" });
     const paid = state === "part-paid" ? "20.00" : "0.00";
     const row = {
@@ -3338,6 +3340,8 @@ it.each(["unpaid", "part-paid"] as const)(
       expect(
         dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay-amount]")?.textContent?.trim(),
       ).toBe(money("60.00"));
+      expect(edges(dialog(el)!)).toEqual([860, 1280]);
+      expect(dialog(el)?.shadowRoot?.querySelector("wt-top-bar")?.backLabel).toBe("Back");
       return check()!;
     };
     await open();
@@ -3943,4 +3947,7 @@ it.each(["refreshed", "offline"])("S/101 retries a lost cash share (%s)", async 
   await expect
     .poll(() => windowOf(el)?.shadowRoot?.querySelector("strong")?.textContent)
     .toContain(money("60.00"));
+  expect(edges(dialog(el)!)).toEqual([880, 1260]);
+  await closeBillPay(el);
+  expect(windowOf(el)?.bill?.stillOwed).toBe("60.00");
 });
