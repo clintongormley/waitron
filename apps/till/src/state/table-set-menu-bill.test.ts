@@ -295,6 +295,8 @@ it("falls when a new dish completes a set menu cheaper than the sent dishes' own
   ]);
   const lines = [sentDish("starter", 1, "8.00"), sentDish("main", 2, "9.00")];
   const display = tableSetMenuBill({ total: "17.00" }, lines, [dessert], quote, [], () => "");
+  expect(display.sent.get("main")?.names).toEqual(["Daily menu"]);
+  expect(display.draft.get(dessert)?.names).toEqual(["Daily menu"]);
   expect(Number(newOrderRise([dessert], display))).toBe(-3);
 });
 

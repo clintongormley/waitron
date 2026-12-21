@@ -64,6 +64,13 @@ export function rowAmount(name: string, label: string) {
   return label === name ? nothing : html`<span class="row-qty">${label.slice(name.length)}</span>`;
 }
 
+export const includedMenuLabel = css`
+  max-inline-size: min(9rem, 36vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: end;
+`;
+
 export const rowTextStyles = css`
   ${dotPartStyles}
   .draft-row-open, .sent-row-open {
@@ -110,6 +117,9 @@ export const rowTextStyles = css`
   }
   .row-note .visually-hidden {
     ${visuallyHiddenStyles}
+  }
+  :is(.row-price, .line-total)[data-in-menu] {
+    ${includedMenuLabel}
   }
   .row-price {
     margin-inline-start: var(--wt-space-2);

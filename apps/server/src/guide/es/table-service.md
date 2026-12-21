@@ -1044,7 +1044,7 @@ la cuenta los agrupa en los menús más baratos que encuentra. Cobra a la carta 
 fuera. La carpeta de un menú muestra qué platos incluye y cuáles tienen suplemento: ábrela
 desde la cuadrícula o escribe su nombre en **Buscar en la carta** y pulsa el resultado.
 
-En **Pedido**, un plato cubierto muestra **en el menú** o el importe que añade por un suplemento o
+En **Pedido**, un plato incluido muestra el nombre del menú o el importe que añade por un suplemento o
 extras de pago. Si no has cobrado ni hay ningún pago retenido, elige **Cobrar** para mostrarle la
 cuenta al cliente. Para revisar un menú y los sitios que quedan por pedir, elige **Cobrar** y luego
 **Artículos**. Selecciona los platos del menú y continúa hasta la revisión del pago. Para cancelar

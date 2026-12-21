@@ -988,7 +988,7 @@ els agrupa en els menús més econòmics que troba. Cobra a la carta els plats q
 Obre la carpeta d’un menú per veure’n els plats i suplements. Cerca-la a la graella o pel nom a
 **Cerca a la carta**.
 
-A **Comanda**, al costat d’un plat inclòs, hi veus **al menú** o l’import que afegeix en concepte de suplement o
+A **Comanda**, al costat d’un plat inclòs, hi veus el nom del menú o l’import que afegeix en concepte de suplement o
 extres de pagament. Si al compte no hi ha res pagat ni en espera, tria **Cobra** per mostrar el compte al client.
 Per revisar un menú i els plats que encara es poden demanar, tria **Cobra** i després **Plats**. Selecciona els
 plats del menú i continua fins a la revisió del pagament.

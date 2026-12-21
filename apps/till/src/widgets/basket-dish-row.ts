@@ -71,7 +71,9 @@ interface DishRow {
 function menuDishTotal(line: OrderLine, price: CoursePrice) {
   const extras = subtractDecimal(lineGross(line), dishGross(line));
   const amount = subtractDecimal(price.amount, extras);
-  return html`<span class="line-total">${coursePriceText({ ...price, amount })}</span>`;
+  return html`<span class="line-total" ?data-in-menu=${price.covered && Number(amount) === 0}
+    >${coursePriceText({ ...price, amount })}</span
+  >`;
 }
 
 export function renderBasketDishRow(row: DishRow) {

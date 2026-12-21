@@ -10,7 +10,7 @@ import { allergyMarkStyles } from "../widgets/party-allergy-mark.js";
 import { nutritionIconStyles } from "../widgets/nutrition-icons.js";
 import { tableServicePeriodStyles } from "../widgets/service-period.js";
 import { tableActionPanelStyles } from "./table-action-panel.js";
-import { ORDER_INLINE } from "../widgets/row-text.js";
+import { includedMenuLabel, ORDER_INLINE } from "../widgets/row-text.js";
 import { draftTitleStyles } from "./draft-title.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 import { draftSelectingStyles } from "./draft-selecting.js";
@@ -279,6 +279,9 @@ export const tableOrderScreenStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  .sent-fallback-price:has([data-in-menu]) {
+    ${includedMenuLabel}
+  }
   .sent-fallback-price [data-in-menu] {
     color: var(--wt-color-text-muted);
   }

@@ -7,6 +7,8 @@ import {
   cleanupWidgets,
   counterInvoiceAction,
   mountWidget,
+  pageAt,
+  resetPage,
   servedMenus,
 } from "../widgets/test-helpers.js";
 import { bill, daily } from "../../test/set-menu-widgets.js";
@@ -222,7 +224,12 @@ describe("a Counter order that started a set menu during Lunch, after Lunch ends
   });
 });
 
-it("keeps an ordinary pick included in the saved menu when adding another dish", async () => {
+it("keeps an ordinary pick included in the saved menu when adding another dish", async ({
+  onTestFinished,
+}) => {
+  onTestFinished(() => resetPage());
+  await pageAt(390, 844);
+  const name = "Daily menu from the kitchen garden and the morning market";
   const store = new WorkingOrderStore();
   const product = { id: "hake", name: "Hake", unitPrice: "21.50", category: null, allergens: null };
   store.loadFrom("set-menu", [{ product, quantity: "1", workingOrderLineId: "fish" }]);
@@ -231,6 +238,7 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
     store,
     setMenuBill: {
       ...bill,
+      copies: [{ ...bill.copies[0]!, name }],
       setMenus: [bill.setMenus[0]!],
       dishes: [{ ...bill.dishes[0]!, lineId: "fish", productId: "hake", priceCents: 0 }],
     },
@@ -240,10 +248,15 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   expect(pay.shadowRoot!.querySelector("[data-counter-pay]")!.textContent).toContain("16.00");
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe("in Daily menu");
+  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe(`in ${name}`);
+  await document.fonts.ready;
+  const price = basket.shadowRoot!.querySelector<HTMLElement>(".row-price")!;
+  expect(price.offsetWidth).toBeGreaterThan(0);
+  expect(price.offsetWidth).toBeLessThan(195);
+  expect(price.scrollWidth).toBeLessThanOrEqual(price.clientWidth + 1);
   basket.compactRows = false;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelector(".line-total")?.textContent).toBe("in Daily menu");
+  expect(basket.shadowRoot!.querySelector(".line-total")?.textContent).toBe(`in ${name}`);
 });
 
 it("adds the saved supplement and the other Sirloin before, during and after unfolding", async () => {

@@ -160,7 +160,9 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
           : portionSummary(family[0]!, index, view.plain === true)
       }
     </span>
-    <span class="row-price">${coursePriceText(price)}</span>
+    <span class="row-price" ?data-in-menu=${price.covered && Number(price.amount) === 0}
+      >${coursePriceText(price)}</span
+    >
     ${selecting === undefined && sheet === undefined && view.keepsOpen !== true ? html`<span class="draft-family-arrow" aria-hidden="true">${draftSplitChevron()}</span>` : nothing}
   </button>`;
   return selecting === undefined
