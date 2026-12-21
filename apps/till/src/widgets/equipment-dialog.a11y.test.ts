@@ -16,14 +16,14 @@ function item(id: string, name: string, extra: Partial<EquipmentItem> = {}): Equ
   return { id, name, portable: false, available: true, busy: false, heldBy: null, ...extra };
 }
 
-const BAR = { deviceId: "dev-bar", deviceName: "Barra", personName: "Ana" };
-const P1 = item("P1", "Impresora de mostrador");
-const PP = item("PP", "Impresora portátil", { portable: true, heldBy: BAR });
-const OFF = item("P2", "Impresora de barra", { available: false });
-const R1 = item("R1", "Lector uno", { portable: true });
-const R2 = item("R2", "Lector dos", { portable: true, busy: true });
-const D1 = item("D1", "Cajón de mostrador");
-const A4 = item("A4", "HP Oficina", { kind: "a4" });
+const BAR = { deviceId: "dev-bar", deviceName: "Bar", personName: "Ana" };
+const P1 = item("P1", "Counter printer");
+const PP = item("PP", "Portable printer", { portable: true, heldBy: BAR });
+const OFF = item("P2", "Bar printer", { available: false });
+const R1 = item("R1", "Reader one", { portable: true });
+const R2 = item("R2", "Reader two", { portable: true, busy: true });
+const D1 = item("D1", "Counter drawer");
+const A4 = item("A4", "HP Office", { kind: "a4" });
 
 function role(
   name: RoleEquipment["role"],

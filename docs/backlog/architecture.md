@@ -677,8 +677,10 @@ also qualifies the historical operation-description references in this section.
   including `till-app-pay-for-items.test.ts` and `till-app-parties.test.ts`.
   In the till, keep the translated refusals, badges and button labels listed in
   `KEEPS_NON_ENGLISH`. Change the ham name in `till-table-order-screen.test-helpers.ts` with
-  the drafting and last-added-refresh tests that look it up. Review the remaining screens,
-  widgets and till app tests on the list.
+  the drafting and last-added-refresh tests that look it up. The widget tests A2193 took off the list
+  use English samples and keep the till's own translated wording, the shared allergen catalogue's
+  Spanish name and language names. Review the remaining screens, the widget files left listed and
+  the till app tests on the list.
   In setup, keep translated labels, local street prefixes and province names in the tests.
   Review the remaining setup tests separately from the two initial setup translation files.
   In provisioning, review the CLI and venue application tests with their shared samples.

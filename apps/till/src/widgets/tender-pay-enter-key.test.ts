@@ -6,15 +6,15 @@ import { TillTenderPay } from "./tender-pay.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
     id: "unit-each",
-    name: { en: "unit", es: "unidad" },
-    abbreviation: { en: "ea", es: "ud" },
+    name: { en: "unit", es: "piece" },
+    abbreviation: { en: "ea", es: "pc" },
     precision: 0,
     hardwareUnit: null,
   },

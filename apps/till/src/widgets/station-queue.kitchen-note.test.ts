@@ -196,7 +196,7 @@ describe("kitchen instructions on station work", () => {
         orderNoteChange: { before: "Old train", after: "New train" },
         dishes: [
           { ...dish, lineName: "Burger", quantity: "1.000", note: "No onions", wasStarted: true },
-          { ...dish, lineName: "Croquetas", quantity: "2.000", wasStarted: true },
+          { ...dish, lineName: "Croquettes", quantity: "2.000", wasStarted: true },
           { ...dish, lineName: "Flan", quantity: "1.000" },
         ],
       } satisfies KitchenNotice;
@@ -212,7 +212,7 @@ describe("kitchen instructions on station work", () => {
       const dishes = [...rows[0]!.querySelectorAll<HTMLElement>("[data-notice-dish]")];
       expect(dishes.map((row) => row.querySelector(".notice-line")!.textContent!.trim())).toEqual([
         "1 × Burger",
-        "2 × Croquetas",
+        "2 × Croquettes",
         "1 × Flan",
       ]);
       expect(rows[0]!.querySelectorAll(".notice-line")).toHaveLength(3);
@@ -227,7 +227,7 @@ describe("kitchen instructions on station work", () => {
       ]);
       expect(rows[0]!.querySelectorAll(".notice-started")).toHaveLength(2);
       const button = rows[0]!.querySelector("wt-button")!;
-      for (const name of ["1 × Burger", "2 × Croquetas", "1 × Flan"])
+      for (const name of ["1 × Burger", "2 × Croquettes", "1 × Flan"])
         expect(button.getAttribute("aria-label")).toContain(name);
 
       const body = rows[0]!.querySelector<HTMLElement>(".notice-body")!.getBoundingClientRect();
@@ -250,7 +250,7 @@ describe("kitchen instructions on station work", () => {
 
   it("A807 lays a many-dish notice out in one row wherever the same notice with one dish fits one", async () => {
     const dish = { unitName: null, soldInEach: true, note: null, wasStarted: false };
-    const widest = { ...dish, lineName: "Croquetas de jamón ibérico", quantity: "2.000" };
+    const widest = { ...dish, lineName: "Croquettes of acorn-fed ham", quantity: "2.000" };
     const change = {
       before: "All together, train at nine",
       after: "Bread first, then the rest",
@@ -262,8 +262,8 @@ describe("kitchen instructions on station work", () => {
       orderNoteChange: change,
       dishes: [
         widest,
-        { ...dish, lineName: "Patatas bravas picantes", quantity: "1.000" },
-        { ...dish, lineName: "Flan de huevo casero", quantity: "1.000" },
+        { ...dish, lineName: "Spicy fried potato wedges", quantity: "1.000" },
+        { ...dish, lineName: "Homemade egg custard", quantity: "1.000" },
       ],
     } satisfies KitchenNotice;
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {

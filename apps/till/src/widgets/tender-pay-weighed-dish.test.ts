@@ -10,9 +10,9 @@ import type { TillModifierPicker } from "./modifier-picker.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 
 const ham: TillProduct = {
-  id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  id: "ham",
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
@@ -23,7 +23,7 @@ const ham: TillProduct = {
     hardwareUnit: "kg",
   },
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "charcuterie",
   allergens: null,
 };
 
@@ -33,8 +33,8 @@ const hamWithVariants: TillProduct = {
   variants: [
     {
       ...sellingValuesOf(ham),
-      id: "v-iberico",
-      name: "Ibérico",
+      id: "v-acorn-fed",
+      name: "Acorn-fed",
       unitPrice: "30.00",
       available: true,
     },
@@ -135,7 +135,7 @@ it("a second confirm from the picker before it closes rings the weighed dish onc
     const confirm = () =>
       picker.dispatchEvent(
         new CustomEvent("wt-modifier-confirm", {
-          detail: { product: { ...ham, variantId: "v-iberico", unitPrice: "30.00" } },
+          detail: { product: { ...ham, variantId: "v-acorn-fed", unitPrice: "30.00" } },
           bubbles: true,
           composed: true,
         }),
@@ -148,7 +148,7 @@ it("a second confirm from the picker before it closes rings the weighed dish onc
   }
   expect(errors).toEqual([]);
   expect(store.lines).toHaveLength(1);
-  expect(store.lines[0]!.product.variantId).toBe("v-iberico");
+  expect(store.lines[0]!.product.variantId).toBe("v-acorn-fed");
   expect(store.lines[0]!.quantity).toBe("0.250");
 });
 
@@ -212,13 +212,13 @@ it("adds a weighed dish with choices at its weight, with no portion stepper", as
   const store = new WorkingOrderStore();
   const { picker } = await openPicker(store);
   expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
-  picker.shadowRoot!.querySelector<HTMLElement>("#variant-v-iberico")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#variant-v-acorn-fed")!.click();
   await picker.updateComplete;
   const add = picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!;
   // 0.250 kg at 30.00
   expect(add.textContent).toContain(formatMoney("7.50", currentLocale()));
   add.click();
   expect(store.lines).toHaveLength(1);
-  expect(store.lines[0]!.product.variantId).toBe("v-iberico");
+  expect(store.lines[0]!.product.variantId).toBe("v-acorn-fed");
   expect(store.lines[0]!.quantity).toBe("0.250");
 });

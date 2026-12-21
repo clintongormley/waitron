@@ -33,7 +33,7 @@ function offeredItem(
   return {
     presentation: {
       name: staff,
-      customerName: { es: `${staff} carta` },
+      customerName: { es: `${staff} menu` },
       kitchenName: `${staff} KDS`,
       variantName: null,
       variantCustomerName: null,
@@ -43,15 +43,15 @@ function offeredItem(
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
-      name: { en: "Each", es: "Unidad", ca: "Unitat", eu: "Unitatea", gl: "Unidade" },
+      name: { en: "Each", es: "Each (es)", ca: "Each (ca)", eu: "Each (eu)", gl: "Each (gl)" },
       hardwareUnit: null,
       id: "00000000-0000-0000-0000-000000000001",
-      abbreviation: { en: "ea", es: "ud", ca: "u", eu: "u", gl: "u" },
+      abbreviation: { en: "ea", es: "pc", ca: "u", eu: "u", gl: "u" },
       precision: 0,
     },
     productId,
     name: staff,
-    customerName: { es: `${staff} carta` },
+    customerName: { es: `${staff} menu` },
     kitchenName: `${staff} KDS`,
     price,
     maxQuantity: 3,
@@ -68,7 +68,7 @@ function offeredExtras(id: string, staff: string, items: OfferedExtraItem[]): Of
     kind: "extras",
     id,
     name: staff,
-    customerName: { es: `${staff} carta` },
+    customerName: { es: `${staff} menu` },
     kitchenName: `${staff} KDS`,
     minPicks: 0,
     maxPicks: null,
@@ -82,9 +82,9 @@ function pick(listId: string, item: OfferedExtraItem, quantity = 1): SelectedExt
 }
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -92,12 +92,12 @@ const coffee: TillProduct = {
 };
 
 const ham: TillProduct = {
-  id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  id: "ham",
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   pricingUnit: "weight",
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "cured meats",
   allergens: null,
 };
 
@@ -107,7 +107,7 @@ describe("till-basket", () => {
   it("names a retrieved AND a new line by the staff name, whatever the content languages say", async () => {
     // The till's operator reads the venue's internal name. Both products here carry customer text in
     // the locale the till is showing AND in the only enabled content language, so a basket that
-    // resolved a customer map would read "Hogaza" and "Pa de pagès" instead.
+    // resolved a customer map would read "Village loaf (customer)" and "Country bread (customer)" instead.
     const previousLocale = currentLocale();
     setLocale("en-GB");
     setContentLanguages({ defaultLanguage: "ca", languages: ["ca"] });
@@ -118,15 +118,15 @@ describe("till-basket", () => {
           workingOrderLineId: "stored-line",
           product: {
             ...coffee,
-            name: "Pan de pueblo",
-            customerName: { "en-GB": "Hogaza", ca: "Hogaza" },
+            name: "Village bread",
+            customerName: { "en-GB": "Village loaf (customer)", ca: "Village loaf (customer)" },
           },
           quantity: "1",
           extras: [
             {
               listId: "list-spread",
               productId: "p-butter",
-              name: "Mantequilla",
+              name: "Butter",
               price: "0.50",
               quantity: 1,
             },
@@ -138,17 +138,17 @@ describe("till-basket", () => {
           ...coffee,
           id: "fresh",
           name: "Bread",
-          customerName: { "en-GB": "Pa de pagès", ca: "Pa de pagès" },
+          customerName: { "en-GB": "Country bread (customer)", ca: "Country bread (customer)" },
         },
         "1",
       );
       const { el } = await mountWidget<TillBasket>("till-basket", { store });
       expect(
         [...el.shadowRoot!.querySelectorAll(".line > .name")].map((node) => node.textContent),
-      ).toEqual(["Pan de pueblo", "Bread"]);
-      expect(el.shadowRoot!.querySelector(".option .name")!.textContent).toContain("Mantequilla");
+      ).toEqual(["Village bread", "Bread"]);
+      expect(el.shadowRoot!.querySelector(".option .name")!.textContent).toContain("Butter");
       expect(el.shadowRoot!.querySelector(".step-inc")!.getAttribute("aria-label")).toContain(
-        "Pan de pueblo",
+        "Village bread",
       );
     } finally {
       setLocale(previousLocale);
@@ -166,12 +166,12 @@ describe("till-basket", () => {
           ...coffee,
           variantId: "large",
           variantName: "Large",
-          variantCustomerName: { es: "Taza grande", "es-ES": "Taza grande" },
+          variantCustomerName: { es: "Large cup", "es-ES": "Large cup" },
         },
         "1",
       );
       const { el } = await mountWidget<TillBasket>("till-basket", { store });
-      expect(el.shadowRoot!.querySelector(".line > .name")!.textContent).toBe("Café (Large)");
+      expect(el.shadowRoot!.querySelector(".line > .name")!.textContent).toBe("Coffee (Large)");
     } finally {
       setLocale(previousLocale);
     }
@@ -196,7 +196,7 @@ describe("till-basket", () => {
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const rows = el.shadowRoot!.querySelectorAll(".line");
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.textContent).toContain("Café");
+    expect(rows[0]!.textContent).toContain("Coffee");
     expect(rows[0]!.textContent).toContain("2");
     // 1.50 × 2, rounded to money scale.
     expect(rows[0]!.textContent).toContain(formatMoney("3.00", currentLocale()));
@@ -342,13 +342,13 @@ describe("till-basket", () => {
   });
 
   it("groups a line's extras under the dish — dish at its own price, picks indented, no per-pick remove", async () => {
-    const cheese = offeredItem("p-cheese", "Extra queso", "0.50");
-    const noOnion = offeredItem("p-noonion", "Sin cebolla", "0.00"); // a FREE pick
+    const cheese = offeredItem("p-cheese", "Extra cheese", "0.50");
+    const noOnion = offeredItem("p-noonion", "No onion", "0.00"); // a FREE pick
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa para el cliente" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger for the customer" },
       unitPrice: "10.00",
       offeredModifiers: [offeredExtras("list-extras", "Extras", [cheese, noOnion])],
     };
@@ -365,14 +365,14 @@ describe("till-basket", () => {
     expect(optionRows).toHaveLength(2);
 
     // The dish shows its OWN gross (10.00 × 1), never the dish+picks running total (10.50).
-    expect(dishRows[0]!.textContent).toContain("Hamburguesa");
+    expect(dishRows[0]!.textContent).toContain("Hamburger");
     expect(dishRows[0]!.textContent).toContain(formatMoney("10.00", currentLocale()));
 
     // Each pick is indented under the dish at its own gross, by its STAFF name; the free one is 0.00.
-    expect(optionRows[0]!.textContent).toContain("Extra queso");
-    expect(optionRows[0]!.textContent).not.toContain("Extra queso carta");
+    expect(optionRows[0]!.textContent).toContain("Extra cheese");
+    expect(optionRows[0]!.textContent).not.toContain("Extra cheese menu");
     expect(optionRows[0]!.textContent).toContain(formatMoney("0.50", currentLocale()));
-    expect(optionRows[1]!.textContent).toContain("Sin cebolla");
+    expect(optionRows[1]!.textContent).toContain("No onion");
     expect(optionRows[1]!.textContent).toContain(formatMoney("0.00", currentLocale()));
 
     // A child is NOT independently deletable: only the dish carries a remove control, and no pick row
@@ -382,13 +382,13 @@ describe("till-basket", () => {
   });
 
   it("names a repeated pick by its count per dish and shows a single pick by name", async () => {
-    const shot = offeredItem("p-shot", "Extra chupito", "0.50");
-    const plain = offeredItem("p-plain", "Sin cebolla", "0.00");
+    const shot = offeredItem("p-shot", "Extra shot", "0.50");
+    const plain = offeredItem("p-plain", "No onion", "0.00");
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa para el cliente" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger for the customer" },
       unitPrice: "10.00",
       offeredModifiers: [offeredExtras("list-extras", "Extras", [shot, plain])],
     };
@@ -399,26 +399,26 @@ describe("till-basket", () => {
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const optionRows = el.shadowRoot!.querySelectorAll(".option");
     expect(optionRows[0]!.querySelector(".name")?.textContent?.trim()).toBe(
-      "Extra chupito\u00a0×\u00a02",
+      "Extra shot\u00a0×\u00a02",
     );
     expect(optionRows[0]!.textContent).toContain(formatMoney("2.00", currentLocale()));
-    expect(optionRows[1]!.querySelector(".name")?.textContent?.trim()).toBe("Sin cebolla");
+    expect(optionRows[1]!.querySelector(".name")?.textContent?.trim()).toBe("No onion");
 
     store.loadFrom("round", [{ ...store.lines[0]!, workingOrderLineId: "sent" }]);
     el.counterTicket = el.counterRound = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent?.trim()).toBe(
-      "Extra chupito\u00a0×\u00a02",
+      "Extra shot\u00a0×\u00a02",
     );
   });
 
   it("removing the parent dish removes its picks with it", async () => {
-    const cheese = offeredItem("p-cheese", "Extra queso", "0.50");
+    const cheese = offeredItem("p-cheese", "Extra cheese", "0.50");
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa para el cliente" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger for the customer" },
       unitPrice: "10.00",
       offeredModifiers: [offeredExtras("list-extras", "Extras", [cheese])],
     };
@@ -432,7 +432,7 @@ describe("till-basket", () => {
     el.shadowRoot!.querySelectorAll<HTMLElement>(".remove")[0]!.click();
     await el.updateComplete;
 
-    // The whole line — dish and its pick — is gone; only the plain café line remains.
+    // The whole line — dish and its pick — is gone; only the plain coffee line remains.
     expect(store.lines).toHaveLength(1);
     expect(store.lines[0]!.product).toBe(coffee);
     expect(el.shadowRoot!.querySelectorAll(".option")).toHaveLength(0);
@@ -441,15 +441,15 @@ describe("till-basket", () => {
   // ── As-served allergens (modifier↔allergen) ──────────────────────────────────────────────────
 
   it("shows the dish's OWN allergens, ignoring a gluten-free bun picked as an extra", async () => {
-    const bun = offeredItem("p-gf-bun", "Pan sin gluten", "0.00");
+    const bun = offeredItem("p-gf-bun", "Gluten-free bun", "0.00");
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa para el cliente" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger for the customer" },
       unitPrice: "10.00",
       allergens: { gluten: { kinds: ["wheat" as const] } }, // base REVIEWED, declares gluten
-      offeredModifiers: [offeredExtras("list-bun", "Pan", [bun])],
+      offeredModifiers: [offeredExtras("list-bun", "Bun", [bun])],
     };
     const store = new WorkingOrderStore();
     store.addProduct(burger, "1", { extras: [pick("list-bun", bun)] });
@@ -480,7 +480,7 @@ describe("till-basket", () => {
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
+      name: "Hamburger",
       unitPrice: "10.00",
       allergens: { gluten: { kinds: ["wheat" as const] } }, // the DISH's own allergen (not milk)
       offeredModifiers: [offeredExtras("list-extras", "Extras", [bacon])],
@@ -525,7 +525,7 @@ describe("till-basket", () => {
       {
         ...coffee,
         id: "burger",
-        name: "Hamburguesa",
+        name: "Hamburger",
         offeredModifiers: [
           offeredExtras("list-toppings", "Toppings", [first]),
           offeredExtras("list-sides", "Sides", [second]),
@@ -541,14 +541,14 @@ describe("till-basket", () => {
   });
 
   it("renders no per-pick nutrition chrome for a pick that declares neither", async () => {
-    const bun = offeredItem("p-plain-bun", "Pan normal", "0.00");
+    const bun = offeredItem("p-plain-bun", "Plain bun", "0.00");
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
+      name: "Hamburger",
       unitPrice: "10.00",
       allergens: { gluten: { kinds: ["wheat" as const] } },
-      offeredModifiers: [offeredExtras("list-bun", "Pan", [bun])],
+      offeredModifiers: [offeredExtras("list-bun", "Bun", [bun])],
     };
     const store = new WorkingOrderStore();
     store.addProduct(burger, "1", { extras: [pick("list-bun", bun)] });
@@ -560,7 +560,7 @@ describe("till-basket", () => {
   it("resolves a pick's own nutrition by the PICKED PRODUCT, across the dish's offered lists", async () => {
     // Two lists offer two products; the basket must read the declarations of the one actually picked,
     // and find it in the second list rather than stopping at the first.
-    const cheese = offeredItem("p-cheese", "Queso", "1.00", {
+    const cheese = offeredItem("p-cheese", "Cheese", "1.00", {
       addAllergens: { gluten: { kinds: ["wheat" as const] } },
       suitableFor: ["vegetarian"],
     });
@@ -571,12 +571,12 @@ describe("till-basket", () => {
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
+      name: "Hamburger",
       unitPrice: "10.00",
       allergens: null,
       offeredModifiers: [
-        offeredExtras("list-cheese", "Quesos", [cheese]),
-        offeredExtras("list-meat", "Carnes", [bacon]),
+        offeredExtras("list-cheese", "Cheeses", [cheese]),
+        offeredExtras("list-meat", "Meats", [bacon]),
       ],
     };
     const store = new WorkingOrderStore();
@@ -591,14 +591,14 @@ describe("till-basket", () => {
   });
 
   it("shows no dish icons for unreviewed allergens, retaining the extra's own milk declaration", async () => {
-    const cheese = offeredItem("p-cheese", "Extra queso", "0.50", {
+    const cheese = offeredItem("p-cheese", "Extra cheese", "0.50", {
       addAllergens: { milk: {} },
     });
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa para el cliente" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger for the customer" },
       unitPrice: "10.00",
       allergens: null, // base UNREVIEWED → the plate stays pending
       offeredModifiers: [offeredExtras("list-extras", "Extras", [cheese])],
@@ -615,9 +615,9 @@ describe("till-basket", () => {
   it("shows the as-served set for a plain dish that carries allergens even with no modifiers", async () => {
     const toast: TillProduct = {
       ...coffee,
-      id: "tostada",
-      name: "Tostada",
-      customerName: { es: "Tostada para el cliente" },
+      id: "toast",
+      name: "Toast",
+      customerName: { es: "Toast for the customer" },
       allergens: { gluten: { kinds: ["wheat" as const] } },
     };
     const store = new WorkingOrderStore();
@@ -648,14 +648,14 @@ describe("till-basket", () => {
   // A pick the dish no longer offers must NOT change the dish's own allergen row, and must not crash
   // the row either: the dish shows its OWN reviewed gluten and the pick simply gets no chrome.
   it("shows the dish's own allergens beside a pick it no longer offers, no fold", async () => {
-    const cheese = offeredItem("p-real-cheese", "Extra queso", "0.50", {
+    const cheese = offeredItem("p-real-cheese", "Extra cheese", "0.50", {
       addAllergens: { milk: {} },
     });
     const toast: TillProduct = {
       ...coffee,
-      id: "tostada-stale",
-      name: "Tostada",
-      customerName: { es: "Tostada para el cliente" },
+      id: "toast-stale",
+      name: "Toast",
+      customerName: { es: "Toast for the customer" },
       allergens: { gluten: { kinds: ["wheat" as const] } }, // base REVIEWED → the row renders
       offeredModifiers: [offeredExtras("list-extras", "Extras", [cheese])],
     };
@@ -664,7 +664,7 @@ describe("till-basket", () => {
     const stale: SelectedExtra = {
       listId: "list-extras",
       productId: "p-ghost",
-      name: "Fantasma",
+      name: "Ghost",
       price: "0.00",
       quantity: 1,
     };
@@ -697,14 +697,14 @@ describe("till-basket", () => {
     const store = new WorkingOrderStore();
     store.loadFrom("held", [
       {
-        workingOrderLineId: "stored-cafe",
+        workingOrderLineId: "stored-coffee",
         product: coffee,
         quantity: "2",
         notOfferedExtras: [
           {
             productId: "p-oat",
             listId: "list-milk",
-            name: "Leche de avena",
+            name: "Oat milk",
             price: "0.40",
             quantity: 2,
           },
@@ -712,7 +712,7 @@ describe("till-basket", () => {
       },
       {
         workingOrderLineId: "stored-gone",
-        product: { ...coffee, id: "gone", name: "Cortado" },
+        product: { ...coffee, id: "gone", name: "Flat white" },
         quantity: "1",
         notOffered: true,
       },
@@ -721,19 +721,19 @@ describe("till-basket", () => {
 
     const tag = t("basket.not_offered");
     const pickRow = el.shadowRoot!.querySelector(".option")!;
-    expect(pickRow.textContent).toContain("Leche de avena\u00a0×\u00a02");
-    // 0.40 × 2 cafés × 2 per café.
+    expect(pickRow.textContent).toContain("Oat milk\u00a0×\u00a02");
+    // 0.40 × 2 coffees × 2 per coffee.
     expect(pickRow.textContent).toContain(formatMoney("1.60", currentLocale()));
     expect(pickRow.textContent).toContain(tag);
     const names = [...el.shadowRoot!.querySelectorAll(".line > .name")];
     expect(names[0]!.textContent).not.toContain(tag);
-    expect(names[1]!.textContent).toContain("Cortado");
+    expect(names[1]!.textContent).toContain("Flat white");
     expect(names[1]!.textContent).toContain(tag);
 
     el.lineDetails = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".option .name")?.textContent).toContain(
-      "Leche de avena\u00a0×\u00a02",
+      "Oat milk\u00a0×\u00a02",
     );
   });
 
@@ -752,7 +752,7 @@ describe("till-basket", () => {
         (name.textContent ?? "").replace(/\s+/g, " ").trim(),
       );
       expect(names).toEqual([
-        "Café",
+        "Coffee",
         "Burger Sold out",
         "Wine No longer on the menu",
         "Soup An extra or choice has changed",
@@ -853,7 +853,7 @@ describe("till-basket", () => {
   });
 
   it("keeps the dish's own vegan and vegetarian icons beside a meat-adding extra", async () => {
-    const bacon = offeredItem("p-bacon", "Beicon", "1.00");
+    const bacon = offeredItem("p-bacon", "Streaky bacon", "1.00");
     const store = new WorkingOrderStore();
     store.addProduct(
       {
@@ -898,16 +898,16 @@ describe("till-basket", () => {
   const steak: TillProduct = {
     ...coffee,
     id: "steak",
-    name: "Filete",
-    customerName: { es: "Filete para el cliente" },
+    name: "Steak",
+    customerName: { es: "Steak for the customer" },
     unitPrice: "18.00",
     diet: { vegan: "no", vegetarian: "no", contains: ["meat"] },
   };
   const seabass: TillProduct = {
     ...coffee,
     id: "seabass",
-    name: "Lubina",
-    customerName: { es: "Lubina para el cliente" },
+    name: "Sea bass",
+    customerName: { es: "Sea bass for the customer" },
     unitPrice: "16.00",
     diet: { vegan: "no", vegetarian: "no", contains: ["fish"] },
   };
@@ -1066,23 +1066,23 @@ describe("till-basket", () => {
 const cutList: OfferedModifier = {
   kind: "options",
   id: "list-cut",
-  name: "Cortar",
-  customerName: { es: "Cortar carta" },
-  kitchenName: "Cortar KDS",
-  defaultLabelId: "label-fino",
+  name: "Slice",
+  customerName: { es: "Slice menu" },
+  kitchenName: "Slice KDS",
+  defaultLabelId: "label-thin",
   labels: [
     {
-      id: "label-fino",
-      name: "Fino",
-      customerName: { es: "Fino carta" },
-      kitchenName: "Fino KDS",
+      id: "label-thin",
+      name: "Thin",
+      customerName: { es: "Thin menu" },
+      kitchenName: "Thin KDS",
       available: true,
     },
     {
-      id: "label-grueso",
-      name: "Grueso",
-      customerName: { es: "Grueso carta" },
-      kitchenName: "Grueso KDS",
+      id: "label-thick",
+      name: "Thick",
+      customerName: { es: "Thick menu" },
+      kitchenName: "Thick KDS",
       available: true,
     },
   ],
@@ -1094,11 +1094,11 @@ function answered(labelId: string, labelName: string) {
     options: [{ listId: "list-cut", labelId }],
     optionSnapshots: [
       {
-        listName: { es: "Cortar" },
-        listCustomerName: { es: "Cortar carta" },
-        listKitchenName: "Cortar KDS",
+        listName: { es: "Slice" },
+        listCustomerName: { es: "Slice menu" },
+        listKitchenName: "Slice KDS",
         labelName: { es: labelName },
-        labelCustomerName: { es: `${labelName} carta` },
+        labelCustomerName: { es: `${labelName} menu` },
         labelKitchenName: `${labelName} KDS`,
       },
     ],
@@ -1107,33 +1107,33 @@ function answered(labelId: string, labelName: string) {
 
 it("keeps each line's own answer through a quantity edit, and shows it in STAFF wording", async () => {
   const store = new WorkingOrderStore();
-  store.addProduct(coffee, "1", answered("label-fino", "Fino"));
-  store.addProduct(coffee, "1", answered("label-grueso", "Grueso"));
+  store.addProduct(coffee, "1", answered("label-thin", "Thin"));
+  store.addProduct(coffee, "1", answered("label-thick", "Thick"));
   const { el } = await mountWidget<TillBasket>("till-basket", { store });
   store.setLineQuantity(0, "2");
   await el.updateComplete;
   expect(store.lines.map((line) => line.options)).toEqual([
-    [{ listId: "list-cut", labelId: "label-fino" }],
-    [{ listId: "list-cut", labelId: "label-grueso" }],
+    [{ listId: "list-cut", labelId: "label-thin" }],
+    [{ listId: "list-cut", labelId: "label-thick" }],
   ]);
   // Each line keeps its own answer, read as the list's staff name and the chosen label's.
   expect(
     [...el.shadowRoot!.querySelectorAll(".modifier-answer")].map((answer) => answer.textContent),
-  ).toEqual(["Cortar: Fino", "Cortar: Grueso"]);
+  ).toEqual(["Slice: Thin", "Slice: Thick"]);
 });
 
 const sizes: NonNullable<TillProduct["variants"]> = [
   {
     ...sellingValuesOf(coffee),
     id: "v-small",
-    name: "Pequeño",
+    name: "Small",
     unitPrice: "1.50",
     available: true,
   },
   {
     ...sellingValuesOf(coffee),
     id: "v-large",
-    name: "Grande",
+    name: "Large",
     unitPrice: "2.50",
     available: true,
   },
@@ -1183,7 +1183,7 @@ it("saves a variant changed on a reopened line into the line, its price and its 
   store.addProduct(
     productAsVariant({ ...sizedCoffee, offeredModifiers: [cutList] }, sizes[0]!),
     "1",
-    answered("label-fino", "Fino"),
+    answered("label-thin", "Thin"),
   );
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   const picker = await reopenedPicker(el);
@@ -1194,10 +1194,10 @@ it("saves a variant changed on a reopened line into the line, its price and its 
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
   expect(store.lines[0]!.product.variantId).toBe("v-large");
-  expect(store.lines[0]!.options).toEqual([{ listId: "list-cut", labelId: "label-fino" }]);
+  expect(store.lines[0]!.options).toEqual([{ listId: "list-cut", labelId: "label-thin" }]);
   const shown = el.shadowRoot!.textContent!;
-  expect(shown).toContain("Grande");
-  expect(shown).not.toContain("Pequeño");
+  expect(shown).toContain("Large");
+  expect(shown).not.toContain("Small");
   expect(shown).toContain(formatMoney("2.50", currentLocale()));
 });
 
@@ -1225,11 +1225,11 @@ it("reopens a weighed line's picker on its options list without its extras list"
   const product: TillProduct = {
     ...ham,
     offeredModifiers: [
-      offeredExtras("list-extras", "Extras", [offeredItem("p-cheese", "Queso", "1.00")]),
+      offeredExtras("list-extras", "Extras", [offeredItem("p-cheese", "Cheese", "1.00")]),
       cutList,
     ],
   };
-  store.addProduct(product, "0.250", answered("label-fino", "Fino"));
+  store.addProduct(product, "0.250", answered("label-thin", "Thin"));
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
@@ -1238,7 +1238,7 @@ it("reopens a weighed line's picker on its options list without its extras list"
       "till-modifier-picker",
     )!;
   await picker.updateComplete;
-  expect(picker.shadowRoot!.querySelector("#label-list-cut-label-fino")).not.toBeNull();
+  expect(picker.shadowRoot!.querySelector("#label-list-cut-label-thin")).not.toBeNull();
   expect(picker.shadowRoot!.querySelector('[id^="pick-list-extras-"]')).toBeNull();
 });
 
@@ -1246,7 +1246,7 @@ it("reopens the picker on one line's answer and changes only that line", async (
   const store = new WorkingOrderStore();
   const product: TillProduct = { ...coffee, offeredModifiers: [cutList] };
   for (let index = 0; index < 2; index++)
-    store.addProduct(product, "1", answered("label-fino", "Fino"));
+    store.addProduct(product, "1", answered("label-thin", "Thin"));
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
@@ -1255,22 +1255,22 @@ it("reopens the picker on one line's answer and changes only that line", async (
       "till-modifier-picker",
     )!;
   await picker.updateComplete;
-  // The reopened answer is "Fino"; switch this line alone to "Grueso".
-  const chosen = picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-fino")!;
+  // The reopened answer is "Thin"; switch this line alone to "Thick".
+  const chosen = picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-thin")!;
   expect(choiceSelected(chosen)).toBe(true);
-  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-grueso")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-thick")!.click();
   await picker.updateComplete;
   picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
   expect(store.lines.map((line) => line.options)).toEqual([
-    [{ listId: "list-cut", labelId: "label-grueso" }],
-    [{ listId: "list-cut", labelId: "label-fino" }],
+    [{ listId: "list-cut", labelId: "label-thick" }],
+    [{ listId: "list-cut", labelId: "label-thin" }],
   ]);
   // The re-answer re-freezes the six names, so the basket reads the NEW label.
   expect(
     [...el.shadowRoot!.querySelectorAll(".modifier-answer")].map((answer) => answer.textContent),
-  ).toEqual(["Cortar: Grueso", "Cortar: Fino"]);
+  ).toEqual(["Slice: Thick", "Slice: Thin"]);
 });
 
 it("hands the open picker ONE seed object, not a fresh one per basket render", async () => {
@@ -1278,7 +1278,7 @@ it("hands the open picker ONE seed object, not a fresh one per basket render", a
   // would re-render the open dialog on every basket render — note keystrokes included.
   const store = new WorkingOrderStore();
   const product: TillProduct = { ...coffee, offeredModifiers: [cutList] };
-  store.addProduct(product, "1", answered("label-fino", "Fino"));
+  store.addProduct(product, "1", answered("label-thin", "Thin"));
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
@@ -1304,12 +1304,12 @@ it("shows a retrieved line's frozen options answers in the STAFF wording", async
       workingOrderLineId: "wol-1",
       optionSnapshots: [
         {
-          listName: { es: "Punto personal" },
-          listCustomerName: { "es-ES": "¿Cómo lo quiere?" },
-          listKitchenName: "PTO",
-          labelName: { es: "Poco personal" },
-          labelCustomerName: { "es-ES": "Poco hecho" },
-          labelKitchenName: "PH",
+          listName: { es: "Doneness personal" },
+          listCustomerName: { "es-ES": "How would you like it? (es)" },
+          listKitchenName: "DONE",
+          labelName: { es: "Rare personal" },
+          labelCustomerName: { "es-ES": "Rare (customer)" },
+          labelKitchenName: "RARE",
         },
       ],
     },
@@ -1317,7 +1317,7 @@ it("shows a retrieved line's frozen options answers in the STAFF wording", async
   const { el } = await mountWidget<TillBasket>("till-basket", { store });
   expect(
     [...el.shadowRoot!.querySelectorAll(".modifier-answer")].map((answer) => answer.textContent),
-  ).toEqual(["Punto personal: Poco personal"]);
+  ).toEqual(["Doneness personal: Rare personal"]);
 });
 
 describe("till-basket: a line name's language", () => {
@@ -1403,7 +1403,7 @@ describe("till-basket: a subset of the order's lines", () => {
     const names = [...el.shadowRoot!.querySelectorAll(".line .name")].map((name) =>
       name.textContent!.trim(),
     );
-    expect(names).toEqual(["Flan", "Café"]);
+    expect(names).toEqual(["Flan", "Coffee"]);
     expect(
       [...el.shadowRoot!.querySelectorAll("[data-test^='line-note-button-']")].map((button) =>
         button.getAttribute("data-test"),
@@ -1412,7 +1412,7 @@ describe("till-basket: a subset of the order's lines", () => {
 
     el.shadowRoot!.querySelectorAll<HTMLElement>(".remove")[0]!.click();
     await el.updateComplete;
-    expect(store.lines.map((line) => line.product.name)).toEqual(["Café", "Jamón"]);
+    expect(store.lines.map((line) => line.product.name)).toEqual(["Coffee", "Ham"]);
   });
 
   it("skips a place the order no longer has", async () => {
@@ -1540,7 +1540,7 @@ describe("till-basket: the note editor keeps to its line", () => {
 
     expect(store.lines.map((line) => [line.product.name, line.note])).toEqual([
       ["Flan", "no cream"],
-      ["Jamón", undefined],
+      ["Ham", undefined],
     ]);
   });
 });

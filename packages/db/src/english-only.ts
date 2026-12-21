@@ -13,6 +13,7 @@ import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 import { SETUP_KEEPS } from "./english-only-setup-keeps.js";
 import { PACKAGE_FIXTURE_KEEPS } from "./english-only-small-packages-keeps.js";
 import { TILL_SCREEN_KEEPS } from "./english-only-till-screens-keeps.js";
+import { TILL_WIDGETS_KEEPS } from "./english-only-till-widgets-keeps.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
   "fiscal-verifactu",
@@ -202,6 +203,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   ...SETUP_KEEPS,
   ...PACKAGE_FIXTURE_KEEPS,
   ...TILL_SCREEN_KEEPS,
+  ...TILL_WIDGETS_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
     findings: 3,
@@ -971,7 +973,7 @@ export function englishFileProblems(
   if (keep !== undefined) {
     return [
       ...details,
-      `${path}: expected ${keep.findings} finding(s), found ${findings.length}. Clean new text or update the keep in packages/db/src/english-only.ts. Remove the keep when no findings remain.`,
+      `${path}: expected ${keep.findings} finding(s), found ${findings.length}. Clean new text or update the keep in KEEPS_NON_ENGLISH (packages/db/src/english-only.ts, or the area file it spreads in, such as english-only-till-widgets-keeps.ts). Remove the keep when no findings remain.`,
     ];
   }
 

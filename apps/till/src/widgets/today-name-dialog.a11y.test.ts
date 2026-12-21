@@ -10,9 +10,9 @@ afterEach(cleanupWidgets);
 const saveButton = (el: TillTodayNameDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-rename-save]")!;
 const props = {
-  heading: "Cambiar el nombre de Table 4",
+  heading: "Rename Table 4",
   normalName: "Table 4",
-  value: "Cumpleaños García",
+  value: "Smith birthday",
 };
 
 describe.each(["light", "dark"] as const)("till-today-name-dialog a11y (%s theme)", (theme) => {

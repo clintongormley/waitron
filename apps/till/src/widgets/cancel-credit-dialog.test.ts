@@ -152,8 +152,8 @@ it.each(["en-GB", "es"])(
 
 describe("till-cancel-credit-dialog: Reopen bill", () => {
   const served = { lineId: "l-1", dishName: "Steak", quantity: "1", released: true };
-  const two = { lineId: "l-2", dishName: "Caña", quantity: "2", released: true };
-  const held = { lineId: "l-3", dishName: "Tarta", quantity: "1", released: false };
+  const two = { lineId: "l-2", dishName: "Beer", quantity: "2", released: true };
+  const held = { lineId: "l-3", dishName: "Cake", quantity: "1", released: false };
   const unservedBox = (el: TillCancelCreditDialog) =>
     root(el).querySelector("[data-split-unserved]");
   const markServed = (el: TillCancelCreditDialog) =>
@@ -265,7 +265,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Caña\u00a0×\u00a02",
+      "Beer\u00a0×\u00a02",
     ]);
     expect(actions(el).error).toBe("");
     markServed(el)!.click();
@@ -291,7 +291,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — held",
+      "Cake — held",
     ]);
     markServed(el)!.click();
     expect(asked).toEqual([{ items: [{ lineId: "l-1", quantity: "1" }] }]);
@@ -320,7 +320,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(text(unservedBox(el))).not.toContain(t("split.unserved_held"));
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — held",
+      "Cake — held",
     ]);
     expect(markServed(el)).toBeNull();
   });
@@ -540,7 +540,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
       "Steak",
-      "Tarta — en espera",
+      "Cake — en espera",
     ]);
 
     el.canMarkServed = false;
@@ -663,9 +663,9 @@ describe("Reopen bill's question at phone width and with a table named", () => {
         cleanupWidgets();
         return widths;
       };
-      const [english, widest] = await windowWidth("the counter");
+      const [english, widest] = await windowWidth(t("find_bill.reopen_counter"));
       setLocale("es");
-      const [spanish] = await windowWidth("el mostrador");
+      const [spanish] = await windowWidth(t("find_bill.reopen_counter"));
       expect(english).toBe(widest);
       expect(spanish).toBe(widest);
     } finally {
@@ -698,7 +698,7 @@ describe("Reopen bill's question at phone width and with a table named", () => {
     const plain = await mount();
     expect(heading(plain)).toBe("Reopen bill");
     setLocale("es");
-    const spanish = await mount({ placeName: "Mesa 2" });
-    expect(heading(spanish)).toBe("Reabrir cuenta en Mesa 2");
+    const spanish = await mount({ placeName: "Table 3" });
+    expect(heading(spanish)).toBe("Reabrir cuenta en Table 3");
   });
 });

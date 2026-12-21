@@ -19,8 +19,8 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
-    productId: "cana",
+    name: "Beer",
+    productId: "beer",
     parentProductId: null,
     parentLineNo: null,
     quantity: "1.000",
@@ -35,7 +35,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     groupId: null,
     note: null,
     listId: null,
-    menuItemId: "offer-cana",
+    menuItemId: "offer-beer",
     portion: true,
     ...over,
   };
@@ -57,9 +57,9 @@ function balance(total: string, received: string) {
 
 const BEERS = [line("c1", 1), line("c2", 2), line("c3", 3), line("c4", 4)];
 const WEIGHED = line("w1", 9, {
-  name: "Pulpo",
-  productId: "pulpo",
-  menuItemId: "pulpo",
+  name: "Octopus",
+  productId: "octopus",
+  menuItemId: "octopus",
   quantity: "0.350",
   priceQuantity: "0.350",
   unitPrecision: 3,

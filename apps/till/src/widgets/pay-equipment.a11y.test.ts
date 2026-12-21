@@ -14,14 +14,14 @@ function item(id: string, name: string, extra: Partial<EquipmentItem> = {}): Equ
   return { id, name, portable: true, available: true, busy: false, heldBy: null, ...extra };
 }
 
-const L1 = item("r1", "Lector 1", { provider: "sumup" });
-const L2 = item("r2", "Lector 2", { provider: "sumup" });
-const L3 = item("r3", "Lector 3", { provider: "sumup", busy: true });
-const HELD = item("r4", "Lector 4", {
+const L1 = item("r1", "Reader 1", { provider: "sumup" });
+const L2 = item("r2", "Reader 2", { provider: "sumup" });
+const L3 = item("r3", "Reader 3", { provider: "sumup", busy: true });
+const HELD = item("r4", "Reader 4", {
   provider: "sumup",
-  heldBy: { deviceId: "d2", deviceName: "Móvil 2", personName: "Marc" },
+  heldBy: { deviceId: "d2", deviceName: "Phone 2", personName: "Marc" },
 });
-const BAR_PRINTER = item("p1", "Barra", { portable: false });
+const BAR_PRINTER = item("p1", "Bar", { portable: false });
 
 function role(name: RoleEquipment["role"], overrides: Partial<RoleEquipment> = {}): RoleEquipment {
   return {
@@ -40,7 +40,7 @@ const equipment: DeviceEquipment = {
   roles: [
     role("receipt", {
       default: BAR_PRINTER,
-      resolved: { id: "p1", name: "Barra", available: true },
+      resolved: { id: "p1", name: "Bar", available: true },
       choices: [BAR_PRINTER],
     }),
     role("payment_slip"),
@@ -50,7 +50,7 @@ const equipment: DeviceEquipment = {
       selection: "item",
       chosenId: "r2",
       chosen: L2,
-      resolved: { id: "r2", name: "Lector 2", available: true, provider: "sumup" },
+      resolved: { id: "r2", name: "Reader 2", available: true, provider: "sumup" },
       choices: [L2, L1, L3, HELD],
     }),
   ],
@@ -68,7 +68,7 @@ async function ask(el: TillPayEquipment): Promise<void> {
   const box = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="cardReaderId"]')!;
   await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
   const option = [...box.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].find((each) =>
-    each.textContent!.trim().startsWith("Lector 4"),
+    each.textContent!.trim().startsWith("Reader 4"),
   )!;
   await userEvent.click(option);
   await el.updateComplete;
@@ -103,8 +103,8 @@ describe.each(["light", "dark"] as const)("till-pay-equipment a11y (%s theme)", 
   it("a refusal and a reason have no violations", async () => {
     const { host } = await mount(theme, {
       open: true,
-      fieldErrors: { card_terminal: "Ese lector está ocupado" },
-      readerReason: "Móvil 2 (Marc) se ha llevado Lector 2",
+      fieldErrors: { card_terminal: "That reader is busy" },
+      readerReason: "Phone 2 (Marc) has taken Reader 2",
     });
     await expectNoA11yViolations(host);
   });
@@ -112,8 +112,8 @@ describe.each(["light", "dark"] as const)("till-pay-equipment a11y (%s theme)", 
   it("a reason with its hint has no violations", async () => {
     const { host } = await mount(theme, {
       open: true,
-      readerReason: "Móvil 2 (Marc) se ha llevado Lector 2",
-      readerHint: "Elige el lector que vas a usar.",
+      readerReason: "Phone 2 (Marc) has taken Reader 2",
+      readerHint: "Choose the reader you are using.",
     });
     await expectNoA11yViolations(host);
   });
@@ -139,7 +139,7 @@ describe.each(["light", "dark"] as const)("till-pay-equipment a11y (%s theme)", 
                       ...each,
                       resolved: {
                         id: "r9",
-                        name: "Lector de tarjetas de la terraza oeste 2",
+                        name: "Card reader on the far west terrace no 2",
                         available: true,
                         provider: "sumup",
                       },

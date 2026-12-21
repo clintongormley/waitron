@@ -13,7 +13,7 @@ import "../screens/till-station-screen.js";
 import "./tender-pay.js";
 
 const originalLocale = currentLocale();
-const stations: Station[] = ["Cocina", "Barra"].map((name, index) => ({
+const stations: Station[] = ["Kitchen", "Bar"].map((name, index) => ({
   id: `st-${index + 1}`,
   name,
   displayOrder: index,
@@ -25,9 +25,9 @@ const stations: Station[] = ["Cocina", "Barra"].map((name, index) => ({
   why: index === 0 ? "default" : "open",
 }));
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,

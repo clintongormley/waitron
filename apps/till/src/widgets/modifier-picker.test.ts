@@ -48,7 +48,7 @@ function offeredItem(
   return {
     presentation: {
       name: staff,
-      customerName: { es: `${staff} carta`, en: `${staff} menu` },
+      customerName: { es: `${staff} menu (es)`, en: `${staff} menu` },
       kitchenName: `${staff} KDS`,
       variantName: null,
       variantCustomerName: null,
@@ -58,15 +58,15 @@ function offeredItem(
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
-      name: { en: "Each", es: "Unidad", ca: "Unitat", eu: "Unitatea", gl: "Unidade" },
+      name: { en: "Each", es: "Each (es)", ca: "Each (ca)", eu: "Each (eu)", gl: "Each (gl)" },
       hardwareUnit: null,
       id: "00000000-0000-0000-0000-000000000001",
-      abbreviation: { en: "ea", es: "ud", ca: "u", eu: "u", gl: "u" },
+      abbreviation: { en: "ea", es: "pc", ca: "u", eu: "u", gl: "u" },
       precision: 0,
     },
     productId,
     name: staff,
-    customerName: { es: `${staff} carta`, en: `${staff} menu` },
+    customerName: { es: `${staff} menu (es)`, en: `${staff} menu` },
     kitchenName: `${staff} KDS`,
     price,
     maxQuantity,
@@ -76,27 +76,27 @@ function offeredItem(
   };
 }
 
-/** "Cooking": one options list, two labels, "Al punto" preselected by the offer. */
+/** "Cooking": one options list, two labels, "Medium" preselected by the offer. */
 const cookedList: OfferedModifier = {
   kind: "options",
   id: "list-cooked",
   name: "Cooking",
-  customerName: { es: "Cooking carta" },
+  customerName: { es: "Cooking menu" },
   kitchenName: "Cooking KDS",
   defaultLabelId: "label-medium",
   labels: [
     {
       id: "label-rare",
-      name: "Rare hecha",
-      customerName: { es: "Rare hecha carta" },
-      kitchenName: "Rare hecha KDS",
+      name: "Rare",
+      customerName: { es: "Rare menu" },
+      kitchenName: "Rare KDS",
       available: true,
     },
     {
       id: "label-medium",
-      name: "Al punto",
-      customerName: { es: "Al punto carta" },
-      kitchenName: "Al punto KDS",
+      name: "Medium",
+      customerName: { es: "Medium menu" },
+      kitchenName: "Medium KDS",
       available: true,
     },
   ],
@@ -107,11 +107,11 @@ const extrasList: OfferedModifier = {
   kind: "extras",
   id: "list-extras",
   name: "Extras",
-  customerName: { es: "Extras carta" },
+  customerName: { es: "Extras menu" },
   kitchenName: "Extras KDS",
   minPicks: 0,
   maxPicks: 2,
-  items: [offeredItem("p-bacon", "Bacon", "1.50"), offeredItem("p-cheese", "Queso", "1.00", 3)],
+  items: [offeredItem("p-bacon", "Bacon", "1.50"), offeredItem("p-cheese", "Cheese", "1.00", 3)],
 };
 
 /** "Bread": exactly one pick required — the "choose your bread" case. */
@@ -119,11 +119,11 @@ const breadList: OfferedModifier = {
   kind: "extras",
   id: "list-bread",
   name: "Bread",
-  customerName: { es: "Bread carta" },
+  customerName: { es: "Bread menu" },
   kitchenName: "Bread KDS",
   minPicks: 1,
   maxPicks: 1,
-  items: [offeredItem("p-white", "Blanco", "0.00"), offeredItem("p-rye", "Centeno", "0.50")],
+  items: [offeredItem("p-white", "White", "0.00"), offeredItem("p-rye", "Rye", "0.50")],
 };
 
 // The browser matches a product to its menu by its offer: every harness mounts one product at a
@@ -139,8 +139,8 @@ const base = {
 const coffee: TillProduct = {
   ...base,
   id: "cafe",
-  name: "Café",
-  customerName: { es: "Café carta" },
+  name: "Coffee",
+  customerName: { es: "Coffee menu" },
   unitPrice: "1.50",
 };
 
@@ -149,7 +149,7 @@ const resume: TillProduct = {
   ...base,
   id: "resume",
   name: "Ham",
-  customerName: { es: "Ham carta" },
+  customerName: { es: "Ham menu" },
   pricingUnit: "weight",
   unitPrice: "10.00",
 };
@@ -160,7 +160,7 @@ const burger: TillProduct = {
   ...base,
   id: "burger",
   name: "Burger",
-  customerName: { es: "Burger carta" },
+  customerName: { es: "Burger menu" },
   unitPrice: "8.00",
   offeredModifiers: [extrasList, cookedList],
 };
@@ -169,8 +169,8 @@ const burger: TillProduct = {
 const sandwich: TillProduct = {
   ...base,
   id: "sandwich",
-  name: "Bocadillo",
-  customerName: { es: "Bocadillo carta" },
+  name: "Sandwich",
+  customerName: { es: "Sandwich menu" },
   unitPrice: "5.00",
   offeredModifiers: [breadList],
 };
@@ -391,7 +391,7 @@ describe("till-modifier-picker", () => {
   });
 
   for (const [locale, expected] of [
-    ["es-ES", "1,00 rac"],
+    ["es-ES", "1,00 pt"],
     ["en-GB", "1.00 srv"],
   ] as const)
     it(`writes a portion with the ${locale} decimal mark`, async () => {
@@ -405,14 +405,14 @@ describe("till-modifier-picker", () => {
           maxPicks: null,
           items: [
             {
-              ...offeredItem("p-salad", "Ensalada", "5.00", 3),
+              ...offeredItem("p-salad", "Salad", "5.00", 3),
               portion: "1.00",
               unit: {
                 id: "unit-serving",
                 staffName: "Serving",
                 staffAbbreviation: "sv",
-                name: { es: "Ración", en: "Serving" },
-                abbreviation: { es: "rac", en: "srv" },
+                name: { es: "Serving (es)", en: "Serving" },
+                abbreviation: { es: "pt", en: "srv" },
                 precision: 2,
                 hardwareUnit: null,
               },
@@ -425,7 +425,7 @@ describe("till-modifier-picker", () => {
           new WorkingOrderStore(),
         );
         expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
-          "Ensalada",
+          "Salad",
         );
         expect(portionShown(picker)).toBe(expected);
       } finally {
@@ -442,7 +442,7 @@ describe("till-modifier-picker", () => {
   it("rings up a product that offers nothing straight away, opening no picker", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mountBrowser(coffee, store);
-    tapTile(el, "Café");
+    tapTile(el, "Coffee");
     await el.updateComplete;
     expect(store.lines).toEqual([{ product: coffee, quantity: "1" }]);
     expect(pickerOf(el)).toBeNull();
@@ -481,9 +481,9 @@ describe("till-modifier-picker", () => {
     expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
     // The staff wording, never the diner's or the cook's.
     expect(shownText(picker)).toContain("Bacon");
-    expect(shownText(picker)).not.toContain("Bacon carta");
+    expect(shownText(picker)).not.toContain("Bacon menu");
     expect(shownText(picker)).not.toContain("Bacon KDS");
-    expect(shownText(picker)).not.toContain("Cooking carta");
+    expect(shownText(picker)).not.toContain("Cooking menu");
   });
 
   it("prices each offered item at the price the offer resolved", async () => {
@@ -511,7 +511,7 @@ describe("till-modifier-picker", () => {
     };
     const { picker } = await openPicker(
       { ...sandwich, offeredModifiers: [list] },
-      "Bocadillo",
+      "Sandwich",
       new WorkingOrderStore(),
     );
     expect(addButton(picker).disabled).toBe(true);
@@ -521,7 +521,7 @@ describe("till-modifier-picker", () => {
     const store = new WorkingOrderStore();
     const { picker } = await openPicker(
       { ...sandwich, offeredModifiers: [breadList, { ...extrasList, minPicks: 2 }, cookedList] },
-      "Bocadillo",
+      "Sandwich",
       store,
     );
     expect(picker.shadowRoot!.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
@@ -567,7 +567,7 @@ describe("till-modifier-picker", () => {
       try {
         const { picker } = await openPicker(
           { ...sandwich, offeredModifiers: [{ ...breadList, minPicks: minimum, maxPicks: 2 }] },
-          "Bocadillo",
+          "Sandwich",
           new WorkingOrderStore(),
         );
         const group = picker.shadowRoot!.querySelector('[role="group"]')!;
@@ -663,7 +663,7 @@ describe("till-modifier-picker", () => {
   });
 
   it("lets an uncapped item increase past three while respecting the list maximum", async () => {
-    const offered = offeredItem("p-cheese", "Queso", "1.00", null);
+    const offered = offeredItem("p-cheese", "Cheese", "1.00", null);
     const roomy: TillProduct = {
       ...burger,
       offeredModifiers: [{ ...extrasList, maxPicks: 5, items: [offered] }],
@@ -683,7 +683,7 @@ describe("till-modifier-picker", () => {
           ...extrasList,
           items: [
             offeredItem("p-bacon", "Bacon", "1.50", 1, true),
-            offeredItem("p-cheese", "Queso", "1.00", 3, true),
+            offeredItem("p-cheese", "Cheese", "1.00", 3, true),
           ],
         },
       ],
@@ -779,18 +779,18 @@ describe("till-modifier-picker", () => {
     expect(line.product).toBe(roomy);
     expect(line.extras).toEqual([
       { listId: "list-extras", productId: "p-bacon", name: "Bacon", price: "1.50", quantity: 1 },
-      { listId: "list-extras", productId: "p-cheese", name: "Queso", price: "1.00", quantity: 2 },
+      { listId: "list-extras", productId: "p-cheese", name: "Cheese", price: "1.00", quantity: 2 },
     ]);
     expect(line.options).toEqual([{ listId: "list-cooked", labelId: "label-rare" }]);
     expect(line.optionSnapshots).toEqual([
       {
         listId: "list-cooked",
         listName: { es: "Cooking" },
-        listCustomerName: { es: "Cooking carta" },
+        listCustomerName: { es: "Cooking menu" },
         listKitchenName: "Cooking KDS",
-        labelName: { es: "Rare hecha" },
-        labelCustomerName: { es: "Rare hecha carta" },
-        labelKitchenName: "Rare hecha KDS",
+        labelName: { es: "Rare" },
+        labelCustomerName: { es: "Rare menu" },
+        labelKitchenName: "Rare KDS",
       },
     ]);
     expect(pickerOf(el)).toBeNull();
@@ -856,7 +856,7 @@ describe("till-modifier-picker", () => {
 
   it("refuses to confirm while a required list is unsatisfied (the guard)", async () => {
     const store = new WorkingOrderStore();
-    const { el, picker } = await openPicker(sandwich, "Bocadillo", store);
+    const { el, picker } = await openPicker(sandwich, "Sandwich", store);
     addButton(picker).click();
     await el.updateComplete;
     expect(store.lines).toHaveLength(0);
@@ -881,7 +881,7 @@ describe("till-modifier-picker", () => {
             {
               listId: "list-extras",
               productId: "p-cheese",
-              name: "Queso",
+              name: "Cheese",
               price: "1.00",
               quantity: 2,
             },
@@ -946,9 +946,9 @@ describe("till-modifier-picker", () => {
               labels: [
                 {
                   id: "label-other",
-                  name: "Muy hecha",
-                  customerName: { es: "Muy hecha carta" },
-                  kitchenName: "Muy hecha KDS",
+                  name: "Well done",
+                  customerName: { es: "Well done menu" },
+                  kitchenName: "Well done KDS",
                   available: true,
                 },
               ],
@@ -975,7 +975,13 @@ describe("till-modifier-picker", () => {
         product: burger,
         initialSelections: {
           extras: [
-            { listId: "list-extras", productId: "p-gone", name: "Ido", price: "1.00", quantity: 1 },
+            {
+              listId: "list-extras",
+              productId: "p-gone",
+              name: "Gone",
+              price: "1.00",
+              quantity: 1,
+            },
           ],
           options: [{ listId: "list-cooked", labelId: "label-rare" }],
         },
@@ -989,7 +995,7 @@ describe("till-modifier-picker", () => {
     const wine = (id: string, unitPrice: string, available = true) => ({
       id,
       name: `${id} staff`,
-      customerName: { en: `${id} menu`, es: `${id} carta` },
+      customerName: { en: `${id} menu`, es: `${id} menu (es)` },
       kitchenName: `${id} KDS`,
       unitPrice,
       available,
@@ -1015,7 +1021,7 @@ describe("till-modifier-picker", () => {
     // The parent's price is 4.00: "125 ml" is dearer, "Wine 100" cheaper, "Wine 150" the same.
     const wineProduct: TillProduct = {
       ...coffee,
-      name: "Vino",
+      name: "House wine",
       unitPrice: "4.00",
       menuItemId: "offer-wine",
       variants: [wine("Wine 100", "3.50", false), wine("125 ml", "5.50"), wine("Wine 150", "4.00")],
@@ -1048,7 +1054,7 @@ describe("till-modifier-picker", () => {
     });
 
     it("lists the variants only, never the parent, by their STAFF names", async () => {
-      const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
+      const { picker } = await openPicker(wineProduct, "House wine", new WorkingOrderStore());
       expect(radios(picker).map((radio) => radio.id)).toEqual([
         "variant-Wine 100",
         "variant-125 ml",
@@ -1059,34 +1065,34 @@ describe("till-modifier-picker", () => {
         ...tiles(picker).map((tile) => tile.label),
       ].join(" ");
       expect(text).toContain("125 ml staff");
-      expect(text).not.toContain("125 ml carta");
-      expect(text).not.toContain("Vino");
+      expect(text).not.toContain("125 ml menu (es)");
+      expect(text).not.toContain("House wine");
     });
 
     it("preselects the first available variant in variant order, so Add is enabled at once", async () => {
       const store = new WorkingOrderStore();
-      const { el, picker } = await openPicker(wineProduct, "Vino", store);
+      const { el, picker } = await openPicker(wineProduct, "House wine", store);
       expect(radios(picker).map((radio) => choiceSelected(radio))).toEqual([false, true, false]);
       expect(addButton(picker).disabled).toBe(false);
       addButton(picker).click();
       await el.updateComplete;
       expect(store.lines[0]!.product).toMatchObject({
-        name: "Vino",
+        name: "House wine",
         variantId: "125 ml",
         variantName: "125 ml staff",
-        variantCustomerName: { en: "125 ml menu", es: "125 ml carta" },
+        variantCustomerName: { en: "125 ml menu", es: "125 ml menu (es)" },
         variantKitchenName: "125 ml KDS",
         unitPrice: "5.50",
       });
     });
 
     it("shows an unavailable variant disabled", async () => {
-      const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
+      const { picker } = await openPicker(wineProduct, "House wine", new WorkingOrderStore());
       expect(radios(picker).map((radio) => radio.disabled)).toEqual([true, false, false]);
     });
 
     it("shows each variant as its name and full price only, whether dearer, cheaper or equal to its parent", async () => {
-      const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
+      const { picker } = await openPicker(wineProduct, "House wine", new WorkingOrderStore());
       const rows = tiles(picker).map((tile) =>
         `${tile.label} ${tile.hint} ${tile.textContent}`.replace(/\s+/g, " ").trim(),
       );
@@ -1099,7 +1105,7 @@ describe("till-modifier-picker", () => {
 
     it("rings the chosen variant's price after another is picked", async () => {
       const store = new WorkingOrderStore();
-      const { el, picker } = await openPicker(wineProduct, "Vino", store);
+      const { el, picker } = await openPicker(wineProduct, "House wine", store);
       radios(picker)[2]!.click();
       await picker.updateComplete;
       addButton(picker).click();
@@ -1109,7 +1115,7 @@ describe("till-modifier-picker", () => {
 
     it("sells the chosen variant under its own unit, VAT, course, allergens and diet, not the parent's", async () => {
       const store = new WorkingOrderStore();
-      const { el, picker } = await openPicker(wineProduct, "Vino", store);
+      const { el, picker } = await openPicker(wineProduct, "House wine", store);
       addButton(picker).click();
       await el.updateComplete;
       const chosen = wineProduct.variants![1]!;
@@ -1156,7 +1162,7 @@ describe("till-modifier-picker", () => {
       });
       const winePicker = await openedRow({
         ...coffee,
-        name: "Vino",
+        name: "House wine",
         variants: [wineVariant("Sold out", false), wineVariant("Open", true)],
       });
       const [soldOut, open] = [
@@ -1205,7 +1211,13 @@ describe("till-modifier-picker", () => {
         product: burger,
         initialSelections: {
           extras: [
-            { listId: "list-extras", productId: "p-gone", name: "Ido", price: "1.00", quantity: 1 },
+            {
+              listId: "list-extras",
+              productId: "p-gone",
+              name: "Gone",
+              price: "1.00",
+              quantity: 1,
+            },
           ],
           options: [{ listId: "list-cooked", labelId: "label-rare" }],
         },
@@ -1228,11 +1240,11 @@ describe("till-modifier-picker", () => {
           ...(extrasList as OfferedModifier & { kind: "extras" }),
           items: [
             offeredItem("p-bacon", "Bacon", "1.50"),
-            offeredItem("p-cheese", "Queso", "1.00", 3),
-            offeredItem("p-egg", "Huevo", "1.20"),
-            offeredItem("p-onion", "Cebolla caramelizada", "0.80"),
+            offeredItem("p-cheese", "Cheese", "1.00", 3),
+            offeredItem("p-egg", "Egg", "1.20"),
+            offeredItem("p-onion", "Caramelised onion", "0.80"),
             offeredItem("p-jalapeno", "Jalapenos", "0.60"),
-            offeredItem("p-avocado", "Aguacate", "1.80"),
+            offeredItem("p-avocado", "Avocado", "1.80"),
           ],
           maxPicks: 6,
         },
@@ -1242,16 +1254,16 @@ describe("till-modifier-picker", () => {
             ...(cookedList as OfferedModifier & { kind: "options" }).labels,
             {
               id: "label-well",
-              name: "Muy hecha",
-              customerName: { es: "Muy hecha carta" },
-              kitchenName: "Muy hecha KDS",
+              name: "Well done",
+              customerName: { es: "Well done menu" },
+              kitchenName: "Well done KDS",
               available: true,
             },
             {
               id: "label-blue",
-              name: "Vuelta y vuelta",
-              customerName: { es: "Vuelta y vuelta carta" },
-              kitchenName: "Vuelta y vuelta KDS",
+              name: "Blue",
+              customerName: { es: "Blue menu" },
+              kitchenName: "Blue KDS",
               available: true,
             },
           ],
@@ -1323,7 +1335,7 @@ describe("till-modifier-picker", () => {
     it("keeps the note out of a reopen unless asked to edit it", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: burger,
-        initialSelections: { extras: [], options: [], note: "sin sal" },
+        initialSelections: { extras: [], options: [], note: "no salt" },
       });
       expect(noteBox(el)).toBeNull();
     });
@@ -1334,19 +1346,19 @@ describe("till-modifier-picker", () => {
         initialSelections: {
           extras: [],
           options: [{ listId: "list-cooked", labelId: "label-rare" }],
-          note: "sin sal",
+          note: "no salt",
         },
         withNote: true,
       });
-      expect(noteBox(el)!.value).toBe("sin sal");
+      expect(noteBox(el)!.value).toBe("no salt");
       let detail: ModifierConfirmDetail | undefined;
       el.addEventListener("wt-modifier-confirm", (e) => (detail = (e as CustomEvent).detail));
       const note = noteBox(el)!;
-      note.value = "sin sal, bien hecha";
+      note.value = "no salt, well done";
       note.dispatchEvent(new Event("input"));
       await el.updateComplete;
       addButton(el).click();
-      expect(detail!.note).toBe("sin sal, bien hecha");
+      expect(detail!.note).toBe("no salt, well done");
     });
 
     it("folds a whitespace-only note to nothing (not chosen)", async () => {
@@ -1375,13 +1387,13 @@ describe("till-modifier-picker", () => {
           {
             listId: "list-extras",
             productId: "p-cheese",
-            name: "Queso",
+            name: "Cheese",
             price: "1.00",
             quantity: 1,
           },
         ],
         options: [{ listId: "list-cooked", labelId: "label-medium" }],
-        note: "sin sal",
+        note: "no salt",
       },
     };
     function reports(picker: TillModifierPicker): ModifierChangeDetail[] {
@@ -1399,7 +1411,7 @@ describe("till-modifier-picker", () => {
       const field = picker.shadowRoot!.querySelector<WtTextarea>('[data-test="line-note"]')!;
       await field.updateComplete;
       const box = lineNoteBox(picker);
-      box.value = "sin sal, bien hecha";
+      box.value = "no salt, well done";
       box.dispatchEvent(new Event("input"));
       await picker.updateComplete;
     }
@@ -1460,7 +1472,7 @@ describe("till-modifier-picker", () => {
       const field = el.shadowRoot!.querySelector<WtTextarea>('[data-test="line-note"]')!;
       await field.updateComplete;
       const box = field.shadowRoot!.querySelector("textarea")!;
-      for (const value of ["sin sal,", "sin sal, b", "sin sal, bi"]) {
+      for (const value of ["no salt,", "no salt, w", "no salt, we"]) {
         box.value = value;
         box.dispatchEvent(new Event("input"));
         await el.updateComplete;
@@ -1546,7 +1558,7 @@ describe("till-modifier-picker", () => {
       );
       el.confirm();
       await el.updateComplete;
-      expect(fromPanel).toMatchObject({ quantity: "3", note: "sin sal, bien hecha" });
+      expect(fromPanel).toMatchObject({ quantity: "3", note: "no salt, well done" });
       expect(fromInline).toEqual(fromPanel);
       expect({ quantity: seen.at(-2)!.quantity, extras: seen.at(-2)!.extras }).toEqual({
         quantity: fromPanel!.quantity,

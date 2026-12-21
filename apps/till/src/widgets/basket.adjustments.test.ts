@@ -17,16 +17,16 @@ import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 const product = (id: string, name: string, unitPrice: string): TillProduct => ({
   id,
   name,
-  customerName: { es: `${name} carta` },
+  customerName: { es: `${name} menu` },
   pricingUnit: "each",
   unitPrice,
   category: null,
   allergens: null,
 });
 
-const croquettes = product("croquetas", "Croquetas", "3.00");
-const draughtBeer = product("cana", "Caña", "0.00");
-const burger = product("burger", "Hamburguesa", "10.00");
+const croquettes = product("croquettes", "Croquettes", "3.00");
+const draughtBeer = product("beer", "Beer", "0.00");
+const burger = product("burger", "Hamburger", "10.00");
 
 const tabLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLine => ({
   customerName: "Customer name",
@@ -56,7 +56,7 @@ const listed: TabLine[] = [
   tabLine({
     id: "l-1",
     lineNo: 1,
-    productId: "croquetas",
+    productId: "croquettes",
     quantity: "2.000",
     unitPriceGross: "3.00",
     sentAt: "2026-09-30T09:00:00.000Z",
@@ -66,7 +66,7 @@ const listed: TabLine[] = [
   tabLine({
     id: "l-2",
     lineNo: 2,
-    productId: "cana",
+    productId: "beer",
     unitPriceGross: "0.00",
     listUnitPriceGross: "2.50",
   }),
@@ -317,7 +317,7 @@ describe("till-basket: a stored counter order", () => {
     expect(rows(el)[0]!.querySelector(".step-dec")).toBeNull();
     expect(rows(el)[0]!.querySelector(".step-inc")).not.toBeNull();
     expect(within(el, 0, "data-cancel-line")!.getAttribute("aria-label")).toBe(
-      `${t("table.cancel_line")} · Croquetas`,
+      `${t("table.cancel_line")} · Croquettes`,
     );
   });
 
@@ -419,11 +419,11 @@ describe("till-basket: a stored counter order", () => {
       ...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row"),
     ];
     const offers = (row: Element) => row.querySelectorAll("[data-comp-line], [data-row-choice]");
-    expect(compact().map((row) => row.textContent!.includes("Hamburguesa"))).toEqual([false, true]);
+    expect(compact().map((row) => row.textContent!.includes("Hamburger"))).toEqual([false, true]);
     expect(compact().map((row) => offers(row).length)).toEqual([0, 0]);
     // The dish the kitchen has is drawn as a full row, which keeps its Discount… at all times.
     const full = el.shadowRoot!.querySelector(".order-lines > .entry:not(.draft-row)")!;
-    expect(full.textContent).toContain("Croquetas");
+    expect(full.textContent).toContain("Croquettes");
     expect(full.querySelectorAll("[data-comp-line]")).toHaveLength(1);
     expect(all(el, "[data-discount-bill]")).toBe(1);
 
@@ -431,7 +431,7 @@ describe("till-basket: a stored counter order", () => {
     expect(basket.querySelectorAll("[data-comp-line]")).toHaveLength(1);
     expect(controls.querySelector("[data-cancel-dish]")).toBeNull();
     const discount = controls.querySelector<HTMLElement>("[data-comp-line]")!;
-    expect(discount.getAttribute("aria-label")).toBe("Discount · Hamburguesa");
+    expect(discount.getAttribute("aria-label")).toBe("Discount · Hamburger");
     const heard = adjustments(screen);
     discount.click();
     expect(
@@ -471,7 +471,7 @@ describe("till-basket: a stored counter order", () => {
       t("table.discount_bill"),
     );
     expect(within(el, 2, "data-comp-line")!.getAttribute("aria-label")).toBe(
-      `${t("comp.title")} · Hamburguesa`,
+      `${t("comp.title")} · Hamburger`,
     );
     expect(within(el, 2, "data-comp-line")!.textContent!.trim()).toBe(t("comp.title"));
   });
@@ -479,7 +479,7 @@ describe("till-basket: a stored counter order", () => {
   it("offers an extra, whole and named with its dish, in its dish's one Discount…, and offers no Cancel while its dish is not with the kitchen", async () => {
     const el = await mount(storedOrder());
     const heard = adjustments(el);
-    const bacon = t("table.extra_of").replace("{extra}", "Bacon").replace("{dish}", "Hamburguesa");
+    const bacon = t("table.extra_of").replace("{extra}", "Bacon").replace("{dish}", "Hamburger");
 
     expect(all(el, '[data-comp-dish~="l-4"]')).toBe(0);
     expect(all(el, '[data-comp-dish~="l-3"]')).toBe(1);
@@ -503,7 +503,7 @@ describe("till-basket: a stored counter order", () => {
         counter: true,
         target: {
           lineId: "l-3",
-          name: "Hamburguesa",
+          name: "Hamburger",
           quantity: "1",
           total: "11.50",
           unitTotal: null,
@@ -523,7 +523,7 @@ describe("till-basket: a stored counter order", () => {
     const heard = adjustments(el);
     within(el, 2, "data-comp-line")!.click();
     expect(heard[0]!.target.extras!.map(({ name, ownName }) => [name, ownName])).toEqual([
-      ["Tea {dish} $& (with Hamburguesa)", "Tea {dish} $&"],
+      ["Tea {dish} $& (with Hamburger)", "Tea {dish} $&"],
     ]);
   });
 
@@ -684,7 +684,7 @@ describe("till-basket: a stored counter order", () => {
         counter: true,
         target: {
           lineId: "l-1",
-          name: "Croquetas",
+          name: "Croquettes",
           quantity: "2",
           total: "6.00",
           unitTotal: "3.00",
@@ -839,7 +839,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     return store;
   }
   const cheeseOfBurger = () =>
-    t("table.extra_of").replace("{extra}", "Cheese").replace("{dish}", "Hamburguesa");
+    t("table.extra_of").replace("{extra}", "Cheese").replace("{dish}", "Hamburger");
 
   it("keeps + on a row when the kitchen has started the extra of a dish other than its first", async () => {
     const el = await mount(rowOfThree(), portions);
@@ -869,7 +869,7 @@ describe("A1208 a retrieved row of identical portions", () => {
         target: {
           lineId: "b-1",
           lineIds: ["b-1", "b-2", "b-3"],
-          name: "Hamburguesa",
+          name: "Hamburger",
           quantity: "3",
           total: "33.00",
           unitTotal: "11.00",
@@ -962,7 +962,7 @@ describe("A1208 a retrieved row of identical portions", () => {
         workingOrderId: "wo-9",
         lineId: "b-1",
         lineIds: ["b-1", "b-2", "b-3"],
-        name: "Hamburguesa",
+        name: "Hamburger",
         stationId: "grill",
         counter: true,
       },
@@ -1013,7 +1013,7 @@ describe("A1208 a retrieved row of identical portions", () => {
         workingOrderId: "wo-9",
         lineId: "b-1",
         lineIds: ["b-1", "b-2", "b-3"],
-        name: "Hamburguesa",
+        name: "Hamburger",
         stationId: "grill",
         counter: true,
       },

@@ -47,7 +47,7 @@ function confirmations(el: TillTodayNameDialog) {
 }
 
 it("a table with today's name opens with Save quiet and disabled", async () => {
-  const el = await mount({ value: "García birthday" });
+  const el = await mount({ value: "Smith birthday" });
   expect(await saveState(el)).toEqual(quiet);
 });
 
@@ -57,10 +57,10 @@ it("a table with no name of its own today opens with Save quiet and disabled", a
 });
 
 it("one edit makes Save primary and enabled, and typing the name back makes it quiet again", async () => {
-  const el = await mount({ value: "García birthday" });
-  await type(el, "García");
+  const el = await mount({ value: "Smith birthday" });
+  await type(el, "Smith");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, " García birthday ");
+  await type(el, " Smith birthday ");
   expect(await saveState(el)).toEqual(quiet);
 });
 
@@ -76,7 +76,7 @@ it("a press that reaches Save's handler on an untouched name sends nothing and m
 });
 
 it("Enter in the field on an untouched name sends nothing", async () => {
-  const el = await mount({ value: "García birthday" });
+  const el = await mount({ value: "Smith birthday" });
   const named = confirmations(el);
   el.shadowRoot!.querySelector("wt-input")!
     .shadowRoot!.querySelector("input")!
@@ -86,7 +86,7 @@ it("Enter in the field on an untouched name sends nothing", async () => {
 });
 
 it("clearing today's name is a change, and saving it sends null", async () => {
-  const el = await mount({ value: "García birthday" });
+  const el = await mount({ value: "Smith birthday" });
   const named = confirmations(el);
   await type(el, "");
   expect(await saveState(el)).toEqual(ready);
@@ -96,7 +96,7 @@ it("clearing today's name is a change, and saving it sends null", async () => {
 
 it("busy draws a changed Save disabled, and the change makes it ready again once the answer is in", async () => {
   const el = await mount({ value: "" });
-  await type(el, "García birthday");
+  await type(el, "Smith birthday");
   el.busy = true;
   expect(await saveState(el)).toEqual({ variant: "primary", disabled: true, innerDisabled: true });
   el.busy = false;
@@ -105,7 +105,7 @@ it("busy draws a changed Save disabled, and the change makes it ready again once
 
 it("a sent name stays a change until the holder commits it, then Save is quiet", async () => {
   const el = await mount({ value: "" });
-  await type(el, "García birthday");
+  await type(el, "Smith birthday");
   saveButton(el).click();
   expect(await saveState(el)).toEqual(ready);
   el.commit();

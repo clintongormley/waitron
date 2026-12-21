@@ -82,10 +82,10 @@ async function expectLargerThanDefault(el: TillPassBoard, within: Element): Prom
 }
 
 describe("A773 pass board widget: dishes", () => {
-  it("keeps HAMBURGUESAS within a weighed card on a tablet and aligns the names", async () => {
+  it("keeps CHEESEBURGER within a weighed card on a tablet and aligns the names", async () => {
     await pageAt(1024, 844);
     const el = await inProgress([
-      portion("long", { name: "HAMBURGUESAS" }),
+      portion("long", { name: "CHEESEBURGER" }),
       portion("weighed", {
         name: "Fish",
         qty: "0.375",
@@ -110,7 +110,7 @@ describe("A773 pass board widget: dishes", () => {
     const el = await inProgress([
       passItem({
         id: "ti-9",
-        name: "Cortado",
+        name: "Flat white",
         crossRefs: [{ kind: "with", name: "Toast", stationName: "Grill" }],
         note: "Sauce on the side",
         asServed: { allergens: { milk: {} }, pending: false },
@@ -124,7 +124,7 @@ describe("A773 pass board widget: dishes", () => {
             labelKitchenName: "Kitchen large",
           },
         ],
-        modifiers: [{ name: "Leche avena" }, { name: "Sirope", perDish: 2 }],
+        modifiers: [{ name: "Oat milk" }, { name: "Syrup", perDish: 2 }],
       }),
     ]);
     const item = itemOf(el, "ti-9");
@@ -144,7 +144,7 @@ describe("A773 pass board widget: dishes", () => {
     expect(subText.textContent).not.toContain("Customer large");
     expect(
       [...subText.querySelectorAll(".modifier")].map((modifier) => modifier.textContent!.trim()),
-    ).toEqual(["+ Leche avena", "+ 2 × Sirope"]);
+    ).toEqual(["+ Oat milk", "+ 2 × Syrup"]);
     const name = item.querySelector(".dish-name")!.getBoundingClientRect();
     const option = answer.getBoundingClientRect();
     const extraText = document.createRange();
@@ -171,11 +171,11 @@ describe("A773 pass board widget: dishes", () => {
         id: "toast",
         modifiers: [
           {
-            name: "Jamón",
+            name: "Ham",
             amount: "150.000",
             unitName: { "en-GB": "gr", "es-ES": "g" },
           },
-          { name: "Queso", amount: "0.250", unitName: { "es-ES": "kg" } },
+          { name: "Cheese", amount: "0.250", unitName: { "es-ES": "kg" } },
         ],
       }),
     ]);
@@ -183,7 +183,7 @@ describe("A773 pass board widget: dishes", () => {
       [...itemOf(el, "toast").querySelectorAll(".modifier")].map((modifier) =>
         modifier.textContent!.trim(),
       ),
-    ).toEqual(["+ 150 gr Jamón", "+ 0.25 kg Queso"]);
+    ).toEqual(["+ 150 gr Ham", "+ 0.25 kg Cheese"]);
   });
 
   it("names a measured extra made at another station with its amount and unit", async () => {
@@ -193,7 +193,7 @@ describe("A773 pass board widget: dishes", () => {
         crossRefs: [
           {
             kind: "with",
-            name: "JAMÓN",
+            name: "HAM",
             amount: "0.250",
             unitName: { "es-ES": "kg" },
             stationName: "Fryer",
@@ -202,7 +202,7 @@ describe("A773 pass board widget: dishes", () => {
       }),
     ]);
     expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-      "with 0.25 kg JAMÓN from Fryer",
+      "with 0.25 kg HAM from Fryer",
     );
   });
 
@@ -228,7 +228,7 @@ describe("A773 pass board widget: dishes", () => {
 
   it("draws the line's frozen note beneath the dish, and no row for an empty or missing one", async () => {
     const el = await inProgress([
-      passItem({ id: "noted", note: "sin sal" }),
+      passItem({ id: "noted", note: "no salt" }),
       passItem({ id: "empty", note: "" }),
       passItem({ id: "none", note: null }),
       passItem({ id: "keyless" }),
@@ -238,7 +238,7 @@ describe("A773 pass board widget: dishes", () => {
     )!;
     el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
-    expect(note.textContent).toContain("sin sal");
+    expect(note.textContent).toContain("no salt");
     expect.soft(note.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect.soft(getComputedStyle(note).fontSize).toBe("19px");
     expect.soft(getComputedStyle(note).color).toBe("rgb(4, 5, 6)");
@@ -344,7 +344,7 @@ describe("A773 pass board widget: dishes", () => {
           id: "toast",
           modifiers: [
             {
-              name: "Jamón",
+              name: "Ham",
               amount: "150.000",
               unitName: { "en-GB": "gr", "es-ES": "g" },
             },
@@ -352,7 +352,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ 150 g Jamón",
+        "+ 150 g Ham",
       );
     });
 
@@ -360,11 +360,11 @@ describe("A773 pass board widget: dishes", () => {
       const el = await inProgress([
         passItem({
           id: "toast",
-          modifiers: [{ name: "Queso", amount: "0.250", unitName: { "es-ES": "kg" } }],
+          modifiers: [{ name: "Cheese", amount: "0.250", unitName: { "es-ES": "kg" } }],
         }),
       ]);
       expect(itemOf(el, "toast").querySelector(".modifier")!.textContent!.trim()).toBe(
-        "+ 0,25 kg Queso",
+        "+ 0,25 kg Cheese",
       );
     });
 
@@ -375,7 +375,7 @@ describe("A773 pass board widget: dishes", () => {
           crossRefs: [
             {
               kind: "with",
-              name: "QUESO",
+              name: "CHEESE",
               amount: "0.250",
               unitName: { "es-ES": "kg" },
               stationName: "Fryer",
@@ -384,7 +384,7 @@ describe("A773 pass board widget: dishes", () => {
         }),
       ]);
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
-        fill(t("station.crossref_with"), { name: "0,25 kg QUESO", station: "Fryer" }),
+        fill(t("station.crossref_with"), { name: "0,25 kg CHEESE", station: "Fryer" }),
       );
     });
 
@@ -394,13 +394,13 @@ describe("A773 pass board widget: dishes", () => {
           id: "with",
           crossRefs: [{ kind: "with", name: "CHIPS", perDish: 2, stationName: "Fryer" }],
         }),
-        passItem({ id: "none", crossRefs: [{ kind: "for", name: "AGUA", stationName: null }] }),
+        passItem({ id: "none", crossRefs: [{ kind: "for", name: "WATER", stationName: null }] }),
       ]);
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
         "con 2 × CHIPS de Fryer",
       );
       expect(itemOf(el, "none").querySelector("[data-crossref]")!.textContent).toContain(
-        "para AGUA, sin preparación",
+        "para WATER, sin preparación",
       );
     });
   });
@@ -412,7 +412,7 @@ describe("A773 pass board widget: dishes", () => {
   });
 
   it.each<[string, Partial<PassCardItem>]>([
-    ["another station", { stationName: "Parrilla" }],
+    ["another station", { stationName: "Griddle" }],
     ["another state", { state: "ready", phase: "ready" }],
     ["another note", { note: "no salt" }],
   ])("draws a portion with %s apart", async (_, overrides) => {
@@ -780,12 +780,12 @@ describe("A773 pass board widget: dishes", () => {
       const el = await inProgress([
         passItem({
           id: "bread",
-          name: "Pan",
+          name: "Bread",
           qty: "1.000",
           modifiers: [{ name: "BUTTER" }],
         }),
       ]);
-      expect(names(el)).toEqual(["1 × Pan"]);
+      expect(names(el)).toEqual(["1 × Bread"]);
       expect(itemOf(el, "bread").querySelector(".item-modifiers")!.textContent).toContain(
         "+ BUTTER",
       );
@@ -810,24 +810,24 @@ describe("A773 pass board widget: dishes", () => {
 
   it("draws a fractional dish with its frozen unit", async () => {
     const el = await inProgress([
-      passItem({ name: "Pan", qty: "0.375", unitName: { "es-ES": "kg" }, unitPrecision: 3 }),
+      passItem({ name: "Bread", qty: "0.375", unitName: { "es-ES": "kg" }, unitPrecision: 3 }),
     ]);
-    expect(names(el)).toEqual(["0.375 kg Pan"]);
+    expect(names(el)).toEqual(["0.375 kg Bread"]);
   });
 
   it("leaves the unit out for a dish sold in Each, and keeps it for every other unit", async () => {
     const el = await inProgress([
       passItem({
         id: "ti-each",
-        name: "Croqueta",
+        name: "Croquette",
         qty: "2.000",
-        unitName: { "es-ES": "ud" },
+        unitName: { "es-ES": "pc" },
         unitPrecision: 0,
         soldInEach: true,
       }),
       passItem({
         id: "ti-kg",
-        name: "Pulpo",
+        name: "Octopus",
         qty: "0.500",
         unitName: { "es-ES": "kg" },
         unitPrecision: 3,
@@ -835,14 +835,14 @@ describe("A773 pass board widget: dishes", () => {
       }),
       passItem({
         id: "ti-g",
-        name: "Almendras",
+        name: "Almonds",
         qty: "200.000",
         unitName: { "es-ES": "g" },
         unitPrecision: 0,
         soldInEach: false,
       }),
     ]);
-    expect(names(el)).toEqual(["2 × Croqueta", "0.5 kg Pulpo", "200 g Almendras"]);
+    expect(names(el)).toEqual(["2 × Croquette", "0.5 kg Octopus", "200 g Almonds"]);
     const item = itemOf(el, "ti-each");
     expect(item.querySelector(".row-qty")?.textContent).toBe("2 ×");
     const nameStart = (id: string) =>

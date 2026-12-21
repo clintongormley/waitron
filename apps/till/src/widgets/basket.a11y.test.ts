@@ -6,9 +6,9 @@ import type { StoredLines, TillBasket } from "./basket.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -16,12 +16,12 @@ const coffee: TillProduct = {
 };
 
 const ham: TillProduct = {
-  id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  id: "ham",
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   pricingUnit: "weight",
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "cured meats",
   allergens: null,
 };
 
@@ -61,7 +61,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
         quantity: "2",
         notOffered: true,
         notOfferedExtras: [
-          { productId: "p-milk", listId: "list-milk", name: "Leche", price: "0.75", quantity: 2 },
+          { productId: "p-milk", listId: "list-milk", name: "Milk", price: "0.75", quantity: 2 },
         ],
       },
     ]);
@@ -79,7 +79,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
           product: coffee,
           quantity: "2",
           extras: [
-            { listId: "list-1", productId: "leche", name: "Leche", price: "0.30", quantity: 1 },
+            { listId: "list-1", productId: "milk", name: "Milk", price: "0.30", quantity: 1 },
           ],
         },
         { workingOrderLineId: "l-2", product: { ...coffee, unitPrice: "0.00" }, quantity: "1" },
@@ -88,7 +88,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
       4,
     );
     const line = {
-      productId: "cafe",
+      productId: "coffee",
       parentLineNo: null,
       quantity: "2.000",
       unitPrecision: 0,
@@ -128,7 +128,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
           id: "l-3",
           lineNo: 3,
           parentLineNo: 1,
-          productId: "leche",
+          productId: "milk",
           listId: "list-1",
           unitPrecision: null,
           unitPriceGross: "0.30",
@@ -169,8 +169,8 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
     const steak: TillProduct = {
       ...coffee,
       id: "steak",
-      name: "Filete",
-      customerName: { es: "Filete para el cliente" },
+      name: "Steak",
+      customerName: { es: "Steak for the customer" },
       unitPrice: "18.00",
     };
     const store = new WorkingOrderStore();
@@ -186,7 +186,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
     const bacon = {
       presentation: {
         name: "Bacon",
-        customerName: { es: "Bacon carta" },
+        customerName: { es: "Bacon menu" },
         kitchenName: "Bacon KDS",
         variantName: null,
         variantCustomerName: null,
@@ -196,15 +196,15 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
       unit: {
         staffName: "Staff unit",
         staffAbbreviation: "su",
-        name: { en: "Each", es: "Unidad", ca: "Unitat", eu: "Unitatea", gl: "Unidade" },
+        name: { en: "Each", es: "Each (es)", ca: "Each (ca)", eu: "Each (eu)", gl: "Each (gl)" },
         hardwareUnit: null,
         id: "00000000-0000-0000-0000-000000000001",
-        abbreviation: { en: "ea", es: "ud", ca: "u", eu: "u", gl: "u" },
+        abbreviation: { en: "ea", es: "pc", ca: "u", eu: "u", gl: "u" },
         precision: 0,
       },
       productId: "p-bacon",
       name: "Bacon",
-      customerName: { es: "Bacon carta" },
+      customerName: { es: "Bacon menu" },
       kitchenName: "Bacon KDS",
       price: "1.50",
       maxQuantity: 3,
@@ -215,8 +215,8 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
     const burger: TillProduct = {
       ...coffee,
       id: "burger",
-      name: "Hamburguesa",
-      customerName: { es: "Hamburguesa carta" },
+      name: "Hamburger",
+      customerName: { es: "Hamburger menu" },
       unitPrice: "10.00",
       allergens: { gluten: { kinds: ["wheat" as const] } },
       offeredModifiers: [
@@ -224,7 +224,7 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
           kind: "extras",
           id: "list-extras",
           name: "Extras",
-          customerName: { es: "Extras carta" },
+          customerName: { es: "Extras menu" },
           kitchenName: "Extras KDS",
           minPicks: 0,
           maxPicks: null,
@@ -237,15 +237,15 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
       extras: [
         { listId: "list-extras", productId: "p-bacon", name: "Bacon", price: "1.50", quantity: 2 },
       ],
-      options: [{ listId: "list-cut", labelId: "label-fino" }],
+      options: [{ listId: "list-cut", labelId: "label-thin" }],
       optionSnapshots: [
         {
-          listName: { es: "Cortar" },
-          listCustomerName: { es: "Cortar carta" },
-          listKitchenName: "Cortar KDS",
-          labelName: { es: "Fino" },
-          labelCustomerName: { es: "Fino carta" },
-          labelKitchenName: "Fino KDS",
+          listName: { es: "Slice" },
+          listCustomerName: { es: "Slice menu" },
+          listKitchenName: "Slice KDS",
+          labelName: { es: "Thin" },
+          labelCustomerName: { es: "Thin menu" },
+          labelKitchenName: "Thin KDS",
         },
       ],
     });
@@ -259,22 +259,22 @@ describe.each(["light", "dark"] as const)("till-basket a11y (%s theme)", (theme)
     const salad: TillProduct = {
       ...coffee,
       id: "salad",
-      name: "Ensalada",
-      customerName: { es: "Ensalada para el cliente" },
+      name: "Salad",
+      customerName: { es: "Salad for the customer" },
       dietOverride: { vegan: "yes", vegetarian: "yes" },
     };
     const meat: TillProduct = {
       ...coffee,
       id: "meat",
-      name: "Chuleta",
-      customerName: { es: "Chuleta para el cliente" },
+      name: "Chop",
+      customerName: { es: "Chop for the customer" },
       dietOverride: { vegan: "no", vegetarian: "no", addContains: ["meat"] },
     };
     const mystery: TillProduct = {
       ...coffee,
       id: "mystery",
-      name: "Plato del día",
-      customerName: { es: "Plato del día para el cliente" },
+      name: "Dish of the day",
+      customerName: { es: "Dish of the day for the customer" },
       dietOverride: null,
     };
     store.addProduct(salad, "1");

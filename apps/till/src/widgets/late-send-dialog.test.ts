@@ -93,10 +93,10 @@ describe("till-late-send-dialog", () => {
 
   it("uses Galician for the ended periods and actions", async () => {
     const { el } = await mount(
-      { dishes, periodNames: ["Almorzo", "Xantar"], purpose: "send" },
+      { dishes, periodNames: ["Breakfast", "Lunch"], purpose: "send" },
       "gl-ES",
     );
-    expect.soft(dialog(el).heading).toBe("Remataron Almorzo e Xantar");
+    expect.soft(dialog(el).heading).toBe("Remataron Breakfast e Lunch");
     expect.soft(words(button(el, "remove"))).toBe("Retíraos");
     expect(words(button(el, "agreed"))).toBe("A estación acepta — enviar");
   });
@@ -270,10 +270,10 @@ describe("till-late-send-dialog", () => {
     });
 
     it.each([
-      [[{ ...kitchen, name: "Cociña", dishes: omelette }], "Cociña acepta — envía todo"],
+      [[{ ...kitchen, name: "Grill", dishes: omelette }], "Grill acepta — envía todo"],
       [
         [
-          { ...kitchen, name: "Cociña", dishes: omelette },
+          { ...kitchen, name: "Grill", dishes: omelette },
           { ...bar, dishes: steak },
         ],
         "As estacións aceptan — envía todo",

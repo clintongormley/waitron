@@ -23,12 +23,12 @@ describe.each(["light", "dark"] as const)("station today dialog %s", (theme) => 
     const { el, host } = await mountWidget<TillStationTodayDialog>(
       "till-station-today-dialog",
       {
-        stationName: "Parrilla",
+        stationName: "Griddle",
         openDishCount: ["unfinished", "send", "leave"].includes(state) ? 3 : 0,
         destinations:
           state === "empty"
             ? []
-            : [{ id: "pass", name: "Pase", isDefault: true, preferred: false }],
+            : [{ id: "pass", name: "Pass", isDefault: true, preferred: false }],
         busy: state === "busy",
         refusal: state === "refused" ? "station.destination_invalid" : null,
       },
@@ -59,18 +59,18 @@ for (const locale of ["en", "es"] as const) {
           const { el, host } = await mountWidget<TillStationTodayDialog>(
             "till-station-today-dialog",
             {
-              stationName: locale === "en" ? "Downstairs kitchen" : "Cocina de la planta baja",
+              stationName: locale === "en" ? "Downstairs kitchen" : "Kitchen on the lower floor",
               openDishCount: 12,
               destinations: [
                 {
                   id: "pass",
-                  name: locale === "en" ? "Main kitchen" : "Cocina principal",
+                  name: locale === "en" ? "Main kitchen" : "Kitchen on the main floor",
                   isDefault: true,
                   preferred: false,
                 },
                 {
                   id: "bar",
-                  name: locale === "en" ? "Downstairs bar" : "Barra de la planta baja",
+                  name: locale === "en" ? "Downstairs bar" : "Bar on the lower floor",
                   isDefault: false,
                   preferred: false,
                 },

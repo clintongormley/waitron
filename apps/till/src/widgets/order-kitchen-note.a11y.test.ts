@@ -15,7 +15,7 @@ it.each(["light", "dark"] as const)(
     setLocale("es");
     const { el, host } = await mountWidget<TillOrderKitchenNote>(
       "till-order-kitchen-note",
-      { scopeKey: "party:a", tableLabel: "Mesa 4", note: "Todo junto" },
+      { scopeKey: "party:a", tableLabel: "Table 4", note: "All together" },
       theme,
     );
     await expectNoA11yViolations(host);
@@ -25,7 +25,7 @@ it.each(["light", "dark"] as const)(
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-textarea")!.name).toBe("kitchenNote");
     await expectNoA11yViolations(host);
-    el.refusal = "No se ha podido guardar. Inténtalo de nuevo.";
+    el.refusal = "Could not save. Try again.";
     await el.updateComplete;
     await expectNoA11yViolations(host);
   },

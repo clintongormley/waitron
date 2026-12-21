@@ -19,7 +19,7 @@ function product(over: Partial<TillProduct> = {}): TillProduct {
   return {
     id: "p1",
     name: "Coffee",
-    customerName: { es: "Café recién hecho", en: "Freshly ground coffee" },
+    customerName: { es: "Freshly brewed coffee (es)", en: "Freshly ground coffee" },
     pricingUnit: "each",
     unitPrice: "1.00",
     category: null,
@@ -64,14 +64,19 @@ describe("customerProductName", () => {
     setLocale("es-ES");
     setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
     expect(customerProductName(product(), "en")).toBe("Freshly ground coffee");
-    expect(customerProductName(product(), "es")).toBe("Café recién hecho");
+    expect(customerProductName(product(), "es")).toBe("Freshly brewed coffee (es)");
   });
 
   it("does not substitute another content language for the printed sheet's language", () => {
     setContentLanguages({ defaultLanguage: "ca", languages: ["ca", "en"] });
-    expect(customerProductName(product({ customerName: { ca: "Cafè" } }), "en-GB")).toBe("Coffee");
+    expect(customerProductName(product({ customerName: { ca: "Coffee (ca)" } }), "en-GB")).toBe(
+      "Coffee",
+    );
     expect(
-      customerProductName(product({ customerName: { en: "English coffee", ca: "Cafè" } }), "es-ES"),
+      customerProductName(
+        product({ customerName: { en: "English coffee", ca: "Coffee (ca)" } }),
+        "es-ES",
+      ),
     ).toBe("Coffee");
   });
 
@@ -79,7 +84,9 @@ describe("customerProductName", () => {
     setContentLanguages({ defaultLanguage: "ca", languages: ["ca", "en"] });
     expect(
       customerProductName(
-        product({ customerName: { es: "Café del cliente", en: "English coffee", ca: "Cafè" } }),
+        product({
+          customerName: { es: "Customer coffee (es)", en: "English coffee", ca: "Coffee (ca)" },
+        }),
         "es-ES",
       ),
     ).toBe("Coffee");
@@ -104,7 +111,7 @@ describe("lineProductName", () => {
     const line = product({
       variantId: "v1",
       variantName: "Large",
-      variantCustomerName: { es: "Taza grande", en: "Large cup" },
+      variantCustomerName: { es: "Large mug (es)", en: "Large cup" },
     });
     expect(lineProductName(line)).toBe("Coffee (Large)");
   });
@@ -202,7 +209,7 @@ describe("unit labels without ids", () => {
             staffName: "Staff unit",
             staffAbbreviation: "su",
             id: "d6a9d42f-9252-4a83-b722-0fd7f951e9a0",
-            name: { es: "Caja" },
+            name: { es: "Box (es)" },
             abbreviation: { en: "box" },
             precision: 0,
             hardwareUnit: null,
