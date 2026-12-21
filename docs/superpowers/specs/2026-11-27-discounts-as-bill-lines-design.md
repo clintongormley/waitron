@@ -248,7 +248,7 @@ transferred to a new bill, the 10% discount goes with them").
   10€ off, two items that make a 15€ bill of their own take 3€ and 7€ stays: the owner's figures.
   Sharing by what the moved dishes charged before the move would give a dish inside a set menu
   (charged 0.00) no share at all.
-- **Into a bill that already exists** (Move dishes to another table, a merge): a percentage cannot
+- **Into a bill that already exists** (Move dishes to another bill, a merge): a percentage cannot
   be copied, or the whole destination bill would get it. The moved items' share is worked out as
   an amount at the move and arrives as an amount **on each moved item**, not on the destination
   bill as a whole (**owner**, Q4: "to an existing bill with other items - calculate the amount and
@@ -266,15 +266,15 @@ transferred to a new bill, the 10% discount goes with them").
   - If it holds a whole-bill percentage, the waiter chooses whether the moved dishes keep their
     shares of their old bills' whole-bill discounts. Keep: the shares stay and the bill's percentage
     applies on top (a 9.00 Pizza with a 0.90 share joining a bill with 10% off ends at 7.29).
-    Discard: the shares go (the Pizza ends at 8.10), and the old bill keeps all of an amount; a
-    share of an amount that a dish carries from an earlier move, or that a merged bill holds, goes
-    back into that amount while any bill still holds it. No
-    answer counts as Discard; the till does not ask yet.
+    Discard: the shares go (the Pizza ends at 8.10). On a move of some dishes the old bill keeps
+    all of an amount; on a merge the merged bill's own amount goes with it. A share of an amount
+    that a dish carries from an earlier move, or that a merged bill holds, goes back into that
+    amount while any bill still holds it. No answer counts as Discard; the till does not ask yet.
   - A discount given on the dish itself always moves with it, whatever the answer.
   - A discount coming home adds nothing and is never asked about. A copy of a percentage, or a share
     made from one, meeting that percentage or another copy of it, is dropped. A share of an amount
     meeting that amount goes back into it: the part its bill no longer charges for, all of it when
-    that bill is left charging nothing. So after two dishes go out and come back, by any route, 10%
+    that bill is left charging nothing. So after two dishes go out and come back, 10%
     off a 50.00 bill still asks 45.00 and 10.00 off still asks 40.00. Copies are recognised through
     the percentage first given; when staff remove it, or its bill is merged, closed or cancelled,
     one of its copies takes its place. A percentage Reopen to split gives again is not recognised

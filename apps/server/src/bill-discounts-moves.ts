@@ -59,11 +59,9 @@ export async function renamingByOrigin<T>(
 /**
  * How a move treats the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` carries them to a bill made for the move; `into_existing`, to one that was already
- * there, carries them as `into_new` does into a new bill holding several bills' dishes, unless
- * that bill holds a whole-bill percentage and the waiter did not keep them
- * ({@link OriginalDiscounts}); `undo` (a declined card putting its items back) gives back what the
- * move took ({@link giveSharesBack}). Each also carries the set menus' own discounts whose rows it
- * took. A move given none carries none: a caller passing `deferTarget` works out the
+ * there, as {@link shareMovedDiscounts} says; `undo` (a declined card putting its items back) gives
+ * back what the move took ({@link giveSharesBack}). Each also carries the set menus' own discounts
+ * whose rows it took. A move given none carries none: a caller passing `deferTarget` works out the
  * destination's set menus after its last move into it, then calls {@link shareMovedDiscounts}
  * itself.
  */

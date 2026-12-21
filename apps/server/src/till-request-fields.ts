@@ -252,6 +252,7 @@ export function moveCommand(personId: string, body: Record<string, unknown>): Mo
   }
   return { ...command, ...otherPartyRead(body) };
 }
+
 /** The waiter's answer to whether dishes moving into a bill keep their old bill's discounts: absent,
  * or `keep` or `discard`. */
 export function parseOriginalDiscounts(value: unknown): OriginalDiscounts | undefined {
