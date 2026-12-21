@@ -1539,7 +1539,9 @@ async function sentWaitingOrder(
 
 it("hides Keep at Handed over for a closed overpaid order even when Refund is available", async () => {
   const offer = vi.mocked(refundOffered).mockReturnValue(true);
-  onTestFinished(() => offer.mockReset());
+  onTestFinished(() => {
+    offer.mockReset();
+  });
   const { el, api } = await sentWaitingOrder(
     () => "no",
     {
