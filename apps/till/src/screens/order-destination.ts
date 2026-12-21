@@ -31,6 +31,7 @@ import { readSeatBooking, type FloorSeating } from "./floor-seating.js";
 import { shownName } from "../state/floor-today.js";
 import { draftLinePrice, sendAllGroups } from "../state/draft-layout.js";
 import { draftPlacementContext } from "../state/table-draft-placement.js";
+import type { DraftLine } from "../api/drafts-api.js";
 import { placeDraftLines } from "../state/draft-place.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -110,20 +111,38 @@ export class OrderDestination extends LitElement {
   @state() private immediate = false;
 
   @property({ attribute: false }) allowsZone!: (id: string) => boolean;
-  #placed(table: TableState, orders: CurrentOrders | null = null, groups: OrderGroup[] = []) {
+  #placed(
+    table: TableState,
+    orders: CurrentOrders | null = null,
+    groups: OrderGroup[] = [],
+    draft: DraftLine[] = [],
+  ) {
     const lines = this.options.store.lines.map((line) => ({ ...line }));
+    // The move appends only the new lines. Existing courses affect timing, but their
+    // slots cannot be shifted or shared with a separately submitted round.
+    const existing = draft.map((row) => ({
+      ...fromDraftLine(row, new Map()),
+      courseId: row.courseId ?? row.course?.id,
+      course: row.course,
+      place: undefined,
+    }));
+    const all = [...existing, ...lines];
     placeDraftLines(
       draftPlacementContext(
-        lines,
+        all,
         this.courses,
         table.zoneId ?? undefined,
         orders,
         groups,
         orders === null,
       ),
-      new Map(),
-      lines,
+      new Map(existing.map((line) => [line, line.courseId ?? null])),
+      all,
     );
+    const offset = Math.max(0, ...draft.map((row) => row.slot));
+    for (const line of lines)
+      if (line.place?.kind === "new")
+        line.place = { ...line.place, slot: line.place.slot + offset };
     return lines;
   }
 
@@ -377,14 +396,22 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       if (label && (!(await saveCollectionName(o, label, current)) || !current())) return;
-      if (selected?.table?.party) {
-        const partyId = selected.table.party.id;
-        const [orders, groups] = await Promise.all([
+      const party = selected?.table?.party;
+      let destinationEdit;
+      if (selected?.table && party) {
+        const partyId = party.id;
+        const [snapshot, orders, groups] = await Promise.all([
+          o.api().listDrafts(partyId),
           o.api().readCurrentOrders(partyId),
           o.api().listGroups(partyId),
         ]);
         if (!current()) return;
-        placed = this.#placed(selected.table, orders, groups.groups);
+        const dest = snapshot.billEdits.find((row) => row.billId === selected.order.id);
+        if (!dest) throw { code: "draft.out_of_date" };
+        destinationEdit = expectedEditOf(dest);
+        const draft = snapshot.drafts.find((row) => row.billId === selected.order.id)?.lines ?? [];
+        earlier = new Set(draft.map((line) => line.id));
+        placed = this.#placed(selected.table, orders, groups.groups, draft);
       }
       if (selected?.table?.zoneId) {
         preview = await this.#preview(selected.table.zoneId, placed).catch(() => undefined);
@@ -416,16 +443,8 @@ export class OrderDestination extends LitElement {
       if (!current()) return;
       const edits = [counterBillEdit(bill, id)];
       const targetBillId = named?.bill.order.id ?? selected?.order.id;
-      const party = selected?.table?.party;
-      if (party && targetBillId) {
-        const snapshot = await o.api().listDrafts(party.id);
-        if (!current()) return;
-        const dest = snapshot.billEdits.find((row) => row.billId === targetBillId);
-        if (!dest) throw { code: "draft.out_of_date" };
-        edits.push(expectedEditOf(dest));
-        earlier = new Set(
-          snapshot.drafts.find((row) => row.billId === targetBillId)?.lines.map((line) => line.id),
-        );
+      if (destinationEdit) {
+        edits.push(destinationEdit);
       } else if (targetBillId) {
         edits.push(counterBillEdit(await o.api().getFindBill(targetBillId), targetBillId));
         if (!current()) return;

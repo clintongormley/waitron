@@ -2933,9 +2933,10 @@ describe("a handheld's zones", () => {
     };
   }
 
-  it.each(["cancel", "accept", "price", "pay first", "course", "stale", "missing", "lost"])(
+  it.each(["cancel", "ok", "price", "paid", "sent", "draft", "stale", "missing", "lost"])(
     "open bill picker takes over only on acceptance and sends just the new coffee (%s)",
     async (kind) => {
+      const checkCourse = kind === "sent" || kind === "draft";
       const table = tableIn("T1", "room");
       const partyId = table.party.id;
       const billId = "second";
@@ -2972,12 +2973,11 @@ describe("a handheld's zones", () => {
           revision: 1,
           hasGroups: false,
           nextDisplayNumber: 1,
-          retainedCourses:
-            kind === "course" ? [main, { ...main, id: "starter", displayOrder: 1 }] : [],
+          retainedCourses: checkCourse ? [main, { ...main, id: "starter", displayOrder: 1 }] : [],
           reminder: null,
           groups: [],
           ungrouped:
-            kind === "course" ? [{ courseId: "starter", quantity: "1", servedQuantity: "0" }] : [],
+            kind === "sent" ? [{ courseId: "starter", quantity: "1", servedQuantity: "0" }] : [],
         }),
       });
       await navigate(el, "Menu");
@@ -2985,8 +2985,7 @@ describe("a handheld's zones", () => {
       const screen = counter(el)!;
       const id = screen.store.id;
       screen.store.addProduct(screen.products[0]!, "1");
-      if (kind === "course")
-        Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
+      if (checkCourse) Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
       if (kind === "lost") drafts.personId = "person";
       const earlier = drafts.save(partyId, {
         billId,
@@ -2994,7 +2993,7 @@ describe("a handheld's zones", () => {
         revision: 0,
         lines: [
           {
-            slot: 0,
+            slot: kind === "draft" ? 1 : 0,
             joinGroupId: null,
             afterGroupId: null,
             menuItemId: "coffee-offer",
@@ -3004,7 +3003,7 @@ describe("a handheld's zones", () => {
             extras: [],
             note: null,
             quantity: "1",
-            courseId: null,
+            courseId: kind === "draft" ? "starter" : null,
             noMerge: false,
           },
         ],
@@ -3021,7 +3020,7 @@ describe("a handheld's zones", () => {
         }
         if (kind === "missing")
           throw { code: "service_zone.offer_not_allowed", menuItemId: "coffee-offer" };
-        if (kind === "pay first") throw { code: "bill.unsent_dishes" };
+        if (kind === "paid") throw { code: "bill.unsent_dishes" };
         const edit = drafts.edit(billId);
         if (edit.editorId !== "person") throw { code: "draft.taken_over", conflicts: [edit] };
         const combined = drafts.save(partyId, {
@@ -3071,8 +3070,8 @@ describe("a handheld's zones", () => {
         expect(drafts.submitDraft).not.toHaveBeenCalled();
         return;
       }
-      if (kind === "course") {
-        expect(moveBill.mock.calls[0]![3].placement.lines[0].slot).toBe(1);
+      if (checkCourse) {
+        expect(moveBill.mock.calls[0]![3].placement.lines[0].slot).toBe(old[0]!.slot + 1);
       }
       if (kind === "stale") {
         await page.getByText("An open bill", { exact: true }).click();
@@ -3082,8 +3081,8 @@ describe("a handheld's zones", () => {
         );
         return;
       }
-      if (kind === "cancel" || kind === "pay first") {
-        if (kind === "pay first") {
+      if (kind === "cancel" || kind === "paid") {
+        if (kind === "paid") {
           await vi.waitFor(() =>
             expect(page.getByText("This bill still has unsent dishes.").query()).toBeTruthy(),
           );
@@ -3099,7 +3098,7 @@ describe("a handheld's zones", () => {
       await page.getByRole("button", { name: /Take over draft/ }).click({ timeout: 1500 });
       await page.getByRole("button", { name: "Take over", exact: true }).click({ timeout: 1500 });
       await page.getByRole("button", { name: "Close", exact: true }).click({ timeout: 1500 });
-      if (kind === "course") {
+      if (checkCourse) {
         await vi.waitFor(() =>
           expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
         );
