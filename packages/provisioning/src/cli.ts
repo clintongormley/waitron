@@ -318,6 +318,12 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
         throw new AppError("provisioning.initial_input_invalid", {});
       if (values["recovery-pdf"] !== undefined)
         await runtime.commandDelivery.checkDestination(values["recovery-pdf"], deps.io);
+      else if (
+        modules.some(({ name }) => initialSetupFor(modules, name)?.recoveryDocument !== undefined)
+      ) {
+        deps.io.stderr("The --recovery-pdf option is required for this setup.");
+        throw new AppError("setup.not_ready", {});
+      }
     }
 
     return await withVenueState(venueDir, deps, async (target, node) => {

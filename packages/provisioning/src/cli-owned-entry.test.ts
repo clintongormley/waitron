@@ -99,6 +99,7 @@ syncBuiltinESMExports();\n`,
   );
   const values = {
     "venue-dir": target,
+    "recovery-pdf": join(directory!, "recovery.pdf"),
     country: "ES",
     "tax-id": "50000000R",
     "legal-name": "Olivo SL",

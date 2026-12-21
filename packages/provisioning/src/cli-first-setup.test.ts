@@ -167,6 +167,8 @@ async function runCliPastWait(args: string[], deps: Parameters<typeof runCli>[1]
 
 it("the venue command claims ownership, waits out its settle wait saying why and until when, before any venue write, and carries on in the same run", async () => {
   const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
+  vi.spyOn(f.runtime.commandDelivery, "deliver").mockResolvedValue({ status: "cancelled" });
   let atWait: Awaited<ReturnType<typeof f.runtime.store.read>> | undefined;
   let journalAtWait: { prepared: { value: { entries: unknown[] } }[] } | undefined;
   let outputAtWait: string[] = [];
@@ -212,6 +214,7 @@ it("the venue command claims ownership, waits out its settle wait saying why and
 
 it("a command whose time is still not confirmed after its wait is refused rather than waiting again", async () => {
   const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
   const sleep = vi.fn(async () => {});
   f.deps.sleep = sleep;
   expect(await runCli(f.args, f.deps)).toBe(1);
@@ -223,6 +226,7 @@ it("a command whose time is still not confirmed after its wait is refused rather
 
 it("a wait that runs over until the kept password confirmation expires says so", async () => {
   const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
   f.deps.sleep = async (ms) => moveFakeClock(ms + 200_000);
   expect(await runCli(f.args, f.deps)).toBe(1);
   expect(f.prompts).toEqual(["Confirm setup password: "]);
@@ -236,6 +240,7 @@ it("a wait that runs over until the kept password confirmation expires says so",
 
 it("a setup stopped just before the overrun selection keeps its own refusal, not the expired-confirmation words", async () => {
   const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
   let waited = false;
   const prepare = f.runtime.preparation.prepare;
   f.runtime.preparation.prepare = async (...args) => {
@@ -257,7 +262,8 @@ it("a setup stopped just before the overrun selection keeps its own refusal, not
 });
 
 it("the venue command imports selected module input but cannot skip unfinished publication", async () => {
-  const f = await fixture("no");
+  const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
   expect(await runCliPastWait(f.args, f.deps)).toBe(1);
   const state = await f.runtime.store.read();
   expect(state).toMatchObject({ status: "consumption-intent", consumptionIntent: true });
@@ -494,6 +500,7 @@ it("JSON activation input cannot become owned preparation authority", async () =
 
 it("a differently stamped database is refused before recording a new setup attempt", async () => {
   const f = await fixture();
+  f.args.push("--recovery-pdf", join(f.root, "recovery.pdf"));
   await stampDeployment(venue.db, "preproduction");
   f.deps.env.WAITRON_ENV = "production";
   expect(await runCli(f.args, f.deps)).toBe(1);
@@ -764,17 +771,41 @@ it("a command whose internet time is gone by activation stops before activating"
   expect(await readDeploymentEnvironment(venue.db)).toBeNull();
 });
 
-it("a configured deployment cannot activate without a kept recovery document", async () => {
-  const f = await activationFixture();
-  const args = f.args.filter(
-    (arg, index, all) => arg !== "--recovery-pdf" && all[index - 1] !== "--recovery-pdf",
-  );
-  expect(await runCliPastWait(args, f.deps)).toBe(1);
-  expect(f.calls).toEqual([]);
-  expect(f.output).toContain("setup.not_ready {}");
-  expect(await readTaxpayerIdentities(venue.db)).toEqual([]);
-  expect(await readDeploymentEnvironment(venue.db)).toBeNull();
-});
+it.each(["missing", "cancelled"])(
+  "a %s recovery delivery stops the command before publication",
+  async (reason) => {
+    const f = await activationFixture();
+    const factory = f.deps.firstSetupDeployment!;
+    const publication = vi.fn();
+    f.deps.firstSetupDeployment = (context) => {
+      const deployment = factory(context);
+      return { ...deployment, publication: publication.mockImplementation(deployment.publication) };
+    };
+    if (reason === "cancelled") f.deps.io.prompt = async () => "no";
+    const args =
+      reason === "cancelled"
+        ? f.args
+        : f.args.filter(
+            (arg, index, all) => arg !== "--recovery-pdf" && all[index - 1] !== "--recovery-pdf",
+          );
+    const sleep = vi.fn(moveFakeClock);
+    f.deps.sleep = sleep;
+    expect(await runCli(args, f.deps)).toBe(1);
+    expect(publication).not.toHaveBeenCalled();
+    expect(f.calls).toEqual([]);
+    expect(await readTaxpayerIdentities(venue.db)).toEqual([]);
+    expect(await readDeploymentEnvironment(venue.db)).toBeNull();
+    if (reason === "missing") {
+      expect(sleep).not.toHaveBeenCalled();
+      expect(f.deps.openVenue).not.toHaveBeenCalled();
+      expect(f.prompts).toEqual([]);
+      expect(await f.runtime.store.read()).toBeNull();
+      expect(f.output).toContain("The --recovery-pdf option is required for this setup.");
+      expect(f.output).toContain("setup.not_ready {}");
+      expect(await runCliPastWait(f.args, f.deps), JSON.stringify(f.output)).toBe(0);
+    }
+  },
+);
 
 it("a deployment readiness refusal leaves the kept attempt unactivated", async () => {
   const f = await activationFixture();
