@@ -6,9 +6,9 @@ Se falta o fuso horario do local ou o que está gardado non é válido, Waitron 
 
 ## Confirma o fuso horario {#confirm}
 
-A páxina amosa o fuso horario que corresponde ao país e á provincia que gardaches para o local. Verás a data e a hora locais, o día de traballo e a hora á que comeza. Antes desa hora, o día de traballo pode ser o de onte. Por exemplo, se comeza ás 06:00, á 01:30 do 15 de outubro aínda estás no día de traballo do 14 de outubro.
+A páxina amosa o fuso horario que corresponde ao país e á provincia que gardaches para o local. Verás a data e a hora locais, a xornada comercial e a hora á que comeza. Antes desa hora, a xornada comercial pode ser a de onte. Por exemplo, se comeza ás 06:00, á 01:30 do 15 de outubro aínda estás na xornada comercial do 14 de outubro.
 
-Preme **Confirma o fuso horario**. Consérvanse a hora de inicio do día de traballo e os cambios que programaches para esa hora.
+Preme **Confirma o fuso horario**. Consérvanse a hora de inicio da xornada comercial e os cambios que programaches para esa hora.
 
 ## Despois de gardar {#restart}
 

@@ -199,7 +199,7 @@ Se non se cargan o plan ou os roles do persoal, escolle **Téntao de novo** no e
 
 Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en bloques tenues. Ao debuxar un bloque, comezas un plan propio para a data a partir dos bloques que xa ves. Abre o menú **⋯** da data e escolle **Segue a tempada** para recuperar o plan da tempada ou **Borra** para quitar o persoal dese día. Se copias unha data que segue a tempada, cada data seleccionada seguirá a súa propia tempada.
 
-Se os días comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio do día nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
+Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio do día nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
 
 Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa a data e as horas de cada quenda da solicitude. Se unha quenda remata ao día seguinte, verás **(+1)** a carón da hora de saída. Podes ver as mesmas horas antes de aceptar unha oferta en **O meu horario** no punto de venda ou no panel.
 
@@ -207,7 +207,7 @@ Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a dat
 
 ## Horas e descansos {#hours}
 
-Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Escolle **Ficha a entrada** ou **Non estou a traballar** para abrir o punto de venda sen fichar. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.
+Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Para comezar a traballar, escolle **Ficha a entrada**. Para abrir o punto de venda sen fichar, escolle **Non estou a traballar**. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.
 
 Se Waitron ten preguntas sobre as túas horas, aparece **Comproba as túas horas** ao escoller **Ficha a entrada**. Escolle **Así é** se a saída que engadiu Waitron é correcta ou **Corrixe as miñas horas** para cambiar ou engadir unha hora.
 
@@ -247,7 +247,7 @@ Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballador
 
 Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
 
-Para comprobar o estado de cada día nunha exportación, busca **Aprobación do día** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
+Para comprobar o estado de cada día nunha exportación, busca **Day approval** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
 
 ## Pecha as horas do mes {#monthly-hours-close}
 
@@ -261,4 +261,4 @@ Se xestionas a configuración do sistema, usa − ou + para cambiar **Días labo
 
 Tras o peche, usa **Total ao pechar** para ese mes. Se corrixes horas despois, **Cambio posterior ao peche** amosa o total ao pechar, o actual e a diferenza.
 
-Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Axustes de meses anteriores** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.
+Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Adjustments from earlier months** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.

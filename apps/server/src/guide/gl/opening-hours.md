@@ -2,7 +2,7 @@
 
 ## Consulta o horario dun día {#day-hours}
 
-Abre **Calendario** en **Axustes do local**.
+Abre **Calendario** en **Configuración do local**.
 
 Escolle **Ano**, **Mes** ou **Semana** segundo o detalle que necesites. Preme **Hoxe** para volver á data actual. A liña **Agora** indica que períodos están en curso e cando rematan. En Mes e Semana, a marca nas barras sinala a hora actual. En Ano, busca os festivos e os días especiais debaixo das datas de cada mes.
 
@@ -18,11 +18,11 @@ Para cambiar o horario habitual, escolle a opción de editar a temporada, por ex
 
 O vermello indica un festivo e o violeta, un día especial. O contorno de Hoxe sinala a data actual. En Ano, o fondo de cada data indica a temporada. En Semana, busca **Pechado todo o día** na barra do departamento e as raias nas horas en que unha zona está pechada. Abre unha data para ver o nome completo e o horario.
 
-## Resolve un conflito co inicio do día de traballo {#business-day-start}
+## Resolve un conflito co inicio da xornada comercial {#business-day-start}
 
 Localiza o horario polo departamento, o día e as horas que figuran no detalle do conflito. Na vista previa do inicio, escolle **Revisa o horario de apertura** e confirma que queres saír da edición. Abre a temporada ou o día especial indicado e revisa as zonas ou os períodos que aparezan. Axusta o horario ou escolle outra hora de inicio.
 
-Se sobre os botóns do editor ves que cambiou o inicio do día de traballo, pecha o editor e volve abrilo. Revisa a nova hora de inicio e a vista previa antes de gardar.
+Se sobre os botóns do editor ves que cambiou o inicio da xornada comercial, pecha o editor e volve abrilo. Revisa a nova hora de inicio e a vista previa antes de gardar.
 
 ## Pecha un departamento nun día especial {#department-closed}
 
@@ -32,17 +32,17 @@ Para pechar todos os departamentos, marca **Pecha todo o local** debaixo desa da
 
 En **+ Engade datas…**, un cadrado verde azulado sinala cada data seleccionada. Antes de gardar, comproba cantas datas aparecen sobre **Garda**. No móbil, preme **Engade un nome** nun día novo ou toca o resumo sobre a cuadrícula para ver a lista completa ou cambiar o nome, as datas ou a opción **Cada ano**.
 
-Se un peche de día completo che impide cambiar o inicio do día de traballo do local, desmarca os peches indicados e garda. Cambia a hora de inicio e volve pintar os peches.
+Se un peche de día completo che impide cambiar o inicio da xornada comercial do local, desmarca os peches indicados e garda. Cambia a hora de inicio e volve pintar os peches.
 
 ## Pinta o peche dunha zona {#zone-closures}
 
-Na semana tipo ou nun día especial, escolle un **Departamento** e despois unha **Zona**. O texto baixo cada zona indica se segue o horario do departamento. Pinta como **Pechado** todo o tramo en que a zona vai estar pechada, aínda que pase da hora de peche actual do departamento.
+Na semana habitual ou nun día especial, escolle un **Departamento** e despois unha **Zona**. O texto baixo cada zona indica se segue o horario do departamento. Pinta como **Pechado** todo o tramo en que a zona vai estar pechada, aínda que pase da hora de peche actual do departamento.
 
 Volve escoller o departamento para pintar os seus períodos.
 
 ## Edita o horario co teclado {#keyboard-painting}
 
-Na semana tipo ou nun día especial, preme **Tab** ata chegar a un día e **Intro** para abrir **Engade un horario**. Escolle **Período**, **Desde** e **Ata** e preme **Engade**. Podes engadir un período que pase da medianoite, por exemplo das 23:00 á 01:00.
+Na semana habitual ou nun día especial, preme **Tab** ata chegar a un día e **Intro** para abrir **Engade un horario**. Escolle **Período**, **Desde** e **Ata** e preme **Engade**. Podes engadir un período que pase da medianoite, por exemplo das 23:00 á 01:00.
 
 Usa as frechas **Arriba** e **Abaixo** para pasar dun bloque a outro e **Esquerda** e **Dereita** para cambiar de día. Nun bloque, mantén premida **Maiús** e preme **Arriba** ou **Abaixo** para mover o final. Preme **Supr** para eliminar o bloque. Ao rematar, preme **Garda**.
 
@@ -64,24 +64,24 @@ Escolle **Crea un día especial** para abrir un único editor con todas as datas
 
 En Ano e Mes, aínda que non actives Selecciona días, podes manter premida Maiús ao premer para marcar datas seguidas ou Cmd para marcar datas soltas (Ctrl en Windows).
 
-Se o día de traballo comeza a distintas horas segundo a data, fíxate na escala horaria de cada data ao pintar. Con **Cada ano** activado, usa a escala común. Se ao cambiar **Cada ano** aparece un departamento ou unha zona e unha data, borra ou volve pintar o horario desa data antes de tentalo de novo. Se **Copia en…** rexeita unha data, pinta o seu horario por separado.
+Se a xornada comercial comeza a distintas horas segundo a data, fíxate na escala horaria de cada data ao pintar. Con **Cada ano** activado, usa a escala común. Se ao cambiar **Cada ano** aparece un departamento ou unha zona e unha data, borra ou volve pintar o horario desa data antes de tentalo de novo. Se **Copia en…** rexeita unha data, pinta o seu horario por separado.
 
 ## Nomes dos festivos {#holiday-names}
 
-Cando planifiques o traballo arredor dun festivo, verás o nome segundo o idioma do panel. Para os festivos de España que inclúe Waitron, en inglés verás o nome en inglés e en castelán, o nome oficial publicado. Por exemplo, o 25 de decembro aparece como **Christmas Day** ou **Natividad del Señor**. Ao cambiar de idioma, o festivo mantén a mesma data.
+Cando planifiques o traballo arredor dun festivo, verás o nome segundo o idioma do panel. Por exemplo, o 25 de decembro aparece como **Natividade do Señor** en galego e **Christmas Day** en inglés. En castelán verás o nome oficial publicado, **Natividad del Señor**. Ao cambiar de idioma, o festivo mantén a mesma data.
 
 Os nomes que lles deches aos días especiais quedan tal como os escribiches. Se creas un día especial nun festivo, o nome suxerido aparece no idioma que esteas a usar. Podes cambialo antes de gardar.
 
 ## Escolle unha zona de festivos {#holiday-area}
 
-Algúns festivos dependen da illa ou da parte da provincia onde estea o local. Se a vista Ano che pide unha zona de festivos, escolle a que corresponde ao teu enderezo. As opcións tamén seguen o idioma do panel. Por exemplo, **Lleida, outside Aran** aparece en castelán como **Lleida, fuera del territorio de Arán**.
+Algúns festivos dependen da illa ou da parte da provincia onde estea o local. Se a vista Ano che pide unha zona de festivos, escolle a que corresponde ao teu enderezo. As opcións tamén seguen o idioma do panel. Por exemplo, **Lleida, fóra de Arán** aparece en inglés como **Lleida, outside Aran** e en castelán como **Lleida, fuera del territorio de Arán**.
 
 Ao cambiar de idioma mantense a zona escollida. Para cambiar os festivos que se aplican, cambia a zona.
 Revisa os festivos se cambias a cidade do local. Ao escoller outra zona de festivos substitúes a anterior.
 
 ## Edita as temporadas {#seasons}
 
-En **Calendario**, escolle unha temporada e preme **Define o horario** para editar a semana tipo. Preme **Edita nome, cor e datas** para cambiar cando comeza. Antes de gardar, consulta na vista previa que días cambiarán de horario.
+En **Calendario**, escolle unha temporada e preme **Define o horario** para editar a semana habitual. Preme **Edita nome, cor e datas** para cambiar cando comeza. Antes de gardar, consulta na vista previa que días cambiarán de horario.
 
 Para deixar o calendario como está nesta lapela, abre **Define o horario** ou **Edita nome, cor e datas** noutra lapela. Se só podes consultar o horario, abre o nome da temporada noutra lapela.
 
@@ -89,7 +89,7 @@ Se necesitas un período novo, preme **Engade un período** sobre a cuadrícula.
 
 Escolle **+ Engade temporada** para crear unha temporada cunha copia do horario vixente na data en que comeza. Para eliminar unha temporada, escolle **Elimina** no seu menú. Comproba que horarios se perderán e confirma con **Elimina**.
 
-## Planifica o persoal e abre o calendario de quendas {#staffing}
+## Planifica o persoal e abre o cadro de quendas {#staffing}
 
 Escolle **Plan de persoal** no editor dunha temporada ou dun día especial para indicar cantas persoas necesitas. Escolle o rol que queres pintar ou preme **Engade un rol do persoal** para crear un. Cada rol ten as súas propias franxas no día. Se os días precisan máis espazo, desprázate de lado dentro da cuadrícula.
 
@@ -97,11 +97,11 @@ Selecciona un bloque para cambiar o rol ou o número de persoas. Arrastra o bord
 
 ## Edita os períodos e consulta os seus horarios {#periods}
 
-Abre **Períodos** en **Axustes do local**, a carón de **Calendario**. Escolle unha fila para editala ou preme **Engade un período** para crear un. Para manter a lista aberta mentres editas nun ordenador, preme co botón dereito na fila ou en **Edita** no menú **⋮** e abre a ligazón noutra lapela. Usa o menú **⋮** da fila para editar ou eliminar o período. Nunha semana tipo ou nun día especial, preme no lapis a carón do período para editar os detalles. Abre a ligazón do lapis noutra lapela para editalo en **Períodos**.
+Abre **Períodos** en **Configuración do local**, a carón de **Calendario**. Escolle unha fila para editala ou preme **Engade un período** para crear un. Para manter a lista aberta mentres editas nun ordenador, preme co botón dereito na fila ou en **Edita** no menú **⋮** e abre a ligazón noutra lapela. Usa o menú **⋮** da fila para editar ou eliminar o período. Nunha semana habitual ou nun día especial, preme no lapis a carón do período para editar os detalles. Abre a ligazón do lapis noutra lapela para editalo en **Períodos**.
 
 Abre **Cor** para ver que outros períodos do departamento usan cada cor. O editor de temporadas amosa que outras temporadas usan cada cor.
 
-Consulta a carón ou debaixo do nome do período o horario da semana tipo da temporada actual. Preme na ligazón dunha temporada ou dun día especial para consultar o horario. **Agora** sinala o período que está a servir cada departamento.
+Consulta a carón ou debaixo do nome do período o horario da semana habitual da temporada actual. Preme na ligazón dunha temporada ou dun día especial para consultar o horario. **Agora** sinala o período que está a servir cada departamento.
 
 Na lista de períodos, preme **Téntao de novo** unha vez para volver cargar á vez os períodos, as temporadas, os días especiais e os planos.
 
