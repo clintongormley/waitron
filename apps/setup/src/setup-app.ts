@@ -223,7 +223,6 @@ const claimVenueFieldsComplete: [
 void claimVenueFieldsComplete;
 
 const FIRST_SETUP_ERROR_MESSAGES: Record<string, StringKey> = {
-  "setup.fiscal_test_required": "shell.fiscal_test.required",
   "setup.owner_required": "shell.first_setup.owner_required",
   "setup.attempt_conflict": "shell.first_setup.attempt_conflict",
   "setup.attempt_uncertain": "shell.first_setup.attempt_uncertain",
@@ -1839,6 +1838,11 @@ export class SetupApp extends LitElement {
     }
   }
   #describeFirstError(error: unknown, stage: "read" | "abandon" | "activate"): Message {
+    if (
+      stage === "activate" &&
+      (error as ApiError | undefined)?.code === "setup.fiscal_test_required"
+    )
+      return say("shell.fiscal_test.required");
     const key =
       finishRefusalKey(error, "shell.first_setup.clock_step_unsaved") ?? firstSetupErrorKey(error);
     return firstSetupReplyWords(
