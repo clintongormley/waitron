@@ -461,7 +461,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   today such dishes lose their old bill's discount share without a question. The owner's wording
   (2026-12-20 20:08): "One or more items from bill {source} are discounted, but bill {destination}
   has {x}% off the whole bill already. Keep or Discard the original discounts?", Discard in teal;
-  closing it cancels the move (spec 6.4 of the discounts-as-bill-lines design).
+  closing it cancels the move (spec 6.4 of the discounts-as-bill-lines design). The same change
+  should name the other bill in a refusal about it: a move, merge, close or cancel that gives a
+  discount share back into a third bill is refused while a card payment is in flight there, and
+  the till words that refusal as if it were about the bill on screen.
 
 - **A bill closed again while overpaid hides the extra money, and Finish table closes over it
   (A1950).** The table's bill list (`withClosedBillOwing`, `apps/server/src/party-bill-reopen.ts`)
