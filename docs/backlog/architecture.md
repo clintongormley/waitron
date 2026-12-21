@@ -665,8 +665,9 @@ also qualifies the historical operation-description references in this section.
   Keep the language, search and multibyte cases in `KEEPS_NON_ENGLISH`, including Spanish
   screen wording and invoice samples used by the server’s paper and email checks. Preserve
   accented glyphs and column widths when changing receipt samples.
-  The till’s shared bill fixture retains Tarta and Vino until the tests that check those
-  names can change with it, including `till-app-pay-for-items.test.ts`.
+  Change Tarta and Vino in `apps/till/test/bill-pay-app.ts` and Vino in
+  `apps/till/test/party-app-fixture.ts` together with the tests that check those names,
+  including `till-app-pay-for-items.test.ts` and `till-app-parties.test.ts`.
   In the till, keep the translated refusals, badges and button labels listed in
   `KEEPS_NON_ENGLISH`. Screens, widgets, table and floor tests still have samples to review.
   Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.

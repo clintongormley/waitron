@@ -35,7 +35,7 @@ const alertShown = (el: Element) =>
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 const BREAKFAST: Menu = { id: "breakfast", name: "Morning menu", product: "Toast" };
 const LUNCH: Menu = { id: "lunch", name: "Midday menu", product: "Lunch special" };
-const DINNER: Menu = { id: "cena", name: "Evening menu", product: "Croquettes" };
+const DINNER: Menu = { id: "dinner", name: "Evening menu", product: "Croquettes" };
 
 const unit = {
   staffName: "Staff unit",
@@ -130,7 +130,7 @@ function offers(
 }
 
 const BAR_OFFERS = offers("zone-barra", [BREAKFAST, LUNCH], "breakfast");
-const TERRACE_OFFERS = offers("zone-terraza", [DINNER, LUNCH, BREAKFAST], "cena");
+const TERRACE_OFFERS = offers("zone-terraza", [DINNER, LUNCH, BREAKFAST], "dinner");
 
 function state(menus: Menu[], defaultMenuId?: string): MenuState & { defaultMenuId?: string } {
   return {
@@ -513,7 +513,7 @@ describe("device and zone period memory", () => {
     const store = counter(el).store;
     const orderId = store.id;
     const laterLunch = { ...LUNCH, product: "Afternoon sandwich" };
-    current = running(offers("zone-barra", [DINNER, laterLunch], "cena"), "afternoon");
+    current = running(offers("zone-barra", [DINNER, laterLunch], "dinner"), "afternoon");
     await poll(el);
     expect(names(el)).toEqual(["Lunch special"]);
     expect(counter(el).menus.map((menu) => menu.id)).toEqual(["breakfast", "lunch"]);
@@ -523,9 +523,9 @@ describe("device and zone period memory", () => {
     ).toEqual([["Lunch special", "1", "3.00"]]);
     await park(el);
     expect(store.lineCount).toBe(0);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     expect(names(el)).toEqual(["Croquettes"]);
-    expect(counter(el).menus.map((menu) => menu.id)).toEqual(["cena", "lunch"]);
+    expect(counter(el).menus.map((menu) => menu.id)).toEqual(["dinner", "lunch"]);
   });
 
   it("loads a boundary skipped during a real card request before the next empty order", async () => {
@@ -556,7 +556,7 @@ describe("device and zone period memory", () => {
     await flush(el);
     expect(pay).toHaveBeenCalledOnce();
     const submitted = structuredClone(pay.mock.calls[0]);
-    current = running(offers("zone-barra", [DINNER], "cena"), "afternoon");
+    current = running(offers("zone-barra", [DINNER], "dinner"), "afternoon");
     await poll(el);
     expect(names(el)).toEqual(["Lunch special"]);
     expect(store.id).toBe(orderId);
@@ -572,7 +572,7 @@ describe("device and zone period memory", () => {
     emit(counter(el), "new-sale");
     await flush(el);
     expect(store.lineCount).toBe(0);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     expect(names(el)).toEqual(["Croquettes"]);
     expect(pay).toHaveBeenCalledOnce();
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -639,14 +639,14 @@ describe("device and zone period memory", () => {
     });
     await signIn(el);
     Object.assign(el, { submitting: true });
-    current = running(offers("zone-barra", [DINNER], "cena"), "afternoon");
+    current = running(offers("zone-barra", [DINNER], "dinner"), "afternoon");
     await poll(el);
     api.listZoneOffers.mockRejectedValueOnce(new TypeError("offline"));
     Object.assign(el, { submitting: false });
     await flush(el);
     expect(names(el)).toEqual(["Toast"]);
     await poll(el);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     expect(names(el)).toEqual(["Croquettes"]);
     expect(counter(el).store.lineCount).toBe(0);
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -1071,16 +1071,16 @@ describe("the remembered default", () => {
     counter(el).store.removeLine(0);
     emit(counter(el), "counter-zone-selected", { zoneId: "zone-terraza" });
     await flush(el);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     add(el, DINNER);
     await park(el);
     expect(counter(el).store.lineCount).toBe(0);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
 
     add(el, DINNER);
     terraceSelection.defaultMenuId = "breakfast";
     await poll(el);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     await park(el);
     expect(selected(el)).toBe("breakfast");
 
@@ -1088,10 +1088,10 @@ describe("the remembered default", () => {
     await flush(el);
     emit(counter(el), "counter-zone-selected", { zoneId: "zone-terraza" });
     await flush(el);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
     add(el, DINNER);
     await park(el);
-    expect(selected(el)).toBe("cena");
+    expect(selected(el)).toBe("dinner");
   });
 
   it("is forgotten by signing out and in again before the basket is cleared", async () => {
@@ -1334,7 +1334,7 @@ describe("an open table's order", () => {
       ...offers(
         "zone-comedor",
         [DINNER, { ...LUNCH, product: "Afternoon sandwich" }],
-        "cena",
+        "dinner",
         "table_tab",
       ),
       service: runningTable("afternoon").service,
@@ -1351,7 +1351,7 @@ describe("an open table's order", () => {
     ).toEqual([["Lunch special", "1", "3.00"]]);
     browser.store.clear();
     await flush(el);
-    expect(tableScreen(el).selectedMenuId).toBe("cena");
+    expect(tableScreen(el).selectedMenuId).toBe("dinner");
     expect(names()).toEqual(["Croquettes"]);
   });
 
@@ -1981,8 +1981,6 @@ describe("a dish whose period ended earlier today", () => {
     };
     const DINING_ROOM_OFFERS = offers("zone-comedor", [BREAKFAST, LUNCH], "breakfast", "table_tab");
 
-    /** Opens the table during Breakfast; `lunch` polls into Lunch with `endedName` as
-     * Breakfast' ended period. */
     async function openTable() {
       let current = menu(DINING_ROOM_OFFERS, "breakfast");
       const { el } = await mountApp({
