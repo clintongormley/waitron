@@ -595,6 +595,7 @@ export type CorrectionSlip = {
 } & (
   | { kind: "VOID" | "RECALLED" }
   | { kind: "HOLD CHANGED"; direction: "added" | "removed" }
+  | { kind: "FIRE CANCELLED" }
   | { kind: "HOLD CANCELLED" }
   | { kind: "TO STATION"; toStation: string; locale: string }
   | { kind: "EXTRA CANCELLED"; held: boolean; cancelledExtra: string; locale: string }
@@ -656,6 +657,7 @@ function slipHeader(slip: CorrectionSlip): string {
       RECALLED: words.recalled,
       "HOLD CHANGED": words.holdChanged,
       "HOLD CANCELLED": words.holdCancelled,
+      "FIRE CANCELLED": `${words.fireCancelled} · ${words.hold}`,
     }[slip.kind];
   }
   const { changed } = kitchenTicketWords(slip.locale);

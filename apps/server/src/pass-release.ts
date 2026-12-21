@@ -10,6 +10,7 @@ import { requestedItem } from "./kitchen-phase.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { passScopeOf, readPassCardRows, type PassScope } from "./pass-board.js";
 import { passCardRelease, type PassRow, type PassTarget } from "./pass-card.js";
+import { enqueueFireCorrections } from "./kitchen-ticket-corrections.js";
 import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { inIds } from "./in-ids.js";
 import { type FiredItem } from "./kitchen-ticket-items.js";
@@ -140,6 +141,7 @@ export async function releasePassItems(
           .set({ firedAt: null, queuedAt: dish.queuedAt, moveCount: dish.moveCount + 1 })
           .where(eq(ticketItems.id, dish.id));
       }
+      await enqueueFireCorrections(tx, cfg, move.jobIds, original);
       return { releasedTicketItemIds: [] };
     },
   );

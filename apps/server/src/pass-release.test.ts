@@ -1909,6 +1909,33 @@ describe("A773 pass release: races", () => {
       );
     });
 
+  it("keeps Fire ahead of its HOLD correction at both printers, even on retry", async () => {
+    const f = await burgerCard();
+    const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    await release(f.venue, f.pass.by, fire);
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    const fired = await rows([f.placed.item]);
+    await withTransaction(db, (tx) =>
+      tx.run(
+        sql`create trigger probe_hold before insert on print_jobs begin select raise(abort, 'no slip'); end`,
+      ),
+    );
+    try {
+      await expect(release(f.venue, f.pass.by, undo)).rejects.toThrow("no slip");
+    } finally {
+      await withTransaction(db, (tx) => tx.run(sql`drop trigger probe_hold`));
+    }
+    expect(await rows([f.placed.item])).toEqual(fired);
+    await release(f.venue, f.pass.by, undo);
+    await release(f.venue, f.pass.by, undo);
+    const paper = [GRILL_FIRE, `*** FIRE CANCELLED · HOLD ***\n${GRILL_FIRE}`];
+    expect(gained(f.start, await printed(f.venue))).toEqual({
+      ...nothing,
+      grill: paper,
+      pass: paper,
+    });
+  });
+
   it("rolls the whole Fire back when its ticket cannot be queued, and the same Fire then prints once", async () => {
     const f = await burgerCard();
     const ask = askOf(await cardOf(f.pass.by, f.placed.groupId));

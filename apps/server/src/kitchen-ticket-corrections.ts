@@ -1,6 +1,12 @@
 import type { PrintJobDocument } from "./print-job-document.js";
 import {
   type Transaction,
+  printJobs,
+  kitchenPrintJobs,
+  kitchenPrintJobLines,
+  printers,
+  isReceiptPrinter,
+  receiptRollColumns,
   workingOrderLines,
   ticketItems,
   orderGroups,
@@ -15,6 +21,7 @@ import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
 import { compareStationNames, thousandthsToDecimal } from "@waitron/shared";
 import { eq, and, inArray, isNull, or, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { groupBy } from "./group-by.js";
 import { freezeKitchenAllergyItems } from "./kitchen-allergy.js";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import { correctionSlipDocument, renderKitchenPrintDocument } from "./kitchen-ticket-document.js";
@@ -43,7 +50,8 @@ import {
   mergeKey,
 } from "./kitchen-ticket.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { heldPaperStations } from "./order-group-hold-paper.js";
+import type { PassRow } from "./pass-card.js";
+import { heldPaperStations, recordHeldPaper } from "./order-group-hold-paper.js";
 import { readOrderKitchenNotes } from "./order-kitchen-note.js";
 import { readWholePortionLines } from "./order-portions.js";
 import { partyFamily } from "./parties.js";
@@ -71,6 +79,7 @@ export interface CorrectionItem {
 /** What a correction slip says happened; the slip's header and its sign follow from it. */
 type CorrectionChange =
   | { kind: CorrectionSlipKind }
+  | { kind: "FIRE CANCELLED" }
   | { kind: "TO STATION"; toStation: string }
   | { kind: "EXTRA CANCELLED"; held: boolean; cancelledExtra: string }
   | { kind: "ALLERGY"; blocks: ReadonlyMap<string, KitchenAllergyBlock | null> }
@@ -653,6 +662,64 @@ export async function enqueueAllergyCorrectionSlips(
   );
 }
 
+export async function enqueueFireCorrections(
+  tx: Transaction,
+  cfg: TradingContext,
+  jobIds: string[],
+  dishes: PassRow[],
+): Promise<void> {
+  if (!jobIds.length) return;
+  const links = await tx
+    .select({
+      jobId: printJobs.id,
+      printerId: printJobs.printerId,
+      stationId: kitchenPrintJobs.stationId,
+      orderId: kitchenPrintJobs.workingOrderId,
+      lineId: kitchenPrintJobLines.workingOrderLineId,
+      ...receiptRollColumns,
+    })
+    .from(printJobs)
+    .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
+    .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, printJobs.id))
+    .innerJoin(kitchenPrintJobLines, eq(kitchenPrintJobLines.printJobId, printJobs.id))
+    .where(inArray(printJobs.id, jobIds));
+
+  for (const job of groupBy(links, (link) => link.jobId).values()) {
+    const printer = job[0]!;
+    const items = dishes
+      .filter((dish) =>
+        job.some(
+          (link) =>
+            link.stationId === dish.stationId &&
+            link.lineId === dish.lineId &&
+            link.orderId === dish.orderId,
+        ),
+      )
+      .map((dish) => ({
+        workingOrderLineId: dish.lineId,
+        stationId: dish.stationId,
+        quantity: dish.remaining,
+        wasStarted: false,
+        group: dish.group?.displayNumber,
+      }));
+    const stations = new Set(items.map((item) => item.stationId));
+    if (!stations.size) continue;
+    await printCorrectionSlips(
+      tx,
+      cfg,
+      printer.orderId,
+      items,
+      { kind: "FIRE CANCELLED" },
+      undefined,
+      false,
+      [...stations].map((stationId) => ({ ...printer, stationId })),
+    );
+    await markHoldPaper(tx, items, stations);
+    const group = dishes[0]!.group;
+    if (group) await recordHeldPaper(tx, group.id, stations);
+  }
+}
+
 async function printCorrectionSlips(
   tx: Transaction,
   cfg: TradingContext,
@@ -661,6 +728,7 @@ async function printCorrectionSlips(
   change: CorrectionChange,
   read?: PortionRead,
   stationGrouping = false,
+  originalPrinters?: Awaited<ReturnType<typeof printerMappings>>,
 ): Promise<void> {
   const heldGroups = items.flatMap((item) => item.holdGroupId ?? []);
   if (heldGroups.length > 0) {
@@ -673,7 +741,7 @@ async function printCorrectionSlips(
   }
   const stationIds = [...new Set(items.map((i) => i.stationId))];
   if (stationIds.length === 0) return;
-  const mappingRows = await printerMappings(tx, stationIds);
+  const mappingRows = originalPrinters ?? (await printerMappings(tx, stationIds));
   if (mappingRows.length === 0) return;
 
   if (change.kind === "HOLD CHANGED" && change.direction === "added") {
@@ -692,7 +760,15 @@ async function printCorrectionSlips(
   const unread = lineIds.filter((id) => read?.built.has(id) !== true);
   const itemsByLine: TicketItemsByLine = new Map([
     ...(read?.built ?? []),
-    ...(unread.length === 0 ? [] : await buildTicketItems(tx, cfg, unread, language)),
+    ...(unread.length === 0
+      ? []
+      : await buildTicketItems(
+          tx,
+          cfg,
+          unread,
+          language,
+          change.kind === "FIRE CANCELLED" ? "currentBlock" : "originalBlock",
+        )),
   ]);
   const stationNames = await readStations(tx, stationIds);
   const header = await readOrderHeader(tx, orderId);
