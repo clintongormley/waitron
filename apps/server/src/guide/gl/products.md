@@ -333,7 +333,9 @@ as cartas en uso e as versións programadas que marques. Abre **Revisa e publica
 quedan cambios pendentes nunha carta publicada. Publícaa ou usa a [corrección da carta en uso](products.md#patch-live-menu)
 para aplicalos.
 
-Na lista de produtos, distingue entre **Sen revisar**, **Ningún** e **Declarado**.
+Na lista de produtos, **Sen revisar** indica que aínda non se comprobaron os alérxenos.
+**Ningún** indica que se comprobou que o prato non contén ningún dos 14.
+**Declarado** indica que se marcou polo menos un alérxeno.
 Cada variante amosa o estado dos alérxenos que usa.
 En gris indica que segue o produto. O filtro de alérxenos usa os mesmos estados. As columnas
 **Alérxenos** e **Información alimentaria** comezan ocultas. Preme no botón de columnas á dereita
@@ -455,7 +457,7 @@ con Ctrl (Comando nun Mac) para abrilo noutra lapela. En **Vista previa**, compr
 os cambios posteriores e o que debas corrixir. Publica a carta completa para enviar o menú actual
 aos puntos de venda. Volve publicala para que lles cheguen os cambios posteriores.
 
-## Configura a páxina de inicio do dispositivo {#menu-home}
+## Configura a pantalla de inicio do dispositivo {#menu-home}
 
 Abre **Pantalla de inicio** na carta que queres cambiar. Escolle **Engade accesos directos**
 e selecciona os produtos e seccións que o persoal precise ter á man. Arrastra a asa de arriba á esquerda
@@ -722,7 +724,7 @@ Para preparar a comida, usa a información actual da estación. Para revisar unh
 abre os detalles en **Pedidos**. As declaracións gardadas aparecen baixo cada prato e extra.
 
 Se excluíches un alérxeno, ao engadir un prato só podes escoller tamaños e extras compatibles
-e coas declaracións xa revisadas. Os complementos opcionais non ocultan o prato. Se un extra
+cuxas declaracións xa se revisaron. Os complementos opcionais non ocultan o prato. Se un extra
 preseleccionado entra en conflito ou está sen revisar, comproba os extras indicados e escolle
 **Retira os extras e continúa** ou **Non engadas** seguido do nome do prato. Escolle
 substitutos se o grupo de extras o esixe. O mesmo filtro aplícase ao engadir un prato por peso
