@@ -41,6 +41,7 @@ import {
   placeByHand,
   revisionOf,
   seatWithNoAllergies as seat,
+  BEER,
   setupPartyVenue,
   split,
   statusOf,
@@ -472,7 +473,7 @@ describe("A803 bill numbers: tables", () => {
     const t2 = await v.table("S1 b");
     const { partyId, tabId } = await seat(v, t1);
     await join(v, partyId, t2);
-    await order(v, tabId, "Water", "Flan", "Caña");
+    await order(v, tabId, "Water", "Flan", BEER);
     const second = await split(v, partyId, tabId, [1]);
     const third = await split(v, partyId, tabId, [2]);
     const command = await commandFor(v, partyId);
@@ -614,7 +615,7 @@ describe("A803 bill numbers: tables", () => {
     const t2 = await v.table("S9 b");
     const { partyId, tabId } = await seat(v, t1);
     await join(v, partyId, t2);
-    await order(v, tabId, "Water", "Flan", "Caña");
+    await order(v, tabId, "Water", "Flan", BEER);
     const second = await split(v, partyId, tabId, [1]);
     const third = await split(v, partyId, tabId, [2]);
     await placeByHand(v, third);

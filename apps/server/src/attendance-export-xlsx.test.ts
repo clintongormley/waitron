@@ -32,7 +32,7 @@ function document(value: string | number | boolean | null): RecordExportDocument
 
 describe("working-time Excel", () => {
   it("round-trips the selected columns and rows", async () => {
-    const input = { ...attendanceExportFixture(), title: "Registro de jornada" };
+    const input = { ...attendanceExportFixture(), title: "Working time record" };
     const xml = worksheetText(await renderAttendanceXlsx(input));
     const [header, ...rows] = worksheetRows(xml);
     expect(header).toEqual([

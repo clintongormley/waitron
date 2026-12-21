@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 655;
+const STILL_TO_CLEAN_COUNT = 624;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -331,19 +331,36 @@ describe("the lists", () => {
       "apps/server/scripts/bench/measure.ts",
       "apps/server/scripts/bench/trading-day.test.ts",
       "apps/server/scripts/receipt-look.ts",
+      "apps/server/src/attendance-email.test.ts",
+      "apps/server/src/attendance-export-api.test.ts",
+      "apps/server/src/attendance-export-pdf.test.ts",
+      "apps/server/src/attendance-export-xlsx.test.ts",
+      "apps/server/src/attendance-rota.test.ts",
       "apps/server/src/bill-reopen-close-first.test.ts",
       "apps/server/src/bill-reopen-full-invoice-close.test.ts",
       "apps/server/src/first-setup-start-again-hour.test.ts",
+      "apps/server/src/floor-today-name.test.ts",
       "apps/server/src/guide-box-word.test.ts",
       "apps/server/src/invoice-corrections.test.ts",
       "apps/server/src/log-personal-data.ts",
       "apps/server/src/move-bill.dining.test.ts",
+      "apps/server/src/order-creation-zone.test.ts",
+      "apps/server/src/orders-api.test.ts",
+      "apps/server/src/orders-list.test.ts",
+      "apps/server/src/party-bill-actions.test.ts",
       "apps/server/src/reissue-corrections.test.ts",
+      "apps/server/src/report-api.categories.test.ts",
       "apps/server/src/return-records.real.test.ts",
       "apps/server/src/tax-office-list.kinds.e2e.test.ts",
       "apps/server/src/testing/later-sale-date-fixture.ts",
       "apps/server/src/testing/stream-loop-scenario.ts",
       "apps/server/src/upgrade-sale.test.ts",
+      "apps/server/src/zone-bill-payment-boundaries.test.ts",
+      "apps/server/src/zone-core-capabilities.test.ts",
+      "apps/server/src/zone-economic-boundaries.test.ts",
+      "apps/server/src/zone-preservation.restore.test.ts",
+      "apps/server/src/zone-preservation.test.ts",
+      "apps/server/src/zone-script-callers.test.ts",
       "apps/till/src/state/printer-order.test.ts",
       "packages/country-packs/src/registry.test.ts",
       "packages/country-packs/src/starter-languages.test.ts",

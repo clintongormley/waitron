@@ -670,10 +670,10 @@ describe("a word search", () => {
   it("finds a bill with no party name by its table, and never by the word null", async () => {
     const { tabId, tableId } = await seatedWith(venue);
     await withTransaction(venue.db, (tx) =>
-      tx.update(diningTables).set({ label: "Terraza 4" }).where(eq(diningTables.id, tableId)),
+      tx.update(diningTables).set({ label: "Terrace 4" }).where(eq(diningTables.id, tableId)),
     );
     expect((await rowOf(tabId)).partyName).toBeNull();
-    expect((await search("terraza")).ids).toEqual([tabId]);
+    expect((await search("terrace")).ids).toEqual([tabId]);
     expect((await search("null")).ids).not.toContain(tabId);
   });
 

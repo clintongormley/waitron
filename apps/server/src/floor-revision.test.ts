@@ -304,7 +304,7 @@ describe("roomPrints", () => {
     await inTx(v, (tx) =>
       tx
         .update(tableMerges)
-        .set({ name: `García birthday ${randomUUID().slice(0, 6)}` })
+        .set({ name: `Smith birthday ${randomUUID().slice(0, 6)}` })
         .where(eq(tableMerges.id, joinId)),
     );
 

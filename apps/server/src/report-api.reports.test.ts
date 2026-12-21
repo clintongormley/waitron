@@ -57,7 +57,7 @@ const SEED = {
     // text instead of the staff name would fail here.
     line: {
       name: "Omelette",
-      descriptions: { "es-ES": "Tortilla francesa" },
+      descriptions: { "es-ES": "Plain omelette" },
       quantity: "2.000",
       total: "10.00",
     },
@@ -72,7 +72,7 @@ const SEED = {
     tipAmount: "1.00",
     line: {
       name: "Mineral water",
-      descriptions: { "es-ES": "Agua mineral" },
+      descriptions: { "es-ES": "Bottled water" },
       quantity: "1.000",
       total: "2.00",
     },
@@ -158,7 +158,7 @@ async function seedVariantDay(db: Database, invoiceNumber: number): Promise<void
     .returning({ id: sales.id });
   const parent = {
     name: "Wine by the glass",
-    descriptions: { "es-ES": "Vino por copas" },
+    descriptions: { "es-ES": "House wine by the glass" },
     kitchenName: "WINE",
   };
   await db.insert(saleLines).values([
@@ -167,7 +167,7 @@ async function seedVariantDay(db: Database, invoiceNumber: number): Promise<void
       lineNo: 1,
       ...parent,
       variantName: "125 ml",
-      variantDescriptions: { "es-ES": "Copa pequeña" },
+      variantDescriptions: { "es-ES": "Small glass" },
       variantKitchenName: "V125",
       quantity: stringToThousandths("2.000"),
       unitPrice: stringToCents("4.00"),
@@ -179,7 +179,7 @@ async function seedVariantDay(db: Database, invoiceNumber: number): Promise<void
       lineNo: 2,
       ...parent,
       variantName: "175 ml",
-      variantDescriptions: { "es-ES": "Copa grande" },
+      variantDescriptions: { "es-ES": "Large glass" },
       variantKitchenName: "V175",
       quantity: stringToThousandths("3.000"),
       unitPrice: stringToCents("5.50"),
@@ -508,7 +508,7 @@ describe("mountReportApi — boxes taken over from", () => {
       saleId: sale!.id,
       lineNo: 1,
       name: "Bread",
-      descriptions: { "es-ES": "Pan" },
+      descriptions: { "es-ES": "Fresh bread" },
       quantity: stringToThousandths("1.000"),
       unitPrice: stringToCents(net),
       vatRate: stringToBasisPoints("10.00"),

@@ -190,11 +190,11 @@ describe("accepted order attendance", () => {
         tx,
         {
           name: "Cooked",
-          customerName: { es: "Cocción" },
+          customerName: { es: "Cooking preference" },
           kitchenName: "COOK",
           labels: [
-            { name: "Rare", customerName: { es: "Poco hecho" }, kitchenName: "RARE" },
-            { name: "Well", customerName: { es: "Hecho" }, kitchenName: "WELL" },
+            { name: "Rare", customerName: { es: "Lightly cooked" }, kitchenName: "RARE" },
+            { name: "Well", customerName: { es: "Well done" }, kitchenName: "WELL" },
           ],
         },
         "es-ES",
@@ -236,7 +236,7 @@ describe("accepted order attendance", () => {
         tx,
         {
           name: "Side",
-          customerName: { es: "Acompañamiento" },
+          customerName: { es: "Side dish" },
           kitchenName: "SIDE",
           minPicks: 0,
           maxPicks: 1,

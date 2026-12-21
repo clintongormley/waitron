@@ -57,7 +57,7 @@ const SEED = {
   // too but never read by top-sellers (a sales report shows the staff name, see
   // `docs/developers/products.md`), so a test that reads the customer text instead would fail here.
   name: "Coffee",
-  descriptions: { "es-ES": "Café con leche" },
+  descriptions: { "es-ES": "Coffee with milk" },
 } as const;
 
 /** Seed one sale, its tender and one sale_line on TODAY's business day. */

@@ -137,7 +137,7 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     const beer = await createProduct(tx, {
       categoryId: drinks.id,
       name: "Draft beer",
-      customerName: { [LOCALE]: "Caña de cerveza" },
+      customerName: { [LOCALE]: "Glass of beer" },
       kitchenName: "BAR BEER",
       pricingUnit: "each",
       unitPrice: "3.00",

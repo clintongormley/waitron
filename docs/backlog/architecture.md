@@ -663,6 +663,8 @@ also qualifies the historical operation-description references in this section.
   wording and accented-character samples remain.
   Native server floor-annotation and kitchen/floor read-model suites use English location,
   operation, station, table and contact samples; their Spanish locale keys remain.
+  Server attendance, bill, floor, order, party, report and time zone tests keep the translated
+  output, accented inputs, shared table labels and module names listed in `KEEPS_NON_ENGLISH`.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`.

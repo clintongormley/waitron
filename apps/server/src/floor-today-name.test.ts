@@ -139,7 +139,7 @@ describe("nameToday", () => {
   it("names the group, not the member, when the table is in one", async () => {
     const { table } = await LONG_TABLE();
     await pushBarOntoLong(table);
-    const name = suffixed("García birthday");
+    const name = suffixed("Smith birthday");
 
     await rename(table.c4!, name);
 
@@ -255,7 +255,7 @@ describe("nameToday leaves a name it already has alone, even when another table 
   it("a group", async () => {
     const { table } = await LONG_TABLE();
     await pushBarOntoLong(table);
-    const name = suffixed("García birthday");
+    const name = suffixed("Smith birthday");
     await rename(table.c4!, name);
     await writeName(table.c3!, name);
     const before = await everything();
@@ -320,7 +320,7 @@ describe("nameToday refuses a name in use, writing nothing", () => {
   it("another group's today's name", async () => {
     const first = await LONG_TABLE();
     await pushBarOntoLong(first.table);
-    const name = suffixed("García birthday");
+    const name = suffixed("Smith birthday");
     await rename(first.table.bar!, name);
     const { table } = await LONG_TABLE();
     const before = await everything();
@@ -570,12 +570,12 @@ describe("what moves, ends or keeps today's name", () => {
     expect(await nameOf(table.bar!)).toBe(bar);
   });
 
-  it("the group García birthday keeps its name when Split tables… takes only Bar and three stay (keeps)", async () => {
+  it("the group Smith birthday keeps its name when Split tables… takes only Bar and three stay (keeps)", async () => {
     const { table } = await LONG_TABLE(MORE);
     await push(table.window!, table.bar!, 6);
     await push(table.c6!, table.bar!, 8);
     await push(table.t9!, table.bar!, 12);
-    const group = suffixed("García birthday");
+    const group = suffixed("Smith birthday");
     await rename(table.bar!, group);
 
     await inTx(v, (tx) =>
@@ -591,10 +591,10 @@ describe("what moves, ends or keeps today's name", () => {
     expect(await groupName(table.window!)).toBe(group);
   });
 
-  it("the group García birthday keeps its name when Counter 6 is pushed onto it (keeps)", async () => {
+  it("the group Smith birthday keeps its name when Counter 6 is pushed onto it (keeps)", async () => {
     const { table } = await LONG_TABLE(MORE);
     await push(table.window!, table.bar!, 6);
-    const group = suffixed("García birthday");
+    const group = suffixed("Smith birthday");
     await rename(table.bar!, group);
 
     await push(table.c6!, table.bar!, 8);
@@ -635,10 +635,10 @@ describe("what moves, ends or keeps today's name", () => {
     expect(await groupName(table.c3!)).toBe(long);
   });
 
-  it("Move guests from the group García birthday to Table 9 leaves the group, free, with its name (keeps)", async () => {
+  it("Move guests from the group Smith birthday to Table 9 leaves the group, free, with its name (keeps)", async () => {
     const { table } = await LONG_TABLE(MORE);
     await push(table.window!, table.bar!, 6);
-    const group = suffixed("García birthday");
+    const group = suffixed("Smith birthday");
     await rename(table.bar!, group);
     const { partyId } = await seat(v, table.bar!);
 
@@ -713,7 +713,7 @@ describe("a reset clears today's name", () => {
         free: true,
       }),
     );
-    await rename(table.bar!, suffixed("García birthday"));
+    await rename(table.bar!, suffixed("Smith birthday"));
     for (const key of ["window"]) await leftOn(table[key]!, suffixed("Left"));
     const { joinId } = (await mergeOf(v, table.bar!))!;
 
@@ -731,7 +731,7 @@ describe("a reset clears today's name", () => {
     const window = suffixed("Window");
     await rename(table.bar!, window);
     await pushBarOntoLong(table);
-    const group = suffixed("García birthday");
+    const group = suffixed("Smith birthday");
     await rename(table.bar!, group);
     for (const key of ["c3", "c4", "c5"]) await leftOn(table[key]!, suffixed("Left"));
     const { joinId } = (await mergeOf(v, table.bar!))!;

@@ -323,7 +323,7 @@ describe("the till's table-state answer carries today's names", () => {
     );
     const { joinId } = (await mergeOf(v, grouped.table.bar!))!;
     const tableName = fresh("Window seat");
-    const groupName = fresh("García birthday");
+    const groupName = fresh("Smith birthday");
     await inTx(v, async (tx) => {
       await tx
         .update(diningTables)
