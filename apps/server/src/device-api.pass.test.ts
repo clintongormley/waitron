@@ -1084,6 +1084,28 @@ describe("A773 pass release: route", () => {
     expect(await f.jobs()).toBe(1);
   });
 
+  it("accepts Fire Undo only from the display that fired and restores the card on both", async () => {
+    const f = await releaseFixture();
+    const profile = await f.savedProfile(FULL);
+    const display = await kdsOn(f, profile);
+    const other = await kdsOn(f, profile, "Other pass");
+    await requested(f);
+    const fire = askOf((await card(f.app, display.cookie))[0]!);
+    expect((await release(f.app, display.cookie, fire)).status).toBe(200);
+    expect(await card(f.app, other.cookie)).toEqual([]);
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    await refused(f, () => release(f.app, other.cookie, undo), 409, {
+      code: "ticket.pass_context_changed",
+    });
+    const answer = await release(f.app, display.cookie, undo);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ releasedTicketItemIds: [] });
+    for (const screen of [display, other])
+      expect(await card(f.app, screen.cookie)).toMatchObject([
+        { target: fire.target, releaseTicketItemIds: fire.ticketItemIds },
+      ]);
+  });
+
   it("refuses a profile without prepare-orders or run-the-pass, and a device with no pass screen", async () => {
     const f = await releaseFixture();
     await requested(f);
