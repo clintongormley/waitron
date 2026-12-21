@@ -93,7 +93,7 @@ Nun móbil, escolle o documento polo número no menú da fila da reserva.
 
 Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
-para conservar os cartos ou **Devolver** o importe **en efectivo** para rexistrar a devolución en efectivo.
+o importe para conservar os cartos ou **Devolver** o importe **en efectivo** para rexistrar a devolución en efectivo.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
 o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba.
 
