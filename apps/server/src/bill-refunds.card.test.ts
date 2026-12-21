@@ -1905,7 +1905,7 @@ describe("one resolver at a time", () => {
       managerCookie,
       "POST",
       `/management-api/payments/bill-refunds/${row!.id}/attest`,
-      { outcome: "failed", note: "El panel no muestra nada", pin: "1234" },
+      { outcome: "failed", note: "The dashboard shows nothing", pin: "1234" },
     );
     await runLoop();
     release();
@@ -2867,7 +2867,7 @@ describe("the refund attestation checks the manager's PIN before the write lock 
 const send = observedOrderSender(() => venue.db, rawSend);
 
 describe("a stuck refund's outcome is a Give cash refunds decision", () => {
-  const NOTE = "The SumUp dashboard shows refund as REFUNDED";
+  const NOTE = "The SumUp dashboard shows the refund as REFUNDED";
   const holding = (permissions: string[]) =>
     sessionHolding(venue.db, permissions, { pinHash: fixturePinHash("4321") });
 

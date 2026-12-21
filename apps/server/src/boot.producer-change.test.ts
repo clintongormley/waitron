@@ -85,7 +85,7 @@ beforeAll(async () => {
     .insert(taxpayer)
     .values({ id: 1, country: "ES", taxId: "89890001K", legalName: "Producer Change SL" });
   await seedVenueSettings(db, {
-    name: "Barra",
+    name: "Counter service",
     invoiceLocales: ["en"],
   });
   await seedBusinessDay(db, {});

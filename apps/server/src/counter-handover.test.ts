@@ -70,7 +70,7 @@ useVenueDb({
     };
     for (const mode of ["ticket_then_pay", "prepay"] as const) {
       zones[mode] = await inTx(venue, async (tx) => {
-        const [zone] = [await seedZone(tx, { name: `Barra ${mode}` })];
+        const [zone] = [await seedZone(tx, { name: `Counter ${mode}` })];
         await offerProducts(tx, {
           zone: { zoneId: zone!.id },
           orderStart: "counter",
@@ -397,7 +397,7 @@ async function creditWholeInvoice(billId: string): Promise<void> {
       pin: "1234",
     });
     await recordCorrection(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(series!.id),

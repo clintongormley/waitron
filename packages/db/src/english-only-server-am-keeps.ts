@@ -74,7 +74,7 @@ export const SERVER_AM_KEEPS = {
   },
   "apps/server/src/connection-bootstrap-page.test.ts": {
     reason: "Spanish certificate instructions, language link and connection errors",
-    findings: 10,
+    findings: 7,
   },
   "apps/server/src/content-translations-api.test.ts": { reason: BYTE_LIMIT, findings: 1 },
   "apps/server/src/demo-seed.db.test.ts": { reason: VERIFACTU_NAMES, findings: 4 },

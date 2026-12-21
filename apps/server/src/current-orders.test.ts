@@ -131,7 +131,7 @@ beforeAll(() => {
 const inTx = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransaction(suite.db, fn);
 
 const DISHES = {
-  croquetas: "8.00",
+  croquettes: "8.00",
   steak: "22.00",
   sauce: "1.50",
   flan: "5.00",
@@ -391,10 +391,10 @@ async function at<R>(iso: string, fn: () => Promise<R>): Promise<R> {
   }
 }
 
-/** Groups 1–2 fired (Croquetas, Steak ×2), groups 3–4 held (Flan, then Water), on one party. */
+/** Groups 1–2 fired (Croquettes, Steak ×2), groups 3–4 held (Flan, then Water), on one party. */
 async function fourGroups(v: Venue) {
   const s = await seated(v);
-  const g1 = await group(v, s.partyId, "fire", [timedLine(v, "croquetas")]);
+  const g1 = await group(v, s.partyId, "fire", [timedLine(v, "croquettes")]);
   const g2 = await groupedGroup(v, s, "fire", [timedLine(v, "steak", "2")]);
   const [course] = await suite.db
     .select({ id: kitchenCourses.id, name: kitchenCourses.name })
@@ -590,7 +590,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
   it("gives the Floor the first held group's reminder, dated from the served course", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquetas")]);
+    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquettes")]);
     await at(T(5), () => serveGroup(v, s.partyId, starters.id));
     const mains = await group(v, s.partyId, "hold", [line(v, "steak", "4")]);
     await group(v, s.partyId, "hold", [line(v, "flan", "2")]);
@@ -611,11 +611,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
       const courseId =
         timing === "any-time" ? (await inTx((tx) => createCourse(tx, drinks))).id : null;
       await group(v, s.partyId, "fire", [
-        { ...line(v, "croquetas"), courseId: starters },
+        { ...line(v, "croquettes"), courseId: starters },
         { ...line(v, "water"), courseId },
       ]);
       const main = await group(v, s.partyId, "hold", [line(v, "steak")]);
-      const starter = (await linesByName(s.partyId)).find((item) => item.name === "croquetas")!;
+      const starter = (await linesByName(s.partyId)).find((item) => item.name === "croquettes")!;
       await at(T(5), () => serve(v, s.partyId, [{ lineId: starter.id, quantity: "1" }]));
       const reminder = { groupId: main.id, dueAt: T(15) };
       expect(await floorReminder(s.tableId)).toEqual(reminder);
@@ -674,7 +674,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
   it("takes the mixed group’s reminder from its earliest course, even after that course is retired", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const first = await group(v, s.partyId, "fire", [timedLine(v, "croquetas")]);
+    const first = await group(v, s.partyId, "fire", [timedLine(v, "croquettes")]);
     await at(T(5), () => serveGroup(v, s.partyId, first.id));
     const a = await inTx((tx) => createCourse(tx, { name: "Early course", displayOrder: 20 }));
     const b = await inTx((tx) => createCourse(tx, { name: "Late course", displayOrder: 30 }));
@@ -697,7 +697,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
   it("names the remaining held course after a paid dish is cancelled", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquetas")]);
+    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquettes")]);
     await at(T(5), () => serveGroup(v, s.partyId, starters.id));
     const [early, late] = await inTx(async (tx) => [
       await createCourse(tx, { name: "Early course", displayOrder: 20, warnMinutes: 25 }),
@@ -839,7 +839,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
   it("clears the snooze of a group reordered FORWARD, which a merge left behind the waiting one", async () => {
     const v = await setupVenue();
     const a = await seated(v);
-    const aFired = await group(v, a.partyId, "fire", [timedLine(v, "croquetas")]);
+    const aFired = await group(v, a.partyId, "fire", [timedLine(v, "croquettes")]);
     const aHeld = await group(v, a.partyId, "hold", [line(v, "flan")]);
     await at(T(0), () => serveGroup(v, a.partyId, aFired.id));
     const b = await seated(v);
@@ -908,7 +908,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);
     const bare = await seated(v);
-    await group(v, bare.partyId, "fire", [line(v, "croquetas")]);
+    await group(v, bare.partyId, "fire", [line(v, "croquettes")]);
     await inTx((tx) => setCourseWarningMinutes(tx, 25));
 
     expect(await floorReminder(s.tableId)).toEqual({
@@ -1270,7 +1270,7 @@ describe("unsnoozeReminder (D8, D11, D19)", () => {
   it("clears a merged group's leftover snooze only once it is the one waiting, which then falls due at its normal time", async () => {
     const v = await setupVenue();
     const a = await seated(v);
-    const aFired = await group(v, a.partyId, "fire", [timedLine(v, "croquetas")]);
+    const aFired = await group(v, a.partyId, "fire", [timedLine(v, "croquettes")]);
     const aHeld = await group(v, a.partyId, "hold", [timedLine(v, "flan")]);
     await at(T(0), () => serveGroup(v, a.partyId, aFired.id));
     const b = await seated(v);
@@ -1348,12 +1348,12 @@ describe("readCurrentOrders (spec §4)", () => {
   it("keeps a sent whole portion classified as such after a change to a measure", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    await group(v, s.partyId, "fire", [line(v, "croquetas", "2")]);
+    await group(v, s.partyId, "fire", [line(v, "croquettes", "2")]);
     await inTx(async (tx) => {
       const [offer] = await tx
         .select({ productId: menuItems.productId })
         .from(menuItems)
-        .where(eq(menuItems.id, v.offer("croquetas")));
+        .where(eq(menuItems.id, v.offer("croquettes")));
       const unit = await createUnit(
         tx,
         {
@@ -1584,7 +1584,7 @@ describe("readCurrentOrders (spec §4)", () => {
     const v = await setupVenue();
     const s = await seated(v);
     const course = await inTx((tx) => createCourse(tx, { name: "Starters" }));
-    const starter = { ...line(v, "croquetas"), courseId: course.id };
+    const starter = { ...line(v, "croquettes"), courseId: course.id };
     const first = await at(T(0), () => group(v, s.partyId, "fire", [starter, line(v, "flan")]));
     const next = await at(T(2), () => group(v, s.partyId, "fire", [starter]));
     const orders = await currentOrders(s.partyId);
@@ -1605,11 +1605,11 @@ describe("readCurrentOrders (spec §4)", () => {
     const v = await setupVenue();
     const s = await seated(v);
     const starters = await group(v, s.partyId, "fire", [
-      line(v, "croquetas", "3"),
+      line(v, "croquettes", "3"),
       line(v, "water"),
     ]);
     const [splitPortion, croqLine, untouched] = (await linesByName(s.partyId))
-      .filter((l) => l.name === "croquetas")
+      .filter((l) => l.name === "croquettes")
       .sort((a, b) => a.lineNo - b.lineNo);
     const { billId: checkId } = await inTx(async (tx) =>
       splitBill(tx, v.cfg, s.tabId, [{ lineNo: splitPortion!.lineNo, quantity: "1" }], {
@@ -1644,7 +1644,7 @@ describe("readCurrentOrders (spec §4)", () => {
     const lines = await linesByName(s.partyId);
     const named = (name: string, bill: string) =>
       lines.find((l) => l.name === name && l.workingOrderId === bill)!;
-    const split = named("croquetas", checkId);
+    const split = named("croquettes", checkId);
     const steak = named("steak", laterTab);
     const sauce = lines.find((l) => l.parentLineId === steak.id)!;
     const flan = named("flan", laterTab);
@@ -1694,7 +1694,7 @@ describe("readCurrentOrders (spec §4)", () => {
               billStatus: "settled",
               workingOrderId: s.tabId,
               lineNo: croqLine!.lineNo,
-              name: "croquetas",
+              name: "croquettes",
               servedQuantity: "1.000",
               servedAt: expect.any(String),
               kitchen: {
@@ -1715,7 +1715,7 @@ describe("readCurrentOrders (spec §4)", () => {
               billStatus: "settled",
               workingOrderId: s.tabId,
               lineNo: untouched!.lineNo,
-              name: "croquetas",
+              name: "croquettes",
               kitchen: {
                 state: "queued",
                 phase: "waiting",
@@ -1742,7 +1742,7 @@ describe("readCurrentOrders (spec §4)", () => {
               sentAt: expect.any(String),
               nutrition: { allergens: null, dietaryDeclarations: [] },
               workingOrderId: checkId,
-              name: "croquetas",
+              name: "croquettes",
               kitchen: {
                 state: "queued",
                 phase: "waiting",
@@ -1821,7 +1821,7 @@ describe("readCurrentOrders (spec §4)", () => {
   it("reports a fired item at a station that never records ready as fired, with its fired time, and never ready", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const starters = await group(v, s.partyId, "fire", [line(v, "croquetas")]);
+    const starters = await group(v, s.partyId, "fire", [line(v, "croquettes")]);
     const mains = await group(v, s.partyId, "fire", [line(v, "steak")]);
     const command = await args(s.partyId);
     await inTx((tx) => bumpGroupReady(tx, s.partyId, mains.id, command));
@@ -1854,7 +1854,7 @@ describe("readCurrentOrders (spec §4)", () => {
   it("shows a served row fully served beside released work", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const starters = await group(v, s.partyId, "fire", [line(v, "croquetas", "2")]);
+    const starters = await group(v, s.partyId, "fire", [line(v, "croquettes", "2")]);
     await serveGroup(v, s.partyId, starters.id);
     const mains = await group(v, s.partyId, "fire", [line(v, "steak")]);
     const steak = (await linesByName(s.partyId)).find((l) => l.name === "steak")!;
@@ -1913,7 +1913,7 @@ describe("a party another was merged into", () => {
   it("reads the merged party's groups and its paid bill's rows as its own", async () => {
     const v = await setupVenue();
     const a = await seated(v);
-    const starters = await group(v, a.partyId, "fire", [line(v, "croquetas")]);
+    const starters = await group(v, a.partyId, "fire", [line(v, "croquettes")]);
     const b = await seated(v);
     const dessert = await group(v, b.partyId, "fire", [line(v, "flan")]);
     await paySavedBillInCash(
@@ -1948,7 +1948,7 @@ describe("a party another was merged into", () => {
     const read = await currentOrders(a.partyId);
 
     expect(read.groups.map((g) => [g.id, g.rows.map((r) => [r.name, r.workingOrderId])])).toEqual([
-      [starters.id, [["croquetas", a.tabId]]],
+      [starters.id, [["croquettes", a.tabId]]],
       [dessert.id, [["flan", b.tabId]]],
       [drinks.id, [["water", a.tabId]]],
     ]);
@@ -1964,12 +1964,12 @@ describe("an abandoned bill", () => {
     const v = await setupVenue();
     const s = await seated(v);
     const starters = await groupedGroup(v, s, "fire", [
-      timedLine(v, "croquetas"),
-      timedLine(v, "croquetas"),
+      timedLine(v, "croquettes"),
+      timedLine(v, "croquettes"),
     ]);
     const desserts = await group(v, s.partyId, "hold", [line(v, "flan")]);
     const [croq, moved] = (await linesByName(s.partyId))
-      .filter((l) => l.name === "croquetas")
+      .filter((l) => l.name === "croquettes")
       .sort((a, b) => a.lineNo - b.lineNo);
     const { billId: checkId } = await inTx(async (tx) =>
       splitBill(tx, v.cfg, s.tabId, [{ lineNo: moved!.lineNo }], {
@@ -2001,7 +2001,7 @@ describe("a party that has left", () => {
   it("still reads its groups, with no reminder, since nothing can fire or snooze them now", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquetas")]);
+    const starters = await group(v, s.partyId, "fire", [timedLine(v, "croquettes")]);
     const desserts = await group(v, s.partyId, "hold", [line(v, "flan")]);
     await at(T(0), () => serveGroup(v, s.partyId, starters.id));
     expect((await currentOrders(s.partyId)).reminder).toEqual({
@@ -2102,7 +2102,7 @@ describe("where each submission's groups go (spec §3)", () => {
   it("numbers a draft's partial sends, and drafts sent after them, in the order they were sent", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const alex = await save(s.partyId, ALEX, [item(v, "croquetas"), item(v, "steak")]);
+    const alex = await save(s.partyId, ALEX, [item(v, "croquettes"), item(v, "steak")]);
     const miaBillId = await inTx(async (tx) => {
       const bill = await seedWorkingOrder(tx, {
         source: "dashboard",
@@ -2122,7 +2122,7 @@ describe("where each submission's groups go (spec §3)", () => {
     await submit(v, s.partyId, dessert, [{ lineIds: [dessert.lines[0]!.id], release: "hold" }]);
 
     expect(await placed(s.partyId)).toEqual([
-      [1, "fired", ["croquetas"]],
+      [1, "fired", ["croquettes"]],
       [2, "fired", ["water"]],
       [3, "held", ["steak"]],
       [4, "held", ["flan"]],
@@ -2137,7 +2137,7 @@ describe("where each submission's groups go (spec §3)", () => {
       submitGroups(tx, v.cfg, s.partyId, {
         ...first,
         groups: [
-          { release: "fire", lines: [line(v, "croquetas")] },
+          { release: "fire", lines: [line(v, "croquettes")] },
           { release: "hold", lines: [line(v, "steak")] },
         ],
       }),
@@ -2152,7 +2152,7 @@ describe("where each submission's groups go (spec §3)", () => {
     );
 
     expect(await placed(s.partyId)).toEqual([
-      [1, "fired", ["croquetas"]],
+      [1, "fired", ["croquettes"]],
       [2, "held", ["steak", "flan"]],
     ]);
   });
@@ -2200,7 +2200,7 @@ describe("when each group was sent and who sent it (spec §4; owner 2026-09-28)"
     const s = await seated(v);
     const alex = await staff("Alex");
     const starters = await at(T(0), () =>
-      submitAs(v, s.partyId, alex, "fire", [line(v, "croquetas")]),
+      submitAs(v, s.partyId, alex, "fire", [line(v, "croquettes")]),
     );
 
     const { firedAt } = await stored(starters.id);

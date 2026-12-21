@@ -394,7 +394,7 @@ it.each(["en", "es"] as const)(
       const guidance =
         locale === "en"
           ? "The connection could not be set up. This page cannot fix every certificate problem."
-          : "No se ha podido configurar la conexión. Esta página no puede reparar todos los problemas de certificados.";
+          : CONNECTION_TEXT.es.failed;
       await open(
         page,
         { state: "refused", trust: "retained", caAvailable: false },
@@ -557,7 +557,7 @@ it.each([
       expect(await page.locator("#connection-status").textContent()).toBe(
         locale === "en"
           ? "This page cannot repair a standby box’s secure connection. Switch the standby box off and on: as it starts, it renews a certificate that no longer matches its name or address."
-          : "Esta página no puede reparar la conexión segura de un servidor en espera. Apaga y enciende el servidor en espera: al arrancar, renueva el certificado si ya no coincide con su nombre o su dirección.",
+          : CONNECTION_TEXT.es.serverOnly,
       );
       expect(await page.locator("#connection-repair, #connection-reconnect").count()).toBe(0);
       expect(await page.locator("#connection-certificate").isVisible()).toBe(true);
