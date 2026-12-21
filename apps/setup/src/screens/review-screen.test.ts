@@ -89,9 +89,11 @@ it("shows the unreadable reply literally above the refusal until retry", async (
   expect(preview.element().textContent?.split("\n").slice(1).join("\n")).toBe(body);
   const box = q(el, "wt-text-preview")!;
   expect(box.nextElementSibling).toBe(q(el, "wt-form-actions"));
-  expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
-  box.scrollTop = 100;
-  expect(box.scrollTop).toBe(100);
+  const region = preview.element() as HTMLElement;
+  expect(region.scrollHeight).toBeGreaterThan(region.clientHeight);
+  region.scrollTop = 100;
+  expect(region.scrollTop).toBe(100);
+  expect(getComputedStyle(box).overflow).toBe("visible");
   el.fiscalResult = undefined;
   await el.updateComplete;
   expect(actionRefusal(el)).toBeNull();
@@ -248,8 +250,6 @@ describe("setup-review-screen's explanations", () => {
         const heights: { label: string; height: number }[] = [];
         for (const dt of el.shadowRoot!.querySelectorAll<HTMLElement>("dt")) {
           const dd = dt.nextElementSibling as HTMLElement;
-          // The certificate's value carries its own Edit button, which is taller than a line of text.
-          if (dd.querySelector("[data-test=edit-cert]")) continue;
           const top = Math.min(dt.getBoundingClientRect().top, dd.getBoundingClientRect().top);
           const bottom = Math.max(
             dt.getBoundingClientRect().bottom,

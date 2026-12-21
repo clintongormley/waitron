@@ -273,7 +273,8 @@ it.each([
     expect(claims(requests)).toHaveLength(1);
   },
 );
-it("keeps a refused replacement for an abandoned setup on the owner step", async () => {
+it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (scenario) => {
+  let attempts = 0;
   let abandoned = false;
   const { app, requests } = await mount({
     intercept(path) {
@@ -283,7 +284,17 @@ it("keeps a refused replacement for an abandoned setup on the owner step", async
       }
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: venue.taxId, legalName: "Certificate Company" });
-      if (path.endsWith("/claim") && abandoned) return sameTaxIdRefusal();
+      if (path.endsWith("/claim") && abandoned) {
+        if (scenario === "refused claim") return sameTaxIdRefusal();
+        const state = {
+          ...initial,
+          attemptId: "bd185bdc-b7dd-4abb-991a-a9c3d613d38f",
+          revision: ++attempts,
+        };
+        return Response.json({ state, capability: "B".repeat(43), ownerGeneration: 1 });
+      }
+      if (path.endsWith("/fiscal-test") && attempts === 1)
+        return Response.json({ status: "uncertain" });
     },
   });
   await liveVenue(app);
@@ -306,6 +317,18 @@ it("keeps a refused replacement for an abandoned setup on the owner step", async
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
   await expect.poll(() => claims(requests)).toHaveLength(2);
+  if (scenario === "retry") {
+    clickStep(await screen(app, "review"), "provision");
+    const allocation = await screen(app, "first-setup");
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toHaveLength(2);
+    allocation.dispatchEvent(
+      new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
+    );
+    clickStep(await screen(app, "review"), "back");
+    clickStep(await screen(app, "email"), "back");
+    expect(ownerWords(await screen(app, "first-owner"))).toContain("frozen");
+    return;
+  }
   const refused = await screen(app, "first-owner");
   await expect.poll(() => ownerWords(refused)).toBe("Request unsuccessful, please try again.");
   expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
@@ -361,7 +384,7 @@ async function reloadHoldingKey(intercept?: Intercept) {
     .toBe(false);
   return mount({ claimed: true, intercept });
 }
-const ownerStatus = (state: Record<string, unknown>): Intercept =>
+const ownerStatus = (state: Record<string, unknown>): NonNullable<Intercept> =>
   function (path, _body, headers) {
     if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
       return Response.json({ claimed: true, state: { ...initial, ...state } });
@@ -788,7 +811,11 @@ async function checkActivationReply({
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => ownerWords(owner))
-    .toBe("The box did not confirm the result of the setup request.");
+    .toBe(
+      status === "publication"
+        ? "Request unsuccessful, please try again."
+        : "The box did not confirm the result of the setup request.",
+    );
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(requests.find((r) => r.path.endsWith("/provision"))!.body).toEqual({
     mode: "live",
@@ -1014,7 +1041,7 @@ it.each(["abandoned", "uncertain"])(
     await expect
       .poll(() => owner.textContent)
       .toContain("The box no longer lets this page carry this setup on.");
-    expect(owner.textContent).not.toContain("cannot repeat or replace");
+    expect(owner.textContent).not.toContain("does not repeat or replace it");
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },
@@ -1624,16 +1651,21 @@ it("claims only on Provision and retests corrected details on the same attempt a
   ]);
 });
 
-it.each(["claim", "edit", "lost edit", "certificate", "recipient"])(
+it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipient"])(
   "keeps a live setup editable after a refusal: %s",
   async (failure) => {
-    let claimed = false;
+    let claimed = false,
+      lost = false;
     const { app, requests } = await mount({
       intercept(path) {
         if (path.endsWith("/certificate/inspect"))
           return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
         if (path.endsWith("/claim")) {
           if (failure === "claim" || (claimed && failure === "edit")) return sameTaxIdRefusal();
+          if (claimed && failure === "lost recipient" && !lost) {
+            lost = true;
+            return Promise.reject(new TypeError("disconnected"));
+          }
           if (claimed && failure === "lost edit")
             return Promise.reject(new TypeError("disconnected"));
           if (claimed) return Response.json({ state: { ...initial, revision: 2 } });
@@ -1670,7 +1702,7 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient"])(
         expect(actionRefusal(review)?.textContent).toContain("This certificate has expired.");
         return;
       }
-      if (failure === "recipient") {
+      if (failure.endsWith("recipient")) {
         emit(app, "setup-goto", { screen: "admin" });
         await screen(app, "admin");
         emit(app, "setup-patch", {
@@ -1686,7 +1718,7 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient"])(
         }
       }
     }
-    if (failure !== "recipient") {
+    if (!failure.endsWith("recipient")) {
       expect(
         (await screen(app, "venue"))
           .shadowRoot!.querySelector("[data-test=taxId]")
@@ -1696,8 +1728,12 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient"])(
     }
     const mail = await screen(app, "email");
     clickStep(mail, "test");
+    if (failure === "lost recipient") {
+      await expect.poll(() => actionRefusal(mail)?.textContent?.trim()).toBeTruthy();
+      clickStep(mail, "test");
+    }
     await expect.poll(() => requests.some((r) => r.path.endsWith("/email-test"))).toBe(true);
-    if (failure === "recipient") {
+    if (failure.endsWith("recipient")) {
       expect(claims(requests)[1]?.body).toMatchObject({
         venue: { admin: { email: "replacement@example.test" } },
       });
@@ -1903,3 +1939,117 @@ it("keeps the name the owner typed when switching to Preparation", async () => {
   expect(nativeInput(preparation, "taxId").readOnly).toBe(false);
   expect(nativeInput(preparation, "legalName").value).toBe("Corrected Company");
 });
+
+it.each(["reload", "reconnect", "start empty", "unchanged email"])(
+  "allows retry after %s",
+  async (kind) => {
+    let offline = false,
+      tests = 0;
+    const intercept: Intercept = (path, _body, headers) => {
+      if (offline && !path.endsWith("/offerings")) return Promise.reject(new TypeError("offline"));
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+      if (path.endsWith("/email-test")) return Response.json({ accepted: true });
+      if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Owner"))
+        return Response.json({ state: { ...initial, revision: 2 } });
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({ status: "uncertain" });
+    };
+    const { app, requests } = await mount({ intercept });
+    const cert = await certificateFirst(app);
+    if (kind === "start empty") {
+      emit(app, "setup-patch", {
+        patch: {
+          configurationImport: true,
+          venue: {
+            seriesCode: "OLD",
+            fullSeriesCode: "OLDF",
+            correctiveSeriesCode: "OLDR",
+            fullCorrectiveSeriesCode: "OLDX",
+          },
+        },
+      });
+      emit(app, "setup-patch", { patch: { configurationImport: false } });
+    }
+    await selectCertificate(cert, "file");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-advance");
+    const mail = await screen(app, "email");
+    clickStep(mail, "test");
+    await expect
+      .poll(() => mail.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
+      .toBe(false);
+    clickStep(mail, "next");
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => tests).toBe(1);
+    await screen(app, "review");
+    if (kind === "start empty") {
+      expect(claims(requests)[0]?.body).toMatchObject({
+        venue: {
+          seriesCode: "S",
+          fullSeriesCode: "F",
+          correctiveSeriesCode: "SR",
+          fullCorrectiveSeriesCode: "FR",
+        },
+      });
+      return;
+    }
+    if (kind === "reload") {
+      app.remove();
+      await expect
+        .poll(async () =>
+          (await navigator.locks.query()).held?.some((lock) =>
+            lock.name?.endsWith(initial.attemptId),
+          ),
+        )
+        .toBe(false);
+      const resumed = await mount({
+        claimed: true,
+        intercept(path, body, headers) {
+          return (
+            ownerStatus({
+              venue: { ...initial.venue, admin: { ...initial.venue.admin, locale: "es-ES" } },
+            })(path, body, headers) ?? intercept(path, body, headers)
+          );
+        },
+      });
+      const file = await screen(resumed.app, "cert");
+      await selectCertificate(file, "again");
+      clickStep(file, "next");
+      await screen(resumed.app, "venue");
+      emit(resumed.app, "setup-advance");
+      await screen(resumed.app, "email");
+      emit(resumed.app, "setup-goto", { screen: "review" });
+      clickStep(await screen(resumed.app, "review"), "provision");
+      await screen(resumed.app, "first-setup");
+      expect(claims(resumed.requests)[0]?.body).not.toHaveProperty("venue.admin.locale");
+      expect(claims(resumed.requests)[0]?.body).toMatchObject({
+        venue: { admin: { password: "", pin: "" }, legalName: venue.legalName },
+      });
+      return;
+    }
+    emit(app, "setup-goto", { screen: "venue" });
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected SL" } } });
+    emit(app, "setup-advance");
+    const again = await screen(app, "email");
+    if (kind === "unchanged email") {
+      expect(again.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(
+        false,
+      );
+      clickStep(again, "back");
+      await screen(app, "venue");
+      return;
+    }
+    emit(app, "setup-goto", { screen: "review" });
+    expect(actionRefusal(await screen(app, "review"))).toBeFalsy();
+    offline = true;
+    clickStep(await screen(app, "review"), "provision");
+    const owner = await screen(app, "first-owner");
+    offline = false;
+    owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    expect((await screen(app, "review")).shadowRoot!.textContent).toContain("Corrected SL");
+  },
+);

@@ -15,8 +15,10 @@ Choose **Start a new restaurant** in the local setup wizard and enter the admini
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
-to this same taxpayer before continuing. Complete the applicable certificate, email and separate
-preproduction readiness steps.
+to this same taxpayer before continuing. If you start empty, test your email settings and review the details. Select **Provision this box**
+to run the test with AEAT. If AEAT refuses it, you can edit the details on Review and try again.
+After a pass, complete the clock and recovery steps below and select **Provision this box** again.
+An imported configuration keeps its separate readiness step.
 The readiness sample uses its own database and grants no production identity.
 
 Review the country, location and time zone together. The box checks its clock by itself: it asks
@@ -128,7 +130,7 @@ recorded"). What the page shows when it cannot go ahead, and what it asks for:
   Proceed").
 - **The minute this box would use is already taken**. You see **Continues in 03:00**,
   counting down in minutes and seconds to the next free minute with no button
-  to press; it checks with the box again by itself and keeps the sentence up through the box's ordinary wait that follows (`first-hour.browser.test.ts`,
+  to press. The page checks again automatically and keeps the wait message visible (`first-hour.browser.test.ts`,
   "a minute in use shows one countdown, checks again quietly and keeps saying why"). If one of those
   checks is lost on the network, the countdown carries on and the page checks again about every 15
   seconds; once the countdown reaches 00:00 it stays there until a check gets through
