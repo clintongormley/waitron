@@ -1,3 +1,4 @@
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -1658,6 +1659,7 @@ describe("A669 table orchestration", () => {
       tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await endSlideOf(dialog(el)!);
     await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
     await vi.waitFor(() => expect(draft(el).sending).toBe(false));
     expect(api.submitDraft).not.toHaveBeenCalled();
