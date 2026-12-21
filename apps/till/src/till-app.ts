@@ -5868,7 +5868,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  // Reread after a lost reply. Retrying with a new submission id could keep another excess.
   async #onKeepAsTip(ask: KeepAsTipAsk): Promise<boolean> {
     const billId = this.activeTabId;
     if (billId === undefined) return false;

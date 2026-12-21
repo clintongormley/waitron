@@ -1823,6 +1823,7 @@ While Pay shows **Check again**, close Refund with **Cancel** or Esc.
 If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep €5.00 as tip**.
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
+You can’t keep an advance as a tip if it already has its own receipt.
 
 When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**
 and **Confirm payment** for €0.00 to close it.

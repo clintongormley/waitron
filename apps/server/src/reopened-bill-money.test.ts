@@ -275,6 +275,22 @@ describe("the money on a reopened bill", () => {
     expect(await moneyOf(tabId)).toEqual({ due: 2050, kept: 2050, owed: 0 });
   });
 
+  it("keeps nothing when the extra includes a receipted advance", async () => {
+    const id = await seated("Salad bowl");
+    await advance(id, "10.00");
+    await pay(id, "cash", "5.00");
+    // Seed a price below the advance without asking the till to allow that edit.
+    venue().db.run(sql`update working_order_lines set unit_price_gross = 600, line_total = 600
+      where working_order_id = ${id}`);
+    const before = await balanceOf(id);
+    expect(before).toMatchObject({ total: "6.00", overpaid: "9.00" });
+    expect(await keepAsTip(id, "9.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00", excess: "4.00" } },
+    });
+    expect(await balanceOf(id)).toEqual(before);
+  });
+
   it("keeps as a tip only the €4.50 really overpaid after €5 went back to the first card", async () => {
     const { partyId, tabId, cardId } = await settledCardBill();
     ok(await reopenInPlace(venue(), tabId));

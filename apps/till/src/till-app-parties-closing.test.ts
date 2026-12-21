@@ -2402,6 +2402,32 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()).toBeNull();
   });
 
+  it("offers Refund without Keep in Finish for someone who cannot take payments", async () => {
+    const { el } = await mountFinish({
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          { ...tabBill, outstanding: "-5.00", overpaid: "5.00", hasPayments: true },
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          total: "14.00",
+          received: "19.00",
+          outstanding: "-5.00",
+          overpaid: "5.00",
+          payments: [cardPaymentOf({ id: "card", applied: "19.00" })],
+        }),
+      ),
+    });
+    emit(await toFloor(el, ["sale.refund"]), "open-table", { tableId: "t4", seated: true });
+    await flush(el);
+    emit(tableOrder(el)!, "finish-table");
+    const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
+    await expect.poll(() => sheet()?.querySelector("[data-give-back]")).toBeTruthy();
+    expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
   it("offers the whole mixed overpayment for either action in Finish", async () => {
     const balance = balanceOf({
       total: "14.00",
