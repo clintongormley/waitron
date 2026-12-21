@@ -25,6 +25,7 @@ private key and modern encryption. The export instructions are on the certificat
 If a file exported from a Mac is still refused and the certificate is also installed in Firefox, export it from Firefox instead.
 
 When you start empty, provisioning runs the fiscal test. If AEAT refuses the certificate, select **Edit** beside the certificate on the review page and choose another file.
+If you imported a configuration, select **Back** from the fiscal test to replace the certificate, then repeat the test.
 
 If the file is for another tax ID, choose the venue's certificate. If the venue's tax ID is the
 wrong one, select **Back** and correct it. If setup says the details are frozen, select **Abandon

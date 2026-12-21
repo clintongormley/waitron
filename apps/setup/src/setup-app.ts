@@ -1687,7 +1687,7 @@ export class SetupApp extends LitElement {
   async #carryOnFirstSession(current: () => boolean): Promise<void> {
     const state = this.#firstSession!.state!;
     if (this.#editingClaim && this.#certificateIdentity) {
-      this.screen = "review";
+      this.screen = this.#acceptedMail ? "review" : "email";
       return;
     }
     this.#acceptFirstIdentity();
@@ -2099,7 +2099,8 @@ export class SetupApp extends LitElement {
       venue: {
         ...structuredClone(state.venue),
         admin: {
-          ...state.venue.admin,
+          displayName: state.venue.admin.displayName,
+          email: state.venue.admin.email,
           firstNames: state.venue.admin.firstNames ?? "",
           lastNames: state.venue.admin.lastNames ?? "",
         },
@@ -3320,8 +3321,13 @@ export class SetupApp extends LitElement {
                           this.#firstSession === firstSession
                         ) {
                           const refusal = venueRefusal(error);
-                          if (firstSession.recoveryRequired) this.screen = "first-owner";
-                          else if (refusal && this.#editingClaim) this.#backToVenue(refusal);
+                          if (firstSession.recoveryRequired) {
+                            this.firstOwnerError = this.#describeRepairError(
+                              error,
+                              "requestUnconfirmed",
+                            );
+                            this.screen = "first-owner";
+                          } else if (refusal && this.#editingClaim) this.#backToVenue(refusal);
                         }
                         throw error;
                       }
