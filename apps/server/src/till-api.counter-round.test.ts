@@ -546,74 +546,92 @@ it("sends only the new order to the kitchen and keeps parked portions at their s
   );
 });
 
-it("refuses a parked allergy before Take over when the named order has answered", async () => {
-  const { venue, id } = await sentOrder();
-  const first = await postRound(venue, id, {
-    ...(await roundRequest(venue, id)),
-    allergy: { party: { answer: "none", guests: [] }, ticks: [] },
-  });
-  expect(first.status).toBe(200);
-  const next = await roundRequest(venue, id);
-  const park = randomUUID();
-  const allergy = {
-    party: {
-      answer: "allergies" as const,
-      guests: [{ who: "May", allergens: { milk: {} }, note: null }],
-    },
-    ticks: [{ line: { kind: "submitted" as const, groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
-  };
-  const [target] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
-  await parkOrder(deps(venue), venue.cfg, {
-    id: park,
-    operatorId: venue.operatorId,
-    zoneId: target!.zoneId!,
-    unplaced: true,
-    lines: next.lines,
-    allergy,
-  });
-  const read = (orderId: string) =>
-    withTransaction(venue.db, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId }));
-  expect(await read(park)).toMatchObject({
-    answer: "allergies",
-    ticks: [{ guestId: expect.any(String) }],
-  });
-  expect(await read(id)).toMatchObject({ answer: "none" });
-  await venue.db
-    .update(workingOrders)
-    .set({ editorId: venue.adminId })
-    .where(eq(workingOrders.id, id));
-  const snapshot = async (orderId: string) => ({
-    order: (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, orderId)))[0]!,
-    lines: await orderLines(venue, orderId),
-    allergy: await read(orderId),
-    edit: await withTransaction(venue.db, (tx) => readBillEditState(tx, orderId)),
-  });
-  const source = await snapshot(park);
-  const destination = await snapshot(id);
-  expect(destination.edit.editorId).not.toBe(venue.operatorId);
-  const move = (targetRevision: number) =>
-    send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
-      partyId: null,
-      to: { counter: { zoneId: target!.zoneId } },
-      expectedEdits: [source.edit, destination.edit].sort((a, b) =>
-        a.billId.localeCompare(b.billId),
-      ),
-      placement: {
-        revision: source.order.revision,
-        targetBillId: id,
-        targetRevision,
-        guestCount: null,
-        lines: next.lines,
+it.each([true, false])(
+  "moves a parked allergy only to an unanswered named order (answered %s)",
+  async (answered) => {
+    const { venue, id } = await sentOrder();
+    if (answered) {
+      const first = await postRound(venue, id, {
+        ...(await roundRequest(venue, id)),
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      });
+      expect(first.status).toBe(200);
+    }
+    const next = await roundRequest(venue, id);
+    const park = randomUUID();
+    const allergy = {
+      party: {
+        answer: "allergies" as const,
+        guests: [{ who: "May", allergens: { milk: {} }, note: null }],
       },
+      ticks: [{ line: { kind: "submitted" as const, groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+    };
+    const [target] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+    await parkOrder(deps(venue), venue.cfg, {
+      id: park,
+      operatorId: venue.operatorId,
+      zoneId: target!.zoneId!,
+      unplaced: true,
+      lines: next.lines,
+      allergy,
     });
-  expect(await move(next.revision - 1)).toMatchObject({
-    status: 409,
-    json: { code: "working_order.out_of_date" },
-  });
-  expect(await snapshot(park)).toEqual(source);
-  expect(await snapshot(id)).toEqual(destination);
-  const result = await move(next.revision);
-  expect(result).toMatchObject({ status: 409, json: { code: "bill.allergy_answered" } });
-  expect(await snapshot(park)).toEqual(source);
-  expect(await snapshot(id)).toEqual(destination);
-});
+    const read = (orderId: string) =>
+      withTransaction(venue.db, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId }));
+    expect(await read(park)).toMatchObject({
+      answer: "allergies",
+      ticks: [{ guestId: expect.any(String) }],
+    });
+    expect(await read(id)).toMatchObject({ answer: answered ? "none" : null });
+    if (answered)
+      await venue.db
+        .update(workingOrders)
+        .set({ editorId: venue.adminId })
+        .where(eq(workingOrders.id, id));
+    const snapshot = async (orderId: string) => ({
+      order: (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, orderId)))[0]!,
+      lines: await orderLines(venue, orderId),
+      allergy: await read(orderId),
+      edit: await withTransaction(venue.db, (tx) => readBillEditState(tx, orderId)),
+    });
+    const source = await snapshot(park);
+    const destination = await snapshot(id);
+    if (answered) expect(destination.edit.editorId).not.toBe(venue.operatorId);
+    const move = (targetRevision: number) =>
+      send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
+        partyId: null,
+        to: { counter: { zoneId: target!.zoneId } },
+        expectedEdits: [source.edit, destination.edit].sort((a, b) =>
+          a.billId.localeCompare(b.billId),
+        ),
+        placement: {
+          revision: source.order.revision,
+          targetBillId: id,
+          targetRevision,
+          guestCount: null,
+          lines: next.lines,
+        },
+      });
+    expect(await move(next.revision + 1)).toMatchObject({
+      status: 409,
+      json: { code: "working_order.out_of_date" },
+    });
+    expect(await snapshot(park)).toEqual(source);
+    expect(await snapshot(id)).toEqual(destination);
+    const result = await move(next.revision);
+    if (!answered) {
+      expect(result).toMatchObject({ status: 200, json: { billId: id, partyId: null } });
+      expect((await snapshot(park)).order.status).toBe("abandoned");
+      const added = (await orderLines(venue, id)).slice(2);
+      expect(added).toMatchObject([{ name: "Croquettes", sentAt: expect.any(String) }]);
+      expect(await read(id)).toMatchObject({
+        answer: "allergies",
+        guests: [{ who: "May", allergens: { milk: {} } }],
+        ticks: [{ workingLineId: added[0]!.id }],
+      });
+      return;
+    }
+    expect(result).toMatchObject({ status: 409, json: { code: "bill.allergy_answered" } });
+    expect(await snapshot(park)).toEqual(source);
+    expect(await snapshot(id)).toEqual(destination);
+  },
+);

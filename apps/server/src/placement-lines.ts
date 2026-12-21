@@ -1,3 +1,15 @@
+import { randomUUID } from "node:crypto";
+import { requireBillEditors } from "./bill-editing.js";
+import type { MoveBillOptions } from "./move-bill.js";
+import { inheritKitchenNote } from "./order-kitchen-note.js";
+import { hasInvoice } from "./sent-order-open.js";
+import { sendCounterRound } from "./working-order-counter.js";
+import {
+  readEditableOrder,
+  requireEditableOrder,
+  refusePaymentInFlight,
+} from "./working-order-edit-state.js";
+import type { OrderAttendance } from "./working-order-context.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
@@ -7,6 +19,7 @@ import { AppError, decimalToThousandths, stringToThousandths } from "@waitron/sh
 import { requireDishSelection } from "./line-recall.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
+  draftPricingLine,
   saveDraft,
   type BillEditExpected,
   parseDraftLines,
@@ -136,7 +149,7 @@ export async function appendParkToDraft(
   }
 }
 
-export async function checkCounterTarget(
+async function checkCounterTarget(
   tx: Transaction,
   parkId: string,
   billId: string,
@@ -164,4 +177,107 @@ export async function checkCounterTarget(
   const source = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: parkId });
   if (source.answer === "allergies" && target.answer !== null)
     throw new AppError("bill.allergy_answered", { billId });
+  return source;
+}
+
+export async function readPark(
+  tx: Transaction,
+  billId: string,
+  placement: NonNullable<MoveBillOptions["placement"]>,
+) {
+  if (await hasInvoice(tx, billId))
+    throw new AppError("meal_end.already_issued", { workingOrderId: billId });
+  await requireEditableOrder(tx, billId, placement.revision);
+  const [park] = await tx
+    .select({ unplaced: workingOrders.unplaced })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
+    throw new AppError("management.request_invalid", { field: "placement" });
+  const { lines, parents } = await readEditableOrder(tx, billId);
+
+  if (
+    lines.some(
+      (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
+    )
+  )
+    throw new AppError("ticket.already_fired", { workingOrderId: billId });
+  const discounted = lines.find((line) => line.adjusted);
+  if (discounted)
+    throw new AppError("line_recall.discounted", {
+      workingOrderId: billId,
+      lineId: discounted.id,
+    });
+  return parents;
+}
+
+export async function appendParkToCounter(
+  tx: Transaction,
+  parkId: string,
+  target: string,
+  zoneId: string,
+  parked: EditableParent[],
+  options: MoveBillOptions,
+  attendance?: OrderAttendance,
+) {
+  const { operatorId, expectedEdits, zoneConfirmation } = options;
+  const placement = options.placement!;
+  if (!placement.counter) throw new AppError("management.request_invalid", { field: "placement" });
+  const { cfg, fiscal } = placement.counter;
+  const source = await checkCounterTarget(tx, parkId, target, zoneId, placement.targetRevision);
+  await requireBillEditors(tx, [parkId, target], operatorId, expectedEdits);
+  await refusePaymentInFlight(tx, [parkId, target]);
+  const { draftLines, assignments } = await placementLines(
+    tx,
+    cfg.locale,
+    zoneId,
+    parked,
+    placement.lines,
+    source.ticks,
+  );
+  const lines = draftLines.map((line, index) =>
+    draftPricingLine({ ...line, id: parked[index]!.id, source: null, unavailable: false }, index),
+  );
+  await inheritKitchenNote(
+    tx,
+    cfg,
+    { workingOrderId: parkId },
+    { workingOrderId: target },
+    "combine",
+    [parkId],
+  );
+  await sendCounterRound(
+    tx,
+    fiscal,
+    cfg,
+    target,
+    {
+      operatorId,
+      submissionId: randomUUID(),
+      revision: placement.targetRevision!,
+      expectedEdit: null,
+      lines,
+      appendOnly: true,
+      saveOnly: false,
+      zoneConfirmation,
+      customItemConfirmation: { confirm: async () => null },
+      allergy:
+        source.answer === "allergies"
+          ? {
+              party: {
+                answer: "allergies",
+                guests: source.guests.map(({ who, allergens, note }) => ({ who, allergens, note })),
+              },
+              ticks: assignments.map(({ guestId, index }) => ({
+                line: { kind: "submitted", groupIndex: 0, lineIndex: index },
+                guestIndex: source.guests.findIndex((g) => g.id === guestId),
+                acceptedClashes: source.ticks.find((t) => t.workingLineId === parked[index]!.id)
+                  ?.acceptedClashes,
+              })),
+            }
+          : undefined,
+    },
+    { lines, lateSend: undefined, customItemApprover: undefined },
+    attendance,
+  );
 }

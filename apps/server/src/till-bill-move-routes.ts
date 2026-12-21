@@ -251,6 +251,8 @@ export function mountTillBillMoveRoutes(
       const to = requireMoveTarget(body.to);
       const command = moveCommand(personId, body);
       const sendCfg = sendingCfg(cfg, c, session.device);
+      if (command.placement?.targetBillId && "counter" in to)
+        command.placement.counter = { fiscal, cfg: sendCfg };
       const result = await withIssuanceTransaction(
         deps.db,
         async (tx) => {

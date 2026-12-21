@@ -22,15 +22,19 @@ import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { hasInvoice } from "./sent-order-open.js";
+
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import {
   readEditableOrder,
   refusePaymentInFlight,
   refusePendingPartPayment,
-  requireEditableOrder,
 } from "./working-order-edit-state.js";
-import { appendParkToDraft, placementLines, checkCounterTarget } from "./placement-lines.js";
+import {
+  readPark,
+  appendParkToCounter,
+  appendParkToDraft,
+  placementLines,
+} from "./placement-lines.js";
 import { draftPricingLine, moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
@@ -98,6 +102,10 @@ export interface MoveBillOptions extends OtherPartyRead {
     lines: unknown;
     targetBillId?: string;
     targetRevision?: number;
+    counter?: {
+      fiscal: import("./working-order-context.js").TillSaleDeps;
+      cfg: import("./trading-context.js").DeviceRequestConfig;
+    };
   };
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
@@ -252,14 +260,6 @@ async function moveBillOnce(
     if (placement.targetBillId !== undefined) {
       await refusePendingPartPayment(tx, [billId], "any");
       await refuseBillWithPayments(tx, billId);
-      if (destination.kind === "counter" && destination.zoneId !== null && path.partyId === null)
-        await checkCounterTarget(
-          tx,
-          billId,
-          placement.targetBillId,
-          destination.zoneId,
-          placement.targetRevision,
-        );
       if (destination.kind === "party") {
         const ids = await readPartyBillIds(tx, [destination.partyId]);
         if (!ids.includes(placement.targetBillId))
@@ -273,33 +273,31 @@ async function moveBillOnce(
       path.partyId !== null ||
       (destination.kind === "party"
         ? placement.targetBillId === undefined
-        : destination.zoneId === null || placement.targetBillId !== undefined) ||
+        : destination.zoneId === null ||
+          (destination.kind === "free" && placement.targetBillId !== undefined)) ||
       options.allergy !== undefined
     )
       throw new AppError("management.request_invalid", { field: "placement" });
-    if (await hasInvoice(tx, billId))
-      throw new AppError("meal_end.already_issued", { workingOrderId: billId });
-    await requireEditableOrder(tx, billId, placement.revision);
-    const [park] = await tx
-      .select({ unplaced: workingOrders.unplaced })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId));
-    if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
-      throw new AppError("management.request_invalid", { field: "placement" });
-    const { lines, parents } = await readEditableOrder(tx, billId);
-    parked = parents;
-    if (
-      lines.some(
-        (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
-      )
-    )
-      throw new AppError("ticket.already_fired", { workingOrderId: billId });
-    const discounted = lines.find((line) => line.adjusted);
-    if (discounted)
-      throw new AppError("line_recall.discounted", {
-        workingOrderId: billId,
-        lineId: discounted.id,
-      });
+    parked = await readPark(tx, billId, placement);
+    if (destination.kind === "counter" && placement.targetBillId !== undefined) {
+      const target = placement.targetBillId;
+      await appendParkToCounter(
+        tx,
+        billId,
+        target,
+        destination.zoneId!,
+        parked,
+        options,
+        attendance,
+      );
+      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+      await tx
+        .update(workingOrders)
+        .set({ status: "abandoned", revision: movedRevision })
+        .where(eq(workingOrders.id, billId));
+      await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+      return { partyId: null, billId: target };
+    }
   }
   const affected = [
     billId,
