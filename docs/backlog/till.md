@@ -326,19 +326,6 @@ What remains of A182 part 1 is the payment window,
 [#1800](https://github.com/clintongormley/waitron/pull/1800) without redesigning them. A737 Part 2
 adds the separate durable post-invoice payment-refund path.
 
-## Other till surfaces have not been checked against the forms rule
-
-Left open by C47 (#838/#839/#840/#841). The till's other surfaces have not been checked against
-the rule, and the remaining checks include these cases: the payment and weighing steps
-(`apps/till/src/widgets/tender-pay.ts`) keep Confirm payment disabled while the cash entered is
-below what is still owed and Add disabled while the weight is invalid, before any press, with no message;
-the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) still shows changed or
-unavailable choices as `role="alert"` paragraphs. On sent dishes, Change dish and Save stay
-disabled until every group's rule is met. Save is drawn `primary` once something has changed.
-The supervisor override dialog
-(`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
-empty, before any press. In every form, **Who approves** is marked as required.
-
 ## The till's home page (Task 9, #729)
 
 Every `/api/menu-state` read from an enrolled device reads the device, once
