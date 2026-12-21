@@ -366,7 +366,7 @@ targetes roges (**2 amb retard**). Cada plat indica l’estat i l’estació, co
 Si ja has enviat un altre plat de la targeta a preparar o està pendent del passe, als plats que continuen
 en espera hi diu **En espera**.
 
-Si [l’estació espera el passe](kitchen-service.md#station-waits), no preparis el plat fins que el passe
+Si [l’estació espera el passe](kitchen-service.md#station-waits), no prepares el plat fins que el passe
 l’envie. Quan el cambrer [en demana la preparació](kitchen-service.md#request-cooking), la targeta passa
 a **Per enviar** i al plat hi diu **Pendent del passe · Brasa**. Toca **Envia ara** a la targeta per a enviar
 a les estacions els plats pendents d’este passe. La targeta passa a **En preparació**. Si la taula ha
