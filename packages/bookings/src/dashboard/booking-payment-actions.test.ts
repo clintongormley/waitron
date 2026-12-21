@@ -355,7 +355,7 @@ describe("closing a booking that holds a waiting payment", () => {
         "The corrected invoice prints on Bar receipts.",
       ],
     ],
-    [[{ ...S4, correctiveGoes: BAR }, ADVANCE], ["The corrected receipt prints on Bar receipts."]],
+    [[{ ...S4, correctiveGoes: BAR }, ADVANCE], ["A corrected receipt prints on Bar receipts."]],
     [
       [
         { ...S4, correctiveGoes: "email" as const },
@@ -368,7 +368,7 @@ describe("closing a booking that holds a waiting payment", () => {
     ],
     [
       [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
-      ["The corrected receipt will be emailed to the customer."],
+      ["A corrected receipt will be emailed to the customer."],
     ],
     [
       [
@@ -385,7 +385,7 @@ describe("closing a booking that holds a waiting payment", () => {
         { ...FULL, correctiveGoes: OFFICE },
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      ["The corrected invoice prints on Office."],
+      ["A corrected invoice prints on Office."],
     ],
     [
       [
@@ -393,7 +393,7 @@ describe("closing a booking that holds a waiting payment", () => {
         ADVANCE,
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      ["The corrected receipt prints on Bar receipts."],
+      ["A corrected receipt prints on Bar receipts."],
     ],
     [
       [
@@ -401,7 +401,7 @@ describe("closing a booking that holds a waiting payment", () => {
         ADVANCE,
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      ["The corrected invoice prints on Office."],
+      ["A corrected invoice prints on Office."],
     ],
     [
       [{ ...S4, correctiveGoes: "email" as const }, FULL],
@@ -415,7 +415,7 @@ describe("closing a booking that holds a waiting payment", () => {
       ],
       [
         "The corrected invoice prints on Office.",
-        "The corrected receipt will be emailed to the customer.",
+        "A corrected receipt will be emailed to the customer.",
       ],
     ],
     [
@@ -439,6 +439,17 @@ describe("closing a booking that holds a waiting payment", () => {
         "A corrected receipt prints on Bar receipts.",
         "A corrected invoice prints on Office.",
         "A corrected receipt and a corrected invoice will be emailed to the customer.",
+      ],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: BAR },
+        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
+        ADVANCE,
+      ],
+      [
+        "A corrected receipt prints on Bar receipts.",
+        "The corrected invoice will be emailed to the customer.",
       ],
     ],
   ])(
@@ -474,6 +485,37 @@ describe("closing a booking that holds a waiting payment", () => {
       const { es, en } = BOOKINGS_STRINGS;
       expect(quietLines(el)).toEqual([es["payment.quiet_emailed_ticket"]]);
       expect(es["payment.quiet_emailed_ticket"]).not.toBe(en["payment.quiet_emailed_ticket"]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("says a corrected document in the person's language when another of its kind goes nowhere", async () => {
+    setLocale("es");
+    try {
+      const el = await mount(
+        stubApi([
+          {
+            ...ACME,
+            payments: [
+              { ...S4, correctiveGoes: BAR },
+              {
+                ...FULL,
+                saleId: "sale-f2",
+                documentSaleId: "sale-f2",
+                correctiveGoes: "email" as const,
+              },
+              ADVANCE,
+            ],
+          },
+        ]),
+      );
+      await click(el, "cancel-bk-acme");
+      const es = BOOKINGS_STRINGS.es;
+      expect(quietLines(el)).toEqual([
+        es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
+        es["payment.quiet_emailed_full"],
+      ]);
     } finally {
       setLocale("en");
     }

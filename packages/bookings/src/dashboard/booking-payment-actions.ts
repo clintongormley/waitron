@@ -173,14 +173,27 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
       .map((kind) => ({ printer, kind })),
   );
   const kindsOf = (group: readonly BookingPayment[]) => [...new Set(group.map((p) => p.kind))];
-  const lineKinds = [...ways.map(({ kind }) => kind), ...kindsOf(emailed)];
-  // A kind named by more than one line is more than one document, so its lines say "a", not "the".
-  const many = (kind: BookingPayment["kind"]) => lineKinds.filter((k) => k === kind).length > 1;
+  const count = (group: readonly BookingPayment[], kind: BookingPayment["kind"]) =>
+    group.filter((p) => p.kind === kind).length;
+  // A line says "a", not "the", when this close corrects a document of its kind that the line does
+  // not carry, whether that one goes another way or gets no line at all.
+  const many = (kind: BookingPayment["kind"], line: readonly BookingPayment[]) =>
+    count(payments, kind) > count(line, kind);
   const lines = ways.map(({ printer, kind }) =>
-    tf(`payment.quiet_prints_${kind}${many(kind) ? "_shared" : ""}`, { printer }),
+    tf(
+      `payment.quiet_prints_${kind}${
+        many(
+          kind,
+          payments.filter((p) => printsOn(p) === printer),
+        )
+          ? "_shared"
+          : ""
+      }`,
+      { printer },
+    ),
   );
   if (emailed.length > 0) {
-    const shared = kindsOf(emailed).some(many);
+    const shared = kindsOf(emailed).some((kind) => many(kind, emailed));
     lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}${shared ? "_shared" : ""}`));
   }
   return lines;
