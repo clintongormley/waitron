@@ -2965,6 +2965,32 @@ describe("TillApi", () => {
     );
   });
 
+  it("loads the manager PIN roster with cancellation and saves the PIN for the chosen person", async () => {
+    const staff = [{ personId: "p1", displayName: "Sam", firstNames: null, hasPin: false }];
+    const fetchStub = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(staff))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const api = new TillApi("", fetchStub);
+    const caller = new AbortController();
+    expect(await api.listManagerPinStaff(caller.signal)).toEqual(staff);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal.aborted).toBe(true);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/session/manager-pin",
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    await api.putManagerPin("p1", "1357");
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/session/manager-pin",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ personId: "p1", pin: "1357" }),
+      }),
+    );
+  });
+
   it("markCollected with a submission id POSTs it, and hands a caller's abort signal to fetch", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     const signal = new AbortController().signal;

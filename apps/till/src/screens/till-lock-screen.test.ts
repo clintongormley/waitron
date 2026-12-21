@@ -288,6 +288,31 @@ describe("till-lock-screen", () => {
     },
   );
 
+  it("asks for a fresh code and PIN if the code expires while saving", async () => {
+    const api = Object.assign(stubApi(), {
+      recoverPin: vi
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce({ code: "account_action.invalid" }),
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await el.updateComplete;
+    click(el, ".recovery-link");
+    await flush(el);
+    await userEvent.keyboard("024680");
+    for (const action of ["visit.next", "visit.save"] as const) {
+      await userEvent.keyboard("1357");
+      await page.getByRole("button", { name: t(action), exact: true }).click();
+    }
+    expect(query(el, '.pin-line [role="alert"]')?.textContent).toBe(t("pin_recovery.invalid"));
+    expect(query(el, ".email-code")?.textContent?.trim()).toBe("");
+    await userEvent.keyboard("123456");
+    await expect.element(page.getByText(t("visit.new_pin"))).toBeVisible();
+  });
+
   it("shows the wait when saving the recovered PIN is rate limited", async () => {
     const api = Object.assign(stubApi(), {
       recoverPin: vi
