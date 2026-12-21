@@ -3382,7 +3382,7 @@ it("uses the earlier card sentence for a whole card owed without a tip", async (
   expect(shownLine(shown)).toBe(t("bill_pay.late_not_charged").replace("{amount}", money("52.00")));
 });
 
-async function restoredCardWindow() {
+async function restoredCardWindow(two = false) {
   const attest = vi.fn().mockResolvedValue({ outcome: "not_charged" });
   const waiting = cardPaymentOf({
     id: "missing",
@@ -3394,7 +3394,7 @@ async function restoredCardWindow() {
   const row = {
     ...found,
     collectionStatus: null,
-    restoredCardIds: ["missing"],
+    restoredCardIds: two ? ["missing", "live"] : ["missing"],
   };
   const getFindBill = vi.fn().mockResolvedValue(row);
   const result = await findBill(
@@ -3418,6 +3418,59 @@ async function restoredCardWindow() {
   const panel = windowOf(result.el)!.shadowRoot!;
   return { ...result, panel, getFindBill, attest };
 }
+
+it.each(["clock.unconfirmed", "offline", "bill.payment_not_stuck", "received", "second card"])(
+  "restored card result — %s",
+  async (result) => {
+    const two = result === "second card";
+    const { panel, el, attest, getFindBill } = await restoredCardWindow(two);
+    const buttons = panel.querySelectorAll<HTMLElement>("[data-record-outcome]");
+    expect(buttons).toHaveLength(two ? 2 : 1);
+    buttons[two ? 1 : 0]!.click();
+    await flush(el);
+    emit(panel.querySelector("wt-combobox")!, "wt-change", { value: two ? "failed" : "received" });
+    emit(panel.querySelector("wt-input")!, "wt-change", { value: "Checked" });
+    await flush(el);
+    panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
+    const approval = () => panel.querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(approval()?.authorizers[0]?.displayName).toBe("Marta"));
+    const confirm = () => emit(approval()!, "override-confirm", { personId: "m", pin: "1234" });
+    if (result === "clock.unconfirmed") {
+      attest.mockRejectedValueOnce({ code: "pin.invalid" });
+      confirm();
+      await vi.waitFor(() => expect(approval()?.error?.code).toBe("pin.invalid"));
+    }
+    if (result === "received") attest.mockResolvedValue({ outcome: "received" });
+    else if (!two)
+      attest.mockRejectedValue(result === "offline" ? new Error("offline") : { code: result });
+    getFindBill.mockResolvedValue({
+      ...found,
+      stillOwed: "32.00",
+      restoredCardIds: two ? ["live"] : [],
+    });
+    confirm();
+    const message = () => windowOf(el)?.shadowRoot?.querySelector("wt-form-actions")?.error;
+    if (two) {
+      await vi.waitFor(() => expect(message()).toContain("still owed"));
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+      await vi.waitFor(() => expect(message()).toBe(t("copied_bill.refused_payment_in_flight")));
+    } else if (result === "received")
+      await vi.waitFor(() => expect(message()).toContain("was charged"));
+    else {
+      await vi.waitFor(() =>
+        expect(message()).toBe(
+          result === "clock.unconfirmed"
+            ? codeMessage(result)
+            : result === "bill.payment_not_stuck"
+              ? t("bill_pay.cash_bill_changed")
+              : t("sale.error"),
+        ),
+      );
+      expect(windowOf(el)!.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
+      if (result !== "clock.unconfirmed") expect(windowOf(el)?.bill?.stillOwed).toBe("32.00");
+    }
+  },
+);
 
 it("offers only the restored card with no provider answer and keeps Pay live without a reader", async () => {
   const { panel, posts } = await restoredCardWindow();
@@ -3519,7 +3572,12 @@ it("closes the saved card decision and reports a load failure when the bill cann
 });
 
 it.each(
-  ["advance", "final"].flatMap((kind) => ["print", "email"].map((method) => ({ kind, method }))),
+  ["advance", "final"].flatMap((kind) =>
+    (kind === "advance" ? ["print", "email", "Back"] : ["print", "email"]).map((method) => ({
+      kind,
+      method,
+    })),
+  ),
 )(
   "Received offers the $kind original by $method on Paid after a manager enters a PIN",
   async ({ kind, method }) => {
@@ -3587,6 +3645,13 @@ it.each(
       button()!.click();
       await flush(el);
     };
+    if (method === "Back") {
+      await vi.waitFor(() => expect(offers).toHaveBeenCalledWith(id));
+      await flush(el);
+      emit(paid, "paid-back", {});
+      await vi.waitFor(() => expect(print).toHaveBeenCalledWith(id));
+      return;
+    }
     await click("[data-paid-delivery]");
     if (method === "print") {
       await click("[data-test=print-receipt]");

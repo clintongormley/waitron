@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
   billPayments,
   workingOrders,
@@ -156,13 +156,13 @@ function findBillsRelation(
   )`;
 }
 
-function filtered(query: BillsQuery): SQL {
+function filtered(tx: Transaction, query: BillsQuery): SQL {
   const clauses = [sql`r.search_rank is not null`];
   const kinds: SQL[] = [];
-  // Owed: the guests left with the bill unpaid. Not `collection_status`, which a pending payment
-  // clears. A departure always issues the invoice and places the bill; cancelling the bill abandons
-  // its order.
-  if (query.owed === true) kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
+  if (query.owed === true)
+    kinds.push(
+      sql`((r.departed_at is not null and r.owing_cents > 0) or ${exists(restoredCards(tx, sql`r.id`))})`,
+    );
   if (query.counter === true) kinds.push(sql`r.party_id is null`);
   if (kinds.length > 0) clauses.push(sql`(${sql.join(kinds, sql` or `)})`);
   if (query.staffId !== undefined)
@@ -301,7 +301,7 @@ export async function readFindBills(
         ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
       from named r
     )`;
-  const where = filtered(query);
+  const where = filtered(tx, query);
   const { rows: counts } = await tx.execute<{ total: number }>(sql`${ranked}
     select count(*) as total from ranked r where ${where}`);
   const key = sorts[query.sort.key] ?? sorts.openedAt!;
@@ -319,8 +319,8 @@ export async function readFindBills(
 
 export const failedCountedCardSql = sql`bp.reader_choice = 'count-paid' and bp.state in ('failed','declined')`;
 
-export async function restoredCardIds(tx: Transaction, billId: string): Promise<string[]> {
-  const rows = await tx
+function restoredCards(tx: Transaction, billId: string | SQL) {
+  return tx
     .select({ id: billPayments.id })
     .from(billPayments)
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
@@ -336,6 +336,10 @@ export async function restoredCardIds(tx: Transaction, billId: string): Promise<
         isNull(payments.id),
       ),
     );
+}
+
+export async function restoredCardIds(tx: Transaction, billId: string): Promise<string[]> {
+  const rows = await restoredCards(tx, billId);
   return rows.map(({ id }) => id);
 }
 

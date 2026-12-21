@@ -1,3 +1,4 @@
+import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { TillApi } from "../api/client.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel } from "../state/bill-state.js";
@@ -297,7 +298,11 @@ export class TillFindBillDialog extends LitElement {
         if (this.isConnected && this.selected === bill)
           this.#emit("card-recorded", { answer, amount, payment, ref });
       } catch (error) {
-        this.approval = { ...this.approval, error: approverRefusal(error, override.personId) };
+        const refusal = approverRefusal(error, override.personId);
+        if (APPROVER_REFUSALS.has(refusal.code))
+          this.approval = { ...this.approval, error: refusal };
+        else if (this.isConnected && this.selected === bill)
+          this.#emit("card-recorded", { refusal: refusal.code });
       } finally {
         this.sending = false;
       }
@@ -525,7 +530,6 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #errorText(bill: BillLookupRow): string {
-    if (bill.notCharged) return t("bill_pay.late_not_charged").replace("{amount}", bill.notCharged);
     if (this.refusedPay) return t("copied_bill.refused_payment_in_flight");
     return typeof this.error === "string"
       ? t(this.error)
@@ -540,7 +544,7 @@ export class TillFindBillDialog extends LitElement {
                   this.error.clockUnusable.offsetMinutes,
                 )
               : overLimitText(this.error.overLimit)
-        : "";
+        : (bill.cardNotice ?? "");
   }
 }
 

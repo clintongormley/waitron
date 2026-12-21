@@ -1,4 +1,5 @@
 import { rememberFailedCard } from "../state/counter-owed.js";
+import { t } from "../i18n/t.js";
 import { withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { FloorZone } from "../api/floor-api.js";
@@ -144,12 +145,15 @@ interface FoundBillOpeningHost {
   leaveFindBill(): void;
 }
 
-type RecordedCard = {
-  ref: string;
-  answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
-  payment: BillPaymentView;
-  amount: string;
-};
+type RecordedCard =
+  | { refusal: string }
+  | {
+      refusal?: never;
+      ref: string;
+      answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
+      payment: BillPaymentView;
+      amount: string;
+    };
 
 export class FoundBillOpening {
   #invoiceRecoveryVisit = 0;
@@ -633,9 +637,10 @@ export class FoundBillOpening {
     h.setFindBillBusy(true);
     h.setErrorKey(undefined);
     try {
-      const notCharged = recorded?.answer.outcome === "not_charged" ? recorded.amount : undefined;
       if (
-        recorded?.answer.outcome === "received" &&
+        recorded &&
+        recorded.refusal === undefined &&
+        recorded.answer.outcome === "received" &&
         (recorded.answer.advanceSaleId || recorded.answer.invoiceNumber)
       ) {
         const advance = recorded.answer.advanceSaleId;
@@ -680,7 +685,7 @@ export class FoundBillOpening {
       const presentedWithoutCounter =
         !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
       if (
-        notCharged ||
+        recorded ||
         restored.length > 0 ||
         row.collectionStatus !== null ||
         pending !== undefined ||
@@ -699,10 +704,24 @@ export class FoundBillOpening {
           capabilities: h.capabilities(),
           permissions: h.permissions(),
         });
-        if (notCharged) bill.notCharged = notCharged;
+        if (recorded && recorded.refusal === undefined)
+          bill.cardNotice = t(
+            recorded.answer.outcome === "received"
+              ? "bill_pay.late_received"
+              : "bill_pay.late_not_charged",
+          ).replace("{amount}", recorded.amount);
         if (restored.length) bill.restoredCards = restored;
         h.setCollectionBill(bill);
-        h.setFindBillError(undefined);
+        const code = recorded?.refusal;
+        h.setFindBillError(
+          code === "bill.payment_not_stuck"
+            ? "bill_pay.cash_bill_changed"
+            : code === "server.internal"
+              ? "sale.error"
+              : code
+                ? { code }
+                : undefined,
+        );
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }

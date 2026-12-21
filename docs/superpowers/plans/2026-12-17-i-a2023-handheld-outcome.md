@@ -51,9 +51,14 @@ Keep ordinary reprints and email rules unchanged. Lane L reviews delivery. The o
 lines including support for the Paid screen and delivery of both originals.
 The confirming handheld reads the marked advance by sale id and the final receipt by bill id.
 
+**21 December, 18:43.** The watcher cleared the review fixes. Include seated bills
+with eligible cards in the unpaid list. Keep the existing staff picker. Show the
+latest refusal, keep only PIN failures on the PIN step, refresh after a lost reply
+and acknowledge Received even when there is no receipt to deliver.
+
 Land-check:
-product: 400-620
-tests: 350-500
+product: 400-690
+tests: 350-600
 files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/payments*.ts

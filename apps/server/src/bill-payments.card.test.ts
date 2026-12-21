@@ -1,3 +1,4 @@
+import * as readerPayments from "./bill-reader-payment.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
 
@@ -9,7 +10,7 @@ import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { readFindBill } from "./find-bill-bills.js";
+import { readFindBills, readFindBill } from "./find-bill-bills.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -1477,6 +1478,12 @@ it("only a manager with a fresh PIN can release the exact restored reservation",
   expect(
     (await attest(bill, id, { override: { personId: venue.operatorId, pin: "5555" } })).json.code,
   ).toBe("authorization.not_permitted");
+  const live = vi.spyOn(readerPayments, "billPaymentIsLive").mockReturnValueOnce(true);
+  try {
+    expect((await attest(bill, id)).json.code).toBe("bill.payment_not_stuck");
+  } finally {
+    live.mockRestore();
+  }
   const refuse = vi
     .spyOn(venue.backend, "refuseUntilRecordable")
     .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
@@ -1529,6 +1536,20 @@ it("Find a bill keeps the pending reader flag when a restored card covers the bi
     pendingReader: true,
     restoredCardIds: [id],
   });
+  const list = (filtered: boolean) =>
+    inTx(venue, (tx) =>
+      readFindBills(tx, {
+        q: "",
+        page: 0,
+        sort: { key: "openedAt", direction: "descending" },
+        owed: filtered,
+        counter: filtered,
+      }),
+    );
+  expect((await list(false)).rows).toContainEqual(
+    expect.objectContaining({ workingOrderId: bill, partyId: expect.any(String) }),
+  );
+  expect((await list(true)).rows.map((row) => row.workingOrderId)).toContain(bill);
 });
 
 it.each(["print", "email", "later restore", "printer assigned", "final print", "final email"])(
