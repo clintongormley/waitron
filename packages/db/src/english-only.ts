@@ -5,6 +5,7 @@ import {
   SERVER_FIXTURE_KEEPS,
   VERIFACTU_NAMES,
 } from "./english-only-server-fixtures.js";
+import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
@@ -189,6 +190,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   ...SERVER_FIXTURE_KEEPS,
   ...SERVER_TILL_KEEPS,
+  ...SERVER_BOOT_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
     findings: 3,

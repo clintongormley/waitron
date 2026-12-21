@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 530;
+const STILL_TO_CLEAN_COUNT = 502;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -361,10 +361,30 @@ describe("the lists", () => {
       "apps/server/src/attendance-rota.test.ts",
       "apps/server/src/bill-reopen-close-first.test.ts",
       "apps/server/src/bill-reopen-full-invoice-close.test.ts",
+      "apps/server/src/boot.backup-recovery-pack.test.ts",
+      "apps/server/src/boot.clock-behind-wiring.test.ts",
+      "apps/server/src/boot.mirror.test.ts",
+      "apps/server/src/boot.promote-endpoint.test.ts",
+      "apps/server/src/boot.promote.test.ts",
+      "apps/server/src/boot.setup-routes.test.ts",
+      "apps/server/src/boot.test.ts",
+      "apps/server/src/boot.till-clock.test.ts",
+      "apps/server/src/box-alert-email.test.ts",
+      "apps/server/src/box-host-api.join.test.ts",
+      "apps/server/src/box-host-client.requests.test.ts",
+      "apps/server/src/box-host-client.shell.test.ts",
+      "apps/server/src/box-host-client.test.ts",
       "apps/server/src/device-after-offline-restore.test.ts",
       "apps/server/src/first-setup-start-again-hour.test.ts",
       "apps/server/src/floor-today-name.test.ts",
       "apps/server/src/guide-box-word.test.ts",
+      "apps/server/src/handover-activation.test.ts",
+      "apps/server/src/handover-compare.test.ts",
+      "apps/server/src/handover-controlled.e2e.test.ts",
+      "apps/server/src/handover-dormant-setup.test.ts",
+      "apps/server/src/handover-minute-history.test.ts",
+      "apps/server/src/handover-stepdown.crash.test.ts",
+      "apps/server/src/handover-stepdown.real.test.ts",
       "apps/server/src/invoice-corrections.test.ts",
       "apps/server/src/kitchen-print.test.ts",
       "apps/server/src/kitchen-ticket.test.ts",
@@ -375,8 +395,16 @@ describe("the lists", () => {
       "apps/server/src/orders-api.test.ts",
       "apps/server/src/orders-list.test.ts",
       "apps/server/src/party-bill-actions.test.ts",
+      "apps/server/src/recovery-start-again.test.ts",
+      "apps/server/src/recovery-surface.test.ts",
       "apps/server/src/reissue-corrections.test.ts",
       "apps/server/src/report-api.categories.test.ts",
+      "apps/server/src/restore-command.file.test.ts",
+      "apps/server/src/restore-emergency-attempts.test.ts",
+      "apps/server/src/restore-emergency-crash.e2e.test.ts",
+      "apps/server/src/restore-emergency.test.ts",
+      "apps/server/src/restore-paper-export.test.ts",
+      "apps/server/src/restore.test.ts",
       "apps/server/src/return-records.real.test.ts",
       "apps/server/src/station-outputs-down.test.ts",
       "apps/server/src/tax-office-list.kinds.e2e.test.ts",
