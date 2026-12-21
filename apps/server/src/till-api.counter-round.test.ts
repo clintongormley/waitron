@@ -1,3 +1,4 @@
+import { withSentOrderOpen } from "./sent-order-open.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -21,6 +22,7 @@ import { expect, it } from "vitest";
 import { VENUE_SERVICE } from "./modules.js";
 import { readBillEditState } from "./bill-editing.js";
 import {
+  takeCashContribution,
   provisionBillVenue,
   seedHandOverBeforePayment,
   send,
@@ -546,7 +548,7 @@ it("sends only the new order to the kitchen and keeps parked portions at their s
   );
 });
 
-it.each(["answered", "unanswered", "invoice", "dining", "editor"])(
+it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
   "checks the named order before moving a parked allergy (%s)",
   async (choice) => {
     const answered = choice === "answered";
@@ -557,6 +559,18 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor"])(
         allergy: { party: { answer: "none", guests: [] }, ticks: [] },
       });
       expect(first.status).toBe(200);
+    }
+    if (choice === "settled") {
+      await takeCashContribution(venue, id, "21.00");
+      const salad = (await orderLines(venue, id))[1]!;
+      await withTransaction(venue.db, (tx) =>
+        withSentOrderOpen(tx, id, async () =>
+          tx
+            .update(workingOrderLines)
+            .set({ unitPriceGross: 100 })
+            .where(eq(workingOrderLines.id, salad.id)),
+        ),
+      );
     }
     const next = await roundRequest(venue, id);
     const park = randomUUID();
@@ -598,7 +612,7 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor"])(
             : { dining: "takeaway" },
         )
         .where(eq(workingOrders.id, park));
-    if (choice !== "unanswered")
+    if (choice !== "unanswered" && choice !== "settled")
       await venue.db
         .update(workingOrders)
         .set({ editorId: venue.adminId })
@@ -634,6 +648,20 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor"])(
     expect(await snapshot(park)).toEqual(source);
     expect(await snapshot(id)).toEqual(destination);
     const result = await move(next.revision);
+    if (choice === "settled") {
+      expect(result.status).toBe(200);
+      const issued = await venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
+      expect(issued).toHaveLength(1);
+      expect(result.json).toMatchObject({
+        billId: id,
+        invoice: {
+          issuedAt: issued[0]!.issuedAt,
+          invoiceNumber: `A/${issued[0]!.invoiceNumber}`,
+          total: "21.00",
+        },
+      });
+      return;
+    }
     if (choice === "unanswered") {
       expect(result).toMatchObject({ status: 200, json: { billId: id, partyId: null } });
       expect((await snapshot(park)).order.status).toBe("abandoned");

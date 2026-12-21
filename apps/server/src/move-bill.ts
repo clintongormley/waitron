@@ -121,6 +121,7 @@ export interface MoveBillOptions extends OtherPartyRead {
 }
 
 export interface MoveBillResult {
+  invoice?: import("./till-sale.js").TillSaleResult;
   partyId: string | null;
   billId: string;
 }
@@ -279,7 +280,7 @@ async function moveBillOnce(
     parked = await readPark(tx, billId, placement);
     if (destination.kind === "counter" && placement.targetBillId !== undefined) {
       const target = placement.targetBillId;
-      await appendParkToCounter(
+      const { invoice } = await appendParkToCounter(
         tx,
         billId,
         target,
@@ -294,7 +295,7 @@ async function moveBillOnce(
         .set({ status: "abandoned", revision: movedRevision })
         .where(eq(workingOrders.id, billId));
       await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
-      return { partyId: null, billId: target };
+      return { partyId: null, billId: target, invoice };
     }
   }
   const targetId = placement?.targetBillId;

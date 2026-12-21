@@ -273,7 +273,7 @@ export async function appendParkToCounter(
     "combine",
     [parkId],
   );
-  await sendCounterRound(
+  return sendCounterRound(
     tx,
     fiscal,
     cfg,
