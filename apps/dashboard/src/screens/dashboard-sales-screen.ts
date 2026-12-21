@@ -252,6 +252,7 @@ export class SalesScreen extends LitElement {
   @state() private businessDay?: string;
   @state() private resettingBusinessDay = false;
   readonly #reportRead = new FirstListRead(this, () => this.#reportPending());
+  readonly #printerRead = new FirstListRead(this, () => this.#printerPending());
   readonly #categoryRead = new FirstListRead(this, () => this.#categoryPending());
   #rangeChosen = false;
   /** Bumped on every new category question, so a print sent for an earlier one reports nothing. */
@@ -489,6 +490,10 @@ export class SalesScreen extends LitElement {
     );
   }
 
+  #printerPending(): boolean {
+    return this.printers === null && !this.printersErrorKey && !this.#rangeRunsBackwards();
+  }
+
   #categoryPending(): boolean {
     return this.categories === null && !this.categoryErrorKey && !this.#rangeRunsBackwards();
   }
@@ -579,7 +584,7 @@ export class SalesScreen extends LitElement {
                   this.drawerRetry = failed ? retry : null;
                 }}
                 .sharedOutage=${!!outage}
-                .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending()}
+                .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending() && !this.#printerPending()}
               ></dashboard-drawer-close-history>
               ${this.#renderCategories()}
             `
@@ -669,6 +674,7 @@ export class SalesScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${this.#printerPending() ? this.#printerRead.render("printers-loading", !this.#reportPending() && !this.#categoryPending()) : nothing}
       <div class="print">
         ${
           printers.length > 0

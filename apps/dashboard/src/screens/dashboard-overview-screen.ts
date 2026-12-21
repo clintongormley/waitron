@@ -1,3 +1,4 @@
+import { FirstListRead } from "../widgets/first-list-read.js";
 import { panelReadFailure } from "@waitron/dashboard-kit";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { ContentLanguageController } from "@waitron/ui";
@@ -37,6 +38,7 @@ export class OverviewScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     pageTitleStyles,
     metricStyles,
     topSellersStyles,
@@ -113,6 +115,17 @@ export class OverviewScreen extends LitElement {
   @state() private overview: SalesOverview | null = null;
   @state() private overdueOrders: OverdueOrder[] | null = null;
 
+  get #salesPending() {
+    return this.overview === null && this.overviewErrorKey === null;
+  }
+
+  get #overduePending() {
+    return this.overdueOrders === null && this.overdueErrorKey === null;
+  }
+
+  readonly #salesRead = new FirstListRead(this, () => this.#salesPending);
+  readonly #overdueRead = new FirstListRead(this, () => this.#overduePending);
+
   private get overviewErrorKey() {
     const failure = this.#queries.failure("getSalesOverview");
     return failure ? codeOf(failure.error) : null;
@@ -168,7 +181,9 @@ export class OverviewScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${this.#failure()} ${this.overview ? this.#renderOverview(this.overview) : nothing}
+      ${this.#failure()} ${this.#salesPending ? this.#salesRead.render("sales-loading") : nothing}
+      ${this.overview ? this.#renderOverview(this.overview) : nothing}
+      ${this.#overduePending ? this.#overdueRead.render("overdue-loading", !this.#salesPending) : nothing}
       ${overdueOrders !== null ? this.#renderOverdue(overdueOrders) : nothing}
     `;
   }

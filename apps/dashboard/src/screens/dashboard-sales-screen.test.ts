@@ -517,6 +517,7 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi({
       getDailyClose: vi.fn().mockReturnValue(new Promise(() => {})),
       getCategorySales: vi.fn().mockReturnValue(new Promise(() => {})),
+      getReportPrinters: () => new Promise(() => {}),
       getDrawerCloses: vi.fn().mockReturnValue(new Promise(() => {})),
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
@@ -526,6 +527,7 @@ describe("dashboard-sales-screen", () => {
     const drawer = root.querySelector("dashboard-drawer-close-history")?.shadowRoot;
     expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
     expect(root.querySelector("[data-test=categories] wt-placeholder")).not.toBeNull();
+    expect(root.querySelector("[data-test=printers-loading] wt-placeholder")).not.toBeNull();
     expect(drawer?.querySelector("wt-placeholder")).toBeTruthy();
     expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
     expect(drawer?.querySelector('[data-stage="waiting"]')).toBeNull();

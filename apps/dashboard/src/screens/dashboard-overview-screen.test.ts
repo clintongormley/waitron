@@ -82,6 +82,32 @@ afterEach(() => {
 });
 
 describe("dashboard-overview-screen", () => {
+  it("keeps one waiting notice as sales arrive before overdue orders", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    let answer!: (value: SalesOverview) => void;
+    const sales = new Promise<SalesOverview>((resolve) => {
+      answer = resolve;
+    });
+    const api = stubApi({
+      getSalesOverview: () => sales,
+      getOverdueOrders: () => new Promise(() => {}),
+    });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
+    const root = el.shadowRoot!;
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(root.querySelector("[data-test=sales-loading] wt-placeholder")).not.toBeNull();
+    expect(root.querySelector("[data-test=overdue-loading] wt-placeholder")).not.toBeNull();
+    expect(root.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+    answer(overview);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(root.querySelector("[data-test=takings]")).not.toBeNull();
+    expect(root.querySelector("[data-test=sales-loading]")).toBeNull();
+    expect(root.querySelector('[data-test=overdue-loading] [data-stage="waiting"]')).not.toBeNull();
+  });
+
   it.each([
     ["en-GB", "Today"],
     ["es-ES", "Hoy"],
