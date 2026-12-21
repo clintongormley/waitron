@@ -146,6 +146,7 @@ export async function placeOrder(
 }
 
 interface CounterRoundRequest extends OrderEditAuthority {
+  appendOnly?: true;
   allergy?: AllergyPatch;
   label?: string;
   operatorId: string;
@@ -186,6 +187,7 @@ export function sendCounterRound(
       expectedEdit,
       ...wire,
       saveOnly: request.saveOnly,
+      appendOnly: request.appendOnly,
       allergy: request.allergy,
       label: request.label,
       zoneConfirmation: request.zoneConfirmation,
@@ -234,7 +236,9 @@ export function sendCounterRound(
           const unsent = new Set((await unsentDishLines(tx, id)).map((line) => line.id));
           if (unsent.size && request.saveOnly === undefined)
             throw new AppError("management.request_invalid", { field: "saveOnly" });
-          const additions = editable.parents.filter((parent) => unsent.has(parent.id));
+          const additions = request.appendOnly
+            ? []
+            : editable.parents.filter((parent) => unsent.has(parent.id));
           const { changed, chargesUnchanged, at } = await applyLineEdits(
             tx,
             cfg,
@@ -247,7 +251,9 @@ export function sendCounterRound(
             request.zoneConfirmation,
           );
           if (!request.saveOnly) {
-            const lines = await unsentDishLines(tx, id);
+            const lines = (await unsentDishLines(tx, id)).filter(
+              (line) => !request.appendOnly || !unsent.has(line.id),
+            );
             await assertSendable(
               tx,
               lines.map((line) => line.id),

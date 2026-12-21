@@ -32,6 +32,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { sendCounterRound } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
 const suite = useVenueDb({
@@ -496,4 +497,51 @@ it("sends saved and fresh additions together once, keeping the saved dish id", a
     { name: "House salad", sentAt: expect.any(String) },
   ]);
   expect(await venue.db.select().from(ticketItems)).toHaveLength(4);
+});
+
+it("sends only the new order to the kitchen and keeps parked portions at their saved prices", async () => {
+  const { venue, id } = await sentOrder();
+  const save = await roundRequest(venue, id);
+  expect(
+    (
+      await postRound(venue, id, {
+        ...save,
+        saveOnly: true,
+        lines: [{ ...save.lines[0], quantity: "2" }],
+      })
+    ).status,
+  ).toBe(200);
+  const saved = await orderLines(venue, id);
+  expect(saved.slice(2).map((row) => row.sentAt)).toEqual([null, null]);
+  const next = await roundRequest(venue, id);
+  const lines = [{ menuItemId: venue.offerFor("House salad"), quantity: "1" }];
+  const add = () =>
+    withTransaction(venue.db, (tx) =>
+      sendCounterRound(
+        tx,
+        deps(venue),
+        venue.cfg,
+        id,
+        {
+          ...next,
+          lines,
+          operatorId: venue.operatorId,
+          saveOnly: false,
+          appendOnly: true,
+          customItemConfirmation: { confirm: async () => null },
+        },
+        { lines, lateSend: undefined, customItemApprover: undefined },
+      ),
+    );
+  const result = await add();
+  expect(await add()).toEqual(result);
+  const rows = await orderLines(venue, id);
+  expect(rows.slice(0, saved.length)).toEqual(saved);
+  expect(rows.slice(saved.length)).toMatchObject([
+    { name: "House salad", sentAt: expect.any(String) },
+  ]);
+  const tickets = await venue.db.select().from(ticketItems);
+  expect(tickets.map((item) => item.workingOrderLineId).sort()).toEqual(
+    [saved[0]!.id, saved[1]!.id, rows.at(-1)!.id].sort(),
+  );
 });
