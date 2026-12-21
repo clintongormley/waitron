@@ -86,6 +86,18 @@ function coversLine(screen: Pick<DevicePassBoard, "stations" | "zones">): string
     .join(" · ");
 }
 
+function undoLabel(card: PassCard): string {
+  const places = card.orders.flatMap((order) => {
+    const name = order.counter
+      ? order.billName
+      : passOrderPlace(card.party ? { ...order, billName: undefined } : order);
+    return name ? [name] : [];
+  });
+  return [kitchenUndoPlace(card.orders, places), passCourses(card.items)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function cardLabel(card: PassCard): string {
   const numbers = card.orders.map((order) => `#${order.orderNumber}`).join(" · ");
   const first = card.orders[0];
@@ -399,11 +411,11 @@ export class TillPassScreen extends LitElement {
 
   async #fire(boardId: BoardId, key: string): Promise<void> {
     if (boardId !== "pass" || !this.runsPass || this.sending.has(key)) return;
-    this.#undo.clear();
     const card = this.board.toFire.find((offered) => offered.key === key);
+    if (!card) return;
     let ask = this.#asks.get(key);
     if (ask === undefined) {
-      if (card?.releaseContext == null || card.releaseTicketItemIds.length === 0) return;
+      if (card.releaseContext == null || card.releaseTicketItemIds.length === 0) return;
       ask = {
         submissionId: crypto.randomUUID(),
         target: card.target,
@@ -419,7 +431,11 @@ export class TillPassScreen extends LitElement {
     let reload = true;
     let rechoose = false;
     try {
-      await this.api.releaseDevicePass(ask);
+      await this.#undo.move(undoLabel(card), "fired", [ask], async (fire) => {
+        await this.api.releaseDevicePass(fire);
+        const undo = { ...fire, submissionId: crypto.randomUUID(), undoOf: fire.submissionId };
+        return () => this.api.releaseDevicePass(undo);
+      });
       this.#asks.delete(key);
     } catch (error) {
       const { code, status } = (error ?? {}) as { code?: string; status?: unknown };
@@ -458,15 +474,6 @@ export class TillPassScreen extends LitElement {
     if (target.kind === "group" && !card.party) return;
     const first = card.orders[0];
     const place = (first && passOrderPlace(first)) || cardLabel(card);
-    const places = card.orders.flatMap((order) => {
-      const name = order.counter
-        ? order.billName
-        : passOrderPlace(card.party ? { ...order, billName: undefined } : order);
-      return name ? [name] : [];
-    });
-    const label = [kitchenUndoPlace(card.orders, places), passCourses(card.items)]
-      .filter(Boolean)
-      .join(" · ");
     const device = this.#onDevice();
     if (kind === "group") {
       this.tableChanged = null;
@@ -474,7 +481,7 @@ export class TillPassScreen extends LitElement {
     }
     this.leverError = undefined;
     try {
-      await this.#undo.move(label, "ready", [target], async (item) => {
+      await this.#undo.move(undoLabel(card), "ready", [target], async (item) => {
         const submissionId = crypto.randomUUID();
         const undo = { submissionId: crypto.randomUUID(), undoOf: submissionId };
         if (item.kind === "bill") {
@@ -767,6 +774,7 @@ export class TillPassScreen extends LitElement {
                   said: this.leverError.card
                     ? `${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}`
                     : dishChanged(this.leverError.code) ||
+                        this.leverError.code === "ticket.pass_context_changed" ||
                         this.leverError.code === "party.out_of_date" ||
                         (this.leverError.code === "management.request_invalid" &&
                           this.leverError.field === "undoOf")

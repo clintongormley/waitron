@@ -435,6 +435,7 @@ export interface DevicePassBoard {
 }
 /** A card's `releaseTicketItemIds` and `releaseContext`, sent back unchanged. */
 export interface PassReleaseAsk {
+  undoOf?: string;
   submissionId: string;
   target: PassTarget;
   ticketItemIds: string[];

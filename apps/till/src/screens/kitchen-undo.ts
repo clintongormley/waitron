@@ -29,14 +29,17 @@ export class KitchenUndo<T = StationMoveResult> {
 
   async move<I = string>(
     card: string,
-    to: StationStep["to"],
+    to: StationStep["to"] | "fired",
     ids: readonly I[],
     send: (id: I) => Promise<T>,
   ) {
-    const message = fill(t("station.card_moved"), {
-      card,
-      state: t(to === "ready" ? "station.state.ready" : "station.state.preparing"),
-    });
+    const message =
+      to === "fired"
+        ? fill(t("pass.card_fired"), { card })
+        : fill(t("station.card_moved"), {
+            card,
+            state: t(to === "ready" ? "station.state.ready" : "station.state.preparing"),
+          });
     const offer = { message, moves: [] as T[], busy: false };
     this.#offer = offer;
     this.update();

@@ -360,6 +360,12 @@ including dishes this pass hides. This covers the whole card, including counter 
 without a course. Dishes still held or waiting for the pass stay as they are. **Fire** and **Ready**
 need **Runs the pass** on the device's profile.
 
+After you tap **Fire**, you have five seconds to tap **Undo** on that screen. If a cook
+has already started a dish, the card stays as it is. Otherwise, when you undo **Fire**,
+the card returns to **To fire**. Each printer that got the ticket prints **FIRE CANCELLED · HOLD**
+with the current allergy warning, if any. If you fire again, a changed allergy warning
+can print again.
+
 After you tap **Ready**, you have five seconds to tap **Undo** on that screen. Each dish
 returns to its previous step, including dishes at hidden stations. Dishes that were already
 ready stay ready. If someone has since served or moved one of the dishes you marked ready,

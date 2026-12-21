@@ -1032,7 +1032,7 @@ What each element sends, and what its code does not show at a glance:
   `wt-activate`. A notice action sits beside the message while there is room for the text,
   then moves below it. An open toast is not drawn while a `wt-dialog` or `wt-modal` it is not inside is
   open. An info notice has a thin border all round; an error notice also has a wide red starting edge.
-  `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station and Pass Ready use `duration=5000` and clear the offer on `wt-close`. Positioning
+  `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station, Pass Ready and Pass Fire use `duration=5000` and clear the offer on `wt-close`. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
