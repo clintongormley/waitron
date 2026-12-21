@@ -22,7 +22,7 @@ it("explains a setup-only domicile refusal without changing the fiscal field map
   const english = VENUE_SERVER_FIELDS?.taxpayerDomicile?.message;
   setLocale("es-ES");
   expect(VENUE_SERVER_FIELDS?.taxpayerDomicile?.message).not.toBe(english);
-  expect(VENUE_SERVER_FIELDS?.fullSeriesCode?.message).toBe(SERVER_FIELDS.fullSeriesCode?.message);
+  expect(VENUE_SERVER_FIELDS.fullSeriesCode).toBeUndefined();
 });
 
 it("explains a refused start-of-day time in the wizard's language", async () => {

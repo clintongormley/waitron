@@ -230,9 +230,6 @@ describe("setup venue unsaved changes", () => {
     ["postalCode", "08001"],
     ["city", "Barcelona"],
     ["dayCutover", "07:00"],
-    ["seriesCode", "FB"],
-    ["fullSeriesCode", "FC"],
-    ["correctiveSeriesCode", "RD"],
   ])("Back protects the authored %s until Discard", async (key, value) => {
     const { el, venue, api } = await mount();
     await edit(venue, key, value);

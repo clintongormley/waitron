@@ -105,10 +105,6 @@ const VALID: Record<string, string> = {
   city: "Madrid",
   province: "28",
   dayCutover: "06:00",
-  seriesCode: "FA",
-  fullSeriesCode: "FF",
-  correctiveSeriesCode: "RF",
-  fullCorrectiveSeriesCode: "RFF",
 };
 
 async function fillValid(
@@ -139,10 +135,10 @@ const EXPECTED_VENUE = {
   legalName: "Sunny Deli SL",
   taxpayerDomicile: "Tax Road 8, 28013 Madrid",
   ...EXPECTED_LOCATION,
-  seriesCode: "FA",
-  fullSeriesCode: "FF",
-  correctiveSeriesCode: "RF",
-  fullCorrectiveSeriesCode: "RFF",
+  seriesCode: "S",
+  fullSeriesCode: "F",
+  correctiveSeriesCode: "SR",
+  fullCorrectiveSeriesCode: "FR",
 };
 
 /** The parts `VALID` types, which the draft keeps beside the line it sends. */
@@ -314,7 +310,7 @@ describe("setup-venue-screen", () => {
     }
   });
 
-  it("turns off autocorrect, the capital first letter and spellcheck on the tax number and series codes only", async () => {
+  it("turns off autocorrect, the capital first letter and spellcheck on the tax number only", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     const attributes = async (name: string) => {
       const field = el.shadowRoot!.querySelector<SetupVenueScreen>(
@@ -326,14 +322,7 @@ describe("setup-venue-screen", () => {
         input.getAttribute(attr),
       );
     };
-    for (const name of [
-      "taxId",
-      "seriesCode",
-      "fullSeriesCode",
-      "correctiveSeriesCode",
-      "fullCorrectiveSeriesCode",
-    ])
-      expect(await attributes(name)).toEqual(["none", "off", "false"]);
+    expect(await attributes("taxId")).toEqual(["none", "off", "false"]);
     expect(await attributes("legalName")).toEqual([null, null, null]);
   });
 
@@ -552,7 +541,6 @@ describe("setup-venue-screen", () => {
     expect(val("name")).toBe("Old Square");
     expect(val("addressLine2")).toBe("Unit B");
     expect(val("city")).toBe("Barcelona");
-    expect(val("seriesCode")).toBe("AA");
     expect(q(el, "[data-test=timeZone]")!.textContent).toContain("Central European Time");
     expect((q(el, "[data-test=locale-ca-ES]") as HTMLInputElement).checked).toBe(true);
     expect((q(el, "[data-test=locale-es-ES]") as HTMLInputElement).checked).toBe(false);
@@ -581,33 +569,6 @@ describe("setup-venue-screen", () => {
     el.draft = { venue: { taxId: "B-RESEEDED" } };
     await el.updateComplete;
     expect(val()).toBe("B-EDITED");
-  });
-
-  it("blocks Next when seriesCode equals correctiveSeriesCode, marking both invalid", async () => {
-    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    const events = collect(host);
-    await fillValid(el, { seriesCode: "FA", correctiveSeriesCode: "FA" });
-    q(el, "[data-test=next]")!.click();
-    await el.updateComplete;
-    expect(events).toEqual([]);
-    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
-    expect(await bottomAlertOf(el)).not.toBeNull();
-    expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(true);
-    expect(q(el, "[data-test=correctiveSeriesCode]")!.hasAttribute("invalid")).toBe(true);
-  });
-
-  it("blocks Next when the full invoice series repeats the ticket series", async () => {
-    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    const events = collect(host);
-    expect(q(el, "[data-test=fullSeriesCode]")).not.toBeNull();
-    await fillValid(el, { seriesCode: "FA", fullSeriesCode: "FA" });
-
-    q(el, "[data-test=next]")!.click();
-    await el.updateComplete;
-
-    expect(events).toEqual([]);
-    expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(true);
-    expect(q(el, "[data-test=fullSeriesCode]")!.hasAttribute("invalid")).toBe(true);
   });
 
   it("blocks Next and marks the blank field invalid when a required field is empty", async () => {
@@ -750,23 +711,25 @@ describe("setup-venue-screen", () => {
 
   it("marks the field the server refused and explains what is wrong with it", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
-    const input = q(el, "[data-test=seriesCode]")!;
+    const input = q(el, "[data-test=legalName]")!;
     await (input as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(input.hasAttribute("invalid")).toBe(true);
     // Beside the field, inside `wt-input`, not as a page-level banner.
     expect(input.shadowRoot!.querySelector("[data-error]")!.textContent).toContain(
-      "letters, numbers",
+      "120 characters",
     );
-    expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(false);
+    expect(q(el, "[data-test=taxId]")!.hasAttribute("invalid")).toBe(false);
   });
 
   it("moves focus to the refused field on arrival, so the operator sees where they landed", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
-    const input = q(el, "[data-test=seriesCode]")!;
+    const input = q(el, "[data-test=legalName]")!;
     await new Promise((resolve) => setTimeout(resolve, 0)); // the focus waits on wt-input's render
     expect(el.shadowRoot!.activeElement).toBe(input);
   });
@@ -866,20 +829,21 @@ describe("setup-venue-screen", () => {
 
   it("clears the server's mark once the operator edits that field, and Next still advances", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
     const events = collect(host);
     // Fill every other field with a valid value, leaving the refused one untouched, so the clear can
     // only have come from editing the field the server named.
     for (const [key, value] of Object.entries(VALID)) {
-      if (key === "seriesCode") continue;
+      if (key === "legalName") continue;
       await type(el, key, value);
     }
-    expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(true);
+    expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(true);
 
-    await type(el, "seriesCode", "FA");
-    expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(false);
-    expect((q(el, "[data-test=seriesCode]") as unknown as { error: string }).error).toBe("");
+    await type(el, "legalName", "New shop");
+    expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(false);
+    expect((q(el, "[data-test=legalName]") as unknown as { error: string }).error).toBe("");
 
     // And the form is genuinely submittable, so the assertion above is not passing on a dead form.
     q(el, "[data-test=next]")!.click();
@@ -906,19 +870,6 @@ describe("setup-venue-screen form errors", () => {
     expect(await bottomOf(el)).toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(false);
     expect(errorOf(el, "legalName")).toBe("");
-  });
-
-  it("names each empty corrective series code field in a sentence that reads", async () => {
-    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    await fillValid(el, { correctiveSeriesCode: "", fullCorrectiveSeriesCode: "" });
-    next(el).click();
-    await el.updateComplete;
-    expect(errorOf(el, "correctiveSeriesCode")).toBe(
-      "Enter the series code for corrective receipts.",
-    );
-    expect(errorOf(el, "fullCorrectiveSeriesCode")).toBe(
-      "Enter the series code for corrective invoices.",
-    );
   });
 
   it("on a failed press marks each bad field, says so above Next, focuses the first and disables Next", async () => {
@@ -1025,69 +976,46 @@ describe("setup-venue-screen form errors", () => {
 
   it("shows a refusal naming a field under that field until the operator changes it, leaving Next working", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
     for (const [key, value] of Object.entries(VALID)) {
-      if (key !== "seriesCode") await type(el, key, value);
+      if (key !== "legalName") await type(el, key, value);
     }
-    expect(errorOf(el, "seriesCode")).toContain("letters, numbers");
+    expect(errorOf(el, "legalName")).toContain("120 characters");
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect((next(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 
-    await type(el, "seriesCode", "FA");
-    expect(errorOf(el, "seriesCode")).toBe("");
+    await type(el, "legalName", "New shop");
+    expect(errorOf(el, "legalName")).toBe("");
     expect(await bottomOf(el)).toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(false);
   });
 
-  it.each([
-    ["seriesCode", true],
-    ["fullSeriesCode", false],
-    ["correctiveSeriesCode", true],
-    ["fullCorrectiveSeriesCode", false],
-  ])(
-    "words a refused repeated series code as the form does; editing %s drops it: %s",
-    async (edited, drops) => {
-      const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-        draft: { venue: { seriesCode: "FS", correctiveSeriesCode: "FS" } },
-        invalidField: "correctiveSeriesCode",
-      });
-      await el.updateComplete;
-      expect(errorOf(el, "correctiveSeriesCode")).toBe(t("venue.error.series_codes"));
-      expect(errorOf(el, "seriesCode")).toBe("");
-      expect((next(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
-
-      await type(el, "name", "Sunny Deli");
-      expect(errorOf(el, "correctiveSeriesCode")).toBe(t("venue.error.series_codes"));
-
-      await type(el, edited, "FT");
-      expect(errorOf(el, "correctiveSeriesCode")).toBe(drops ? "" : t("venue.error.series_codes"));
-      if (drops) expect(await bottomOf(el)).toBe("");
-    },
-  );
-
   it("drops a field refusal on the next press and sends the form again, unchanged", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
     const events = collect(host);
     for (const [key, value] of Object.entries(VALID)) {
-      if (key !== "seriesCode") await type(el, key, value);
+      if (key !== "legalName") await type(el, key, value);
     }
     next(el).click();
     await el.updateComplete;
     expect(events.map(({ kind }) => kind)).toEqual(["patch", "advance"]);
-    expect(errorOf(el, "seriesCode")).toBe("");
+    expect(errorOf(el, "legalName")).toBe("");
     expect(await bottomOf(el)).toBe("");
   });
 
   it("keeps Next disabled for a validation error while a field refusal is also shown", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-      invalidField: "seriesCode",
+      draft: { venue: { legalName: "Shop" } },
+      invalidField: "legalName",
     });
     const events = collect(host);
     for (const [key, value] of Object.entries({ ...VALID, city: "" })) {
-      if (key !== "seriesCode") await type(el, key, value);
+      if (key !== "legalName") await type(el, key, value);
     }
     next(el).click();
     await el.updateComplete;
@@ -1596,17 +1524,11 @@ describe("A2 shop form", () => {
       cleanupWidgets();
     }
   });
-  it("prefills the invoice series and day cutover", async () => {
+  it("keeps day cutover editable without showing invoice series", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    for (const [field, value] of Object.entries({
-      seriesCode: "S",
-      fullSeriesCode: "F",
-      correctiveSeriesCode: "SR",
-      fullCorrectiveSeriesCode: "FR",
-      dayCutover: "04:00",
-    })) {
-      expect((q(el, `[data-test=${field}]`) as HTMLInputElement).value).toBe(value);
-    }
+    expect((q(el, "[data-test=dayCutover]") as HTMLInputElement).value).toBe("04:00");
+    expect(q(el, '[data-test$="seriesCode" i]')).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/invoicing|series/i);
   });
   it("collects only a venue name and address in Demo, taking the country's fixed demo identity", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
@@ -1773,12 +1695,7 @@ it("shows a Demo legal-name refusal above Next, leaving the venue name unmarked"
   expect(t("server_fields.legal_name")).toContain("characters");
 });
 
-it.each([
-  ["seriesCode", "server_fields.series_code"],
-  ["fullSeriesCode", "server_fields.series_code"],
-  ["correctiveSeriesCode", "server_fields.series_code"],
-  ["fullCorrectiveSeriesCode", "server_fields.series_code"],
-] as const)(
+it.each([] as const)(
   "shows a Demo refusal of the hidden %s above Next, and pressing Next tries again",
   async (invalidField, message) => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
@@ -1937,13 +1854,14 @@ it("submits the form when Enter is pressed in a field", async () => {
 
 it("drops the server's mark when the shell withdraws the refused field", async () => {
   const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
-    invalidField: "seriesCode",
+    draft: { venue: { legalName: "Shop" } },
+    invalidField: "legalName",
   });
-  expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(true);
+  expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(true);
   el.invalidField = undefined;
   await el.updateComplete;
-  expect(q(el, "[data-test=seriesCode]")!.hasAttribute("invalid")).toBe(false);
-  expect(q(el, "[data-test=seriesCode]")!.getAttribute("error")).toBe("");
+  expect(q(el, "[data-test=legalName]")!.hasAttribute("invalid")).toBe(false);
+  expect(q(el, "[data-test=legalName]")!.getAttribute("error")).toBe("");
 });
 
 it("refuses a draft country that has no venue-setup pack and derives nothing from it", async () => {
@@ -2008,10 +1926,6 @@ it("emits a country pack with no provinces or validators as the operator typed i
       city: "Port",
       province: "North Riding",
       dayCutover: "05:00",
-      seriesCode: "A",
-      fullSeriesCode: "FF",
-      correctiveSeriesCode: "B",
-      fullCorrectiveSeriesCode: "FB",
     }))
       await type(el, field, value);
     q(el, "[data-test=next]")!.click();
@@ -2045,10 +1959,10 @@ it("emits a country pack with no provinces or validators as the operator typed i
               province: "North Riding",
               timeZone: "Etc/GMT-3",
               dayCutover: "05:00",
-              seriesCode: "A",
-              fullSeriesCode: "FF",
-              correctiveSeriesCode: "B",
-              fullCorrectiveSeriesCode: "FB",
+              seriesCode: "S",
+              fullSeriesCode: "F",
+              correctiveSeriesCode: "SR",
+              fullCorrectiveSeriesCode: "FR",
             },
           },
         },
@@ -2107,9 +2021,6 @@ describe("setup-venue-screen in Spanish", () => {
     );
     expect(q(el, "[data-test=legalName]")!.getAttribute("hint")).toBe(
       "Como en sus documentos fiscales",
-    );
-    expect(q(el, "[data-test=seriesCode] wt-help-tooltip")!.getAttribute("aria-label")).toBe(
-      "Ayuda sobre el código de la serie de facturas simplificadas (tickets)",
     );
     expect(q(el, "[data-test=timeZone]")!.textContent).toBe("Zona horaria: hora de Europa central");
     expect(q(el, "[data-test=back]")!.textContent).toBe("Volver");
@@ -2293,7 +2204,7 @@ describe("setup-venue-screen layout", () => {
     for (const field of hinted) {
       expect(q(el, `[data-test=${field}] wt-help-tooltip`), field).toBeNull();
     }
-    const helped = ["country", "province", "dayCutover", "seriesCode", "correctiveSeriesCode"];
+    const helped = ["country", "province", "dayCutover"];
     for (const field of helped) {
       expect(q(el, `[data-test=${field}] wt-help-tooltip[slot=help]`), field).not.toBeNull();
     }
@@ -2324,12 +2235,11 @@ describe("setup-venue-screen layout", () => {
     expect(el.shadowRoot!.querySelectorAll("h2")).toHaveLength(0);
   });
 
-  it("keeps the Business, Location and Invoicing headings on the full form", async () => {
+  it("keeps the Business and Location headings on the full form", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     expect([...el.shadowRoot!.querySelectorAll("h2")].map((h) => h.textContent!.trim())).toEqual([
       "Business",
       "Venue",
-      "Invoicing",
     ]);
   });
 
@@ -2387,10 +2297,6 @@ it("advances from a country whose filing module offers no description", async ()
       city: "Port",
       province: "North Riding",
       dayCutover: "05:00",
-      seriesCode: "A",
-      fullSeriesCode: "FF",
-      correctiveSeriesCode: "B",
-      fullCorrectiveSeriesCode: "FB",
     }))
       await type(el, field, value);
     q(el, "[data-test=next]")!.click();
@@ -2435,10 +2341,6 @@ describe("owner's fixes of 2026-11-20", () => {
         "city",
         "province",
         "dayCutover",
-        "seriesCode",
-        "fullSeriesCode",
-        "correctiveSeriesCode",
-        "fullCorrectiveSeriesCode",
       ]) {
         const field = q(el, `:is(wt-input,wt-address-lookup)[data-test=${key}]`) as HTMLElement & {
           updateComplete: Promise<unknown>;
@@ -2461,10 +2363,6 @@ describe("owner's fixes of 2026-11-20", () => {
         city: "section-venue address-level2",
         province: "section-venue address-level1",
         dayCutover: "off",
-        seriesCode: "off",
-        fullSeriesCode: "off",
-        correctiveSeriesCode: "off",
-        fullCorrectiveSeriesCode: "off",
       });
     } finally {
       packs.pop();
@@ -2484,24 +2382,5 @@ describe("owner's fixes of 2026-11-20", () => {
       locales.compareDocumentPosition(q(el, "[data-test=dayCutover]")!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-  });
-
-  it.each([
-    ["en-GB", "Leave the defaults unless you have a good reason to change them."],
-    ["es-ES", "Deja los valores predeterminados salvo que tengas un buen motivo para cambiarlos."],
-  ] as const)("tells the person to keep the invoice series defaults (%s)", async (locale, text) => {
-    setLocale(locale);
-    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
-    for (const field of [
-      "seriesCode",
-      "fullSeriesCode",
-      "correctiveSeriesCode",
-      "fullCorrectiveSeriesCode",
-    ]) {
-      expect(
-        q(el, `[data-test=${field}] wt-help-tooltip[slot=help]`)!.textContent!.trim(),
-        field,
-      ).toBe(text);
-    }
   });
 });
