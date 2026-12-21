@@ -18,12 +18,13 @@ import { loginWithPin } from "@waitron/identity";
 import { addProducts, menuItems, requireMenuRoot } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
-import { decimal } from "@waitron/shared";
+import { centsToDecimal, decimal } from "@waitron/shared";
 import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
+import { readDraftPreview } from "./set-menu-draft-preview.js";
 import { readDrafts, submitDraft } from "./order-drafts.js";
 import { partyZone } from "./parties.js";
 import { mountTillApi } from "./till-api.js";
@@ -206,6 +207,55 @@ it("groups Soup and Hake sent a la carte from a draft into a Daily at 14.00", as
   const bill = await seated();
   await sendDraft(bill, ["Soup", "Hake"]);
   await expectSoupAndHakeDaily(bill.tabId);
+});
+
+it("keeps the quoted soup in the set menu when the till sends the soups in reverse", async () => {
+  const bill = await seated();
+  const { partyId, tabId } = bill;
+  const draft = await saveSpecDishes(spec, bill, [
+    { dish: "Soup", from: spec.daily, extras: [spec.bread] },
+    { dish: "Soup", from: spec.daily },
+    { dish: "Hake", from: spec.daily },
+  ]);
+  const [withBread, plain, hake] = draft.lines;
+  const ordered = [plain!, withBread!, hake!];
+  const quote = await inTx(venue, (tx) =>
+    readDraftPreview(tx, venue.cfg, partyId, tabId, { lines: ordered }),
+  );
+  expect(quote.total).toBe("21.50");
+  const command = await commandFor(venue, partyId);
+  await inTx(venue, async (tx) =>
+    submitDraft(tx, venue.cfg, partyId, draft.id, {
+      ...command,
+      submissionId: randomUUID(),
+      expectedEdit: await expectedDraftEditForTest(tx, draft),
+      draftRevision: draft.revision,
+      groups: [{ lineIds: ordered.map(({ id }) => id), release: "hold" }],
+    }),
+  );
+  const rows = await specRows(spec, tabId);
+  expect(rows.reduce((sum, row) => sum + row.lineTotal, 0)).toBe(2150);
+  const dishes = rows.filter((row) => row.parentLineId === null && row.setMenuRole !== "set_menu");
+  expect(
+    dishes.map((row) => ({
+      included: row.setMenuLineId !== null,
+      charge: centsToDecimal(row.lineTotal),
+      extras: rows
+        .filter((extra) => extra.parentLineId === row.id)
+        .map((extra) => centsToDecimal(extra.lineTotal)),
+    })),
+  ).toEqual(
+    quote.lines.map((line) => ({
+      included: line.setMenu !== null,
+      charge: line.charge,
+      extras: line.extras.map(({ charge }) => charge),
+    })),
+  );
+  expect(quote.lines).toMatchObject([
+    { draftLineId: plain!.id, charge: "0.00" },
+    { draftLineId: withBread!.id, charge: "6.00", extras: [{ charge: "1.50" }] },
+    { draftLineId: hake!.id, charge: "0.00" },
+  ]);
 });
 
 // D10: the brief named Hake, but Hake alone is cheaper in a Daily (14.00 < 16.00) and groups at

@@ -239,10 +239,10 @@ describe("A669 atomic submit", () => {
       .orderBy(workingOrderLines.lineNo);
     expect(rows.map((r) => r.quantity)).toEqual([1000, 1000]);
     expect(saved.ticks.find((t) => t.guestId === saved.guests[0]!.id)!.workingLineId).toBe(
-      rows[0]!.id,
+      rows[1]!.id,
     );
     expect(saved.ticks.find((t) => t.guestId === saved.guests[1]!.id)!.workingLineId).toBe(
-      rows[1]!.id,
+      rows[0]!.id,
     );
     const view = await inTx(v, (tx) => readPartyAllergyView(tx, p.partyId));
     expect(

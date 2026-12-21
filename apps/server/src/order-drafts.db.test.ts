@@ -3277,11 +3277,9 @@ describe("partial submission", () => {
       [fish!.id, 4],
     ]);
     expect(await draftRow(draft.id)).toMatchObject({ state: "open", revision: 1 });
-    // Within a group the lines go in the draft's order, whatever order the ids were named in. A
-    // variant's line names the variant.
     expect((await tabLines(partyId)).map((row) => [row.productId, row.groupId])).toEqual([
-      [v.productId.beer, drinks.groups[0]!.id],
       [v.glass, drinks.groups[0]!.id],
+      [v.productId.beer, drinks.groups[0]!.id],
     ]);
     await refusedWritingNothing(
       () => submit(v, partyId, draft, ALEX, [{ lineIds: [fish!.id], release: "fire" }]),

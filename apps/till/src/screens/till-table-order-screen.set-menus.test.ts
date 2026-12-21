@@ -397,6 +397,35 @@ it("draws a dish's and an extra's discount once in Order", async () => {
   expect(ids(await visibleDiscountRows(el))).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
 });
 
+it("asks the box to price a saved draft in Send order", async () => {
+  const draft = new WorkingOrderStore();
+  draft.appendLines(
+    ["Steak", "Flan"].map((name) => ({
+      ...seaBass,
+      draftLineId: name,
+      product: { ...seaBass.product, name, id: name, menuItemId: name },
+    })),
+  );
+  const previewDraftLines = vi.fn();
+  await mount({
+    party: { ...switcherParty, openingBillId: "wo-4" },
+    revision: 4,
+    bills: [partyBill("wo-4", 1, "0.00", { revision: 4, setMenus: bill })],
+    draftStore: draft,
+    api: { getDraftPreview: vi.fn(), previewDraftLines } as unknown as TillApi,
+    billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
+    routingRevision: 2,
+  });
+  await vi.waitFor(() =>
+    expect(previewDraftLines).toHaveBeenCalledWith(
+      switcherParty.id,
+      "wo-4",
+      [expect.objectContaining({ id: "Flan" }), expect.objectContaining({ id: "Steak" })],
+      expect.anything(),
+    ),
+  );
+});
+
 it("shows the box's quoted total on Pay and what each discount takes off", async () => {
   const draft = new WorkingOrderStore();
   draft.appendLines([seaBass]);

@@ -2090,6 +2090,15 @@ describe("where each submission's groups go (spec §3)", () => {
       g.rows.map((r) => r.name),
     ]);
 
+  it("keeps the submitted dish order when firing a saved draft", async () => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    const draft = await save(partyId, ALEX, [item(v, "steak"), item(v, "flan")]);
+    const [steak, flan] = draft.lines;
+    await submit(v, partyId, draft, [{ lineIds: [flan!.id, steak!.id], release: "fire" }]);
+    expect(await placed(partyId)).toEqual([[1, "fired", ["flan", "steak"]]]);
+  });
+
   it("numbers a draft's partial sends, and drafts sent after them, in the order they were sent", async () => {
     const v = await setupVenue();
     const s = await seated(v);

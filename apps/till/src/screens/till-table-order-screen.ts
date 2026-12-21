@@ -955,7 +955,6 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   readonly #setMenu = TillTableOrderScreen.setMenuDisplay(this);
-
   private static setMenuDisplay(screen: TillTableOrderScreen): TableOrderSetMenuDisplay {
     return new TableOrderSetMenuDisplay({
       host: screen,
@@ -964,6 +963,7 @@ export class TillTableOrderScreen extends LitElement {
       },
       draftLines: () => screen.#pay.billDraftLines(screen.#draftStore),
       held: () => screen.#undo.held,
+      sendOrder: (lines) => screen.#draftDishes.sendOrder(lines),
       nameForLine: (line) => screen.#lookups.nameForLine(line),
       adjustable: () => screen.#adjustable(),
     });
