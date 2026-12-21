@@ -252,6 +252,23 @@ describe("kitchen service attendance", () => {
       [v.operatorId, "2026-01-05T16:40:00.000Z"],
     ]);
   });
+  it("counts a signed-in pass reversal once even when replayed", async () => {
+    const order = await prepare("group-ready");
+    const recorder = vi.fn(recordAttendanceFact);
+    const app = api(recorder);
+    expect(await command(app, "group-ready", order)).toMatchObject({ status: 200 });
+    const body = {
+      submissionId: newId(),
+      undoOf: order.submissionId,
+      expectedPartyRevision: order.revision + 1,
+    };
+    const url = `/api/parties/${order.partyId}/groups/${order.groupId}/ready`;
+    for (let i = 0; i < 2; i++)
+      expect(await send(app, v.cookie, "POST", url, body)).toMatchObject({ status: 200 });
+    expect(recorder).toHaveBeenCalledTimes(2);
+    expect(recorder.mock.calls[1]![1].personId).toBe(v.operatorId);
+  });
+
   it.each(actions)("%s captures the admitted human activity with its command", async (action) => {
     const order = await prepare(action);
     expect(await command(api(recordAttendanceFact), action, order)).toMatchObject({ status: 200 });

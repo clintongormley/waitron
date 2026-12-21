@@ -277,6 +277,24 @@ describe("A773 no dispatch state — group readiness", () => {
   });
 });
 describe("pass retries (D8, D19)", () => {
+  it("keeps group Ready covering every fired line even if served or made here", async () => {
+    const s = await specExampleOnTwoBills(await setupVenue());
+    const [served, local] = await groupTickets(s.cold);
+    await db.update(ticketItems).set({ madeHere: true }).where(eq(ticketItems.id, local!.id));
+    const [line] = await db.select().from(ticketItems).where(eq(ticketItems.id, served!.id));
+    await db
+      .update(workingOrderLines)
+      .set({ servedQuantity: 1000 })
+      .where(eq(workingOrderLines.id, line!.workingOrderLineId));
+    await ready(s.partyId, s.cold);
+    expect((await groupTickets(s.cold)).map((row) => row.state)).toEqual([
+      "ready",
+      "ready",
+      "ready",
+      "ready",
+    ]);
+  });
+
   it("restores only the dishes moved by Ready across both bills, once", async () => {
     const s = await specExampleOnTwoBills(await setupVenue());
     const [started, finished] = await groupTickets(s.cold);

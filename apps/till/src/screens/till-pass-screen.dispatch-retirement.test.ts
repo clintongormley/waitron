@@ -180,7 +180,8 @@ describe("A773 no dispatch presentation", () => {
       await userEvent.click(ready!);
       const call = kind === "course" ? api.bumpDeviceBillReady : api.bumpDeviceGroupReady;
       await vi.waitFor(() => expect(call).toHaveBeenCalledOnce());
-      if (kind === "course") expect(call).toHaveBeenCalledWith("bill-1");
+      if (kind === "course")
+        expect(call).toHaveBeenCalledWith("bill-1", { submissionId: expect.any(String) });
       else
         expect(call).toHaveBeenCalledWith("party-1", "group-1", {
           submissionId: expect.any(String),

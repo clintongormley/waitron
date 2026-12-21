@@ -353,6 +353,7 @@ export class TillPassScreen extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    if (changed.has("runsPass") && !this.runsPass) this.#undo.clear();
     if (this.#revealStale) {
       this.#revealStale = false;
       void this.#reveal("[data-stale]");

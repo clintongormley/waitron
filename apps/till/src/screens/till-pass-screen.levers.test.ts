@@ -185,6 +185,19 @@ afterEach(() => {
 });
 
 describe("A773 pass screen: levers", () => {
+  it("discards the offer when the pass becomes view only", async () => {
+    const el = await mountDisplay(fakeApi());
+    await press(el, '[data-ready="order-1"]');
+    const offer = () => el.shadowRoot!.querySelector("[data-undo]");
+    expect(offer()).not.toBeNull();
+    el.runsPass = false;
+    await flush(el);
+    expect(offer()).toBeNull();
+    el.runsPass = true;
+    await flush(el);
+    expect(offer()).toBeNull();
+  });
+
   it("uses the pass text size for Undo", async () => {
     const el = await mount({
       api: fakeApi(),

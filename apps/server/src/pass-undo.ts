@@ -29,6 +29,8 @@ function dishes(tx: Transaction, target: Target) {
       line: ticketItems.workingOrderLineId,
       orderId: workingOrderLines.workingOrderId,
       served: workingOrderLines.servedQuantity,
+      madeHere: ticketItems.madeHere,
+      collected: workingOrders.collectedAt,
       quantity: ticketItems.quantity,
       ordered: workingOrderLines.quantity,
       firedAt: ticketItems.firedAt,
@@ -43,7 +45,7 @@ function dishes(tx: Transaction, target: Target) {
     .where(
       and(
         isNotNull(ticketItems.firedAt),
-        liveKitchenDish(),
+        "groupId" in target ? undefined : liveKitchenDish(),
         "groupId" in target
           ? eq(workingOrderLines.groupId, target.groupId)
           : and(
@@ -100,6 +102,14 @@ export async function passReady(
     undoOf === undefined ? identity : { ...identity, undoOf },
     async () => {
       const revision = await checkGroup?.();
+      const capture = (rows: Dish[]) =>
+        captureKitchenActivity(
+          tx,
+          attendance,
+          actor && "personId" in actor ? actor.personId : undefined,
+          rows.map((row) => row.orderId),
+          group ? `party:${target.partyId}:${submissionId}` : undefined,
+        );
       if (undoOf !== undefined) {
         const [record] = await tx
           .select({ result: serviceCommands.result })
@@ -117,6 +127,7 @@ export async function passReady(
         if (!move?.before.length)
           throw new AppError("management.request_invalid", { field: "undoOf" });
         await reverse(tx, target, move);
+        await capture(move.before);
         return { revision };
       }
       const before = (await dishes(tx, target)).filter((row) => row.state !== "ready");
@@ -131,13 +142,7 @@ export async function passReady(
               before.map((row) => row.id),
             ),
           );
-        await captureKitchenActivity(
-          tx,
-          attendance,
-          actor && "personId" in actor ? actor.personId : undefined,
-          [...new Set(before.map((row) => row.orderId))],
-          group ? `party:${target.partyId}:${submissionId}` : undefined,
-        );
+        await capture(before);
       }
       return { revision, move: { before, readyAt } };
     },
