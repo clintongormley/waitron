@@ -1487,7 +1487,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
       await previewComp(el, order);
       await press(el, confirmSheet(el));
       emit(order, "back-to-floor");
-      await flush(el);
+      await expect.poll(() => tableOrder(el)).toBeNull();
       expect(sheet(el)).toBeNull();
 
       answer.reject(new TypeError("Failed to fetch"));
