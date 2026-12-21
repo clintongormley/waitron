@@ -277,7 +277,7 @@ function toView(
 }
 /** What is left to refund of a received payment: for an advance, what is left of it; for any other,
  * its amount and tip less every refund of it that has not failed. */
-function refundableOf(
+export function refundableOf(
   payment: PaymentRow,
   own: readonly PaymentRefund[],
   advance: PaymentMoney | undefined,

@@ -1,11 +1,11 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import {
   billPayments,
   recordActivity,
   sales,
   saleSettlements,
   saleVoids,
-  tenders,
+  billKeptTips,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -23,7 +23,8 @@ import type { Decimal } from "@waitron/shared";
 import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { readBillBalance, type BillBalance } from "./bill-balance.js";
+import { refundsOfPayments } from "./closed-bill-money.js";
+import { refundableOf, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { correctionsCents } from "./sale-due.js";
@@ -67,24 +68,6 @@ export async function excessOnIssuedSale(
   return excess ?? (cancelled ? ZERO : undefined);
 }
 
-/**
- * Keep what an open or placed bill was paid over its total as a tip, then issue the bill, or close
- * it if it was reopened, if that leaves it paid: the excess moves from `applied` to `tip` on its
- * received card payments, the newest first, each giving up no more than its refunds have left of
- * its applied money. A tip is never recorded on cash (owner, 2026-12-04), so what the card payments
- * cannot hold stays overpaid, to be given back. A payment that paid an advance or already has a
- * tender keeps its money as it is. An issued bill settles against its existing sale.
- *
- * `bill.not_overpaid` when nothing is paid over the total; `bill.tip_needs_a_sale` when the bill
- * comes to nothing, as there is no sale to tip on; `bill.tip_not_allowed_on_excess` while the venue
- * takes no tips; `bill.tip_needs_card` when no card payment can hold any of it;
- * `bill.overpaid_changed` when the excess is not `ask.overpaid`, and `bill.tip_changed` when what
- * the card payments can hold of it is not `ask.tip`: those are the amounts the till showed staff, so
- * nothing is kept that staff did not see. Nothing records `submissionId`; a request sent again is
- * refused by what the first one changed: `working_order.not_open` once it issued the bill,
- * `bill.not_overpaid` once it kept the whole excess without issuing, `bill.overpaid_changed` once
- * it kept only part. It may not be one of the bill's payments' or refunds'.
- */
 export async function keepOverpaidAsTip(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -126,30 +109,25 @@ export async function keepOverpaidAsTip(
     ({ row }) =>
       row.method === "card" && row.state === "received" && !advances.payments.has(row.id),
   );
-  const tendered = new Set(
-    (
-      await tx
-        .select({ id: tenders.billPaymentId })
-        .from(tenders)
-        .where(
-          inArray(
-            tenders.billPaymentId,
-            received.map(({ row }) => row.id),
-          ),
-        )
-    ).map(({ id }) => id),
+  const refunds = await refundsOfPayments(
+    tx,
+    received.map(({ row }) => row.id),
   );
   // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
   // received at the same instant first.
   const newestFirst = received
-    .filter(({ row }) => !tendered.has(row.id))
     .reverse()
     .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
   const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row, netApplied } of newestFirst) {
+  for (const { row } of newestFirst) {
     if (left === 0) break;
-    const cents = Math.min(left, decimalToCents(netApplied));
+    const available = refundableOf(
+      row,
+      refunds.filter((r) => r.paymentId === row.id),
+      undefined,
+    );
+    const cents = Math.min(left, decimalToCents(available.applied));
     if (cents <= 0) continue;
     moves.push({ row, cents });
     left -= cents;
@@ -158,11 +136,16 @@ export async function keepOverpaidAsTip(
   const kept = decimalToCents(excess) - left;
   if (kept !== decimalToCents(ask.tip))
     throw new AppError("bill.tip_changed", { workingOrderId, tip: centsToDecimal(kept) });
-  for (const { row, cents } of moves)
+  const keptAt = deps.clock.now().instant.toISOString();
+  for (const { row, cents } of moves) {
     await tx
       .update(billPayments)
       .set({ applied: row.applied - cents, tip: row.tip + cents })
       .where(and(eq(billPayments.id, row.id), eq(billPayments.workingOrderId, workingOrderId)));
+    await tx
+      .insert(billKeptTips)
+      .values({ billPaymentId: row.id, amount: cents, keptBy: operator.personId, keptAt });
+  }
   await recordActivity(tx, {
     kind: "bill.overpaid_kept_as_tip",
     subjectId: workingOrderId,
