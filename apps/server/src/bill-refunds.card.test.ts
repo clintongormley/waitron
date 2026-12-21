@@ -3054,6 +3054,12 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
       (row) => row.workingOrderId === tabId,
     )?.keptTips;
   const ask = { applied: "0.00", tip: "2.00", withoutPin: true };
+  const tooMuch = await refund(tabId, card.id, { ...ask, tip: "2.01" });
+  expect(tooMuch.answer.json).toMatchObject({
+    code: "bill.refund_exceeds_payment",
+    params: { tip: "2.00" },
+  });
+  expect(await refundRowsOf(card.id)).toEqual([]);
   venue.card.scriptNextRefund({ made: "completed", answer: "throw" });
   const first = await refund(tabId, card.id, ask);
   expect(first.answer.json).toMatchObject({ refund: { state: "pending" } });

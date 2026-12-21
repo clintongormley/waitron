@@ -1282,3 +1282,17 @@ describe("a bill reopened in place and paid for an added dish by a card no tende
     expect(fiscalRecordCount(venue)).toBe(records + 1);
   });
 });
+
+it("returns only the kept part of an empty bill's card tip", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const id = await take(tabId, "card", "3.00", "2.00");
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
+    status: 200,
+  });
+  expect(await keepAsTip(tabId, "3.00")).toMatchObject({ status: 200 });
+  const tooMuch = await giveBack(tabId, id, "0.00", randomUUID(), { tip: "3.01" });
+  expect(tooMuch.json).toMatchObject({ code: "bill.refund_exceeds_payment" });
+  const result = await giveBack(tabId, id, "0.00", randomUUID(), { tip: "3.00" });
+  expect(result.json).toMatchObject({ refund: { state: "completed" }, balance: { tips: "2.00" } });
+  expect(fiscalRecordCount(venue, tabId)).toBe(0);
+});

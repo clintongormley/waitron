@@ -1,3 +1,4 @@
+import { keptTipShares } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
@@ -430,7 +431,17 @@ export async function refundPayment(
               : await billCardRefundRemaining(tx, payment, provided, held.netApplied, held.netTip);
         const appliedLimit = decimalToCents(refundable);
         const tipLimit = decimalToCents(refundableTip);
-        if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
+        // The same card may also have an ordinary tip. Return just the
+        // remaining Keep without touching that tip or the meal.
+        const returnsKeptTip =
+          applied === 0 &&
+          tip > 0 &&
+          tip < tipLimit &&
+          tip ===
+            (await keptTipShares(tx, [workingOrderId]))
+              .filter((share) => share.paymentId === paymentId)
+              .reduce((sum, share) => sum + share.remaining - share.pending, 0);
+        if (!returnsKeptTip && !refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
           throw new AppError("bill.refund_exceeds_payment", {
             paymentId,
             applied: centsToDecimal(appliedLimit),

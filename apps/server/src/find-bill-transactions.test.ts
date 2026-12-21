@@ -1515,19 +1515,47 @@ it("finds one kept tip across two payments without an invoice, within zone and s
     tx.select().from(billPayments).where(eq(billPayments.workingOrderId, tabId)),
   );
   const cash = paid.find((p) => p.method === "cash")!;
-  const result = await send(
+  const balance = await send(
     venue.app,
     venue.cookie,
-    "POST",
-    `/api/working-orders/${tabId}/payments/${cash.id}/refunds`,
-    {
-      submissionId: randomUUID(),
-      appliedAmount: "0.00",
-      tipAmount: "3.00",
-      reason: "Return part of tip",
-      override: { personId: venue.adminId, pin: "1234" },
-    },
+    "GET",
+    `/api/working-orders/${tabId}/payments`,
   );
+  expect(balance.json).toMatchObject({
+    total: "0.00",
+    tips: "5.00",
+    payments: expect.arrayContaining([
+      expect.objectContaining({
+        id: cash.id,
+        refundable: { applied: "0.00", tip: "3.00" },
+        refundNeeds: expect.objectContaining({ tipInCash: "sale.refund" }),
+      }),
+      expect.objectContaining({
+        method: "card",
+        entry: "manual",
+        refundable: { applied: "0.00", tip: "2.00" },
+      }),
+    ]),
+  });
+  const giveCash = (override?: { personId: string; pin: string }) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${cash.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "0.00",
+        tipAmount: "3.00",
+        reason: "Return part of tip",
+        override,
+      },
+    );
+  expect(await giveCash()).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  });
+  const result = await giveCash({ personId: venue.adminId, pin: "1234" });
   expect(result.json).toMatchObject({ refund: { state: "completed" } });
   expect((await list({ type })).rows[0]).toMatchObject({
     amount: "5.00",
