@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
-import type { PagePrinterRow, Printer } from "../api/printing-api.js";
+import type { PagePrinterRow, Printer, VenuePrinters } from "../api/printing-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { deep } from "../testing/department-receipt-app-fixture.js";
@@ -169,6 +169,29 @@ it("saves both choices with the revision it read, then Save goes quiet", async (
   });
   await expect.poll(() => saveButton(screen).disabled).toBe(true);
   expect(picker(screen, "receipt")!.value).toBe("p2");
+});
+
+it("shows newer settings that arrived while saving, not the save's own answer", async () => {
+  let answer!: (response: Promise<Response>) => void;
+  const put = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+  const screen = await mount({ put });
+  await loaded(screen);
+  await choose(screen, "receipt", "p2");
+  await expect.poll(() => saveButton(screen).disabled).toBe(false);
+  saveButton(screen).click();
+  await expect.poll(() => put.mock.calls.length).toBe(1);
+  const host = deep(screen.shadowRoot!, "dashboard-venue-printers") as HTMLElement & {
+    saved: VenuePrinters;
+  };
+  host.saved = { receiptPrinterId: "p1", invoicePrinterId: "pp1", revision: 5 };
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  answer(json({ receiptPrinterId: "p2", invoicePrinterId: null, revision: 4 }));
+  await expect.poll(() => picker(screen, "receipt")!.disabled).toBe(false);
+  expect([picker(screen, "receipt")!.value, picker(screen, "invoice")!.value]).toEqual([
+    "p1",
+    "pp1",
+  ]);
+  expect(saveButton(screen).disabled).toBe(true);
 });
 
 it("saves None as no printer", async () => {

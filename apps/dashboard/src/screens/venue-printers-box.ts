@@ -65,6 +65,7 @@ export class VenuePrintersBox extends LitElement {
   @state() private saving = false;
   #revision = 0;
   #base?: Draft;
+  #latest?: VenuePrinters;
   #scope?: DraftScope<Draft>;
   #generation = 0;
 
@@ -84,15 +85,10 @@ export class VenuePrintersBox extends LitElement {
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     const saved = this.saved;
-    if (!changed.has("saved") || saved === undefined || saved.revision < this.#revision) return;
-    const doc = {
-      receiptPrinterId: saved.receiptPrinterId,
-      invoicePrinterId: saved.invoicePrinterId,
-    };
+    if (!changed.has("saved") || saved === undefined) return;
+    const latest = this.#take(saved);
     if (this.#scope === undefined) {
-      this.#revision = saved.revision;
-      this.#base = doc;
-      this.draft = doc;
+      this.#reset(latest);
       this.#scope = draftScopeFor(this, {
         id: this,
         current: () => this.draft!,
@@ -103,12 +99,27 @@ export class VenuePrintersBox extends LitElement {
           this.error = undefined;
         },
       }).scope;
-    } else if (!this.saving && saveActionState(this.#scope).unchanged) {
-      this.#revision = saved.revision;
-      this.#base = doc;
-      this.draft = doc;
-      this.#scope.commit(doc);
+    } else if (latest === saved && !this.saving && saveActionState(this.#scope).unchanged) {
+      this.#reset(latest);
     }
+  }
+
+  /** The newest settings seen, by revision, from the live read, a save's answer or a re-read. */
+  #take(view: VenuePrinters): VenuePrinters {
+    if (this.#latest === undefined || view.revision >= this.#latest.revision) this.#latest = view;
+    return this.#latest;
+  }
+
+  #reset(view: VenuePrinters): Draft {
+    const doc = {
+      receiptPrinterId: view.receiptPrinterId,
+      invoicePrinterId: view.invoicePrinterId,
+    };
+    this.#revision = view.revision;
+    this.#base = doc;
+    this.draft = doc;
+    this.#scope?.commit(doc);
+    return doc;
   }
 
   #edit(change: Partial<Draft>): void {
@@ -129,14 +140,7 @@ export class VenuePrintersBox extends LitElement {
     try {
       const saved = await this.api.saveVenuePrinters({ ...draft, revision: this.#revision });
       if (generation !== this.#generation) return;
-      this.#revision = saved.revision;
-      const doc = {
-        receiptPrinterId: saved.receiptPrinterId,
-        invoicePrinterId: saved.invoicePrinterId,
-      };
-      this.#base = doc;
-      this.draft = doc;
-      this.#scope?.commit(doc);
+      this.#reset(this.#take(saved));
     } catch (error) {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
@@ -161,13 +165,7 @@ export class VenuePrintersBox extends LitElement {
     try {
       const fresh = await this.api.getVenuePrinters();
       if (generation !== this.#generation) return;
-      const doc = {
-        receiptPrinterId: fresh.receiptPrinterId,
-        invoicePrinterId: fresh.invoicePrinterId,
-      };
-      this.#revision = fresh.revision;
-      this.#base = doc;
-      this.#scope!.commit(doc);
+      const doc = this.#reset(this.#take(fresh));
       this.draft = {
         receiptPrinterId:
           draft.receiptPrinterId === before.receiptPrinterId
