@@ -18,6 +18,7 @@ export interface CheckedFirstSetupCommit {
   modules: Record<string, unknown>;
 }
 export interface FirstSetupActivationDeps {
+  delivery: "command" | "browser";
   provision(beforeTransaction: () => Promise<void>): Promise<unknown>;
   check(state: FirstSetupState): Promise<CheckedFirstSetupCommit | null>;
   assertReady(): Promise<void>;
@@ -115,8 +116,11 @@ export async function activateFirstSetup(
   let checked: CheckedFirstSetupCommit | null;
   if (state.status === "consumption-intent") {
     for (const module of state.frozen.modules)
-      if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined)
-        await host.recoveryDelivery.consume(owner, module.module, hold);
+      if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined) {
+        if (deps.delivery === "command")
+          await host.recoveryDelivery.checkDelivery(owner, module.module, hold);
+        else await host.recoveryDelivery.consume(owner, module.module, hold);
+      }
     await deps.assertReady();
     try {
       await deps.provision(async () => {

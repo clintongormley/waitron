@@ -60,6 +60,7 @@ export async function completeFirstSetupCommand(
       return activateFirstSetup(
         runtime,
         {
+          delivery: "command",
           provision: (beforeTransaction) =>
             deployment.provision(firstSetupProvisionRequest(state), beforeTransaction),
           check,

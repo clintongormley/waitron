@@ -304,6 +304,19 @@ export function createFirstSetupRecoveryDelivery(options: Options) {
         grants.set(supplied.module, { manifest, expires: performance.now() + 300000 });
       });
     },
+    checkDelivery(owner: FirstSetupOwnerAttempt, module: string, hold?: FirstSetupHold) {
+      return inside(hold, async (held) => {
+        const state = await options.owner.authorize(owner);
+        const manifest = await read(state, module);
+        if (
+          manifest === null ||
+          manifest.revision !== state.revision ||
+          manifest.ownerGeneration !== state.ownerGeneration ||
+          !equal(manifest.stage, await options.keys.readStage(owner, held))
+        )
+          refuse();
+      });
+    },
     consume(owner: FirstSetupOwnerAttempt, module: string, hold?: FirstSetupHold) {
       const grant = grants.get(module);
       grants.delete(module);

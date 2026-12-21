@@ -125,9 +125,8 @@ For an accepted production readiness test, set `WAITRON_SETUP_SETTINGS_FILE` to
 your certificate/email JSON and add `--test-fiscal` to the same `venue` invocation. For the bundled
 command, `WAITRON_MIGRATIONS_DIR` points to the packaged migration sets, as it does in the box
 image. The command asks separately before submitting its preproduction sample, even with `--yes`,
-and asks before it saves the recovery pack, so the five-minute confirmation that you kept the pack
-cannot run out while you answer (`src/cli-first-setup.test.ts`, "a fiscal test question answered
-more than five minutes late still completes, because it is asked before the recovery pack").
+before it saves the recovery pack. After you confirm that you kept the pack, the command
+checks the clock again.
 An ordinary invocation uses an existing matching accepted receipt. A rejected or uncertain test
 leaves production unactivated, and the setup stops part way like any other refusal. See the [checkpoint inventory](../../docs/operations/a679-changed-checks.md#command-owned-readiness-2026-10-17)
 for qualification and remaining A679 work. That record predates 8 November 2026, when the command

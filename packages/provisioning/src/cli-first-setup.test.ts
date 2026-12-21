@@ -1342,7 +1342,7 @@ it("the owned production command runs an explicitly confirmed isolated readiness
   }
 });
 
-it("a fiscal test question answered more than five minutes late still completes, because it is asked before the recovery pack", async () => {
+it("the fiscal test precedes the pack and accepts an answer after six minutes", async () => {
   const f = await commandReadinessFixture();
   const prompt = f.deps.io.prompt;
   f.deps.io.prompt = async (question) => {

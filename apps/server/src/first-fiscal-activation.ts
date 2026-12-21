@@ -139,6 +139,7 @@ export async function activateFirstFiscal(
   return activateFirstSetup(
     host,
     {
+      delivery: "browser",
       provision: (beforeTransaction) => deps.provision!(req, beforeTransaction),
       check: (current) => checkedFirstFiscalCommit(host, deps, current),
       assertReady: async () => {
