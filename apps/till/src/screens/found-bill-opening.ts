@@ -237,7 +237,7 @@ export class FoundBillOpening {
         const balance = await api.getBillBalance(id, { signal });
         if (signal.aborted || !current()) return;
         if (!balance.saleId || balance.reissued) {
-          await h.opening.loadPartyBills(undefined, true);
+          await h.opening.loadPartyBills(undefined, true, true);
           return;
         }
         saleId = balance.saleId;
@@ -332,7 +332,14 @@ export class FoundBillOpening {
           found: row.found,
         });
       }
-      if (fromFindBill) this.host.navigation().openFoundDocument();
+      if (
+        fromFindBill ||
+        (row.returnTo === "origin" &&
+          workingOrderId !== null &&
+          originCurrent &&
+          this.host.navigation().hasTableAddress())
+      )
+        this.host.navigation().openFoundDocument();
       this.host.setRefundableTenders([]);
       this.host.documentDelivery().resetRefundPrint();
       if (refundId === null) {
@@ -538,8 +545,6 @@ export class FoundBillOpening {
       if (!toOrigin) return this.host.navigation().pushDrill({ kind: "find-bill" });
       this.host.navigation().popDrill();
       this.host.navigation().onHistory();
-      if (this.host.opening.orderScreenShown() && this.host.opening.activeTabId() !== undefined)
-        void this.host.opening.loadPartyBills(undefined, true);
     };
     if (this.host.navigation().retireFoundDocument(false, leave))
       this.host.drill = { kind: "find-bill" };

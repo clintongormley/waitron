@@ -1818,7 +1818,12 @@ describe("Table and bill actions", () => {
     it("a paid bill keeps Name this bill and Receipt copy", async () => {
       const el = await mountScreen({ bills: [paid] });
 
-      expect(billActionsOf(el).items).toEqual(["Receipt copy", "New bill", "Name this bill"]);
+      expect(billActionsOf(el).items).toEqual([
+        "Full invoice",
+        "Receipt copy",
+        "New bill",
+        "Name this bill",
+      ]);
     });
 
     it("a presented bill keeps Name this bill, Move this bill, Receipt copy, Reopen bill and Close without paying", async () => {

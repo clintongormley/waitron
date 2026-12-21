@@ -102,7 +102,11 @@ export interface TillTableOpeningHost {
   lateChangeShown(): LateChange | undefined;
   rememberFloorReturnZone(): void;
   savesOutFor(partyId: string | undefined): Promise<void>;
-  loadPartyBills(balance: BillBalance | undefined, follow: boolean): Promise<ReadBills>;
+  loadPartyBills(
+    balance: BillBalance | undefined,
+    follow: boolean,
+    background?: boolean,
+  ): Promise<ReadBills>;
   loadLinesAndBills(
     balance: BillBalance | undefined,
     follow: boolean,
@@ -285,7 +289,9 @@ export class TillTableOpening {
       this.host.activeTableId() === tableId &&
       this.host.activeTabId() === billId
     ) {
-      await this.host.navigation().tableScreen()?.showHistoryPane(pane);
+      const screen = this.host.navigation().tableScreen();
+      if (address.fromReceipt) void this.host.loadPartyBills(undefined, true, true);
+      await screen?.showHistoryPane(pane);
       return;
     }
     const guard = navigationGuardFor(window);
@@ -554,8 +560,9 @@ export class TillTableOpening {
           address == null ? undefined : await this.host.loadPartyBills(undefined, false);
         if (address != null) {
           if (left() || session !== this.host.operatorSession()) return;
-          const bills = shownBills(addressedBills?.bills ?? []);
-          const addressed = bills.some((bill) => bill.workingOrderId === address.billId)
+          const bills = addressedBills?.bills ?? [];
+          const eligible = address.fromReceipt ? shownBills(bills) : bills.filter(owing);
+          const addressed = eligible.some((bill) => bill.workingOrderId === address.billId)
             ? address.billId
             : reopenedTo(this.host.reopenedByItems(), address.billId, bills.filter(owing));
           if (addressed === undefined) {

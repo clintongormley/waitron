@@ -1,3 +1,5 @@
+import { changeView } from "../test/customer-change-screen.js";
+import { pressBack } from "../test/window-back.js";
 import { attempt, made } from "../test/full-invoice-app.js";
 import {
   fill as fillCustomer,
@@ -1893,6 +1895,76 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
     },
   );
 
+  it("a fresh load of a paid receipt’s bill address still returns to Tables", async () => {
+    const previous = location.href;
+    history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
+    onTestFinished(() => history.replaceState(null, "", previous));
+    const getPartyBills = vi.fn().mockResolvedValue(twoPaid());
+    const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills });
+    await flush(el);
+    emit(lock(el), "logged-in", {
+      personId: "p1",
+      displayName: "Ana",
+      permissions: ["payment.take"],
+    });
+    await expect.poll(() => getPartyBills.mock.calls.length).toBeGreaterThan(0);
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
+    expect(tableOrder(el)).toBeNull();
+  });
+
+  it("one browser Back from a paid receipt on the phone returns to the bill", async () => {
+    const { el, order, ticket } = await paidReceipt({ smallScreen: true });
+    const address = location.pathname;
+    await chooseInvoiceFromTableMenu(order);
+    await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+    await expect.poll(() => location.pathname).toContain("/document/open");
+    await pressBack(el);
+    await expect.poll(() => ticket()).toBeNull();
+    expect(location.pathname).toBe(address);
+    expect(tableOrder(el).orderId).toBe("wo-4");
+  });
+
+  it.each([false, true])(
+    "keeps a bill paid if the paid receipt refresh fails, replaced elsewhere %s",
+    async (elsewhere) => {
+      const { el, order, ticket, getPartyBills, paid } = await paidReceipt({ smallScreen: true });
+      if (elsewhere)
+        vi.mocked(api.getBillBalance).mockResolvedValue(
+          balanceOf({ saleId: "old", reissued: true }),
+        );
+      getPartyBills.mockClear().mockRejectedValue(new Error("offline"));
+      await chooseInvoiceFromTableMenu(order);
+      if (!elsewhere) {
+        await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+        emit(ticket()!, "back-to-find-bill");
+      }
+      await expect.poll(() => getPartyBills.mock.calls.length).toBeGreaterThan(0);
+      await flush(el);
+      expect(tableOrder(el).bills).toEqual([paid]);
+      expect(tableOrder(el).shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
+    },
+  );
+
+  it("keeps the paid receipt return when a customer correction reopens its full invoice", async () => {
+    const { el, order, ticket } = await paidReceipt();
+    await chooseInvoiceFromTableMenu(order);
+    await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+    emit(ticket()!, "full-invoice-show", { saleId: "invoice-9" });
+    await expect.poll(() => ticket()?.saleId).toBe("invoice-9");
+    emit(ticket()!, "customer-change-open", { saleId: "invoice-9", view: changeView() });
+    await flush(el);
+    const change = el.shadowRoot!.querySelector("till-customer-change-screen")!;
+    emit(change, "customer-change-done", {
+      kind: "details",
+      corrective: { number: "R/1", customer: "Guest", sent: null },
+    });
+    await expect.poll(() => vi.mocked(api.getTransactionReceipt).mock.calls.length).toBe(3);
+    await flush(el);
+    expect(ticket()!.backKey).toBe("action.back");
+    emit(ticket()!, "back-to-find-bill");
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+  });
+
   it("drops a late paid receipt after staff select a different bill", async () => {
     const read = deferred<BillBalance>();
     const { el, order } = await paidReceipt({
@@ -1917,23 +1989,43 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
     await expect.poll(() => appText(el)).toContain(t("find_bill.invoice_load_failed"));
   });
 
-  it("refreshes a paid receipt replaced elsewhere without opening it", async () => {
-    const { el, order, getPartyBills, paid } = await paidReceipt({
-      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ saleId: "old", reissued: true })),
-    });
-    getPartyBills.mockResolvedValue([{ ...paid, latestCustomer: "Guest" }]);
-    await chooseInvoiceFromTableMenu(order);
-    await expect.poll(() => tableOrder(el).bills[0]?.latestCustomer).toBe("Guest");
-    expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-  });
+  it.each([{ saleId: "old", reissued: true as const }, {}])(
+    "refreshes a paid receipt without opening a stale sale %o",
+    async (over) => {
+      const read = deferred<BillBalance>();
+      const { el, order, getPartyBills, paid } = await paidReceipt({
+        getBillBalance: vi.fn(() => read.promise),
+      });
+      await chooseInvoiceFromTableMenu(order);
+      expect(api.getBillBalance).toHaveBeenCalledOnce();
+      getPartyBills.mockResolvedValue([{ ...paid, latestCustomer: "Guest" }]);
+      read.resolve(balanceOf(over));
+      await expect.poll(() => tableOrder(el).bills[0]?.latestCustomer).toBe("Guest");
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+    },
+  );
 
   it("replaces a paid receipt without editing the paid order", async () => {
     const { el, order, ticket, getPartyBills, paid } = await paidReceipt();
+    vi.mocked(api.getRefundableTenders).mockResolvedValue([
+      {
+        tenderId: "11111111-1111-4111-8111-111111111111",
+        method: "cash",
+        last4: null,
+        appliedRemaining: "120.00",
+        tipRemaining: "0.00",
+        pendingRefundId: null,
+        manual: false,
+      },
+    ]);
     expect(order.shadowRoot!.querySelector("[data-table-menu] [data-bill-receipt]")).not.toBeNull();
     expect(api.getBillBalance).not.toHaveBeenCalled();
     expect(order.shadowRoot!.querySelector("[data-choose-bill-invoice]")).not.toBeNull();
     await chooseInvoiceFromTableMenu(order);
     await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+    await expect.poll(() => vi.mocked(api.getRefundableTenders).mock.calls.length).toBe(1);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     expect(api.previewFullInvoice).toHaveBeenCalledWith("receipt-1");
     expect(invoiceScreen(el)).toBeNull();
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();

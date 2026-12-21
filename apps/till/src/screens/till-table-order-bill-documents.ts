@@ -321,9 +321,11 @@ export class TableOrderBillDocuments {
         host.paymentConfirmation === undefined
           ? billActionRow(
               "invoice.full",
-              () =>
+              (event) =>
                 paid
-                  ? this.options.dispatch("paid-order-receipt", { id: bill.workingOrderId })
+                  ? this.options.fromMenu(event, () =>
+                      this.options.dispatch("paid-order-receipt", { id: bill.workingOrderId }),
+                    )
                   : this.options.dispatch("choose-bill-invoice", {
                       ...target,
                       revision: bill.revision,
