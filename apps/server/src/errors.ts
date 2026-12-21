@@ -908,6 +908,7 @@ declare module "@waitron/shared" {
     /** The bill `workingOrderId`'s invoice was asked for while a correction of its advance
      * `saleId`, numbered `invoiceNumber`, is still open: that correction is filed or closed first. */
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
+    "bill.allergy_answered": { billId: string };
     "bill.unsent_dishes": { billId: string };
     /** A cancel of one or several dishes that removes their charge would leave the bill paid off, so
      * the box would issue its invoice or settle it; it is refused unless the request carries

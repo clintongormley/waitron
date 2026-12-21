@@ -494,6 +494,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   a dish from another menu when one offer matches the product and variant and the published
   allergens agree. Still to come are the order bar, adding to an open bill,
   moving dishes picked from a set menu and custom items before choosing a place.
+  A2110 still needs a decision on combining a parked guest’s allergy with a named order that already has an allergy answer.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 

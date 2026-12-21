@@ -545,3 +545,64 @@ it("sends only the new order to the kitchen and keeps parked portions at their s
     [saved[0]!.id, saved[1]!.id, rows.at(-1)!.id].sort(),
   );
 });
+
+it("refuses a parked allergy before Take over when the named order has answered", async () => {
+  const { venue, id } = await sentOrder();
+  const first = await postRound(venue, id, {
+    ...(await roundRequest(venue, id)),
+    allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+  });
+  expect(first.status).toBe(200);
+  const next = await roundRequest(venue, id);
+  const park = randomUUID();
+  const allergy = {
+    party: {
+      answer: "allergies" as const,
+      guests: [{ who: "May", allergens: { milk: {} }, note: null }],
+    },
+    ticks: [{ line: { kind: "submitted" as const, groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+  };
+  const [target] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  await parkOrder(deps(venue), venue.cfg, {
+    id: park,
+    operatorId: venue.operatorId,
+    zoneId: target!.zoneId!,
+    unplaced: true,
+    lines: next.lines,
+    allergy,
+  });
+  const read = (orderId: string) =>
+    withTransaction(venue.db, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId }));
+  expect(await read(park)).toMatchObject({
+    answer: "allergies",
+    ticks: [{ guestId: expect.any(String) }],
+  });
+  expect(await read(id)).toMatchObject({ answer: "none" });
+  await venue.db
+    .update(workingOrders)
+    .set({ editorId: venue.adminId })
+    .where(eq(workingOrders.id, id));
+  const snapshot = async (orderId: string) => ({
+    order: (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, orderId)))[0]!,
+    lines: await orderLines(venue, orderId),
+    allergy: await read(orderId),
+    edit: await withTransaction(venue.db, (tx) => readBillEditState(tx, orderId)),
+  });
+  const source = await snapshot(park);
+  const destination = await snapshot(id);
+  expect(destination.edit.editorId).not.toBe(venue.operatorId);
+  const result = await send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
+    partyId: null,
+    to: { counter: { zoneId: target!.zoneId } },
+    expectedEdits: [source.edit, destination.edit].sort((a, b) => a.billId.localeCompare(b.billId)),
+    placement: {
+      revision: source.order.revision,
+      targetBillId: id,
+      guestCount: null,
+      lines: next.lines,
+    },
+  });
+  expect(result).toMatchObject({ status: 409, json: { code: "bill.allergy_answered" } });
+  expect(await snapshot(park)).toEqual(source);
+  expect(await snapshot(id)).toEqual(destination);
+});

@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { workingOrders, type Transaction } from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
 import { placementOffer } from "@waitron/menu/src/placement-offer.js";
 import type { AllergyLineTick } from "@waitron/module";
@@ -133,4 +134,26 @@ export async function appendParkToDraft(
       })),
     );
   }
+}
+
+export async function refuseAnsweredCounterAllergy(
+  tx: Transaction,
+  parkId: string,
+  billId: string,
+  zoneId: string,
+) {
+  const source = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: parkId });
+  if (source.answer !== "allergies") return;
+  const [target] = await tx
+    .select({ answer: workingOrders.allergyAnswer })
+    .from(workingOrders)
+    .where(
+      and(
+        eq(workingOrders.id, billId),
+        eq(workingOrders.zoneId, zoneId),
+        isNull(workingOrders.partyId),
+        eq(workingOrders.status, "placed"),
+      ),
+    );
+  if (target && target.answer !== null) throw new AppError("bill.allergy_answered", { billId });
 }

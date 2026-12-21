@@ -30,7 +30,11 @@ import {
   refusePendingPartPayment,
   requireEditableOrder,
 } from "./working-order-edit-state.js";
-import { appendParkToDraft, placementLines } from "./placement-lines.js";
+import {
+  appendParkToDraft,
+  placementLines,
+  refuseAnsweredCounterAllergy,
+} from "./placement-lines.js";
 import { draftPricingLine, moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
@@ -251,6 +255,8 @@ async function moveBillOnce(
     if (placement.targetBillId !== undefined) {
       await refusePendingPartPayment(tx, [billId], "any");
       await refuseBillWithPayments(tx, billId);
+      if (destination.kind === "counter" && destination.zoneId !== null && path.partyId === null)
+        await refuseAnsweredCounterAllergy(tx, billId, placement.targetBillId, destination.zoneId);
       if (destination.kind === "party") {
         const ids = await readPartyBillIds(tx, [destination.partyId]);
         if (!ids.includes(placement.targetBillId))
