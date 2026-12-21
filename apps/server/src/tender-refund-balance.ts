@@ -207,7 +207,7 @@ export async function readRefundableTenders(
     );
     const pending = returns.find((refund) => refund.state === "pending");
     const original = originalBills.find((bill) => bill.id === row.billPaymentId);
-    // A Keep after settlement changes the payment split. The tender already excludes earlier refunds.
+    // The tender excludes earlier refunds but freezes the split before any later Keep.
     const tipAtRefund = original?.kept
       ? subtractDecimal(
           centsToDecimal(original.tip),

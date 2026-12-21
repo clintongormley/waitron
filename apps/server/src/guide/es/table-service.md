@@ -1930,7 +1930,6 @@ Mientras **Cobrar** muestra **Comprobar de nuevo**, cierra la devolución con **
 Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige **Dejar 5,00 € de propina**.
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
-No puedes dejar como propina un anticipo que ya tiene su propio recibo.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.

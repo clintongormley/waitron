@@ -1982,7 +1982,6 @@ Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Devolució** amb **Cance
 Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **Conserva 5,00 € com a propina**.
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.
-No pots deixar com a propina una bestreta que ja té un rebut propi.
 
 Quan veges la confirmació de la devolució en un compte de 0,00 €, tria **Efectiu** o **Targeta** i
 **Confirma el cobrament** per 0,00 € per a tancar-lo.
