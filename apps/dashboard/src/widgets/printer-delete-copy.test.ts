@@ -84,6 +84,36 @@ describe("printer delete confirmation", () => {
     },
   );
 
+  const venueSentence = () =>
+    printerDeleteCopy("Counter").summary(impact([item("venue_printers", [], 1)])).sentence;
+
+  it("names the venue's printer choices in English", () => {
+    setLocale("en-GB");
+    expect(venueSentence()).toBe("It will be removed from the venue’s printer settings.");
+  });
+
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "names the venue's printer choices in %s, in that language's words",
+    (locale) => {
+      setLocale("en-GB");
+      const english = venueSentence();
+      setLocale(locale);
+      const words = t("printers.delete_venue_printers");
+      expect(venueSentence()).toBe(t("printers.delete_remove").replace("{targets}", words));
+      expect(venueSentence()).not.toBe(english);
+      expect(words).not.toBe("the venue’s printer settings");
+    },
+  );
+
+  it("names the venue's printer choices once, after the devices", () => {
+    setLocale("en");
+    expect(
+      printerDeleteCopy("Counter").summary(
+        impact([item("device_receipt"), item("venue_printers", [], 1)]),
+      ).sentence,
+    ).toBe("It will be removed from Clint and the venue’s printer settings.");
+  });
+
   it("names the holder of a portable printer without calling it work that ends", () => {
     setLocale("en");
     expect(printerDeleteCopy("Portable").summary(impact([], [item("portable_holder")]))).toEqual({
@@ -108,7 +138,7 @@ describe("printer delete confirmation", () => {
       "That printer no longer exists: Clint, Bar",
     );
     expect(copy.refusal({ code: "printer.not_found", params: {}, targets: [] })).toBe(
-      "That printer no longer exists",
+      "That printer no longer exists.",
     );
   });
 });

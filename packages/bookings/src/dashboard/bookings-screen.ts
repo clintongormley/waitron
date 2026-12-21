@@ -50,7 +50,7 @@ import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
-import { t, bookingStatusName, type BookingsKey } from "./strings.js";
+import { t, bookingStatusName } from "./strings.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
@@ -62,7 +62,9 @@ import {
   asksBeforeClosing,
   closeBooking,
   type CloseAction,
+  notSentText,
   type BookingClosedDetail,
+  type NotSent,
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
@@ -157,8 +159,7 @@ export class BookingsScreen extends LitElement {
   @state() private seatingId: string | null = null;
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
-  /** A close's corrective the confirmation said is emailed that could not go. */
-  @state() private closeNotice: BookingsKey | null = null;
+  @state() private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
   @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
@@ -558,7 +559,13 @@ export class BookingsScreen extends LitElement {
       this.emailRefusal =
         refused.code === "management.request_invalid" && refused.params?.field === "recipient"
           ? { recipient: true }
-          : { message: codeMessage(refused.code), clearOnEdit: true };
+          : {
+              message:
+                refused.code === "invoice_delivery.active" && target.payment.kind === "ticket"
+                  ? t("payment.receipt_delivery_active")
+                  : codeMessage(refused.code),
+              clearOnEdit: true,
+            };
     }
   };
 
@@ -860,6 +867,8 @@ export class BookingsScreen extends LitElement {
     const phoneSeating = this.#layout.narrow
       ? ordered.find((b) => b.id === this.seatingId)
       : undefined;
+    const refusal =
+      linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : null);
     return html`
       ${phoneRowLayoutProbe}
       <div class="header">
@@ -880,7 +889,14 @@ export class BookingsScreen extends LitElement {
 
       ${keptRead(
         this.#readPanel(),
-        html`${this.#listRefusal.render(linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : this.closeNotice && t(this.closeNotice)), t("action.close"))}
+        html`${
+            refusal
+              ? this.#listRefusal.render(refusal, t("action.close"))
+              : this.closeNotice &&
+                html`<div class="close-notice">
+                  ${this.#listRefusal.render(notSentText(this.closeNotice), t("action.close"))}
+                </div>`
+          }
           <div class="list">
             ${
               answered

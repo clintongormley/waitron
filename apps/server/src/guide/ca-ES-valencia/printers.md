@@ -3,7 +3,8 @@
 Si una impressora deixa d’imprimir, obri **Impressores** i tria **Mostra només estes**
 per veure quines necessiten atenció. Al mòbil, cada fila indica l’estat de la impressora
 i què imprimix. A la taula ampla, **Imprimix** indica quins perfils de caixa i quines
-estacions de preparació l’usen. Si hi ha un agent d’impressió, en veuràs el nom
+estacions de preparació l’usen, i **Tiquets del tauler** o **Factures del tauler** quan és
+una [impressora del local](printers.md#venue-printers). Si hi ha un agent d’impressió, en veuràs el nom
 a **Connexió a través de**.
 
 ## Afig una impressora {#add-printer}
@@ -137,6 +138,15 @@ pots tocar amb el mòbil en lloc d’escanejar-la.
 
 Si no es carrega la llista d’impressores, tria **Torna-ho a provar**. També pots
 imprimir l’etiqueta des d’este ordinador.
+
+## Impressores del local {#venue-printers}
+
+A dalt de la pestanya **Impressores**, **Impressores del local** fixa on imprimix el tauler el
+pagament d’una reserva i la seua correcció: un tiquet a la **Impressora de tiquets** i una factura
+completa a la **Impressora de factures**. La impressora de factures pot ser una impressora de
+tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi res, i tria
+**Guarda**. Et cal **Gestiona els dispositius i les impressores**. Si elimines una impressora
+del local, esta tria es treu.
 
 ## Cua d’impressió {#print-queue}
 

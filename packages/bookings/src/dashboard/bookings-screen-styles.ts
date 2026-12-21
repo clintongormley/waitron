@@ -22,6 +22,13 @@ export const bookingsScreenStyles = css`
     margin-bottom: var(--wt-space-4);
     max-width: var(--wt-date-field-max-width);
   }
+  .close-notice {
+    --wt-floating-refusal-position: static;
+    display: contents;
+  }
+  .close-notice > .list-refusal {
+    margin-bottom: var(--wt-space-4);
+  }
   .list {
     display: flex;
     flex-direction: column;

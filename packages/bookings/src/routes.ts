@@ -69,6 +69,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "fiscal.taxpayer_domicile_missing": 409,
   "venue.time_zone_not_ready": 409,
   "invoice_delivery.email_unavailable": 409,
+  "invoice_delivery.active": 409,
   "invoice_delivery.not_found": 404,
   "submission.id_reused": 409,
   "sale.correction_not_admitted": 409,
@@ -76,6 +77,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "invoice_correction.already_open": 409,
   "fiscal.fingerprint_mismatch": 409,
   "fiscal.chain_handed_over": 409,
+  "settings.invalid": 500,
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");

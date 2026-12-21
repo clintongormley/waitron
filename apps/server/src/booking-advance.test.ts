@@ -397,12 +397,17 @@ describe("a booking payment (E1)", () => {
     const again = await send("POST", path, body);
     expect(first.status).toBe(200);
     expect(again).toEqual(first);
-    expect(
-      await venue.db
-        .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
-        .from(invoiceDeliveries)
-        .where(eq(invoiceDeliveries.saleId, saleId)),
-    ).toEqual([{ medium: "email", recipient: "accounts@acme.example" }]);
+    const deliveries = await venue.db
+      .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, saleId));
+    expect(deliveries).toHaveLength(2);
+    expect(deliveries).toEqual(
+      expect.arrayContaining([
+        { medium: "receipt", recipient: null },
+        { medium: "email", recipient: "accounts@acme.example" },
+      ]),
+    );
 
     const refused = await send(
       "POST",
@@ -415,10 +420,10 @@ describe("a booking payment (E1)", () => {
     });
     expect(
       await venue.db
-        .select({ id: invoiceDeliveries.id })
+        .select({ medium: invoiceDeliveries.medium })
         .from(invoiceDeliveries)
         .where(eq(invoiceDeliveries.saleId, otherSale)),
-    ).toEqual([]);
+    ).toEqual([{ medium: "receipt" }]);
   });
 });
 
@@ -466,10 +471,10 @@ describe("emailing a booking's receipt made a full invoice", () => {
     ).toContainEqual({ recipient: "accounts@acme.example" });
     expect(
       await venue.db
-        .select({ id: invoiceDeliveries.id })
+        .select({ medium: invoiceDeliveries.medium })
         .from(invoiceDeliveries)
         .where(eq(invoiceDeliveries.saleId, saleId)),
-    ).toEqual([]);
+    ).toEqual([{ medium: "receipt" }]);
   });
   it("refuses Change customer on that full invoice, so the list and email never need a second step", async () => {
     const bookingId = await booking(await tableIn());

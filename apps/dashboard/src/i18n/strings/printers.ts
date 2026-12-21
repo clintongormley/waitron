@@ -243,6 +243,15 @@ export const catalanPrinters = {
   "printers.delete_profile_count": "{count} perfils",
   "printers.delete_station_name": "l’estació {name}",
   "printers.delete_station_count": "{count} estacions",
+  "printers.delete_venue_printers": "la configuració d’impressores del local",
+  "printers.venue_heading": "Impressores del local",
+  "printers.venue_receipt": "Impressora de tiquets",
+  "printers.venue_invoice": "Impressora de factures",
+  "printers.venue_stale": "Aquests paràmetres han canviat en un altre lloc.",
+  "printers.venue_switched_off": "Aquesta impressora està desactivada.",
+  "printers.prints_venue_receipts": "Tiquets del tauler",
+  "printers.prints_venue_invoices": "Factures del tauler",
+  "printers.prints_booking_payments": "Pagaments de reserves",
   "printers.delete_refusals": "Per què no es pot eliminar",
   "printers.delete_ends": "Què s’acaba",
   "printers.delete_removes": "Configuració que es treu",
@@ -552,6 +561,8 @@ export const catalanPrinters = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPrinters = {
+  "printers.venue_stale": "Estos paràmetres han canviat en un altre lloc.",
+  "printers.venue_switched_off": "Esta impressora està desactivada.",
   "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
   "printers.link_unavailable": "Esta impressora ja no està disponible.",
   "printers.printout_missing": "Esta impressió no està en esta pàgina.",

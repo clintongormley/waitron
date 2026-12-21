@@ -534,7 +534,8 @@ For a heading inside a painter frame, pass `RetryFocus` from `@waitron/venue-ser
 Set `--wt-danger-title-size` on the app for all its danger panels. The till uses 16 px and the
 Dashboard keeps the 15 px default. The size sets panel headings and aligns icons.
 The panel starts its text beside the icon even on a centred screen. Headings use
-`text-wrap: pretty` to avoid a lone word on the last line. Floating
+`text-wrap: pretty` to avoid a lone word on the last line. A word too long for its line, such as a
+long guest name, breaks inside the panel. Floating
 refusals keep their own text size. A single sentence centres the icon beside the text.
 
 On the till, `failedReadPanel(message, retry, language)` draws the inline notice for a translated
@@ -982,7 +983,10 @@ What each element sends, and what its code does not show at a glance:
   stripe or bottom border. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it above the
+  the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap the `ListRefusalActions` box, give the wrapper
+  `display: contents` and `--wt-floating-refusal-position: static`, and put any gap on its `.list-refusal` box,
+  as Bookings does for its not-sent notice; without `display: contents` that sticky box is held inside a wrapper
+  of its own height and scrolls away with the list. On the till, `RefusalBox` places it above the
   Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback

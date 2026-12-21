@@ -14,6 +14,7 @@ import { AppError, type DeleteImpact } from "@waitron/shared";
 import { named } from "./delete-impact.js";
 import { isListed } from "./discovery-listing.js";
 import { endA4PrintJobs } from "./invoice-delivery.js";
+import { venueChoicesNaming } from "./venue-printers.js";
 
 /** One agent's discovery report of a device, as the server holds it. */
 export interface PagePrinterDiscovery {
@@ -136,6 +137,14 @@ export async function readPagePrinterDeleteImpact(
   tx: Transaction,
   id: string,
 ): Promise<DeleteImpact> {
+  return (await pagePrinterDeleteRules(tx, id)).impact;
+}
+
+/** The impact read and the delete both call this, so the delete clears what the impact lists. */
+async function pagePrinterDeleteRules(
+  tx: Transaction,
+  id: string,
+): Promise<{ impact: DeleteImpact; clearVenueChoices: () => Promise<void> }> {
   const [printer] = await tx
     .select({ id: printers.id, name: printers.name })
     .from(printers)
@@ -161,6 +170,7 @@ export async function readPagePrinterDeleteImpact(
       name,
       isDefault: lists.invoice?.defaultId === id,
     }));
+  const venue = await venueChoicesNaming(tx, id);
   const removes = [
     named(
       "device_invoice",
@@ -171,13 +181,19 @@ export async function readPagePrinterDeleteImpact(
       "profile_invoice_default",
       profiles.filter((row) => row.isDefault),
     ),
+    ...venue.removals,
   ];
   return {
-    target: printer,
-    refusals: [],
-    ends:
-      deliveries.length === 0 ? [] : [{ key: "invoice_a4", count: deliveries.length, targets: [] }],
-    removes: removes.filter((item) => item.count > 0),
+    impact: {
+      target: printer,
+      refusals: [],
+      ends:
+        deliveries.length === 0
+          ? []
+          : [{ key: "invoice_a4", count: deliveries.length, targets: [] }],
+      removes: removes.filter((item) => item.count > 0),
+    },
+    clearVenueChoices: venue.clear,
   };
 }
 
@@ -186,8 +202,9 @@ export async function deletePagePrinter(
   id: string,
   now = new Date(),
 ): Promise<DeleteImpact> {
-  const impact = await readPagePrinterDeleteImpact(tx, id);
+  const { impact, clearVenueChoices } = await pagePrinterDeleteRules(tx, id);
   await clearDeletedPagePrinter(tx, id);
+  await clearVenueChoices();
   await tx
     .update(printers)
     .set({ active: false })

@@ -338,6 +338,17 @@ describe("bookings-screen", () => {
     expect(card.getBoundingClientRect().top).toBe(rowTop);
   });
 
+  it("a missing-booking refusal still floats over the list", async () => {
+    startAt("/bookings/date/2026-08-20/booking/missing");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const refusal = () =>
+      el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]');
+    await expect.poll(refusal).not.toBeNull();
+    expect(getComputedStyle(refusal()!).position).toBe("absolute");
+  });
+
   it("translates the open link refusal when the dashboard language changes", async () => {
     startAt("/bookings/date/2026-08-20/booking/missing");
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
@@ -1298,6 +1309,20 @@ it.each(["booking_advances", "sale_reissues"])(
     expect((el as unknown as { bookings: Booking[] }).bookings).toHaveLength(2);
     vi.mocked(api.listBookings).mockResolvedValue([]);
     liveData.invalidate([{ type, id: "row" }]);
+    await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
+  },
+);
+
+it.each(["settings.venue_printers", "printers"])(
+  "re-reads the day's bookings when %s change, so where a correction prints, and the printer's name, follow",
+  async (type) => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    expect((el as unknown as { bookings: Booking[] }).bookings).toHaveLength(2);
+    vi.mocked(api.listBookings).mockResolvedValue([]);
+    liveData.invalidate([{ type }]);
     await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
   },
 );

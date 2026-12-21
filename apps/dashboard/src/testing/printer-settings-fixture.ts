@@ -77,6 +77,11 @@ export function mountPrinterApp(
         "/management-api/print-jobs?moveOffers=1": { jobs: [], moveOffers: [] },
         "/management-api/discovered-printers": [],
         "/management-api/join-requests?kind=print_agent": [],
+        "/management-api/venue-printers": {
+          receiptPrinterId: null,
+          invoicePrinterId: null,
+          revision: 0,
+        },
       };
       return path in lists
         ? Promise.resolve(

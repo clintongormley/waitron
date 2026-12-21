@@ -21,7 +21,10 @@ import {
   printerAttentionStatuses,
   printerStatusLabel,
   printerTime,
+  PRINTER_USAGE_READS,
+  venueUses,
   type PrinterTableRow,
+  type PrinterUsage,
 } from "./printer-list-presentation.js";
 
 export const printerDetailsStyles = css`
@@ -106,10 +109,8 @@ export const printerDetailsStyles = css`
 `;
 
 interface PrinterDetails {
-  profiles: PrinterProfileOffer[];
-  stations: PrinterStationName[];
-  /** Holds only the reads that answered and are not failing: without one, no usage does not mean none. */
-  usageRead: ReadonlySet<"profiles" | "stations">;
+  /** Its `read` holds only the reads that answered and are not failing. */
+  usage: PrinterUsage;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
   reach: string;
@@ -245,10 +246,11 @@ function renderOfficeDetails(
       ${renderSummary(status, details)}
       ${renderPrints(
         details,
-        details.profiles
+        details.usage.profiles
           .filter((offer) => offer.pagePrinterId === row.id && offer.roles.includes("invoice"))
           .map((offer) => ({ ...offer, roles: ["invoice"] })),
         [],
+        row.id,
       )}
       ${detailsSection({
         id: "printer-details-connection",
@@ -329,8 +331,9 @@ function renderReceiptDetails(
       ${renderSummary(row, details)}
       ${renderPrints(
         details,
-        details.profiles.filter((offer) => offer.printerId === p.id),
-        details.stations.filter((station) => station.printerId === p.id),
+        details.usage.profiles.filter((offer) => offer.printerId === p.id),
+        details.usage.stations.filter((station) => station.printerId === p.id),
+        p.id,
       )}
       ${detailsSection({
         id: "printer-details-connection",
@@ -353,6 +356,7 @@ function renderPrints(
   details: PrinterDetails,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
+  printerId: string,
 ): TemplateResult {
   const link = (allowed: boolean, href: string, name: string) =>
     allowed ? html`<a href=${href}>${name}</a>` : name;
@@ -376,7 +380,7 @@ function renderPrints(
   for (const role of Object.keys(USE_WORDS) as (keyof typeof USE_WORDS)[]) {
     const offers = profiles.filter((offer) => offer.roles.includes(role));
     if (offers.length === 0) {
-      if (role === "receipt" && stations.length > 0 && details.usageRead.has("profiles"))
+      if (role === "receipt" && stations.length > 0 && details.usage.read.has("profiles"))
         rows.push({
           label: t(USE_WORDS.receipt),
           value: t("printers.prints_no_tills"),
@@ -405,6 +409,12 @@ function renderPrints(
       dataTest: `printer-prints-${role}`,
     });
   }
+  for (const [label, role] of venueUses(printerId, details.usage.venue))
+    rows.push({
+      label: t(label),
+      value: t("printers.prints_booking_payments"),
+      dataTest: `printer-prints-venue-${role}`,
+    });
   return detailsSection({
     id: "printer-details-used-by",
     heading: t("printers.list_prints"),
@@ -412,7 +422,7 @@ function renderPrints(
     className: "used-by",
     rows,
     after:
-      rows.length === 0 && details.usageRead.size === 2
+      rows.length === 0 && PRINTER_USAGE_READS.every((read) => details.usage.read.has(read))
         ? html`<div class="used-by-nothing" data-test="printer-used-by-nothing">
             ${emptyReadMessage(t("printers.used_by_nothing"))}
           </div>`

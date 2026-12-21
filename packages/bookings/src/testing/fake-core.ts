@@ -57,6 +57,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const issued: IssueBookingAdvanceRequest[] = [];
   const emailed: FakeCore["emailed"] = [];
   const credited: CreditBookingAdvancesRequest[] = [];
+  let correctiveNumbers = 0;
   const creditOf = (saleId: string) => credited.find((req) => req.saleIds.includes(saleId));
   const isCredited = (saleId: string) => creditOf(saleId) !== undefined;
   const kinds = new Map<string, "ticket" | "full">();
@@ -148,6 +149,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         return waiting.map(({ saleId }) => ({
           saleId,
           correctiveSaleId: randomUUID(),
+          invoiceNumber: `R/${++correctiveNumbers}`,
           emailed: false,
         }));
       },

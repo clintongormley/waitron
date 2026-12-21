@@ -791,9 +791,13 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
           listPrinterStationNames: vi
             .fn()
             .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Grill" }]),
+          getVenuePrinters: vi
+            .fn()
+            .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
         }),
         canOpen: () => true,
         canChangeProfiles: true,
+        canManage: true,
       },
       theme,
     );
@@ -804,7 +808,15 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     cleanupWidgets();
     const empty = await mountWidget<PrintersScreen>(
       "dashboard-printers-screen",
-      { api: stubApi(false, { listPrinterProfiles: vi.fn().mockResolvedValue([]) }) },
+      {
+        api: stubApi(false, {
+          listPrinterProfiles: vi.fn().mockResolvedValue([]),
+          getVenuePrinters: vi
+            .fn()
+            .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
+        }),
+        canManage: true,
+      },
       theme,
     );
     await flush(empty.el);

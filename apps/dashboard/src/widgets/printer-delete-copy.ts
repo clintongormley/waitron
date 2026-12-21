@@ -30,7 +30,11 @@ function assignmentNames(impact: DeleteImpact): string[] {
     return names.size > 3
       ? [fill(countKey, { count: String(names.size) })]
       : [...names.values()].map((name) => fill(nameKey, { name }));
-  });
+  }).concat(
+    impact.removes.some(({ key }) => key === "venue_printers")
+      ? [t("printers.delete_venue_printers")]
+      : [],
+  );
 }
 
 function endLines(impact: DeleteImpact): string[] {

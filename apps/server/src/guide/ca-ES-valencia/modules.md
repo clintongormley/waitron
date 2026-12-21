@@ -56,7 +56,9 @@ Un administrador sense contrasenya no pot usar esta opció de recuperació.
 ## Registra el pagament d’una reserva {#booking-payment-record}
 
 Quan una empresa paga la reserva per transferència abans del dia reservat, registra el pagament
-a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment.
+a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
+l’imprimix a la impressora de tiquets o de factures del local, si n’hi ha una triada
+([Impressores del local](printers.md#venue-printers)).
 El dia de la reserva, el personal descompta el pagament del compte de la taula per no tornar-lo
 a cobrar ([Descompta el pagament d’una reserva](table-service.md#booking-payment)).
 Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte.
@@ -86,19 +88,20 @@ Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que 
 Al mòbil, tria el número del document al menú de la fila de la reserva.
 
 Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
-**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client i com li arriba el tiquet o
-la factura corregits. Tria **Quedar-se** l’import per a conservar els diners, o **Retornar** l’import
-**en efectiu** per a registrar-lo com a retornat en efectiu. En tots dos casos, Waitron rectifica a
-zero el tiquet o la factura del pagament al moment. **Arrere** al diàleg el tanca i deixa la
-reserva com estava.
+**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
+per a conservar els diners, o **Retornar** l’import **en efectiu** per a registrar-lo com a retornat
+en efectiu. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
+moment. **Arrere** al diàleg el tanca i deixa la reserva com estava.
 
 En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i
 factures rectificatius** a més de **Gestiona les reserves**. Sense estos permisos, el diàleg ho
 indica i manté les opcions: torna a triar-ne una perquè inicie la sessió algú que els tingui, i
 Waitron aplica eixa opció.
 
-El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original, quan el
-servidor pot enviar correu. Si no, no s’envien, i són a **Busca un compte o tiquet** a la caixa, on
+El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
+l’original no es va enviar per correu, s’imprimixen a la impressora de tiquets del local (un tiquet)
+o a la de factures (una factura completa) ([Impressores del local](printers.md#venue-printers)). Si no es poden enviar per correu ni
+imprimir així, no s’envien, i són a **Busca un compte o tiquet** a la caixa, on
 pots imprimir-los o enviar per correu una correcció de factura
 ([Busca un compte o tiquet](table-service.md#find-a-bill)).
 

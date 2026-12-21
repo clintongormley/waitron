@@ -2,7 +2,8 @@
 
 When a printer stops, open **Printers** and choose **Show only these** to see the printers that
 need attention. On a phone, you can read the status and the kinds of printing each printer does in
-its row. In the wide table, **Prints** lists the till profiles and prep stations that use the printer.
+its row. In the wide table, **Prints** lists the till profiles and prep stations that use the printer,
+and **Dashboard receipts** or **Dashboard invoices** when it is a [venue printer](printers.md#venue-printers).
 **Reached through** names the print agent when one applies.
 
 ## Add a printer {#add-printer}
@@ -112,6 +113,14 @@ it. Staff scan it to pick the printer up. In Chrome on an Android phone, **NFC s
 sticker they tap instead.
 
 If the list of printers fails to load, choose **Try again**. You can still print the label from this computer.
+
+## Venue printers {#venue-printers}
+
+At the top of the **Printers** tab, **Venue printers** sets where the dashboard prints a booking's
+payment and its correction: a receipt on the **Receipt printer**, a full invoice on the **Invoice
+printer**. The invoice printer can be a receipt or an A4 printer. Choose a printer in each, or
+**None** to print nothing there, and choose **Save**. You need **Manage devices and printers**.
+Deleting a venue printer clears that choice.
 
 ## Print queue {#print-queue}
 

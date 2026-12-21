@@ -3256,3 +3256,18 @@ it("sends set-menu terms and editor commands on their management routes", async 
     ["/management-api/sections/root/members", "POST", { ref }],
   ]);
 });
+
+it("reads and saves the venue's printers at their own address", async () => {
+  const saved = { receiptPrinterId: "p2", invoicePrinterId: null, revision: 4 };
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse({ ...saved, revision: 3 }))
+    .mockResolvedValueOnce(jsonResponse(saved));
+  const api = new DashboardApi("", fetchImpl);
+  expect(await api.getVenuePrinters()).toEqual({ ...saved, revision: 3 });
+  expect(await api.saveVenuePrinters({ ...saved, revision: 3 })).toEqual(saved);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/venue-printers", "GET", undefined],
+    ["/management-api/venue-printers", "PUT", { ...saved, revision: 3 }],
+  ]);
+});

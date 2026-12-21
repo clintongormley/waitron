@@ -139,17 +139,19 @@ export async function usedSaleInvoiceDelivery(
   };
 }
 
-/** The receipt path's printer lookup, answering `printer` for the receipt printer. */
+/** The receipt path's printer lookup, answering `printer` for the receipt printer; with
+ * `whileSwitchedOff`, a job is queued on it while it is switched off. */
 export function receiptPrinterLookup(
   tx: Transaction,
   cfg: { origin: Origin },
   printer: DevicePrinter,
+  { whileSwitchedOff = false }: { whileSwitchedOff?: boolean } = {},
 ) {
   const fallback = printerLookup(tx, cfg.origin);
   return Object.assign(
     async (role: Parameters<PrinterLookup>[0], includeSwitchedOff?: boolean) =>
       role === "receipt" ? printer : fallback(role, includeSwitchedOff),
-    { whileSwitchedOff: false },
+    { whileSwitchedOff },
   ) satisfies PrinterLookup;
 }
 

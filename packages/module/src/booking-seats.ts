@@ -23,6 +23,9 @@ export interface IssueBookingAdvanceRequest {
   operatorId: string;
 }
 
+/** Emailed to the guest, printed on the named venue printer, or neither. */
+export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "none";
+
 export interface DescribedAdvance {
   saleId: string;
   documentSaleId: string;
@@ -37,10 +40,10 @@ export interface DescribedAdvance {
   left: Decimal | null;
   /** What a No-show or Cancel recorded for it, on the venue day its corrective was issued. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** While it is waiting, whether the corrective a No-show or Cancel would file now is emailed to
-   * the guest, decided as that filing decides; null when it is not waiting, or when the caller of
-   * `describeAdvances` left it out of `correctiveFor`. */
-  correctiveGoes: "email" | "none" | null;
+  /** While it is waiting, how the corrective a No-show or Cancel would file now goes, decided as
+   * that filing decides; null when it is not waiting, or when the caller of `describeAdvances` left
+   * it out of `correctiveFor`. */
+  correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. */
   usedOn: { table: string | null } | null;
@@ -70,6 +73,8 @@ export interface CreditBookingAdvancesRequest {
 export interface CreditedAdvance {
   saleId: string;
   correctiveSaleId: string;
+  /** The corrective's own invoice number, such as `R/7`. */
+  invoiceNumber: string;
   /** An email of the corrective is on its way; false when none was sent or it could not go. */
   emailed: boolean;
 }

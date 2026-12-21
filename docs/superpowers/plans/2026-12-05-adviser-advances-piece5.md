@@ -224,7 +224,8 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    `partial-corrective.ts`; for a full invoice, `readShownCorrectiveDelivery` with the same
    "can email now" check), returned on each waiting payment of the read as `correctiveGoes:
    "email" | "none"` (plus `"print"` if the answer adds printing). With several payments, the
-   emailed line shows only when every one is emailed; otherwise the not-emailed line. Buttons: **Cancel** («Cancelar»,
+   emailed line shows only when every one is emailed; otherwise the not-emailed line (21 Dec: piece
+   5a-p item 5 replaces this with one line per way, email included). Buttons: **Cancel** («Cancelar»,
    dismisses; was Stop) · **Keep {amount}** · **Cash refund {amount}** («Quedarse con …»,
    «Devolver … en efectivo»). Both money answers are outlined, none teal (owner, answer 3: teal only
    when there is one). Cancel stays in the main group so `choicesBesideClose` keeps it first. No
@@ -238,6 +239,18 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    and one could not go, the list's floating red box, on the list of the day the close was sent
    from only, says "Corrected receipt|invoice|receipt and invoice: not sent"; and No-show and
    Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
+   _Changed 21 Dec 2026 (watcher, questions.md 09:24; built in 5a-p): that notice no longer floats;
+   it takes its own space between the date picker and the list and pushes the rows down._
+   _Changed 21 Dec 2026 (owner, 17:54, built in 5a-p): the emailed line reads "The corrected receipt
+   will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The corrected
+   receipt and invoice …"; "A corrected receipt will be emailed to the customer." under the note
+   below); the Find a bill line is gone, and a corrective going neither by email nor
+   to a printer gets no line. (Note 2026-12-21, watcher 19:03: a line says "A" when
+   the same No-show or Cancel corrects another document of that kind that the line does not cover,
+   whether that one goes another way or gets no line.) The notice names each document by its own
+   number and the guest: "Corrected receipt R/7 for Acme SL: not sent" («Ticket corregido R/7 de
+   Acme SL: sin enviar»), and No-show and Cancel answer
+   `{"correctives":[{saleId,invoiceNumber,emailed}]}`._
 4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
    "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
    {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES
@@ -744,3 +757,170 @@ the largest, each touch three product files).
   (§1, 5a-i).
 - `write-path.e2e.test.ts:510`: the huella case is at `:502`. Outcomes `kept_no_show` /
   `kept_on_cancellation` / `agreed_price` and a `method` column are dropped (§3).
+
+## Piece 5a-p: the venue's receipt printer and invoice printer (addition, 20 December 2026; cleared by the watcher 22:53 inside the owner's 21:05 answer)
+
+**Why.** The owner, 20 Dec 21:05 (relayed verbatim by the watcher in `~/waitron-campaign-n/questions.md`,
+"WATCHER 2026-12-20 21:05"), choosing "Main printer, automatic": "Main printer, automatic. but we should
+have a setting for a receipt printer and an invoice printer for the venue". The watcher's reading: a kept
+deposit's corrected receipt (No-show, late Cancel) and Record a payment's receipt print automatically on
+the venue's receipt printer when the original wasn't emailed. This closes a gap under the owner's 11 Dec
+rule ("any time we issue any type of receipt or invoice we must either print it or email it, by law"):
+today a Dashboard booking filing is never printed, and is emailed only when someone presses Email.
+
+**What a person can do once it lands.** A manager picks, once, the venue's receipt printer and its invoice
+printer on the Dashboard's Printers page. From then on, recording a booking's payment on the Dashboard
+prints its receipt (or full invoice) there, and keeping a no-show's or late cancel's money prints the
+corrected receipt (or invoice) there unless the original was emailed, in which case the correction is
+emailed as today.
+
+### Reuse search
+
+Searches run on main at 61f95850d7 (read-only helper plus my own reads):
+`git grep -n "resolveReceiptPrinter\|resolveInvoicePrinter"`; `git grep` for `venuePrinter`, `mainPrinter`,
+`reportPrinter`, `officePrinter`, `default_printer`, `defineSettingsDocument(`; the Dashboard's
+`printers-screen.ts`, `device-profiles-screen.ts`, `devices-screen.ts`; `receipt-print.ts`,
+`corrective-delivery.ts`, `document-printer-offers.ts`, `staged-invoice-printer.ts`,
+`partial-corrective.ts`, `booking-advance.ts`, `printer-delete.ts`, `packages/layouts/src/device-equipment.ts`.
+
+| Found | Use |
+| --- | --- |
+| No venue-wide printer setting exists anywhere. A Dashboard (job) origin resolves to no printer: `printerLookup`/`readDevicePrinters` return nothing when `origin.source !== "device"` (`receipt-print.ts:92, 213`). | New: the two settings below. |
+| Settings documents: `defineSettingsDocument` (`packages/db/src/settings.ts`), e.g. `DAILY_REPORT_MAIL_SETTINGS` (`apps/server/src/daily-report-mail-settings.ts`), stored in the one `settings` table with revision checks. Device profiles already keep printer ids in JSON (`printer_lists`, `packages/db/src/schema/device-profiles.ts:70`). | **Used as it is**: one new settings document, no new table, no migration. |
+| Role resolution rules: a choice that is switched off or deleted resolves to none, and "no other printer stands in" (`resolveInvoicePrinter` doc, `receipt-print.ts:183-195`); the invoice choice may name a receipt or an A4 printer (`devices.ts` `invoice_printer_id` comment). | **Used**: the venue's two choices follow the same rules. |
+| Printing on a given printer with no device: `enqueueOriginalReceipt(..., printers: PrinterLookup)` with `receiptPrinterLookup(tx, cfg, printer)` (`staged-invoice-printer.ts:143`), and `sendFiledInvoice` for a receipt or A4 printer by id (`corrective-delivery.ts:570-650`); the Dashboard's order reprint already prints with no device (`orders-reprint.ts:45`, `enqueueReceiptCopy`). | **Used as they are**: the venue printer is passed in as a `PrinterLookup` / printer id. No new print path. |
+| Delete clears a printer's assignments: `deletePrinter` (`apps/server/src/printer-delete.ts:208`, calling `clearDeletedPrinter` at `:216`) and `deletePagePrinter` (`apps/server/src/page-printers.ts:190`, calling `clearDeletedPagePrinter`); each lists what it removes for the delete dialog (`printer-delete.ts:162`, `page-printers.ts:166`). The two clear helpers live in `packages/layouts`, which cannot import a settings document defined in `apps/server`. | **Extended** in `deletePrinter` and `deletePagePrinter` themselves: each also clears the venue's choice naming that printer and adds it to its delete list (CLAUDE.md §3: a deleted printer comes back with "none of its assignments"). |
+| A2011 part 3g plans "the department's receipt printer, a setting that does not exist yet" (`docs/backlog/fiscal.md:16-20`), and A2011 lists "the receipt of a booking payment recorded on the dashboard" as a gap. | **Not used and not changed**: whether the venue printer later takes A2011's documents is A2011's question (watcher 22:53, answer 3). This PR removes only the booking-payment gap from A2011's list, since it closes it. |
+| "Could not print" is already recorded: `recordReceiptUndelivered` / `recordUndeliveredUnlessPrintable` (`apps/server/src/receipt-undelivered.ts:17-52`) list the document as not delivered on the Dashboard; a switched-off printer holds a queued job until it is back on. | **Used** for "none set". |
+| Printer pickers: `wt-combobox` with `pagePrinterChoices` / `printerChoiceDetail` (`apps/dashboard/src/i18n/domain.ts:341, 361`), as on Devices (`devices-screen.ts:2255`) and device profiles (`widgets/device-profile-equipment.ts:223`). | **Used as they are** for the two pickers. |
+| Permission to choose printers: device printer choices and printer add/edit/delete need `hardware.manage` (`device-api.ts:194-198`, `print-printers-routes.ts`). | **Used**: the same permission. |
+| The Dashboard's browser-local "last printer" (`apps/dashboard/src/document-printer-preference.ts`), used by order reprint. | **Not used**: it lives in one browser, and the owner asked for a venue setting. Not changed by this addition. |
+| A failed or held print job is already shown on the Printers page and alerted by the print queue. | **Used**: nothing new for a queued job that does not print. |
+
+### What changes
+
+1. **Server, the setting.** A settings document `venue_printers` (version 1, `transfers: false`, since a
+   configuration transfer gives printers new ids, `packages/provisioning/src/configuration-transfer.ts:937`,
+   and settings documents travel without id rewriting, `settings-transfer.ts:28-43`) holding `receiptPrinterId` and `invoicePrinterId`, each a printer id
+   or null; default both null. `GET` and `PUT /management-api/venue-printers` (revision-checked like the
+   other settings documents), `hardware.manage`. Saving refuses a receipt choice that is not an active
+   receipt printer, and an invoice choice that is not an active receipt or A4 printer (the existing printer
+   codes where one fits; a new code only if none does).
+2. **Server, reading it.** (21 Dec, 5a-p review: now one `readVenuePrinters(tx)` read, handed down.)
+   `venueReceiptPrinter(tx)` and `venueInvoicePrinter(tx)` in a new
+   `apps/server/src/venue-printers.ts` (`receipt-print.ts` is at 995 of its 1,000 lines): the chosen
+   printer when it is not deleted, switched off included (a job queued on a switched-off printer waits
+   until it is back on, as `queueOriginal` and `recordUndeliveredUnlessPrintable` do), else none.
+   Deleting a printer clears it from the venue's choices in the same transaction, in `deletePrinter`
+   (`printer-delete.ts:216`) and `deletePagePrinter` (`page-printers.ts:190`), each also adding a
+   venue-choice item to its delete list so the delete dialog says it removes it.
+3. **Record a payment (Dashboard).** After `issueBookingAdvance` files the payment, it prints the receipt on
+   the venue's receipt printer, or a full invoice on the venue's invoice printer, in the same transaction
+   inside `optionalDocument` (a savepoint), so a print step that throws leaves the filing committed (the
+   print job is an outbox row, so a printer that is off never stops the recording; CLAUDE.md §5).
+   Consequence on main's existing code, from reading `invoice-delivery.ts:111-131, 218-225`: the row's
+   Email refuses (`invoice_delivery.active`) while that print job waits, and once printed an email goes
+   as a copy (`duplicate: true`). See question 1. Email stays the
+   row's Email button, as today.
+4. **No-show and Cancel, Keep (Dashboard).** The corrected receipt or invoice (`deliverPartialCorrective`
+   on the 5a-i branch) is emailed when the original was emailed, exactly as 5a-i does; otherwise it prints
+   on the venue's receipt printer (a receipt) or invoice printer (a full invoice). Cash refund's
+   correction changes the same way, since `creditBookingAdvances` files both through `creditToZero`. A
+   full invoice's correction with no device: `defaultCorrectiveWay` (branch `corrective-delivery.ts:211`)
+   returns the venue's invoice printer where it now returns null (an emailed original still goes by
+   email).
+5. **What the dialogs say.** The 5a-i quiet line under the money sentence, today "The guest is emailed a
+   corrected receipt." or "The corrected receipt is in Find a bill on the till.", gains "The corrected
+   receipt prints on {printer}." (a full invoice: "The corrected invoice prints on {printer}.") when it
+   will print. With several waiting payments that go different ways, one line per way, email and Find a bill
+   included (21 Dec: 5a-i showed the emailed line only when every one was emailed; 5a-p replaces that). When the same kind
+   of document is in more than one line, the printing and Find a bill lines start with "A" ("A corrected receipt prints on
+   {printer}.", "A corrected receipt is in Find a bill on the till.") (21 Dec, lane P's read 1 of #6674). _Changed 21 Dec 2026 (owner, 17:54): the Find a bill line is gone and the emailed line takes the "A" form too; see item 3 of the dialogs above._ The bookings read's `correctiveGoes` (typed in
+   `packages/module/src/booking-seats.ts:42`) gains `"print"` with the printer's name, and the read
+   refreshes when the venue choice changes (live subscription). Lane P pictures the changed line.
+6. **When none is set** (or the chosen printer is deleted): nothing prints. The receipt or correction is
+   recorded as not delivered (`recordReceiptUndelivered`, `receipt-undelivered.ts:17`), so the Dashboard
+   lists it until it is printed or emailed; a full invoice's is recorded as unsent by `sendFiledInvoice`.
+   The No-show/Cancel quiet line keeps "The corrected receipt is in Find a bill on the till." when no other line names a
+   receipt (_changed 21 Dec 2026, owner, 17:54: no line at all_); Record a
+   payment shows nothing new. Nothing refuses the recording or the Keep. (See question 2.)
+7. **The Printers page (look change, needs a drawing first).** On the Printers tab, above the list, a small
+   box "Venue printers", a new widget file (`printers-screen.ts` is at 5,234 of its 5,250-line cap), with
+   two pickers, Receipt printer and Invoice printer, each with
+   "None" first, then the active printers that fit (invoice: receipt and A4 printers). Lane P shapes it
+   against the approved Printers frames (`mockups/2026-12-01-printers/` p1–p9, approved 1 Dec; p1's
+   columns 5 Dec) and the owner approves the picture before it is built. A printer's window (`p8`) adds
+   "Dashboard receipts" / "Dashboard invoices" to its Prints section when it is the venue's choice.
+
+**Current design:** the Printers page frames above (DESIGN.md "Current drawings", Printers entry) and the
+5a-i dialogs (drawing 2 with the owner's 20 Dec 20:08 and 21:07 answers). **Pieces used:** `wt-combobox`
+with `pagePrinterChoices`/`printerChoiceDetail` for the pickers; the page's existing section/box styles
+(lane P to name the exact one); the 5a-i quiet line for the sentence. No new shared piece.
+
+**Not changed:** the Dashboard's other filings with no device and the till paths A2011 traces (they stay
+under A2011, which may adopt this setting later; see question 3); device and device-profile printer roles; the order reprint dialog's
+browser-local choice; Dashboard report prints (they keep their per-press printer choice).
+
+### Tests (each property at its owner)
+- Settings document parse and the route's refusals (inactive, deleted, wrong kind, `hardware.manage`).
+- `venueReceiptPrinter` / `venueInvoicePrinter`: chosen, switched off, deleted, unset.
+- Printer delete clears the venue choice (in the existing delete tests).
+- Record a payment: a receipt queues one print job on the venue's receipt printer; a full invoice on the
+  invoice printer (A4 and receipt kinds); unset queues none. Golden huella and `inmutabilidad` unedited.
+- Keep: original emailed → emailed, no print job; not emailed → one print job on the venue printer; unset
+  → none. The `correctiveGoes` read gives `"print"` with the name.
+- The Printers page pickers (browser test) and the quiet line's sentences.
+- A print step that throws leaves the payment filed and no print job; no `drawer` job is queued, even on a
+  venue printer with a drawer.
+- Email after the automatic print: refused while the job waits; sent as a copy once printed.
+- Cash refund's correction prints like Keep's; a full invoice's Keep goes to an A4 and to a receipt-kind
+  invoice printer.
+- None set: the receipt or correction is listed as not delivered.
+- The delete dialog's list names the venue choice, for both `deletePrinter` and `deletePagePrinter`.
+
+### Pull request
+
+Its own pull request, 5a-p, after #6482 (5a-i) is on main: it changes 5a-i's quiet line and Keep path, and
+#6482 is already large (106 files). Fiscal-adjacent (it prints filed documents; it files nothing new), so the
+owner lands it. The Printers page part waits for the owner's OK on lane P's drawing; the server part can be
+built meanwhile.
+
+Land-check:
+product: 500-800
+tests: 700-1100
+files:
+- apps/server/src/*
+- apps/dashboard/src/*
+- packages/bookings/src/*
+- packages/module/src/*
+- packages/layouts/src/*
+- packages/db/src/*
+- docs/*
+- DESIGN.md
+
+### Questions for the watcher / owner
+1. **Record a payment prints every time a venue receipt printer is set**, since its receipt has not been
+   emailed at that moment (Email is pressed later on the row). Because of that, the row's Email button
+   refuses while that print waits (e.g. printer offline), and once printed the guest's email arrives
+   marked as a copy. Accept (recommended), or add an email box to Record a payment and print only when it
+   is left empty (bigger, and a new field on an approved dialog)?
+2. **None set:** nothing prints, nothing refuses, and the receipt or correction is listed as not delivered
+   on the Dashboard until printed or emailed (recommended), or Record a payment and Keep refuse until a
+   venue printer is set?
+3. **Is the venue's receipt printer also where other documents with no printer of their own go later**
+   (a till that cannot print, the end-of-day close, an unpaid departure, which A2011 planned to give a
+   per-department printer)? Recommended: yes, one venue setting, adopted by A2011 later, not in this PR.
+4. **Where:** the Printers tab of the Printers page (recommended, beside the printers it names), or Venue
+   settings' Venue tab.
+
+For the watcher (process, not the owner's): 5a-p as its own PR after #6482 (recommended), or folded into
+#6482.
+
+Plan read (fresh context, 20 Dec 22:5x): CHANGE, 11 edits, all taken.
+
+### Answers (watcher 2026-12-20 22:53, cleared inside the owner's 21:05 answer)
+1. Accepted: Record a payment prints every time a venue receipt printer is set; Email's refusal while the print waits and the copy mark afterwards are fine; no email box.
+2. None set: nothing prints, nothing refuses; listed as not delivered. Never block taking a deposit on a missing setting.
+3. Not in this PR. Written into A2011's ledger (`~/waitron-campaign-l/item-a2011-ledger.md`) as an open point, no promise.
+4. The Printers page's Printers tab, beside the printers. Lane P draws it first.
+5. 5a-p is its own PR after #6482.

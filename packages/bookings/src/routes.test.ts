@@ -825,6 +825,46 @@ describe("Bookings API: a booking's payments", () => {
     expect(core.emailed).toHaveLength(1);
   });
 
+  it("answers 409 invoice_delivery.active when the payment's print is still waiting", async () => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    const paid = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments`,
+      managerCookie,
+      e1(),
+    );
+    const { saleId } = (await paid.json()) as { saleId: string };
+    core.bookingAdvances.emailBookingAdvance = () =>
+      Promise.reject(new AppError("invoice_delivery.active" as never, {} as never));
+    const refused = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments/${saleId}/invoice-deliveries`,
+      managerCookie,
+      { requestKey: "11111111-1111-4111-8111-111111111111", recipient: "accounts@acme.example" },
+    );
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: { code: "invoice_delivery.active", params: {} },
+    });
+  });
+
+  it("answers 500 settings.invalid when the stored venue printers document cannot be read", async () => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await acmeBooking(app, managerCookie);
+    await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, e1());
+    const params = { module: "venue_printers", field: "receiptPrinterId" };
+    core.bookingAdvances.describeAdvances = () =>
+      Promise.reject(new AppError("settings.invalid", params));
+    const res = await send(app, "GET", `/management-api/bookings?date=2026-12-14`, managerCookie);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: { code: "settings.invalid", params } });
+  });
+
   it("refuses an email request with no valid address and sends nothing", async () => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
@@ -900,7 +940,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "keep",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(filings).toEqual(["withIssuance"]);
     expect(core.credited).toEqual([
       {
@@ -942,18 +984,20 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
   );
 
   it.each(["cancel", "no-show"])(
-    "%s answers whether each corrective's email went, as core reports it",
+    "%s answers each corrective's number and whether its email went, as core reports them",
     async (verb) => {
       const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
       const credit = core.bookingAdvances.creditBookingAdvances;
       core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
-        (await credit(tx, req)).map((each) => ({ ...each, emailed: true }));
+        (await credit(tx, req)).map((each) => ({ ...each, invoiceNumber: "FR/9", emailed: true }));
       const res = await send(app, "POST", `/management-api/bookings/${id}/${verb}`, managerCookie, {
         payments,
         deposit: "keep",
       });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: true }] });
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "FR/9", emailed: true }],
+      });
     },
   );
 
@@ -965,7 +1009,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "give_back",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(core.credited).toEqual([
       {
         saleIds: [saleId],
@@ -986,7 +1032,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "give_back",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(core.credited).toMatchObject([{ saleIds: [saleId], outcome: "given_back" }]);
     expect(core.credited).toMatchObject([
       { authz: { managementSessionId: sessionOf(managerCookie) }, personId: managerId },

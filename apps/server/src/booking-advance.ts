@@ -27,11 +27,12 @@ import {
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
-import { wholeCreditEmails } from "./cancel-credit.js";
+import { wholeCreditGoes } from "./cancel-credit.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { creditBookingAdvances } from "./booking-advance-outcome.js";
 import { pinnedAt } from "./issue-moment.js";
+import { optionalDocument } from "./optional-document.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
 import { readTradingNameHeader } from "./receipt-guests.js";
@@ -39,6 +40,8 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { saleLanguageFor } from "./venue-locale.js";
+import { printOnVenueInvoicePrinter, printOnVenueReceiptPrinter } from "./venue-print.js";
+import { readVenuePrinters } from "./venue-printers.js";
 import { recipientColumns } from "./working-order-invoice.js";
 
 export interface BookingAdvanceDeps {
@@ -143,6 +146,13 @@ export async function issueBookingAdvance(
       ],
     },
   });
+  // A choice that cannot be read leaves the payment filed and listed as not delivered.
+  const venue = await optionalDocument(tx, "printOnVenuePrinter", saleId, () =>
+    readVenuePrinters(tx),
+  );
+  if (recipient === null)
+    await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, req.operatorId, venue?.receipt);
+  else await printOnVenueInvoicePrinter(tx, deps, cfg, saleId, req.operatorId, venue?.invoice);
   return { saleId };
 }
 
@@ -201,7 +211,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
 
 /** Each advance by its current document: a ticket made a full invoice reads as that invoice. A
  * waiting one's corrective way, when `correctiveFor` holds it or is absent, is read from `cfg`'s
- * origin as {@link wholeCreditEmails} reads it. */
+ * origin as {@link wholeCreditGoes} reads it. */
 export async function describeAdvances(
   tx: Transaction,
   deps: BookingAdvanceDeps,
@@ -220,6 +230,7 @@ export async function describeAdvances(
       .filter((saleId) => correctiveFor?.has(saleId) ?? true)
       .map((saleId) => brandSaleId(saleId)),
   );
+  const venue = targets.size === 0 ? {} : await readVenuePrinters(tx);
   const described: DescribedAdvance[] = [];
   for (const saleId of saleIds) {
     const row = byId.get(saleId)!;
@@ -238,9 +249,7 @@ export async function describeAdvances(
       correctiveGoes:
         target === undefined
           ? null
-          : (await wholeCreditEmails(tx, deps, cfg, brandSaleId(saleId), target))
-            ? "email"
-            : "none",
+          : await wholeCreditGoes(tx, deps, cfg, brandSaleId(saleId), target, venue),
       usedOn: billTables.has(saleId) ? { table: billTables.get(saleId)! } : null,
     });
   }

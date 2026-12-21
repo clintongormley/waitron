@@ -45,8 +45,8 @@ export interface BookingPayment {
   /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
   /** While it is waiting on a booking No-show or Cancel can still close, whether that corrective
-   * would be emailed to the guest; null otherwise. */
-  correctiveGoes: "email" | "none" | null;
+   * would be emailed to the guest or printed on the named venue printer; null otherwise. */
+  correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none). */
   usedOn: { table: string | null } | null;
 }
@@ -61,7 +61,8 @@ export interface ConfirmedPayment {
 /** A No-show's or Cancel's answer: each payment it credited, and whether an email of its corrective
  * is on its way. */
 export interface CloseAnswer {
-  correctives: { saleId: string; emailed: boolean }[];
+  /** Each corrective the close filed, by the payment it corrects, with its own invoice number. */
+  correctives: { saleId: string; invoiceNumber: string; emailed: boolean }[];
 }
 
 export interface BookingPaymentInput {

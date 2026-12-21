@@ -109,7 +109,7 @@ describe("BookingApi — bookings", () => {
   const named = [{ saleId: "s-1", amount: "40.00", invoiceNumber: "F/1" }];
 
   it("cancelBooking POSTs .../cancel with the payments it names and resolves each corrective's email", async () => {
-    const answer = { correctives: [{ saleId: "s-1", emailed: false }] };
+    const answer = { correctives: [{ saleId: "s-1", invoiceNumber: "R/7", emailed: false }] };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     await expect(
       api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", { payments: [] }),
@@ -137,7 +137,7 @@ describe("BookingApi — bookings", () => {
   });
 
   it("markNoShow POSTs .../no-show with the payments it names and resolves each corrective's email", async () => {
-    const answer = { correctives: [{ saleId: "s-1", emailed: true }] };
+    const answer = { correctives: [{ saleId: "s-1", invoiceNumber: "R/7", emailed: true }] };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     await expect(
       api(fetchImpl as unknown as typeof fetch).markNoShow("bk-1", { payments: named }),

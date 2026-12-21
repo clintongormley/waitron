@@ -4,7 +4,15 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { compareDecimal, decimal, formatMoney, sumDecimals, type Decimal } from "@waitron/shared";
+import {
+  capitaliseFirst,
+  compareDecimal,
+  conjunctionList,
+  decimal,
+  formatMoney,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -13,7 +21,7 @@ import {
   signInInPlace,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { t, tf, type BookingsKey } from "./strings.js";
+import { t, tf } from "./strings.js";
 import type {
   Booking,
   BookingApi,
@@ -29,9 +37,28 @@ export interface ClosingBooking {
   action: CloseAction;
 }
 
+/** The correctives a close could not email, by their own numbers, for the guest `name`. */
+export interface NotSent {
+  documents: { kind: BookingPayment["kind"]; number: string }[];
+  name: string;
+}
+
 export interface BookingClosedDetail {
-  notice: BookingsKey | null;
+  notice: NotSent | null;
   date: string;
+}
+
+/** The words for `notSent` in the person's language, such as "Corrected receipt R/7 for Acme SL:
+ * not sent". */
+export function notSentText(notSent: NotSent): string {
+  const locale = currentLocale();
+  const documents = notSent.documents.map(({ kind, number }) =>
+    tf(`payment.not_sent_${kind}`, { number }),
+  );
+  return capitaliseFirst(
+    tf("payment.not_sent", { documents: conjunctionList(documents, locale), name: notSent.name }),
+    locale,
+  );
 }
 
 const FROM: Record<CloseAction, readonly Booking["status"][]> = {
@@ -123,35 +150,84 @@ function documentsKind(payments: readonly BookingPayment[]): "ticket" | "full" |
   return kinds.size > 1 ? "both" : kinds.has("full") ? "full" : "ticket";
 }
 
-/** Whether the confirmation says the corrected documents are emailed: only when every one is. */
-function promisesEmail(payments: readonly BookingPayment[]): boolean {
-  return payments.every((p) => p.correctiveGoes === "email");
+/** The venue printer a payment's corrective prints on, or null when it does not print. */
+function printsOn(payment: BookingPayment): string | null {
+  const goes = payment.correctiveGoes;
+  return typeof goes === "object" && goes !== null ? goes.printer : null;
 }
 
-/** How the corrected documents reach the guest. */
-function quietLine(payments: readonly BookingPayment[]): string {
-  const kind = documentsKind(payments);
-  if (promisesEmail(payments)) return t(`payment.quiet_emailed_${kind}`);
-  return t(`payment.quiet_find_bill_${kind}`);
+/** How the corrected documents reach the guest: one line per venue printer and kind of document
+ * printed there, then one for those emailed; one going neither way gets no line. */
+function quietLines(payments: readonly BookingPayment[]): string[] {
+  const printers = new Map<string, Set<BookingPayment["kind"]>>();
+  const emailed: BookingPayment[] = [];
+  for (const payment of payments) {
+    const printer = printsOn(payment);
+    if (printer !== null)
+      printers.set(printer, (printers.get(printer) ?? new Set()).add(payment.kind));
+    else if (payment.correctiveGoes === "email") emailed.push(payment);
+  }
+  const ways = [...printers].flatMap(([printer, kinds]) =>
+    (["ticket", "full"] as const)
+      .filter((kind) => kinds.has(kind))
+      .map((kind) => ({ printer, kind })),
+  );
+  const kindsOf = (group: readonly BookingPayment[]) => [...new Set(group.map((p) => p.kind))];
+  const count = (group: readonly BookingPayment[], kind: BookingPayment["kind"]) =>
+    group.filter((p) => p.kind === kind).length;
+  // A line says "a", not "the", when this close corrects a document of its kind that the line does
+  // not carry, whether that one goes another way or gets no line at all.
+  const many = (kind: BookingPayment["kind"], line: readonly BookingPayment[]) =>
+    count(payments, kind) > count(line, kind);
+  const lines = ways.map(({ printer, kind }) =>
+    tf(
+      `payment.quiet_prints_${kind}${
+        many(
+          kind,
+          payments.filter((p) => printsOn(p) === printer),
+        )
+          ? "_shared"
+          : ""
+      }`,
+      { printer },
+    ),
+  );
+  if (emailed.length > 0) {
+    const kind = documentsKind(emailed);
+    const shared = kindsOf(emailed).filter((each) => many(each, emailed));
+    lines.push(
+      t(
+        kind === "both" && shared.length === 1
+          ? `payment.quiet_emailed_both_shared_${shared[0]!}`
+          : `payment.quiet_emailed_${kind}${shared.length > 0 ? "_shared" : ""}`,
+      ),
+    );
+  }
+  return lines;
 }
 
-/** The words for the correctives `answer` says could not be emailed, when the confirmation
- * showing `waiting` said they are; null otherwise. */
-function notSentKey(
+/** The correctives `answer` says could not be emailed, among those the confirmation showing
+ * `waiting` said are emailed, for the guest `name`; null when there is none. */
+function notSentOf(
   waiting: readonly BookingPayment[],
   answer: CloseAnswer,
-): `payment.not_sent_${"ticket" | "full" | "both"}` | null {
-  if (!promisesEmail(waiting)) return null;
-  const notEmailed = new Set(answer.correctives.flatMap((c) => (c.emailed ? [] : [c.saleId])));
-  const notSent = waiting.filter((p) => notEmailed.has(p.saleId));
-  return notSent.length === 0 ? null : `payment.not_sent_${documentsKind(notSent)}`;
+  name: string,
+): NotSent | null {
+  const notEmailed = new Map(
+    answer.correctives.flatMap((c) => (c.emailed ? [] : [[c.saleId, c.invoiceNumber] as const])),
+  );
+  const documents = waiting.flatMap((p) => {
+    const number = notEmailed.get(p.saleId);
+    return p.correctiveGoes === "email" && number !== undefined ? [{ kind: p.kind, number }] : [];
+  });
+  return documents.length === 0 ? null : { documents, name };
 }
 
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
  * request itself and answers with one of these events:
- * - `booking-closed` when the close went through, carrying `notice` (the words for a corrective
- *   it said is emailed that could not go, or null) and `date` (the day the screen showed when
+ * - `booking-closed` when the close went through, carrying `notice` (the correctives it said are
+ *   emailed that could not go, or null) and `date` (the day the screen showed when
  *   the close opened or was resumed);
  * - `booking-close-refused` with the error, while it stays open;
  * - `booking-close-dropped` with the refusal's code, before closing itself because no payment is
@@ -240,6 +316,20 @@ export class BookingPaymentActions extends LitElement {
       });
   }
 
+  /**
+   * The waiting payments of `booking` with the amounts the person confirmed, each saying where
+   * its corrective goes as the latest list read says, since the venue's printers can change while
+   * the dialog is open.
+   */
+  #waiting(booking: Booking): BookingPayment[] {
+    const latest = this.bookings.find((b) => b.id === booking.id)?.payments;
+    return booking.payments.flatMap((payment) => {
+      if (!payment.waiting) return [];
+      const now = latest?.find((p) => p.saleId === payment.saleId);
+      return [now ? { ...payment, correctiveGoes: now.correctiveGoes } : payment];
+    });
+  }
+
   #emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
@@ -252,13 +342,11 @@ export class BookingPaymentActions extends LitElement {
     this.refused = null;
     try {
       const booking = this.reread ?? active.booking;
+      const waiting = this.#waiting(booking);
       const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
-        notice: notSentKey(
-          booking.payments.filter((p) => p.waiting),
-          answer,
-        ),
+        notice: notSentOf(waiting, answer, booking.contactName),
         date: this.#from,
       };
       this.#emit("booking-closed", closed);
@@ -321,7 +409,7 @@ export class BookingPaymentActions extends LitElement {
     const shown = this.#shown;
     if (shown === null) return nothing;
     const name = shown.booking.contactName;
-    const waiting = (this.reread ?? shown.booking).payments.filter((payment) => payment.waiting);
+    const waiting = this.#waiting(this.reread ?? shown.booking);
     const amount = heldMoney(waiting);
     return html`<wt-modal
       size="compact"
@@ -339,7 +427,7 @@ export class BookingPaymentActions extends LitElement {
       }}
     >
       <p>${paidLine(waiting, name)}</p>
-      <p class="quiet">${quietLine(waiting)}</p>
+      ${quietLines(waiting).map((line) => html`<p class="quiet">${line}</p>`)}
       <div class="answers">
         ${this.#choice("keep", tf("payment.keep", { amount }))}
         ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}
