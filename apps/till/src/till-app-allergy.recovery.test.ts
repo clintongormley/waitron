@@ -1,3 +1,4 @@
+import { DraftStore } from "./state/draft-store.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
@@ -52,8 +53,13 @@ it("uses reminted ids from the final save for both allergy ticks and draft group
   });
   const { el } = await mountApp({ saveDraft: save, previewPartyAllergy: preview });
   await openTable(el);
+  const store = draft(el);
+  if (!(store instanceof DraftStore)) throw new Error("Expected bill draft");
+  // Keep the dish and its group in one revision even if autosave would run between them.
+  const hold = store.holdSaves!(() => {})!;
   await addDish(el);
-  draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
+  store.setLinePlaces([0], { kind: "new", slot: 1 });
+  hold.release();
   await userEvent.click(
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );
