@@ -58,6 +58,7 @@ import {
   setupPartyVenue,
   type PartyVenue,
   OPERATOR,
+  BEER,
 } from "./testing/party-venue.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { openPartyTab } from "./testing/serve-line.js";
@@ -959,7 +960,7 @@ describe("release", () => {
           {
             release: "hold",
             lines: [
-              { menuItemId: venue.item("Caña"), quantity: "1" },
+              { menuItemId: venue.item(BEER), quantity: "1" },
               { menuItemId: venue.item("Red wine bottle"), quantity: "1" },
             ],
           },
@@ -974,7 +975,7 @@ describe("release", () => {
     expect(madeHere).toMatchObject({ stationId: bar, state: "ready", firedAt: expect.any(String) });
     expect(dishItem).toMatchObject({ stationId: grill, firedAt: null });
     expect(
-      (await jobs(passPrinter)).map((job) => decodeTicket(job.payload).includes("CAÑA")),
+      (await jobs(passPrinter)).map((job) => decodeTicket(job.payload).includes("CANA")),
     ).toEqual([false]);
     const at = new Date("2026-10-02T18:45:00.000Z");
     await inTx(venue, async (tx) => {
@@ -1002,10 +1003,10 @@ describe("release", () => {
       expect(
         (await jobs(barPrinter))
           .slice(barJobs)
-          .every((job) => !decodeTicket(job.payload).includes("CAÑA")),
+          .every((job) => !decodeTicket(job.payload).includes("CANA")),
       ).toBe(true);
       expect(
-        (await jobs(passPrinter)).every((job) => !decodeTicket(job.payload).includes("CAÑA")),
+        (await jobs(passPrinter)).every((job) => !decodeTicket(job.payload).includes("CANA")),
       ).toBe(true);
     } finally {
       vi.useRealTimers();
@@ -2737,7 +2738,7 @@ describe("moveDishesToStation", () => {
           groups: [
             {
               lines: [
-                { menuItemId: venue.item("Caña"), quantity: "1" },
+                { menuItemId: venue.item(BEER), quantity: "1" },
                 ...(release === "hold"
                   ? [{ menuItemId: venue.item("Burger"), quantity: "1" }]
                   : []),

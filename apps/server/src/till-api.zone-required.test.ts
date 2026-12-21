@@ -87,13 +87,13 @@ async function seedVenueWithMenuAndTill(db: Database): Promise<Venue> {
         pricingUnit: "each",
         unitPrice,
       });
-    const coffee = await product("Café", "1.20");
+    const coffee = await product("Coffee", "1.20");
     await setProductVariants(
       tx,
       coffee.id,
       [
         {
-          name: "Café doble",
+          name: "Double coffee",
           customerName: null,
           kitchenName: null,
           image: null,
@@ -104,11 +104,11 @@ async function seedVenueWithMenuAndTill(db: Database): Promise<Venue> {
       ],
       "es",
     );
-    const water = await product("Agua", "1.50");
+    const water = await product("Water", "1.50");
     const list = await createExtraList(
       tx,
       {
-        name: "Para acompañar",
+        name: "On the side",
         customerName: null,
         kitchenName: null,
         minPicks: 0,

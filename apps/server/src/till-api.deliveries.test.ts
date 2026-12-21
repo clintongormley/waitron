@@ -142,7 +142,7 @@ async function venue(): Promise<Venue> {
       {
         country: "ES",
         taxId: nifWithControlLetter(65_000_000 + nifCounter),
-        legalName: "Deli Facturas SL",
+        legalName: "Deli Invoices SL",
         name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
@@ -178,7 +178,7 @@ async function venue(): Promise<Venue> {
     const category = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: category.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
@@ -195,7 +195,7 @@ async function venue(): Promise<Venue> {
       .values({ name: "Back office agent", tokenHash: "scrypt$x" })
       .returning({ id: printAgents.id });
     const receiptPrinter = await createPrinter(tx, {
-      name: "Recibos",
+      name: "Receipts",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
     });
@@ -205,7 +205,7 @@ async function venue(): Promise<Venue> {
       resolutionDpi: 600,
       agentId: agent!.id,
     });
-    const receipt = { email: "facturas@example.test" };
+    const receipt = { email: "invoices@example.test" };
     for (const { id } of await tx.select({ id: departments.id }).from(departments)) {
       await seedDepartmentReceipt(tx, id, receipt);
     }
@@ -304,21 +304,23 @@ async function invoice(v: Venue, full = true): Promise<{ orderId: string; saleId
       { zoneId: v.zoneId },
     );
     const sale = await recordSale(tx, backend, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       origin: jobOrigin("operator_script"),
       nodeId: v.cfg.nodeId,
       seriesId: brandSeriesId(series!.id),
       workingOrderId: brandWorkingOrderId(orderId),
       locale: LOCALE,
       invoiceLocales: [LOCALE],
-      counterparty: full ? { taxId: "12345678Z", legalName: "Cliente", countryCode: "ES" } : null,
-      recipientAddress: full ? "Calle Cliente 9, Madrid" : null,
+      counterparty: full
+        ? { taxId: "12345678Z", legalName: "Harbour Customer", countryCode: "ES" }
+        : null,
+      recipientAddress: full ? "9 Customer Street, Madrid" : null,
       total: "1.50",
       lines: [
         {
           lineNo: 1,
-          name: "Agua mineral",
-          descriptions: { "es-ES": "Agua mineral" },
+          name: "Mineral water",
+          descriptions: { "es-ES": "Mineral water customer" },
           quantity: "1",
           unitPrice: "1.50",
           vatRate: "21",
@@ -1076,7 +1078,7 @@ describe("POST /api/sales/:id/deliveries (print on A4)", () => {
 async function invoiceReceiptPrinter(): Promise<string> {
   return withTransaction(suite.db, async (tx) => {
     const printer = await createPrinter(tx, {
-      name: "Facturas mostrador",
+      name: "Counter invoices",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
       paperWidth: "58mm",
@@ -1142,7 +1144,7 @@ describe("a receipt printer as the till's invoice printer", () => {
     expect((await readStatus(v, orderId)).body).toMatchObject({
       actions: {
         print: {
-          printers: [{ id: counter, name: "Facturas mostrador", kind: "receipt" }],
+          printers: [{ id: counter, name: "Counter invoices", kind: "receipt" }],
           designation: "original",
         },
       },
@@ -1174,9 +1176,9 @@ describe("a receipt printer as the till's invoice printer", () => {
       readSettledTicket(backend, tx, v.cfg, orderId),
     );
     expect(printed).toContain(`FACTURA ${invoiceNumber}`);
-    expect(printed).toContain("Cliente");
+    expect(printed).toContain("Cliente Harbour Customer");
     expect(printed).toContain("NIF: 12345678Z");
-    expect(printed).toContain("Calle Cliente 9, Madrid");
+    expect(printed).toContain("9 Customer Street, Madrid");
     expect(printed).not.toContain("DUPLICADO");
     expect(lines.every((line) => line.length <= columnsFor("58mm"))).toBe(true);
     expect(opensDrawer(job!.payload)).toBe(false);
@@ -1514,7 +1516,7 @@ describe("a receipt printer as the till's invoice printer", () => {
     });
     const replacement = await withTransaction(suite.db, (tx) =>
       createPrinter(tx, {
-        name: "Recibos nuevos",
+        name: "New receipts",
         transport: "cloud_poll",
         pollId: `poll-${randomUUID()}`,
       }),
@@ -1831,7 +1833,7 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/to-receipt (paper instead)"
   });
 });
 
-const CUSTOMER_EMAIL = "cliente.privado@example.test";
+const CUSTOMER_EMAIL = "private.customer@example.test";
 
 const emailIt = (
   v: Venue,
@@ -1942,7 +1944,7 @@ describe("POST /api/sales/:id/deliveries (email)", () => {
   it.each([
     ["no address", {}],
     ["an empty address", { recipient: "" }],
-    ["a malformed address", { recipient: "cliente@" }],
+    ["a malformed address", { recipient: "customer@" }],
     ["a number", { recipient: 7 }],
   ])("refuses %s as an invalid request, writing nothing", async (_what, recipient) => {
     const v = await venue();
@@ -1995,7 +1997,7 @@ describe("POST /api/sales/:id/deliveries (email)", () => {
       status: 409,
       body: { error: { code: "submission.id_reused", params: { submissionId: key } } },
     };
-    expect(await emailIt(v, orderId, "otra@example.test", key)).toEqual(reused);
+    expect(await emailIt(v, orderId, "other@example.test", key)).toEqual(reused);
     expect(await printInvoice(v, orderId, key)).toEqual(reused);
     expect(await deliveryRows(saleId)).toEqual(rows);
   });
@@ -2006,7 +2008,7 @@ describe("POST /api/sales/:id/deliveries (email)", () => {
     const other = await till(v);
     const answers = await Promise.all([
       emailIt(v, orderId),
-      emailIt(v, orderId, "otra@example.test", randomUUID(), other),
+      emailIt(v, orderId, "other@example.test", randomUUID(), other),
     ]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
     expect(answers.find((answer) => answer.status === 409)).toEqual(
@@ -2127,7 +2129,7 @@ describe("POST /api/sales/:id/deliveries (email)", () => {
     const answers = [
       await emailIt(v, orderId, CUSTOMER_EMAIL, key),
       await emailIt(v, orderId, CUSTOMER_EMAIL, key),
-      await emailIt(v, orderId, "otra@example.test", key),
+      await emailIt(v, orderId, "other@example.test", key),
       await emailIt(v, orderId),
       await readStatus(v, orderId, sessionOnly),
     ];
@@ -2149,10 +2151,10 @@ describe("POST /api/sales/:id/deliveries (email)", () => {
     expect(responses).toContain(unknownId);
     expect(logs).toContain("invoice_delivery.email_check_failed");
     expect(JSON.stringify(await deliveryRows(saleId))).toContain(CUSTOMER_EMAIL);
-    expect(responses).not.toContain("cliente.privado");
-    expect(responses).not.toContain("otra@");
-    expect(logs).not.toContain("cliente.privado");
-    expect(logs).not.toContain("otra@");
+    expect(responses).not.toContain("private.customer");
+    expect(responses).not.toContain("other@");
+    expect(logs).not.toContain("private.customer");
+    expect(logs).not.toContain("other@");
   });
 });
 

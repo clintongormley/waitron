@@ -101,7 +101,7 @@ async function seedDeleted() {
   ).deviceId;
   const sale = await inTx((tx) =>
     recordSale(tx, backend, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       origin: deviceOrigin(barTill),
       nodeId: venue.cfg.nodeId,
       seriesId: venue.seriesId,
@@ -111,8 +111,8 @@ async function seedDeleted() {
       lines: [
         {
           lineNo: 1,
-          name: "Café",
-          descriptions: { "es-ES": "Café" },
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
           quantity: "1",
           unitPrice: "1.00",
           vatRate: "0",
@@ -146,7 +146,7 @@ async function openOrder(venue: Venue): Promise<string> {
     id: orderId,
     zoneId: offers.zoneId,
     lines: offers.toOfferLines([{ productId: venue.coffeeId, quantity: "1" }]),
-    label: "Mesa 1",
+    label: "Table 1",
   });
   return orderId;
 }

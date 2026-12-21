@@ -360,7 +360,7 @@ async function seed() {
   // History a delete keeps: a cash sale, an incident, a drawer opening and a fired group on Bar till.
   const sale = await inTx((tx) =>
     recordSale(tx, backend, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       origin: deviceOrigin(barTill),
       nodeId: cfg.nodeId,
       seriesId: venue.seriesId,
@@ -371,7 +371,7 @@ async function seed() {
         {
           lineNo: 1,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "Coffee" },
           quantity: "1",
           unitPrice: "1.00",
           vatRate: "0",

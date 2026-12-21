@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { mapComments } from "@waitron/shared";
-import { SERVER_FIXTURE_KEEPS, VERIFACTU_NAMES } from "./english-only-server-fixtures.js";
+import {
+  ACCENTED_INPUTS,
+  SERVER_FIXTURE_KEEPS,
+  VERIFACTU_NAMES,
+} from "./english-only-server-fixtures.js";
+import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
   "fiscal-verifactu",
@@ -44,8 +49,6 @@ const DASHBOARD_WORDING = "checks localized dashboard wording against literal tr
 const ZONE_RECORD_NAMES = "checks Veri*Factu fields and stored names in the time zone tests";
 const SPANISH_SCREEN_WORDING =
   "checks the screen's Spanish wording: sentences with values filled in, plurals, dates, colour lists, and at least one literal check of fixed wording per screen";
-const ACCENTED_INPUTS =
-  "accented or Spanish-ordered sample input that the test exists to sort, search or keep through cleaning";
 const REAL_HOLIDAY_NAMES =
   "real Spanish holiday or place names that the holiday data and its display are checked against";
 
@@ -185,6 +188,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 18,
   },
   ...SERVER_FIXTURE_KEEPS,
+  ...SERVER_TILL_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
     findings: 3,

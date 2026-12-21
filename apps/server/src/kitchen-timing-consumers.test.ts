@@ -11,6 +11,7 @@ import { readCurrentOrders } from "./order-group-reads.js";
 import { readCourseLateness, readBillSignals } from "./table-signals.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
+  BEER,
   commandFor,
   floorRow,
   inTx,
@@ -58,7 +59,7 @@ describe("each station's own minutes across consumers", () => {
           .update(kitchenStations)
           .set({ warmAfterMinutes: 3, overdueAfterMinutes: 5, forgottenAfterMinutes: 7 })
           .where(eq(kitchenStations.id, bar.id));
-        await routeProductTo(tx, v.productId("Caña"), bar.id);
+        await routeProductTo(tx, v.productId(BEER), bar.id);
         return { kitchenId: kitchen!.id, barId: bar.id };
       });
       const first = await v.table("Kitchen table");
@@ -66,7 +67,7 @@ describe("each station's own minutes across consumers", () => {
       const a = await seat(v, first);
       const b = await seat(v, second);
       await order(v, a.tabId, "Burger");
-      await order(v, b.tabId, "Caña");
+      await order(v, b.tabId, BEER);
       await inTx(v, async (tx) => {
         await tx.update(ticketItems).set({ queuedAt: new Date(now - age * 60_000).toISOString() });
         await tx

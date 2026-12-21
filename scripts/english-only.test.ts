@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 558;
+const STILL_TO_CLEAN_COUNT = 530;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -350,6 +350,10 @@ describe("the lists", () => {
       "apps/server/scripts/receipt-look.ts",
       "apps/server/scripts/restore-allocation.test.ts",
       "apps/server/scripts/throwaway-venue.test.ts",
+      "apps/server/src/alerts-api.full-disk.test.ts",
+      "apps/server/src/alerts-api.test.ts",
+      "apps/server/src/alerts.brake-probe.test.ts",
+      "apps/server/src/alerts.test.ts",
       "apps/server/src/attendance-email.test.ts",
       "apps/server/src/attendance-export-api.test.ts",
       "apps/server/src/attendance-export-pdf.test.ts",
@@ -357,10 +361,14 @@ describe("the lists", () => {
       "apps/server/src/attendance-rota.test.ts",
       "apps/server/src/bill-reopen-close-first.test.ts",
       "apps/server/src/bill-reopen-full-invoice-close.test.ts",
+      "apps/server/src/device-after-offline-restore.test.ts",
       "apps/server/src/first-setup-start-again-hour.test.ts",
       "apps/server/src/floor-today-name.test.ts",
       "apps/server/src/guide-box-word.test.ts",
       "apps/server/src/invoice-corrections.test.ts",
+      "apps/server/src/kitchen-print.test.ts",
+      "apps/server/src/kitchen-ticket.test.ts",
+      "apps/server/src/kitchen.test.ts",
       "apps/server/src/log-personal-data.ts",
       "apps/server/src/move-bill.dining.test.ts",
       "apps/server/src/order-creation-zone.test.ts",
@@ -370,6 +378,7 @@ describe("the lists", () => {
       "apps/server/src/reissue-corrections.test.ts",
       "apps/server/src/report-api.categories.test.ts",
       "apps/server/src/return-records.real.test.ts",
+      "apps/server/src/station-outputs-down.test.ts",
       "apps/server/src/tax-office-list.kinds.e2e.test.ts",
       "apps/server/src/testing/deferred-close-fixture.ts",
       "apps/server/src/testing/dormant-contract.ts",
@@ -377,6 +386,14 @@ describe("the lists", () => {
       "apps/server/src/testing/stream-loop-scenario.ts",
       "apps/server/src/testing/venue-fixtures.ts",
       "apps/server/src/testing/zone-process-child.ts",
+      "apps/server/src/till-api.deliveries.test.ts",
+      "apps/server/src/till-attendance-api.test.ts",
+      "apps/server/src/till-box-clock-api.test.ts",
+      "apps/server/src/till-money.write-session.test.ts",
+      "apps/server/src/till-sale-integrated.db.test.ts",
+      "apps/server/src/till-sale-integrated.test.ts",
+      "apps/server/src/till-sale-reconciliation.test.ts",
+      "apps/server/src/till-sale.test.ts",
       "apps/server/src/upgrade-sale.test.ts",
       "apps/server/src/zone-bill-payment-boundaries.test.ts",
       "apps/server/src/zone-core-capabilities.test.ts",
