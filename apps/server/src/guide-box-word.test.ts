@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { restoreGl } from "../../setup/src/i18n/strings/restore-gl.js";
 import { guideRoot } from "./guide-catalogue.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
@@ -51,15 +52,18 @@ function escaped(phrase: string): RegExp {
   return new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
 }
 
+const glField = restoreGl["restore_bucket.field.bucket"];
+const glWord = glField.split(" ").at(-1)!;
+
 // "Bucket" is the storage provider's word: a page says it only to name the field a person fills in
 // (owner, 2026-12-02, A1796). Section anchors and link targets keep their old ids.
 function bucketLines(text: string): string[] {
   return hits(
     text
       .replace(/\{#[^}]*\}|\]\([^)]*\)/g, "~")
-      .replace(/\bnome\s+do\s+depósito\b/gi, "~")
+      .replace(new RegExp(`\\b${escaped(glField).source}\\b`, "gi"), "~")
       .replace(/\b(bucket\s+name|nombre\s+del\s+bucket|nom\s+del\s+contenidor)\b/gi, "~"),
-    /bucket|contenidor|depósito/i,
+    new RegExp(`bucket|contenidor|${escaped(glWord).source}`, "i"),
   );
 }
 
@@ -100,8 +104,8 @@ describe("the user guides' word for the backup location", () => {
   });
 
   it("still sees bucket beside the field's name, or in a longer word", () => {
-    expect(bucketLines("**Nome do depósito**")).toEqual([]);
-    expect(bucketLines("O teu depósito")).not.toEqual([]);
+    expect(bucketLines(`**${glField}**`)).toEqual([]);
+    expect(bucketLines(glWord)).not.toEqual([]);
     expect(bucketLines("El teu contenidor")).not.toEqual([]);
     expect(bucketLines("**Nom del contenidor**")).toEqual([]);
     expect(bucketLines("Type the **Bucket name** of your bucket.")).not.toEqual([]);
