@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./dashboard": "./src/dashboard/index.ts"
+    "./dashboard": "./src/dashboard/index.ts",
+    "./dashboard/live-queries": "./src/dashboard/live-queries.ts"
   },
   "scripts": {
     "test": "vitest run",

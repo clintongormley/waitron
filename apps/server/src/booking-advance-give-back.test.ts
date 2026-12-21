@@ -2,16 +2,26 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
+import {
+  BOOKINGS_CHANGE_SOURCES,
+  BOOKINGS_PERMISSIONS,
+  BOOKINGS_ROUTES,
+  bookings,
+} from "@waitron/bookings";
+import { QUERY_DEPENDENCIES } from "@waitron/bookings/dashboard/live-queries";
 import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
+  CORE_CHANGE_SOURCES,
   incidents,
+  installChangeFeed,
   invoiceDeliveries,
   printJobs,
   readSettings,
+  removeChangeFeed,
   saveSettings,
   sales,
+  subscribeToChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -296,6 +306,26 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
 
     expect(written()).toEqual(before);
     expect(await outcomesOf(party.advanceSaleId)).toHaveLength(1);
+  });
+
+  it("a refund tells every open Bookings screen to read its list again", async () => {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const payment = await shownFor(party.advanceSaleId);
+    await installChangeFeed(venue().db, [...CORE_CHANGE_SOURCES, ...BOOKINGS_CHANGE_SOURCES]);
+    const heard: string[] = [];
+    const unsubscribe = subscribeToChanges((change) =>
+      heard.push(...change.resources.map((resource) => resource.type)),
+    );
+    try {
+      await giveBack(party.advanceSaleId, payment);
+    } finally {
+      unsubscribe();
+      await removeChangeFeed(venue().db);
+    }
+
+    expect(
+      heard.filter((type) => QUERY_DEPENDENCIES.bookings.some((name) => name === type)),
+    ).not.toEqual([]);
   });
 
   it("an amount other than what is left: booking.payments_changed, nothing written", async () => {
