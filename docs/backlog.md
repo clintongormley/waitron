@@ -552,9 +552,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   balance, you can choose a replacement on table Pay or Counter. The box checks the
   device’s zones before reporting a late decline or overpayment. When a counted card covers the balance,
   Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
-  **Find a bill** for the same choices. The warning before a replacement, receipt details
-  while waiting, **Check again** after a replacement and the screens after a late answer
-  remain in slice 3c. Selected dishes and guest shares remain in slice 4.
+  **Find a bill** for the same choices. Pay warns you before you replace
+  an unanswered card. After a cash replacement, **Check again** on **Paid** checks
+  the original card. Receipt details for a pending card and late answers remain
+  in 3c-1. Reopening a bill after a decline remains in 3c-2.
+  Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
   Bring the venue's Other card machines picker to ordinary Counter payments.

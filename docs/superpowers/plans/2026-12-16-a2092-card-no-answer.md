@@ -252,35 +252,28 @@ cash without charging again and late answers including an unprompted refresh.
 
 Design rule change: Paid shows no tick while a card counted as paid awaits an answer.
 
+### 3c-1 · Frames 10–13
+
+The watcher split the work on 21 December at 09:47 and confirmed it at 15:39.
+Keep the replacement warning, receipt and live answers here.
+
 Land-check:
-product: 350-450
-tests: 250-350
+product: 280-380
+tests: 150-250
 files:
 - apps/server/src/guide/*/table-service.md
-- apps/server/src/box-staff-notices.ts
-- apps/till/src/api/find-bill-api.ts
-- apps/till/src/screens/found-bill-reopen.ts
 - apps/till/src/state/pending-card-watch.ts
-- apps/till/src/state/counter-owed.ts
-- apps/till/src/state/table-pay-quote.ts
-- apps/till/src/till-app-find-bill.test.ts
 - apps/till/src/till-app-counter-*.test.ts
 - apps/till/src/widgets/tender-pay-pending.ts
 - docs/superpowers/specs/2026-12-16-a2092-card-no-answer.md
-- apps/server/src/bill-payments.card.test.ts
-- apps/server/src/find-bill-bills.ts
-- apps/server/src/find-bill-types.ts
-- apps/till/src/api/find-bill-types.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/pay*.ts
-- apps/till/src/screens/found-bill-opening.ts
 - apps/till/src/screens/settlement-document-view.ts
 - apps/till/src/state/bill-payment-results.ts
 - apps/till/src/state/paid-settlement.ts
 - apps/till/src/state/till-app-types.ts
 - apps/till/src/till-app-bill-payments.test.ts
 - apps/till/src/till-app-find-bill-pay.test.ts
-- apps/till/src/till-pay-views.ts
 - apps/till/src/widgets/bill-pay*.ts
 - apps/till/src/widgets/find-bill-dialog.ts
 - apps/till/src/widgets/paid-screen.ts
@@ -288,4 +281,31 @@ files:
 - docs/backlog.md
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+
+### 3c-2 · Frame 14
+
+Show the declined card and remaining debt when you reopen the bill.
+
+Land-check:
+product: 60-80
+tests: 90-110
+files:
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/box-staff-notices.ts
+- apps/till/src/api/find-bill-api.ts
+- apps/till/src/screens/found-bill-reopen.ts
+- apps/till/src/state/counter-owed.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/till-app-find-bill.test.ts
+- apps/till/src/till-app-counter-*.test.ts
+- apps/till/src/widgets/tender-pay-pending.ts
+- apps/server/src/bill-payments.card.test.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-types.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/till-app-find-bill-pay.test.ts
+- apps/till/src/till-pay-views.ts
+- docs/backlog.md
 - docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
