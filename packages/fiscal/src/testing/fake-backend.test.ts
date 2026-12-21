@@ -20,7 +20,7 @@ function saleOn(node: typeof NODE_A, invoiceNumber: number): SaleForFiscalRecord
     invoiceNumber,
     issuedAt: new Date("2027-03-14T10:00:00.000Z"),
     offsetMinutes: 60,
-    descriptionOfOperation: "Restauración",
+    descriptionOfOperation: "Restaurant service",
     total: decimal("12.10"),
     vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.00"), tax: decimal("2.10") }],
     counterparty: null,

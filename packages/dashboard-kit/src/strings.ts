@@ -1,3 +1,8 @@
+export const SETTINGS_OUT_OF_DATE = {
+  en: "Someone else saved these settings while you were editing. Save again to replace their change with yours.",
+  es: "Otra persona guardó estos ajustes mientras editabas. Vuelve a guardar para sustituir su cambio por el tuyo.",
+};
+
 export const GENERIC_ERROR = {
   en: "Request unsuccessful, please try again.",
   es: "No se pudo completar la solicitud. Inténtalo de nuevo.",

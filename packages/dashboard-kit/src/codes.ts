@@ -1,12 +1,9 @@
 import { currentLocale, pickLocale } from "./i18n.js";
 import { isUnreachableReadError } from "./request.js";
-import { GENERIC_ERROR } from "./strings.js";
+import { GENERIC_ERROR, SETTINGS_OUT_OF_DATE } from "./strings.js";
 
 const messages: Record<string, { en: string; es: string }> = {
-  "settings.out_of_date": {
-    en: "Someone else saved these settings while you were editing. Save again to replace their change with yours.",
-    es: "Otra persona guardó estos ajustes mientras editabas. Vuelve a guardar para sustituir su cambio por el tuyo.",
-  },
+  "settings.out_of_date": SETTINGS_OUT_OF_DATE,
 };
 
 /** Merge a module's code → copy table into the registry. Called at module load. */
