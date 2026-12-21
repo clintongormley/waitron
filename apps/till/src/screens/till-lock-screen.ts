@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
@@ -806,7 +807,7 @@ export class TillLockScreen extends LitElement {
                 return this.#retryStaff();
               },
             );
-      return html`<p class="status">${t("login.no_staff")}</p>`;
+      return emptyReadMessage(t("login.no_staff"));
     }
     if (this.deviceId !== undefined)
       return operatorRoster(this.staff, (person) => this.#select(person));

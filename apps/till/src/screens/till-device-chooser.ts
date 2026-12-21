@@ -1,3 +1,6 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { failedReadPanel, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { unsafeCSS, LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -5,10 +8,16 @@ import { trackDialog } from "../widgets/track-dialog.js";
 import { signInMenu } from "../widgets/till-shell-menus.js";
 import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { baseStyles, menuSheetSectionHeadingStyles, ThemeChoiceController } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  menuSheetSectionHeadingStyles,
+  ThemeChoiceController,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { setDevDeviceId } from "../api/dev-device.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { deviceKindLabel } from "../i18n/device-label.js";
 import "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -18,6 +27,9 @@ import type { DevDeviceList } from "../api/device-session-api.js";
 export class TillDeviceChooser extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
+    firstReadNoticeStyles,
+    FirstListRead.styles,
     signInHeaderStyles,
     css`
       :host {
@@ -51,11 +63,6 @@ export class TillDeviceChooser extends LitElement {
         ${menuSheetSectionHeadingStyles}
         padding-block-end: var(--wt-space-2);
         padding-inline: 0;
-      }
-
-      .hint {
-        margin-block: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
       }
 
       ul {
@@ -100,6 +107,10 @@ export class TillDeviceChooser extends LitElement {
   @property({ attribute: false }) pickedLocale?: () => string | undefined;
   @property({ attribute: false }) list?: DevDeviceList;
   @state() private loadFailed = false;
+  @state() private useFailed = false;
+  readonly #reading = new FirstListRead(this, () => !this.list && !this.loadFailed, {
+    locale: currentLocale,
+  });
   @state() private settingUp = false;
 
   constructor() {
@@ -114,9 +125,9 @@ export class TillDeviceChooser extends LitElement {
   }
 
   async #load(): Promise<void> {
+    this.loadFailed = false;
     try {
       this.list = await this.api.getDevDevices();
-      this.loadFailed = false;
     } catch {
       this.loadFailed = true;
     }
@@ -127,7 +138,8 @@ export class TillDeviceChooser extends LitElement {
       setDevDeviceId(id, kind !== "kds_station" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
     } catch {
-      this.loadFailed = true;
+      this.settingUp = false;
+      this.useFailed = true;
     }
   }
 
@@ -151,16 +163,19 @@ export class TillDeviceChooser extends LitElement {
 
   #body(): TemplateResult {
     if (this.loadFailed) {
-      return html`<p class="hint" data-load-failed>${t("boot.error")}</p>`;
+      return failedReadPanel(t("boot.error"), () => this.#load());
     }
     if (this.list === undefined) {
-      return html`<p class="hint" role="status">${t("login.loading")}</p>`;
+      return html`<div role="status" aria-label=${t("login.loading")}>
+        ${this.#reading.render()}
+      </div>`;
     }
-    return html`${this.#devicesSection(this.list)} ${this.#setupSection()}`;
+    return html`${this.#devicesSection(this.list)}
+    ${formMessage(this.useFailed ? t("boot.error") : "")} ${this.#setupSection()}`;
   }
 
   #devicesSection({ devices }: DevDeviceList) {
-    if (!devices.length) return html`<p class="hint">${t("device.chooser.empty")}</p>`;
+    if (!devices.length) return emptyReadMessage(t("device.chooser.empty"));
     const kinds = new Set(["pos", "kds_station", ...devices.map((device) => device.kind)]);
     return [...kinds].map((kind) => {
       const group = devices.filter((device) => device.kind === kind);
