@@ -422,6 +422,9 @@ describe("setup-review-screen", () => {
     });
     expect(el.shadowRoot!.textContent).not.toMatch(/series/i);
     expect(q(el, "[data-group=business] dd:last-child [data-test=summary-cert]")).not.toBeNull();
+    expect(q(el, "[data-test=edit-cert]")?.getAttribute("aria-label")).toBe(
+      "Edit AEAT certificate",
+    );
   });
 
   it("shows the certificate as attached, and NEVER renders any secret value", async () => {

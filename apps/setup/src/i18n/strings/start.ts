@@ -220,8 +220,6 @@ export const startEn = {
   "server_fields.taxpayer_domicile": "Enter the full registered business address.",
   "server_fields.day_cutover":
     "That is not a time of day. Enter one from 00:00 to 23:59, such as 04:00.",
-  "server_fields.series_code":
-    "Use letters, numbers, and the characters / _ . and - only, up to 21 characters.",
 } as const;
 
 export const startEs: Record<keyof typeof startEn, string> = {
@@ -453,8 +451,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "server_fields.taxpayer_domicile": "Introduce el domicilio fiscal completo del negocio.",
   "server_fields.day_cutover":
     "Esa no es una hora del día. Introduce una entre las 00:00 y las 23:59, por ejemplo las 04:00.",
-  "server_fields.series_code":
-    "Usa solo letras, números y los caracteres / _ . y - (hasta 21 caracteres).",
 };
 
 export const startCa: Record<keyof typeof startEn, string> = {
@@ -694,8 +690,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "server_fields.taxpayer_domicile": "Introdueix el domicili fiscal complet del negoci.",
   "server_fields.day_cutover":
     "L’hora indicada no és vàlida. Introdueix una hora entre les 00:00 i les 23:59, per exemple 04:00.",
-  "server_fields.series_code":
-    "Fes servir només lletres, números i els caràcters / _ . i -, fins a un màxim de 21 caràcters.",
 };
 
 export const startValencia = {
