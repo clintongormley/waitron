@@ -1158,6 +1158,41 @@ describe("A803 move dishes app:", () => {
       expect(bannerText(el)).toContain("Este pedido ya tiene un cobro con tarjeta en curso.");
     });
 
+    const threeBills = () => [...onDestination(), bill("bill-3", 3)];
+    const inFlight = (workingOrderId: string) => ({
+      code: "order.payment_in_flight",
+      status: 409,
+      workingOrderId,
+    });
+    const send = {
+      move: (order: HTMLElement) =>
+        emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: "bill-1" }),
+      merge: (order: HTMLElement) => emit(order, "merge-bills", { fromBillId: "bill-1" }),
+      close: (order: HTMLElement) => emit(order, "close-bill", { workingOrderId: "wo-4" }),
+    };
+    const write = { move: "moveDishes", merge: "mergeBills", close: "closeBill" } as const;
+
+    it.each([
+      ["move", "bill-3", "Bill 3: "],
+      ["merge", "bill-3", "Bill 3: "],
+      ["close", "bill-3", "Bill 3: "],
+      ["move", "at-another-table", "Another bill: "],
+      ["merge", "at-another-table", "Another bill: "],
+      ["close", "at-another-table", "Another bill: "],
+      ["merge", "wo-4", ""],
+      ["close", "wo-4", ""],
+    ] as const)("%s refused for bill %s says %j before its words", async (verb, billId, named) => {
+      const { el, order } = await open({
+        getPartyBills: vi.fn().mockResolvedValue(threeBills()),
+        [write[verb]]: vi.fn().mockRejectedValue(inFlight(billId)),
+      });
+
+      send[verb](order);
+      await flush(el, 6);
+
+      expect(bannerText(el)).toBe(`${named}${codeMessage("order.payment_in_flight")}`);
+    });
+
     it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
       "%s naming the bill on screen keeps its words as they are",
       async (code) => {

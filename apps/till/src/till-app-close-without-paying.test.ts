@@ -419,6 +419,25 @@ it("shows the box's refusal of a cancel holding money as the screen's red line, 
   expect(confirmButton(el).disabled).toBe(false);
 });
 
+it.each([
+  ["wo-5", "Bill 3: "],
+  ["at-another-table", "Another bill: "],
+  ["wo-4", ""],
+])("says which other bill a refusal naming %s is about", async (workingOrderId, named) => {
+  const { el } = await openClose(
+    closeApi({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 3 })]),
+      closeWithoutPaying: vi
+        .fn()
+        .mockRejectedValue({ code: "order.payment_in_flight", status: 409, workingOrderId }),
+    }),
+  );
+  await press(el);
+  expect(footLine(el)).toBe(`${named}This order already has a card payment in progress.`);
+});
+
 it("draws the box's own refusal in the view with the button unavailable", async () => {
   const { el } = await openClose(
     closeApi({

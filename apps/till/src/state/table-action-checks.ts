@@ -1,5 +1,5 @@
 import { isNetworkFailure } from "../api/client.js";
-import type { BillRevisions, TableParty } from "../api/floor-api.js";
+import type { BillRevisions, PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { BillEditExpected, GroupCommand } from "../api/order-types.js";
 import type { BillParty } from "../api/payments-api.js";
@@ -7,6 +7,7 @@ import type { PrintBill, PrintBillHost } from "../screens/print-bill.js";
 import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
 import type { TableBillConflictsHost } from "../screens/table-bill-conflicts.js";
 import type { CancelCreditHost } from "../screens/cancel-credit.js";
+import { t } from "../i18n/t.js";
 import { billLabel } from "./bill-state.js";
 import type { BillComposition, PartyComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
@@ -14,7 +15,28 @@ import type { FloorJobSettled } from "./floor-job-actions.js";
 import { describePartyChange, partyOf } from "./party-change.js";
 import { isPartyOutOfDate, refusedBillIn, tableWriteError } from "./refusal-errors.js";
 import { tableBillRequests } from "./table-bill-request.js";
+import { DESTINATION_REFUSALS } from "./table-refusals.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
+
+/** The bill a refusal in `DESTINATION_REFUSALS` names, when that is not `onScreen`: its label when
+ * it is in `bills`, "Another bill" when it is not. The code's own words speak of "this order", and
+ * those read as the bill on screen. */
+export function otherBillRefused(
+  error: unknown,
+  onScreen: string | undefined,
+  bills: readonly PartyBill[],
+): string | undefined {
+  const { code, workingOrderId } = (error ?? {}) as { code?: unknown; workingOrderId?: unknown };
+  if (
+    typeof workingOrderId !== "string" ||
+    workingOrderId === onScreen ||
+    typeof code !== "string" ||
+    !DESTINATION_REFUSALS.has(code)
+  )
+    return undefined;
+  const bill = bills.find((each) => each.workingOrderId === workingOrderId);
+  return bill === undefined ? t("table.sent_other_bill") : billLabel(bill);
+}
 
 type Actions = Pick<
   PrintBillHost & TableBillActionsHost & TableBillConflictsHost & CancelCreditHost,

@@ -2,7 +2,7 @@ import { moveDraft } from "./move-draft.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billWriteError } from "../state/refusal-errors.js";
-import { DESTINATION_REFUSALS } from "../state/table-refusals.js";
+import { otherBillRefused } from "../state/table-action-checks.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
@@ -484,6 +484,25 @@ export class TableBillActions {
     else await this.host.onTableRefusal(error);
   }
 
+  /** {@link #onBillPairRefusal}, its words led by the other bill the refusal names, if any. */
+  async #namedPairRefusal(
+    error: unknown,
+    asked: BillComposition,
+    cause?: "move" | "merge",
+  ): Promise<void> {
+    const named = otherBillRefused(error, asked.billId, this.host.partyBills);
+    await this.#onBillPairRefusal(error, cause);
+    if (this.host.billCompositionCurrent(asked))
+      this.#nameRefusedBill((error as { code?: string } | undefined)?.code, named);
+  }
+
+  #nameRefusedBill(code: string | undefined, bill: string | undefined): void {
+    // Set by the caller's await; the compiler still holds what it read before.
+    const said = this.host.errorKey as CounterError | undefined;
+    if (bill !== undefined && typeof said === "object" && "code" in said && said.code === code)
+      this.host.errorKey = { ...said, bill };
+  }
+
   async #onBillMoneyRefusal(error: unknown, cause: "move" | "merge" = "move"): Promise<void> {
     this.host.errorKey = this.host.excessOnBill(billWriteError(error, cause), error);
     const billId = this.host.activeTabId;
@@ -598,7 +617,7 @@ export class TableBillActions {
           ...(bill === undefined ? {} : { bill: billLabel(bill) }),
         };
         await this.host.loadPartyBills();
-      } else await this.#onBillPairRefusal(error, "merge");
+      } else await this.#namedPairRefusal(error, asked, "merge");
       if (this.host.billCompositionCurrent(asked)) await this.host.refreshBillDraft();
       return;
     }
@@ -636,7 +655,7 @@ export class TableBillActions {
         } else if (isPaymentsReceived(error)) {
           this.host.errorKey = "table.close_bill_paid";
           await this.host.loadLinesAndBills();
-        } else await this.#onBillPairRefusal(error);
+        } else await this.#namedPairRefusal(error, asked);
         return;
       }
       if (!this.host.billCompositionCurrent(asked)) return;
@@ -834,23 +853,10 @@ export class TableBillActions {
           this.host.errorKey =
             code === "tab.line_not_found" ? "table.move_dish_gone" : "table.move_bill_gone";
       } else {
-        const destination = this.host.refusedBill(
-          error,
-          toBillId === null ? [] : [toBillId],
-          DESTINATION_REFUSALS,
-        );
+        const named = otherBillRefused(error, asked.billId, this.host.partyBills);
         if (relocation == null || isBillMoneyRefusal(error)) await this.#onBillPairRefusal(error);
         else await this.host.onTableRefusal(error, () => this.host.billCompositionCurrent(asked));
-        // Set by the await above; the compiler still holds the undefined assigned before the call.
-        const said = this.host.errorKey as CounterError | undefined;
-        if (
-          destination !== undefined &&
-          this.host.billCompositionCurrent(asked) &&
-          typeof said === "object" &&
-          "code" in said &&
-          said.code === code
-        )
-          this.host.errorKey = { ...said, bill: destination };
+        if (this.host.billCompositionCurrent(asked)) this.#nameRefusedBill(code, named);
       }
       if (this.host.billCompositionCurrent(asked)) await this.host.refreshBillDraft();
       return;
