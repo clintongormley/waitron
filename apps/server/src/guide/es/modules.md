@@ -102,9 +102,10 @@ enviar por correo ni imprimir así, no se envían, y están en **Buscar
 cuenta o ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
 ([Buscar cuenta o ticket](table-service.md#find-a-bill)).
 
-En **Descargar para tu gestor (XLSX)**, la fila del ticket o la factura corregidos muestra el dinero
-que te quedas, sin su IVA, en **Retenido como indemnización (EUR)**, ese IVA en **IVA que el cliente
-podría reclamar (EUR)**, o el dinero que devolviste en **Devuelto al cliente (EUR)**.
+En **Descargar para tu gestor (XLSX)** en **Ventas y recaudación**, la fila de la propia corrección,
+no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido como indemnización
+(EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
+**Devuelto al cliente (EUR)**.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
