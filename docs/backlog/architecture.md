@@ -664,7 +664,7 @@ also qualifies the historical operation-description references in this section.
   samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
-  A2202 moves server tests for node entry, order portions, bill moves, provisioning, the till API and working orders to
+  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API and working orders to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   Other helpers and screen expectations remain.
