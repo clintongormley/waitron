@@ -153,6 +153,7 @@ describe("the user guides", () => {
   const linkCases: [Page, Language][] = [
     ["modifiers", "gl"],
     ["content-and-images", "gl"],
+    ["appearance", "gl"],
     ["products", "ca"],
     ["data-protection", "ca"],
     ["data-protection", "ca-ES-valencia"],
