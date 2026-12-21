@@ -3,7 +3,7 @@
 ## Reuse search
 
 - `rg 'draftLayout|submitArrangement|draftSubmissionGroups' apps/till/src` — `submitArrangement` flattens `draft-layout.ts`’s sections in display order. `table-draft-send.ts` preserves it through `sync.lineIds` and `draftSubmissionGroups`. Use those IDs directly.
-- `rg 'submitDraft|positionOf|draftAddTimes|byGroupThenLine' apps/server/src` — reuse `submitDraft`’s position map. The filter at `order-drafts.ts:986–996` restores saved order.
+- `rg 'submitDraft|positionOf|draftAddTimes|byGroupThenLine' apps/server/src` — extend the existing ID check to look up each saved dish. The filter at `order-drafts.ts:986–996` restores saved order.
 - `rg 'const (item|save|submit|placed) =' apps/server/src/current-orders.test.ts` — reuse the helpers at 2039–2091, including the bill read.
 
 ## Current design
