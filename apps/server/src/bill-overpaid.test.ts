@@ -330,20 +330,21 @@ describe("A1515 a bill left owing less than it was paid", () => {
   });
 
   it.each([false, true])(
-    "refuses to record excess cash as a tip (day closed: %s)",
+    "keeps excess cash without issuing twice (day closed: %s)",
     async (dayClosed) => {
       const { billId, paymentId } = await overpaidBill();
       if (dayClosed) expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
 
       const kept = await keepAsTip(billId, "5.00", "5.00");
 
-      expect(kept).toEqual({
-        status: 409,
-        json: { code: "bill.tip_needs_card", params: { workingOrderId: billId } },
-      });
-      expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
-      expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
-      expect(await invoicesOf(billId)).toEqual(dayClosed ? ["10.00"] : []);
+      expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+      expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+      expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
+      expect(
+        venue.db.all(sql`select kept_by, amount from bill_kept_tips
+        where bill_payment_id = ${paymentId}`),
+      ).toEqual([{ kept_by: venue.operatorId, amount: 500 }]);
+      expect(await invoicesOf(billId)).toEqual(["10.00"]);
     },
   );
 
@@ -468,30 +469,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
   });
 
-  it("keep as tip is refused on a bill paid over its total in cash only, and writes nothing", async () => {
-    const { billId, paymentId } = await overpaidBill("cash");
-
-    const kept = await keepAsTip(billId, "5.00", "5.00");
-
-    expect(kept).toEqual({
-      status: 409,
-      json: { code: "bill.tip_needs_card", params: { workingOrderId: billId } },
-    });
-    expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
-    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "5.00" });
-    expect(await invoicesOf(billId)).toEqual([]);
-    const kepts = await inTx(venue, (tx) =>
-      tx
-        .select()
-        .from(activityLog)
-        .where(
-          and(eq(activityLog.kind, "bill.overpaid_kept_as_tip"), eq(activityLog.subjectId, billId)),
-        ),
-    );
-    expect(kepts).toEqual([]);
-  });
-
-  it("keeps the excess as a tip on the card payment of a bill paid in cash and by card", async () => {
+  it("keeps the excess on the newer cash payment before the card", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const card = await take(billId, "card", "5.00");
@@ -502,25 +480,29 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     expect(kept.json).toMatchObject({ status: "settled", overpaid: "0.00" });
-    expect(await paymentOf(cash)).toEqual({ applied: "10.00", tip: "0.00" });
-    expect(await paymentOf(card)).toEqual({ applied: "0.00", tip: "5.00" });
+    expect(await paymentOf(cash)).toEqual({ applied: "5.00", tip: "5.00" });
+    expect(await paymentOf(card)).toEqual({ applied: "5.00", tip: "0.00" });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("keeps as a tip what the card payments can hold and leaves the rest to give back", async () => {
+  it("keeps the whole excess across card and cash and closes once", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const cash = await take(billId, "cash", "12.00");
     const card = await take(billId, "card", "3.00");
     await payForCroquettes(party.partyId, billId);
 
-    const kept = await keepAsTip(billId, "5.00", "3.00");
-
+    const submissionId = randomUUID();
+    const kept = await keepAsTip(billId, "5.00", "5.00", submissionId);
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-    expect(kept.json).toMatchObject({ status: "open", overpaid: "2.00" });
+    expect(kept.json).toMatchObject({ status: "settled", overpaid: "0.00" });
+    expect(await keepAsTip(billId, "5.00", "5.00", submissionId)).toEqual({
+      status: 409,
+      json: { code: "working_order.not_open", params: { workingOrderId: billId } },
+    });
     expect(await paymentOf(card)).toEqual({ applied: "0.00", tip: "3.00" });
-    expect(await paymentOf(cash)).toEqual({ applied: "12.00", tip: "0.00" });
-    expect(await invoicesOf(billId)).toEqual([]);
+    expect(await paymentOf(cash)).toEqual({ applied: "10.00", tip: "2.00" });
+    expect(await invoicesOf(billId)).toEqual(["10.00"]);
     const [entry] = await inTx(venue, (tx) =>
       tx
         .select({ data: activityLog.data })
@@ -530,20 +512,15 @@ describe("A1515 a bill left owing less than it was paid", () => {
         ),
     );
     expect(entry!.data).toEqual({
-      amount: "3.00",
-      payments: [{ billPaymentId: card, amount: "3.00" }],
+      amount: "5.00",
+      payments: [
+        { billPaymentId: card, amount: "3.00" },
+        { billPaymentId: cash, amount: "2.00" },
+      ],
     });
-
-    const given = await giveBack(billId, cash, "2.00");
-
-    expect(given.json).toMatchObject({
-      refund: { state: "completed" },
-      balance: { status: "settled" },
-    });
-    expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
-  it("keep as tip is refused, writing nothing, when the card payments now hold a different tip from the one the till showed", async () => {
+  it("keeps the same excess after a card refund and a dish cancellation", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     expect((await sendDish(party.partyId, billId, coffee)).status).toBe(200);
@@ -551,8 +528,6 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const cash = await take(billId, "cash", "14.00");
     await payForCroquettes(party.partyId, billId);
     expect(await balanceOf(billId)).toMatchObject({ total: "13.00", overpaid: "5.00" });
-    // The till shows Keep 4.00 as tip; then 3.00 of the card goes back and the coffee is
-    // cancelled, which leaves the excess at 5.00 but the card holding only 1.00 of it.
     expect((await giveBack(billId, card, "3.00")).status).toBe(200);
     const lines = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/lines`);
     const coffeeLine = (lines.json.lines as { lineNo: number }[]).at(-1)!.lineNo;
@@ -561,49 +536,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
     ).toBe(200);
     expect(await balanceOf(billId)).toMatchObject({ total: "10.00", overpaid: "5.00" });
 
-    const stale = await keepAsTip(billId, "5.00", "4.00");
-
-    expect(stale).toEqual({
-      status: 409,
-      json: { code: "bill.tip_changed", params: { workingOrderId: billId, tip: "1.00" } },
-    });
-    expect(await paymentOf(card)).toEqual({ applied: "4.00", tip: "0.00" });
-    expect(await paymentOf(cash)).toEqual({ applied: "14.00", tip: "0.00" });
-    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "5.00" });
-    const kepts = await inTx(venue, (tx) =>
-      tx
-        .select()
-        .from(activityLog)
-        .where(
-          and(eq(activityLog.kind, "bill.overpaid_kept_as_tip"), eq(activityLog.subjectId, billId)),
-        ),
-    );
-    expect(kepts).toEqual([]);
-
-    const confirmed = await keepAsTip(billId, "5.00", "1.00");
-
+    const confirmed = await keepAsTip(billId, "5.00", "5.00");
     expect(confirmed.status, JSON.stringify(confirmed.json)).toBe(200);
-    expect(confirmed.json).toMatchObject({ status: "open", overpaid: "4.00" });
-    expect(await paymentOf(card)).toEqual({ applied: "3.00", tip: "1.00" });
-  });
-
-  it("a keep as tip sent again after it left some of the excess is refused, as the excess has changed", async () => {
-    const party = await seatedWith(venue, "Croquettes", "Croquettes");
-    const billId = party.tabId;
-    await take(billId, "cash", "12.00");
-    const card = await take(billId, "card", "3.00");
-    await payForCroquettes(party.partyId, billId);
-    const submissionId = randomUUID();
-    expect((await keepAsTip(billId, "5.00", "3.00", submissionId)).status).toBe(200);
-
-    const again = await keepAsTip(billId, "5.00", "3.00", submissionId);
-
-    expect(again).toEqual({
-      status: 409,
-      json: { code: "bill.overpaid_changed", params: { workingOrderId: billId, overpaid: "2.00" } },
-    });
-    expect(await paymentOf(card)).toEqual({ applied: "0.00", tip: "3.00" });
-    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
+    expect(confirmed.json).toMatchObject({ status: "settled", overpaid: "0.00" });
+    expect(await paymentOf(card)).toEqual({ applied: "4.00", tip: "0.00" });
+    expect(await paymentOf(cash)).toEqual({ applied: "9.00", tip: "5.00" });
+    expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
   it("a keep as tip sent again after it kept the whole excess without issuing the bill is refused, as nothing is paid over its total", async () => {
@@ -1080,21 +1018,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await statusOf(venue, empty)).toBe("open");
   });
 
-  it("keep as tip is refused when tips are off", async () => {
+  it("keeps excess cash when tips are off", async () => {
     const { billId, paymentId } = await overpaidBill();
     await setTipsForTest(venue.db, false);
     try {
       const kept = await keepAsTip(billId, "5.00", "5.00");
 
-      expect(kept).toEqual({
-        status: 409,
-        json: { code: "bill.tip_not_allowed_on_excess", params: { workingOrderId: billId } },
-      });
+      expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     } finally {
       await setTipsForTest(venue.db, true);
     }
-    expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
-    expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
+    expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+    expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
+    expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
   it("keep as tip is refused on a bill whose total is zero, and writes nothing", async () => {

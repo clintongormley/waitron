@@ -9,7 +9,6 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
   addDecimal,
@@ -102,12 +101,9 @@ export async function keepOverpaidAsTip(
     throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(excess) });
   if (total !== undefined && isZeroDecimal(total))
     throw new AppError("bill.tip_needs_a_sale", { workingOrderId });
-  if (!(await readPaymentsSettings(tx)).doc.tipsEnabled)
-    throw new AppError("bill.tip_not_allowed_on_excess", { workingOrderId });
 
   const received = held.filter(
-    ({ row }) =>
-      row.method === "card" && row.state === "received" && !advances.payments.has(row.id),
+    ({ row }) => row.state === "received" && !advances.payments.has(row.id),
   );
   const refunds = await refundsOfPayments(
     tx,
