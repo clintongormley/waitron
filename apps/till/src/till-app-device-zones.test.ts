@@ -1444,13 +1444,29 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
-  it.each(["room", "garden", "missing", null, "pair", "lost", "unplaced", "elsewhere"] as const)(
+  const collectionCases = [
+    "room",
+    "garden",
+    "missing",
+    null,
+    "pair",
+    "equal",
+    "double",
+    "lost",
+    "unplaced",
+    "elsewhere",
+  ] as const;
+  it.each(collectionCases)(
     "starts Menu in a room with multiple counters (start %s)",
     async (scenario) => {
       const pair = scenario === "pair";
+      const double = scenario === "double" || scenario === "equal";
+      const send = pair || double ? "Send 2" : "Send 1";
+      const price = scenario === "equal" ? "2.00" : "3.00";
+      const placeOrder = vi.fn().mockResolvedValue(undefined);
       const refused = scenario === "unplaced" || scenario === "elsewhere";
       const start =
-        scenario === "lost" || refused || pair
+        scenario === "lost" || refused || pair || double
           ? null
           : scenario === "missing"
             ? "garden"
@@ -1482,7 +1498,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       expect(api.setServiceZone.mock.lastCall).toEqual([start ?? "room"]);
       const screen = counter(el)!;
       await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
-      screen.store.addProduct(screen.products[0]!, "1");
+      screen.store.addProduct(screen.products[0]!, double ? "2" : "1");
       if (pair)
         screen.store.addProduct(
           { ...screen.products[0]!, menuItemId: "second", unitPrice: decimal("4.00") },
@@ -1512,7 +1528,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         const code = "service_zone.offer_not_allowed";
         const moveBill = vi.fn().mockRejectedValue({ code, menuItemId: "coffee-offer" });
         const moved = { ...heldOrder, id, revision: 1, zoneId: "shop", label: "Sam" };
-        const rows = pair ? ["a", "b"] : [];
+        const rows = pair || double ? ["a", "b"] : [];
         Object.assign(api, {
           getFindBill: async () => ({ workingOrderId: id, partyId: null, edit }),
           retrieveWorkingOrder: async () => ({
@@ -1533,11 +1549,12 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
               sentAt: null,
               menuItemId: "other-coffee",
               productId: "coffee",
-              unitPriceGross: "3.00",
+              unitPriceGross: price,
             })),
             revision: 1,
           }),
           moveBill,
+          placeOrder,
         });
         if (scenario === "garden") {
           screen.store.lines[0]!.extras = [
@@ -1555,17 +1572,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
           const coffee = { menuItemId: "other-coffee", quantity: "1.000" };
-          moved.lines = pair
+          moved.lines = rows.length
             ? rows.map((workingOrderLineId) => ({ ...coffee, workingOrderLineId }))
             : [coffee];
-          const shop = otherMenu("shop", "3.00");
+          const shop = otherMenu("shop", price);
           shop.service.periodOccurrenceKey = "shop-lunch";
           api.listZoneOffers.mockResolvedValue(shop);
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
-        await expect.element(button(pair ? "Send 2" : "Send 1")).toBeDisabled();
+        await expect.element(button(send)).toBeDisabled();
         await button("Shop").click();
-        await button(pair ? "Send 2" : "Send 1").click({ timeout: 1500 });
+        await button(send).click({ timeout: 1500 });
         await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
         expect(moveBill.mock.calls[0]).toEqual([
           id,
@@ -1573,6 +1590,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           expect.objectContaining({ expectedEdits: [edit] }),
           expect.objectContaining({ placement: expect.objectContaining({ revision: 0 }) }),
         ]);
+        if (scenario === "equal") {
+          await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledOnce());
+          return;
+        }
         if (refused) {
           await vi.waitFor(() => expect(alert(el)).toBe("Request unsuccessful, please try again."));
           expect(screen.store.unplaced).toBe(true);
@@ -1587,6 +1608,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
               screen.store.lines.map((l) => l.placementReview?.before?.product.unitPrice),
             ).toEqual(pair ? ["2.00", "4.00"] : ["2.00"]);
           }
+          if (double) expect(screen.store.lines[0]?.quantity).toBe("2");
           if (pair) expect(page.getByText("Shop price").all()).toHaveLength(2);
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
@@ -6134,6 +6156,14 @@ it("the device start choice opens the saved counter menu at sign-in within the s
   await vi.waitFor(() => expect(counter(narrow.el)).toBeNull());
   await navigate(narrow.el, "Menu");
   await vi.waitFor(() => expect(counter(narrow.el)?.selectedServiceZoneId).toBe("room"));
+  shell(narrow.el).dispatchEvent(new CustomEvent("screen-select", { detail: { screen: "floor" } }));
+  await vi.waitFor(() => expect(counter(narrow.el)).toBeNull());
+  const settings = await openTillMore(shell(narrow.el), "phone");
+  for (const start of ["floor", "menu"])
+    await userEvent.click(settings.querySelector('[data-start="' + start + '"]')!);
+  cleanupWidgets();
+  const restored = await mount(chosen);
+  await vi.waitFor(() => expect(counter(restored.el)?.selectedServiceZoneId).toBe("shop"));
   cleanupWidgets();
   const changed = await mount(selection(["bar", "room"], "room"));
   await vi.waitFor(() => expect(counter(changed.el)?.selectedServiceZoneId).toBe("bar"));

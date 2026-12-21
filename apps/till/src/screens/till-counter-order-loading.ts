@@ -245,10 +245,13 @@ export class TillCounterOrderLoading {
     if (banner !== undefined) this.options.say(banner);
     this.options.store.loadFrom(
       order.id,
-      // Different source prices can share one destination entry. Review needs both rows.
-      mode === "collection"
-        ? lines
-        : foldRetrievedPortions(lines, listed, this.holdsMoney(order.id), order.discounts),
+      foldRetrievedPortions(
+        lines,
+        listed,
+        this.holdsMoney(order.id),
+        order.discounts,
+        mode === "collection" ? this.options.store.lines : undefined,
+      ),
       order.label ?? undefined,
       order.revision,
       {

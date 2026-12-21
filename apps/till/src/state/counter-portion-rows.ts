@@ -16,6 +16,7 @@ export function foldRetrievedPortions(
   listed: StoredLines | null,
   holdsMoney: boolean,
   discounts: readonly PendingDiscountView[],
+  source?: readonly OrderLine[],
 ): OrderLine[] {
   if (listed === null || holdsMoney) return [...lines];
   const dishOf = (line: OrderLine) =>
@@ -24,15 +25,24 @@ export function foldRetrievedPortions(
       : listed.lines.find(
           (dish) => dish.id === line.workingOrderLineId && (dish.parentLineNo ?? null) === null,
         );
+  // Collection preserves source order. Two source rows can match the same dish at different old prices.
+  let row = 0;
+  let remaining = 0;
   const groups = portionGroups(
     lines,
     (line) => {
       const dish = dishOf(line);
+      if (source && remaining === 0) {
+        remaining = dish?.portion ? Number(source[row]?.quantity ?? 1) : 1;
+        row++;
+      }
+      if (source) remaining--;
       // An unsent dish's station choice lives only on the basket line: the listing reads its
       // station from the kitchen record, which an unsent dish does not have yet.
       return dish === undefined || line.setMenuId !== undefined
         ? null
         : tabLinePortionKey(dish, listed.lines, [
+            row,
             line.makeAt ?? null,
             tabLineHeldDiscountIds(dish, listed.lines, discounts),
           ]);

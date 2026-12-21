@@ -1,3 +1,4 @@
+import { expandPortionRows } from "./order-portions.js";
 import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
@@ -373,7 +374,13 @@ async function moveBillOnce(
       undefined,
       options.zoneConfirmation,
     );
-    await insertTabRound(tx, cfg, round, round.rows);
+    const expanded = expandPortionRows(
+      round.rows,
+      round.lineContexts,
+      round.portionable,
+      round.rows[0]?.lineNo ?? 1,
+    );
+    await insertTabRound(tx, cfg, { ...round, ...expanded }, expanded.rows);
     if (assignments.length) {
       const dishes = round.rows.filter((row) => row.parentLineId === null);
       await VENUE_SERVICE.setAllergyLineTicks(

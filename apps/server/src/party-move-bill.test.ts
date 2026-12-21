@@ -1084,28 +1084,38 @@ describe("move a counter order into a party", () => {
     },
   );
 
-  it("uses the counter offer and price for a room dish on another menu", async () => {
-    const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Burger", "10.00");
-    const lines = [{ menuItemId, quantity: "1" }];
-    await parkOrder({ db: v.db }, v.cfg, {
-      id,
-      unplaced: true,
-      operatorId: OPERATOR,
-      zoneId: v.tables.zoneId,
-      lines,
-    });
-    const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
-    await move(
-      id,
-      { counter: { zoneId: v.counter.zoneId } },
-      { partyId: null, otherPartyId: null, placement },
-    );
-    expect(await lineRows(id)).toMatchObject([
-      { menuItemId: v.counterItem("Burger"), unitPriceGross: 1200 },
-    ]);
-    expect(await ticketsOf(id)).toEqual([]);
-  });
+  it.each(["1", "2"])(
+    "uses the counter offer and price for a room dish on another menu (quantity %s)",
+    async (quantity) => {
+      const id = randomUUID();
+      const menuItemId = await pricedInZone(v, v.tables.zoneId, "Burger", "10.00");
+      const lines = [{ menuItemId, quantity }];
+      await parkOrder({ db: v.db }, v.cfg, {
+        id,
+        unplaced: true,
+        operatorId: OPERATOR,
+        zoneId: v.tables.zoneId,
+        lines,
+      });
+      expect((await lineRows(id)).map((row) => row.wholePortion)).toEqual(
+        Array(Number(quantity)).fill(true),
+      );
+      const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
+      await move(
+        id,
+        { counter: { zoneId: v.counter.zoneId } },
+        { partyId: null, otherPartyId: null, placement },
+      );
+      expect(await lineRows(id)).toMatchObject(
+        Array(Number(quantity)).fill({
+          menuItemId: v.counterItem("Burger"),
+          unitPriceGross: 1200,
+          wholePortion: true,
+        }),
+      );
+      expect(await ticketsOf(id)).toEqual([]);
+    },
+  );
 
   it("seats a counter dish under the table menu entry without sending it", async () => {
     const id = randomUUID();

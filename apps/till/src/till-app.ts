@@ -3149,7 +3149,7 @@ export class TillApp extends LitElement {
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
-  startNewOrder(counter = this.#deviceSettings.orderStart().savedCounter): void {
+  startNewOrder(counter = this.#deviceSettings.orderStart().menuCounter): void {
     const zone = counter ?? deviceZones.newOrderZone(this.#deviceNavigation());
     if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
   }
