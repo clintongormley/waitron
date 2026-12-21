@@ -184,11 +184,11 @@ export class VenuePrintersBox extends LitElement {
     }
   }
 
-  /** None, then the switched-on printers, keeping the saved one when it has been switched off. */
-  #options(pool: readonly Choice[], kept: string | null): ComboboxOption[] {
+  /** None, then the switched-on printers, keeping the saved and the picked one when switched off. */
+  #options(pool: readonly Choice[], kept: readonly (string | null)[]): ComboboxOption[] {
     const compare = createLabelComparator(currentLocale());
     const shown = pool
-      .filter(({ id, active }) => active || id === kept)
+      .filter(({ id, active }) => active || kept.includes(id))
       .sort((a, b) => compare(a.name, b.name));
     return [
       { value: "", label: t("equipment.none_printer") },
@@ -208,7 +208,7 @@ export class VenuePrintersBox extends LitElement {
       search="auto"
       searchPlaceholder=${t("categories.combobox_search")}
       noResultsLabel=${t("categories.combobox_no_results")}
-      .options=${this.#options(pool, this.saved?.[field] ?? null)}
+      .options=${this.#options(pool, [this.saved?.[field] ?? null, this.draft?.[field] ?? null])}
       .value=${this.draft?.[field] ?? ""}
       .error=${this.refused === field ? t("printers.venue_switched_off") : ""}
       ?disabled=${this.saving}

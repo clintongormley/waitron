@@ -137,6 +137,22 @@ it("shows the saved choices, keeping one switched off since", async () => {
   expect(kept?.trailing).toContain("switched off");
 });
 
+it("keeps a picked printer listed, marked switched off, when the live list switches it off", async () => {
+  const screen = await mount();
+  await loaded(screen);
+  await choose(screen, "receipt", "p2");
+  const host = deep(screen.shadowRoot!, "dashboard-venue-printers") as HTMLElement & {
+    printers: readonly Printer[];
+  };
+  host.printers = [receiptPrinter, { ...bar, active: false }, off];
+  await expect
+    .poll(() => picker(screen, "receipt")!.options.find(({ value }) => value === "p2")?.trailing)
+    .toContain("switched off");
+  const kept = picker(screen, "receipt")!.options.find(({ value }) => value === "p2");
+  expect(kept?.label).toBe("Bar receipts");
+  expect(picker(screen, "receipt")!.value).toBe("p2");
+});
+
 it("saves both choices with the revision it read, then Save goes quiet", async () => {
   const put = vi.fn((body: Record<string, unknown>) => json({ ...body, revision: 4 }));
   const screen = await mount({ put });
