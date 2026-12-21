@@ -200,13 +200,13 @@ function product(
     modifiers: [],
     categoryId: "category-1",
     name: "Ham croquettes",
-    customerName: { es: "Croquetas caseras de jamón ibérico" },
+    customerName: { es: "Homemade cured ham croquettes" },
     unitId: "unit-each",
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-each",
-      name: { es: "Unidad" },
+      name: { es: "Single unit" },
       precision: 0,
       abbreviation: { es: "ud" },
     },
@@ -248,23 +248,23 @@ describe("product-list", () => {
   it("searches names only: a product's and its variants', and a folder's own", async () => {
     const { el, table, root } = await mountTree({
       categories: [
-        { id: "beb", name: "Drinks", parentId: null, color: null },
-        { id: "mix", name: "Mixers", parentId: "beb", color: null },
+        { id: "bev", name: "Drinks", parentId: null, color: null },
+        { id: "mix", name: "Mixers", parentId: "bev", color: null },
       ],
       products: [
         product({
-          id: "cerveza",
+          id: "brew",
           name: "Beer",
           categoryId: "mix",
           unitPrice: "2.50",
           ordering: "not_sold_separately",
           modifiers: [{ kind: "extras", id: "ex-1" }],
           variants: [
-            { ...bunVariant, id: "cana", name: "Glass", unitPrice: null },
-            { ...bunVariant, id: "jarra", name: "Jug", unitPrice: null },
+            { ...bunVariant, id: "small-pour", name: "Glass", unitPrice: null },
+            { ...bunVariant, id: "large-pour", name: "Jug", unitPrice: null },
           ],
         }),
-        product({ id: "agua", name: "Artesian water", categoryId: null }),
+        product({ id: "water", name: "Artesian water", categoryId: null }),
       ],
       extraLists: [{ id: "ex-1", name: "Tapas" }],
     });
@@ -274,9 +274,9 @@ describe("product-list", () => {
       await table.updateComplete;
       return rowKeys(root);
     };
-    expect(await searchFor("jug")).toContain("cerveza");
-    expect(await searchFor("beer glass")).toContain("cerveza");
-    const price = cellUnder(root, "cerveza", t("product.price")).textContent!;
+    expect(await searchFor("jug")).toContain("brew");
+    expect(await searchFor("beer glass")).toContain("brew");
+    const price = cellUnder(root, "brew", t("product.price")).textContent!;
     expect(price).toContain("2,50");
     for (const other of [
       "2,50",
@@ -288,7 +288,7 @@ describe("product-list", () => {
     ]) {
       expect(await searchFor(other), other).toEqual([]);
     }
-    expect(await searchFor("drinks")).toEqual(["folder:beb"]);
+    expect(await searchFor("drinks")).toEqual(["folder:bev"]);
   });
 
   it("hands the table the same rows until the products, categories or draft change", async () => {
@@ -319,11 +319,11 @@ describe("product-list", () => {
   it("redraws a cell from a renamed modifier list while the rows stay the same", async () => {
     showColumns("modifiers");
     const { el, table, root } = await mountTree({
-      categories: [{ id: "comida", name: "Food", parentId: null, color: null }],
-      products: [product({ categoryId: "comida", modifiers: [{ kind: "extras", id: "ex-1" }] })],
+      categories: [{ id: "meals", name: "Food", parentId: null, color: null }],
+      products: [product({ categoryId: "meals", modifiers: [{ kind: "extras", id: "ex-1" }] })],
       extraLists: [{ id: "ex-1", name: "Sauces" }],
     });
-    await openRow(el, "folder:comida");
+    await openRow(el, "folder:meals");
     const rows = table.rows;
     el.extraLists = [{ id: "ex-1", name: "House sauces" }];
     await el.updateComplete;
@@ -471,13 +471,13 @@ describe("product-list", () => {
     const products = [
       product({
         name: "Staff croquettes",
-        customerName: { es: "Croquetas caseras", en: "Ham croquettes" },
+        customerName: { es: "Homemade croquettes", en: "Ham croquettes" },
       }),
     ];
     const { el } = await mountWidget<ProductList>("dashboard-product-list", { products });
     const row = productRows(await tableRoot(el))[0]!;
     expect(row.textContent).toContain("Staff croquettes");
-    expect(row.textContent).not.toContain("Croquetas caseras");
+    expect(row.textContent).not.toContain("Homemade croquettes");
     expect(row.textContent).not.toContain("Ham croquettes");
     expect(row.textContent).not.toContain(products[0]!.id);
   });
@@ -585,7 +585,7 @@ describe("product-list", () => {
           {
             id: "small",
             name: "Small",
-            customerName: { es: "Taza pequeña" },
+            customerName: { es: "Little cup" },
             kitchenName: "SM",
             image: null,
             unitPrice: "4.00",
@@ -596,7 +596,7 @@ describe("product-list", () => {
           {
             id: "large",
             name: "Large",
-            customerName: { es: "Taza grande" },
+            customerName: { es: "Big cup" },
             kitchenName: "LG",
             image: null,
             unitPrice: "7.50",
@@ -1001,7 +1001,7 @@ describe("product-list", () => {
             {
               id: "small",
               name: "Small",
-              customerName: { es: "Taza pequeña" },
+              customerName: { es: "Little cup" },
               kitchenName: "SM",
               image: null,
               unitPrice: "2.00",
@@ -1012,7 +1012,7 @@ describe("product-list", () => {
             {
               id: "large",
               name: "Large",
-              customerName: { es: "Taza grande" },
+              customerName: { es: "Big cup" },
               kitchenName: "LG",
               image: null,
               unitPrice: "3.00",
@@ -1036,7 +1036,7 @@ describe("product-list", () => {
     expect(rows.slice(1).map((row) => row.textContent)).toEqual(
       expect.arrayContaining([expect.stringContaining("Small"), expect.stringContaining("Large")]),
     );
-    expect(rows.map((row) => row.textContent).join(" ")).not.toContain("Taza pequeña");
+    expect(rows.map((row) => row.textContent).join(" ")).not.toContain("Little cup");
     expect(rows.map((row) => row.textContent).join(" ")).not.toContain("SM");
   });
 
@@ -1348,7 +1348,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w175",
               name: "175 ml",
-              customerName: { en: "Large glass of wine", es: "Copa grande de vino" },
+              customerName: { en: "Large glass of wine", es: "Generous glass of wine" },
               kitchenName: "WINE 175",
               unitPrice: "4.75",
               allergensInherited: true,
@@ -1393,7 +1393,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w175",
               name: "175 ml",
-              customerName: { en: "Large glass of wine", es: "Copa grande de vino" },
+              customerName: { en: "Large glass of wine", es: "Generous glass of wine" },
               kitchenName: "WINE 175",
               unitPrice: "4.75",
               allergensInherited: true,
@@ -1409,7 +1409,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w125",
               name: "125 ml",
-              customerName: { en: "Small glass of wine", es: "Copa pequeña de vino" },
+              customerName: { en: "Small glass of wine", es: "Wine by the glass" },
               kitchenName: "WINE 125",
               unitPrice: null,
             },
@@ -1678,7 +1678,7 @@ describe("product-list", () => {
     staffName: "Staff unit",
     staffAbbreviation: "su",
     id: "kg",
-    name: { en: "Kilogram", es: "Kilogramo" },
+    name: { en: "Kilogram", es: "Kilos" },
     abbreviation: { en: "kg", es: "kg" },
     precision: 3,
   };
@@ -2287,7 +2287,7 @@ describe("the product list at phone width", () => {
           unitId: "kg",
           unit: {
             id: "kg",
-            name: { es: "Kilogramo" },
+            name: { es: "Kilos" },
             abbreviation: { es: "kg" },
             staffName: "Kilogram",
             staffAbbreviation: "kg",
@@ -2857,7 +2857,7 @@ describe("the product list at phone width", () => {
   };
   const longProduct = () =>
     product({
-      id: "croquetas",
+      id: "fritters",
       name: "Homemade croquettes with old cured ham chunks",
       categoryId: "long",
       variants: [
@@ -2873,7 +2873,7 @@ describe("the product list at phone width", () => {
     ],
     products: [
       product({
-        id: "croquetas",
+        id: "fritters",
         name: "Homemadecroquetteswithagedfarmhousehams",
         categoryId: "long",
         variants: [
@@ -2908,7 +2908,7 @@ describe("the product list at phone width", () => {
 
   async function openEverything(el: ProductList, root: ShadowRoot) {
     await openRow(el, "folder:long");
-    branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
+    branchButton(root.querySelector('tr[data-row-key="fritters"]')!).click();
     await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
   }
 
@@ -2964,11 +2964,11 @@ describe("the product list at phone width", () => {
   const everyRow = [
     ROOT_KEY,
     "folder:long",
-    "croquetas",
-    "croquetas:r10",
-    "croquetas:r6",
-    "croquetas:r4",
-    "croquetas:r2",
+    "fritters",
+    "fritters:r10",
+    "fritters:r6",
+    "fritters:r4",
+    "fritters:r2",
   ];
 
   it.each(["en-GB", "es-ES"])(
@@ -3038,9 +3038,9 @@ describe("the product list at phone width", () => {
         expectNamesClear(texts, [
           ROOT_KEY,
           "folder:long",
-          "croquetas",
-          "croquetas:r10",
-          "croquetas:r6",
+          "fritters",
+          "fritters:r10",
+          "fritters:r6",
         ]);
         const wrapped = texts.filter(({ lines }) => lines > 1).map(({ text }) => text);
         expect(wrapped).toEqual(
@@ -3060,7 +3060,7 @@ describe("the product list at phone width", () => {
         const { el, root } = await mountLong({}, true);
         await openRow(el, "folder:long");
         await frames();
-        branchButton(root.querySelector('tr[data-row-key="croquetas"]')!).click();
+        branchButton(root.querySelector('tr[data-row-key="fritters"]')!).click();
         await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
         expectNamesClear(await nameTexts(root), everyRow);
       }),
@@ -3121,10 +3121,10 @@ describe("the product list at phone width", () => {
         el.search = "chunks";
         await el.updateComplete;
         await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
-        expect(rowKeys(root)).toContain("croquetas");
+        expect(rowKeys(root)).toContain("fritters");
         const texts = await nameTexts(root);
         expect(texts.map(({ text }) => text)).toContain(longProduct().name);
-        expectNamesClear(texts, ["croquetas"]);
+        expectNamesClear(texts, ["fritters"]);
       }),
   );
 
@@ -3136,7 +3136,7 @@ describe("the product list at phone width", () => {
           categories: [{ id: "long", name: "Cured meats", parentId: null, color: null }],
           products: [
             product({
-              id: "croquetas",
+              id: "fritters",
               categoryId: "long",
               variants: [
                 { ...bunVariant, id: "r10", name: "Portion of ten" },
@@ -3148,7 +3148,7 @@ describe("the product list at phone width", () => {
         await openEverything(el, root);
         const texts = await nameTexts(root);
         expect(new Set(texts.map(({ key }) => key))).toEqual(
-          new Set([ROOT_KEY, "folder:long", "croquetas", "croquetas:r10", "croquetas:r6"]),
+          new Set([ROOT_KEY, "folder:long", "fritters", "fritters:r10", "fritters:r6"]),
         );
         for (const text of texts) expect(text.lines, text.text).toBe(1);
         for (const key of [ROOT_KEY, "folder:long"]) {
@@ -4367,7 +4367,7 @@ describe("a product's variants in the list", () => {
       const dish = cecina();
       dish.name = "Mushroom croquettes with roasted garlic and aged sheep cheese";
       dish.unitId = "bottle";
-      dish.unit = { ...dish.unit, id: dish.unitId, abbreviation: { en: "bottle", es: "botella" } };
+      dish.unit = { ...dish.unit, id: dish.unitId, abbreviation: { en: "bottle", es: "bottled" } };
       dish.variants[0]!.unitPrice = "138.00";
       dish.variants[1]!.unitPrice = "144.00";
       const { el, root, table } = await mountTree({
@@ -4783,7 +4783,7 @@ describe("a product's variants in the list", () => {
         ],
       }),
       product({
-        id: "racion",
+        id: "portion",
         name: "Octopus",
         variants: [
           { ...bunVariant, id: "z", name: "Portion 10", unitPrice: "1.00" },
@@ -4800,7 +4800,7 @@ describe("a product's variants in the list", () => {
       });
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
       const root = await tableRoot(el);
-      for (const id of ["solo", "racion"]) await openVariants(root, table, id);
+      for (const id of ["solo", "portion"]) await openVariants(root, table, id);
       return { table, root };
     }
 
@@ -4808,7 +4808,12 @@ describe("a product's variants in the list", () => {
       rowKeys(root).filter((key) => key.startsWith(`${id}:`));
     const expectProductOrder = (root: ShadowRoot) => {
       expect(variantsOf(root, "solo")).toEqual(["solo:b", "solo:c", "solo:a"]);
-      expect(variantsOf(root, "racion")).toEqual(["racion:z", "racion:y", "racion:m", "racion:x"]);
+      expect(variantsOf(root, "portion")).toEqual([
+        "portion:z",
+        "portion:y",
+        "portion:m",
+        "portion:x",
+      ]);
     };
 
     it("under the Name sort, either way", async () => {
@@ -4817,7 +4822,7 @@ describe("a product's variants in the list", () => {
       root.querySelector<HTMLButtonElement>('button[data-sort="name"]')!.click();
       await table.updateComplete;
       expect(table.sortDirection).toBe("descending");
-      expect(rowKeys(root).indexOf("solo")).toBeLessThan(rowKeys(root).indexOf("racion"));
+      expect(rowKeys(root).indexOf("solo")).toBeLessThan(rowKeys(root).indexOf("portion"));
       expectProductOrder(root);
     });
 
@@ -4949,7 +4954,7 @@ describe("the product list with sticky headings", () => {
 describe("the Products tree's Name column", () => {
   const deep = { id: "g", name: "Grill", parentId: "m", color: null };
   const meat = { id: "m", name: "Meat", parentId: "f", color: null };
-  const solomillo = () =>
+  const tenderloin = () =>
     product({
       id: "loin",
       name: "Tenderloin",
@@ -4962,7 +4967,7 @@ describe("the Products tree's Name column", () => {
     product({ id: "cola", name: "Cola", categoryId: "d" }),
     product({ id: "salad", name: "Salad", categoryId: "f", image: "salad.png" }),
     product({ id: "chop", name: "Chop", categoryId: "m" }),
-    solomillo(),
+    tenderloin(),
     product({ id: "ribs", name: "Ribs", categoryId: "g" }),
     product({ id: "bread", name: "Bread", categoryId: null }),
   ];
@@ -5224,16 +5229,16 @@ describe("the Products tree's Name column", () => {
 
     it("fits a long name within the Name column and beside its photo", async () => {
       const long = product({
-        id: "croquetas",
+        id: "fritters",
         name: "Homemade croquettes with old cured ham chunks",
         categoryId: "m",
-        image: "croquetas.png",
+        image: "fritters.png",
       });
       const { root } = await mountPhone({ products: [...deepProducts(), long] });
       // The names are fitted a frame after the table turns narrow.
       for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
       const name = root.querySelector<HTMLElement>(
-        'tr[data-row-key="croquetas"] [part="phone-row-title"]',
+        'tr[data-row-key="fritters"] [part="phone-row-title"]',
       )!;
       const cell = name.closest("td")!;
       expect(root.querySelector<HTMLElement>(".scroll")!.scrollLeft).toBe(0);
@@ -6574,10 +6579,10 @@ describe("a colour a row inherits", () => {
 describe("variant media slot", () => {
   const roastChicken = () =>
     product({
-      id: "pollo",
+      id: "chicken",
       name: "Roast chicken",
       categoryId: "f",
-      image: mediaTestReference("pollo.webp"),
+      image: mediaTestReference("chicken.webp"),
       color: "blue",
       variants: [
         { ...bunVariant, id: "half", name: "1/2", image: mediaTestReference("half.webp") },
@@ -6585,7 +6590,7 @@ describe("variant media slot", () => {
           ...bunVariant,
           id: "quarter",
           name: "1/4 Chicken",
-          customerName: { es: "Cuarto de pollo" },
+          customerName: { es: "Quarter chicken" },
           kitchenName: "1/4 CHICKEN",
           image: null,
         },
@@ -6593,11 +6598,11 @@ describe("variant media slot", () => {
     });
   const omelette = () =>
     product({
-      id: "tortilla",
+      id: "omelette",
       name: "Spanish omelette",
       categoryId: "f",
       color: "red",
-      variants: [{ ...bunVariant, id: "pincho", name: "Slice", image: null }],
+      variants: [{ ...bunVariant, id: "wedge", name: "Slice", image: null }],
     });
 
   async function mountOpen() {
@@ -6606,7 +6611,7 @@ describe("variant media slot", () => {
       products: [roastChicken(), omelette()],
     });
     await openRow(el, "folder:f");
-    for (const key of ["pollo", "tortilla"]) {
+    for (const key of ["chicken", "omelette"]) {
       branchButton(root.querySelector(`tr[data-row-key="${key}"]`)!).click();
       await table.updateComplete;
     }
@@ -6624,14 +6629,14 @@ describe("variant media slot", () => {
     );
     await vi.waitFor(() =>
       expect(photo("quarter")).toBe(
-        `/media/renditions/v1/${mediaTestReference("pollo.webp")}/square/7500-2500-200.webp`,
+        `/media/renditions/v1/${mediaTestReference("chicken.webp")}/square/7500-2500-200.webp`,
       ),
     );
     const placeholder = root.querySelector<HTMLElement>(
-      '[data-test="color-pincho"] [data-test="thumb-placeholder"]',
+      '[data-test="color-wedge"] [data-test="thumb-placeholder"]',
     );
     expect(placeholder).not.toBeNull();
-    expect(root.querySelector('[data-test="color-pincho"] img')).toBeNull();
+    expect(root.querySelector('[data-test="color-wedge"] img')).toBeNull();
     expect(getComputedStyle(placeholder!).backgroundColor).toBe(paletteFill(el.shadowRoot!, "red"));
     const ring = root.querySelector<HTMLElement>(
       '[data-test="color-quarter"] [data-test="thumb"]',
@@ -6671,15 +6676,15 @@ describe("variant media slot", () => {
     const box = (id: string) =>
       root.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!.getBoundingClientRect();
     for (const id of ["half", "quarter"]) {
-      expect(box(id).left - box("pollo").left, id).toBeCloseTo(16, 0);
-      expect(box(id).width, id).toBe(box("pollo").width);
+      expect(box(id).left - box("chicken").left, id).toBeCloseTo(16, 0);
+      expect(box(id).width, id).toBe(box("chicken").width);
     }
-    expect(box("pollo").width).toBeGreaterThan(0);
+    expect(box("chicken").width).toBeGreaterThan(0);
     await page.viewport(390, 844);
     await vi.waitFor(() => expect(root.host.hasAttribute("narrow")).toBe(true));
     for (const id of ["half", "quarter"]) {
-      expect(box(id).left, id).toBeCloseTo(box("pollo").left, 0);
-      expect(box(id).width, id).toBe(box("pollo").width);
+      expect(box(id).left, id).toBeCloseTo(box("chicken").left, 0);
+      expect(box(id).width, id).toBe(box("chicken").width);
     }
   });
 });

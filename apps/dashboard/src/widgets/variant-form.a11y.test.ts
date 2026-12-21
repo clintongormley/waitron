@@ -11,7 +11,7 @@ afterEach(cleanupWidgets);
 const halfPortion: ProductEditorVariant = {
   id: "8f1f2f3f-4f5f-4f6f-8f7f-9f8f7f6f5f4f",
   name: "Half",
-  customerName: { es: "Media ración", en: "Half portion" },
+  customerName: { es: "Half serving", en: "Half portion" },
   kitchenName: "1/2 PRT",
   image: "half.png",
   unitPrice: "6.50",

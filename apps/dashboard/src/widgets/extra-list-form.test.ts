@@ -37,13 +37,13 @@ function product(overrides: Partial<Product> = {}): Product {
     modifiers: [],
     categoryId: "category-1",
     name: "Bacon",
-    customerName: { es: "Bacon ahumado" },
+    customerName: { es: "Smoked bacon strips" },
     unitId: "00000000-0000-0000-0000-000000000001",
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "00000000-0000-0000-0000-000000000001",
-      name: { es: "Unidad" },
+      name: { es: "Single unit" },
       precision: 0,
       abbreviation: { es: "ud" },
     },
@@ -72,7 +72,7 @@ const products: Product[] = [
   product({
     id: EGG,
     name: "Fried egg",
-    customerName: { es: "Huevo frito" },
+    customerName: { es: "Fried egg topping" },
     kitchenName: "FRIEDEGG",
     unitPrice: "0.80",
   }),
@@ -85,7 +85,7 @@ const products: Product[] = [
 const addons: ExtraList = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Add-ons",
-  customerName: { en: "Make it yours", es: "Añádele algo" },
+  customerName: { en: "Make it yours", es: "Add a topping" },
   kitchenName: "ADD",
   minPicks: 0,
   maxPicks: 2,
@@ -204,7 +204,7 @@ it("submits a new list once, minting an id for every item it was given", async (
 
   await type(el, "name", "Add-ons");
   await type(el, "customer-name-en", "Make it yours");
-  await type(el, "customer-name-es", "Añádele algo");
+  await type(el, "customer-name-es", "Add a topping");
   await type(el, "kitchen-name", "ADD");
   await type(el, "max-picks", "2");
   await addItem(el, "Bacon");
@@ -222,7 +222,7 @@ it("submits a new list once, minting an id for every item it was given", async (
   ]);
   expect(value).toEqual({
     name: "Add-ons",
-    customerName: { en: "Make it yours", es: "Añádele algo" },
+    customerName: { en: "Make it yours", es: "Add a topping" },
     kitchenName: "ADD",
     minPicks: 0,
     maxPicks: 2,
@@ -283,8 +283,8 @@ it("shows each row's product by its STAFF name, not the customer-facing or kitch
 
   expect(text(el, "item-0-product")).toBe("Bacon");
   expect(text(el, "item-1-product")).toBe("Fried egg");
-  expect(el.shadowRoot!.textContent).not.toContain("Bacon ahumado");
-  expect(el.shadowRoot!.textContent).not.toContain("Huevo frito");
+  expect(el.shadowRoot!.textContent).not.toContain("Smoked bacon strips");
+  expect(el.shadowRoot!.textContent).not.toContain("Fried egg topping");
   expect(el.shadowRoot!.textContent).not.toContain("BCN");
   expect(el.shadowRoot!.textContent).not.toContain("FRIEDEGG");
 });
@@ -1032,7 +1032,7 @@ function disclosure(el: ExtraListForm): HTMLElementTagNameMap["wt-disclosure"] {
 
 it("folds the customer-facing names into a closed section that lists them", async () => {
   const { el } = await mount({
-    value: { ...addons, customerName: { es: "Añádele algo" }, kitchenName: "ADD" },
+    value: { ...addons, customerName: { es: "Add a topping" }, kitchenName: "ADD" },
   });
   const section = disclosure(el);
 
@@ -1042,12 +1042,12 @@ it("folds the customer-facing names into a closed section that lists them", asyn
   for (const name of ["customer-name-en", "customer-name-es"])
     expect(field(el, name).closest("wt-disclosure"), name).toBe(section);
   expect(field(el, "name").closest("wt-disclosure")).toBeNull();
-  expect(section.summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
+  expect(section.summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
 
   await type(el, "customer-name-en", "Make it yours");
   expect(section.summaryFields).toEqual([
     { label: "English", value: "Make it yours" },
-    { label: "Spanish", value: "Añádele algo" },
+    { label: "Spanish", value: "Add a topping" },
   ]);
 });
 
@@ -1124,7 +1124,7 @@ it("lists the customer-facing names in the closed section's line, but not the ki
 
   expect(disclosure(el).summaryFields).toEqual([
     { label: "English", value: "Make it yours" },
-    { label: "Spanish", value: "Añádele algo" },
+    { label: "Spanish", value: "Add a topping" },
   ]);
 });
 
@@ -1134,7 +1134,7 @@ it("draws each language name in the line's own weight with a colon, before its n
   await section.updateComplete;
   const line = section.shadowRoot!.querySelector(".summary")!;
   expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "English: Make it yours · Spanish: Añádele algo",
+    "English: Make it yours · Spanish: Add a topping",
   );
   const labels = [...line.querySelectorAll(".summary-label")];
   expect(labels.map((label) => label.textContent)).toEqual(["English:", "Spanish:"]);
@@ -1195,7 +1195,7 @@ it("shows only a fixed name on the closed line while blank fields follow the def
 });
 
 it("keeps disabled regional names out of the main fields and preserves them when another field changes", async () => {
-  const stored = { "en-GB": "Make it yours", "es-ES": "Añádele algo" };
+  const stored = { "en-GB": "Make it yours", "es-ES": "Add a topping" };
   const { el, host } = await mount({ value: { ...addons, customerName: stored } });
   const submitted = record(host);
 
@@ -1225,7 +1225,7 @@ it("ignores a regional-only name when the main and default names are blank", asy
 
 it("saves an edited main name while keeping its separately stored regional names", async () => {
   const { el, host } = await mount({
-    value: { ...addons, customerName: { "en-GB": "Make it yours", "es-ES": "Añádele algo" } },
+    value: { ...addons, customerName: { "en-GB": "Make it yours", "es-ES": "Add a topping" } },
   });
   const submitted = record(host);
 
@@ -1234,32 +1234,32 @@ it("saves an edited main name while keeping its separately stored regional names
   expect(submitted[0]!.customerName).toEqual({
     en: "Your way",
     "en-GB": "Make it yours",
-    "es-ES": "Añádele algo",
+    "es-ES": "Add a topping",
   });
 });
 
 it("never fills a blank default-language field from another language", async () => {
-  const { el, host } = await mount({ value: { ...addons, customerName: { es: "Añádele algo" } } });
+  const { el, host } = await mount({ value: { ...addons, customerName: { es: "Add a topping" } } });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
-    line: [{ label: "Spanish", value: "Añádele algo" }],
+    line: [{ label: "Spanish", value: "Add a topping" }],
     hints: ["Add-ons", ""],
   });
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
   await click(el, "save");
-  expect(submitted[0]!.customerName).toEqual({ es: "Añádele algo" });
+  expect(submitted[0]!.customerName).toEqual({ es: "Add a topping" });
 });
 
 it("updates field fallbacks and shows only enabled languages on the closed line", async () => {
-  const { el } = await mount({ value: { ...addons, customerName: { es: "Añádele algo" } } });
+  const { el } = await mount({ value: { ...addons, customerName: { es: "Add a topping" } } });
 
   el.languages = { defaultLanguage: "es", languages: ["es", "en"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
-    line: [{ label: "Spanish", value: "Añádele algo" }],
-    hints: ["", "Añádele algo"],
+    line: [{ label: "Spanish", value: "Add a topping" }],
+    hints: ["", "Add a topping"],
   });
 
   el.languages = { defaultLanguage: "en", languages: ["en", "ca"] };
@@ -1274,10 +1274,10 @@ it("leaves a language out of the closed line while nothing at all names the list
   const { el } = await mount();
 
   expect(disclosure(el).summaryFields).toEqual([]);
-  await type(el, "customer-name-es", "Añádele algo");
-  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
+  await type(el, "customer-name-es", "Add a topping");
+  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
   await type(el, "name", "Add-ons");
-  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Añádele algo" }]);
+  expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
 });
 
 it("shows a kitchen-name refusal under the kitchen field without marking the names section", async () => {
@@ -1805,7 +1805,7 @@ const KG = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-kg",
-  name: { en: "Kilogram", es: "Kilogramo" },
+  name: { en: "Kilogram", es: "Kilos" },
   precision: 3,
   abbreviation: { en: "kg", es: "kilo" },
 };
@@ -1903,7 +1903,7 @@ const PORTION = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-portion",
-  name: { en: "Portion", es: "Ración" },
+  name: { en: "Portion", es: "Serving" },
   precision: 0,
   abbreviation: {},
 };
@@ -2151,7 +2151,7 @@ const GRAM = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-g",
-  name: { en: "Gram", es: "Gramo" },
+  name: { en: "Gram", es: "Grams" },
   precision: 0,
   abbreviation: { en: "g", es: "g" },
 };
@@ -2478,14 +2478,14 @@ const withVariants: Product[] = [
   product({
     id: WINE,
     name: "Wine",
-    customerName: { es: "Vino de la casa" },
+    customerName: { es: "House red wine" },
     kitchenName: "WINE",
     variants: [wineGlass],
   }),
   product({
     id: CIDER,
     name: "Cider",
-    customerName: { es: "Sidra" },
+    customerName: { es: "Apple cider" },
     kitchenName: "CIDER",
     variants: [variant("Bottle", { active: false, available: true })],
   }),
@@ -2677,7 +2677,7 @@ const EACH = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: EACH_ID,
-  name: { en: "Each", es: "Unidad" },
+  name: { en: "Each", es: "Single unit" },
   precision: 0,
   abbreviation: { en: "ea", es: "ud" },
 };
@@ -2686,7 +2686,7 @@ const MILLILITRE = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-ml",
-  name: { en: "Millilitre", es: "Mililitro" },
+  name: { en: "Millilitre", es: "Millilitres" },
   precision: 0,
   abbreviation: { en: "ml" },
 };

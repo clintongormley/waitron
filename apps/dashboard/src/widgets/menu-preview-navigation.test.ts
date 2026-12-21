@@ -36,8 +36,8 @@ function fixture() {
     "Frozen title",
   );
   Object.assign(doc.offers.mi!, {
-    customerName: { en: "House lemonade", es: "Limonada" },
-    description: { en: "Fresh lemon", es: "Limón fresco" },
+    customerName: { en: "House lemonade", es: "Fresh lemonade" },
+    description: { en: "Fresh lemon", es: "Fresh citrus" },
     unitPrice: "3.50",
     grossPrice: "99.00",
     image: "lemon slice.jpg",
@@ -162,7 +162,7 @@ it("switches to Menu and focuses the revealed row when a phone user follows its 
   expect(getComputedStyle(pane).overflowY).toBe("visible");
   expect(q(el, '[data-test="changes-pane"]')!.getClientRects()).toHaveLength(0);
   await expect.poll(() => rows(view).activeElement).toBe(destination(view));
-  expect(destination(view)?.textContent).toContain("Limonada");
+  expect(destination(view)?.textContent).toContain("Fresh lemonade");
   expect(getComputedStyle(destination(view)!).outlineStyle).toBe("solid");
 });
 

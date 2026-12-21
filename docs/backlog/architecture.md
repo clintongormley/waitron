@@ -663,7 +663,8 @@ also qualifies the historical operation-description references in this section.
   venues create.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
-  checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`.
+  checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`. Keep the
+  multibyte input used to test the widget translation size limit there too.
   For media, shared, staffing, UI and UI core, keep the language and accent cases listed in
   `KEEPS_NON_ENGLISH`. The combobox keeps accented search and Spanish sorting samples.
   Change the loose sale name in `order-venue.ts` with its transaction receipt assertion. Change

@@ -13,7 +13,7 @@ const variants: ProductEditorVariant[] = [
   {
     id: "1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f",
     name: "Half",
-    customerName: { es: "Media ración" },
+    customerName: { es: "Half serving" },
     kitchenName: "1/2",
     image: null,
     unitPrice: "6.50",
@@ -22,7 +22,7 @@ const variants: ProductEditorVariant[] = [
   },
   {
     name: "Whole",
-    customerName: { es: "Ración entera" },
+    customerName: { es: "Full serving" },
     kitchenName: "WHL",
     image: null,
     unitPrice: "12.00",

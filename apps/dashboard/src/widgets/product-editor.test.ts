@@ -161,7 +161,7 @@ const unit = {
 // apart when they hold the same text.
 const product: ProductEditorDraft = {
   name: "Coffee",
-  customerName: { en: "House coffee", es: "Café de la casa" },
+  customerName: { en: "House coffee", es: "House blend" },
   description: { en: "Freshly roasted" },
   kitchenName: "BAR",
   image: null,
@@ -182,7 +182,7 @@ const product: ProductEditorDraft = {
 const small: EditorVariant = {
   id: "small",
   name: "Small",
-  customerName: { en: "Small cup", es: "Taza pequeña" },
+  customerName: { en: "Small cup", es: "Little cup" },
   kitchenName: "SM",
   image: null,
   unitPrice: "2.00",
@@ -192,7 +192,7 @@ const small: EditorVariant = {
 const large: EditorVariant = {
   id: "large",
   name: "Large",
-  customerName: { en: "Large cup", es: "Taza grande" },
+  customerName: { en: "Large cup", es: "Big cup" },
   kitchenName: "LG",
   image: null,
   unitPrice: "3.00",
@@ -598,7 +598,7 @@ it("labels the built-in piece unit in Spanish with Catalan-only menu content", a
     id: "00000000-0000-0000-0000-000000000001",
     staffName: "Each",
     staffAbbreviation: "ea",
-    name: { en: "Each", es: "Unidad", ca: "Unitat" },
+    name: { en: "Each", es: "Single unit", ca: "Individual unit" },
     abbreviation: { en: "ea", es: "ud", ca: "u" },
   };
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
@@ -1326,7 +1326,7 @@ it("keeps the staff name, customer name, description and kitchen name independen
   expect(submit.mock.calls[0]![0].detail.value).toEqual({
     ...product,
     name: "Espresso",
-    customerName: { en: "Single espresso", es: "Café de la casa" },
+    customerName: { en: "Single espresso", es: "House blend" },
     description: { en: "Dark roast" },
     kitchenName: "BAR ESPRESSO",
   });
@@ -1788,7 +1788,7 @@ const extraLists: ExtraList[] = [
   {
     id: "sauces",
     name: "Sauces",
-    customerName: { en: "Choose a sauce", es: "Elige una salsa" },
+    customerName: { en: "Choose a sauce", es: "Pick a sauce" },
     kitchenName: "SAUCE",
     minPicks: 0,
     maxPicks: null,
@@ -1798,7 +1798,7 @@ const extraLists: ExtraList[] = [
   {
     id: "shared",
     name: "Extra bread",
-    customerName: { en: "More bread", es: "Mas pan" },
+    customerName: { en: "More bread", es: "Bread on the side" },
     kitchenName: "BREAD",
     minPicks: 0,
     maxPicks: null,
@@ -1810,7 +1810,7 @@ const optionLists: OptionList[] = [
   {
     id: "cooked",
     name: "Cooked",
-    customerName: { en: "How would you like it?", es: "Punto de la carne" },
+    customerName: { en: "How would you like it?", es: "Choose how to cook it" },
     kitchenName: "COOK",
     defaultLabelId: null,
     active: true,
@@ -1819,7 +1819,7 @@ const optionLists: OptionList[] = [
   {
     id: "shared",
     name: "Cut",
-    customerName: { en: "How shall we cut it?", es: "Como lo cortamos" },
+    customerName: { en: "How shall we cut it?", es: "Choose the cut" },
     kitchenName: "CUT",
     defaultLabelId: null,
     active: true,
@@ -3752,7 +3752,7 @@ it("summarises Details' groups from their filled-in values", async () => {
   // The image is not on the line: the photo sits beside Name.
   expect(detailsPart(el, "descriptors")).toEqual([
     { label: `${t("editor.customer_name")} · Inglés`, value: "House coffee" },
-    { label: "Español", value: "Café de la casa" },
+    { label: "Español", value: "House blend" },
     { label: `${t("editor.description")} · Inglés`, value: "Freshly roasted" },
   ]);
   // The dashboard's shipped locale is Spanish, so these summaries are the Spanish strings.
@@ -3770,7 +3770,7 @@ it("keeps stored regional names and descriptions separate when editing main-lang
     open: true,
     value: {
       ...product,
-      customerName: { "en-GB": "House coffee", "es-ES": "Café de la casa" },
+      customerName: { "en-GB": "House coffee", "es-ES": "House blend" },
       description: { "en-GB": "Freshly roasted" },
     },
     locales: ["en", "es"],
@@ -3786,7 +3786,7 @@ it("keeps stored regional names and descriptions separate when editing main-lang
   save(el);
   expect(submit.mock.calls[0]![0].detail.value).toEqual({
     ...product,
-    customerName: { "en-GB": "House coffee", "es-ES": "Café de la casa" },
+    customerName: { "en-GB": "House coffee", "es-ES": "House blend" },
     description: { "en-GB": "Freshly roasted", en: "Dark roast" },
   });
 });
@@ -3871,7 +3871,7 @@ it("puts a server refusal of variants.2 on the third variant's row, past a hidde
   const medium: EditorVariant = {
     id: "medium",
     name: "Medium",
-    customerName: { en: "Medium cup", es: "Taza mediana" },
+    customerName: { en: "Medium cup", es: "Regular cup" },
     kitchenName: "MD",
     image: null,
     unitPrice: "2.50",
@@ -4509,7 +4509,7 @@ const glass: ProductEditorDraft = {
   parentId: "coffee",
   inherited: parentValues,
   name: "Glass of coffee",
-  customerName: { en: "A glass", es: "Un vaso" },
+  customerName: { en: "A glass", es: "One glass" },
   kitchenName: "GLS",
   description: null,
   image: null,
@@ -4618,7 +4618,7 @@ async function mountBilingualVariant(description: ProductEditorDraft["descriptio
       description,
       inherited: {
         ...parentValues,
-        description: { en: "Roasted in house", es: "Tostado en casa" },
+        description: { en: "Roasted in house", es: "House roasted" },
       },
     },
     locales: ["en", "es"],
@@ -4641,15 +4641,15 @@ it("hints a variant's description with its parent's only while every language is
     expect(field.shadowRoot!.querySelector("textarea")!.rows).toBe(2);
     expect(field.hasAttribute("autogrow")).toBe(true);
   }
-  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "Tostado en casa"]);
+  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "House roasted"]);
   await input(el, "description-en", "Served in a glass");
   expect(descriptionFallbacks(el)).toEqual(["", "Served in a glass"]);
   await input(el, "description-en", "  ");
-  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "Tostado en casa"]);
+  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "House roasted"]);
 });
 
 it("shows no description hint on a variant described only in a language other than the default", async () => {
-  const el = await mountBilingualVariant({ es: "Servido en vaso" });
+  const el = await mountBilingualVariant({ es: "Served by the glass" });
   expect(descriptionFallbacks(el)).toEqual(["", ""]);
 });
 
@@ -4670,7 +4670,7 @@ it("hints a product's blank description in another language with the default-lan
 it("leaves a product's default-language description unhinted when only another language has one", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, description: { es: "Recién tostado" } },
+    value: { ...product, description: { es: "Just roasted" } },
     locales: ["en", "es"],
     units: [unit],
   });
@@ -4695,20 +4695,20 @@ it("hints a variant's blank language with its own default-language description, 
     open: true,
     value: {
       ...glass,
-      description: { es: "Servido en vaso" },
-      inherited: { ...parentValues, description: { es: "Tostado en casa", ca: "Torrat a casa" } },
+      description: { es: "Served by the glass" },
+      inherited: { ...parentValues, description: { es: "House roasted", ca: "Roasted here" } },
     },
     locales: ["es", "ca"],
     units: [unit, litre],
     categories,
   });
-  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Servido en vaso"]);
-  await input(el, "description-es", "Servido en copa");
-  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Servido en copa"]);
+  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served by the glass"]);
+  await input(el, "description-es", "Served in a goblet");
+  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served in a goblet"]);
 });
 
 it("saves a variant's description as null once every language is blanked again", async () => {
-  const el = await mountBilingualVariant({ en: "Served in a glass", es: "Servido en vaso" });
+  const el = await mountBilingualVariant({ en: "Served in a glass", es: "Served by the glass" });
   await input(el, "description-en", "");
   await input(el, "description-es", " ");
   const submit = vi.fn();
@@ -5483,12 +5483,12 @@ it("describes the product in a shared text area per language, the language in it
   expect(spanish.value).toBe("");
   for (const [field, value] of [
     [english, "Dark roast"],
-    [spanish, "Recién tostado"],
+    [spanish, "Just roasted"],
   ] as const) {
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
   }
   await el.updateComplete;
-  expect(el.currentValue.description).toEqual({ en: "Dark roast", es: "Recién tostado" });
+  expect(el.currentValue.description).toEqual({ en: "Dark roast", es: "Just roasted" });
   el.fieldErrors = { "description-es": t("editor.field_rejected") };
   await el.updateComplete;
   expect(spanish.error).toBe(t("editor.field_rejected"));
@@ -6548,17 +6548,17 @@ it("rows each language's customer-facing name and description in the languages' 
       })
     ).el;
   let el = await mountWith({
-    customerName: { en: "Beef tenderloin", es: "Solomillo de ternera" },
+    customerName: { en: "Beef tenderloin", es: "Beef fillet" },
     description: { es: " ", en: "Seared" },
   });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: `${t("editor.customer_name")} · Español`, value: "Solomillo de ternera" },
+    { label: `${t("editor.customer_name")} · Español`, value: "Beef fillet" },
     { label: "Inglés", value: "Beef tenderloin" },
     { label: `${t("editor.description")} · Inglés`, value: "Seared" },
   ]);
-  el = await mountWith({ customerName: { es: " " }, description: { es: "Sellado" } });
+  el = await mountWith({ customerName: { es: " " }, description: { es: "Pan seared" } });
   expect(detailsPart(el, "descriptors")).toEqual([
-    { label: `${t("editor.description")} · Español`, value: "Sellado" },
+    { label: `${t("editor.description")} · Español`, value: "Pan seared" },
   ]);
   el = await mountWith({ customerName: null, description: null });
   expect(detailsPart(el, "descriptors")).toEqual([]);
@@ -6571,8 +6571,8 @@ it("names a field once and identifies each translation in the folded summary", a
     open: true,
     value: {
       ...product,
-      customerName: { en: long("tenderloin"), es: long("solomillo") },
-      description: { en: long("seared"), es: long("sellado") },
+      customerName: { en: long("tenderloin"), es: long("beef fillet") },
+      description: { en: long("seared"), es: long("browned") },
     },
     locales: ["en", "es"],
     units: [unit],
@@ -6735,7 +6735,7 @@ it("each Details row is cut after two lines at phone width", async () => {
       value: {
         ...saved,
         kitchenName: long("grill"),
-        customerName: { en: long("tenderloin"), es: long("solomillo") },
+        customerName: { en: long("tenderloin"), es: long("beef fillet") },
         description: { en: long("seared") },
       },
       locales: ["en", "es"],
@@ -6865,7 +6865,7 @@ it("shows folded what a variant will use where its parent has nothing set either
 
 it("shows no parent description folded for a variant described only in a language not shown", async () => {
   inLocale("es-ES");
-  const el = await mountVariant({ ...glass, description: { fr: "Glacé" } });
+  const el = await mountVariant({ ...glass, description: { fr: "Chilled" } });
   expect(detailsPart(el, "descriptors")).toEqual([
     { label: `${t("editor.customer_name")} · Inglés`, value: "A glass" },
   ]);

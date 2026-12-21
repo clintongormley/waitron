@@ -31,7 +31,7 @@ function png(width: number, height: number): string {
 function select(picker: HTMLElement, filename = mediaTestReference("abc123.png")): void {
   picker.dispatchEvent(
     new CustomEvent("select-image", {
-      detail: { filename, names: { es: "Pan", en: "Bread" } },
+      detail: { filename, names: { es: "Loaf", en: "Bread" } },
       bubbles: true,
       composed: true,
     }),
@@ -45,7 +45,7 @@ describe("image-upload", () => {
     const { el } = await mountWidget<ImageUpload>("dashboard-image-upload", { api: stubApi() });
     select(await open(el));
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=preview]")!.alt).toBe("Pan");
+    expect(el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=preview]")!.alt).toBe("Loaf");
   });
   it("heads the control with its own label when given one, and with Image otherwise", async () => {
     setLocale("en-GB");
@@ -1169,7 +1169,7 @@ it("A651 chooses the full-size photo through the real nested picker and closes t
   const image = {
     id: "bread",
     filename: mediaTestReference("bread.png"),
-    names: { en: "Bread", es: "Pan" },
+    names: { en: "Bread", es: "Loaf" },
     createdAt: "2026-10-17T00:00:00Z",
     updatedAt: "2026-10-17T00:00:00Z",
     usageCount: 0,

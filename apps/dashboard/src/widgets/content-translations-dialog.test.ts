@@ -368,10 +368,10 @@ describe("staged translation dialog", () => {
       );
     });
     const { el, api } = await mount(rows, { getContentTranslationTargets: read });
-    for (let n = 0; n < 50; n++) await edit(el, rows[n]!.id, "Nombre");
+    for (let n = 0; n < 50; n++) await edit(el, rows[n]!.id, "New name");
     await click(el, "next");
     await vi.waitFor(() => expect(field(el, "050")).not.toBeNull());
-    for (let n = 50; n < 100; n++) await edit(el, rows[n]!.id, "Nombre");
+    for (let n = 50; n < 100; n++) await edit(el, rows[n]!.id, "New name");
     await click(el, "next");
     await vi.waitFor(() => expect(field(el, "100")).not.toBeNull());
     expect(field(el, "100").disabled).toBe(false);

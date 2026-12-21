@@ -22,7 +22,7 @@ const threeVariants = (): ProductEditorVariant[] => [
   {
     id: "1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f",
     name: "Half",
-    customerName: { es: "Media ración" },
+    customerName: { es: "Half serving" },
     kitchenName: "1/2",
     image: null,
     unitPrice: "6.50",
@@ -32,7 +32,7 @@ const threeVariants = (): ProductEditorVariant[] => [
   {
     id: "2f2f2f2f-2f2f-4f2f-8f2f-2f2f2f2f2f2f",
     name: "Whole",
-    customerName: { es: "Ración entera" },
+    customerName: { es: "Full serving" },
     kitchenName: "WHL",
     image: null,
     unitPrice: "12.00",
@@ -41,7 +41,7 @@ const threeVariants = (): ProductEditorVariant[] => [
   },
   {
     name: "Double",
-    customerName: { es: "Ración doble" },
+    customerName: { es: "Double serving" },
     kitchenName: "DBL",
     image: null,
     unitPrice: "20.00",
@@ -166,7 +166,7 @@ it("lists one row per variant with its staff name and price, and names the unit 
   unit.click();
   expect(asked).toHaveBeenCalledOnce();
   // The table is a staff screen: the customer-facing name belongs to the receipt, not here.
-  expect(el.shadowRoot!.textContent).not.toContain("Media ración");
+  expect(el.shadowRoot!.textContent).not.toContain("Half serving");
 });
 
 it("puts focus back on the price heading's unit button when asked", async () => {
@@ -452,11 +452,11 @@ it("takes a variant the host adds without renaming the rows already there", asyn
 });
 
 it("marks the row a reported problem belongs to, and leaves the others alone", async () => {
-  const el = await mountTable({ errors: { 1: "Introduce un precio válido" } });
+  const el = await mountTable({ errors: { 1: "Enter a valid price" } });
   const marked = rows(el).map((row) => row.classList.contains("invalid"));
   expect(marked).toEqual([false, true, false]);
   expect(el.shadowRoot!.querySelector('[data-test="error-1"]')!.textContent!.trim()).toBe(
-    "Introduce un precio válido",
+    "Enter a valid price",
   );
   expect(el.shadowRoot!.querySelector('[data-test="error-0"]')).toBeNull();
   // The mark has to PAINT, not merely be in the DOM: a class whose rule never reaches these nodes
@@ -533,7 +533,7 @@ it("never draws a row whose id was archived before this draft, even with a row e
     deletedIds: new Set([threeVariants()[1]!.id!]),
   });
   expect(cells(el, 1)).toEqual(["Half", "Double"]);
-  el.errors = { 1: "Introduce un nombre" };
+  el.errors = { 1: "Enter a name" };
   await el.updateComplete;
   expect(cells(el, 1)).toEqual(["Half", "Double"]);
   expect(el.shadowRoot!.querySelector('[data-test="actions-1"]')).toBeNull();
@@ -721,7 +721,7 @@ it("reports no move when Escape finds the dragged row's starting place gone from
 });
 
 it("shows a problem beside a variant archived in this draft", async () => {
-  const el = await mountTable({ variants: withRemoved(), errors: { 1: "Introduce un nombre" } });
+  const el = await mountTable({ variants: withRemoved(), errors: { 1: "Enter a name" } });
   expect(cells(el, 1)[1]).toContain("Whole");
   expect(el.shadowRoot!.querySelector('[data-test="error-1"]')).not.toBeNull();
 });
@@ -754,7 +754,7 @@ it("does not ask the host for a show/hide toggle when a draft row has an error",
   el.variants = [...el.variants];
   await el.updateComplete;
   expect(shown).not.toHaveBeenCalled();
-  el.errors = { 1: "Introduce un nombre" };
+  el.errors = { 1: "Enter a name" };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-test=error-1]")).not.toBeNull();
   expect(shown).not.toHaveBeenCalled();

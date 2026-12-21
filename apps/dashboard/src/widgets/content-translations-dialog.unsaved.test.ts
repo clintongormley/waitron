@@ -141,7 +141,7 @@ async function question(app: TranslationLeaveApp) {
 for (const route of ["close", "escape"] as const) {
   it(`translation ${route} retains the draft through Keep and closes once after Discard`, async () => {
     const { app, form } = await mount();
-    await edit(form, "Sopa del día");
+    await edit(form, "Soup special");
     expect(app.leave.coordinator.isDirty()).toBe(true);
     if (route === "close")
       form.shadowRoot!.querySelector<HTMLElement>("[data-test=close]")!.click();
@@ -151,7 +151,7 @@ for (const route of ["close", "escape"] as const) {
     warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await vi.waitFor(() => expect(warning.open).toBe(false));
     await closeReportsDelivered();
-    expect(field(form).value).toBe("Sopa del día");
+    expect(field(form).value).toBe("Soup special");
     expect(form.open).toBe(true);
     form.shadowRoot!.querySelector<HTMLElement>("[data-test=close]")!.click();
     await question(app);
@@ -166,7 +166,7 @@ for (const route of ["close", "escape"] as const) {
 }
 it("translation edit/revert compares normalized values and removes the unload warning", async () => {
   const { app, form } = await mount();
-  await edit(form, "Sopa");
+  await edit(form, "Soup");
   const changed = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(changed);
   expect(changed.defaultPrevented).toBe(true);
@@ -183,7 +183,7 @@ it("translation edit/revert compares normalized values and removes the unload wa
 });
 it("translation success commits before its saved event and closes the native modal", async () => {
   const { app, form } = await mount();
-  await edit(form, "Sopa");
+  await edit(form, "Soup");
   const outcomes: boolean[] = [];
   form.addEventListener("translations-saved", () => outcomes.push(app.leave.coordinator.isDirty()));
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
@@ -200,7 +200,7 @@ it("registers a dirty draft even when disconnected before its edit redraw and re
   const control = field(form);
   control.dispatchEvent(
     new CustomEvent("wt-change", {
-      detail: { value: "Sopa nueva" },
+      detail: { value: "New soup" },
       bubbles: true,
       composed: true,
     }),
@@ -210,7 +210,7 @@ it("registers a dirty draft even when disconnected before its edit redraw and re
   app.shadowRoot!.prepend(form);
   await form.updateComplete;
   await vi.waitFor(() => expect(app.leave.coordinator.isDirty()).toBe(true));
-  expect(field(form).value).toBe("Sopa nueva");
+  expect(field(form).value).toBe("New soup");
   const warning = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(warning);
   expect(warning.defaultPrevented).toBe(true);
@@ -228,7 +228,7 @@ it("registers a dirty draft even when disconnected before its edit redraw and re
         language: "es",
         field: "name",
         expected: "baseline",
-        text: "Sopa nueva",
+        text: "New soup",
       },
     ],
   });
@@ -237,7 +237,7 @@ it.each(["navigation", "locale", "signout"] as const)(
   "registers translation drafts for the application %s leave gate",
   async (reason) => {
     const { app, form } = await mount();
-    await edit(form, "Sopa nueva");
+    await edit(form, "New soup");
     const proceed = vi.fn();
     const leave = () =>
       app.leave.coordinator.request({
@@ -250,7 +250,7 @@ it.each(["navigation", "locale", "signout"] as const)(
     warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     expect(await kept).toBe("kept");
     expect(proceed).not.toHaveBeenCalled();
-    expect(field(form).value).toBe("Sopa nueva");
+    expect(field(form).value).toBe("New soup");
     const discarded = leave();
     await question(app);
     warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
@@ -263,7 +263,7 @@ it.each(["navigation", "locale", "signout"] as const)(
 );
 it("native close asks about changes and security reset cancels the pending choice", async () => {
   const { app, form } = await mount();
-  await edit(form, "Sopa nueva");
+  await edit(form, "New soup");
   const modal = form.shadowRoot!.querySelector("wt-modal")!;
   await modal.updateComplete;
   modal
@@ -280,7 +280,7 @@ it("native close asks about changes and security reset cancels the pending choic
 });
 it("a product editor link asks about the draft before emitting navigation", async () => {
   const { app, form } = await mount();
-  await edit(form, "Sopa nueva");
+  await edit(form, "New soup");
   const opened = vi.fn();
   form.addEventListener("wt-edit-product", opened);
   expect(field(form).closest("section")!.querySelector("a")).not.toBeNull();
@@ -388,7 +388,7 @@ it("a person's edit of a suggested name still asks, and discarding the edit brin
   const { app, form } = await mountWith(
     suggestionApi(result, [soup("s1", "dish", "CLIENT-es Soup of the day")]),
   );
-  await edit(form, "Sopa de la casa");
+  await edit(form, "House soup");
   expect(app.leave.coordinator.isDirty()).toBe(true);
   const proceed = vi.fn();
   const discarded = app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed });

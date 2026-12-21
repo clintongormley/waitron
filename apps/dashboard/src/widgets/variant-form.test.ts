@@ -17,7 +17,7 @@ afterEach(cleanupWidgets);
 const halfPortion: ProductEditorVariant = {
   id: "8f1f2f3f-4f5f-4f6f-8f7f-9f8f7f6f5f4f",
   name: "Half",
-  customerName: { es: "Media ración", en: "Half portion" },
+  customerName: { es: "Half serving", en: "Half portion" },
   kitchenName: "1/2 PRT",
   image: "half.png",
   unitPrice: "6.50",
@@ -84,7 +84,7 @@ it("opens with every field of the variant it was given", async () => {
   expect(field(el, "unitPrice").value).toBe("6.50");
   expect(field(el, "available").checked).toBe(true);
   expect(field(el, "kitchenName").value).toBe("1/2 PRT");
-  expect(field(el, "customerName-es").value).toBe("Media ración");
+  expect(field(el, "customerName-es").value).toBe("Half serving");
   expect(field(el, "customerName-en").value).toBe("Half portion");
   expect(el.shadowRoot!.querySelector("dashboard-image-upload")!.image).toBe("half.png");
 });
@@ -99,8 +99,8 @@ it("hints a new variant's blank names with what they fall back to, as its name i
   expect(nameHints(el)).toEqual(["", "", ""]);
   await change(el, "name", "Large");
   expect(nameHints(el)).toEqual(["Large", "Large", "Large"]);
-  await change(el, "customerName-es", "Ración grande");
-  expect(nameHints(el)).toEqual(["Large", "Large", "Ración grande"]);
+  await change(el, "customerName-es", "Large serving");
+  expect(nameHints(el)).toEqual(["Large", "Large", "Large serving"]);
 });
 
 it("hints an existing variant's blank names with its own name", async () => {
@@ -112,11 +112,11 @@ it("never hints a customer-facing name with the kitchen name, which keeps its ow
   const el = await mountForm({ value: { ...halfPortion, customerName: null } });
   expect(field(el, "kitchenName").value).toBe("1/2 PRT");
   expect(nameHints(el).slice(1)).toEqual(["Half", "Half"]);
-  await change(el, "customerName-es", "Media ración");
-  expect(nameHints(el).slice(1)).toEqual(["Half", "Media ración"]);
+  await change(el, "customerName-es", "Half serving");
+  expect(nameHints(el).slice(1)).toEqual(["Half", "Half serving"]);
   await change(el, "kitchenName", "HALF");
   expect(field(el, "kitchenName").value).toBe("HALF");
-  expect(nameHints(el).slice(1)).toEqual(["Half", "Media ración"]);
+  expect(nameHints(el).slice(1)).toEqual(["Half", "Half serving"]);
 });
 
 it("marks the name as required and leaves the price and the optional names unmarked", async () => {
@@ -214,8 +214,8 @@ it.each([
 it("names the product exactly as typed, whatever characters it holds", async () => {
   setLocale("en-GB");
   try {
-    const el = await mountForm({ productName: "Caña $& tapa $1" });
-    expect((await headingOf(el)).textContent).toBe("Add variant to: Caña $& tapa $1");
+    const el = await mountForm({ productName: "Beer $& snack $1" });
+    expect((await headingOf(el)).textContent).toBe("Add variant to: Beer $& snack $1");
   } finally {
     setLocale("es-ES");
   }
@@ -307,14 +307,14 @@ it("emits the edited variant, keeping its id and folding blank optional text to 
   await change(el, "unitPrice", "12.00");
   await change(el, "available", false);
   await change(el, "kitchenName", "  ");
-  await change(el, "customerName-es", "Ración entera");
+  await change(el, "customerName-es", "Full serving");
   await change(el, "customerName-en", "   ");
   await click(el, "variant-save");
   const event = submit.mock.calls[0]![0] as CustomEvent<{ value: ProductEditorVariant }>;
   expect(event.detail.value).toEqual({
     id: halfPortion.id,
     name: "Whole",
-    customerName: { es: "Ración entera" },
+    customerName: { es: "Full serving" },
     kitchenName: null,
     image: "half.png",
     unitPrice: "12.00",

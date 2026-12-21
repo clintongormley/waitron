@@ -126,9 +126,9 @@ describe("translation drafts", () => {
   it("retains the 101st personal cell and admits it after undoing one selected cell", () => {
     const rows = Array.from({ length: 101 }, (_, n) => cell(String(n)));
     const drafts = new TranslationDrafts(config, rows);
-    for (const row of rows) drafts.edit(row, "Nombre");
+    for (const row of rows) drafts.edit(row, "New name");
     expect(drafts.staged()).toHaveLength(101);
-    expect(drafts.value(rows[100]!)).toBe("Nombre");
+    expect(drafts.value(rows[100]!)).toBe("New name");
     expect(drafts.validate()).toEqual([{ cell: ref(rows[100]!), message: "capacity" }]);
     drafts.edit(rows[0]!, "");
     drafts.edit(rows[100]!, "Last");
@@ -157,8 +157,8 @@ describe("translation drafts", () => {
   it("does not stage unavailable targets or redirect unknown references", () => {
     const one = cell("one", { eligible: false, unavailableReason: "inactive" });
     const drafts = new TranslationDrafts(config, [one]);
-    expect(drafts.edit(one, "Nombre")).toBe(false);
-    expect(drafts.edit(cell("missing"), "Otro")).toBe(false);
+    expect(drafts.edit(one, "New name")).toBe(false);
+    expect(drafts.edit(cell("missing"), "Other")).toBe(false);
     expect(drafts.submission()).toEqual({ edits: [] });
   });
   it("compares trimmed input with its saved baseline and unstage restores saved text", () => {
@@ -351,7 +351,7 @@ describe("suggested drafts", () => {
     const one = cell(),
       two = cell("two"),
       off = cell("off", { eligible: false, unavailableReason: "inactive" });
-    const named = cell("named", { text: "Pan", effectiveText: "Pan" });
+    const named = cell("named", { text: "Loaf", effectiveText: "Loaf" });
     const drafts = new TranslationDrafts(config, [one, two, off, named]);
     drafts.edit(two, "Mine");
     drafts.suggest([one, two, off, named].map((target) => view(target)));
@@ -360,7 +360,7 @@ describe("suggested drafts", () => {
     expect(drafts.value(two)).toBe("Mine");
     expect(drafts.origin(two)).toBe("personal");
     expect(drafts.value(off)).toBe("");
-    expect(drafts.value(named)).toBe("Pan");
+    expect(drafts.value(named)).toBe("Loaf");
     expect(drafts.suggestedCount).toBe(1);
     expect(drafts.staged()).toHaveLength(2);
     expect(drafts.submission()).toEqual({ edits: [edit(two, "Mine"), edit(one, "CLIENT-es one")] });
@@ -475,15 +475,15 @@ describe("suggested drafts", () => {
       const spanishView = view(one),
         englishView = view(english);
       drafts.suggest([spanishView, englishView]);
-      if (mode !== "en") drafts.edit(one, "Mi nombre");
+      if (mode !== "en") drafts.edit(one, "My other name");
       if (mode !== "es") drafts.edit(english, "My name");
       drafts.discardSuggestion(spanishView.id);
       drafts.discardSuggestion(englishView.id);
-      expect(drafts.value(one)).toBe(mode === "en" ? "" : "Mi nombre");
+      expect(drafts.value(one)).toBe(mode === "en" ? "" : "My other name");
       expect(drafts.value(english)).toBe(mode === "es" ? "" : "My name");
       expect(drafts.personalSubmission()).toEqual({
         edits: [
-          ...(mode !== "en" ? [edit(one, "Mi nombre")] : []),
+          ...(mode !== "en" ? [edit(one, "My other name")] : []),
           ...(mode !== "es" ? [edit(english, "My name")] : []),
         ],
       });

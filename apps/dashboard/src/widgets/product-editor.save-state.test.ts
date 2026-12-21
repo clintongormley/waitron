@@ -15,7 +15,7 @@ afterEach(cleanupWidgets);
 const full: ProductEditorDraft = {
   id: "coffee",
   name: "Coffee",
-  customerName: { "en-GB": "House coffee", "es-ES": "Café de la casa" },
+  customerName: { "en-GB": "House coffee", "es-ES": "House blend" },
   description: { en: "Freshly roasted" },
   kitchenName: "BAR",
   image: null,
@@ -29,7 +29,7 @@ const full: ProductEditorDraft = {
     {
       id: "small",
       name: "Small",
-      customerName: { en: "Small cup", es: "Taza pequeña" },
+      customerName: { en: "Small cup", es: "Little cup" },
       kitchenName: "SM",
       image: null,
       unitPrice: "2.00",

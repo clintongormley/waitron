@@ -264,7 +264,7 @@ describe("unit-form", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u1",
-      name: { es: "caja", en: "box", fr: "boîte" },
+      name: { es: "carton", en: "box", fr: "case" },
       abbreviation: { es: "cj", en: "bx", fr: "bt" },
       precision: 0,
     };
@@ -273,7 +273,7 @@ describe("unit-form", () => {
       locales: ["es", "en"],
       value,
     });
-    change(el, "name-es", " caja nueva ");
+    change(el, "name-es", " new carton ");
     change(el, "precision", "2");
     await el.updateComplete;
 
@@ -287,7 +287,7 @@ describe("unit-form", () => {
       value: {
         staffName: "Staff unit",
         staffAbbreviation: "su",
-        name: { es: "caja nueva", en: "box", fr: "boîte" },
+        name: { es: "new carton", en: "box", fr: "case" },
         abbreviation: { es: "cj", en: "bx", fr: "bt" },
         precision: 2,
         measure: false,
@@ -299,7 +299,7 @@ describe("unit-form", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u1",
-      name: { es: "caja", en: "box", fr: "boîte" },
+      name: { es: "carton", en: "box", fr: "case" },
       abbreviation: { es: "cj", en: "bx", fr: "bt" },
       precision: 0,
     });
@@ -393,7 +393,7 @@ describe("unit-form", () => {
         staffName: "Staff unit",
         staffAbbreviation: "su",
         id: "u1",
-        name: { es: "caja", en: "box" },
+        name: { es: "carton", en: "box" },
         abbreviation: { es: "cj" },
         precision: 0,
       },
@@ -414,7 +414,7 @@ describe("unit-form", () => {
           value: {
             staffName: "Staff unit",
             staffAbbreviation: "su",
-            name: { es: "caja", en: "box" },
+            name: { es: "carton", en: "box" },
             abbreviation: { es: "cj" },
             precision: 1,
             measure: false,
@@ -436,7 +436,7 @@ describe("unit-form", () => {
         staffName: "Staff unit",
         staffAbbreviation: "su",
         id: "u1",
-        name: { es: "caja" },
+        name: { es: "carton" },
         abbreviation: { es: "cj", en: "bx" },
         precision: 0,
       },
@@ -457,7 +457,7 @@ describe("unit-form", () => {
           value: {
             staffName: "Staff unit",
             staffAbbreviation: "su",
-            name: { es: "caja" },
+            name: { es: "carton" },
             abbreviation: { es: "cj", en: "bx" },
             precision: 1,
             measure: false,
@@ -478,7 +478,7 @@ describe("unit-form", () => {
           staffName: "Staff unit",
           staffAbbreviation: "su",
           id: "u1",
-          name: { es: "caja" },
+          name: { es: "carton" },
           abbreviation: { es: "cj" },
           precision: 0,
         },
@@ -597,7 +597,7 @@ describe("unit-form", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u1",
-      name: { es: "caja" },
+      name: { es: "carton" },
       abbreviation: { es: "cj" },
       precision: 2,
     };
@@ -610,7 +610,7 @@ describe("unit-form", () => {
     await el.updateComplete;
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { value: string }>("[data-test=name-es]")!.value,
-    ).toBe("caja");
+    ).toBe("carton");
   });
 
   it("leaves out an optional translation that is blank, or that was enabled after the form opened", async () => {
@@ -620,14 +620,14 @@ describe("unit-form", () => {
     });
     change(el, "staffName", "Staff unit");
     change(el, "staffAbbreviation", "su");
-    change(el, "name-es", "caja");
+    change(el, "name-es", "carton");
     change(el, "abbreviation-es", "cj");
     el.locales = ["es", "en", "fr"];
     await el.updateComplete;
     const translations = ["name-en", "abbreviation-en"].map((testId) =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[data-test=${testId}]`),
     );
-    expect(translations.map((field) => field?.inherited?.value)).toEqual(["caja", "cj"]);
+    expect(translations.map((field) => field?.inherited?.value)).toEqual(["carton", "cj"]);
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
@@ -635,7 +635,7 @@ describe("unit-form", () => {
       value: {
         staffName: "Staff unit",
         staffAbbreviation: "su",
-        name: { es: "caja" },
+        name: { es: "carton" },
         abbreviation: { es: "cj" },
         precision: 0,
         measure: false,
@@ -702,7 +702,7 @@ describe("unit-form", () => {
       open: true,
       locales: ["es"],
     });
-    change(el, "name-es", "caja");
+    change(el, "name-es", "carton");
     await el.updateComplete;
 
     expect(errorOf(el, "abbreviation-es")).toBe("");
@@ -765,18 +765,18 @@ describe("unit-form", () => {
         staffName: "Staff unit",
         staffAbbreviation: "su",
         id: "u1",
-        name: { es: "caja" },
+        name: { es: "carton" },
         abbreviation: { es: "cj" },
         precision: 0,
       },
     });
-    change(el, "name-es", "caja mediana");
+    change(el, "name-es", "medium carton");
     el.fieldErrors = unitRefusalErrors({ code: "unit.precision_invalid", params: {} });
     await el.updateComplete;
     expect(precisionBox(el).error).toBe(message);
     expect(saveOf(el).disabled).toBe(false);
 
-    change(el, "name-es", "caja grande");
+    change(el, "name-es", "large carton");
     await el.updateComplete;
     expect(precisionBox(el).error).toBe(message);
     expect(saveOf(el).disabled).toBe(false);
@@ -796,7 +796,7 @@ describe("unit-form", () => {
         staffName: "Staff unit",
         staffAbbreviation: "su",
         id: "u1",
-        name: { es: "caja" },
+        name: { es: "carton" },
         abbreviation: { es: "cj" },
         precision: 0,
       },
@@ -856,7 +856,7 @@ describe("unit-form", () => {
     expect(await bottomOf(el)).toBe("");
     expect(saveOf(el).hasAttribute("disabled")).toBe(true);
     expect(saveOf(el).variant).toBe("secondary");
-    change(el, "name-es", "caja");
+    change(el, "name-es", "carton");
     await el.updateComplete;
     expect(errorOf(el, "abbreviation-es")).toBe("");
     expect(await bottomOf(el)).toBe("");
