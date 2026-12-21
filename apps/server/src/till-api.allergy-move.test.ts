@@ -1,3 +1,4 @@
+import { ensureOperator } from "./testing/cancel-line.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { addOptionList, addExtraList } from "./testing/working-order.test-support.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -98,6 +99,15 @@ async function fixture(
   await parkOrder({ db: v.db }, v.cfg, {
     id: billId,
     unplaced,
+    allergy: unplaced
+      ? {
+          party: {
+            answer: "allergies",
+            guests: [{ who: "Arriving", allergens: { milk: {} }, note: null }],
+          },
+          ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+        }
+      : undefined,
     zoneId: v.counter.zoneId,
     lines: [{ menuItemId: v.counterItem("Burger"), quantity: "1", extras }],
     operatorId: OPERATOR,
@@ -556,46 +566,93 @@ it.each(["partyId", "otherPartyId", "expectedOtherPartyRevision", "expectedEdits
   },
 );
 
-it("adds a park to the selected second bill only on a current edit and keeps its payment", async () => {
-  const f = await fixture("unasked", [], true);
-  const { partyId, tabId } = f.destination!;
-  await order(v, tabId, "Paella", "Tarta");
-  const target = await split(v, partyId, tabId, [2]);
-  await cashContribution(v, target, "1.00");
-  const payments = await paymentsOf(v, target);
-  expect(payments).toHaveLength(1);
-  const first = await billRow(v, tabId);
-  const expectedEdits = await inTx(v, async (tx) => {
-    const edits = [];
-    for (const id of [f.billId, tabId, target].sort()) edits.push(await readBillEditState(tx, id));
-    return edits;
-  });
-  const packet = {
-    ...f.body,
-    expectedOtherPartyRevision: await revisionOf(v, partyId),
-    expectedEdits,
-    placement: {
-      targetBillId: target.toUpperCase(),
-      revision: (await billRow(v, f.billId)).revision,
-      guestCount: null,
-      lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
-    },
-  };
-  const before = frozen();
-  const stale = expectedEdits.map((e) =>
-    e.billId === target ? { ...e, editorVersion: e.editorVersion + 1 } : e,
-  );
-  await refused(await f.request("", { ...packet, expectedEdits: stale }), 409, "draft.out_of_date");
-  expect(frozen()).toEqual(before);
-  const response = await f.request("", packet);
-  expect(await response.json()).toMatchObject({ partyId, billId: target });
-  expect(await inTx(v, (tx) => readDrafts(tx, partyId))).toMatchObject([
-    { billId: target, lines: [{ menuItemId: v.item("Burger") }] },
-  ]);
-  expect(await paymentsOf(v, target)).toEqual(payments);
-  expect(await billRow(v, tabId)).toEqual(first);
-  expect((await billRow(v, f.billId)).status).toBe("abandoned");
-});
+it.each(["invoice", "dining", "current"])(
+  "protects the selected second bill and its payment (%s)",
+  async (choice) => {
+    const f = await fixture("unasked", [], true);
+    const { partyId, tabId } = f.destination!;
+    await order(v, tabId, "Paella", "Tarta");
+    const target = await split(v, partyId, tabId, [2]);
+    await cashContribution(v, target, "1.00");
+    const payments = await paymentsOf(v, target);
+    expect(payments).toHaveLength(1);
+    await inTx(v, async (tx) => {
+      const colleague = await ensureOperator(tx, randomUUID());
+      await tx
+        .update(workingOrders)
+        .set({ editorId: colleague })
+        .where(eq(workingOrders.id, tabId));
+      await tx
+        .update(workingOrders)
+        .set({ editorId: OPERATOR })
+        .where(eq(workingOrders.id, target));
+    });
+    const first = await billRow(v, tabId);
+    const expectedEdits = await inTx(v, async (tx) => {
+      const edits = [];
+      for (const id of [f.billId, tabId, target].sort())
+        edits.push(await readBillEditState(tx, id));
+      return edits;
+    });
+    const packet = {
+      ...f.body,
+      expectedOtherPartyRevision: await revisionOf(v, partyId),
+      expectedEdits,
+      placement: {
+        targetBillId: target.toUpperCase(),
+        revision: (await billRow(v, f.billId)).revision,
+        guestCount: null,
+        lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+      },
+    };
+    if (choice !== "current") {
+      await v.db
+        .update(workingOrders)
+        .set(
+          choice === "invoice"
+            ? {
+                invoiceType: "F1",
+                recipientTaxId: "B12345674",
+                recipientLegalName: "Lunch Ltd",
+                recipientAddress: "2 Main Street",
+                recipientCountryCode: "ES",
+              }
+            : { dining: "takeaway" },
+        )
+        .where(eq(workingOrders.id, f.billId));
+      const unchanged = frozen();
+      await refused(
+        await f.request("", packet),
+        409,
+        choice === "invoice" ? "bill.merge_invoice_choice_required" : "order.dining_differs",
+      );
+      expect(frozen()).toEqual(unchanged);
+      return;
+    }
+    const before = frozen();
+    const stale = expectedEdits.map((e) =>
+      e.billId === target ? { ...e, editorVersion: e.editorVersion + 1 } : e,
+    );
+    await refused(
+      await f.request("", { ...packet, expectedEdits: stale }),
+      409,
+      "draft.out_of_date",
+    );
+    expect(frozen()).toEqual(before);
+    const response = await f.request("", packet);
+    expect(await response.json()).toMatchObject({ partyId, billId: target });
+    const drafts = await inTx(v, (tx) => readDrafts(tx, partyId));
+    const allergy = await inTx(v, (tx) => readPartyAllergy(tx, partyId));
+    expect(allergy.guests).toMatchObject([{ who: "Arriving", allergens: { milk: {} } }]);
+    expect(allergy.ticks).toMatchObject([
+      { guestId: allergy.guests[0]!.id, draftLineId: drafts[0]!.lines[0]!.id },
+    ]);
+    expect(drafts).toMatchObject([{ billId: target, lines: [{ menuItemId: v.item("Burger") }] }]);
+    expect(await paymentsOf(v, target)).toEqual(payments);
+    expect(await billRow(v, tabId)).toEqual(first);
+    expect((await billRow(v, f.billId)).status).toBe("abandoned");
+  },
+);
 
 it("rejects a stale bill editor without changing either party or bill", async () => {
   const f = await fixture(true);

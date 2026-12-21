@@ -546,9 +546,10 @@ it("sends only the new order to the kitchen and keeps parked portions at their s
   );
 });
 
-it.each([true, false])(
-  "moves a parked allergy only to an unanswered named order (answered %s)",
-  async (answered) => {
+it.each(["answered", "unanswered", "invoice", "dining", "editor"])(
+  "checks the named order before moving a parked allergy (%s)",
+  async (choice) => {
+    const answered = choice === "answered";
     const { venue, id } = await sentOrder();
     if (answered) {
       const first = await postRound(venue, id, {
@@ -582,7 +583,22 @@ it.each([true, false])(
       ticks: [{ guestId: expect.any(String) }],
     });
     expect(await read(id)).toMatchObject({ answer: answered ? "none" : null });
-    if (answered)
+    if (choice === "invoice" || choice === "dining")
+      await venue.db
+        .update(workingOrders)
+        .set(
+          choice === "invoice"
+            ? {
+                invoiceType: "F1",
+                recipientTaxId: "B12345674",
+                recipientLegalName: "Lunch Ltd",
+                recipientAddress: "2 Main Street",
+                recipientCountryCode: "ES",
+              }
+            : { dining: "takeaway" },
+        )
+        .where(eq(workingOrders.id, park));
+    if (choice !== "unanswered")
       await venue.db
         .update(workingOrders)
         .set({ editorId: venue.adminId })
@@ -618,7 +634,7 @@ it.each([true, false])(
     expect(await snapshot(park)).toEqual(source);
     expect(await snapshot(id)).toEqual(destination);
     const result = await move(next.revision);
-    if (!answered) {
+    if (choice === "unanswered") {
       expect(result).toMatchObject({ status: 200, json: { billId: id, partyId: null } });
       expect((await snapshot(park)).order.status).toBe("abandoned");
       const added = (await orderLines(venue, id)).slice(2);
@@ -630,7 +646,19 @@ it.each([true, false])(
       });
       return;
     }
-    expect(result).toMatchObject({ status: 409, json: { code: "bill.allergy_answered" } });
+    expect(result).toMatchObject({
+      status: 409,
+      json: {
+        code:
+          choice === "invoice"
+            ? "bill.merge_invoice_choice_required"
+            : choice === "dining"
+              ? "order.dining_differs"
+              : answered
+                ? "bill.allergy_answered"
+                : "draft.taken_over",
+      },
+    });
     expect(await snapshot(park)).toEqual(source);
     expect(await snapshot(id)).toEqual(destination);
   },

@@ -30,6 +30,8 @@ import {
   refusePendingPartPayment,
 } from "./working-order-edit-state.js";
 import {
+  checkParkMerge,
+  requireParkEditors,
   readPark,
   appendParkToCounter,
   appendParkToDraft,
@@ -189,12 +191,7 @@ export async function previewBillMoveAllergy(
   };
 }
 
-/**
- * Move a whole bill to another party, a free table (a new party) or the counter, or a counter order
- * into a party. Both parties' revisions are checked before either the bill's or the table's own
- * state, so of two tills acting from one read the second is refused `party.out_of_date`; a
- * {@link ReopenedSource} bill's own party has no revision to check.
- */
+/** A placement onto an existing bill consumes the park and returns the receiving bill's id. */
 export async function moveBill(
   tx: Transaction,
   cfg: OriginConfig,
@@ -264,6 +261,7 @@ async function moveBillOnce(
         const ids = await readPartyBillIds(tx, [destination.partyId]);
         if (!ids.includes(placement.targetBillId))
           throw new AppError("management.request_invalid", { field: "placement" });
+        await checkParkMerge(tx, billId, placement.targetBillId);
         const zone = await partyZone(tx, destination.partyId);
         if (zone !== null && (await VENUE_SERVICE.resolveZoneContext(tx, zone)).tablePayFirst)
           await assertBillHasNoUnsent(tx, placement.targetBillId);
@@ -299,11 +297,16 @@ async function moveBillOnce(
       return { partyId: null, billId: target };
     }
   }
-  const affected = [
-    billId,
-    ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),
-  ];
-  await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
+  const targetId = placement?.targetBillId;
+  if (targetId !== undefined) {
+    await requireParkEditors(tx, billId, targetId, options);
+  } else {
+    const affected = [
+      billId,
+      ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),
+    ];
+    await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
+  }
   const expectedEdit = options.expectedEdits.find((e) => e.billId === billId)!;
   const zoneId = destination.kind === "party" ? await partyZone(tx, destination.partyId) : null;
   const open = path.status === "open";

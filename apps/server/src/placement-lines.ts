@@ -10,7 +10,8 @@ import {
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
 import type { OrderAttendance } from "./working-order-context.js";
-import { and, eq, isNull } from "drizzle-orm";
+import { checkMergeInvoice } from "./merge-invoice.js";
+import { and, eq, isNull, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
 import { placementOffer } from "@waitron/menu/src/placement-offer.js";
@@ -149,6 +150,31 @@ export async function appendParkToDraft(
   }
 }
 
+export async function requireParkEditors(
+  tx: Transaction,
+  parkId: string,
+  target: string,
+  options: MoveBillOptions,
+) {
+  const affected = [parkId, target];
+  await requireBillEditors(
+    tx,
+    affected,
+    options.operatorId,
+    options.expectedEdits.filter((edit) => affected.includes(edit.billId)),
+  );
+}
+
+export async function checkParkMerge(tx: Transaction, fromOrderId: string, toOrderId: string) {
+  await checkMergeInvoice(tx, toOrderId, fromOrderId, undefined);
+  const bills = await tx
+    .select({ dining: workingOrders.dining })
+    .from(workingOrders)
+    .where(inArray(workingOrders.id, [fromOrderId, toOrderId]));
+  if (bills[0]!.dining !== bills[1]!.dining)
+    throw new AppError("order.dining_differs", { fromOrderId, toOrderId });
+}
+
 async function checkCounterTarget(
   tx: Transaction,
   parkId: string,
@@ -220,12 +246,13 @@ export async function appendParkToCounter(
   options: MoveBillOptions,
   attendance?: OrderAttendance,
 ) {
-  const { operatorId, expectedEdits, zoneConfirmation } = options;
+  const { operatorId, zoneConfirmation } = options;
   const placement = options.placement!;
   if (!placement.counter) throw new AppError("management.request_invalid", { field: "placement" });
   const { cfg, fiscal } = placement.counter;
   const source = await checkCounterTarget(tx, parkId, target, zoneId, placement.targetRevision);
-  await requireBillEditors(tx, [parkId, target], operatorId, expectedEdits);
+  await checkParkMerge(tx, parkId, target);
+  await requireParkEditors(tx, parkId, target, options);
   await refusePaymentInFlight(tx, [parkId, target]);
   const { draftLines, assignments } = await placementLines(
     tx,
