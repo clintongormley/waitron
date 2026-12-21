@@ -743,6 +743,7 @@ it.each(["timeout", "reopened"])(
     );
     expect(button("[data-check-pending]")).not.toBeNull();
     button("[data-count-paid]")!.click();
+    button("[data-check-pending]")!.click();
     await flush(el, 8);
     expect(tender.shadowRoot!.textContent).not.toContain(
       "There is no printer or email address for the receipt.",
@@ -782,15 +783,17 @@ it.each(["replace", "count-paid"] as const)(
       payments: [...bill.payments, payment],
     };
     el.api.dropWholeBill = vi.fn();
-    el.api.checkBillReaderPayment = vi
-      .fn()
-      .mockResolvedValue({ outcome: "pending", payment, balance });
+    const checking = deferred<unknown>();
+    el.api.checkBillReaderPayment = vi.fn().mockReturnValue(checking.promise);
     vi.mocked(el.api.getBillBalance).mockResolvedValue(balance);
     const cash = tender.shadowRoot!.querySelector<
       HTMLElement & { unavailable: boolean; loading: boolean }
     >(".pay")!;
     expect(cash.unavailable).toBe(false);
     cash.click();
+    await flush(el, 4);
+    expect(cash).toHaveProperty("disabled", true);
+    checking.resolve({ outcome: "pending", payment, balance });
     await flush(el, 10);
     expect(el.api.checkBillReaderPayment).toHaveBeenCalledWith(id, "original", {
       choice: "replace",
@@ -872,8 +875,11 @@ it("keeps a Counter Check again answer across a reader deadline refresh", async 
     const check = deferred<unknown>();
     el.api.dropWholeBill = vi.fn();
     el.api.checkBillReaderPayment = vi.fn().mockReturnValue(check.promise);
-    vi.mocked(el.api.getBillBalance).mockResolvedValue({ ...held });
+    const old = deferred<BillBalance>();
+    vi.mocked(el.api.getBillBalance).mockReturnValueOnce(old.promise);
+    await vi.advanceTimersByTimeAsync(10_000);
     tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
+    old.resolve({ ...held });
     await vi.advanceTimersByTimeAsync(10_000);
     await flush(el);
     check.resolve({

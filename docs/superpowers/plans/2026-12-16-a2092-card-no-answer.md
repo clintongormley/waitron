@@ -151,7 +151,7 @@ the choices in 3b and the full set in 3c.
 
 Land-check:
 product: 450-600
-tests: 350-600
+tests: 350-650
 files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/boot.ts

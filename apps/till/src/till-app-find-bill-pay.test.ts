@@ -3201,15 +3201,14 @@ it("reopens the original till's Pay for a replacement while the reader still has
   expect(posts.at(-1)?.body).toMatchObject({ method: "cash", applied: "52.00" });
 });
 
-it.each(["replace", "count-paid"] as const)(
-  "reopens a fully held bill in Find a bill for %s",
-  async (choice) => {
-    const waiting = cardPaymentOf({
-      state: "pending",
-      entry: "reader",
-      applied: "52.00",
-      canChoose: true,
-    });
+it.each([
+  ["replace", false],
+  ["count-paid", false],
+  ["replace", true],
+] as const)(
+  "reopens a fully held bill in Find a bill for %s (handheld Counter %s)",
+  async (choice, smallScreen) => {
+    const waiting = cardPaymentOf({ state: "pending", applied: "52.00", canChoose: true });
     const held = { ...owing, reserved: "52.00", outstanding: "0.00", payments: [waiting] };
     const payment = { ...waiting, canChoose: undefined, readerChoice: choice };
     const checkBillReaderPayment = vi.fn().mockResolvedValue({
@@ -3217,10 +3216,12 @@ it.each(["replace", "count-paid"] as const)(
       payment,
       balance: { ...(choice === "replace" ? owing : held), payments: [payment] },
     });
-    const { el, api } = await findBill([], {}, { boxBalance: held, checkBillReaderPayment });
+    const options = { smallScreen, boxBalance: held, checkBillReaderPayment };
+    const { el, api } = await findBill([], {}, options);
     emit(windowOf(el)!, "find-bill-close");
     await vi.waitFor(() => expect(windowOf(el)).toBeNull());
-    const row = { ...found, collectionStatus: null, pendingReader: true as const };
+    const bill = smallScreen ? { ...found, partyId: null } : found;
+    const row = { ...bill, collectionStatus: null, pendingReader: true as const };
     vi.mocked(api.getFindBill).mockResolvedValue(row);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
     const button = (selector: string) =>

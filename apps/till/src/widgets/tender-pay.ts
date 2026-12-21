@@ -746,7 +746,8 @@ export class TillTenderPay extends LitElement {
 
   #renderIdle(aboveActions: TemplateResult) {
     const disabled = this.store.lineCount === 0 || this.busy;
-    if (this.#collects) return this.#renderIdleCollect(disabled, aboveActions);
+    if (this.#collects)
+      return this.#renderIdleCollect(disabled || this.pending.checking, aboveActions);
     return this.#renderIdlePay(disabled, this.mode !== "prepay", aboveActions);
   }
 

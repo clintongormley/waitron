@@ -94,6 +94,7 @@ export class TenderPayPending {
     const { readerApi, directBalance, store } = this.host;
     if (!readerApi || !directBalance || this.checking) return;
     this.checking = true;
+    this.host.requestUpdate();
     // Invalidate a deadline read already in flight before checking the provider.
     this.host.onBalance?.(directBalance, false);
 
@@ -160,6 +161,7 @@ export class TenderPayPending {
       await finish(directBalance);
     } finally {
       this.checking = false;
+      this.host.requestUpdate();
     }
   };
 
@@ -169,7 +171,7 @@ export class TenderPayPending {
         balance: this.host.directBalance ?? null,
         checkPending: this.check,
         countPending: (id) => this.check(id, undefined, "count-paid"),
-        busy: this.host.busy,
+        busy: this.host.busy || this.checking,
       },
       submission,
     );
@@ -185,7 +187,7 @@ export class TenderPayPending {
       this.check(id, id === attempt.submissionId ? close : undefined, choice);
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${pendingRows({ balance: balance ?? null, checkPending, countPending: (id) => checkPending(id, "count-paid"), busy }, undefined, attempt)}
+        ${pendingRows({ balance: balance ?? null, checkPending, countPending: (id) => checkPending(id, "count-paid"), busy: busy || this.checking }, undefined, attempt)}
         ${this.#message(true)}
       </div>
       <div class="actions">

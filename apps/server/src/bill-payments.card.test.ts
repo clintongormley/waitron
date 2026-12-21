@@ -1,3 +1,5 @@
+import * as receipts from "./receipt-print.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -16,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { devices, floorZones } from "@waitron/db";
+import { devices, floorZones, taxpayer, workingOrders } from "@waitron/db";
 import { setProfileServiceAccess } from "@waitron/venue-service";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -267,10 +269,20 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["stripe", 60, "charged"],
     ["sumup", 120, "declined"],
     ["sumup", 120, "partial"],
+    ["sumup", 120, "email"],
   ] as const)(
     "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
     async (provider, seconds, answer) => {
       const billId = await tabWithDishes("Seafood rice");
+      if (answer === "email") {
+        await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
+        await chooseFullInvoice(venue, billId);
+        const recipient = "guest@example.com";
+        const invoiceDelivery = { medium: "email" as const, recipient, personId: venue.operatorId };
+        await inTx(venue, (tx) =>
+          tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
+        );
+      }
       const billPaymentId = await strandedPending(venue, billId, 3500);
       const paymentRef = randomUUID();
       const sent = Date.now() + 30_000;
@@ -310,16 +322,43 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       const count = provider === "sumup";
       const decision = count ? "count-paid" : "replace";
       expect((await choose(seconds - 1, decision)).json).toMatchObject({ outcome: "unavailable" });
+      const refused = async (code: string) => {
+        expect((await choose(seconds, decision)).json).toMatchObject({ code });
+        expect(fiscalRecordCount(venue, billId)).toBe(0);
+        expect((await balance(seconds)).payments[0]).toMatchObject({ canChoose: true });
+      };
+      if (answer === "email") {
+        venue.db.run(
+          sql.raw(`create trigger no_email before insert on invoice_deliveries
+          begin select raise(abort,'email unavailable'); end`),
+        );
+        try {
+          await refused("meal_end.delivery_unavailable");
+        } finally {
+          venue.db.run(sql.raw("drop trigger no_email"));
+        }
+        expect((await choose(seconds, decision)).json).toMatchObject({ outcome: decision });
+        const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
+          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
+        expect(rows).toEqual([{ medium: "email" }]);
+        return;
+      }
+      if (answer === "charged" && count) {
+        const queue = vi
+          .spyOn(receipts, "enqueueOriginalReceipt")
+          .mockResolvedValueOnce("not_queued");
+        try {
+          await refused("meal_end.no_printer");
+        } finally {
+          queue.mockRestore();
+        }
+      }
       if (count) {
         const till = eq(devices.id, venue.deviceId);
         const [device] = await venue.db.select().from(devices).where(till);
         await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
         try {
-          expect((await choose(seconds, decision)).json).toMatchObject({
-            code: "meal_end.no_printer",
-          });
-          expect(fiscalRecordCount(venue, billId)).toBe(0);
-          expect((await balance(seconds)).payments[0]).toMatchObject({ canChoose: true });
+          await refused("meal_end.no_printer");
         } finally {
           await venue.db
             .update(devices)

@@ -351,7 +351,11 @@ export class TenderPayCard {
     return html`
       ${
         check !== undefined
-          ? pendingCheck(() => host.pending.check(check), host.busy, "pay-card")
+          ? pendingCheck(
+              () => host.pending.check(check),
+              host.busy || host.pending.checking,
+              "pay-card",
+            )
           : html`<wt-button
               class="pay-card"
               variant=${this.#options.cardVariant()}
