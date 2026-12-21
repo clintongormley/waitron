@@ -159,6 +159,20 @@ export class BookingApi {
     return this.#request<CloseAnswer>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 
+  /** Gives the whole of what is left of one waiting payment back in cash, as the confirmation
+   * showed it. */
+  giveBackBookingPayment(
+    id: string,
+    saleId: string,
+    req: { amount: string; invoiceNumber: string },
+  ): Promise<CloseAnswer> {
+    return this.#request<CloseAnswer>(
+      `/management-api/bookings/${id}/payments/${saleId}/give-back`,
+      "POST",
+      req,
+    );
+  }
+
   completeBooking(id: string): Promise<void> {
     return this.#request<void>(`/management-api/bookings/${id}/complete`, "POST");
   }

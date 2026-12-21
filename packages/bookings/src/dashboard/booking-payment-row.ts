@@ -8,6 +8,7 @@ import type { Booking, BookingPayment } from "./client.js";
 /** What a payment's buttons and ⋮ items open, for the booking they were drawn for. */
 export interface PaymentHandlers {
   email: (payment: BookingPayment) => void;
+  refund: (payment: BookingPayment) => void;
 }
 
 export function emailHeading(payment: BookingPayment): string {
@@ -73,13 +74,21 @@ export function paymentStateLine(
     : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }
 
-/** The ⋮'s items for each of the booking's payments. */
+/** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
 export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResult[] {
   return b.payments.map(
     (payment) =>
-      html`<wt-button icon="menu-resend" @click=${() => on.email(payment)}
-        >${emailHeading(payment)}…</wt-button
-      >`,
+      html`${
+          payment.waiting
+            ? html`<wt-button icon="menu-undo" @click=${() => on.refund(payment)}
+                >${tf(`payment.refund_item_${payment.purpose}`, {
+                  amount: formatMoney(payment.left!, currentLocale()),
+                })}…</wt-button
+              >`
+            : nothing
+        }<wt-button icon="menu-resend" @click=${() => on.email(payment)}
+          >${emailHeading(payment)}…</wt-button
+        >`,
   );
 }
 
@@ -99,6 +108,17 @@ export function paymentPanel(
               >${paymentLine(payment, invoicePreviewHref)}</span
             >${paymentStateLine(payment, "panel")}
           </span>
+          ${
+            payment.waiting
+              ? html`<wt-button
+                  size="sm"
+                  variant="secondary"
+                  data-test=${`refund-payment-${payment.saleId}`}
+                  @click=${() => on.refund(payment)}
+                  >${t("payment.refund")}…</wt-button
+                >`
+              : nothing
+          }
           <wt-button
             size="sm"
             variant="secondary"

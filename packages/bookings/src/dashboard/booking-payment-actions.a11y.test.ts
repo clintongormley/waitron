@@ -46,6 +46,8 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
     [1280, "No-show", "Cash refund €40.00"],
     [390, "Cancel", "Cash refund €40.00"],
     [1280, "Cancel", "Cash refund €40.00"],
+    [390, "Refund €40.00 deposit…", "Cash refund €40.00"],
+    [1280, "Refund…", "Cash refund €40.00"],
   ])("asks accessibly at %i px after %s", async (width, control, choice) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);

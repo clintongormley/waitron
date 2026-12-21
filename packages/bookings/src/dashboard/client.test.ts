@@ -150,6 +150,23 @@ describe("BookingApi — bookings", () => {
     });
   });
 
+  it("giveBackBookingPayment POSTs the amount and document number to that payment's give-back route", async () => {
+    const answer = { correctives: [{ saleId: "s-1", emailed: false }] };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
+    await expect(
+      api(fetchImpl as unknown as typeof fetch).giveBackBookingPayment("bk-1", "s-1", {
+        amount: "25.00",
+        invoiceNumber: "S/4",
+      }),
+    ).resolves.toEqual(answer);
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/payments/s-1/give-back", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ amount: "25.00", invoiceNumber: "S/4" }),
+    });
+  });
+
   it("completeBooking POSTs .../complete and resolves undefined on a 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     await expect(

@@ -41,4 +41,35 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       .toBeVisible();
     await expectNoA11yViolations(host);
   });
+
+  it.each([
+    [390, "Refund €40.00 deposit…"],
+    [1280, "Refund…"],
+  ])("shows a waiting payment's Refund accessibly at %i px", async (width, refund) => {
+    await page.viewport(width, 900);
+    const host = await mountThemed("<div></div>", theme);
+    const el = document.createElement("dashboard-bookings-screen");
+    const payment = {
+      saleId: "sale-s4",
+      documentSaleId: "sale-s4",
+      invoiceNumber: "S/4",
+      issuedOn: "2026-12-07",
+      total: "40.00",
+      kind: "ticket" as const,
+      waiting: true,
+      left: "40.00",
+      purpose: "deposit" as const,
+      outcome: null,
+      correctiveGoes: "none" as const,
+      usedOn: null,
+    };
+    el.api = {
+      listTables: async () => [],
+      listBookings: async () => [{ ...booking, payments: [payment] }],
+    } as unknown as BookingApi;
+    host.append(el);
+    if (width === 390) await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
+    await expect.element(page.getByRole("button", { name: refund, exact: true })).toBeVisible();
+    await expectNoA11yViolations(host);
+  });
 });

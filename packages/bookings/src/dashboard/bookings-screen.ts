@@ -811,7 +811,14 @@ export class BookingsScreen extends LitElement {
   }
 
   #paymentHandlers(b: Booking): PaymentHandlers {
-    return { email: (payment) => this.#openEmail(b.id, payment) };
+    return {
+      email: (payment) => this.#openEmail(b.id, payment),
+      refund: (payment) => {
+        this.#listRefusal.clear();
+        this.errorKey = null;
+        this.closing = { booking: b, action: "refund", payment };
+      },
+    };
   }
 
   #readPanel() {
@@ -933,7 +940,10 @@ export class BookingsScreen extends LitElement {
           void this.#reload();
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
-        @booking-close-dropped=${(e: CustomEvent<string>) => (this.errorKey = e.detail)}
+        @booking-close-dropped=${(e: CustomEvent<string>) => {
+          this.errorKey = e.detail;
+          if (e.detail === "advance.not_waiting") void this.#reload();
+        }}
         @wt-close=${() => (this.closing = null)}
       ></dashboard-booking-payment-actions>
 
