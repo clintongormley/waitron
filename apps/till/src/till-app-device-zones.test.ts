@@ -1444,12 +1444,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
-  it.each(["room", "garden", "missing", null, "lost", "unplaced", "elsewhere"] as const)(
+  it.each(["room", "garden", "missing", null, "pair", "lost", "unplaced", "elsewhere"] as const)(
     "starts Menu in a room with multiple counters (start %s)",
     async (scenario) => {
+      const pair = scenario === "pair";
       const refused = scenario === "unplaced" || scenario === "elsewhere";
       const start =
-        scenario === "lost" || refused ? null : scenario === "missing" ? "garden" : scenario;
+        scenario === "lost" || refused || pair
+          ? null
+          : scenario === "missing"
+            ? "garden"
+            : scenario;
       await pageAt(1180, 820);
       onTestFinished(resetPage);
       const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
@@ -1460,6 +1465,16 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         {},
         ["payment.take"],
       );
+      if (pair) {
+        const room = zoneOffers("room");
+        room.offers.push({
+          ...room.offers[0]!,
+          id: "second",
+          unitPrice: "4.00",
+          grossPrice: "4.00",
+        });
+        api.listZoneOffers.mockResolvedValue(room);
+      }
       await navigate(el, "Menu");
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(start ?? "room");
@@ -1468,6 +1483,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       const screen = counter(el)!;
       await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
       screen.store.addProduct(screen.products[0]!, "1");
+      if (pair)
+        screen.store.addProduct(
+          { ...screen.products[0]!, menuItemId: "second", unitPrice: decimal("4.00") },
+          "1",
+        );
       await vi.waitFor(() => {
         const foot = screen.shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
         expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("secondary");
@@ -1492,6 +1512,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         const code = "service_zone.offer_not_allowed";
         const moveBill = vi.fn().mockRejectedValue({ code, menuItemId: "coffee-offer" });
         const moved = { ...heldOrder, id, revision: 1, zoneId: "shop", label: "Sam" };
+        const rows = pair ? ["a", "b"] : [];
         Object.assign(api, {
           getFindBill: async () => ({ workingOrderId: id, partyId: null, edit }),
           retrieveWorkingOrder: async () => ({
@@ -1499,7 +1520,21 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
             unplaced: scenario === "unplaced",
             zoneId: scenario === "elsewhere" ? "bar" : "shop",
           }),
-          getTabLines: async () => ({ lines: [], revision: 1 }),
+          getTabLines: async () => ({
+            lines: rows.map((id, i) => ({
+              id,
+              lineNo: i + 1,
+              unitPrecision: 0,
+              portion: true,
+              quantity: "1",
+              priceQuantity: "1",
+              sentAt: null,
+              menuItemId: "other-coffee",
+              productId: "coffee",
+              unitPriceGross: "3.00",
+            })),
+            revision: 1,
+          }),
           moveBill,
         });
         if (scenario === "garden") {
@@ -1517,15 +1552,18 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
         else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
-          moved.lines = [{ menuItemId: "other-coffee", quantity: "1.000" }];
+          const coffee = { menuItemId: "other-coffee", quantity: "1.000" };
+          moved.lines = pair
+            ? rows.map((workingOrderLineId) => ({ ...coffee, workingOrderLineId }))
+            : [coffee];
           const shop = otherMenu("shop", "3.00");
           shop.service.periodOccurrenceKey = "shop-lunch";
           api.listZoneOffers.mockResolvedValue(shop);
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
-        await expect.element(button("Send 1")).toBeDisabled();
+        await expect.element(button(pair ? "Send 2" : "Send 1")).toBeDisabled();
         await button("Shop").click();
-        await button("Send 1").click({ timeout: 1500 });
+        await button(pair ? "Send 2" : "Send 1").click({ timeout: 1500 });
         await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
         expect(moveBill.mock.calls[0]).toEqual([
           id,
@@ -1543,9 +1581,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           if (scenario === "lost") {
             expect(screen.store.lines[0]?.placementReview?.before).toBeUndefined();
           } else {
-            expect(screen.store.lines[0]?.placementReview?.before?.product.unitPrice).toEqual(
-              decimal("2.00"),
-            );
+            expect(
+              screen.store.lines.map((l) => l.placementReview?.before?.product.unitPrice),
+            ).toEqual(pair ? ["2.00", "4.00"] : ["2.00"]);
           }
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
@@ -6086,6 +6124,13 @@ it("the device start choice opens the saved counter menu at sign-in within the s
     expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
   );
   expect(next.el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+  cleanupWidgets();
+  const narrow = await mount(selection(["shop", "room"], "room"));
+  await vi.waitFor(() => expect(counter(narrow.el)?.store.unplaced).toBe(true));
+  shell(narrow.el).dispatchEvent(new CustomEvent("screen-select", { detail: { screen: "floor" } }));
+  await vi.waitFor(() => expect(counter(narrow.el)).toBeNull());
+  await navigate(narrow.el, "Menu");
+  await vi.waitFor(() => expect(counter(narrow.el)?.selectedServiceZoneId).toBe("room"));
   cleanupWidgets();
   const changed = await mount(selection(["bar", "room"], "room"));
   await vi.waitFor(() => expect(counter(changed.el)?.selectedServiceZoneId).toBe("bar"));

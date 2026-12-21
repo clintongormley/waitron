@@ -164,7 +164,7 @@ export class DeviceSettings {
       try {
         const saved = JSON.parse(tillStorage.readSetting(key) ?? "{}");
         if (saved?.start === "menu" || saved?.start === "floor") start = saved.start;
-        if (ids.includes(saved?.counter)) savedCounter = saved.counter;
+        if (ids.length > 1 && ids.includes(saved?.counter)) savedCounter = saved.counter;
       } catch {
         // A till without browser storage still opens its profile's starting zone.
       }

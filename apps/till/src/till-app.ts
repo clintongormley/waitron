@@ -7162,7 +7162,7 @@ export class TillApp extends LitElement {
               this.#menuOffers.loadCounterOffers(offers, true, zoneId);
               const { serviceMode } = offers.context;
               this.orderFlow = serviceMode === "table_tab" ? "ticket_then_pay" : serviceMode;
-              return (await this.#loading.loadHeldOrder(id, left)) === true;
+              return (await this.#loading.loadCollectedOrder(id, left)) === true;
             } catch {
               if (!left()) this.errorKey = "held.reread_failed";
               return false;
