@@ -1329,42 +1329,6 @@ describe("A737 Find a bill page", () => {
     },
   );
 
-  it("shows a failed counted card only on the reopened Counter order", async () => {
-    const saved = await stubApi().retrieveWorkingOrder("wo-1");
-    const row = billRow({
-      workingOrderId: "wo-1",
-      orderStatus: "placed",
-      state: "part-paid",
-      paid: "80.00",
-      total: "120.00",
-      stillOwed: "40.00",
-      invoiceNumber: "S/101",
-    });
-    const { el, view, counter } = await open({
-      getFindBill: vi.fn().mockResolvedValue({ ...row, failedCountedCard: "42.00" }),
-      retrievePlacedOrder: vi.fn().mockResolvedValue({ ...saved, invoiced: true }),
-      getBillBalance: vi.fn().mockResolvedValue(
-        balanceOf({
-          workingOrderId: "wo-1",
-          status: "placed",
-          total: row.total,
-          received: row.paid,
-          outstanding: row.stillOwed,
-        }),
-      ),
-    });
-    emit(view, "find-bill-open", { row });
-    await expect.poll(() => tenderPay(el).directBalance?.outstanding).toBe("40.00");
-    const message = () => tenderPay(el).shadowRoot!.textContent;
-    const warning = t("staff_notice.card.not_charged")
-      .replace("{amount}", formatMoney("42.00", currentLocale()))
-      .replace("{difference}", formatMoney("40.00", currentLocale()));
-    await expect.poll(message).toContain(warning);
-    emit(counter, "retrieve-order", { id: "wo-2" });
-    await expect.poll(() => counter.store.id).toBe("wo-2");
-    expect(message()).not.toContain(warning);
-  });
-
   it("a placed uninvoiced counter order opens the existing collection stage", async () => {
     const retrievePlacedOrder = vi.fn().mockResolvedValue({
       zoneId: null,

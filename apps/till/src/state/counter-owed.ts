@@ -1,6 +1,4 @@
-import { currentLocale, t } from "../i18n/t.js";
-import type { WorkingOrderStore } from "./working-order.js";
-import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
+import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, Tender } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -139,28 +137,5 @@ export class DirectCounterBalance {
     this.#latest++;
     this.#balance = balance;
     if (refresh) this.host.requestUpdate();
-  };
-}
-
-// The same basket can load another bill or reopen this one after a payment.
-const failedCards = new WeakMap<WorkingOrderStore, { visit: number; amount: string }>();
-
-export function rememberFailedCard(store: WorkingOrderStore, amount: string) {
-  failedCards.set(store, { visit: store.loadGeneration, amount });
-}
-
-export function counterFailedCard(store: WorkingOrderStore, balance?: BillBalance) {
-  const card = failedCards.get(store);
-  if (card?.visit === store.loadGeneration && balance?.workingOrderId === store.id)
-    return failedCard(card.amount, balance.outstanding)?.text;
-}
-
-export function failedCard(amount?: string, debt?: string) {
-  if (!amount || !debt || compareDecimal(decimal(debt), decimal("0")) <= 0) return null;
-  return {
-    code: "card.not_charged",
-    text: t("staff_notice.card.not_charged")
-      .replace("{amount}", () => formatMoney(amount, currentLocale()))
-      .replace("{difference}", () => formatMoney(debt, currentLocale())),
   };
 }

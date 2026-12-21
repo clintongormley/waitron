@@ -1,4 +1,3 @@
-import { counterFailedCard } from "../state/counter-owed.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
@@ -22,8 +21,7 @@ export class TenderPayPending {
         : timeout
           ? nothing
           : formMessage(t("deferred_close.payment_unconfirmed"));
-    const warning = counterFailedCard(this.host.store, this.host.directBalance);
-    return warning && !timeout ? formMessage(warning) : nothing;
+    return nothing;
   }
 
   collected?: { visit: number; change: string | null; slip?: string };

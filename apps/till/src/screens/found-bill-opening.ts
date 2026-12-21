@@ -1,4 +1,3 @@
-import { rememberFailedCard } from "../state/counter-owed.js";
 import { withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { FloorZone } from "../api/floor-api.js";
@@ -707,11 +706,7 @@ export class FoundBillOpening {
                 () => !current(),
                 signal,
               );
-            if (current() && h.placement.store.id === row.workingOrderId) {
-              if (row.failedCountedCard)
-                rememberFailedCard(h.placement.store, row.failedCountedCard);
-              h.onBackToCounter();
-            }
+            if (current() && h.placement.store.id === row.workingOrderId) h.onBackToCounter();
           } else if (row.orderStatus === "open") {
             // The held list predates this bill; the Counter reads what was paid on it from there.
             const toCounter =
