@@ -173,9 +173,10 @@ export interface SentCorrective {
   cancellation?: true;
 }
 
-/** How the receipts a correction's filing printed stand; absent when it printed none. */
-export type CorrectionReceiptPrint = OriginalReceiptPrint & {
-  /** The corrective was filed at this device. */
+export type CorrectionReceiptPrint = {
+  status: OriginalReceiptPrint["status"];
+  /** True only on the answer to the request that filed the correction, its receipts going through
+   * this device. */
   thisDevice: boolean;
 };
 
@@ -190,6 +191,7 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */
     cancellation?: true;
+    /** How the receipts a correction's filing printed stand; absent when it printed none, or the box could not read them. */
     receiptPrint?: CorrectionReceiptPrint;
     /** What this press itself gave back of its correction in cash, when it did; `amount` is the
      * whole correction, which another press may have finished or ended since. */

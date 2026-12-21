@@ -2245,16 +2245,11 @@ describe("sending", () => {
     expect(outcomeText(inCash)).not.toContain("Find a bill");
   });
 
-  describe("when this device cannot print the correction's receipt", () => {
+  describe("says when a filed correction's receipt did not print", () => {
     const BAR = equipmentItem("p1", "Bar printer");
     const ASSIGNED = roleOf("receipt", BAR, [BAR]);
     const NOT_QUEUED_HERE: CorrectionReceiptPrint = { status: "not_queued", thisDevice: true };
-    const PRINT_QUEUED: CorrectionReceiptPrint = {
-      status: "queued",
-      jobId: "job-1",
-      canRetry: false,
-      thisDevice: true,
-    };
+    const PRINT_QUEUED: CorrectionReceiptPrint = { status: "queued", thisDevice: true };
     /** Its correction parts carry `print`, as the box answers how the filing's receipts stand. */
     const printing = (
       outcome: GiveBackOutcome,
@@ -2393,14 +2388,14 @@ describe("sending", () => {
     it.each(["card-1", "cash"])(
       "says the receipt could not print when its job failed, on %s",
       async (way) => {
-        const failed = { ...PRINT_QUEUED, status: "failed" as const, canRetry: true };
+        const failed = { ...PRINT_QUEUED, status: "failed" as const };
         const el = await refunded(way, roleOf("receipt", null, [BAR]), failed);
         expect(printerSaid(el)).toBe(COULD_NOT_PRINT);
       },
     );
 
     it.each(["card-1", "cash"])(
-      "says nothing of a printer when the box emailed the receipt, on %s",
+      "says nothing of a printer when the box's answer carries no receipt print, on %s",
       async (way) => {
         const el = await refunded(way, roleOf("receipt", null, [BAR]), null);
         expect(printerSaid(el)).toBe("");

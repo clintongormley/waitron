@@ -3125,26 +3125,22 @@ describe("the end screen says how the corrective full invoice went", () => {
   });
 });
 
-describe("the end screen says when this device cannot print a receipt correction", () => {
+describe("the end screen says when a filed correction's receipt did not print", () => {
   const BAR = equipmentItem("p1", "Bar printer");
   const READY = roleOf("receipt", BAR, [BAR]);
   const UNASSIGNED = roleOf("receipt", null, [BAR]);
   const ALL_BACK = { ...OPEN, moneyBack: "6.05", left: "0.00" };
   const FILED = { ...ALL_BACK, state: "filed" as const, correctiveSaleId: "corrective-1" };
   const NOT_QUEUED_HERE: CorrectionReceiptPrint = { status: "not_queued", thisDevice: true };
-  const FILED_BY_CARD = { ...FILED, legs: [refundOf("sale-1", CARD_ASK)] };
-  const PRINTED_BY_CARD = { ...FILED_BY_CARD, receiptPrint: NOT_QUEUED_HERE };
-  const PRINT_QUEUED: CorrectionReceiptPrint = {
-    status: "queued",
-    jobId: "job-1",
-    canRetry: false,
-    thisDevice: true,
+  /** As every read after the filing's own answer says it. */
+  const NOT_QUEUED_LATER: CorrectionReceiptPrint = { status: "not_queued", thisDevice: false };
+  const READ_AFTER_CARD = {
+    ...FILED,
+    legs: [refundOf("sale-1", CARD_ASK)],
+    receiptPrint: NOT_QUEUED_LATER,
   };
-  const PRINT_FAILED: CorrectionReceiptPrint = {
-    ...PRINT_QUEUED,
-    status: "failed",
-    canRetry: true,
-  };
+  const PRINT_QUEUED: CorrectionReceiptPrint = { status: "queued", thisDevice: true };
+  const PRINT_FAILED: CorrectionReceiptPrint = { status: "failed", thisDevice: true };
   /** Finish on a correction whose money is all back, the box answering `answer`, on a device whose
    * receipt printer read `receiptPrinter`. */
   async function finished(
@@ -3168,6 +3164,7 @@ describe("the end screen says when this device cannot print a receipt correction
   }
   const finishedWords = () => t("give_back.refunded_any").replace("{amount}", "€6.05");
   const NOT_ASSIGNED = "No receipt printer is assigned to this device.";
+  const COULD_NOT_PRINT = "Receipt could not print";
   /** The red line above the window's buttons. */
   const redLine = (el: TillGiveBackUnderWay) => {
     const row = foot(el).querySelector("wt-form-actions");
@@ -3200,10 +3197,12 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
-  /** The answer to a request that filed the correction its card refund is part of. */
+  /** The answer to a request that filed the correction its card refund is part of, the box
+   * queuing nothing for it. */
   const filing = (refund: TenderRefundView): TenderRefundView => ({
     ...refund,
     filedCorrection: true,
+    receiptPrint: NOT_QUEUED_HERE,
   });
 
   it("says so when this window's card refund files the correction", async () => {
@@ -3214,7 +3213,7 @@ describe("the end screen says when this device cannot print a receipt correction
     api.refundTransaction.mockImplementationOnce(async (saleId, request) =>
       filing(refundOf(saleId, request)),
     );
-    api.getInvoiceCorrection.mockResolvedValue(PRINTED_BY_CARD);
+    api.getInvoiceCorrection.mockResolvedValue(READ_AFTER_CARD);
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(api.refundTransaction).toHaveBeenCalledOnce();
@@ -3228,7 +3227,7 @@ describe("the end screen says when this device cannot print a receipt correction
       CASH_ROW,
       { ...CARD_ROW, pendingRefundId: "refund-1" },
     ]);
-    api.getInvoiceCorrection.mockResolvedValueOnce(CARD_WAITING).mockResolvedValue(PRINTED_BY_CARD);
+    api.getInvoiceCorrection.mockResolvedValueOnce(CARD_WAITING).mockResolvedValue(READ_AFTER_CARD);
     api.retryTenderRefund.mockResolvedValue(filing(refundOf("sale-1", CARD_ASK)));
     const { el } = await mount(CARD_WAITING, api, EVERY_METHOD, undefined, {
       receiptPrinter: UNASSIGNED,
@@ -3240,7 +3239,7 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
-  it("says nothing of a printer when the answer that filed is for a card refund outside this correction", async () => {
+  it("says the receipt could not print, not this till's printer, when the card answer that filed is for a refund outside this correction", async () => {
     const api = fakeApi();
     const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
       receiptPrinter: UNASSIGNED,
@@ -3249,36 +3248,11 @@ describe("the end screen says when this device cannot print a receipt correction
       ...filing(refundOf(saleId, request)),
       id: "refund-elsewhere",
     }));
-    api.getInvoiceCorrection.mockResolvedValue(FILED_BY_CARD);
+    api.getInvoiceCorrection.mockResolvedValue(READ_AFTER_CARD);
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe("");
-  });
-
-  it("says nothing of a printer when the box files the correction after a card refund whose answer did not file it", async () => {
-    const api = fakeApi();
-    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
-      receiptPrinter: UNASSIGNED,
-    });
-    api.getInvoiceCorrection.mockResolvedValue(FILED_BY_CARD);
-    press(el, "card");
-    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
-    expect(api.refundTransaction).toHaveBeenCalledOnce();
-    expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe("");
-  });
-
-  it("says nothing of a printer when Check again reads the correction filed", async () => {
-    const api = fakeApi();
-    const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
-      receiptPrinter: UNASSIGNED,
-    });
-    api.getInvoiceCorrection.mockResolvedValue(FILED);
-    press(el, "check");
-    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
-    expect(outcome(el)).toBe(finishedWords());
-    expect(redLine(el)).toBe("");
+    expect(redLine(el)).toBe(COULD_NOT_PRINT);
   });
 
   it("says no receipt printer is available to a device that may not print receipts", async () => {
@@ -3363,8 +3337,6 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(redLine(el)).toBe(NOT_ASSIGNED);
   });
 
-  const COULD_NOT_PRINT = "Receipt could not print";
-
   it("says the receipt could not print when the box queued nothing though the printer is ready", async () => {
     const el = await finished(READY, { receiptPrint: NOT_QUEUED_HERE });
     expect(outcome(el)).toBe(finishedWords());
@@ -3390,7 +3362,7 @@ describe("the end screen says when this device cannot print a receipt correction
     press(el, "finish");
     await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.uw_unknown_end")));
     await vi.waitFor(() => expect(idle(el)).toBe(true));
-    api.getInvoiceCorrection.mockResolvedValue({ ...FILED, receiptPrint: NOT_QUEUED_HERE });
+    api.getInvoiceCorrection.mockResolvedValue({ ...FILED, receiptPrint: NOT_QUEUED_LATER });
     press(el, "check");
     await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
     expect(outcome(el)).toBe(finishedWords());
@@ -3412,7 +3384,7 @@ describe("the end screen says when this device cannot print a receipt correction
     expect(redLine(el)).toBe(COULD_NOT_PRINT);
   });
 
-  it("says nothing of a printer when the box emailed the receipt", async () => {
+  it("says nothing of a printer when the box's answer carries no receipt print", async () => {
     const el = await finished(UNASSIGNED);
     expect(outcome(el)).toBe(finishedWords());
     expect(redLine(el)).toBe("");

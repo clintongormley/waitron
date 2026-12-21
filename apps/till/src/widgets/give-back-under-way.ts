@@ -198,6 +198,10 @@ export class TillGiveBackUnderWay extends LitElement {
   #approverRight?: GiveBackRight;
   #lastHeld = false;
   #printerAtFiling?: RoleEquipment;
+  /** The correction an answer to this window's own request said it filed through this device, and
+   * the card refunds whose answer said so of theirs; a later read never says so. */
+  #filedHere: string | null = null;
+  readonly #filedBy = new Set<string>();
   #focused = false;
 
   override connectedCallback(): void {
@@ -503,6 +507,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   #answered(correction: InvoiceCorrectionView): void {
     if (correction.state === "filed") this.#printerAtFiling = this.receiptPrinter;
+    if (correction.receiptPrint?.thisDevice === true) this.#filedHere = correction.id;
     this.current = correction;
   }
   /** The card's payment is read again first: it may have changed since the window read it. */
@@ -554,6 +559,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.#answers.set(result.id, result);
     if (ours) this.#sentHere.add(result.id);
     if (result.filedCorrection) this.#printerAtFiling = this.receiptPrinter;
+    if (result.receiptPrint?.thisDevice === true) this.#filedBy.add(result.id);
     if (result.state !== "pending") this.#asked = true;
     if (result.state === "failed")
       this.message =
@@ -773,9 +779,14 @@ export class TillGiveBackUnderWay extends LitElement {
     );
   }
   #printerRefusal(): string {
-    if (this.current.receiptPrint === undefined) return "";
+    const print = this.current.receiptPrint;
+    if (print === undefined) return "";
     this.#printerAtFiling ??= this.receiptPrinter;
-    return filingReceiptNote(this.current.receiptPrint, this.#printerAtFiling);
+    const thisDevice =
+      print.thisDevice ||
+      this.#filedHere === this.current.id ||
+      this.current.legs.some(({ id }) => this.#filedBy.has(id));
+    return filingReceiptNote({ ...print, thisDevice }, this.#printerAtFiling);
   }
   /** The buttons the window pins in its foot for what this view shows. */
   #foot(): RefundFoot {
