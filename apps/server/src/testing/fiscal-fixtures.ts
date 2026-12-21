@@ -13,11 +13,11 @@ import { sql } from "drizzle-orm";
 
 /**
  * The sale's issue instant, carrying the `+01:00` that `issued_offset_minutes` (60) records. The
- * registro stores the same instant as a UTC `Date`; the offset survives in `offset_minutos`.
+ * record stores the same instant as a UTC `Date`; the offset survives in `offset_minutos`.
  */
 const ISSUED_AT = "2026-07-20T19:20:30+01:00";
 
-/** Deployment-environment stamp carried on a registro (stored verbatim, never HASHED — CLAUDE.md §5). */
+/** Deployment-environment stamp carried on a record (stored verbatim, never HASHED — CLAUDE.md §5). */
 export type Entorno = "production" | "preproduction";
 
 /** The FK closure a `verifactu_records` row hangs off. */
@@ -28,7 +28,7 @@ export interface FiscalIds {
   sifId: string;
 }
 
-/** A seeded registro plus the parent ids it references. */
+/** A seeded record plus the parent ids it references. */
 export interface SeededFiscalRegistro extends FiscalIds {
   registroId: string;
   huella: string;
@@ -37,7 +37,7 @@ export interface SeededFiscalRegistro extends FiscalIds {
 }
 
 // verifactu_identities carries UNIQUE (nif, id_sistema_informatico, numero_instalacion) and a suite shares
-// one database, so each seed call takes a distinct numero_instalacion. Only the FIRST call in a
+// one database, so each seed call takes a distinct installation number. Only the FIRST call in a
 // database sets the taxpayer's tax id.
 let seedSeq = 0;
 
@@ -118,7 +118,7 @@ export async function seedFiscalParents(
   return ids;
 }
 
-/** The four-part Encadenamiento pointer to the predecessor registro. */
+/** The four fields identifying the previous record. */
 export interface AnteriorPointer {
   idEmisorFactura: string;
   numSerieFactura: string;
@@ -132,7 +132,7 @@ export interface RegistroOptions {
   id?: string;
   /** deployment environment stamped on the row — stored verbatim, never hashed. Default "production". */
   entorno?: Entorno;
-  /** The 64-char huella. Default `"F".repeat(64)`. */
+  /** The 64-character fingerprint. Default `"F".repeat(64)`. */
   huella?: string;
   /** verifactu_records.secuencia. Default 1. */
   secuencia?: number;
@@ -152,7 +152,7 @@ export interface RegistroOptions {
 
 /**
  * Inserts one `verifactu_records` row against the given parent `ids`. Vary `secuencia` / `numSerie`
- * per row so two registros do not trip verifactu_records_identidad_uq / verifactu_records_node_secuencia_uq.
+ * per row so two records do not trip verifactu_records_identidad_uq / verifactu_records_node_secuencia_uq.
  *
  * `entorno` is ALWAYS set: the invariant is that entorno is never HASHED, not that it is never
  * stored — a mirror must carry it so `drain` on the far side can still refuse the wrong environment.
@@ -268,11 +268,11 @@ export function acceptFiledRecords(db: Database): void {
 }
 
 export interface SeedFiscalRegistroOptions extends SeedParentsOptions, RegistroOptions {
-  /** Also seed an `verifactu_submissions` sidecar row for this registro. `true` → estado 'pendiente'. */
+  /** Also seed an `verifactu_submissions` sidecar row for this record. `true` → estado 'pendiente'. */
   envio?: boolean | { estado?: string };
 }
 
-/** Seeds the registro, its parents and, optionally, its submission. */
+/** Seeds the record, its parents and, optionally, its submission. */
 export async function seedFiscalRegistro(
   db: Database,
   opts: SeedFiscalRegistroOptions = {},
