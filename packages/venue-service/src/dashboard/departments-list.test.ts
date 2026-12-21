@@ -580,7 +580,7 @@ describe("department list", () => {
         ...find(el, '[data-row-key="department:d1"]')!.querySelectorAll('[part="setup-issue"]'),
       ];
       const button = described!.querySelector("wt-button")!;
-      const control = button.shadowRoot!.querySelector("button")!;
+      const control = button.shadowRoot!.querySelector("a")!;
       const text = document.createRange();
       text.selectNodeContents(button);
       const words = text.getBoundingClientRect();

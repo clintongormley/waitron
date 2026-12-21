@@ -183,6 +183,7 @@ export function alertButtonTemplates(
           size="sm"
           variant="secondary"
           data-test="alert-go-to"
+          ?data-keep-open=${!!href}
           .href=${href}
           data-own-click
           @click=${(e: MouseEvent) => {

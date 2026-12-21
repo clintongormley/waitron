@@ -127,6 +127,8 @@ export class AppearanceScreen extends LitElement {
     return this.renderRoot.querySelector<LookCard>("dashboard-look-card");
   }
 
+  readonly #editTheme = (id: string) => this.#edit({ id });
+
   #edit(target: ThemeEdit): void {
     if ("kind" in target) {
       this.#themeLinkRefusal.clear();
@@ -270,7 +272,7 @@ export class AppearanceScreen extends LitElement {
                 t("action.close"),
               )}
               <dashboard-look-card
-                .editTheme=${(id: string) => this.#edit({ id })}
+                .editTheme=${this.#editTheme}
                 .api=${this.api}
                 .list=${this.list}
                 .canEdit=${this.canEdit}

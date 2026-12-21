@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { captureAppLinks } from "@waitron/ui";
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import { VenueServiceApi, type FloorZone, type VenueServiceView } from "./client.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
@@ -190,7 +191,8 @@ it("names a missing department description and asks for it without activating th
     ),
   ).toBe(true);
   expect(description).not.toHaveBeenCalled();
-  await userEvent.click(action!);
+  onTestFinished(captureAppLinks(el, () => true));
+  await userEvent.click(action!.shadowRoot!.querySelector("a")!);
   expect(description.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { departmentId: "d1" },
   ]);

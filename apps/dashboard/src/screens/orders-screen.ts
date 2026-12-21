@@ -512,12 +512,7 @@ export class OrdersScreen extends LitElement {
                       disabled: false,
                       icon: "menu-open",
                       content: t("orders.view"),
-                      open: (link) => {
-                        const trigger = link
-                          .closest("wt-row-actions")!
-                          .shadowRoot!.querySelector<HTMLButtonElement>('button[part="trigger"]')!;
-                        void this.#openDetails(row.id, trigger);
-                      },
+                      open: (link) => void this.#openDetails(row.id, link),
                     })}<wt-button
                       icon="menu-print"
                       @click=${(event: Event) => {

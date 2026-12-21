@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtDialog, WtRowActions } from "@waitron/ui";
+import { captureAppLinks, type WtButton, type WtDialog, type WtRowActions } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { deriveTheme } from "@waitron/ui-core/theme/waitron";
@@ -622,7 +622,8 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     await settle(el);
     expect(lookQ(el, "form")).toBeNull();
     expect(location.pathname).toBe("/appearance");
-    await userEvent.click(edit);
+    onTestFinished(captureAppLinks(el, () => true, vi.fn()));
+    await userEvent.click(edit.shadowRoot!.querySelector("a")!);
     await expect.poll(() => location.pathname).toBe("/appearance/theme/t-lucia");
     expect(themesCard(el)!.editingId).toBe("t-lucia");
     expect(lookQ(el, "form")).not.toBeNull();

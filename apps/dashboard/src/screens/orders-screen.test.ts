@@ -948,7 +948,7 @@ describe("dashboard Orders", () => {
     expect(el.shadowRoot!.querySelector("dashboard-order-detail-dialog")?.orderId).toBe(ROW.id);
   });
 
-  it("View details shares the filtered row link and leaves Ctrl-click to the browser", async () => {
+  it("View details shares the filtered row link and leaves modified clicks to the browser", async () => {
     history.replaceState(null, "", "/orders/status/paid/q/gin%20");
     const { el } = await loaded();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
@@ -959,7 +959,7 @@ describe("dashboard Orders", () => {
     const view = menu.querySelector<HTMLAnchorElement>("a[href]");
     expect(view?.pathname).toBe(`/orders/order/${ROW.id}/status/paid/q/gin%20`);
     const detail = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
-    await userEvent.click(view!, { modifiers: ["Control"] });
+    await userEvent.click(view!, { modifiers: ["Meta"] });
     expect(location.pathname).toBe("/orders/status/paid/q/gin%20");
     expect(detail.orderId).not.toBe(ROW.id);
     if (!view!.getClientRects().length) await userEvent.click(trigger);

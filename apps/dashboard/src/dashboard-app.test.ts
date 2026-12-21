@@ -9730,6 +9730,7 @@ describe("alerts in the shell", () => {
     const button = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
     const link = button.shadowRoot!.querySelector("a");
     expect(link?.getAttribute("href")).toBe(`/orders/order/${orderId}`);
+    link!.focus();
     for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
       const click = new MouseEvent("click", {
         bubbles: true,
@@ -9740,6 +9741,7 @@ describe("alerts in the shell", () => {
       expect(button.dispatchEvent(click)).toBe(true);
       await flush(el);
       expect(panel(el).matches(":popover-open")).toBe(true);
+      expect(link!.matches(":focus")).toBe(true);
       expect(location.pathname).toBe("/orders/status/open");
       expect(getOrder).not.toHaveBeenCalled();
     }
