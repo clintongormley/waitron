@@ -1,3 +1,4 @@
+import { addExtraList } from "./testing/working-order.test-support.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { updateProduct } from "@waitron/menu";
@@ -1202,6 +1203,32 @@ describe("move a counter order into a party", () => {
       params: { zoneId: v.tables.zoneId, menuItemId, reason: "allergens" },
     });
     expect(await snapshot([], [id], [tableId])).toEqual(before);
+  });
+
+  it("names the missing extra from the parked dish when changing menus", async () => {
+    const tableId = await v.table("No topping");
+    const id = randomUUID();
+    const { listId, productId } = await inTx(v, (tx) =>
+      addExtraList(tx, v.productId("Flan"), "Cream"),
+    );
+    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Flan", "5.00");
+    const lines = [
+      { menuItemId, quantity: "1", extras: [{ listId, picks: [{ productId, quantity: 1 }] }] },
+    ];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({
+      code: "service_zone.offer_not_allowed",
+      params: { menuItemId, reason: "extra", extraId: productId },
+    });
   });
 
   it("keeps a discounted dish parked when a table draft cannot carry its discount", async () => {

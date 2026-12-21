@@ -890,7 +890,7 @@ If you start in **Menu** without a table, tap **Send** when you know where the o
   **Seat**, whichever appears. Tap **No guests** to skip the count. At a pay-later table,
   unchanged dishes that can all go now go straight to the kitchen. If you see a request
   to check the order, review the dishes and prices on the bill and tap **Send** again.
-- For collection, check the counter beside **A name**. Tap **A name** and enter the customer’s
+- If your device has a counter, tap **A name** for collection. Enter the customer’s
   name. If you see **Which counter?**, choose where the customer will collect the order.
   Tap **Send**. If the price changes, check the new price and tap **Send** again.
 

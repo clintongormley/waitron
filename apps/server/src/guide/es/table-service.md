@@ -935,7 +935,7 @@ Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pe
   Si se cobra después y todos los platos pueden salir ya sin cambios, se envían directamente
   a cocina. Si se te pide que revises el pedido, comprueba los platos y los precios en la
   cuenta y vuelve a tocar **Enviar**.
-- Para pedidos de recogida, comprueba el mostrador que aparece junto a **Un nombre**.
+- Si el dispositivo tiene mostrador, puedes elegir la recogida en el mostrador.
   Toca **Un nombre** e introduce el nombre del cliente. Si ves **¿Qué mostrador?**, elige
   dónde recogerá el pedido. Toca **Enviar**. Si cambia el precio, revisa el nuevo importe
   y vuelve a tocar **Enviar**.
