@@ -612,11 +612,11 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     },
   );
 
-  it("with tips off only Give back is offered", async () => {
+  it("with tips off Keep is offered beside Give back", async () => {
     const el = await mountScreen({ bills: [overpaidBill], billBalance: overpaidBalance });
 
     expect(el.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).not.toBeNull();
   });
 
   it("stacks the two refund choices on a phone and fits equal buttons side by side at till width", async () => {
@@ -702,7 +702,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     },
   );
 
-  it("a bill that comes to nothing is offered Give back but not Keep as tip", async () => {
+  it("a bill that comes to nothing offers both actions", async () => {
     const el = await mountScreen({
       bills: [{ ...overpaidBill, total: "0.00", overpaid: "15.00" }],
       billBalance: balance({
@@ -716,7 +716,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     });
 
     expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("15.00")}`);
-    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
   });
 
@@ -785,7 +785,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
 
     await press(el, "[data-keep-as-tip]");
 
-    expect(asked).toEqual([{ overpaid: "5.00", tip: "5.00" }]);
+    expect(asked).toEqual([{ overpaid: "5.00" }]);
   });
 
   it("Keep as tip is quiet while it is out", async () => {

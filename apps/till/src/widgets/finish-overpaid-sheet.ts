@@ -9,7 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { keptAsTip, overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
+import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -65,7 +65,6 @@ interface OverpaidBlock {
   waiting: boolean;
   status: string;
   refund?: () => void;
-  tip?: string;
   keep?: () => void;
 }
 
@@ -81,7 +80,6 @@ export function overpaidSettlementBlock(
             busy: block.busy,
             onGiveBack: block.refund,
             onKeepAsTip: block.keep,
-            tip: block.tip,
           })
         : nothing
     }
@@ -93,9 +91,9 @@ export function finishOverpaidBlocks(
   bills: readonly PartyBill[],
   balances: ReadonlyMap<string, BillBalance | undefined>,
   options: {
-    tipsEnabled: boolean;
+    takesPayment: boolean;
     disabled: boolean;
-    ask: (id: string, excess: string, tip?: string) => () => void;
+    ask: (id: string, excess: string, action: "keep" | "refund") => () => void;
   },
 ): { blocks: OverpaidBlock[]; pending: boolean } {
   let pending = false;
@@ -115,8 +113,6 @@ export function finishOverpaidBlocks(
     if (excess === null) return [];
     const payments = balance === undefined ? [] : liveRefundPayments(balance, waiting !== "");
     const refund = payments.length > 0;
-    const tip =
-      options.tipsEnabled && balance !== undefined ? keptAsTip(balance, excess) : undefined;
     const label = billNumberLabel(bill);
     return [
       {
@@ -129,9 +125,8 @@ export function finishOverpaidBlocks(
         status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
-        refund: refund ? options.ask(id, excess) : undefined,
-        tip,
-        keep: tip === undefined ? undefined : options.ask(id, excess, tip),
+        refund: refund ? options.ask(id, excess, "refund") : undefined,
+        keep: refund && options.takesPayment ? options.ask(id, excess, "keep") : undefined,
       },
     ];
   });

@@ -1134,8 +1134,8 @@ is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
 screen and prints it, or lists dishes not yet served.
 
-If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund**, or **Keep as tip**
-when offered. **Keep as tip** shows what the card payments can hold. Refund any excess that remains.
+If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
+Keep as tip records the whole overpayment, who kept it and when.
 When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, or the guests leave before anything is served, select their bill,
@@ -1820,9 +1820,9 @@ Use your browser’s Back button or gesture to return from **Refund** to **Pay**
 If a refused change to the bill opens **Refund** over **Pay**, Back, **Cancel** or Esc takes you
 back to **Pay**. Go Back again to return to the bill.
 While Pay shows **Check again**, close Refund with **Cancel** or Esc.
-If the venue takes tips, **Keep €5.00 as tip** keeps the excess as a tip on the bill's card
-payments. It offers only what they can hold, and is not shown on a bill paid in cash only: refund
-the rest.
+If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep €5.00 as tip**.
+This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
+the venue has turned off tips at payment.
 
 When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**
 and **Confirm payment** for €0.00 to close it.

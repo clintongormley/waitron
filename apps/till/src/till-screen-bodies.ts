@@ -92,7 +92,7 @@ export class TillScreenBodies {
         .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
         .overpaidBusy=${this.options.overpaidBusy()}
         .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}
-        .keepsTips=${this.options.tipsEnabled() && this.options.bill.permissions.includes("payment.take")}
+        .keepsTips=${this.options.bill.permissions.includes("payment.take")}
         .cardProvider=${this.options.cardReader()}
         .takesCash=${this.options.takesCash()}
         .takesManualCard=${this.options.bill.capabilities.includes("hand-keyed-card-payment")}

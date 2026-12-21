@@ -75,7 +75,7 @@ export interface FinishTableHost {
   set finishRefused(value: boolean);
   set errorKey(value: CounterError | undefined);
   readError(): CounterError | undefined;
-  tipsEnabled(): boolean;
+  takesPayment(): boolean;
   tableTitle(): string;
   orderShowing(): boolean;
   update(): void;
@@ -271,7 +271,7 @@ export class FinishTable {
     open: OverpaidFinish,
     id: string,
     excess: string,
-    tip: string | undefined,
+    action: "keep" | "refund",
   ): Promise<void> {
     if (
       this.#overpaid !== open ||
@@ -288,7 +288,7 @@ export class FinishTable {
     if (this.host.activeTabId !== id) await this.host.switchBill(id);
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     if (this.host.activeTabId === id) {
-      if (tip === undefined) {
+      if (action === "refund") {
         open.refunding = true;
         const opened = await this.host.refund(excess, true);
         if (opened && open.refunding) {
@@ -297,7 +297,7 @@ export class FinishTable {
           return;
         }
         open.refunding = false;
-      } else await this.host.keepTip({ overpaid: excess, tip });
+      } else await this.host.keepTip({ overpaid: excess });
     }
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     const error = this.host.readError();
@@ -310,14 +310,14 @@ export class FinishTable {
   #renderOverpaid(): TemplateResult | typeof nothing {
     const open = this.#overpaid;
     if (open === undefined || open.refunding) return nothing;
-    const ask = (id: string, excess: string, tip?: string) => () => {
-      const settle = () => this.#settleOverpaid(open, id, excess, tip);
+    const ask = (id: string, excess: string, action: "keep" | "refund") => () => {
+      const settle = () => this.#settleOverpaid(open, id, excess, action);
       if (id === this.host.activeTabId) void settle();
       else this.host.requestLeave(settle);
     };
     const bills = shownBills(this.host.partyBills);
     const { blocks, pending } = finishOverpaidBlocks(bills, open.balances, {
-      tipsEnabled: this.host.tipsEnabled(),
+      takesPayment: this.host.takesPayment(),
       disabled: open.activity !== undefined || open.retry,
       ask,
     });

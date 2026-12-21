@@ -5444,7 +5444,7 @@ export class TillApp extends LitElement {
       set finishRefused(value: boolean) {
         app.finishRefused = value;
       },
-      tipsEnabled: () => app.tipsEnabled,
+      takesPayment: () => app.permissions.includes("payment.take"),
       tableTitle: () => app.#activeTableTitle(),
       orderShowing: () => app.#orderScreenShown(),
       readError: () => app.errorKey,
@@ -5871,7 +5871,7 @@ export class TillApp extends LitElement {
   }
 
   /** The server records no submission, so each tap sends a new id and a lost answer is never sent
-   * again; the bill is read again whatever the answer, so a changed excess or tip shows its new
+   * again; the bill is read again whatever the answer, so a changed excess shows its new
    * amount. */
   async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const billId = this.activeTabId;

@@ -12,6 +12,8 @@ import {
   finishBlocker,
   paymentsHoldMoney,
   printBillOffered,
+  refundNeed,
+  refundNeedsApproval,
   shownBills,
   stillOwed,
   stillToPay,
@@ -522,4 +524,15 @@ describe("paymentsHoldMoney", () => {
     for (const [name, payments, expected] of cases)
       expect([name, paymentsHoldMoney(payments)]).toEqual([name, expected]);
   });
+});
+
+it("requires Give cash refunds only when a same-day cash refund includes the kept tip", () => {
+  const payment = paymentOf({
+    tip: "2.00",
+    refundNeeds: { inCash: "payment.take", tipInCash: "sale.refund" },
+  });
+  expect(refundNeed(payment, false, true)).toBe("sale.refund");
+  expect(refundNeedsApproval(payment, false, ["payment.take"], true)).toBe(true);
+  expect(refundNeedsApproval(payment, false, ["sale.refund"], true)).toBe(false);
+  expect(refundNeedsApproval(payment, false, ["payment.take"], false)).toBe(false);
 });

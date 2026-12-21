@@ -2965,7 +2965,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(keepOverpaidAsTip).toHaveBeenCalledExactlyOnceWith(
         "wo-1",
         expect.stringMatching(/^[0-9a-f-]{36}$/),
-        { overpaid: "5.00", tip: "5.00" },
+        { overpaid: "5.00" },
         expect.anything(),
       );
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-1", { ifOwed: true });
@@ -2991,24 +2991,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el, 6);
 
       expect(text(appRefusal(el))).toBe(codeMessage("bill.overpaid_changed"));
-    });
-
-    it("at the Counter Keep as tip refused because the card payments' tip changed says so in its own words", async () => {
-      const el = await leftOverpaid(
-        {
-          keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.tip_changed", status: 409 }),
-        },
-        ["payment.take"],
-        false,
-        cardPaymentOf({ applied: "95.00" }),
-      );
-
-      counter(el)
-        .shadowRoot!.querySelector<HTMLElement>("[data-overpaid] [data-keep-as-tip]")!
-        .click();
-      await flush(el, 6);
-
-      expect(text(appRefusal(el))).toBe(codeMessage("bill.tip_changed"));
     });
 
     it("at the Counter the overpaid amount shown and sent is the bill balance's, read once", async () => {
@@ -3055,7 +3037,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       notice!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
       await flush(el, 6);
 
-      expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "7.00", tip: "7.00" });
+      expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "7.00" });
     });
 
     it("at the Counter Retry recovers an overpaid order after its balance read times out", async () => {
@@ -3963,7 +3945,7 @@ describe("till-app: a bill paid more than it comes to", () => {
     ];
     expect(billId).toBe("wo-4");
     expect(submissionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(ask).toEqual({ overpaid: "5.00", tip: "5.00" });
+    expect(ask).toEqual({ overpaid: "5.00" });
     expect(getPartyBills.mock.calls.length).toBeGreaterThan(reads);
     const row = order.shadowRoot!.querySelector('[data-switch-bill="wo-4"]')!;
     expect(billChoiceText(row, "value")).toBe(t("table.bill_paid"));
@@ -4039,72 +4021,9 @@ describe("till-app: a bill paid more than it comes to", () => {
     keep().click();
     await flush(el, 6);
 
-    expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "5.00", tip: "5.00" });
+    expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "5.00" });
     expect(text(banner(el))).toContain(codeMessage("bill.overpaid_changed"));
     expect(text(keep())).toContain(money("15.00"));
-  });
-
-  it("Keep as tip refused because the card payments now hold less of the same excess says so and shows the new tip to confirm", async () => {
-    let balance = tippableBalance;
-    const keepOverpaidAsTip = vi.fn<TillApi["keepOverpaidAsTip"]>(async () => {
-      balance = {
-        ...tippableBalance,
-        payments: [
-          cardPaymentOf({ id: "card-1", applied: "2.00" }),
-          paymentOf({ id: "cash-1", applied: "13.00", tendered: "13.00" }),
-        ],
-      };
-      throw { code: "bill.tip_changed", status: 409 };
-    });
-    const { el } = await mountApp({
-      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn(async () => balance),
-      keepOverpaidAsTip,
-    });
-    const order = await openTable(el, ["payment.take"]);
-    await flush(el);
-    const keep = () => order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!;
-
-    keep().click();
-    await flush(el, 6);
-
-    expect(keepOverpaidAsTip.mock.calls[0]![2]).toEqual({ overpaid: "5.00", tip: "5.00" });
-    expect(text(banner(el))).toContain(codeMessage("bill.tip_changed"));
-    expect(text(banner(el))).not.toContain(codeMessage("bill.overpaid_changed"));
-    expect(text(keep())).toContain(money("2.00"));
-    keep().click();
-    await flush(el, 6);
-    expect(keepOverpaidAsTip.mock.calls[1]![2]).toEqual({ overpaid: "5.00", tip: "2.00" });
-  });
-
-  it("Keep as tip refused on a bill that comes to nothing says why in its own words", async () => {
-    const { el } = await mountApp({
-      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
-      keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.tip_needs_a_sale", status: 409 }),
-    });
-    const order = await openTable(el, ["payment.take"]);
-    await flush(el);
-
-    order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
-    await flush(el, 6);
-
-    expect(text(banner(el))).toContain(codeMessage("bill.tip_needs_a_sale"));
-  });
-
-  it("Keep as tip refused as no card payment can hold the tip says why in its own words", async () => {
-    const { el } = await mountApp({
-      getPartyBills: vi.fn().mockResolvedValue([overpaidRow]),
-      getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
-      keepOverpaidAsTip: vi.fn().mockRejectedValue({ code: "bill.tip_needs_card", status: 409 }),
-    });
-    const order = await openTable(el, ["payment.take"]);
-    await flush(el);
-
-    order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
-    await flush(el, 6);
-
-    expect(text(banner(el))).toContain(codeMessage("bill.tip_needs_card"));
   });
 
   it("Back, Cancel and Escape from Give back return to the same table bill", async () => {

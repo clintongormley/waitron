@@ -429,6 +429,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   refundNeeds?: {
     toCard?: "payment.take" | "sale.refund";
     inCash: "payment.take" | "sale.refund";
+    tipInCash?: "payment.take" | "sale.refund";
   };
   /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
@@ -451,10 +452,8 @@ export interface CaptureWarning {
   reportedAmount: string;
 }
 
-/** What Keep as tip showed staff: the bill's excess, and the tip it would keep of it. */
 export interface KeepAsTipAsk {
   overpaid: string;
-  tip: string;
 }
 
 export interface BillBalance {
@@ -723,8 +722,6 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Keeps `ask.tip` of what an overpaid bill took above its total, `ask.overpaid`, as a tip, both
-   * as staff saw them → `POST /api/working-orders/:id/overpaid/keep-as-tip`. */
   keepOverpaidAsTip(
     billId: string,
     submissionId: string,
@@ -734,7 +731,7 @@ export class PaymentsApi extends KitchenApi {
     return this.#request(
       `/api/working-orders/${billId}/overpaid/keep-as-tip`,
       "POST",
-      { submissionId, overpaid: ask.overpaid, tip: ask.tip },
+      { submissionId, overpaid: ask.overpaid },
       options.signal,
     );
   }

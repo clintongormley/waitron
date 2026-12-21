@@ -307,10 +307,10 @@ export class TableOrderPaySummary {
           : undefined,
       refundOutcome: this.screen.refundOutcome,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
-      tipsEnabled: this.screen.tipsEnabled && this.screen.takesPayment,
+      takesPayment: this.screen.takesPayment,
       busy: this.screen.overpaidBusy,
       onGiveBack: (excess) => this.options.dispatch("table-give-back", { excess }),
-      onKeepAsTip: (overpaid, tip) => this.options.dispatch("keep-as-tip", { overpaid, tip }),
+      onKeepAsTip: (overpaid) => this.options.dispatch("keep-as-tip", { overpaid }),
     });
   }
 

@@ -1195,9 +1195,9 @@ sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
 en pantalla y la imprime, o muestra los platos aún sin servir.
 
-Si una cuenta se ha pagado de más, resuélvela en la ventana **Cerrar mesa**. Elige **Devolver** o, si
-está disponible, **Dejar de propina**. Este botón muestra cuánto admiten los pagos con tarjeta.
-Devuelve el exceso que quede. Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
+Si una cuenta se ha pagado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
+Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
+Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
 Si un cliente se va sin pagar, o los clientes se van antes de que se sirva nada, selecciona su
 cuenta, abre **⋮** y elige **Cerrar sin cobrar**. Muestra los platos de la cuenta
@@ -1927,9 +1927,9 @@ Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Co
 Si un cambio rechazado en la cuenta abre **Devolver** sobre **Cobrar**, Atrás, **Cancelar** o Esc
 te devuelve a **Cobrar**. Vuelve atrás otra vez para regresar a la cuenta.
 Mientras **Cobrar** muestra **Comprobar de nuevo**, cierra la devolución con **Cancelar** o Esc.
-Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina en los pagos
-con tarjeta de la cuenta. Ofrece solo lo que esos pagos pueden llevar y no aparece en una cuenta
-pagada solo en efectivo: devuelve el resto.
+Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige **Dejar 5,00 € de propina**.
+Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
+Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.

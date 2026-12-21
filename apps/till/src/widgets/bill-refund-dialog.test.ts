@@ -1226,3 +1226,13 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     },
   );
 });
+
+it("shows the PIN step for a full cash refund with a kept tip but not a meal-only part", async () => {
+  const el = await mount({
+    payment: paymentOf({ applied: "48.00", tip: "2.00" }),
+    needsApproval: { card: false, cash: false, tipInCash: true },
+  });
+  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
+  await pick(el, "part");
+  expect(root(el).querySelector("[data-refund-next]")).toBeNull();
+});
