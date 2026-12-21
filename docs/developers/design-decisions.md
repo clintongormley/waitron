@@ -247,6 +247,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Table and bill menus, the bill switcher, Move dishes: (`menu-guests`, #5895)
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): (owner, 12 Dec 10:47, "Rest: whole-bill screen", desk `done/20261211-2322-o-5788-items-tip.md`, #5788)
+- Payment and the collection window, the choice when the card reader gives up: Approved 17 Dec 2026 09:39, "Yes, build it (Recommended)" (desk `done/20261216-1838-p-a2093-reader-gives-up.md`); no refusal when the receipt cannot be delivered, 21 Dec 2026 09:20, "If we can't print then we add an alert, but we can still use count as paid" (desk `done/20261221-0506-e-a2092-3b-land.md`); lane P's reads 2, 3 and 6 (`~/waitron-campaign-e/receipts/a2092/impeccable-finish-review-3b-2.md`, `-3.md`, `-6.md`); built in #6630.
 - Demo card reader (demo and preparation boxes): Approved 11 Dec 14:18, "Approve, use Cancel payment" (desk `done/20261211-1414-i-a2002-demo-reader-drawing.md`):
 - Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): Approved 8 Dec 20:41 (desk `done/20261208-1923-b-a1953-paid-foot.md`).
 - Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): (the watcher, 9 Dec 07:16 and 10:04, `~/waitron-campaign-o/questions.md`)
