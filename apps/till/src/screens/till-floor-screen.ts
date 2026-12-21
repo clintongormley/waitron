@@ -869,7 +869,7 @@ export class TillFloorScreen extends LitElement {
       unplaced,
       activeKey,
       showMap,
-      fitRoundCaptions: this.wideFloor,
+      fitRoundCaptions: true,
       transfers: this.wideFloor
         ? nothing
         : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey, offline),

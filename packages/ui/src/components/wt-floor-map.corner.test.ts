@@ -239,6 +239,7 @@ it("keeps the corner clear while a drag grows the plan, and after the table land
 it("draws the next room in a swipe where it will be once paged to", async () => {
   const { el } = await map(open, true, {
     reducedMotion: false,
+    fitRoundCaptions: true,
     swipeZones: { previous: undefined, next: { name: "Patio", tables: full } },
   });
   pointer(el, "pointerdown", el, 200, 5);
@@ -247,9 +248,10 @@ it("draws the next room in a swipe where it will be once paged to", async () => 
   const preview = el.shadowRoot!.querySelector<WtFloorMap>("[data-swipe-preview] wt-floor-map")!;
   await settled(preview);
   const previewed = boxes(preview);
+  expect(preview.fitRoundCaptions).toBe(true);
   expect(inCorner(preview)).toEqual([]);
   pointer(window, "pointerup", el, 200, 5);
-  const landed = await map(full);
+  const landed = await map(full, true, { fitRoundCaptions: true });
   previewed.forEach((box, i) => expect(box.top).toBeCloseTo(boxes(landed.el)[i]!.top, 1));
 });
 

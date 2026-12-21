@@ -606,7 +606,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#cash-handed-back-for-a-voided-cash-sale-is-recorded-nowhere)
 
 - **For the owner's redesign of the table screens and review of the device screens** (remaining work). Holds A893, A856, A859, A550 Join booking warnings, A672,
-  A470.
+  A470. Review round table captions and the still Forgotten ring with the floor pictures.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
 
 - **A474 — today's floor changes on the till: follow-ups (2026-10-11).** Decide whether

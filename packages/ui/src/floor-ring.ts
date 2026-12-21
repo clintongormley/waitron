@@ -61,10 +61,6 @@ export const floorRingStyles = css`
       0 0 0 calc(var(--wt-space-1) * 1.5) currentColor;
   }
 
-  .pulse.steady {
-    display: none;
-  }
-
   @media (forced-colors: active) {
     .ring {
       border: var(--wt-space-1) solid CanvasText;
@@ -93,10 +89,6 @@ export const floorRingStyles = css`
 
     .pulse.ring-fire {
       outline-style: dashed;
-    }
-
-    .pulse.steady {
-      display: block;
     }
   }
 
@@ -141,7 +133,6 @@ export function renderFloorRing(
   ></span>`;
 }
 
-/** A ring outside its box. A still forgotten ring can be shown in forced colours. */
 export function renderFloorPulse(
   pulse: FloorPulse | null,
   moving: boolean,

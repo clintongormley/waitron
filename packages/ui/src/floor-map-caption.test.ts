@@ -642,6 +642,40 @@ describe("renderCaption: the job", () => {
     expect(at(43, 100, wide).querySelector('[part="job"]')).toBeNull();
   });
 
+  it("uses separate lines for a short job and time only where both fit the circle", () => {
+    const at = (
+      round: boolean,
+      compactTime = "4m",
+      compact = "Order",
+      over: Partial<typeof base> = {},
+    ) =>
+      shown(
+        renderCaption({
+          ...base,
+          label: "3",
+          cue,
+          round,
+          width: 56,
+          height: 56,
+          ...over,
+          job: { ...job, time: "4 min ago", compact, compactTime },
+          metrics: fakeMetrics({ fitsJob: (text, width) => text.length * 8 <= width }),
+        }),
+      );
+    const split = at(true);
+    expect(split.querySelector('[part="job"]')?.textContent).toBe("Order");
+    expect(split.querySelector('[part="time"]')?.textContent).toBe("4m");
+    expect(at(false).querySelector('[part="job"]')).toBeNull();
+    expect(at(true, "1234567").querySelector('[part="time"]')).toBeNull();
+    expect(at(true, "4m", "Collect").querySelector('[part="job"]')).toBeNull();
+    const ring = at(true, "4m", "Order", { width: 50, height: 50, outlined: true });
+    expect(ring.querySelector('[part="job"]')).toBeNull();
+    const badge = at(true, "123m", "Order", { width: 54, height: 54, allergy: true });
+    expect(badge.querySelector('[part="time"]')).toBeNull();
+    const named = at(true, "4m", "Order", { label: "T1234" });
+    expect(named.querySelector<HTMLElement>('[part="name"] span')?.style.fontSize).toBe("7px");
+  });
+
   it("fits a round table's compact job in the wider band through its middle", () => {
     // Height 50: the caption is 50 × √½ ≈ 35 high, under the full job's 40; the band at the compact
     // height 30 is √(1 - (30/50)²) = 0.8 of the width, so "Order 4m" (64px) needs 0.8w - 8 ≥ 64.
@@ -660,7 +694,9 @@ describe("renderCaption: the job", () => {
     const fits = at(90);
     expect(fits.querySelector('[part="job"]')).toBeNull();
     expect(fits.querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
-    expect(at(89).querySelector('[part="caption"]')).toBeNull();
+    const oval = at(89);
+    expect(oval.querySelector('[part="job"]')?.textContent).toBe("Order");
+    expect(oval.querySelector('[part="time"]')?.textContent).toBe("4m");
   });
 
   it("takes the fill's inset off a merged table's compact job", () => {

@@ -11,7 +11,7 @@ import {
   resetPage,
   textRects,
 } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, elapsedAgo, setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
@@ -236,6 +236,86 @@ describe("till-floor-screen: the map's look", () => {
       const [word] = textRects(job()!);
       expect(word!.right).toBeLessThanOrEqual(job()!.getBoundingClientRect().right);
     } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
+  async function phoneMap(over: Partial<TableState>, extent: number) {
+    const el = await mount([
+      seated("t3", 0, {
+        today: today(0, {
+          placement: { x: 0, y: 3, width: 6, height: 6, shape: "round", rotation: 0 },
+        }),
+        ...over,
+      }),
+      free("t4", extent),
+    ]);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.useFloorFooter = true;
+    el.style.height = "720px";
+    await el.updateComplete;
+    return mapOf(el);
+  }
+
+  it("keeps the short payment request and age on a 45 px phone circle", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      const map = await phoneMap({ signals: [bill] }, 41.3);
+      const tile = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
+      await expect
+        .poll(() => tile()?.querySelector('[part="shape"]')?.getBoundingClientRect().width)
+        .toBeCloseTo(45, 0);
+      await expect.poll(() => tile()?.querySelector('[part="cue"]')?.textContent).toBe("Pay 3′");
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
+  it("keeps Tell table on a 62 px phone circle", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      const map = await phoneMap({ signals: [unavailable] }, 29.4);
+      const tile = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
+      await expect
+        .poll(() => tile()?.querySelector('[part="shape"]')?.getBoundingClientRect().width)
+        .toBeCloseTo(62, 0);
+      await expect
+        .poll(() => tile()?.querySelector('[part="job"]')?.textContent)
+        .toBe("Tell table");
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
+  it("fits a Spanish reminder inside a round phone table and speaks the full job and time", async () => {
+    const previous = currentLocale();
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      setLocale("es");
+      const map = await phoneMap(
+        { party: party("p3", { reminder: { groupId: "g3", dueAt: inMinutes(-1) } }) },
+        21.3,
+      );
+      placeGlyphsFractionally(map.shadowRoot!);
+      const table = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
+      await expect.poll(() => table()?.querySelector('[part="time"]')?.textContent).toBe("1′");
+      expect(table().querySelector('[part="job"]')?.textContent).toBe(es["floor.job_fire_short"]);
+      expect(table().querySelector('[part="shape"]')!.getBoundingClientRect().width).toBeCloseTo(
+        84,
+        0,
+      );
+      expect(table().ariaLabel).toContain(
+        `${es["floor.job_fire"]}, ${elapsedAgo(now - 60_000, now)}`,
+      );
+      expect(map.fitRoundCaptions).toBe(true);
+    } finally {
+      setLocale(previous);
       document.fonts.delete(face);
       await resetPage();
     }

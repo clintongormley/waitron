@@ -301,8 +301,7 @@ interface CaptionBox {
   allergy: boolean;
 }
 
-/** The spaces a caption lays its name, job and cue out in; `renderCaption` and `nameSpace` both
- * read them, so the room's name form is chosen from the spaces the tables are drawn with. */
+/** Splitting a short job and time can narrow the name line after the room has chosen its names. */
 function spacesOf(box: CaptionBox) {
   const { width, height, round = false, turned, fill, metrics, outlined, allergy } = box;
   const inset = metrics?.inset ?? 0;
@@ -494,12 +493,46 @@ export function renderCaption({
     captionTime,
     fits: jobFits,
   } = fits.find((fit) => fit.fits) ?? fits[0]!;
-  const full = job !== null && jobFits;
   const compact =
     job?.compactTime === undefined ? job?.compact : `${job.compact} ${job.compactTime}`;
   const showCompact =
     compact !== undefined &&
     (metrics === undefined || (s.tallForCompactJob && metrics.jobWidthOf(compact) <= compactSpace));
+  const splitRound = () => {
+    if (!round || jobFits || showCompact || !metrics || !job) return;
+    if (time !== undefined && !job.compactTime) return;
+    const { name, job: action } = metrics.lineHeight;
+    const age = time === undefined ? 0 : metrics.lineHeight.time;
+    const badge = allergy ? metrics.badgeSpace : 0;
+    const padding = 2 * (s.outlineInset + fillInset + (outlined ? 0 : inset));
+    const across = (band: number) =>
+      width * Math.sqrt(Math.max(0, 1 - (band / height) ** 2)) - padding;
+    // The short-time caption uses 1.05 line spacing instead of 1.2.
+    const scale = 1.05 / 1.2;
+    for (const lines of [1, 2]) {
+      const middle = (lines * action + Math.abs(name - age)) * scale + badge;
+      const space = across(middle);
+      if (!metrics.fitsJob(job.compact, space, lines)) continue;
+      const edge = across((name + lines * action + age) * scale + badge);
+      if (time === undefined) return { space, edge, text: job.compact, age: undefined };
+      const shown =
+        job.compact === job.text && metrics.jobWidthOf(time) <= edge ? time : job.compactTime;
+      if (shown !== undefined && metrics.jobWidthOf(shown) <= edge) {
+        return { space, edge, text: job.compact, age: shown };
+      }
+    }
+  };
+  const split = splitRound();
+  const fitsPlainCircle = () => {
+    if (!round || Math.abs(width - height) >= 0.01 || outlined || allergy || fill) return false;
+    if (!metrics || compact === undefined || !s.tallForCompactJob) return false;
+    // The CSS inset and the curve both start at the outer edge. Allow about
+    // a third of a job line for the space below the letters on both sides.
+    const band = metrics.compactHeight - metrics.lineHeight.job / 3;
+    const text = metrics.jobWidthOf(compact);
+    return text <= width - 2 * inset && Math.hypot(text, band) <= width;
+  };
+  const full = job !== null && (jobFits || split !== undefined);
   const compactCue = job === null && cue?.compact !== undefined;
   const cueWidth = s.cueAcross - 2 * (s.cueInset(compactCue) + fillInset);
   const name =
@@ -521,7 +554,7 @@ export function renderCaption({
           style=${styleMap({ fontSize: fittedNameSize(metrics.nameSize, metrics.widthOf(name), fitted) })}
           >${name}</span
         >`;
-  if (cue === null || (job !== null && !full && !showCompact)) {
+  if (cue === null || (job !== null && !full && !showCompact && !fitsPlainCircle())) {
     const turnedSpace = s.longWidth - 2 * Math.max(inset, s.outlineInset + fillInset);
     const space = s.turned ? turnedSpace : width - 2 * (s.outlineInset + fillInset);
     const edge = 2 * s.outlineInset + inset;
@@ -579,18 +612,20 @@ export function renderCaption({
     : job === null
       ? cueWidth
       : compactSpace + s.beyondCompactJob;
-  const drawnName = singleWordName
-    ? oneLineName(cueWidth - inset / 2, cueWidth - inset / 2)
-    : oneLineName(drawnWidth);
+  const drawnName =
+    !split && singleWordName
+      ? oneLineName(cueWidth - inset / 2, cueWidth - inset / 2)
+      : oneLineName(split?.edge ?? drawnWidth);
   const cueText =
     cue.compact === undefined || metrics === undefined || metrics.jobWidthOf(cue.text) <= cueSpace
       ? cue.text
       : metrics.jobWidthOf(cue.compact) <= cueSpace
         ? cue.compact
         : "";
+  const shownTime = split?.age ?? captionTime;
   const detail = full
-    ? html`<span part="job">${job.text}</span
-        >${captionTime === undefined ? nothing : html`<span part="time">${captionTime}</span>`}`
+    ? html`<span part="job">${split?.text ?? job.text}</span
+        >${shownTime === undefined ? nothing : html`<span part="time">${shownTime}</span>`}`
     : job === null
       ? html`<span part="cue" class=${cue.compact === undefined ? nothing : "whole-cue"}
           >${cue.icon === null ? nothing : html`<wt-icon name=${cue.icon} size="sm"></wt-icon>`}${cueText === "" ? nothing : html`<span class="cue-text">${cueText}</span>`}</span
@@ -604,9 +639,9 @@ export function renderCaption({
       ?data-job=${job !== null}
       ?data-compact-cue=${compactCue}
       ?data-compact=${job !== null && !full}
-      ?data-short-inset=${job !== null && (!full || singleWord)}
-      ?data-short-time=${full && !fullTimeFits}
-      style=${widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
+      ?data-short-inset=${job !== null && (!full || singleWord || split !== undefined)}
+      ?data-short-time=${full && (!fullTimeFits || split !== undefined)}
+      style=${split ? styleMap({ maxWidth: `${split.space}px` }) : widthIfTurned(full ? jobSpace : job === null ? cueWidth : compactSpace)}
     >
       <span part="name" ?data-wrap=${wrapName}>${wrapName ? name : drawnName}</span>
       ${detail}

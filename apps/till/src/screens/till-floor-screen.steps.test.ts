@@ -35,9 +35,9 @@ function zone(hasPlan: boolean): FloorZone {
   };
 }
 
-function today(size = 2): TableToday {
+function today(size = 2, height = size): TableToday {
   return {
-    placement: { x: 2, y: 3, width: size, height: size, shape: "round", rotation: 0 },
+    placement: { x: 2, y: 3, width: size, height, shape: "round", rotation: 0 },
     seats: 4,
     fixed: false,
     takenOff: false,
@@ -441,14 +441,17 @@ describe("till-floor-screen: a table's order warning", () => {
   });
 
   it.each([
-    ["12px", "14px", "5 min ago"],
-    ["14px", "16px", "5 min ago"],
-    ["15px", "17px", "5′"],
-  ])("keeps the warning and a whole age line at %s", async (small, medium, visibleAge) => {
+    ["12px", 8, "14px", "5 min ago"],
+    ["14px", 8, "16px", "5′"],
+    ["15px", 8, "17px", "5′"],
+    ["12px", 7, "14px", "5 min ago"],
+    ["14px", 7, "16px", "5′"],
+    ["15px", 7, "17px", "5′"],
+  ] as const)("age at %s on 8×%i", async (small, height, medium, visibleAge) => {
     const font = await loadPhoneFont();
     try {
       const el = await mount(
-        [seated({ today: today(8), signals: [noOrderWarning(inMinutes(-5))] })],
+        [seated({ today: today(8, height), signals: [noOrderWarning(inMinutes(-5))] })],
         { map: true },
       );
       const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
@@ -460,6 +463,21 @@ describe("till-floor-screen: a table's order warning", () => {
       const age = () => tile()?.querySelector<HTMLElement>('[part="time"]');
       await expect.poll(() => age()?.textContent).toBe(visibleAge);
       expect(tile()!.querySelector('[part="job"]')?.textContent).toBe("Take the order");
+      if (height === 8 && small === "14px") {
+        const shape = tile()!
+          .querySelector('[part="shape"][data-shape="round"]')!
+          .getBoundingClientRect();
+        const radius = shape.width / 2;
+        for (const part of tile()!.querySelectorAll<HTMLElement>('[part="job"], [part="time"]')) {
+          const lines = textRects(part, part.textContent!);
+          expect(lines.length).toBeGreaterThan(0);
+          for (const line of lines) {
+            const x = Math.max(shape.left + radius - line.left, line.right - shape.left - radius);
+            const y = Math.max(shape.top + radius - line.top, line.bottom - shape.top - radius);
+            expect(Math.hypot(x, y)).toBeLessThan(radius);
+          }
+        }
+      }
       expect(age()!.scrollWidth).toBeLessThanOrEqual(age()!.clientWidth);
       expect(tile()!.getAttribute("aria-label")).toContain("Take the order, 5 min ago");
       expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min ago");

@@ -355,8 +355,10 @@ A508. Show the owner, on the running till:
 - every row of [A757 §4](../superpowers/specs/2026-10-17-a757-table-states-design.md#4-one-order-of-precedence),
   Forgotten through Free, on the floor map and in the floor list, in light and dark, at 390 and
   1280 px;
-- the two pulse speeds (fast for Forgotten, slow for Late and Time to fire) and what each looks
-  like with reduced motion;
+- the two pulse speeds (fast for Forgotten, slow for Late and Time to fire), including the still
+  red ring for Forgotten with reduced motion;
+- the short job and time inside round tables on phones, including the Spanish reminder.
+  Check the full spoken age with VoiceOver on iPhone and TalkBack on Android;
 - the zone tabs carrying a hidden zone's most urgent state, and the toolbar edge's "›" for a tab
   scrolled out of sight (A757 §7);
 - Nothing needed's calm look (A757 §9).
