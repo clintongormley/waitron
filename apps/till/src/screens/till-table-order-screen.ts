@@ -1,3 +1,4 @@
+import { keyed } from "lit/directives/keyed.js";
 import { JoinWarnings } from "./floor-layout-warnings.js";
 import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
 import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
@@ -1187,6 +1188,7 @@ export class TillTableOrderScreen extends LitElement {
     this.joinWarnings.retireStale();
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
+    if (changed.has("serviceVisit")) this.#orderRead.stop();
     if (changed.has("loading") || changed.has("serviceVisit")) this.#orderRead.watch(this.loading);
     if (changed.has("orderId") || changed.has("serviceVisit")) this.#setMenu.reset();
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
@@ -1272,6 +1274,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override updated(): void {
+    this.#orderRead.rendered(this.loading, this.menuFirstRead, this.renderRoot);
     this.#viewScroll.reportOpeningMenu();
     this.#placeOrderPanels();
     this.#topBar.refocusMenu();
@@ -1343,7 +1346,7 @@ export class TillTableOrderScreen extends LitElement {
   });
 
   override render() {
-    return this.loading ? this.#loadingScreen() : this.#orderScreen();
+    return this.loading ? keyed(this.serviceVisit, this.#loadingScreen()) : this.#orderScreen();
   }
 
   #orderScreen(): TemplateResult {
@@ -1398,7 +1401,7 @@ export class TillTableOrderScreen extends LitElement {
       table: this.openingTable,
       menuRead: this.menuFirstRead,
       orderRead: this.orderRead,
-      retry: this.retryMenuRead,
+      retry: this.#orderRead.retryMenu(this.retryMenuRead),
       embedded: this.embedded,
       orderId: this.orderId,
       wide: this.wide,

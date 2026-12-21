@@ -197,11 +197,11 @@ export function firstReadNotice(
               const read: unknown = retryAction.call(this, event);
               if (read instanceof Promise) {
                 button.loading = true;
-                const settled = () => {
+                const settled = (result?: unknown) => {
                   button.loading = false;
-                  keepFocus?.();
+                  keepFocus?.(result instanceof HTMLElement && result.localName === "wt-top-bar" ? result : undefined);
                 };
-                void read.then(settled, settled);
+                void read.then(settled, () => settled());
               }
             }}
             >${copy.retry}</wt-button
@@ -216,12 +216,13 @@ type Heading = WtDialog | WtTopBar | HTMLElement;
 /** Called as a retry button is pressed. When it holds focus, returns what to call once the read
  * has settled: a keyboard user whose button went away lands on the same panel's Try again drawn
  * again, or, with none, on the heading of the window or screen holding it. */
-export function holdRetryFocus(button: Element): (() => void) | undefined {
+export function holdRetryFocus(button: Element): ((replacement?: HTMLElement) => void) | undefined {
   if (!composedContains(button, deepActiveElement())) return undefined;
   const root = button.getRootNode() as Document | ShadowRoot;
   const heading = retryHeading(button);
   const again = retryDrawnAgain(button, root);
-  return () => void placeFocusAfterRetry(root, again, heading);
+  return (replacement) =>
+    void placeFocusAfterRetry(root, again, heading?.isConnected ? heading : replacement);
 }
 
 /** The heading of the window or screen holding `button`: at each shadow root outward, an enclosing
@@ -253,6 +254,7 @@ function retryDrawnAgain(button: Element, root: ParentNode): () => HTMLElement |
   const held: Element[] = [];
   for (let at = button.parentElement; at; at = at.parentElement) held.push(at);
   const place = (from: Element, scope: ParentNode) => {
+    if (from.parentElement === scope) return "";
     const steps: string[] = [];
     // The notice's own element changes with its stage, so the walk starts above it.
     for (let at = from.parentElement?.parentElement; at && at !== scope; at = at.parentElement)

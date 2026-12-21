@@ -84,6 +84,49 @@ describe("till-table-order-screen while loading", () => {
     );
   });
 
+  it.each(["same table", "another table"] as const)(
+    "waits for the order after a menu retry and respects navigation to %s",
+    async (destination) => {
+      const { el, host } = await mount({
+        loading: true,
+        menuFirstRead: "unreachable",
+        retryMenuRead: () => {
+          el.menuFirstRead = "quiet";
+        },
+      });
+      await resizeTestWindow(1280);
+      host.style.width = "1280px";
+      await resized(el);
+      expect(el.wide).toBe(true);
+      const menu = shown(el, "till-menu-browser")!;
+      const retry = () => menu.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+      retry().focus();
+      expect(menu.shadowRoot!.activeElement).toBe(retry());
+      retry().click();
+      await el.updateComplete;
+      el.menuFirstRead = "unreachable";
+      await el.updateComplete;
+      await vi.waitFor(() => expect(menu.shadowRoot!.activeElement).toBe(retry()));
+      retry().click();
+      el.menuFirstRead = undefined;
+      await el.updateComplete;
+      if (destination === "another table") {
+        el.serviceVisit++;
+        await resized(el);
+        expect(el.shadowRoot!.activeElement?.localName).toBeUndefined();
+      }
+      el.loading = false;
+      await el.updateComplete;
+      const bar = shown(el, "wt-top-bar")!;
+      if (destination === "same table")
+        await vi.waitFor(() => expect(bar.shadowRoot!.activeElement?.localName).toBe("h2"));
+      else {
+        await resized(el);
+        expect(el.shadowRoot!.activeElement).toBeNull();
+      }
+    },
+  );
+
   it("a table menu step left open is not shown while loading", async () => {
     const { el } = await mount();
     await openPartyMenu(el);
