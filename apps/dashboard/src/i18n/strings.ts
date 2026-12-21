@@ -5514,7 +5514,7 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.manage.help":
     "Configura los motivos de cancelación y los motivos y límites de descuento en Cancelaciones y descuentos. Aplicar o aprobar descuentos requiere permisos distintos.",
   "permission.booking.manage.help":
-    "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o devolver su pago corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
+    "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
   "permission.system.manage.help":
     "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
   "permission.node.manage.help":
