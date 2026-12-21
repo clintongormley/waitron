@@ -574,6 +574,8 @@ The throwaway signer also refuses unless both the box's environment and the requ
 preproduction, before making a key. `provisionVenue` (`apps/server/src/provision.ts`) asks the
 enabled module for that allocation before writing the deployment stamp.
 
+**2026-12-21 A2158 update.** Starting empty on a Live box now collects email settings before the test on Review. See the [guided first Live procedure](../operations/first-live-fiscal-setup.md).
+
 **2026-10-15 A679 candidate:** the refusal below describes an unclaimed request. The claimed
 wizard runs its separate preproduction readiness check before collecting email settings or a
 production allocation. Activation still requires both. Follow the [guided first Live procedure](../operations/first-live-fiscal-setup.md)

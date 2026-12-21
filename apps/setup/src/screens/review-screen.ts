@@ -80,8 +80,7 @@ export class SetupReviewScreen extends LitElement {
         accent-color: var(--wt-color-primary);
       }
       .aeat-reply {
-        max-height: min(12rem, 30vh);
-        overflow: auto;
+        --wt-text-preview-max: min(12rem, 30vh);
       }
       wt-text-preview {
         margin: var(--wt-space-1) 0 0;
@@ -106,7 +105,13 @@ export class SetupReviewScreen extends LitElement {
         overflow-wrap: anywhere;
         align-self: center;
       }
+      .certificate {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+      }
       .row-edit {
+        margin-block: calc(var(--wt-tap-min) / -2);
         margin-inline-start: var(--wt-space-2);
       }
       @media (max-width: 540px) {
@@ -211,7 +216,7 @@ export class SetupReviewScreen extends LitElement {
               mode === "demo"
                 ? nothing
                 : html`<dt>${t("review.cert")}</dt>
-                    <dd>
+                    <dd class="certificate">
                       <span data-test="summary-cert"
                         >${certAttached ? t("review.cert_attached") : t("review.cert_not_attached")}</span
                       ><wt-button

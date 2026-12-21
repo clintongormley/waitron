@@ -3157,6 +3157,8 @@ Custom events are named `wt-*` and carry data in `detail`.
 
 ## Adding a primitive
 
+Set `--wt-text-preview-max` on `wt-text-preview` to limit the height of a long reply. The named region scrolls inside its border. By default it grows with the text.
+
 For a `<pre>` preview, use `wt-text-preview`, which sets wrapping with `text-wrap: wrap`. The UI
 colour guard reads CSS as text and mistakes the property name `white-space` for a colour. The
 computed-style tests of `wt-text-preview` and the report dialog pin `pre-wrap`, so replacing the
