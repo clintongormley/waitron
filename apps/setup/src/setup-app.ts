@@ -50,8 +50,11 @@ import "./screens/email-screen.js";
 import "./screens/mode-screen.js";
 import "./screens/admin-screen.js";
 import "./screens/venue-screen.js";
-import "./screens/cert-screen.js";
-import type { CertificateRefusal } from "./screens/cert-screen.js";
+import {
+  certificateRefusal,
+  certificateRefusalText,
+  type CertificateRefusal,
+} from "./screens/cert-screen.js";
 import type { SetupConnectScreen } from "./screens/connect-screen.js";
 import "./screens/review-screen.js";
 import "./screens/provisioning-screen.js";
@@ -67,6 +70,7 @@ import type {
   RecoveryRestoreCredentials,
   AeatCertDraft,
   CertificateIdentity,
+  FiscalReadinessResult,
   EmailSettingsDraft,
   ApiError,
   ConfigurationPreview,
@@ -115,7 +119,6 @@ import {
 
 const setupLocale = (): "en" | "es" => (currentLocale().startsWith("es") ? "es" : "en");
 
-/** The wizard's screens, shown one at a time from in-memory state, never a URL route. */
 const SCREENS = [
   "first-owner",
   "first-setup",
@@ -142,12 +145,7 @@ const SCREENS = [
 export type Screen = (typeof SCREENS)[number];
 const REPORT_SCREENS = new Set<string>(SCREENS);
 
-/**
- * A recursively-optional view of `T`: every field, at every depth, may be absent — an array is left
- * whole (its element type is not turned partial, so `invoiceLocales` stays `string[]`). The wizard's
- * request-draft accumulates a screen at a time, so at any moment only the fields collected so far are
- * present.
- */
+/** Arrays are supplied whole even while the draft is incomplete. */
 export type DeepPartial<T> = T extends readonly (infer U)[]
   ? U[]
   : T extends object
@@ -158,12 +156,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Deep-merge `patch` onto `base`, returning a NEW object (Lit reactivity needs a fresh reference).
- * Plain-object fields recurse; every other value (primitive, array, or a field absent from `base`)
- * is taken from the patch. An explicit `undefined` in the patch is skipped, so a screen re-emitting a
- * partial patch never deletes a sibling the base already holds.
- */
+/** An omitted field or explicit undefined keeps the existing draft value. */
 function deepMerge(base: unknown, patch: unknown): unknown {
   if (!isPlainObject(base) || !isPlainObject(patch)) return patch;
   const out: Record<string, unknown> = { ...base };
@@ -195,12 +188,7 @@ function sameDraftValue(a: unknown, b: unknown): boolean {
   );
 }
 
-/**
- * Narrows the draft to the request body without checking it is complete. The certificate travels
- * only on a live provision that carries a PFX, and is otherwise left out rather than sent as `null`:
- * an operator can fill it in, go Back and switch to Demo, and the server refuses a certificate on a
- * provision that does not expect one (`setup.request_invalid`, field `aeatCert`).
- */
+/** Switching from Live to Demo must not send the previous certificate. */
 export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
   const body = { ...draft } as ProvisionBody & { aeatCert?: ProvisionBody["aeatCert"] };
   const cert = draft.aeatCert;
@@ -220,7 +208,6 @@ export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
   return body as ProvisionBody;
 }
 
-/** Switching to or from Demo drops the venue's fiscal and imported values. */
 function switchMode(
   draft: DeepPartial<ProvisionBody>,
   mode: ProvisionBody["mode"] | undefined,
@@ -251,12 +238,7 @@ function switchMode(
   return switched;
 }
 
-/**
- * What an accepted fiscal test is bound to: the mode, the certificate (whose passphrase the server
- * needs to open it), and the four venue fields `fiscalReadinessInput` keys the stored result on. A
- * rejected or uncertain result came from a real submission built from the whole venue, so it is
- * bound to the whole venue.
- */
+/** Only an acceptance can survive edits outside the readiness key. */
 function fiscalTestInputs(
   draft: DeepPartial<ProvisionBody>,
   status: "accepted" | "rejected" | "uncertain" | undefined,
@@ -350,7 +332,6 @@ const inspectsAttempt = (session: FirstSetupSession, statusRefused: boolean) =>
   ((statusRefused || session.recoveryRequired) && !session.state) ||
   pastActivation(session.state) ||
   notCarriedOn(session.state);
-/** Activation's refusals: a stored series pick found taken is told apart by its reason. */
 function firstSetupErrorKey(error: unknown): StringKey | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   if (typeof code !== "string") return undefined;
@@ -369,7 +350,6 @@ const wipeOffered = (inspection: FirstSetupInspection) =>
   (inspection.pair === "valid" &&
     inspection.revision !== null &&
     inspection.ownerGeneration !== null);
-/** Words for a setup request the box refused over a first setup this page does not hold. */
 function firstSetupHeldWords(
   code: unknown,
   held:
@@ -1073,20 +1053,32 @@ export class SetupApp extends LitElement {
   #certificateIdentity?: CertificateIdentity;
   #checkingCertificateBeforeVenue = false;
 
+  get #editingClaim() {
+    const state = this.#firstSession?.state;
+    return (
+      !!this.#certificateIdentity &&
+      state?.status === "claimed" &&
+      !state.consumptionIntent &&
+      !this.#firstSession?.recoveryRequired
+    );
+  }
+
   get #certificateFirst(): boolean {
     return (
       this.draft.mode === "live" &&
       !this.developmentMode &&
       !this.draft.configurationImport &&
       (this.draft.venue?.fiscalTerritory ?? "ES-common") === "ES-common" &&
-      (!this.#firstSession?.state || this.#firstReplacing)
+      (!this.#firstSession?.state || this.#firstReplacing || this.#editingClaim)
     );
   }
 
   async #inspectCertificate(cert: AeatCertDraft, current: () => boolean): Promise<boolean> {
     let identity: CertificateIdentity;
     try {
-      identity = await this.api.inspectCertificate("ES-common", cert);
+      identity = await (this.#editingClaim
+        ? this.#firstSession!.inspectCertificate(cert)
+        : this.api.inspectCertificate("ES-common", cert));
     } catch (error) {
       const { code } = (error ?? {}) as Partial<ApiError>;
       if (
@@ -1229,6 +1221,7 @@ export class SetupApp extends LitElement {
   }
 
   @state() private reviewError?: Message;
+  @state() private fiscalResult?: FiscalReadinessResult;
 
   @state() private venueError?: Message;
 
@@ -1291,19 +1284,16 @@ export class SetupApp extends LitElement {
   @state() private emailError?: Message;
 
   @state() private cloudStaffEmailUnavailable = false;
-  /** This box's address for the QR label or the Servers row after an interrupted join. */
   @state() private contactUrl?: string;
 
   @state() private mirrorJoin = false;
 
   @state() private primaryServersUrl?: string;
 
-  /** `undefined` while a request is in flight, which the provisioning screen shows as such. */
   @state() private provisionMessage?: Message;
 
   @state() private provisionCanRetry = false;
 
-  /** Set only on a terminal failure, which also clears {@link SetupApp.provisionCanRetry}. */
   @state() private provisionReloadLabel?: Message;
 
   /** Set only for an adopt that stopped partway, the one state the reset screen can clear. */
@@ -1421,7 +1411,8 @@ export class SetupApp extends LitElement {
     if (
       this.#firstSession?.state &&
       !this.#firstReplacing &&
-      (event.detail.patch.venue !== undefined || event.detail.patch.mode !== undefined)
+      ((event.detail.patch.venue !== undefined && !this.#editingClaim) ||
+        event.detail.patch.mode !== undefined)
     ) {
       this.firstOwnerError = this.#frozenDetailsWords();
       this.screen = "first-owner";
@@ -1592,6 +1583,7 @@ export class SetupApp extends LitElement {
     const frozen = this.#firstSession?.state;
     if (
       frozen &&
+      !(this.#editingClaim && (destination === "venue" || destination === "admin")) &&
       !this.#firstReplacing &&
       [
         "mode",
@@ -1609,13 +1601,14 @@ export class SetupApp extends LitElement {
       this.firstOwnerError = this.#frozenDetailsWords();
       destination = "first-owner";
     }
-    if (this.#firstSession && destination === "review" && !this.firstReady)
+    if (frozen && destination === "review" && !this.firstReady && !this.#certificateFirst)
       destination = "first-setup";
     ++this.#cloudRecoveryAttempt;
     this.cloudRecoveryBusy = false;
     this.venueError = undefined;
     this.venueInvalidField = undefined;
     this.reviewError = undefined;
+    this.fiscalResult = undefined;
     this.joinRefusal = undefined;
     this.connectError = undefined;
     this.restoreError = undefined;
@@ -1674,7 +1667,8 @@ export class SetupApp extends LitElement {
       this.#certificateFirst &&
       destination === "cert" &&
       (this.screen === "admin" ||
-        (this.screen === "venue" && this.#certificateIdentity !== undefined));
+        ((this.screen === "venue" || this.screen === "review") &&
+          this.#certificateIdentity !== undefined));
     this.screen = destination;
   }
 
@@ -1684,7 +1678,8 @@ export class SetupApp extends LitElement {
     this.venueError = undefined;
     this.venueInvalidField = undefined;
     this.reviewError = undefined;
-    if (this.draft.mode === "live") void this.#claimFirstSetup();
+    if (this.#certificateFirst && this.#certificateIdentity) this.screen = "email";
+    else if (this.draft.mode === "live") void this.#claimFirstSetup();
     else this.#afterFirstOwner();
   }
 
@@ -1758,14 +1753,12 @@ export class SetupApp extends LitElement {
     }
     return session;
   }
-  /** A tab whose saved key the box still accepts before activation carries on where it was (D3). */
   async #resumeFirstSession(current: () => boolean): Promise<void> {
     const session = await this.#openFirstSession();
     if (!current()) return;
     if (carriesOn(session)) await this.#carryOnFirstSession(current);
     else this.screen = "first-owner";
   }
-  /** What a reload does for a held attempt the box still lets this page carry on, Reconnect included. */
   async #carryOnFirstSession(current: () => boolean): Promise<void> {
     const state = this.#firstSession!.state!;
     this.#acceptFirstIdentity();
@@ -1806,20 +1799,20 @@ export class SetupApp extends LitElement {
     this.firstReady = false;
     this.#firstReplacing = false;
   }
-  async #claimFirstSetup(): Promise<void> {
+  async #claimFirstSetup(provision = false): Promise<void> {
     if (this.firstOwnerBusy) return;
     const submitted = structuredClone(this.draft);
     const generation = ++this.#firstGeneration;
     const current = () => this.isConnected && generation === this.#firstGeneration;
     this.firstOwnerBusy = true;
     this.firstOwnerError = undefined;
-    this.screen = "first-owner";
+    this.screen = provision ? "provisioning" : "first-owner";
     let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
       const result = await this.api.firstSetupOfferings(submitted.venue!.fiscalTerritory!);
       if (!current()) return;
       this.firstOfferings = result.modules;
-      if (!result.modules.length) {
+      if (!result.modules.length && !provision) {
         const previous = this.#firstSession;
         if (previous?.state) {
           if (
@@ -1848,8 +1841,22 @@ export class SetupApp extends LitElement {
       if (this.#firstReplacing) await session.replaceAbandoned(venue, currentLocale(), intent);
       else if (!session.state && !session.recoveryRequired)
         await session.claim(venue, currentLocale(), intent, this.#cloudAdminTab);
-      else return;
+      else if (provision && this.#editingClaim) await session.edit(venue, currentLocale());
+      else throw { code: "setup.attempt_conflict" };
       if (!current()) return;
+      if (provision) {
+        this.#firstReplacing = false;
+        const test = await this.#runFiscalTest();
+        if (!current()) return;
+        if (test.status === "rejected" || test.status === "uncertain") {
+          this.fiscalResult = test;
+          this.screen = "review";
+        } else {
+          this.#acceptFirstIdentity();
+          this.screen = "first-setup";
+        }
+        return;
+      }
       this.#acceptFirstIdentity();
       this.#afterFirstOwner();
     } catch (error) {
@@ -1866,18 +1873,27 @@ export class SetupApp extends LitElement {
           return;
         }
       }
-      // The claim checks the venue details before it saves an attempt, so a refusal of them leaves
-      // nothing to repeat; the box is still asked, as the page keeps the claim pending until it says.
       const refusal = venueRefusal(error);
-      if (refusal !== undefined) {
-        const session = this.#firstSession;
+      const session = this.#firstSession;
+      if (refusal || (provision && session?.recoveryRequired)) {
         await session?.refresh().catch(() => {});
         if (!current()) return;
-        if (session && !session.recoveryRequired && !session.state) {
+      }
+      if ((!session?.recoveryRequired && !session?.state) || this.#editingClaim) {
+        if (refusal) {
           this.#backToVenue(refusal);
           return;
         }
+        if (provision) {
+          const cert = certificateRefusal(error);
+          this.reviewError = cert
+            ? () => certificateRefusalText(cert)
+            : this.#describeRepairError(error, noReply);
+          this.screen = "review";
+          return;
+        }
       }
+      this.screen = "first-owner";
       this.firstOwnerError = this.#describeRepairError(error, noReply);
     } finally {
       if (current()) this.firstOwnerBusy = false;
@@ -2160,6 +2176,11 @@ export class SetupApp extends LitElement {
 
   async #onProvisionRequested(event: CustomEvent): Promise<void> {
     event.stopPropagation();
+    this.fiscalResult = undefined;
+    if (this.#certificateFirst && this.#certificateIdentity) {
+      this.reviewError = undefined;
+      return this.#claimFirstSetup(true);
+    }
     if (this.#firstSession && (!this.firstReady || this.#firstSession.recoveryRequired)) {
       this.firstReady = false;
       this.screen = "first-owner";
@@ -2257,10 +2278,6 @@ export class SetupApp extends LitElement {
     this.screen = "venue";
   }
 
-  /**
-   * A venue-data refusal (see {@link venueRefusal}) would fail again on a re-POST of the same data,
-   * so it routes back to the venue form rather than offering a retry.
-   */
   #mapProvisionError(error: ApiError, awaitingReply: boolean): void {
     const code = typeof error.code === "string" ? error.code : undefined;
     if (this.#mapFirstSetupError(error)) return;
@@ -2804,6 +2821,16 @@ export class SetupApp extends LitElement {
     this.fiscalTestRunning = false;
   }
 
+  #runFiscalTest() {
+    return this.#firstSession
+      ? this.#firstSession.runFiscalTest({
+          mode: "live",
+          aeatCert: assembleBody(this.draft).aeatCert,
+          email: this.draft.email as ProvisionBody["email"],
+        })
+      : this.api.runFiscalTest(assembleBody(this.draft));
+  }
+
   async #onFiscalTestRequested(event: CustomEvent): Promise<void> {
     event.stopPropagation();
     this.#invalidateFiscalTest();
@@ -2813,13 +2840,7 @@ export class SetupApp extends LitElement {
     this.fiscalTestRunning = true;
     this.fiscalTestError = undefined;
     try {
-      const result = await (this.#firstSession
-        ? this.#firstSession.runFiscalTest({
-            mode: "live",
-            aeatCert: assembleBody(this.draft).aeatCert,
-            email: this.draft.email as ProvisionBody["email"],
-          })
-        : this.api.runFiscalTest(assembleBody(this.draft)));
+      const result = await this.#runFiscalTest();
       if (!current()) return;
       this.fiscalTestStatus = result.status === "not-applicable" ? "accepted" : result.status;
       this.fiscalTestRejections = result.status === "rejected" ? (result.rejections ?? []) : [];
@@ -2833,24 +2854,10 @@ export class SetupApp extends LitElement {
   }
 
   #mapCertificateError(error: unknown): boolean {
-    const { code, params } = (error ?? {}) as Partial<ApiError>;
-    if (
-      code !== "setup.certificate_refused" ||
-      (params?.field !== "pfxBase64" &&
-        params?.field !== "passphrase" &&
-        !(params?.field === "body" && params?.reason === "unavailable"))
-    )
-      return false;
+    const refusal = certificateRefusal(error);
+    if (!refusal) return false;
     this.#invalidateFiscalTest();
-    this.certificateRefusal = {
-      field: params.field,
-      reason: typeof params.reason === "string" ? params.reason : "unreadable",
-      ...(params.reason === "other_taxpayer" &&
-      typeof params.certificateTaxId === "string" &&
-      typeof params.taxId === "string"
-        ? { certificateTaxId: params.certificateTaxId, taxId: params.taxId }
-        : {}),
-    };
+    this.certificateRefusal = refusal;
     this.screen = "cert";
     return true;
   }
@@ -3358,9 +3365,23 @@ export class SetupApp extends LitElement {
           .cloudStaffEmail=${this.draft.cloudStaffEmail === true}
           .mode=${this.draft.mode === "prepare" ? "prepare" : "live"}
           .adminEmail=${this.draft.venue?.admin?.email ?? ""}
-          .api=${firstSession === undefined ? this.api : { runEmailTest: (email: EmailSettingsDraft) => firstSession.runEmailTest(email) }}
+          .api=${
+            !firstSession?.state || this.#firstReplacing
+              ? this.api
+              : {
+                  runEmailTest: async (email: EmailSettingsDraft) => {
+                    const venue = assembleBody(this.draft).venue;
+                    if (
+                      this.#editingClaim &&
+                      venue.admin.email !== firstSession.state?.venue.admin.email
+                    )
+                      await firstSession.edit(venue, currentLocale());
+                    return firstSession.runEmailTest(email);
+                  },
+                }
+          }
           .errorMessage=${this.emailError?.()}
-          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode ? "fiscal-test" : "venue"}
+          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode && !this.#certificateIdentity ? "fiscal-test" : "venue"}
         ></setup-email-screen>`;
       case "mode":
         return html`<setup-mode-screen
@@ -3419,6 +3440,7 @@ export class SetupApp extends LitElement {
           data-test="screen-review"
           .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
           .draft=${this.draft}
+          .fiscalResult=${this.fiscalResult}
           .errorMessage=${this.reviewError?.()}
           .errorReportExample=${this.errorReportExample}
         ></setup-review-screen>`;
