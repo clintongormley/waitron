@@ -534,7 +534,8 @@ For a heading inside a painter frame, pass `RetryFocus` from `@waitron/venue-ser
 Set `--wt-danger-title-size` on the app for all its danger panels. The till uses 16 px and the
 Dashboard keeps the 15 px default. The size sets panel headings and aligns icons.
 The panel starts its text beside the icon even on a centred screen. Headings use
-`text-wrap: pretty` to avoid a lone word on the last line. Floating
+`text-wrap: pretty` to avoid a lone word on the last line. A word too long for its line, such as a
+long guest name, breaks inside the panel. Floating
 refusals keep their own text size. A single sentence centres the icon beside the text.
 
 On the till, `failedReadPanel(message, retry, language)` draws the inline notice for a translated

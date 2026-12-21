@@ -245,7 +245,7 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The corrected
    receipt and invoice …"; "A corrected receipt will be emailed to the customer." under the note
    below); the Find a bill line is gone, and a corrective going neither by email nor
-   to a printer gets no line. (Note 2026-12-21, watcher 19:03: since 2010419aef a line says "A" when
+   to a printer gets no line. (Note 2026-12-21, watcher 19:03: a line says "A" when
    the same No-show or Cancel corrects another document of that kind that the line does not cover,
    whether that one goes another way or gets no line.) The notice names each document by its own
    number and the guest: "Corrected receipt R/7 for Acme SL: not sent" («Ticket corregido R/7 de
