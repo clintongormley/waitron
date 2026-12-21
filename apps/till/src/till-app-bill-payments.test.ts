@@ -1489,8 +1489,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await takeCash(el, { tendered: "50" });
     // The items are paid on a bill of their own, whose receipt shows; the table's bill is read again.
     expect(dialog(el)).toBeNull();
-    emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
-    await flush(el, 6);
+    const receipt = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+    emit(receipt()!, "settlement-close");
+    await expect.poll(receipt).toBeNull();
 
     await openDialog(el, "contribution");
     await type(el, "amount", "20");
