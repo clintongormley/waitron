@@ -1,3 +1,5 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
@@ -75,6 +77,7 @@ export class TillTicketView extends LitElement {
     baseStyles,
     tillTicketViewStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     receiptScreenStyles,
     printAgainSheetStyles,
   ];
@@ -100,7 +103,6 @@ export class TillTicketView extends LitElement {
   @property() saleId = "";
   /** With `saleId`, offers a past full invoice's Change customer. */
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
-  /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
   @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
@@ -111,15 +113,12 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) originalReceiptBusy = false;
   @property({ type: Boolean }) originalReceiptReadFailed = false;
   @property({ type: Boolean }) canPrintReceipt = true;
-  /** Whether this device may expose the manual no-sale cash-drawer action. */
   @property({ type: Boolean }) canOpenDrawer = true;
   /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
   @property({ type: Boolean }) deliveryBusy = false;
-  /** Why the last delivery request failed: its code, if it answered one. */
   @property({ attribute: false }) deliveryRefusal?: { code?: string };
-  /** Whether the app has the email address form open. */
   @property({ type: Boolean }) emailOpen = false;
   @property({ attribute: false }) emailRefusal?: InvoiceEmailRefusal;
   @property({ type: Boolean }) invoicePrintersEnabled = false;
@@ -130,9 +129,13 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) invoicePrinterBlocked = false;
   @property() invoicePrinterError = "";
   @state() private invoicePrinterOpen = false;
+  readonly #printerRead = new FirstListRead(
+    this,
+    () => this.invoicePrinterOpen && this.invoicePrinterLoading && !this.invoicePrinterReadFailed,
+    { locale: currentLocale },
+  );
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
   @property({ attribute: false }) deviceReceiptRole?: RoleEquipment;
-  /** The languages a found receipt's copy may print in. */
   @property({ attribute: false }) copyLanguages: string[] = [];
   @property({ attribute: false }) printAgain?: FoundReceiptPrint;
   readonly #printAgainSheet = new PrintAgainSheet(this);
@@ -426,7 +429,7 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${this.invoicePrinterLoading ? html`<p>${t("login.loading")}</p>` : nothing}
+              ${this.invoicePrinterLoading && !this.invoicePrinterReadFailed ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
               ${
                 this.invoicePrinterReadFailed
                   ? printerReadFailure(
@@ -474,7 +477,7 @@ export class TillTicketView extends LitElement {
                             else send();
                           }}
                         ></wt-combobox>
-                        ${role.choices.length === 0 ? html`<p>${t(receipt ? "document.no_printers" : "invoice.no_printers")}</p>` : nothing}`
+                        ${role.choices.length === 0 ? emptyReadMessage(t(receipt ? "document.no_printers" : "invoice.no_printers")) : nothing}`
                     : nothing
               }
               ${
