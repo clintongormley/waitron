@@ -184,6 +184,60 @@ describe("A773 pass screen: Fire", () => {
     expect(api.getDevicePassBoard).toHaveBeenCalledOnce();
   });
 
+  it("offers Undo only after a confirmed Fire and reloads To fire even if the Undo reply is lost", async () => {
+    const api = fakeApi();
+    api.releaseDevicePass
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ releasedTicketItemIds: ["r-1", "r-2"] })
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.getDevicePassBoard.mockResolvedValueOnce(
+      deviceBoard(passBoard({ inProgress: [fireCard()] })),
+    );
+    const el = await mountDisplay(api);
+    const bar = () => el.shadowRoot!.querySelector("[data-undo-bar]");
+    await pressFire(el);
+    expect(bar()).toBeNull();
+    await pressFire(el);
+    expect(bar()?.getAttribute("message")).toBe("T1 · Mains fired");
+    expect(fireButton(el)).toBeNull();
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    const [fire, retry, undo] = api.releaseDevicePass.mock.calls.map(
+      (call) => call[0] as PassReleaseAsk,
+    );
+    expect(retry).toEqual(fire);
+    expect(undo).toEqual({
+      ...fire,
+      undoOf: fire!.submissionId,
+      submissionId: expect.stringMatching(UUID),
+    });
+    expect(undo!.submissionId).not.toBe(fire!.submissionId);
+    expect(bar()).toBeNull();
+    expect(fireButton(el)?.disabled).toBe(false);
+  });
+
+  it("explains a Fire Undo refused after the cook starts", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await pressFire(el);
+    api.releaseDevicePass.mockRejectedValueOnce(refused("ticket.pass_context_changed"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(leverError(el)!.textContent).toContain(t("station.order_changed"));
+  });
+
+  it("explains a Fire Undo refused when an original printer is unavailable", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await pressFire(el);
+    api.releaseDevicePass.mockRejectedValueOnce(refused("printer.not_found"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(leverError(el)!.textContent).toContain(
+      "Fire was not undone because a printer that received the ticket is switched off or deleted.",
+    );
+  });
+
   it("sends one ask for two presses before the answer", async () => {
     const answer = deferred<PassReleaseResult>();
     const api = fakeApi({ releaseDevicePass: vi.fn(() => answer.promise) });

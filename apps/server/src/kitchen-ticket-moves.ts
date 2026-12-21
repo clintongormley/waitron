@@ -384,6 +384,7 @@ export async function readNamesOnPaper(
       stationId: ticketItems.stationId,
       firedAt: ticketItems.firedAt,
       holdPrintedAt: orderGroups.holdPrintedAt,
+      queuedAt: ticketItems.queuedAt,
       sentParty: orderGroups.numberPartyId,
       billParty: workingOrders.partyId,
       name: workingOrderLines.name,
@@ -433,7 +434,7 @@ export async function readNamesOnPaper(
       continue;
     }
     const printedAt = Math.max(
-      Date.parse((item.firedAt ?? item.holdPrintedAt)!),
+      Date.parse(item.firedAt ?? item.holdPrintedAt ?? item.queuedAt),
       lastNotice.get(noticeKey(item.id, item.stationId)) ?? 0,
     );
     const onItsPaper = heldAt(sentParty, printedAt);

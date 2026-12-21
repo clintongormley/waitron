@@ -2,7 +2,7 @@ import "./errors.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { profileAllows, type FormFactor } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
-import { deviceProfiles, devices, nowIso, ticketItems } from "@waitron/db";
+import { deviceProfiles, devices, nowIso, serviceCommands, ticketItems } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
@@ -10,6 +10,7 @@ import { requestedItem } from "./kitchen-phase.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { passScopeOf, readPassCardRows, type PassScope } from "./pass-board.js";
 import { passCardRelease, type PassRow, type PassTarget } from "./pass-card.js";
+import { enqueueFireCorrections } from "./kitchen-ticket-corrections.js";
 import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { inIds } from "./in-ids.js";
 import { type FiredItem } from "./kitchen-ticket-items.js";
@@ -17,7 +18,7 @@ import { notifyKitchenAllergyDestination } from "./kitchen-allergy.js";
 import { heldPaperStations } from "./order-group-hold-paper.js";
 import type { TradingContext } from "./trading-context.js";
 import { assertSubjectZones, checkKitchenOrderZone } from "./zone-access.js";
-import { runServiceCommand, type CommandScope } from "./parties.js";
+import { fingerprint, runServiceCommand, type CommandScope } from "./parties.js";
 import type { OrderAttendance } from "./working-order-context.js";
 
 export type PassActor =
@@ -25,6 +26,7 @@ export type PassActor =
 
 export interface PassReleaseAsk {
   submissionId: string;
+  undoOf?: string;
   target: PassTarget;
   ticketItemIds: string[];
   expectedContext: string;
@@ -82,20 +84,69 @@ export async function releasePassItems(
     ask.target.kind === "group"
       ? { kind: "party", partyId: ask.target.partyId }
       : { kind: "bill", workingOrderId: ask.target.workingOrderId };
-  return runServiceCommand(
+  const identity = {
+    target: ask.target,
+    ticketItemIds: asked,
+    expectedContext: ask.expectedContext,
+    deviceId: by.deviceId,
+    personId: by.personId,
+  };
+  const passScope = passScopeOf(screen);
+  const { undoOf } = ask;
+  const { releasedTicketItemIds } = await runServiceCommand<PassReleaseResult>(
     tx,
     scope,
     ask.submissionId,
     "pass.release",
-    {
-      target: ask.target,
-      ticketItemIds: asked,
-      expectedContext: ask.expectedContext,
-      deviceId: by.deviceId,
-      personId: by.personId,
+    undoOf === undefined ? identity : { ...identity, undoOf },
+    async () => {
+      if (undoOf === undefined) return release(tx, cfg, by, passScope, ask, asked, attendance);
+      const [record] = await tx
+        .select({ result: serviceCommands.result })
+        .from(serviceCommands)
+        .where(
+          and(
+            eq(serviceCommands.scopeKind, scope.kind),
+            eq(
+              serviceCommands.scopeId,
+              scope.kind === "party" ? scope.partyId : scope.workingOrderId,
+            ),
+            eq(serviceCommands.submissionId, undoOf),
+            eq(serviceCommands.kind, "pass.release"),
+            eq(serviceCommands.fingerprint, fingerprint(identity)),
+          ),
+        );
+      type Fire = Awaited<ReturnType<typeof release>>;
+      const move = (record?.result.value as Fire | undefined)?.move;
+      if (!move) throw stale();
+      const rows = new Map(
+        (await readPassCardRows(tx, ask.target)).map((row) => [row.item.id, row]),
+      );
+      const original = move.before.map((dish) => {
+        const row = rows.get(dish.id);
+        if (!row || row.item.state !== "queued" || row.firedAt !== move.at) throw stale();
+        return { ...row, firedAt: null };
+      });
+      if (passCardRelease(ask.target, original, passScope).context !== ask.expectedContext)
+        throw stale();
+      for (const dish of move.before) {
+        await tx
+          .update(ticketItems)
+          .set({ firedAt: null, queuedAt: dish.queuedAt, moveCount: dish.moveCount + 1 })
+          .where(eq(ticketItems.id, dish.id));
+      }
+      await enqueueFireCorrections(tx, cfg, move.jobIds, original);
+      await captureKitchenActivity(
+        tx,
+        attendance,
+        by.personId,
+        original.map((row) => row.orderId),
+        ask.submissionId,
+      );
+      return { releasedTicketItemIds: [] };
     },
-    () => release(tx, cfg, by, passScopeOf(screen), ask, asked, attendance),
   );
+  return { releasedTicketItemIds };
 }
 
 /** D47, D49 to D52: the staleness checks, the write, the paper and the person's kitchen work. */
@@ -107,7 +158,7 @@ async function release(
   ask: PassReleaseAsk,
   asked: readonly string[],
   attendance: OrderAttendance | undefined,
-): Promise<PassReleaseResult> {
+) {
   const cardRows = await readPassCardRows(tx, ask.target);
   const offered = passCardRelease(ask.target, cardRows, passScope);
   if (
@@ -118,6 +169,14 @@ async function release(
   )
     throw stale();
 
+  const before = await tx
+    .select({
+      id: ticketItems.id,
+      queuedAt: ticketItems.queuedAt,
+      moveCount: ticketItems.moveCount,
+    })
+    .from(ticketItems)
+    .where(inIds(ticketItems.id, asked));
   const at = nowIso();
   const released = await tx
     .update(ticketItems)
@@ -125,7 +184,7 @@ async function release(
     .where(and(inArray(ticketItems.id, offered.ticketItemIds), requestedItem()))
     .returning({ id: ticketItems.id });
   if (released.length !== offered.ticketItemIds.length) throw stale();
-  await printRelease(tx, cfg, ask.target, cardRows, offered.ticketItemIds);
+  const jobIds = await printRelease(tx, cfg, ask.target, cardRows, offered.ticketItemIds);
   const releasedIds = new Set(offered.ticketItemIds);
   await captureKitchenActivity(
     tx,
@@ -134,7 +193,7 @@ async function release(
     cardRows.filter((row) => releasedIds.has(row.item.id)).map((row) => row.orderId),
     ask.submissionId,
   );
-  return { releasedTicketItemIds: offered.ticketItemIds };
+  return { releasedTicketItemIds: offered.ticketItemIds, move: { before, at, jobIds } };
 }
 
 /** One ticket per bill at each output (D50). Read after the release stamp so allergy notices lose HOLD. */
@@ -144,7 +203,8 @@ async function printRelease(
   target: PassTarget,
   cardRows: readonly PassRow[],
   releasedIds: readonly string[],
-): Promise<void> {
+): Promise<string[]> {
+  const jobIds: string[] = [];
   const ids = new Set(releasedIds);
   const fire =
     target.kind === "group"
@@ -177,8 +237,9 @@ async function printRelease(
     byOrder.set(row.orderId, items);
   }
   for (const [orderId, items] of byOrder)
-    await enqueueKitchenTickets(tx, cfg, orderId, items, { fire });
+    await enqueueKitchenTickets(tx, cfg, orderId, items, { fire, jobIds });
   await notifyKitchenAllergyDestination(tx, cfg, releasedIds);
+  return jobIds;
 }
 
 const invalid = (field: string) => new AppError("management.request_invalid", { field });
@@ -212,8 +273,11 @@ export function passReleaseAsk(body: unknown): PassReleaseAsk {
     throw invalid("expectedContext");
   const submissionId = uuid(ask.submissionId);
   if (submissionId === null) throw invalid("submissionId");
+  const undoOf = ask.undoOf === undefined ? undefined : uuid(ask.undoOf);
+  if (undoOf === null) throw invalid("undoOf");
   return {
     submissionId,
+    ...(undoOf === undefined ? {} : { undoOf }),
     target: passTarget,
     ticketItemIds: ids as string[],
     expectedContext: ask.expectedContext,

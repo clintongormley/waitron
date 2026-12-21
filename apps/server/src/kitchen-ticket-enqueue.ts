@@ -12,11 +12,13 @@ export async function enqueueKitchenJobs(
   orderId: string,
   jobs: readonly KitchenJob[],
   reprint: boolean,
-): Promise<void> {
+): Promise<string[]> {
+  const jobIds: string[] = [];
   for (const job of jobs) {
     const { jobId } = await enqueuePrintJob(tx, job.printerId, job.bytes, null, {
       reprintDocument: job.document,
     });
+    jobIds.push(jobId);
     await linkKitchenJob(tx, jobId, orderId, job.stationIds, reprint ? "reprint" : "ticket");
     await insertInChunks(
       tx,
@@ -24,6 +26,7 @@ export async function enqueueKitchenJobs(
       job.lineIds.map((workingOrderLineId) => ({ printJobId: jobId, workingOrderLineId })),
     );
   }
+  return jobIds;
 }
 /**
  * Enqueue the kitchen tickets for a set of just-fired lines ({@link planKitchenTickets}). Answers
@@ -34,7 +37,12 @@ export async function enqueueKitchenTickets(
   cfg: TradingContext,
   orderId: string,
   firedItems: FiredItem[],
-  { mark, fire, from }: { mark?: "HOLD"; fire?: FirePaper; from?: string } = {},
+  {
+    mark,
+    fire,
+    from,
+    jobIds,
+  }: { jobIds?: string[]; mark?: "HOLD"; fire?: FirePaper; from?: string } = {},
 ): Promise<ReadonlySet<string>> {
   const jobs = await planKitchenTickets(tx, cfg, orderId, firedItems, {
     reprint: false,
@@ -42,7 +50,8 @@ export async function enqueueKitchenTickets(
     fire,
     from,
   });
-  await enqueueKitchenJobs(tx, orderId, jobs, false);
+  const queued = await enqueueKitchenJobs(tx, orderId, jobs, false);
+  jobIds?.push(...queued);
   const carried = new Set(jobs.flatMap((job) => job.stationIds));
   if (mark === "HOLD") await markHoldPaper(tx, firedItems, carried);
   return carried;

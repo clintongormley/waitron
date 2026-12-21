@@ -1401,6 +1401,21 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     ]);
   });
 
+  it("cancels the Fire and keeps the dish on hold in the kitchen language", () => {
+    const lines = printedLines(
+      formatCorrectionSlip(
+        { ...slip, locale: "es-ES", kind: "FIRE CANCELLED", item: { qty: 1, name: "Fish" } },
+        KITCHEN_58,
+        TEST_TIME_ZONE,
+      ),
+    );
+    const words = kitchenTicketWords("es");
+    expect(lines.slice(0, lines.indexOf("Kitchen")).join(" ")).toBe(
+      `*** ${words.fireCancelled} · ${words.hold} ***`,
+    );
+    expect(lines).toContain("1 × Fish");
+  });
+
   it("prints a HOLD cancellation with its group and no sign", () => {
     const lines = printedLines(
       formatCorrectionSlip(
@@ -2587,6 +2602,7 @@ describe("a takeaway order's kitchen paper", () => {
     ["RECALLED", { kind: "RECALLED" }],
     ["HOLD CHANGED", { kind: "HOLD CHANGED", direction: "added" }],
     ["HOLD CANCELLED", { kind: "HOLD CANCELLED" }],
+    ["FIRE CANCELLED", { kind: "FIRE CANCELLED" }],
     ["TO STATION", { kind: "TO STATION", toStation: "Bar" }],
     ["EXTRA CANCELLED", { kind: "EXTRA CANCELLED", held: false, cancelledExtra: "Cheese" }],
     ["ALLERGY CHANGED", { kind: "ALLERGY CHANGED", allergyBlock }],

@@ -1179,6 +1179,9 @@ export const en = {
   "station.table_changed": "The action did not go through. The screen has been refreshed.",
   "station.state.queued": "Waiting",
   "station.state.preparing": "Preparing",
+  "pass.card_fired": "{card} fired",
+  "pass.undo_fire_printer":
+    "Fire was not undone because a printer that received the ticket is switched off or deleted.",
   "station.card_moved": "{card} moved to {state}",
   "station.order_changed": "This order changed.",
   "station.state.ready": "Ready",
@@ -4314,6 +4317,9 @@ export const es: Record<StringKey, string> = {
   "station.table_changed": "No se pudo completar la acción. La pantalla se ha actualizado.",
   "station.state.queued": "En cola",
   "station.state.preparing": "Preparando",
+  "pass.card_fired": "{card} en marcha",
+  "pass.undo_fire_printer":
+    "No se ha deshecho Marchar porque una impresora que recibió el pedido está desactivada o eliminada.",
   "station.card_moved": "{card} ha pasado a {state}",
   "station.order_changed": "El pedido ha cambiado.",
   "station.state.ready": "Listo",

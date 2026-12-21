@@ -397,6 +397,13 @@ las estaciones, también los que oculta este pase. El botón cubre toda la tarje
 pedidos de mostrador y los platos sin orden del plato. Los platos en espera o esperando al pase se quedan
 como están. **Marchar** y **Listo** requieren **Lleva el pase** en el perfil del dispositivo.
 
+Después de tocar **Marchar**, tienes cinco segundos para tocar **Deshacer** en esa pantalla.
+Si ya se ha empezado a preparar algún plato o se ha desactivado o eliminado una impresora
+que recibió la comanda, la tarjeta se queda como está. Al deshacer **Marchar**, la tarjeta
+vuelve a **Por marchar**. Cada impresora que recibió la comanda imprime **MARCHA ANULADA · EN ESPERA**
+por cada plato, con el aviso de alergia actual, si lo hay. Los platos idénticos pueden compartir un ticket.
+Si vuelves a marchar los platos, un aviso de alergia que haya cambiado puede imprimirse de nuevo.
+
 Después de tocar **Listo**, tienes cinco segundos para tocar **Deshacer** en esa pantalla.
 Cada plato vuelve a su estado anterior, también en las estaciones ocultas. Los que ya estaban
 listos siguen listos. Si alguien ha servido o movido uno de los platos que acabas de marcar

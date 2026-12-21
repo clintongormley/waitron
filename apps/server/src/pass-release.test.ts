@@ -9,6 +9,7 @@ import {
   kitchenStations,
   parties,
   printJobs,
+  printers,
   serviceCommands,
   ticketItems,
   withTransaction,
@@ -51,6 +52,7 @@ import { fireOrderLines } from "./working-order-kitchen-service.js";
 import { type OrderLinePatch } from "./working-order-edit-state.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { markServed, unmarkServed } from "./working-order-serving.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { cancelItem } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -70,7 +72,10 @@ import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { setStationToday } from "@waitron/venue-service";
 import { createPrinter } from "@waitron/printing";
 import type { KitchenAllergyBlock } from "@waitron/module";
-import { inTx, seat, setupPartyVenue } from "./testing/party-venue.js";
+import { createTable } from "./testing/live-table.js";
+import { joinTables, splitTable } from "./testing/table-action-fixture.js";
+import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
+import { commandFor, inTx, seat, setupPartyVenue } from "./testing/party-venue.js";
 import { readBillEditState } from "./bill-editing.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { withStationDishes } from "./station-closing.js";
@@ -242,6 +247,98 @@ function thrown(attempt: () => unknown): unknown {
 }
 
 describe("A773 pass release: set and stamps", () => {
+  it("keeps the previous queue time and only this Fire's jobs on the box for Undo", async () => {
+    const f = await hotAndCold();
+    const ask = askOf((await toFire(f.hot))[0]!);
+    const [before] = await rows([f.burger]);
+    const jobs = await jobCount();
+    vi.setSystemTime(new Date(LATER));
+    const answer = { releasedTicketItemIds: [f.burger] };
+    expect(await release(f.venue, f.hot, ask)).toEqual(answer);
+    expect(await release(f.venue, f.hot, ask)).toEqual(answer);
+    await withTransaction(db, async (tx) => {
+      const printedJobs = await tx
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .orderBy(sql`rowid`);
+      const jobIds = printedJobs.slice(jobs).map((job) => job.id);
+      expect(jobIds.length).toBeGreaterThan(0);
+      const [command] = await tx
+        .select()
+        .from(serviceCommands)
+        .where(eq(serviceCommands.submissionId, ask.submissionId));
+      expect(command!.result.value).toMatchObject({
+        ...answer,
+        move: {
+          at: LATER,
+          jobIds,
+          before: [{ id: f.burger, queuedAt: before!.queuedAt, moveCount: before!.moveCount }],
+        },
+      });
+    });
+  });
+
+  it("refuses a second display's delayed Fire after Undo restores the card", async () => {
+    const f = await hotAndCold();
+    const card = (await toFire(f.hot))[0]!;
+    const other = await passOn(f.venue, "Other pass", [f.venue.stations.grill]);
+    const late = askOf((await toFire(other))[0]!);
+    const [before] = await rows([f.burger]);
+    vi.setSystemTime(new Date(LATER));
+    const fire = askOf(card);
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    await release(f.venue, f.hot, fire);
+    await expect(release(f.venue, other, undo)).rejects.toMatchObject({
+      code: "ticket.pass_context_changed",
+    });
+    await release(f.venue, f.hot, undo);
+    expect(await rows([f.burger])).toMatchObject([{ firedAt: null, queuedAt: before!.queuedAt }]);
+    expect((await toFire(f.hot))[0]!.requestedAt).toBe(AT);
+    const fresh = askOf((await toFire(other))[0]!);
+
+    await expect(release(f.venue, other, late)).rejects.toMatchObject({
+      code: "ticket.pass_context_changed",
+    });
+    await expect(release(f.venue, other, fresh)).resolves.toEqual({
+      releasedTicketItemIds: [f.burger],
+    });
+    const jobs = await jobCount();
+    await release(f.venue, f.hot, undo);
+    expect(await jobCount()).toBe(jobs);
+    expect(await toFire(f.hot)).toHaveLength(0);
+    await expect(
+      release(f.venue, f.hot, { ...undo, submissionId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "ticket.pass_context_changed" });
+  });
+
+  it("refuses Undo once the kitchen starts one of the dishes", async () => {
+    const f = await hotAndCold();
+    const every = await passOn(f.venue, "Both", [f.venue.stations.grill, f.cold]);
+    const fire = askOf((await toFire(every))[0]!);
+    expect(fire.ticketItemIds.sort()).toEqual([f.burger, f.salad].sort());
+    await release(f.venue, every, fire);
+    await withTransaction(db, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ state: "preparing", preparingAt: AT })
+        .where(eq(ticketItems.id, f.salad)),
+    );
+    const before = await rows([f.burger, f.salad]);
+    await expect(
+      release(f.venue, every, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId }),
+    ).rejects.toMatchObject({ code: "ticket.pass_context_changed" });
+    expect(await rows([f.burger, f.salad])).toEqual(before);
+    await withTransaction(db, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ state: "queued", preparingAt: null, moveCount: sql`${ticketItems.moveCount}+2` })
+        .where(eq(ticketItems.id, f.salad)),
+    );
+    await expect(
+      release(f.venue, every, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId }),
+    ).rejects.toMatchObject({ code: "ticket.pass_context_changed" });
+  });
+
   it("releases disjoint sets from a hot and a cold pass on one zone", async () => {
     const f = await hotAndCold();
     const [hotCard] = await toFire(f.hot);
@@ -376,12 +473,23 @@ describe("A773 pass release: set and stamps", () => {
 
     vi.setSystemTime(new Date(LATER));
     const [before] = await rows([placed.counterBurger]);
-    expect(await release(venue, every, askOf(counterCard))).toEqual({
+    const counterFire = askOf(counterCard);
+    expect(await release(venue, every, counterFire)).toEqual({
       releasedTicketItemIds: [placed.counterBurger],
     });
     expect(await rows([placed.counterBurger])).toEqual([
       { ...before, firedAt: LATER, queuedAt: LATER },
     ]);
+    await release(venue, every, {
+      ...counterFire,
+      submissionId: randomUUID(),
+      undoOf: counterFire.submissionId,
+    });
+    const held = await jobCount();
+    await withTransaction(db, (tx) =>
+      cancelItemForTest(tx, venue.cfg, placed.counterId, 1, undefined, OPERATOR),
+    );
+    expect(await jobCount()).toBeGreaterThan(held);
   });
 
   it("refuses a malformed ask by its field", () => {
@@ -402,6 +510,7 @@ describe("A773 pass release: set and stamps", () => {
       [{ ...good, target: { kind: "bill", workingOrderId: "x" } }, "target"],
       [{ ...good, expectedContext: "a".repeat(63) }, "expectedContext"],
       [{ ...good, expectedContext: "A".repeat(64) }, "expectedContext"],
+      [{ ...good, undoOf: null }, "undoOf"],
       [{ ...good, submissionId: undefined }, "submissionId"],
       [{ ...good, submissionId: "x" }, "submissionId"],
     ] as const)
@@ -727,6 +836,31 @@ describe("A773 pass release: authority", () => {
 
   const attendance = () => ({ recorder: recordAttendanceFact, clock: systemClock() });
 
+  it("records Undo on both bills once and keeps their ticket order", async () => {
+    const { venue, billId } = await burgersOnTwoBills();
+    const { by } = await signedInTillPass(venue, "Till pass");
+    const fire = askOf((await toFire(by))[0]!);
+    let tail = 999999;
+    const ids = vi
+      .spyOn(crypto, "randomUUID")
+      .mockImplementation(() => `00000000-0000-4000-8000-000000${tail--}` as const);
+    try {
+      await release(venue, by, fire);
+    } finally {
+      ids.mockRestore();
+    }
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    const recorder = vi.fn<typeof recordAttendanceFact>().mockResolvedValue(undefined);
+    for (let i = 0; i < 2; i++) await release(venue, by, undo, { recorder, clock: systemClock() });
+    expect(recorder.mock.calls.map(([, fact]) => fact.key).sort()).toEqual(
+      [venue.party.tabId, billId].map((id) => "service:" + id + ":" + undo.submissionId).sort(),
+    );
+    const tickets = (await printed(venue)).grill!;
+    expect(tickets.slice(2)).toEqual(
+      tickets.slice(0, 2).map((ticket) => "*** FIRE CANCELLED · HOLD ***\n" + ticket),
+    );
+  });
+
   it("records no kitchen work for a kitchen display's release", async () => {
     const { venue } = await burgersOnTwoBills();
     const display = await profiledPass(venue, "Display pass", "kds", ALL_PASS);
@@ -921,7 +1055,7 @@ describe("A773 pass release: paper", () => {
       pass: [`Fryer · Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nFryer\n${chips}Grill\n${burger}`],
     });
   });
-  it("prints the frozen allergy block, then the correction, where the answer changed while the dish waited", async () => {
+  async function allergyOrder(held: boolean) {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const v = await setupPartyVenue(db);
     const [station] = await v.db
@@ -939,6 +1073,7 @@ describe("A773 pass release: paper", () => {
         stationId,
         printerId: p.id,
       });
+      if (held) await setStationPrinting(tx, { printHeldWork: true }, [stationId]);
       await setStationsWaitForPass(tx, true, [stationId]);
       return p.id;
     });
@@ -952,7 +1087,12 @@ describe("A773 pass release: paper", () => {
           expectedPartyRevision: await partyRevisionOf(tx, p.partyId),
           operatorId: OPERATOR,
           expectedEdit: await readBillEditState(tx, p.tabId),
-          groups: [{ release: "fire", lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
+          groups: [
+            {
+              release: held ? "hold" : "fire",
+              lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+            },
+          ],
           allergy: {
             party: { answer: "allergies", guests },
             ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
@@ -966,28 +1106,61 @@ describe("A773 pass release: paper", () => {
     const jobs = async () => (await printedAt(printerId)).length;
 
     const before = await jobs();
-    await inTx(v, async (tx) => {
-      const view = await readPartyAllergyView(tx, p.partyId);
-      const changes = await applyPartyAllergyPatch(
-        tx,
-        p.partyId,
-        {
-          party: {
-            answer: "allergies",
-            guests: [{ ...view.snapshot.guests[0]!, who: CURRENT.who, note: "New tools" }],
+    const change = (who: string, note: string) =>
+      inTx(v, async (tx) => {
+        const view = await readPartyAllergyView(tx, p.partyId);
+        const changes = await applyPartyAllergyPatch(
+          tx,
+          p.partyId,
+          {
+            party: {
+              answer: "allergies",
+              guests: [{ ...view.snapshot.guests[0]!, who, note }],
+            },
+            ticks: [],
           },
-          ticks: [],
-        },
-        OPERATOR,
-        allergyTargets(view),
-      );
-      await enqueueKitchenAllergyChanges(tx, v.cfg, changes);
-    });
+          OPERATOR,
+          allergyTargets(view),
+        );
+        await enqueueKitchenAllergyChanges(tx, v.cfg, changes);
+      });
+    return { v, p, first, change, jobs, notices, station, stationId, submit, printerId, before };
+  }
+
+  it("sends an allergy edit to the HOLD printer while waiting for the pass and repeats it at Fire", async () => {
+    const { v, p, first, change, notices, printerId } = await allergyOrder(true);
+    await inTx(v, async (tx) =>
+      fireGroup(tx, v.cfg, p.partyId, first, {
+        operatorId: OPERATOR,
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(tx, p.partyId),
+      }),
+    );
+    const by = await passOn(v, "Every pass", null);
+    const fire = askOf(await cardOf(by, first));
+    await change(CURRENT.who, "New tools");
+    expect((await printedAt(printerId)).at(-1)).toContain("New tools");
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_changed"]);
+    vi.setSystemTime(new Date(LATER));
+    await release(v, by, fire);
+    expect(
+      (await printedAt(printerId)).filter((ticket) => ticket.includes("New tools")),
+    ).toHaveLength(2);
+    await release(v, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
+    await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
+    expect((await printedAt(printerId)).at(-1)).toContain(AT_CLOCK);
+  });
+
+  it("prints the frozen allergy block, then the correction, where the answer changed while the dish waited", async () => {
+    const { v, first, change, jobs, notices, station, stationId, submit, printerId, before } =
+      await allergyOrder(false);
+    await change(CURRENT.who, "New tools");
     expect(await jobs()).toBe(before);
     expect(await notices()).toEqual([]);
 
     const every = await passOn(v, "Every pass", null);
-    await release(v, every, askOf(await cardOf(every, first)));
+    const fire = askOf(await cardOf(every, first));
+    await release(v, every, fire);
     const added = (await printedAt(printerId)).slice(before);
     const words = KITCHEN_ALLERGY_WORDS.es;
     const guest = (who: string) => words.guestHeading.replace("{who}", who);
@@ -1001,6 +1174,37 @@ describe("A773 pass release: paper", () => {
     ]);
     expect((await notices()).map((notice) => notice.kind)).toEqual(["allergy_changed"]);
 
+    await inTx(v, (tx) =>
+      tx
+        .update(printJobs)
+        .set({ status: "done", deliveredAt: AT })
+        .where(eq(printJobs.printerId, printerId)),
+    );
+    const undo = (request: typeof fire) =>
+      release(v, every, { ...request, submissionId: randomUUID(), undoOf: request.submissionId });
+    const correction = kitchenTicketWords("es");
+    const hold = `*** ${correction.fireCancelled} · ${correction.hold} ***\n${head}${correction.group} 1\n1 × BURG\n`;
+    const pending = await notices();
+    const beforeUndo = await jobs();
+    await undo(fire);
+    expect((await printedAt(printerId)).slice(beforeUndo)).toEqual([
+      hold + `  ${guest(CURRENT.who)}\n  ${words.allergies} ${milk}\n  New tools\n`,
+    ]);
+    expect(await notices()).toEqual(pending);
+    await inTx(v, (tx) =>
+      VENUE_SERVICE.acknowledgeKitchenNotice(tx, pending[0]!.id, { stationId }),
+    );
+    await change(ORIGINAL.who, "Separate pan");
+    expect((await printedAt(printerId)).at(-1)).toContain("Separate pan");
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_changed"]);
+    await change(CURRENT.who, "New tools");
+    for (const notice of await notices())
+      await inTx(v, (tx) => VENUE_SERVICE.acknowledgeKitchenNotice(tx, notice.id, { stationId }));
+    const again = askOf(await cardOf(every, first));
+    await release(v, every, again);
+    expect((await printedAt(printerId)).at(-1)).toEqual(added[1]);
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_changed"]);
+
     const second = (
       await submit([{ who: CURRENT.who, allergens: CURRENT.allergens, note: "New tools" }])
     ).groups[0]!.id;
@@ -1010,6 +1214,12 @@ describe("A773 pass release: paper", () => {
     const secondAdded = (await printedAt(printerId)).slice(beforeSecond);
     expect(secondAdded).toHaveLength(1);
     expect(secondAdded[0]).toContain(guest(CURRENT.who));
+    expect(await notices()).toEqual(noticesBefore);
+
+    const beforeRemovalUndo = await jobs();
+    expect((await rows(fire.ticketItemIds))[0]!.allergyCurrent).toBeNull();
+    await undo(again);
+    expect((await printedAt(printerId)).slice(beforeRemovalUndo)).toEqual([hold]);
     expect(await notices()).toEqual(noticesBefore);
   });
 
@@ -1824,6 +2034,103 @@ describe("A773 pass release: races", () => {
         order === "cancel" ? nothing : { ...nothing, grill: [GRILL_FIRE], pass: [GRILL_FIRE] },
       );
     });
+
+  it("keeps Fire ahead of its HOLD correction at both printers, even on retry", async () => {
+    const f = await burgerCard();
+    const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    await release(f.venue, f.pass.by, fire);
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    const fired = await rows([f.placed.item]);
+    await withTransaction(db, (tx) =>
+      tx.run(
+        sql`create trigger probe_hold before insert on print_jobs begin select raise(abort, 'no slip'); end`,
+      ),
+    );
+    try {
+      await expect(release(f.venue, f.pass.by, undo)).rejects.toThrow("no slip");
+    } finally {
+      await withTransaction(db, (tx) => tx.run(sql`drop trigger probe_hold`));
+    }
+    expect(await rows([f.placed.item])).toEqual(fired);
+    await release(f.venue, f.pass.by, undo);
+    await release(f.venue, f.pass.by, undo);
+    const paper = [GRILL_FIRE, `*** FIRE CANCELLED · HOLD ***\n${GRILL_FIRE}`];
+    expect(gained(f.start, await printed(f.venue))).toEqual({
+      ...nothing,
+      grill: paper,
+      pass: paper,
+    });
+
+    const held = await printed(f.venue);
+    await withTransaction(db, (tx) =>
+      cancelItemForTest(tx, f.venue.cfg, f.venue.party.tabId, 1, undefined, OPERATOR),
+    );
+    const lifted = [`*** HOLD LIFTED ***\n${GRILL_FIRE}`];
+    expect(gained(held, await printed(f.venue))).toEqual({
+      ...nothing,
+      grill: lifted,
+      pass: lifted,
+    });
+  });
+
+  it("refuses the whole Undo when an original printer is switched off", async () => {
+    const f = await burgerCard();
+    const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    await release(f.venue, f.pass.by, fire);
+    await withTransaction(db, (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, f.venue.printers.pass)),
+    );
+    await refusedWhole(
+      release(f.venue, f.pass.by, {
+        ...fire,
+        submissionId: randomUUID(),
+        undoOf: fire.submissionId,
+      }),
+      "printer.not_found",
+      fire.ticketItemIds,
+    );
+  });
+
+  it("reprints the HOLD after undoing the first paper for the group", async () => {
+    const f = await burgerCard();
+    const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    vi.setSystemTime(new Date(LATER));
+    await release(f.venue, f.pass.by, fire);
+    await release(f.venue, f.pass.by, {
+      ...fire,
+      submissionId: randomUUID(),
+      undoOf: fire.submissionId,
+    });
+    vi.setSystemTime(new Date(Date.parse(LATER) + 60000));
+    await withTransaction(db, (tx) => reprintOrderTickets(tx, f.venue.cfg, f.venue.party.tabId));
+    expect((await printed(f.venue)).grill!.at(-1)).toContain("HOLD");
+    expect((await printed(f.venue)).grill!.at(-1)).toContain(LATER_CLOCK);
+    expect((await printed(f.venue)).grill!.at(-1)).toContain("REPRINT");
+  });
+
+  it("leaves the dish at its printed table when an extra table splits off after Undo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
+    const v = await setupSplitExtrasVenue();
+    const { partyId, zoneId } = v.party;
+    const extra = await withTransaction(db, (tx) => createTable(tx, { label: "Extra", zoneId }));
+    const placed = await requestedBurger(v);
+    vi.setSystemTime(new Date(Date.parse(AT) + 500));
+    const joining = await commandFor({ db }, partyId);
+    await withTransaction(db, (tx) =>
+      joinTables(tx, v.cfg, partyId, extra.id, { ...joining, otherPartyId: null }),
+    );
+    vi.setSystemTime(new Date(LATER));
+    const by = await passOn(v, "Pass", null);
+    const fire = askOf(await cardOf(by, placed.groupId));
+    await release(v, by, fire);
+    await release(v, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
+    const before = await printed(v);
+    const leaving = await commandFor({ db }, partyId);
+    await withTransaction(db, (tx) =>
+      splitTable(tx, v.cfg, partyId, v.party.tableId, null, leaving),
+    );
+    expect(await printed(v)).toEqual(before);
+  });
 
   it("rolls the whole Fire back when its ticket cannot be queued, and the same Fire then prints once", async () => {
     const f = await burgerCard();
