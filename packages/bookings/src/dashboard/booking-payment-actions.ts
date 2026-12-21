@@ -193,8 +193,15 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
     ),
   );
   if (emailed.length > 0) {
-    const shared = kindsOf(emailed).some((kind) => many(kind, emailed));
-    lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}${shared ? "_shared" : ""}`));
+    const kind = documentsKind(emailed);
+    const shared = kindsOf(emailed).filter((each) => many(each, emailed));
+    lines.push(
+      t(
+        kind === "both" && shared.length === 1
+          ? `payment.quiet_emailed_both_shared_${shared[0]!}`
+          : `payment.quiet_emailed_${kind}${shared.length > 0 ? "_shared" : ""}`,
+      ),
+    );
   }
   return lines;
 }

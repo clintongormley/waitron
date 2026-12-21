@@ -123,6 +123,10 @@ const en = {
   "payment.quiet_emailed_full_shared": "A corrected invoice will be emailed to the customer.",
   "payment.quiet_emailed_both_shared":
     "A corrected receipt and a corrected invoice will be emailed to the customer.",
+  "payment.quiet_emailed_both_shared_ticket":
+    "A corrected receipt and the corrected invoice will be emailed to the customer.",
+  "payment.quiet_emailed_both_shared_full":
+    "The corrected receipt and a corrected invoice will be emailed to the customer.",
   "payment.quiet_prints_ticket": "The corrected receipt prints on {printer}.",
   "payment.quiet_prints_full": "The corrected invoice prints on {printer}.",
   "payment.quiet_prints_ticket_shared": "A corrected receipt prints on {printer}.",
@@ -256,6 +260,10 @@ const es: Record<keyof typeof en, string> = {
   "payment.quiet_emailed_full_shared": "Una factura corregida se enviará por correo al cliente.",
   "payment.quiet_emailed_both_shared":
     "Un ticket y una factura corregidos se enviarán por correo al cliente.",
+  "payment.quiet_emailed_both_shared_ticket":
+    "Un ticket y la factura corregidos se enviarán por correo al cliente.",
+  "payment.quiet_emailed_both_shared_full":
+    "El ticket y una factura corregidos se enviarán por correo al cliente.",
   "payment.quiet_prints_ticket": "El ticket corregido se imprime en {printer}.",
   "payment.quiet_prints_full": "La factura corregida se imprime en {printer}.",
   "payment.quiet_prints_ticket_shared": "Un ticket corregido se imprime en {printer}.",
@@ -386,6 +394,10 @@ const gl: Record<keyof typeof en, string> = {
   "payment.quiet_emailed_full_shared": "Unha factura corrixida enviarase por correo ao cliente.",
   "payment.quiet_emailed_both_shared":
     "Un tícket e unha factura corrixidos enviaranse por correo ao cliente.",
+  "payment.quiet_emailed_both_shared_ticket":
+    "Un tícket e a factura corrixidos enviaranse por correo ao cliente.",
+  "payment.quiet_emailed_both_shared_full":
+    "O tícket e unha factura corrixidos enviaranse por correo ao cliente.",
   "payment.quiet_prints_ticket": "O tícket corrixido imprímese en {printer}.",
   "payment.quiet_prints_full": "A factura corrixida imprímese en {printer}.",
   "payment.quiet_prints_ticket_shared": "Un tícket corrixido imprímese en {printer}.",
@@ -487,6 +499,10 @@ const ca = {
     "Una factura corregida s’enviarà al client per correu electrònic.",
   "payment.quiet_emailed_both_shared":
     "Un tiquet i una factura corregits s’enviaran al client per correu electrònic.",
+  "payment.quiet_emailed_both_shared_ticket":
+    "Un tiquet i la factura corregits s’enviaran al client per correu electrònic.",
+  "payment.quiet_emailed_both_shared_full":
+    "El tiquet i una factura corregits s’enviaran al client per correu electrònic.",
   "payment.quiet_prints_ticket": "El tiquet corregit s’imprimeix a {printer}.",
   "payment.quiet_prints_full": "La factura corregida s’imprimeix a {printer}.",
   "payment.quiet_prints_ticket_shared": "Un tiquet corregit s’imprimeix a {printer}.",

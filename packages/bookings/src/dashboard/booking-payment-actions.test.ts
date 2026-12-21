@@ -443,6 +443,22 @@ describe("closing a booking that holds a waiting payment", () => {
     ],
     [
       [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
+        ADVANCE,
+      ],
+      ["A corrected receipt and the corrected invoice will be emailed to the customer."],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
+        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
+      ],
+      ["The corrected receipt and a corrected invoice will be emailed to the customer."],
+    ],
+    [
+      [
         { ...S4, correctiveGoes: BAR },
         { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
         ADVANCE,
@@ -516,6 +532,37 @@ describe("closing a booking that holds a waiting payment", () => {
         es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
         es["payment.quiet_emailed_full"],
       ]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("says the emailed receipt and invoice in the person's language when only another receipt goes nowhere", async () => {
+    setLocale("es");
+    try {
+      const el = await mount(
+        stubApi([
+          {
+            ...ACME,
+            payments: [
+              { ...S4, correctiveGoes: "email" as const },
+              {
+                ...FULL,
+                saleId: "sale-f2",
+                documentSaleId: "sale-f2",
+                correctiveGoes: "email" as const,
+              },
+              ADVANCE,
+            ],
+          },
+        ]),
+      );
+      await click(el, "cancel-bk-acme");
+      const es = BOOKINGS_STRINGS.es;
+      expect(quietLines(el)).toEqual([es["payment.quiet_emailed_both_shared_ticket"]]);
+      expect(es["payment.quiet_emailed_both_shared_ticket"]).not.toBe(
+        es["payment.quiet_emailed_both_shared"],
+      );
     } finally {
       setLocale("en");
     }
