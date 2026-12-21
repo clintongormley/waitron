@@ -209,12 +209,12 @@ async function fixture(
   };
 }
 it("retries publication after a busy disk host without activating again", async () => {
-  const writes: boolean[] = [];
+  const writes: [boolean, Uint8Array][] = [];
   let busy = true;
   const f = await fixture(undefined, undefined, {
-    writeDiskMasterKey: async (_, __, retire) => {
+    writeDiskMasterKey: async (_, bytes, retire) => {
       if (busy) throw new AppError("box_host.busy", {});
-      writes.push(retire);
+      writes.push([retire, new Uint8Array(bytes)]);
     },
   });
   const response = await f.activate();
@@ -224,7 +224,8 @@ it("retries publication after a busy disk host without activating again", async 
   await f.refresh();
   const retry = await f.activate();
   expect(retry.status).toBe(200);
-  expect(writes).toEqual([false, true]);
+  const key = decodeMasterKeyCode((await retry.json()).masterKey);
+  expect(writes).toEqual([false, true].map((retire) => [retire, key]));
   expect(f.counts().applied).toBe(1);
 });
 
