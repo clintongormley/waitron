@@ -2347,7 +2347,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Dec 2026 09:54, A2092, #6263). While no newer refusal shows the red
   line reads "A payment on this bill could not be confirmed and may have gone through." until the reader answers, or gives up on a card that covers everything the bill owes. From then the red line names the card and its amount (Count as paid, above). Only while the reader may still answer and its card covers everything the bill still owes are **Cash** and **Other card machine** greyed with the shared button's unavailable state, a tap sending nothing and showing that sentence; while it covers part, they take the rest (greying and explaining: owner, 10 Dec; only while it covers everything: owner, 16 Dec 2026 17:58, #6178, A2092, #6333; showing it after any other refusal: the branch's choice). The table's Pay does not repeat
   the sentence under the greyed Defer payment; in the window, Defer payment and Reopen bill are greyed while a card payment on that bill is unconfirmed, that sentence is the red line above the window's buttons, and the main button reads **Check again**, opening Pay to ask about the card (frame `2026-12-16-card-no-answer/4`; the watcher, 17 Dec 2026 12:36). After a decline, when the amount to pay
-  changed, the button offers **Charge** with the new amount in place of **Try again**.
+  changed, the button offers **Charge** with the new amount in place of **Try again**. When a
+  card counted as paid is later declined, reopening the bill from Find a bill shows one red line
+  above the buttons, unless payments taken after the decline already cover that card: in Pay, on
+  **An amount** and on the Counter order, where it sits inside the foot, 12 px in from each side. It
+  reads "The earlier card payment of {amount} was declined." («Se ha rechazado el pago anterior con
+  tarjeta de {amount}.»), the amount including any tip, followed by "{amount} is still owed."
+  («Quedan {amount} por pagar.») when the bill owes a different amount. Only the latest such card is
+  named. Once shown, it stays while the bill still owes anything; any other red line in that place
+  shows instead of it, and the Counter order hides it while Pay is open. Frame 14's **Pay in parts**
+  is not yet in the collection window's Pay: one Pay for tables and Find a bill follows (owner, 21
+  Dec 2026 23:31, A2229) (frame `2026-12-16-card-no-answer/14`; owner, 17 Dec 2026 09:39; the words,
+  owner, 21 Dec 2026 20:57; the debt named when it differs, and the Counter and set-menu orders: the
+  watcher, 21 Dec 2026 07:18 and 17:14, not an owner decision; A2092, #6703).
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   The Overpaid label is 22 px like its amount, and Total and Paid are 14, label and amount alike,
   where the frame draws them larger (owner, 20 Dec 2026, A1988-2).
