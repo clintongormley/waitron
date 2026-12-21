@@ -368,7 +368,7 @@ export class ClockWait<Selected extends { status: "selected" }> {
   #setHere = false;
   /**
    * Confirm the time was pressed. Only `show()` with nothing clears it, which a page calls when the
-   * person starts again (Compare again, Proceed, a changed detail); a new page starts without it.
+   * person starts again; a new page starts without it.
    * Until then the automatic re-checks after a press keep sending `confirmed: true`.
    */
   #pressed = false;
@@ -427,17 +427,6 @@ export class ClockWait<Selected extends { status: "selected" }> {
     this.#problem = { kind: "second-clock" };
     this.#poll.start();
     this.#host.requestUpdate();
-  }
-
-  /** Shows a wait the box has already recorded; any other preview changes nothing. */
-  showPreview(preview: unknown): void {
-    if (
-      record(preview) &&
-      preview.status === "waiting" &&
-      validWait(preview) &&
-      (preview.remainingMs as number) > 0
-    )
-      this.show(undefined, preview as unknown as ClockWaitAnswer);
   }
 
   /**
@@ -559,7 +548,6 @@ export class ClockWait<Selected extends { status: "selected" }> {
   }
 }
 
-/** A page may leave a sentence empty, as the setup page does with `secondClockEnds` before Proceed. */
 const sentence = (words: string) => (words ? html`<p>${words}</p>` : nothing);
 
 export function renderClockProblem(
@@ -571,7 +559,7 @@ export function renderClockProblem(
     answer: () => void;
     /** This device's answer: offered when the page can set the box's clock (`set`). */
     device?: { set: (() => void) | undefined; sending: boolean; line: string | undefined };
-    /** Confirm the time: drawn when the page offers it (the setup page's Proceed confirms instead). */
+    /** Confirm the time: drawn when the page offers it. */
     confirm?: { press: () => void; busy: boolean };
   },
   place?: { locale: FiscalSetupLocale; timeZone: string; named?: ZoneNaming; note?: string },

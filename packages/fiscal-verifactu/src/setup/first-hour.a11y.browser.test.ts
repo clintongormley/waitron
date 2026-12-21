@@ -15,17 +15,7 @@ for (const theme of ["light", "dark"] as const)
       try {
         for (const width of [390, 1280]) {
           await page.viewport(width, 2200);
-          for (const state of [
-            "review",
-            "confirm",
-            "refused",
-            "answered",
-            "second-clock",
-            "waiting",
-            "later",
-            "in-use",
-            "in-use-no-time",
-          ] as const) {
+          for (const state of ["confirm", "refused", "answered", "second-clock"] as const) {
             const comparing = state === "confirm" || state === "refused" || state === "answered";
             if ((locale === "ca-ES" || locale === "ca-ES-valencia") && !comparing) continue;
             const host = document.createElement("main");
@@ -57,6 +47,7 @@ for (const theme of ["light", "dark"] as const)
                 },
               },
               api: {
+                beforeSelection: async () => true,
                 async preparation(value) {
                   if ((value as { action: string }).action === "clock-challenge")
                     return { id: "challenge" };
@@ -89,35 +80,7 @@ for (const theme of ["light", "dark"] as const)
                   };
                 },
                 async candidates() {
-                  if (mode === "in-use-no-time")
-                    throw { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } };
-                  if (mode === "later" || mode === "in-use")
-                    throw {
-                      code: "sif.allocation_invalid",
-                      params: {
-                        reason: mode === "later" ? "minute_not_later" : "minute_in_use",
-                        allowedFromMs: instant + 240000,
-                        ...(mode === "in-use" ? { remainingMs: 240000, recheckInMs: 90000 } : {}),
-                      },
-                    };
-                  return mode === "waiting"
-                    ? { status: "waiting", targetMs: instant + 1800000, remainingMs: 1800000 }
-                    : {
-                        kind: "waitron-hour-setup",
-                        status: "selected",
-                        identity: "0CSQW",
-                        input: {
-                          allocation: {
-                            installationIdentity: "0CSQW",
-                            series: [
-                              { code: "A-0CSQW", purpose: "standard" },
-                              { code: "FF-0CSQW", purpose: "full" },
-                              { code: "R-0CSQW", purpose: "corrective" },
-                              { code: "RF-0CSQW", purpose: "full_corrective" },
-                            ],
-                          },
-                        },
-                      };
+                  throw new Error("unexpected selection");
                 },
                 async request() {
                   throw new Error("no resume in this fixture");
@@ -131,64 +94,21 @@ for (const theme of ["light", "dark"] as const)
             await parent.updateComplete;
             const el = parent.shadowRoot!.querySelector<LitElement>("vf-first-setup-hour")!;
             await el.updateComplete;
-            const click = async (name: string) => {
-              await userEvent.click(
-                el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${name}]`)!,
-              );
-              await el.updateComplete;
-            };
-            const checked = async () => {
-              await userEvent.click(
-                el.shadowRoot!.querySelector<HTMLInputElement>(
-                  'input[name="setup-details-confirmed"]',
-                )!,
-              );
-            };
             const clock = () => el.shadowRoot!.querySelector("wt-box-time-dialog");
             const choice = (action: string) =>
               clock()?.shadowRoot!.querySelector<HTMLElement>(`[data-box-time=${action}]`);
-            const marker = {
-              "second-clock": "clock-wait",
-              waiting: "remaining",
-              later: "minute-not-later",
-              "in-use": "minute-taken",
-              "in-use-no-time": "minute-in-use",
-            } as const;
-            await vi.waitFor(() =>
-              expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull(),
-            );
-            if (state !== "review") {
-              await checked();
-              if (state === "refused" || state === "answered" || state === "second-clock") {
-                await vi.waitFor(() =>
-                  expect(
-                    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-                      "[data-test=compare]",
-                    )?.disabled,
-                  ).toBe(false),
-                );
-                await click("compare");
-              }
-              if (comparing) await vi.waitFor(() => expect(clock()?.open).toBe(true));
-              else {
-                if (state !== "second-clock") {
-                  await vi.waitFor(() => expect(choice("yes")).toBeTruthy());
-                  await userEvent.click(choice("yes")!);
-                }
-                await vi.waitFor(() =>
-                  expect(
-                    el.shadowRoot!.querySelector(`[data-test=${marker[state]}]`),
-                  ).not.toBeNull(),
-                );
-              }
-            }
+            if (comparing) await vi.waitFor(() => expect(clock()?.open).toBe(true));
+            else
+              await vi.waitFor(() =>
+                expect(el.shadowRoot!.querySelector("[data-test=clock-wait]")).not.toBeNull(),
+              );
             if (state === "answered") {
               await userEvent.click(choice("server")!);
               await vi.waitFor(() => expect(choice("check-again")).toBeTruthy());
             }
             expect((await axe.run(host)).violations).toEqual([]);
             expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
-            if (import.meta.env["VITE_FIRST_HOUR_LOOK"] === "1" && state !== "review")
+            if (import.meta.env["VITE_FIRST_HOUR_LOOK"] === "1")
               await page.screenshot({
                 path: `__screenshots__/first-hour-look/${theme}-${locale}-${width}-${state}.png`,
                 element: comparing ? undefined : host,
