@@ -682,6 +682,20 @@ describe("a corrective the confirmation said is emailed", () => {
     expect(listRefusal(el)).toBeNull();
   });
 
+  it("is not said when the confirmation sent the guest to Find a bill, even for one marked email", async () => {
+    const el = await closeWith(
+      [S4, EMAILED_F2],
+      {
+        correctives: [
+          { saleId: "sale-s4", emailed: false },
+          { saleId: "sale-f2", emailed: false },
+        ],
+      },
+      "Keep €80.00",
+    );
+    expect(listRefusal(el)).toBeNull();
+  });
+
   it("not sent is said in the venue's language", async () => {
     setLocale("es");
     const el = await closeWith(

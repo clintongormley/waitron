@@ -118,22 +118,27 @@ function documentsKind(payments: readonly BookingPayment[]): "ticket" | "full" |
   return kinds.size > 1 ? "both" : kinds.has("full") ? "full" : "ticket";
 }
 
-/** How the corrected documents reach the guest: emailed only when every one is. */
+/** Whether the confirmation says the corrected documents are emailed: only when every one is. */
+function promisesEmail(payments: readonly BookingPayment[]): boolean {
+  return payments.every((p) => p.correctiveGoes === "email");
+}
+
+/** How the corrected documents reach the guest. */
 function quietLine(payments: readonly BookingPayment[]): string {
   const kind = documentsKind(payments);
-  if (payments.every((p) => p.correctiveGoes === "email"))
-    return t(`payment.quiet_emailed_${kind}`);
+  if (promisesEmail(payments)) return t(`payment.quiet_emailed_${kind}`);
   return t(`payment.quiet_find_bill_${kind}`);
 }
 
-/** The words for the correctives `answer` says could not be emailed, of those the confirmation
- * said are; null when none. */
+/** The words for the correctives `answer` says could not be emailed, when the confirmation
+ * showing `waiting` said they are; null otherwise. */
 function notSentKey(
-  payments: readonly BookingPayment[],
+  waiting: readonly BookingPayment[],
   answer: CloseAnswer,
 ): `payment.not_sent_${"ticket" | "full" | "both"}` | null {
+  if (!promisesEmail(waiting)) return null;
   const notEmailed = new Set(answer.correctives.flatMap((c) => (c.emailed ? [] : [c.saleId])));
-  const notSent = payments.filter((p) => p.correctiveGoes === "email" && notEmailed.has(p.saleId));
+  const notSent = waiting.filter((p) => notEmailed.has(p.saleId));
   return notSent.length === 0 ? null : `payment.not_sent_${documentsKind(notSent)}`;
 }
 
@@ -234,7 +239,13 @@ export class BookingPaymentActions extends LitElement {
       const booking = this.reread ?? active.booking;
       const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
-      this.#emit("booking-closed", notSentKey(booking.payments, answer));
+      this.#emit(
+        "booking-closed",
+        notSentKey(
+          booking.payments.filter((p) => p.waiting),
+          answer,
+        ),
+      );
     } catch (error) {
       this.error = codeMessage(codeOf(error));
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";
