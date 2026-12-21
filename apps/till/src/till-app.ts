@@ -1611,8 +1611,7 @@ export class TillApp extends LitElement {
       : null;
   }
 
-  /** The service mode of the waiting order the collect stage was opened on: its own, not the till's
-   * zone's. Unset when the basket holds anything else. */
+  /** A waiting order keeps its own service mode across zones. */
   @state() private collectFlow?: OrderFlow;
   @state() private zones: FloorZone[] = [];
   @state() private tables: TableState[] = [];
@@ -1947,7 +1946,6 @@ export class TillApp extends LitElement {
   /** Payments this page has sent from a pay sheet, so an opening read can tell one started while it
    * was out. */
   #paymentsStarted = 0;
-  /** The open sheet may pick up a reader by itself; its row stays closed until that is settled. */
   @state() private payAutoPicking = false;
   @state() private adjusting: Adjusting | null = null;
   @state() private cancellingItem: CancellingItem | null = null;
@@ -5016,6 +5014,8 @@ export class TillApp extends LitElement {
       writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
+      releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
+      reloadCounterOrder: (id, session) => app.#loading.reloadCounterOrder(id, session),
       refundCancelled: (suggested, order) => app.#refunds.refundCancelled(suggested, order),
       get api() {
         return app.api;

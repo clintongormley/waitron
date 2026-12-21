@@ -1,3 +1,6 @@
+import type { Reread } from "../state/till-app-types.js";
+import { counterItemsEdit } from "../state/pay-for-items.js";
+import type { TillCounterScreen } from "./till-counter-screen.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
@@ -47,6 +50,9 @@ export interface CloseWithoutPayingHost {
     signal: AbortSignal,
     live: () => boolean,
   ): Promise<T>;
+  releaseCounterOrder(id: string): void;
+  reloadCounterOrder(id: string, session: number): Promise<Reread>;
+  refreshAfterWrite(list: "held", message: "refresh.held_after_sale"): Promise<void>;
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
   onTableRefusal(error: unknown): Promise<void>;
   hasLeftParty(partyId: string, sent: Sent): boolean;
@@ -62,11 +68,19 @@ export interface CloseWithoutPayingHost {
   billPayingNow(id: number): BillPaying | null;
 }
 
+type CounterComposition = Pick<
+  BillComposition,
+  "api" | "session" | "sent" | "expectedEdits" | "revisions"
+> & {
+  screen: TillCounterScreen;
+  load: number;
+};
+
 interface Closing {
   id: number;
-  composition: BillComposition;
+  composition: BillComposition | CounterComposition;
   billId: string;
-  partyId: string;
+  partyId: string | null;
   billRevision: number;
   /** "Bill 1": the screen's back action, its cancel button and the approval sentence. */
   label: string;
@@ -149,7 +163,24 @@ export class CloseWithoutPaying {
   }
 
   open(event: Event): void {
-    const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
+    const { workingOrderId, counterLabel } = (
+      event as CustomEvent<{ workingOrderId: string; counterLabel?: string }>
+    ).detail;
+    if (counterLabel !== undefined) {
+      const screen = this.host.renderRoot.querySelector("till-counter-screen");
+      if (!screen || screen.store.id !== workingOrderId || this.#closing || screen.store.dirty)
+        return;
+      this.#start(workingOrderId, null, screen.store.revision, counterLabel, {
+        screen,
+        load: screen.store.loadGeneration,
+        session: this.host.operatorSession,
+        api: this.host.api,
+        sent: this.host.sentNow(),
+        expectedEdits: [],
+        revisions: {},
+      });
+      return;
+    }
     const party = this.host.orderParty;
     const bill = this.host.partyBills.find((row) => row.workingOrderId === workingOrderId);
     if (
@@ -168,13 +199,23 @@ export class CloseWithoutPaying {
       this.host.partyBills.map((row) => row.workingOrderId),
     );
     if (composition === null || !this.host.billCompositionUnchanged(composition)) return;
+    this.#start(workingOrderId, party.id, bill.revision, billLabel(bill), composition);
+  }
+
+  #start(
+    billId: string,
+    partyId: string | null,
+    billRevision: number,
+    label: string,
+    composition: Closing["composition"],
+  ) {
     this.#closing = {
       id: ++this.#opens,
       composition,
-      billId: workingOrderId,
-      partyId: party.id,
-      billRevision: bill.revision,
-      label: billLabel(bill),
+      billId,
+      partyId,
+      billRevision,
+      label,
       view: null,
       refusal: null,
       changed: false,
@@ -193,7 +234,10 @@ export class CloseWithoutPaying {
     if (closing === null) return;
     this.#closing = null;
     this.update();
-    if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+    if (
+      closing.partyId !== null &&
+      !this.host.hasLeftParty(closing.partyId, closing.composition.sent)
+    )
       void this.host.loadPartyBills();
   }
 
@@ -201,6 +245,12 @@ export class CloseWithoutPaying {
     const closing = this.#closing!;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
+      const asked = closing.composition;
+      if ("screen" in asked) {
+        const edit = await counterItemsEdit(asked.api, closing.billId, { signal: limit.signal });
+        if (this.#closing?.id !== id) return;
+        asked.expectedEdits = [edit];
+      }
       const view = await closing.composition.api.readCloseWithoutPaying(closing.billId, {
         signal: limit.signal,
       });
@@ -226,8 +276,10 @@ export class CloseWithoutPaying {
     const close = () => {
       if (this.#closing?.id === closing.id) this.close();
     };
-    if (this.host.copiedBills.refused(error, closing.billId)) close();
-    else if (this.host.billDiscounts.ask(error, { counter: false, close }) === false) return false;
+    const counter = closing.partyId === null;
+    if (this.host.copiedBills.refused(error, closing.billId, counter ? "counter" : "table"))
+      close();
+    else if (this.host.billDiscounts.ask(error, { counter, close }) === false) return false;
     return true;
   }
 
@@ -241,9 +293,22 @@ export class CloseWithoutPaying {
       approvers: undefined,
       approverError: null,
     })!;
+    const partyId = closing.partyId;
+    if (partyId === null) {
+      this.close();
+      const asked = closing.composition;
+      if (
+        "screen" in asked &&
+        this.#current(closing) &&
+        (await this.host.reloadCounterOrder(closing.billId, asked.session)) === "read" &&
+        this.#live(asked) &&
+        asked.screen.store.id === closing.billId
+      )
+        this.host.errorKey = "close_without_paying.changed";
+      return;
+    }
     const here = () =>
-      this.#closing?.id === id &&
-      !this.host.hasLeftParty(closing.partyId, closing.composition.sent);
+      this.#closing?.id === id && !this.host.hasLeftParty(partyId, closing.composition.sent);
     await this.host.retakePartyFromFloor();
     if (here()) await this.host.loadPartyBills();
     if (here() && this.host.activeTabId === closing.billId) await this.host.refreshBillDraft();
@@ -260,14 +325,26 @@ export class CloseWithoutPaying {
   }
 
   /** The till still has the API and sign-in the screen was read through. */
-  #live(asked: BillComposition): boolean {
+  #live(asked: Closing["composition"]): boolean {
     return this.host.api === asked.api && this.host.operatorSession === asked.session;
   }
 
   /** The party's bills, and the closed bill's edit state, are still as the screen read them. The box
    * refuses a change to the closed bill's edit state; a change to another bill's leaves the party
    * open instead. */
-  #current({ composition, billId }: Closing): boolean {
+  #current({ composition, billId, billRevision }: Closing): boolean {
+    if ("screen" in composition) {
+      const { screen, load } = composition;
+      return (
+        this.#live(composition) &&
+        screen.isConnected &&
+        screen.stage === "collect" &&
+        screen.store.id === billId &&
+        screen.store.loadGeneration === load &&
+        screen.store.revision === billRevision &&
+        !screen.store.dirty
+      );
+    }
     const own = composition.expectedEdits.find((edit) => edit.billId === billId)!;
     return (
       this.host.billCompositionCurrent(composition) &&
@@ -347,6 +424,21 @@ export class CloseWithoutPaying {
       this.#closing = null;
       this.update();
     }
+    if (closing.partyId === null) {
+      if (!this.#current(closing)) return;
+      // The box reports the party state. A Counter order has no party even while a refund is due.
+      if (holdsMoney(closing.view)) {
+        await this.#refund(closing.view.paid, {
+          surface: "counter",
+          billId: closing.billId,
+          visit: closing.composition.session,
+        });
+      } else {
+        this.host.releaseCounterOrder(closing.billId);
+        await this.host.refreshAfterWrite("held", "refresh.held_after_sale");
+      }
+      return;
+    }
     if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
     else if (!this.host.hasLeftParty(closing.partyId, sent)) {
       await this.host.rereadAmounts(closing.billId, visit);
@@ -372,8 +464,10 @@ export class CloseWithoutPaying {
     const { order } = handOff;
     if (
       balance?.cancelled === true &&
-      this.host.activeTabId === order.billId &&
-      this.host.orderVisit === order.visit &&
+      (order.surface === "counter"
+        ? this.host.operatorSession === order.visit &&
+          this.host.renderRoot.querySelector("till-counter-screen")?.store.id === order.billId
+        : this.host.activeTabId === order.billId && this.host.orderVisit === order.visit) &&
       balance.payments.some((payment) => refundOffered(payment, balance.status))
     )
       void this.#refund(overpaidOf(balance) ?? "0.00", order);
@@ -397,10 +491,14 @@ export class CloseWithoutPaying {
       this.#set(id, { approverError: approverRefusal(error, approverId), busy: false });
       return;
     }
+    if (closing.partyId === null && STALE.has(code)) return this.#reread(id);
     if (STALE.has(code)) {
       this.#closing = null;
       this.update();
-      if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+      if (
+        closing.partyId !== null &&
+        !this.host.hasLeftParty(closing.partyId, closing.composition.sent)
+      )
         await this.host.onTableRefusal(error);
       return;
     }
@@ -413,7 +511,10 @@ export class CloseWithoutPaying {
       refusal: refusalForDisplay(code, approverId !== undefined),
       busy: false,
     });
-    if (!this.host.hasLeftParty(closing.partyId, closing.composition.sent))
+    if (
+      closing.partyId !== null &&
+      !this.host.hasLeftParty(closing.partyId, closing.composition.sent)
+    )
       await this.host.loadPartyBills();
   }
 
@@ -432,7 +533,9 @@ export class CloseWithoutPaying {
     const closing = this.#closing;
     if (closing === null) return nothing;
     const inset =
-      this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0;
+      "screen" in closing.composition
+        ? closing.composition.screen.orderPaneInset
+        : (this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0);
     return html`<till-close-without-paying
         .panelInset=${inset}
         .view=${closing.view}

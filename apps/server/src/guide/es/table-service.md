@@ -895,6 +895,10 @@ las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada
 alérgenos que evita y marca sus platos. Si dos platos tienen el mismo nombre, comprueba la cantidad antes de marcar uno. Por ejemplo, `Pescado 0,5 kg` es medio kilo. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
+En un pedido de mostrador ya enviado, elige **⋮** → **Cerrar sin cobrar**. Revisa qué platos
+quedan en la cuenta. Si alguno figura como servido, puedes registrar el importe sin pagar.
+Si ninguno figura como servido, puedes cancelar el pedido.
+
 Si has enviado el pedido sin cobrarlo, puedes añadir más platos. El botón de inicio y
 Atrás del navegador los guardan sin enviarlos a cocina. Busca **sin enviar** en
 **En preparación**. Envía o quita los platos añadidos antes de cobrar. Pulsa
@@ -1833,8 +1837,9 @@ confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas sol
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
-el lector del mostrador cobra menos de lo debido o si abres una cuenta de mesa impresa y pagada en
-parte desde **Buscar cuenta o ticket**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
+el lector del mostrador cobra menos de lo debido. En **Buscar cuenta o ticket**, también verás este
+teclado si vuelves a abrir una cuenta de mesa impresa y pagada en parte o si pasas directamente a
+**Cobrar** en un pedido aparcado de mostrador sin pagar y eliges **Una cantidad**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
 **Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
 de factura completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado
 y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.

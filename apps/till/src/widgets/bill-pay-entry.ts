@@ -1,3 +1,4 @@
+import { focusIn } from "./focus-in.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
 import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
@@ -62,6 +63,7 @@ export interface EntryOptions extends ChargeOptions {
   guests(): ShareGuests;
   notices(between: TemplateResult | typeof nothing, notice?: boolean): TemplateResult;
   openSplit(): void;
+  openParkedAmount(): void;
   payFit(): PanelKeysFit;
   quietMethod(method: "cash" | "manual"): void;
   requestClose(): void;
@@ -70,7 +72,7 @@ export interface EntryOptions extends ChargeOptions {
   quietTip(): boolean;
   rowOpen(): boolean;
   selectedAmount(): PayAmountName | null;
-  setAmountStep(value: "amount" | "amount-review" | null): void;
+  reviewAmount(): void;
   setCardTip(value: string): void;
   setItemsReview(value: boolean): void;
   setMethod(value: Method): void;
@@ -84,6 +86,14 @@ export interface EntryOptions extends ChargeOptions {
 }
 
 export class BillPayEntry {
+  #parkedReceipt: boolean | null = null;
+
+  leaveParkedAmount(amount = this.pay.amount): void {
+    this.opts.setTypedAmountValue(amount);
+    this.opts.setOwnReceipt(this.#parkedReceipt);
+    void focusIn(this.pay, 'input[value="contribution"]');
+  }
+
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
@@ -410,7 +420,12 @@ export class BillPayEntry {
       receipt: (own) => this.opts.setOwnReceipt(own),
       review: () => {
         this.opts.feedback().attempted = false;
-        this.opts.setAmountStep("amount-review");
+        if (this.pay.unpaidPark) {
+          this.#parkedReceipt = this.opts.ownReceipt();
+          this.opts.chooseWay("contribution");
+        }
+        this.opts.reviewAmount();
+        if (this.pay.unpaidPark) return void this.opts.backFromChild("amount");
         this.pay.payHistory?.enterPayChild("amount-review");
         void this.opts.focusButton("wt-top-bar");
       },
@@ -531,6 +546,7 @@ export class BillPayEntry {
         this.charge.heldForEquipment(this.charge.cardOnReader(this.opts.method())),
       wayRadio: (way, label, disabled, reason) => {
         const pick = () => {
+          if (way === "contribution" && this.pay.unpaidPark) return;
           if (way !== this.opts.chosenWay()) this.opts.run().end();
           if (way === "share" && this.opts.splitsOnScreen()) return this.opts.openSplit();
           this.opts.chooseWay(way);
@@ -544,6 +560,12 @@ export class BillPayEntry {
           disabled,
           reason,
         );
+      },
+      amountClicked: () => {
+        if (this.pay.unpaidPark && !this.pay.busy) {
+          this.#parkedReceipt = this.opts.ownReceipt();
+          this.opts.openParkedAmount();
+        }
       },
       shareClicked: () => {
         if (this.opts.splitsOnScreen() && this.opts.chosenWay() === "share") this.opts.openSplit();
@@ -590,6 +612,7 @@ export class BillPayEntry {
           },
         });
       case "contribution":
+        if (this.pay.unpaidPark) return nothing;
         return this.#input(
           "amount",
           t("bill_pay.amount"),

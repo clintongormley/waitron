@@ -648,7 +648,12 @@ export class FoundBillOpening {
                   whole ? "whole" : "contribution",
                   h.paymentChecks().counterPayLines(),
                   unpaid && !whole ? row.stillOwed : undefined,
-                  { surface: "counter", billId: row.workingOrderId, visit: session },
+                  {
+                    surface: "counter",
+                    billId: row.workingOrderId,
+                    visit: session,
+                    unpaidPark: unpaid,
+                  },
                 );
             }
           } else h.setErrorKey("held.stale");

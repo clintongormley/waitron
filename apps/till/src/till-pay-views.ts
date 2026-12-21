@@ -60,10 +60,11 @@ export class TillPayViews {
     const openingBack =
       counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
     const counterBillName =
-      counterBack &&
-      (this.options.placement.shownCounterBill()?.name ??
-        this.options.placement.store.label ??
-        t("tab.counter"));
+      counterBack || open.unpaidPark === true
+        ? (this.options.placement.shownCounterBill()?.name ??
+          this.options.placement.store.label ??
+          t("tab.counter"))
+        : "";
     const billName =
       open.found?.label ?? (this.options.payItems().billName(open) || counterBillName);
     const send = this.options.paymentsOut().get(open.billId);
@@ -88,6 +89,7 @@ export class TillPayViews {
         .payHistory=${quiet ? this.options.placement.navigation : undefined}
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
         .panelInset=${this.options.payOrderPanePlacement()(open).start}
+        .unpaidPark=${open.unpaidPark === true}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}

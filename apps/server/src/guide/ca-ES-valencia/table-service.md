@@ -899,6 +899,10 @@ exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, lleva els plats de 
 **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per a continuar.
 
+En una comanda de taulell ja enviada, tria **⋮** → **Tanca sense cobrar**. Revisa quins plats
+queden al compte. Si algun consta com a servit, pots registrar l’import impagat.
+Si cap no consta com a servit, pots anul·lar la comanda.
+
 Si has enviat la comanda abans de cobrar, pots afegir més plats. El botó d’inici i el botó Enrere
 del navegador els guarden sense enviar-los a la cuina. Busca **sense enviar** en
 **En preparació**. Envia o lleva els plats afegits abans de cobrar. Utilitza

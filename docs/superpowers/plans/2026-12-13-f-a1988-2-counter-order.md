@@ -120,3 +120,38 @@ orders keep it, and leaving a reopened park saves edits without offering Discard
 
 Design rule change: In PR 3 remove the full-size Park button before Pay or Send from the Counter
 footer in DESIGN.md. The house and Back park an unpaid, unsent basket automatically.
+
+## PR 7 · Sent Counter orders and parked amounts · 20 December 2026
+
+The watcher combined steps 7 and 8 at 20:53 in Lane F. Keep the existing receipt choice,
+Custom item and weighing controls. Use the shared amount keypad on parked orders opened
+in Pay and the existing Close without paying screen for sent orders.
+
+Land-check:
+product: 120-210
+tests: 90-200
+files:
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections-gl.ts
+- apps/till/src/i18n/strings/corrections.ts
+- apps/till/src/screens/close-without-paying.ts
+- apps/till/src/screens/counter-bill-actions.ts
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/screens/till-counter-screen.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/till-app-counter-payment-window.test.ts
+- apps/till/src/till-app-handheld-pay.test.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/till-screen-bodies.ts
+- apps/till/src/widgets/basket.ts
+- apps/till/src/widgets/bill-pay-dialog.ts
+- apps/till/src/widgets/bill-pay-entry.ts
+- apps/till/src/widgets/bill-pay-form.ts
+- docs/backlog.md
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md

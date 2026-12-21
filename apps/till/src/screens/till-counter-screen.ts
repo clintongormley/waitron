@@ -303,8 +303,7 @@ export class TillCounterScreen extends LitElement {
     });
   }
 
-  /** Closed as soon as the line is added, so a second Add in the same moment finds it shut. A
-   * refused item cancels the event, which keeps the window and what was typed. */
+  /** Close immediately to prevent a second Add. Cancelling a refused Add preserves the input. */
   #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
     if (!this.customItemOpen) return event.preventDefault();
     const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
@@ -703,7 +702,7 @@ export class TillCounterScreen extends LitElement {
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
     const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
     const figure = this.store.lineCount && sent !== null ? displayed : null;
-    const { title, heading } = bill.counterTitles(this, figure);
+    const { title, heading, label } = bill.counterTitles(this, figure);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -810,6 +809,7 @@ export class TillCounterScreen extends LitElement {
             counter-ticket
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
+            .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? label : undefined}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
