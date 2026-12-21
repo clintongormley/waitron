@@ -5,7 +5,8 @@ import type { BillQuestion } from "./till-app-types.js";
 const CODE = "bill.original_discounts_choice_required";
 
 /** What a move or merge refused `bill.original_discounts_choice_required` asks: dishes from `from`
- * carry discounts, and `into` already holds `percentBp` off the whole bill. */
+ * carry, or would take, a share of its whole-bill discounts, and `into` already holds `percentBp`
+ * off the whole bill. */
 export interface OriginalDiscountsQuestion {
   from: PartyBill;
   into: PartyBill;

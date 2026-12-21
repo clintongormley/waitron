@@ -582,11 +582,7 @@ export class TableBillActions {
     this.host.errorKey = undefined;
     const asked = confirmed ?? this.host.billComposition([this.host.activeTabId, fromBillId]);
     if (asked === null) return;
-    if (
-      choice === undefined &&
-      originalDiscounts === undefined &&
-      this.#askMergeInvoice(event, asked, this.host.partyBills)
-    )
+    if (confirmed === undefined && this.#askMergeInvoice(event, asked, this.host.partyBills))
       return;
     const revisions = { ...asked.revisions, expectedEdits: asked.expectedEdits };
     try {

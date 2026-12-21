@@ -1641,7 +1641,6 @@ export class TillApp extends LitElement {
     partyId: () => this.orderParty?.id,
     visit: () => this.#orderVisit,
   });
-  /** A merge, or a move of every dish, waiting on which bill's full invoice the dishes keep. */
   @state() private billQuestion: BillQuestion | null = null;
   /** The party of the order on screen as it was read just before that order's lines and bills: what
    * the screen shows of it, and the revision every command on it sends (D19). A floor read on its own
