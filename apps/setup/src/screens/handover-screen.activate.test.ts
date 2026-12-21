@@ -161,28 +161,19 @@ async function select(el: SetupHandoverScreen, proceed = "Proceed") {
 }
 const activations = (requests: { path: string }[]) =>
   requests.filter((row) => row.path.endsWith("/activate"));
-/** Presses Continue under the new series, the step that lets the venue start. */
+/** Presses Continue, the step that lets the venue start. */
 async function continueOn(el: SetupHandoverScreen) {
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await vi.waitFor(() => expect(q(clockEntry, "[data-test=continue]")).not.toBeNull());
   q(clockEntry, "[data-test=continue]").click();
   await el.updateComplete;
 }
-it("starts the venue only after Continue is pressed under the new series", async () => {
+it("starts the venue only after Continue is pressed", async () => {
   const { el, requests } = await mount();
   await select(el);
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await vi.waitFor(() => expect(q(clockEntry, "[data-test=continue]")).not.toBeNull());
-  expect(
-    [...clockEntry.shadowRoot!.querySelectorAll("[data-test=selected-hour] li")].map((li) =>
-      li.textContent!.trim(),
-    ),
-  ).toEqual([
-    "A-0CSQW — Simplified invoices (tickets)",
-    "FF-0CSQW — Full invoices",
-    "R-0CSQW — Corrective receipts",
-    "FR-0CSQW — Corrective invoices",
-  ]);
+  expect(clockEntry.shadowRoot!.textContent).not.toMatch(/0CSQW|invoice series/i);
   await new Promise((resolve) => setTimeout(resolve, 50));
   await el.updateComplete;
   expect(activations(requests)).toHaveLength(0);
