@@ -7963,7 +7963,9 @@ describe("till-app: a bill payment on the card reader", () => {
           for (const label of [check, count]) {
             const range = document.createRange();
             range.selectNodeContents(label);
-            expect.soft(range.getClientRects()).toHaveLength(1);
+            expect
+              .soft(range.getClientRects(), `${text(label)} (loading=${loading})`)
+              .toHaveLength(1);
           }
         }
         check.removeAttribute("loading");

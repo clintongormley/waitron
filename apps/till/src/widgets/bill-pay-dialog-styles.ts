@@ -219,6 +219,10 @@ export const paymentRowStyles = css`
     min-inline-size: 0;
   }
 
+  .payment:has([data-count-paid]) > [data-check-pending][loading]::part(button) {
+    gap: var(--wt-space-1);
+  }
+
   .payment:has([data-count-paid]) > .payment-text {
     grid-column: 1 / -1;
   }
