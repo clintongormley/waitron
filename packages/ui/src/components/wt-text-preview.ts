@@ -13,6 +13,8 @@ export class WtTextPreview extends LitElement {
       }
       pre {
         margin: 0;
+        max-block-size: var(--wt-text-preview-max, none);
+        overflow: auto;
         text-wrap: wrap;
         overflow-wrap: anywhere;
         padding: var(--wt-space-3);

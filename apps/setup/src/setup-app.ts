@@ -1,3 +1,4 @@
+import { deepMerge, sameDraftValue, switchMode, fiscalTestInputs } from "./setup-draft.js";
 import { getVenueSetupCountryPack } from "@waitron/country-packs";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import { FirstSetupSession } from "./first-setup-session.js";
@@ -152,42 +153,6 @@ export type DeepPartial<T> = T extends readonly (infer U)[]
     ? { [K in keyof T]?: DeepPartial<T[K]> }
     : T;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** An omitted field or explicit undefined keeps the existing draft value. */
-function deepMerge(base: unknown, patch: unknown): unknown {
-  if (!isPlainObject(base) || !isPlainObject(patch)) return patch;
-  const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue;
-    out[key] = deepMerge(out[key], value);
-  }
-  return out;
-}
-
-function sameDraftValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((value, index) => sameDraftValue(value, b[index]))
-    );
-  }
-  if (!isPlainObject(a) || !isPlainObject(b)) return false;
-  const keys = (value: Record<string, unknown>) =>
-    Object.keys(value).filter((key) => value[key] !== undefined);
-  const aKeys = keys(a);
-  const bKeys = keys(b);
-  return (
-    aKeys.length === bKeys.length &&
-    aKeys.every((key) => Object.hasOwn(b, key) && sameDraftValue(a[key], b[key]))
-  );
-}
-
 /** Switching from Live to Demo must not send the previous certificate. */
 export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
   const body = { ...draft } as ProvisionBody & { aeatCert?: ProvisionBody["aeatCert"] };
@@ -206,57 +171,6 @@ export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
   if (draft.mode !== "demo") delete body.demoVenueNameSource;
   delete body.registeredAddress;
   return body as ProvisionBody;
-}
-
-function switchMode(
-  draft: DeepPartial<ProvisionBody>,
-  mode: ProvisionBody["mode"] | undefined,
-): DeepPartial<ProvisionBody> {
-  if (
-    mode === undefined ||
-    draft.mode === undefined ||
-    mode === draft.mode ||
-    (mode !== "demo" && draft.mode !== "demo")
-  )
-    return draft;
-  const venue = { ...draft.venue };
-  if (draft.mode === "demo" && draft.demoVenueNameSource === "automatic") delete venue.name;
-  delete venue.taxId;
-  delete venue.legalName;
-  delete venue.seriesCode;
-  delete venue.fullSeriesCode;
-  delete venue.correctiveSeriesCode;
-  delete venue.fullCorrectiveSeriesCode;
-  delete venue.dayCutover;
-  delete venue.invoiceLocales;
-  const switched = { ...draft, venue };
-  delete switched.demoVenueNameSource;
-  delete switched.registeredAddress;
-  delete switched.configurationImport;
-  delete switched.newTaxpayer;
-  delete switched.errorReportsEnabled;
-  return switched;
-}
-
-/** Only an acceptance can survive edits outside the readiness key. */
-function fiscalTestInputs(
-  draft: DeepPartial<ProvisionBody>,
-  status: "accepted" | "rejected" | "uncertain" | undefined,
-) {
-  const venue = draft.venue;
-  return {
-    mode: draft.mode,
-    aeatCert: draft.aeatCert,
-    venue:
-      status === "accepted"
-        ? {
-            country: venue?.country,
-            taxId: venue?.taxId,
-            legalName: venue?.legalName,
-            fiscalTerritory: venue?.fiscalTerritory,
-          }
-        : venue,
-  };
 }
 
 const VENUE_NAME_READ_EVERY_MS = 1_000;
@@ -1053,16 +967,10 @@ export class SetupApp extends LitElement {
   #certificateIdentity?: CertificateIdentity;
   #checkingCertificateBeforeVenue = false;
 
+  #acceptedMail?: { settings: DeepPartial<EmailSettingsDraft>; recipient: string };
   get #editingClaim() {
-    const state = this.#firstSession?.state;
-    return (
-      !!this.#certificateIdentity &&
-      state?.status === "claimed" &&
-      !state.consumptionIntent &&
-      !this.#firstSession?.recoveryRequired
-    );
+    return this.#firstSession?.reviewing === true;
   }
-
   get #certificateFirst(): boolean {
     return (
       this.draft.mode === "live" &&
@@ -1104,7 +1012,9 @@ export class SetupApp extends LitElement {
       identity.taxId = validated.normalized;
     }
     const sameReplacementTaxId =
-      this.#firstReplacing && identity.taxId !== null && venue.taxId === identity.taxId;
+      (this.#firstReplacing || (this.#editingClaim && !previous)) &&
+      identity.taxId !== null &&
+      venue.taxId === identity.taxId;
     const sameIdentity =
       previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
     if (identity.taxId !== null) venue.taxId = identity.taxId;
@@ -1432,6 +1342,21 @@ export class SetupApp extends LitElement {
     ) as DeepPartial<ProvisionBody>;
     if (Object.hasOwn(event.detail.patch, "email") && event.detail.patch.email === undefined)
       delete this.draft.email;
+    if (configurationImport === false && before.configurationImport) {
+      this.draft.venue = { ...this.draft.venue, ...DEFAULT_SERIES_CODES };
+      delete this.draft.newTaxpayer;
+    }
+    if (this.screen === "email" && event.detail.patch.email && this.#certificateFirst)
+      this.#acceptedMail = {
+        settings: event.detail.patch.email,
+        recipient: this.draft.venue!.admin!.email!,
+      };
+    if (
+      !sameDraftValue(this.#acceptedMail?.settings, this.draft.email) ||
+      this.#acceptedMail?.recipient !== this.draft.venue?.admin?.email ||
+      !this.#certificateFirst
+    )
+      this.#acceptedMail = undefined;
     const status = this.fiscalTestStatus;
     if (!sameDraftValue(fiscalTestInputs(before, status), fiscalTestInputs(this.draft, status))) {
       this.#invalidateFiscalTest();
@@ -1761,6 +1686,10 @@ export class SetupApp extends LitElement {
   }
   async #carryOnFirstSession(current: () => boolean): Promise<void> {
     const state = this.#firstSession!.state!;
+    if (this.#editingClaim && this.#certificateIdentity) {
+      this.screen = "review";
+      return;
+    }
     this.#acceptFirstIdentity();
     let offerings: { modules: { module: string; version: string }[] };
     try {
@@ -1773,7 +1702,10 @@ export class SetupApp extends LitElement {
     }
     if (!current()) return;
     this.firstOfferings = offerings.modules;
-    this.#afterFirstOwner();
+    if (this.#editingClaim) {
+      this.#checkingCertificateBeforeVenue = true;
+      this.screen = "cert";
+    } else this.#afterFirstOwner();
   }
   #acceptFirstIdentity(): void {
     this.#certificateIdentity = undefined;
@@ -1788,7 +1720,9 @@ export class SetupApp extends LitElement {
       venue: {
         ...structuredClone(state.venue),
         admin: {
-          ...state.venue.admin,
+          displayName: state.venue.admin.displayName,
+          email: state.venue.admin.email,
+          ...(this.#editingClaim ? { password: "", pin: "" } : {}),
           firstNames: state.venue.admin.firstNames ?? "",
           lastNames: state.venue.admin.lastNames ?? "",
         },
@@ -1846,12 +1780,14 @@ export class SetupApp extends LitElement {
       if (!current()) return;
       if (provision) {
         this.#firstReplacing = false;
+        session.reviewing = true;
         const test = await this.#runFiscalTest();
         if (!current()) return;
         if (test.status === "rejected" || test.status === "uncertain") {
           this.fiscalResult = test;
           this.screen = "review";
         } else {
+          session.reviewing = false;
           this.#acceptFirstIdentity();
           this.screen = "first-setup";
         }
@@ -1902,8 +1838,6 @@ export class SetupApp extends LitElement {
   #describeFirstError(error: unknown, stage: "read" | "abandon" | "activate"): Message {
     const key =
       finishRefusalKey(error, "shell.first_setup.clock_step_unsaved") ?? firstSetupErrorKey(error);
-    if (stage === "activate")
-      return key ? say(key) : () => initialOwnerWords(currentLocale()).requestUnconfirmed;
     return firstSetupReplyWords(
       error,
       key,
@@ -3360,6 +3294,7 @@ export class SetupApp extends LitElement {
         return html`<setup-email-screen
           data-test="screen-email"
           .email=${this.draft.email}
+          .acceptedOnEntry=${!!this.#acceptedMail}
           .cloudStaffEmailCheck=${this.cloudStaffEmailCheck}
           .retryCloudStaffEmail=${() => this.#loadCloudStaffEmail()}
           .cloudStaffEmail=${this.draft.cloudStaffEmail === true}
@@ -3375,13 +3310,27 @@ export class SetupApp extends LitElement {
                       this.#editingClaim &&
                       venue.admin.email !== firstSession.state?.venue.admin.email
                     )
-                      await firstSession.edit(venue, currentLocale());
+                      try {
+                        await firstSession.edit(venue, currentLocale());
+                      } catch (error) {
+                        await firstSession.refresh().catch(() => {});
+                        if (
+                          this.isConnected &&
+                          this.screen === "email" &&
+                          this.#firstSession === firstSession
+                        ) {
+                          const refusal = venueRefusal(error);
+                          if (firstSession.recoveryRequired) this.screen = "first-owner";
+                          else if (refusal && this.#editingClaim) this.#backToVenue(refusal);
+                        }
+                        throw error;
+                      }
                     return firstSession.runEmailTest(email);
                   },
                 }
           }
           .errorMessage=${this.emailError?.()}
-          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode && !this.#certificateIdentity ? "fiscal-test" : "venue"}
+          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode && !this.#certificateIdentity && !this.firstReady ? "fiscal-test" : "venue"}
         ></setup-email-screen>`;
       case "mode":
         return html`<setup-mode-screen
@@ -3408,7 +3357,7 @@ export class SetupApp extends LitElement {
         return html`<setup-admin-screen
           data-test="screen-admin"
           .draft=${this.draft}
-          .heldCredentials=${this.#cloudAdminTab !== undefined}
+          .heldCredentials=${this.#cloudAdminTab !== undefined || (this.#editingClaim && !this.draft.venue?.admin?.password)}
           .backScreen=${this.draft.mode === "live" && this.developmentMode ? "live-source" : "mode"}
           .refusal=${this.adminRefusal?.()}
         ></setup-admin-screen>`;

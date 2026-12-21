@@ -13,6 +13,7 @@ interface SavedOwner {
   version: 1;
   tabLockId: string;
   claimPending: boolean;
+  reviewing?: true;
   owner?: FirstSetupOwner;
   errorReportsEnabled?: true;
 }
@@ -99,11 +100,20 @@ function readSaved(text: string): SavedOwner {
     typeof value.claimPending !== "boolean" ||
     Object.keys(value).some(
       (key) =>
-        !["version", "tabLockId", "claimPending", "owner", "errorReportsEnabled"].includes(key),
+        ![
+          "version",
+          "tabLockId",
+          "claimPending",
+          "owner",
+          "errorReportsEnabled",
+          "reviewing",
+        ].includes(key),
     )
   )
     failure("setup.attempt_invalid");
   const owner = value.owner;
+  if (value.reviewing !== undefined && (value.reviewing !== true || !owner))
+    failure("setup.attempt_invalid");
   if (value.errorReportsEnabled !== undefined && (value.errorReportsEnabled !== true || !owner))
     failure("setup.attempt_invalid");
   if (
@@ -151,6 +161,19 @@ export class FirstSetupSession {
   }
   get state(): FirstSetupState | undefined {
     return this.#state === undefined ? undefined : structuredClone(this.#state);
+  }
+  get reviewing(): boolean {
+    return (
+      this.#saved?.reviewing === true &&
+      this.#state?.status === "claimed" &&
+      !this.#state.consumptionIntent &&
+      !this.recoveryRequired
+    );
+  }
+  set reviewing(value: boolean) {
+    if (value) this.#saved!.reviewing = true;
+    else delete this.#saved!.reviewing;
+    this.#save();
   }
   get errorReportsEnabled(): true | undefined {
     return this.#saved?.errorReportsEnabled;
