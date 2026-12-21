@@ -385,20 +385,22 @@ it("skips the owner activation flow when the host offers none", async () => {
   expect(requests.filter((r) => r.path.endsWith("/offerings"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
-it("claims development Live and goes from the owner step to readiness and activation with no certificate or email", async () => {
-  const { app, requests } = await mount({ developmentMode: true });
+it("claims development Live and activates from Review with no certificate or email", async () => {
+  const { app, requests } = await mountLive({ developmentMode: true });
   await liveVenue(app);
-  const allocation = await screen(app, "first-setup");
+  await screen(app, "review");
   expect(requests.filter((r) => r.path.endsWith("/offerings"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   expect(app.shadowRoot!.querySelector("[data-test=screen-cert]")).toBeNull();
   expect(app.shadowRoot!.querySelector("[data-test=screen-email]")).toBeNull();
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
-  await screen(app, "review");
+  expect(requests.some((r) => r.path.endsWith("/candidates"))).toBe(false);
   emit(app, "provision-requested");
-  await expect.poll(() => requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+  await screen(app, "done");
+  expect(
+    requests
+      .filter((r) => /\/(candidates|input|provision)$/.test(r.path))
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["candidates", "input", "provision"]);
   const body = requests.find((r) => r.path.endsWith("/provision"))!.body as Record<string, unknown>;
   expect(body).toMatchObject({ mode: "live", firstSetup: { attemptId: initial.attemptId } });
   expect(body.aeatCert).toBeUndefined();
@@ -1042,7 +1044,7 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
     },
   });
   await completeCloudVenue(app);
-  await screen(app, "first-setup");
+  await screen(app, "review");
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
   expect(
@@ -1060,7 +1062,7 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "first-setup");
+  await screen(app, "review");
   expect(requests.filter((request) => request.path.endsWith("/claim"))).toHaveLength(2);
   expect(JSON.parse(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)!).owner.attemptId).toBe(
     replacement.attemptId,
@@ -1315,17 +1317,17 @@ it("keeps the original Cloud sign-in when development Live resumes a held setup 
   const first = await mount(cloudRehearsal);
   const admin = { ...venue.admin, password: "", pin: "" };
   await completeCloudVenue(first.app);
-  await screen(first.app, "first-setup");
+  await screen(first.app, "review");
   const claim = first.requests.find((r) => r.path.endsWith("/claim"))!;
   expect(claim.headers.get("X-Waitron-Setup-Cloud-Tab")).toBe(tab);
   expect(claim.body).toMatchObject({ venue: { admin } });
   first.app.remove();
   await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
-  const { app, requests } = await mount({ ...cloudRehearsal, claimed: true, resolution: false });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
+  const { app, requests } = await mountLive({
+    ...cloudRehearsal,
+    claimed: true,
+    resolution: false,
+  });
   await screen(app, "review");
   emit(app, "provision-requested");
   await screen(app, "done");
@@ -1355,7 +1357,7 @@ it("returns a development Live claim with an expired Cloud draft to Admin", asyn
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "first-setup");
+  await screen(app, "review");
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(2);
 });
 

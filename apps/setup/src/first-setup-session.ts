@@ -655,3 +655,20 @@ export class FirstSetupSession {
     };
   }
 }
+
+export const pastActivation = (state: FirstSetupState | undefined) =>
+  state !== undefined && ["activation-started", "committed", "publication"].includes(state.status);
+export const notCarriedOn = (state: FirstSetupState | undefined) =>
+  state?.status === "abandoned" || state?.status === "uncertain";
+export const carriesOn = (session: FirstSetupSession | undefined) =>
+  session?.state !== undefined &&
+  !session.recoveryRequired &&
+  (session.state.status === "claimed" || session.state.status === "consumption-intent");
+export const statusReadUnusable = (error: unknown) => {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "setup.attempt_conflict" || code === "setup.attempt_invalid";
+};
+export const inspectsAttempt = (session: FirstSetupSession, statusRefused: boolean) =>
+  ((statusRefused || session.recoveryRequired) && !session.state) ||
+  pastActivation(session.state) ||
+  notCarriedOn(session.state);
