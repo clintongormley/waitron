@@ -1218,6 +1218,6 @@ it("warns about the unanswered card in Valencian", () => {
     "La targeta de {amount} no ha tingut resposta i pot ser que s’haja cobrat.",
   );
   expect(t("bill_pay.earlier_pending", "ca-ES-valencia")).toBe(
-    "La targeta anterior de {amount} encara no ha tingut resposta.",
+    "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
   );
 });

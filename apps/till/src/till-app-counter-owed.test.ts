@@ -736,7 +736,7 @@ it("keeps Check again on the Counter receipt after replacement cash", async () =
   const paid = el
     .shadowRoot!.querySelector("till-settlement-document-dialog")
     ?.shadowRoot?.querySelector("till-paid-screen");
-  expect(text(paid ?? null)).toContain("The earlier card of €60.52 has no answer yet.");
+  expect(text(paid ?? null)).toContain("The earlier card payment of €60.52 has no answer yet.");
   expect(text(paid!.shadowRoot!.querySelector("[data-pay-rest]"))).toBe(t("bill_pay.recheck"));
   expect(posted).toHaveLength(1);
 });
@@ -818,7 +818,9 @@ it.each(["decline", "charged", "unread", "covered"] as const)(
         expect(charges).toHaveLength(1);
         return;
       }
-      expect(paid!.shadowRoot!.textContent).toContain("The earlier card of €60.52 was not charged");
+      expect(paid!.shadowRoot!.textContent).toContain(
+        "The earlier card payment of €60.52 was declined.",
+      );
       expect(tender.directBalance?.outstanding).toBe("60.52");
       expect(charges).toHaveLength(1);
       expect(handOver).not.toHaveBeenCalled();
@@ -985,7 +987,7 @@ it.each([false, true])("replaces a Counter card at timeout (settled %s)", async 
     const paid = el
       .shadowRoot!.querySelector("till-settlement-document-dialog")
       ?.shadowRoot?.querySelector("till-paid-screen");
-    expect(text(paid ?? null)).toContain("The earlier card of €65.52 has no answer yet.");
+    expect(text(paid ?? null)).toContain("The earlier card payment of €65.52 has no answer yet.");
     expect(paid?.payRest).toBe(t("bill_pay.recheck"));
   }
 });

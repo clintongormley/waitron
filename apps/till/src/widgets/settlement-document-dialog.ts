@@ -6,7 +6,7 @@ import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@w
 import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
@@ -506,12 +506,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       decline &&
       (owed === "0.00"
         ? t("bill_pay.payment_failed")
-        : owed === decline.applied && decline.tip === "0.00"
-          ? fill(t("bill_pay.late_not_charged"), { amount: money(decline.applied) })
-          : fill(t("staff_notice.card.not_charged"), {
-              amount: money(moneyPlus(decline.applied, decline.tip)),
-              difference: money(owed!),
-            }));
+        : earlierCardDeclined(
+            money(moneyPlus(decline.applied, decline.tip)),
+            owed === decline.applied && decline.tip === "0.00" ? undefined : money(owed!),
+          ));
     const amount = money(counted ? moneyPlus(counted.applied, counted.tip) : payment.amount);
     const heading = failed || short ? t("bill_pay.balance") : t("paid.title");
     const counter = this.counterPaid;
