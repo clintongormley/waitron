@@ -1,3 +1,9 @@
+import { decodeMasterKeyCode, nodeId as asNodeId } from "@waitron/shared";
+import { readSealingKeyById } from "./sealed-state.js";
+import { BACKUP_ENV_FILE } from "@waitron/store";
+import { loadBackupKey } from "./backup-config.js";
+import { parseEnvFile } from "./env-file.js";
+import { stagedHourRestore } from "./testing/staged-hour-restore.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { readSetupFlowRecord } from "@waitron/provisioning";
 import { mkdtemp, rm, readFile, readdir, writeFile, mkdir } from "node:fs/promises";
@@ -6,7 +12,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { parseModuleConfig } from "@waitron/module";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { readCurrentMasterKey } from "@waitron/db";
@@ -150,6 +156,43 @@ async function fixture() {
     counts: () => ({ activations, publications }),
   };
 }
+
+it("restores a first setup archive with the published key under a new installation", async () => {
+  const f = await fixture();
+  await f.activate();
+  const { masterKey, masterKeyName } = f.output.pack!;
+  const nodeId = asNodeId((await f.host.store.read())!.frozen.nodeId);
+  const [original] = await allocationRows(suite.db);
+  const backup = loadBackupKey(
+    parseEnvFile(await readFile(join(f.stateDir, BACKUP_ENV_FILE), "utf8")),
+  );
+  if (!backup) throw new Error("Missing published backup key");
+  expect(await readSealingKeyById(suite.db, Buffer.from(backup.masterKeyId, "hex"))).toEqual(
+    sealingPublicKey(decodeMasterKeyCode(masterKey)),
+  );
+  const copy = await stagedHourRestore(suite, "archive", "first-setup-restore", {
+    interactive: true,
+    published: {
+      backup,
+      node: { nodeId },
+      key: { secret: masterKey, name: masterKeyName, number: 1 },
+    },
+  });
+  try {
+    await copy.runInteractive();
+    const { allocations } = await copy.snapshot();
+    expect(allocations).toHaveLength(2);
+    expect(allocations[0]!.installationIdentity).toBe(original!.installationIdentity);
+    expect(allocations[1]!.installationIdentity).not.toBe(original!.installationIdentity);
+    expect(allocations[1]!.approval.operatorId).toEqual({
+      kind: "recovery-key",
+      nodeId,
+      eventId: "first-setup-restore",
+    });
+  } finally {
+    await copy.cleanup();
+  }
+});
 
 async function documentFixture() {
   const f = await fixture();

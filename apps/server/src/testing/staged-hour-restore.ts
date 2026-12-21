@@ -1,3 +1,7 @@
+import { openingKeyFor } from "../backup-file-key.js";
+import { encryptArtifactUnderBackupKey } from "../artifact-cipher.js";
+import { backupKeyFrameInput } from "../backup-key-record.js";
+import type { BackupKeyRecord } from "../backup-env-writer.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { advanceSeriesTo, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
@@ -16,7 +20,11 @@ import {
   type Database,
   type NodeDatabase,
 } from "@waitron/db";
-import { withOperationAuthority, type OperationBinding } from "@waitron/module";
+import {
+  withOperationAuthority,
+  type OperationBinding,
+  type ProvisionedNode,
+} from "@waitron/module";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { createHourPreparation } from "@waitron/fiscal-verifactu/src/hour-preparation.js";
 import { compareHourClocks } from "@waitron/fiscal-verifactu/src/hour-clock.js";
@@ -69,6 +77,11 @@ export async function stagedHourRestore(
     /** Defaults to a browser on another device. */
     requestFromBox?: () => boolean;
     interactive?: boolean;
+    published?: {
+      backup: BackupKeyRecord;
+      node: ProvisionedNode;
+      key: Awaited<ReturnType<typeof mintMasterKey>>;
+    };
   } = {},
 ) {
   vi.useFakeTimers({ toFake: ["Date", "performance"] });
@@ -88,7 +101,7 @@ export async function stagedHourRestore(
     vi.useRealTimers();
     await rm(root, { recursive: true, force: true });
   };
-  try {
+  async function seedSource() {
     await seedTaxpayers(db);
     await stampDeployment(db, "preproduction");
     const key = await mintMasterKey(db);
@@ -154,11 +167,15 @@ export async function stagedHourRestore(
       );
     });
     await advanceSeriesTo(db, node.nodeId, 123);
+    await seedModuleSettings(db, { "fiscal-none": false });
+    return { key, node };
+  }
+  try {
+    const { key, node } = seams.published ?? (await seedSource());
     clock.set(Date.parse("2026-10-16T12:40:00Z"));
     follow();
-    const encryptionKey = "synthetic archive encryption key";
+    const password = "synthetic archive encryption key";
     const databasePath = join(root, "backup.db");
-    await seedModuleSettings(db, { "fiscal-none": false });
     const manifest = await buildManifest({
       db,
       node: nodeDb,
@@ -181,13 +198,16 @@ export async function stagedHourRestore(
       },
     ];
     await db.archiveTo(databasePath);
-    const artifact = sealFixtureArtifact(
-      packSealedArchive(
-        [...entries, { name: "db.dump", bytes: await readFile(databasePath) }],
-        decodeMasterKeyCode(key.secret),
-      ),
-      encryptionKey,
+    const plaintext = packSealedArchive(
+      [...entries, { name: "db.dump", bytes: await readFile(databasePath) }],
+      decodeMasterKeyCode(key.secret),
     );
+    const artifact = seams.published
+      ? encryptArtifactUnderBackupKey(plaintext, backupKeyFrameInput(seams.published.backup))
+      : sealFixtureArtifact(plaintext, password);
+    const encryptionKey = seams.published
+      ? await openingKeyFor({ artifact }, key.secret)
+      : password;
     const restore = {
       ...roots,
       stagingDir: root,
