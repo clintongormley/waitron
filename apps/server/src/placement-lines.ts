@@ -136,16 +136,15 @@ export async function appendParkToDraft(
   }
 }
 
-export async function refuseAnsweredCounterAllergy(
+export async function checkCounterTarget(
   tx: Transaction,
   parkId: string,
   billId: string,
   zoneId: string,
+  revision: number | undefined,
 ) {
-  const source = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: parkId });
-  if (source.answer !== "allergies") return;
   const [target] = await tx
-    .select({ answer: workingOrders.allergyAnswer })
+    .select({ answer: workingOrders.allergyAnswer, revision: workingOrders.revision })
     .from(workingOrders)
     .where(
       and(
@@ -155,5 +154,14 @@ export async function refuseAnsweredCounterAllergy(
         eq(workingOrders.status, "placed"),
       ),
     );
-  if (target && target.answer !== null) throw new AppError("bill.allergy_answered", { billId });
+  if (!target || revision === undefined)
+    throw new AppError("management.request_invalid", { field: "placement" });
+  if (revision !== target.revision)
+    throw new AppError("working_order.out_of_date", {
+      workingOrderId: billId,
+      revision: target.revision,
+    });
+  const source = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: parkId });
+  if (source.answer === "allergies" && target.answer !== null)
+    throw new AppError("bill.allergy_answered", { billId });
 }

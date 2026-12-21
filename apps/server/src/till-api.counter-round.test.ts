@@ -591,17 +591,28 @@ it("refuses a parked allergy before Take over when the named order has answered"
   const source = await snapshot(park);
   const destination = await snapshot(id);
   expect(destination.edit.editorId).not.toBe(venue.operatorId);
-  const result = await send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
-    partyId: null,
-    to: { counter: { zoneId: target!.zoneId } },
-    expectedEdits: [source.edit, destination.edit].sort((a, b) => a.billId.localeCompare(b.billId)),
-    placement: {
-      revision: source.order.revision,
-      targetBillId: id,
-      guestCount: null,
-      lines: next.lines,
-    },
+  const move = (targetRevision: number) =>
+    send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
+      partyId: null,
+      to: { counter: { zoneId: target!.zoneId } },
+      expectedEdits: [source.edit, destination.edit].sort((a, b) =>
+        a.billId.localeCompare(b.billId),
+      ),
+      placement: {
+        revision: source.order.revision,
+        targetBillId: id,
+        targetRevision,
+        guestCount: null,
+        lines: next.lines,
+      },
+    });
+  expect(await move(next.revision - 1)).toMatchObject({
+    status: 409,
+    json: { code: "working_order.out_of_date" },
   });
+  expect(await snapshot(park)).toEqual(source);
+  expect(await snapshot(id)).toEqual(destination);
+  const result = await move(next.revision);
   expect(result).toMatchObject({ status: 409, json: { code: "bill.allergy_answered" } });
   expect(await snapshot(park)).toEqual(source);
   expect(await snapshot(id)).toEqual(destination);

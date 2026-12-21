@@ -221,12 +221,17 @@ export function moveCommand(personId: string, body: Record<string, unknown>): Mo
   if (body.placement !== undefined) {
     const placement = body.placement;
     const keys = ["revision", "guestCount", "lines"];
-    if (!hasExactly(placement, keys) && !hasExactly(placement, [...keys, "targetBillId"]))
+    const targetKeys = ["targetBillId"];
+    if (hasExactly(body.to, ["counter"])) targetKeys.push("targetRevision");
+    if (!hasExactly(placement, keys) && !hasExactly(placement, [...keys, ...targetKeys]))
       throw invalid("placement");
     command.placement = {
       revision: requireRevision(placement.revision),
       guestCount: requireGuestCountOrNull(placement.guestCount),
       lines: placement.lines,
+      ...("targetRevision" in placement
+        ? { targetRevision: requireRevision(placement.targetRevision) }
+        : {}),
       ...("targetBillId" in placement
         ? {
             targetBillId: requireBodyUuid(
