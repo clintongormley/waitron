@@ -699,7 +699,20 @@ it("reopens for another language without keeping the preceding language's fields
 
 it("opens the chosen language's target read while completeness is still loading", async () => {
   setLocale("es-ES");
-  const el = await mount(api({ getContentTranslationGaps: vi.fn(() => new Promise(() => {})) }));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { el } = await mountWidget<ContentLanguagesScreen>("dashboard-content-languages-screen", {
+    api: api({ getContentTranslationGaps: vi.fn(() => new Promise(() => {})) }),
+  });
+  await vi.advanceTimersByTimeAsync(300);
+  expect(
+    rows(el)[0]!.querySelector("wt-placeholder")!.getBoundingClientRect().height,
+  ).toBeGreaterThan(0);
+  await vi.advanceTimersByTimeAsync(4700);
+  expect(q(el, "[data-stage=waiting]")?.textContent).toContain(readStateCopy("es-ES").waiting);
+  vi.useRealTimers();
   rowLink(el, "de").click();
   await flush(el);
   expect(translations(el).open).toBe(true);

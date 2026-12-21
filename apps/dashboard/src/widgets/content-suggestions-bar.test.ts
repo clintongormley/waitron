@@ -273,6 +273,7 @@ it("links a consent refusal to the Cloud account page in a new tab", async () =>
     run: run({ state: "refused", code: CONSENT }),
     cloudOrigin: "https://cloud.example.test",
   });
+  expect(q(el, "[data-error][role=alert]")?.textContent).toContain(codeMessage(CONSENT));
   const link = q(el, "[data-test=suggestions-consent]")!;
   expect(link.getAttribute("href")).toBe("https://cloud.example.test/account");
   expect(link.getAttribute("target")).toBe("_blank");

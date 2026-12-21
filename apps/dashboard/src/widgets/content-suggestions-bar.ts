@@ -106,7 +106,7 @@ export class ContentSuggestionsBar extends LitElement {
     </p>`;
   }
 
-  #refusal(run: SuggestionRunView, code: string): TemplateResult {
+  #refusal(run: SuggestionRunView, code: string) {
     const fits =
       code === "content.suggestion_limit_reached" && run.fits !== null && run.fits > 0
         ? ` ${fill("suggestions.fits", { fits: String(run.fits) })}`
@@ -121,10 +121,10 @@ export class ContentSuggestionsBar extends LitElement {
             >${t("suggestions.open_cloud")}</a
           >`
         : nothing;
-    return html`<p>${codeMessage(code)}${fits}${consent}</p>`;
+    return formMessage(html`${codeMessage(code)}${fits}${consent}`);
   }
 
-  #lines(): TemplateResult[] {
+  #lines() {
     const run = this.run;
     if (this.reviewOnly) return run && run.waiting > 0 ? [this.#waiting(run)] : [];
     if (this.service === null) return [];
