@@ -807,3 +807,349 @@ rexistro en Waitron co seu PIN.
 
 Se non recibes resposta a unha devolución, comproba os pagamentos da conta antes de volver
 tentalo. Pode que a primeira solicitude xa dese resultado.
+
+## Tomar nota {#service-steps}
+
+En **Mesas**, busca **Toma nota** cando un grupo xa estea sentado e aínda agarde para facer o
+primeiro pedido. Abre a mesa para tomar nota. Se precisan máis tempo, toca **Adía 5 min** no aviso
+**Toma nota**. Atoparalo na fila da mesa na lista de Mesas, no menú que se abre ao manter premida
+a mesa en Mesas ou na parte superior do pedido. O aviso desaparece cando envías o pedido, aínda que
+deixes pratos en espera para máis tarde.
+
+No móbil, toca **Pedido** ao pé da **Carta** para volver á mesma conta. Tamén podes usar o botón
+ou o xesto de retroceso do navegador. Desde o pedido, **Mesas** sempre te leva ás mesas, abras
+como abras a conta. **Mostrador** devólvete á pantalla desde a que o abriches.
+
+Se tes unha xanela aberta sobre o pedido, tanto no móbil coma no punto de venda, ao volver atrás
+pechas a xanela e segues no pedido.
+
+No panel de control, abre **Mesas** nun departamento que tome pedidos nas mesas. En **Aínda sen pedido**,
+indica canto tempo debe pasar ata que apareza o aviso ou escolle **Desactivado** para quitalo.
+Escolle **Garda**.
+
+## Pasar pola mesa {#quiet-table}
+
+En **Mesas**, busca **Pasa pola mesa** cando un grupo leve un tempo sen pedir nada. Abre a mesa
+para ver se os comensais precisan algo. Para pasar máis tarde, toca **Adía 5 min** baixo **Pasa pola mesa**.
+Podes facelo na fila da mesa na lista de Mesas, no menú que se abre ao manter premida a mesa en
+Mesas ou na parte superior do pedido. Cando pases pola mesa, toca **Revisada** neses mesmos sitios.
+O aviso só volve aparecer cando transcorra de novo todo o tempo sen actividade.
+
+Para cambiar ese tempo, axusta **Mesa sen actividade** na pestana **Mesas** do departamento no
+panel de control. Para quitar o aviso, escolle **Desactivado**. Despois escolle **Garda**.
+
+## Enviar á cociña unha quenda de pratos en espera {#held-course-warning}
+
+Busca **Atraso** ou **Esquecido** a carón do nome da quenda, mesmo se está pregada.
+Se hai outra conta en espera, toca a súa liña baixo o nome da mesa para abrila.
+
+Cando sirvas todos os pratos dun grupo enviado, toca **Sirve todo** na cabeceira do grupo.
+En **Mesas**, busca **Envía agora: Principais** ou outra quenda en espera. Abre o pedido da mesa e
+mira xusto enriba da quenda en espera. Toca **Envía agora** para enviala ou **Adía 5 min** para
+volver a ela máis tarde.
+
+Antes de confirmar, comproba a cantidade a carón de cada prato. `Peixe 1 kg` é un quilo e
+`Peixe` é unha ración.
+
+A quenda pasa a **Servidos**, na parte superior do pedido, dez segundos despois de que marques
+o último prato como servido. Así tes tempo de desfacer un toque mentres a quenda segue entre as
+activas. Cando engades un prato novo, das quendas anteriores só quedan á vista as cabeceiras.
+Toca unha cabeceira para despregar a quenda mentres tomas nota.
+
+Para cambiar a orde de envío dun grupo en espera, mantén premido o título e arrástrao cara á
+cabeceira doutro grupo en espera. Levanta o dedo cando a liña descontinua marque o oco que queres.
+
+## Volver imprimir un tícket de cociña {#kitchen-ticket-reprint}
+
+Se ves **Tícket de cociña sen imprimir** no pedido ou na parte superior da carta, comproba a
+impresora. Busca **Sen imprimir** baixo os pratos afectados e toca **Volve imprimir**. Para cada
+conta que precise outra copia, imprímense de novo os pratos enviados a preparar en todas as
+estacións e mais os tíckets xa enviados dos pratos en espera, coa marca **EN ESPERA**.
+
+A fila ponse azul mentres os novos tíckets agardan para imprimirse. Se volve aparecer o aviso,
+comproba de novo a impresora antes de tocar **Volve imprimir**.
+
+## Cada prato ten a súa liña {#portions}
+
+Cando ves `Hamburguesa con queixo × 2` nunha mesa ou no mostrador, cada hamburguesa ten a súa
+liña na conta. Se cancelas unha hamburguesa, cancelas tamén o seu queixo. O mesmo ocorre cando
+serves ou moves unha hamburguesa nunha mesa.
+
+Os pratos enviados idénticos comparten unha fila na parte superior do pedido. A cantidade de
+extras da fila corresponde a un só prato. Se un prato cambia, por exemplo se lle aplicas un
+desconto a unha hamburguesa, a fila divídese. Cando serves unha das dúas hamburguesas, a que
+serviches pasa á súa propia fila gris cunha marca de verificación.
+Toca unha fila enviada para abrir a ficha. **Sirve 1** serve un prato. Se quedan varios, un segundo
+botón, por exemplo **Sirve 3**, serve todos os que quedan. Para servir unha ración concreta,
+toca a frecha despois do prezo, toca esa ración e escolle **Sirve 1**. A ficha tamén amosa os
+detalles do prato e as accións dispoñibles.
+
+Para mover varios pratos enviados dunha conta de mesa aberta a unha mesma estación, mantén
+premido o primeiro e toca os demais. Toca a caixa dunha quenda para seleccionala enteira.
+Para escoller unha soa hamburguesa dun grupo, desprega a fila antes de manter premida a
+hamburguesa. Toca **Estación** e despois a estación que debe preparar os pratos. Se algún non se
+pode mover, todos quedan onde estaban.
+
+Para cancelar varios pratos enviados, selecciónaos do mesmo xeito e toca **Cancela** co número de
+pratos. Escolle unha resposta para todos. Se precisas indicar un motivo ou o PIN dunha persoa
+responsable, introdúceo unha soa vez. Se ao cancelar se vai pechar a conta, compara os dous totais
+antes de confirmar. Se algún prato non se pode cancelar, todos quedan como estaban.
+
+Se marcas por erro un prato como servido nunha conta aberta, toca a súa fila e escolle
+**Desfai «Servido»**. Unha vez servida algunha ración, toca **Opcións** na ficha para ver as
+opcións rexistradas.
+
+Cando aparece, **Move a outra conta…** abre [**Move pratos**](table-service.md#move-dishes) co
+prato ou grupo seleccionado. Para mover unha ración, desprega a fila coa frecha, toca a ración
+e escolle **Move a outra conta…**. Con **Aplica un desconto…** e **Cancela…** podes escoller cantos pratos
+cambiar. **Opcións** devolve un prato en espera ou aínda sen empezar a **Novo pedido** para que
+o cambies e o envíes de novo. Se a estación xa empezou a preparalo ou respondes **Empezado**,
+consulta coa cociña. Despois escolle **A cociña pode cambialo** para abrir **Cambia o prato**.
+Se o prato segue dispoñible, o **+** da ficha do prato enviado engade unha ración a **Novo pedido**.
+Toca **Envía agora** na cabeceira do grupo en espera para envialo á cociña.
+
+Os alérxenos e as indicacións dietéticas proceden da carta publicada. No punto de venda, os
+detalles dun prato enviado conservan os datos do momento do envío. As pantallas de cociña e a
+comprobación de alerxias da mesa amosan as correccións publicadas desde entón. Se engades ou
+quitas un alérxeno nun prato enviado e aínda sen servir, marcado para un comensal con esa alerxia,
+**Corrixe a carta publicada…** tamén imprime un aviso coa corrección. Unha publicación normal non o imprime.
+
+Para saber quen tomou nota, toca un prato enviado e busca **Pedido tomado por** baixo o nome.
+
+Para comprobar os alérxenos e as indicacións dietéticas dun prato enviado, toca o prato e despois
+a fila de iconas da ficha. Un prato en espera amosa os datos publicados neste momento ata que o
+envíes a preparar.
+
+Cada prato que se vende por peso ocupa unha liña e móvese enteiro a outra conta. Se vendes por
+medida, por exemplo zume por ml, toca o prato, escribe a cantidade no campo ou usa o teclado do
+punto de venda e escolle **Engade**. Por exemplo, 250 ml ocupan unha liña. Antes de enviar o
+pedido, toca a fila e escolle **Opcións** para cambiar a cantidade co teclado. Nunha mesa,
+**Sirve** na fila enviada serve toda a cantidade. Se a cantidade é cero ou ten demasiados decimais
+para esa unidade, ao tocar **Engade** ou **Garda** verás o motivo en vermello baixo a cantidade.
+O botón queda gris ata que a corrixas. Para indicar mililitros enteiros, escribe, por exemplo,
+**250**, sen separador decimal.
+
+Nunha mesa ou no mostrador podes engadir ata 99 racións dun prato á vez.
+
+Nunha mesa, toca un prato novo para abrir a ficha. Toca a fila de iconas para ler os nomes dos
+alérxenos e das dietas. Usa **−** e **+** para cambiar a cantidade ou **Opcións** se é un prato
+por peso ou dun menú. **Nota** abre o editor na nota. Se só queda unha ración, **−** pide
+confirmación antes de retirar o prato. **Retira** na ficha retírao ao momento. Tamén podes manter
+premido un prato, tocar outros e despois tocar a papeleira ao pé da pantalla, ou arrastrar un
+prato ata a zona vermella **Retira**. Toca **Desfai** antes de que pasen 5 segundos para recuperar
+os pratos.
+No **Mostrador**, toca **Desfai** ao pé da cesta antes de que pasen 5 segundos para recuperar un
+prato que retiraches antes de envialo.
+
+Toca a frecha a carón dun prato con varias racións para velas unha a unha baixo o total. Toca
+unha ración para darlle as súas propias **Opcións** ou **Nota**. Volve tocar a frecha para pregar
+o grupo. Na ficha dun grupo pregado, **Opcións** e **Nota** aplícanse a todas as racións dese grupo.
+
+En **Opcións**, usa **Nota para a cociña** para dar indicacións como «A salsa á parte».
+Toca **Feito** para gardar os cambios ou a frecha de retroceso para saír do editor. Toca **Retira**
+para quitar o prato do pedido. No pedido podes tocar **Desfai**.
+Para ler a nota no pedido, busca a burbulla de diálogo baixo as opcións do prato.
+
+No **Mostrador**, se engades o mesmo prato coas mesmas opcións, súmase á súa fila. Toca a fila
+para cambiar a cantidade ou abrir **Opcións** ou **Nota**. Para poñerlles notas distintas a dúas
+racións, toca a frecha a carón da fila e abre cada ración por separado. Toca **Cobra** cando o
+cliente queira pagar ou **Envía** para que empecen a preparar o pedido antes de cobrar. Abre o
+pedido enviado en **En espera** para cobrar. Usa o botón de retroceso do navegador para pechar
+unha xanela de **Cobra** aberta á parte e volver ao pedido. Volve atrás outra vez para deixar o
+pedido en **En espera**. Nunha pantalla estreita, **Carta** abre os pratos e **Pedido** devólvete
+ao tícket.
+
+Se ao tocar **Cobra** ou **Envía** se che pide un **Nome para recoller**, escribe o nome que
+dirás en voz alta cando estea listo o pedido. Comproba **Para comer aquí** ou **Para levar** se
+aparecen as dúas opcións. Se ao tocar **Cobra** ou **Envía** se che pregunta polas alerxias, escolle
+**Ningunha** ou **Engadir alerxias**. Indica o nome de cada comensal e os alérxenos que evita e
+selecciona os seus pratos. Se dous pratos se chaman igual, comproba a cantidade antes de marcar
+un. Por exemplo, `Peixe 0,5 kg` é medio quilo. Se a cociña pechou, retira os pratos da lista ou
+escolle **Envía igualmente** se a cociña está de acordo. Despois toca **Cobra** ou **Envía** para continuar.
+
+Nun pedido enviado de Mostrador, escolle **⋮** → **Pecha sen cobrar**. Comproba que pratos
+quedan na conta. Se algún conta como servido, podes rexistrar o importe pendente de cobramento.
+Se ningún conta como servido, podes cancelar o pedido.
+
+Se enviaches o pedido antes de cobrar, podes engadir máis pratos. Tanto o botón de inicio coma
+o de retroceso do navegador gárdanos sen envialos á cociña. Busca **sen enviar** en **En preparación**.
+Envía ou retira os pratos engadidos antes de cobrar. Toca **Envía** para enviar a nova rolda á
+cociña. Se xa rexistraches as alerxias dun comensal, selecciona os seus novos pratos cando se che pida.
+Se acabas de cobrar algúns pratos, nun punto de venda con pantalla ancha podes escoller o seguinte
+a carón de **Pagado**. No móbil, escolle **Volve a** co número do pedido e despois **Carta**.
+Os pratos pagados quedan na súa propia conta. Envía ou retira os pratos sen enviar antes de volver cobrar.
+
+## Volver ás mesas con pratos sen enviar {#unsent-tables}
+
+Para volver abrir os pratos sen enviar, toca a mesa no plano ou a fila con **Sen enviar** entre
+as tarefas da sala. Se a mesa indica **Sen enviar**, tamén podes abrilos desde a súa fila en
+**Pratos por recoller**, entre as tarefas ou despois de escoller a estación en **Cociña** en
+**Todas as zonas**. Nunha pantalla estreita, toca **Contas** e desliza o dedo ata a sala para ver as tarefas.
+
+Se a mesa está noutra sala, escolle esa sala en **Mesas**. No plano, un lapis na esquina sinala
+as mesas con pratos sen enviar. As mesas xuntas comparten un lapis.
+Mentres outra persoa toma nota, o lapis queda oculto ata que pase un minuto desde o seu último cambio.
+
+## Abrir Mesas ou a carta cando o servidor tarda en responder {#floor-first-read}
+
+Se en Mesas ou na carta ves **Aínda agardando polo servidor…**, agarda un momento a que cargue.
+Toca **Téntao de novo** cando apareza.
+
+Se en Mesas ves **Non se pode conectar co servidor**, aínda podes ver o último plano ou a última
+lista e cando se leu. Para actuar nas mesas tes que agardar a que se actualicen os datos.
+
+## Tomar nota antes de escoller mesa {#order-first}
+
+Se empezas en **Carta** sen mesa, toca **Envía** cando saibas a onde vai o pedido.
+
+- Escolle **Unha mesa** e toca unha mesa libre. Indica o número de comensais e toca **Envía** ou
+  **Senta o grupo**, segundo o que apareza. Toca **Sen comensais** para omitir o reconto. Nunha
+  mesa onde se paga despois, se non hai cambios e todos os pratos se poden enviar xa, van directos
+  á cociña. Se se che pide que comprobes o pedido, revisa os pratos e os prezos na conta e volve
+  tocar **Envía**.
+- Para engadir pratos a **Unha conta aberta**, toca esa opción e busca por mesa ou polo nome do
+  cliente. Se a mesa ten varias contas, comproba o número da conta antes de tocala. Só se envían á
+  cociña os pratos novos. Se cambia algún prezo, compróbao e volve tocar **Envía**.
+- Se o dispositivo ten mostrador, toca **Un nome** para a recollida. Escribe o nome do cliente.
+  Se ves **Que mostrador?**, escolle onde vai recoller o pedido. Toca **Envía**. Se cambia o prezo,
+  comproba o novo prezo e volve tocar **Envía**.
+
+## Tomar nota no móbil {#phone-order}
+
+Nunha xanela de menos de 800 píxeles de ancho, toca **Carta** ao pé de **Pedido** para abrir a
+carta sobre o pedido. Unha conta baleira ábrese en **Carta**. Unha conta con pratos ábrese en
+**Pedido**, tanto se xa os enviaches coma se aínda están na cesta.
+
+En **Carta**, o número sobre un prato indica cantas racións dese prato hai entre os pratos novos.
+O botón **Pedido** ao pé da pantalla indica cantos pratos novos tes e canto suman á conta, por
+exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo desde alí.
+
+En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
+número de pratos que vas enviar, por exemplo **Envía 5**. Unha vez pagada toda a mesa e sen
+pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
+indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
+Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
+para compartir e os principais para que empecen a preparar os de compartir e deixen os principais
+en espera. Na demostración española, as bebidas van directas á súa estación e podes servilas en
+calquera momento. Cando marques como servidos os pratos para compartir, toca **Envía agora** nos
+principais en espera. A partir de aí podes enviar os novos principais ao momento.
+
+Para cambiar cando vai á cociña unha quenda nova, toca **envíase agora** ou **en espera · envíase máis tarde**.
+Aínda que deixes en espera a quenda automática, as bebidas seguen indo directas á súa estación.
+Para enviar un prato antes dos demais principais, manteno premido, toca **Move**, escolle
+**+ Nova quenda de pratos** e arrastra os puntos da cabeceira. Solta cando a liña descontinua
+quede por riba dos demais principais. Tamén podes situar o foco nos puntos e premer a frecha
+arriba ou abaixo. As quendas en espera envíanse na orde que ves. Toca o indicador de cada quenda
+para escoller cal agarda. Despois de envialo todo, nun dispositivo de man segues na mesa ata que
+toques **Mesas**.
+
+Nunha pantalla máis ancha, o pedido ten a súa propia columna á dereita da carta.
+
+No móbil ou na tableta, para mover un prato novo, colle a fila polos puntos do bordo esquerdo
+e arrástraa a outra quenda, a unha quenda en espera xa enviada ou a **+ Nova quenda de pratos**,
+que aparece ao final mentres arrastras. Levanta o dedo cando se ilumine o destino. Para desprazar
+a lista mentres arrastras, mantén o prato preto do bordo superior ou inferior da parte visible.
+
+Mantén premido un prato novo para seleccionalo e toca outros para engadilos á selección. Co
+teclado, preme Tab para chegar á caixa do prato e a barra de espazo para marcala. Toca a caixa á
+esquerda do nome dunha quenda para escoller todos os seus pratos. Toca a caixa dunha quenda
+marcada por completo para desmarcala. **Envía estes 2 agora**, co número que escolliches, envía
+só eses pratos. **Move** móveos e a papeleira retíraos. **Cancela** remata a selección. Nunha
+zona con **Cobra antes de enviar** activado, ao marcar un prato só aparece a papeleira ao pé da
+pantalla. Desmárcao para volver ver **Cobra e envía**.
+
+Toca o nome da carta na parte superior para ver o período actual e o seguinte e cambiar entre
+as cartas dispoñibles agora. As cartas doutros períodos non aparecen, agás se na mesa ou no
+pedido de Mostrador se pediu durante un período que xa rematou. Nese caso seguen aparecendo as
+cartas dese período, por exemplo «Xantar, ata as 16:00», só cos pratos das estacións que aínda
+admiten pedidos, mesmo cando non hai ningún período activo. Pasa do primeiro bloque para atopar
+**Atallos** ou **Carta completa**, segundo cal veña despois. A mesma carta ábrese na mesma orde en
+todos os dispositivos do punto de venda.
+Toca unha ficha cun cartafol para abrir esa sección. Se baixo o nome dun prato ves un intervalo
+de prezos, toca o prato para escoller unha variante e ver o seu prezo.
+
+## Buscar pratos na carta {#till-menu}
+
+Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla e nas demais
+cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.
+
+Abre unha sección para ver todos os seus pratos nunha páxina. Toca un nome baixo a ruta para ir
+a esa subsección. Desliza os nomes cara a un lado para ver máis. Toca a casa da ruta para volver
+ao inicio da carta ou o nome dunha sección para volver a ela.
+
+O número na esquina dun prato indica cantas racións dese prato hai entre os pratos novos dunha
+mesa ou na cesta do **Mostrador**.
+
+Un reloxo na esquina dun prato indica que a estación que o prepara deixará de admitir pedidos
+nos próximos dez minutos. A liña baixo a busca indica que estación é e canto tempo queda, por
+exemplo «Cociña: últimos pedidos en 8 min». Cando a estación deixa de admitir pedidos, o prato
+vese máis tenue e a liña indica «Cociña pechada». Aínda podes engadilo. Entre os pratos novos
+ou na cesta do **Mostrador** leva a marca «Cociña pechada».
+
+Se na mesa ou no pedido de Mostrador se pediu durante un período que xa rematou, a busca tamén
+amosa os pratos dese período cuxas estacións xa non admiten pedidos. Aparecen baixo o nome do
+período, máis tenues e cun reloxo. Toca un para engadilo.
+
+Se un período remata mentres unha mesa está aberta, a mesa conserva a súa carta e a liña baixo
+a busca indica «Rematou o xantar». Para ver as cartas novas, toca o nome da carta e escolle unha
+ou volve abrir a mesa. No **Mostrador**, unha cesta con pratos conserva a carta ata que a baleires
+ou empeces a seguinte venda.
+
+Se a xanela ten menos de 800 píxeles de ancho, **Últimos pratos engadidos**, ao pé da pantalla,
+amosa o último prato que engadiches. Na maioría dos pratos podes cambiar alí a cantidade ou
+retirar o prato. Toca **Desfai** ao pé da carta para recuperar un prato retirado ou toca o nome
+do prato para cambiar os detalles. Nunha pantalla máis ancha, verás o prato no pedido a carón da carta.
+
+## Menús {#set-menus}
+
+Engade os pratos que pidan os comensais desde calquera cartafol. Cando envías os pratos nunha
+mesa, a conta agrúpaos nos menús máis baratos que atopa. Os pratos que quedan fóra dos menús
+cóbranse á carta. Abre o cartafol dun menú para ver os pratos e os suplementos. Atópao na grella
+ou polo nome en **Busca na carta**.
+
+En **Pedido**, cada prato incluído amosa o nome do menú ou o importe que engade por un suplemento
+ou polos extras de pago. Se a conta non ten nada pagado nin retido, escolle **Cobra** para
+amosarlle a conta ao cliente. Para revisar un menú e os pratos que faltan por pedir, escolle **Cobra**
+e despois **Pratos**. Selecciona os pratos do menú e continúa ata a revisión do pagamento.
+Para cancelar ou mover un prato dun menú, escolle o prato en **Pedido**.
+
+Para convidar a un menú, escolle **Desconto nun menú…** en **⋮** na conta e escolle o menú.
+
+O desconto dun menú aplícase ao prezo e aos suplementos. Os extras de pago quedan fóra. Cada
+menú admite un desconto. Se aplicas outro, substitúe o anterior, e **Aplica un desconto…** indica
+cal substitúe. Se o menú se desfai ao cancelar, mover ou cobrar algúns pratos, o desconto queda
+na conta sen restar nada. Ao tocar **Cobra** ou **Imprime a conta**, pídeche que o retires ou
+apliques outro desconto. Se moves ou cobras o menú enteiro, o desconto vai con el.
+
+Para mover un menú a outra conta, abre **Move pratos** e selecciona o menú. Os seus pratos, cada
+un marcado co nome do menú, móvense con el.
+
+No **Mostrador** hai menús tanto **Para comer aquí** coma **Para levar**. Engade pratos desde
+calquera cartafol. A cesta amosa o prezo á carta de cada prato novo e os extras de pago. Abre
+**Cobra** para comprobar o total unha vez agrupados os pratos en menús. Para engadir pratos máis
+tarde, toca o pedido aparcado en **Aparcados**. Unha vez gardado un pedido cun menú que xa ten
+prezo, non podes cambiar se é para comer aquí ou para levar.
+
+## Darlle un nome curto a unha mesa {#short-names}
+
+No móbil ou na tableta, a barra de pratos listos amosa o nome curto da mesa porque hai pouco
+espazo. As tarxetas da [pantalla da estación](kitchen-service.md#kitchen-screen) e do
+[pase](kitchen-service.md#pass-screen) tamén identifican a mesa polo nome curto. No plano do punto
+de venda, se nalgunha mesa dunha zona non cabe o nome completo, todas as mesas da zona aparecen
+co nome curto. O mesmo ocorre en **Plano de sala** no panel de control. Alí, baixo o **Nome** de
+cada mesa, tes o **Nome curto**, que se enche a partir do nome. Por exemplo, «Terraza 1» dá «T1»
+e «Xanela» dá «Xan». Se o nome ten catro caracteres ou menos, queda tal cal. O nome curto cambia
+co nome ata que escribas un propio de ata cinco caracteres. Non pode incluír «+» porque o punto
+de venda úsao para as mesas xuntas. Dúas mesas do local non poden compartir nome curto, aínda
+que cambies as maiúsculas. Se ao gardar ves «Terraza 1 xa usa T1», escribe outro, por exemplo
+«Tb1». **Engade mesas** amosa os nomes curtos que vai asignar e deixa que os escribas se escolles
+nomes personalizados. **Engade unha mesa xunta** pídeche un nome curto.
+
+Se **Garda** te avisa dunha reserva, busca a mesa asignada en **Reservas**. Se a reserva é para
+unha das mesas que xuntaches, separa as mesas antes de que empece a reserva.
+
+Se **Reservas** indica que unha mesa non está no plano á hora da reserva, escolle outra ou cambia
+a data ou a hora. Tamén podes escoller **Sen mesa** e asignar unha máis tarde.
+En **Reservas**, toca a fila dunha reserva no móbil ou escolle **Edita**. Para comparar reservas
+en paralelo, abre as ligazóns de edición en pestanas distintas. En **Edita a reserva**, escolle
+**Cancela** para saír sen gardar.
