@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6747dc1-3795-4e88-b375-264573b3d30a",
+  "id": "27e41a50-555a-4b75-93f5-8366037477c5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9732,6 +9732,141 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "advance_outcomes": {
+      "name": "advance_outcomes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "advance_sale_id": {
+          "name": "advance_sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "corrective_sale_id": {
+          "name": "corrective_sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "advance_outcomes_vat_given_back_key": {
+          "name": "advance_outcomes_vat_given_back_key",
+          "columns": [
+            "advance_sale_id"
+          ],
+          "isUnique": true,
+          "where": "\"advance_outcomes\".\"outcome\" = 'vat_given_back'"
+        },
+        "advance_outcomes_advance_sale_idx": {
+          "name": "advance_outcomes_advance_sale_idx",
+          "columns": [
+            "advance_sale_id"
+          ],
+          "isUnique": false
+        },
+        "advance_outcomes_corrective_sale_key": {
+          "name": "advance_outcomes_corrective_sale_key",
+          "columns": [
+            "corrective_sale_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "advance_outcomes_advance_sale_fk": {
+          "name": "advance_outcomes_advance_sale_fk",
+          "tableFrom": "advance_outcomes",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "advance_sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "advance_outcomes_corrective_sale_fk": {
+          "name": "advance_outcomes_corrective_sale_fk",
+          "tableFrom": "advance_outcomes",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "corrective_sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "advance_outcomes_recorded_by_fk": {
+          "name": "advance_outcomes_recorded_by_fk",
+          "tableFrom": "advance_outcomes",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "advance_outcomes_outcome_ck": {
+          "name": "advance_outcomes_outcome_ck",
+          "value": "\"advance_outcomes\".\"outcome\" in ('kept', 'given_back', 'vat_given_back')"
+        },
+        "advance_outcomes_amount_ck": {
+          "name": "advance_outcomes_amount_ck",
+          "value": "\"advance_outcomes\".\"amount\" > 0"
+        },
+        "advance_outcomes_corrective_ck": {
+          "name": "advance_outcomes_corrective_ck",
+          "value": "(\"advance_outcomes\".\"corrective_sale_id\" is null) = (\"advance_outcomes\".\"outcome\" = 'vat_given_back')"
+        }
+      }
     },
     "bill_reopenings": {
       "name": "bill_reopenings",
