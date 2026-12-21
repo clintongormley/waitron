@@ -3214,7 +3214,6 @@ export class SetupApp extends LitElement {
           : nothing
       }
       ${state?.status === "abandoned" ? html`<p>${t.retired}</p>` : nothing}
-      ${!missing && state?.consumptionIntent && terminal && state.status !== "complete" && !pastActivation(state) ? html`<p>${t.consumed}</p>` : nothing}
       ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
         !heldError && !inspection && (!state || pastActivation(state)) && !this.firstOwnerBusy

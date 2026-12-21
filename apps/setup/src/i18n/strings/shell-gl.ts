@@ -16,8 +16,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.owner_required":
     "O servidor xa non permite que esta páxina continúe esta configuración.",
   "shell.first_setup.attempt_conflict": "Outro intento de configuración ten o control deste local.",
-  "shell.first_setup.attempt_uncertain":
-    "É posible que a configuración deste servidor xa utilizase a súa serie de facturas, polo que o servidor non a repite nin a substitúe.",
+  "shell.first_setup.attempt_uncertain": "Interrompeuse a configuración.",
   "shell.setup_not_accepted":
     "Este servidor non aceptou esta petición desde esta páxina, polo que non cambiou nada. Recargar comeza a configuración de novo desde a primeira pantalla; o que escribiches nesta páxina non se garda.",
   "shell.setup_conflict":
@@ -37,7 +36,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.disk_full_restart_unknown":
     "O disco do servidor está cheo, polo que Waitron non pode gardar nada. Reinstalar Waitron borra os datos do servidor, incluídas as vendas. Despois, só se poden restaurar os datos gardados nunha copia de seguridade.",
   "shell.first_setup.series_minute_taken":
-    "Non se poden crear as series de facturas: o minuto que escolleu esta configuración xa está nos rexistros deste servidor. É un fallo de Waitron.",
+    "Non se puido completar a configuración. É un fallo de Waitron.",
   "shell.first_setup.configuration_unreadable":
     "O servidor xa non pode ler a exportación de configuración importada anteriormente.",
   "shell.first_setup.clock_step_unsaved":

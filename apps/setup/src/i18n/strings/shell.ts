@@ -16,8 +16,7 @@ export const shellEn = {
 
   "shell.first_setup.owner_required": "The box no longer lets this page carry this setup on.",
   "shell.first_setup.attempt_conflict": "Another setup attempt owns this venue.",
-  "shell.first_setup.attempt_uncertain":
-    "The setup on this box may already have used its invoice series, so the box does not repeat or replace it.",
+  "shell.first_setup.attempt_uncertain": "Setup was interrupted.",
   "shell.setup_not_accepted":
     "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
   "shell.setup_conflict": "Another setup on this box is in the way, so the box did not do this.",
@@ -34,8 +33,7 @@ export const shellEn = {
     "The box's disk is full, so Waitron cannot save anything. The box can clear old logs and crash reports when it restarts. If the disk is still full afterwards, Waitron cannot free more space on its own. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
   "shell.first_setup.disk_full_restart_unknown":
     "The box's disk is full, so Waitron cannot save anything. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
-  "shell.first_setup.series_minute_taken":
-    "The invoice series cannot be created: the minute this setup chose is already in this box's records. This is a fault in Waitron.",
+  "shell.first_setup.series_minute_taken": "Setup could not finish. This is a fault in Waitron.",
   "shell.first_setup.configuration_unreadable":
     "The box can no longer read the configuration export imported earlier.",
   "shell.first_setup.clock_step_unsaved":
@@ -210,8 +208,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor ya no deja que esta página continúe esta configuración.",
   "shell.first_setup.attempt_conflict":
     "Otro intento de configuración tiene el control de este local.",
-  "shell.first_setup.attempt_uncertain":
-    "Puede que la configuración de este servidor ya haya usado su serie de facturas, así que el servidor no la repite ni la sustituye.",
+  "shell.first_setup.attempt_uncertain": "Se interrumpió la configuración.",
   "shell.setup_not_accepted":
     "Este servidor no ha aceptado esta petición desde esta página, así que no ha cambiado nada. Recargar empieza la configuración de nuevo desde su primera pantalla; lo que has escrito en esta página no se guarda.",
   "shell.setup_conflict":
@@ -231,7 +228,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.disk_full_restart_unknown":
     "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
   "shell.first_setup.series_minute_taken":
-    "No se pueden crear las series de facturas: el minuto que eligió esta configuración ya está en los registros de este servidor. Es un fallo de Waitron.",
+    "No se pudo completar la configuración. Es un fallo de Waitron.",
   "shell.first_setup.configuration_unreadable":
     "El servidor ya no puede leer la exportación de configuración importada antes.",
   "shell.first_setup.clock_step_unsaved":
@@ -417,8 +414,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor ja no permet continuar la configuració des d’aquesta pàgina.",
   "shell.first_setup.attempt_conflict":
     "Ja hi ha un altre intent de configuració en curs per al mateix local.",
-  "shell.first_setup.attempt_uncertain":
-    "La configuració del servidor pot haver fet servir la sèrie de facturació. Per això, al servidor no es pot repetir ni substituir la configuració.",
+  "shell.first_setup.attempt_uncertain": "La configuració s’ha interromput.",
   "shell.setup_not_accepted":
     "El servidor ha rebutjat la sol·licitud de la pàgina. No s’ha fet cap canvi. Si tornes a carregar la pàgina, la configuració tornarà a començar des de la primera pantalla i es perdrà el que hi has escrit.",
   "shell.setup_conflict":
@@ -438,7 +434,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.disk_full_restart_unknown":
     "El disc del servidor és ple i Waitron no pot guardar res. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.first_setup.series_minute_taken":
-    "No s’ha pogut crear la sèrie de facturació perquè el minut triat per a la configuració ja consta als registres del servidor. És un error de Waitron.",
+    "No s’ha pogut completar la configuració. És un error de Waitron.",
   "shell.first_setup.configuration_unreadable":
     "El servidor ja no pot llegir el fitxer de configuració que has importat.",
   "shell.first_setup.clock_step_unsaved":
