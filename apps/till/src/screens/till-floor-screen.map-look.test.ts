@@ -241,26 +241,51 @@ describe("till-floor-screen: the map's look", () => {
     }
   });
 
+  async function phoneMap(over: Partial<TableState>, extent: number) {
+    const el = await mount([
+      seated("t3", 0, {
+        today: today(0, {
+          placement: { x: 0, y: 3, width: 6, height: 6, shape: "round", rotation: 0 },
+        }),
+        ...over,
+      }),
+      free("t4", extent),
+    ]);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    el.useFloorFooter = true;
+    el.style.height = "720px";
+    await el.updateComplete;
+    return mapOf(el);
+  }
+
+  it("keeps Tell table on a 62 px phone circle", async () => {
+    const face = await loadPhoneFont();
+    await pageAt(390, 844);
+    try {
+      const map = await phoneMap({ signals: [unavailable] }, 29.4);
+      const tile = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
+      await expect
+        .poll(() => tile()?.querySelector('[part="shape"]')?.getBoundingClientRect().width)
+        .toBeCloseTo(62, 0);
+      await expect
+        .poll(() => tile()?.querySelector('[part="job"]')?.textContent)
+        .toBe("Tell table");
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  });
+
   it("fits a Spanish reminder inside a round phone table and speaks the full job and time", async () => {
     const previous = currentLocale();
     const face = await loadPhoneFont();
     await pageAt(390, 844);
     try {
       setLocale("es");
-      const el = await mount([
-        seated("t3", 0, {
-          today: today(0, {
-            placement: { x: 0, y: 3, width: 6, height: 6, shape: "round", rotation: 0 },
-          }),
-          party: party("p3", { reminder: { groupId: "g3", dueAt: inMinutes(-1) } }),
-        }),
-        free("t4", 21.3),
-      ]);
-      el.style.setProperty("--wt-font-family", PHONE_FONT);
-      el.useFloorFooter = true;
-      el.style.height = "720px";
-      await el.updateComplete;
-      const map = mapOf(el);
+      const map = await phoneMap(
+        { party: party("p3", { reminder: { groupId: "g3", dueAt: inMinutes(-1) } }) },
+        21.3,
+      );
       placeGlyphsFractionally(map.shadowRoot!);
       const table = () => map.shadowRoot!.querySelector('[data-table-id="t3"]')!;
       await expect.poll(() => table()?.querySelector('[part="time"]')?.textContent).toBe("1′");

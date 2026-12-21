@@ -499,17 +499,10 @@ export function renderCaption({
     compact !== undefined &&
     (metrics === undefined || (s.tallForCompactJob && metrics.jobWidthOf(compact) <= compactSpace));
   const splitRound = () => {
-    if (
-      !round ||
-      width !== height ||
-      jobFits ||
-      showCompact ||
-      !metrics ||
-      !job?.compactTime ||
-      time === undefined
-    )
-      return;
-    const { name, job: action, time: age } = metrics.lineHeight;
+    if (!round || jobFits || showCompact || !metrics || !job) return;
+    if (time !== undefined && !job.compactTime) return;
+    const { name, job: action } = metrics.lineHeight;
+    const age = time === undefined ? 0 : metrics.lineHeight.time;
     const badge = allergy ? metrics.badgeSpace : 0;
     const padding = 2 * (s.outlineInset + fillInset + (outlined ? 0 : inset));
     const across = (band: number) =>
@@ -521,9 +514,10 @@ export function renderCaption({
       const space = across(middle);
       if (!metrics.fitsJob(job.compact, space, lines)) continue;
       const edge = across((name + lines * action + age) * scale + badge);
+      if (time === undefined) return { space, edge, text: job.compact, age: undefined };
       const shown =
         job.compact === job.text && metrics.jobWidthOf(time) <= edge ? time : job.compactTime;
-      if (metrics.jobWidthOf(shown) <= edge) {
+      if (shown !== undefined && metrics.jobWidthOf(shown) <= edge) {
         return { space, edge, text: job.compact, age: shown };
       }
     }

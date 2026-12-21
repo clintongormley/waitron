@@ -1389,8 +1389,8 @@ Set `--wt-floor-job-size` to size the job line, its measuring text and the full 
 The till uses 12 px. The default is halfway between the small and medium text sizes.
 Set `fitRoundCaptions` to measure captions against the curve of a round table.
 The till sets it on phones and wide screens, including the incoming room during a swipe.
-When the short job and time need separate lines on a circle, the map checks the width
-at each line. It fits the chosen name to the top line without changing the room’s name choice.
+On circles and ovals the map can split the short job and time across lines or wrap a job
+without a time. It checks the width at each line. It fits the chosen name to the top line without changing the room’s name choice.
 A Forgotten pulse becomes a steady ring under reduced motion. At the default spacing,
 a 2 px gap in the surface colour separates the table from the 4 px red ring.
 

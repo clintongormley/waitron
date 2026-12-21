@@ -694,7 +694,9 @@ describe("renderCaption: the job", () => {
     const fits = at(90);
     expect(fits.querySelector('[part="job"]')).toBeNull();
     expect(fits.querySelector('[part="cue"]')?.textContent).toBe("Order 4m");
-    expect(at(89).querySelector('[part="caption"]')).toBeNull();
+    const oval = at(89);
+    expect(oval.querySelector('[part="job"]')?.textContent).toBe("Order");
+    expect(oval.querySelector('[part="time"]')?.textContent).toBe("4m");
   });
 
   it("takes the fill's inset off a merged table's compact job", () => {
