@@ -5,6 +5,7 @@ export const QUERY_DEPENDENCIES = {
     "booking_advances",
     "sale_reissues",
     "settings.venue_printers",
+    "printers",
   ],
   tables: ["dining_tables", "dining_tables.today", "floor_zones"],
 } as const;
