@@ -259,6 +259,28 @@ it("reads the settings again after someone else saved first, keeps the edit, and
   await expect.poll(() => saveButton(screen).disabled).toBe(true);
 });
 
+it("after a stale save, shows None in the untouched picker whose printer was deleted elsewhere", async () => {
+  let reads = 0;
+  const get = () => {
+    reads += 1;
+    return reads === 1
+      ? json({ receiptPrinterId: "p2", invoicePrinterId: null, revision: 3 })
+      : json({ receiptPrinterId: null, invoicePrinterId: null, revision: 4 });
+  };
+  const put = () => json({ error: { code: "settings.out_of_date", params: { revision: 4 } } }, 409);
+  const screen = await mount({ get, put });
+  await expect.poll(() => picker(screen, "receipt")?.value).toBe("p2");
+  await choose(screen, "invoice", "pp1");
+  await expect.poll(() => saveButton(screen).disabled).toBe(false);
+  saveButton(screen).click();
+  await expect
+    .poll(async () => (await formMessageOf(actions(screen)))?.textContent)
+    .toContain("These settings changed elsewhere.");
+  await expect.poll(() => picker(screen, "receipt")!.value).toBe("");
+  expect(picker(screen, "invoice")!.value).toBe("pp1");
+  expect(picker(screen, "receipt")!.error).toBe("");
+});
+
 it("shows nothing of the venue's printers to a person who cannot manage printers", async () => {
   const screen = await mount({ permissions: ["venue.view"] });
   await expect.poll(() => deep(screen.shadowRoot!, "[data-test=printers-table]")).toBeTruthy();

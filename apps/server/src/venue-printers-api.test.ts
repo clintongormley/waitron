@@ -16,7 +16,7 @@ import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
-import { VENUE_PRINTERS } from "./venue-printers.js";
+import { clearVenuePrinter, VENUE_PRINTERS } from "./venue-printers.js";
 import { mountVenuePrintersApi } from "./venue-printers-api.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -133,6 +133,31 @@ describe("the venue printers routes", () => {
       error: { code: "settings.out_of_date", params: { revision: 1 } },
     });
     expect((await stored()).doc.receiptPrinterId).toBe(counter);
+  });
+
+  it("refuses a stale save naming a printer deleted since as out of date, not as a missing printer", async () => {
+    const app = mountApp();
+    const counter = await receiptPrinter();
+    const office = await withTransaction(suite.db, (tx) => insertA4Printer(tx));
+    const first = { receiptPrinterId: counter, invoicePrinterId: null, revision: 0 };
+    expect((await send(app, "PUT", managerCookie, first)).status).toBe(200);
+    await withTransaction(suite.db, async (tx) => {
+      await tx
+        .update(printers)
+        .set({ active: false, deletedAt: "2026-12-20T10:00:00.000Z" })
+        .where(eq(printers.id, counter));
+      await clearVenuePrinter(tx, counter);
+    });
+    const stale = await send(app, "PUT", managerCookie, {
+      receiptPrinterId: counter,
+      invoicePrinterId: office,
+      revision: 1,
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      error: { code: "settings.out_of_date", params: { revision: 2 } },
+    });
+    expect((await stored()).doc).toEqual({ receiptPrinterId: null, invoicePrinterId: null });
   });
 
   it("refuses a malformed body, naming the field", async () => {

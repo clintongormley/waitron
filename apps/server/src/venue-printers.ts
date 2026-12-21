@@ -105,11 +105,13 @@ export async function saveVenuePrinters(
   tx: Transaction,
   change: SettingsChange<VenuePrinters>,
 ): Promise<SettingsRead<VenuePrinters>> {
-  const current = (await readSettings(tx, VENUE_PRINTERS)).doc;
-  for (const field of FIELDS) {
-    const id = change.doc[field];
-    if (id !== null && id !== current[field]) await requireChoosable(tx, field, id);
-  }
+  const { doc: current, revision } = await readSettings(tx, VENUE_PRINTERS);
+  // A stale revision is refused by saveSettings as out of date before any printer is judged.
+  if (change.expectedRevision === revision)
+    for (const field of FIELDS) {
+      const id = change.doc[field];
+      if (id !== null && id !== current[field]) await requireChoosable(tx, field, id);
+    }
   return saveSettings(tx, VENUE_PRINTERS, change);
 }
 
