@@ -1,9 +1,11 @@
-import { sql, type SQL } from "drizzle-orm";
-import { correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
-import { AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
+import { keptTipShares } from "./kept-tip-shares.js";
+import { inArray, sql, type SQL } from "drizzle-orm";
+import { persons, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
+import { centsToDecimal, AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
+  KeptTipShare,
   DateWindow,
   SalePlace,
   TransactionRow,
@@ -245,6 +247,38 @@ type RawTransaction = {
   methods: string;
 };
 
+async function tipHistory(tx: Transaction, ids: string[]) {
+  const history = new Map<string, KeptTipShare[]>();
+  const shares = await keptTipShares(tx, ids);
+  if (!shares.length) return history;
+  const people = shares.flatMap((s) => [s.keptBy, ...s.reversals.map((r) => r.refund.requestedBy)]);
+  const names = new Map(
+    (
+      await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, [...new Set(people)]))
+    ).map((p) => [p.id, p.name]),
+  );
+  for (const share of shares) {
+    const entries = history.get(share.id) ?? [];
+    entries.push({
+      paymentId: share.paymentId,
+      amount: centsToDecimal(share.amount),
+      refundable: centsToDecimal(share.remaining - share.pending),
+      keptAt: share.keptAt,
+      keptBy: names.get(share.keptBy)!,
+      refunds: share.reversals.map(({ refund, amount }) => ({
+        amount: centsToDecimal(amount),
+        method: refund.method,
+        by: names.get(refund.requestedBy)!,
+        at: refund.completedAt!,
+      })),
+    });
+    history.set(share.id, entries);
+  }
+  return history;
+}
 export async function readFindTransactions(
   tx: Transaction,
   query: TransactionsQuery,
@@ -287,8 +321,13 @@ export async function readFindTransactions(
       r.amount_match,r.scope_order_ids,r.methods
     from ranked r where ${where} order by r.search_rank, r.issued_at desc, r.id desc
     limit ${50} offset ${query.page * 50}`);
+  const history = await tipHistory(
+    tx,
+    rows.filter((row) => row.type === "tip").map((row) => row.id),
+  );
   return {
     rows: rows.map((row) => ({
+      ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
       transactionId: `${row.type === "tip" ? "tip" : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,

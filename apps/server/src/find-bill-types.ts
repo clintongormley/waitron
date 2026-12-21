@@ -64,7 +64,17 @@ export interface BillRow {
   } | null;
 }
 
+export interface KeptTipShare {
+  paymentId: string;
+  amount: string;
+  refundable: string;
+  keptAt: string;
+  keptBy: string;
+  refunds: { amount: string; method: "cash" | "card"; by: string; at: string }[];
+}
+
 export interface TransactionRow {
+  keptTips?: KeptTipShare[];
   transactionId: string;
   refundId: string | null;
   saleId: string | null;

@@ -1511,4 +1511,48 @@ it("finds one kept tip across two payments without an invoice, within zone and s
       readFindTransactions(tx, query({ type }), (id) => sql`${id} != ${tabId}`),
     ),
   ).toMatchObject({ total: 0, rows: [] });
+  const paid = await inTx(venue, (tx) =>
+    tx.select().from(billPayments).where(eq(billPayments.workingOrderId, tabId)),
+  );
+  const cash = paid.find((p) => p.method === "cash")!;
+  const result = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${tabId}/payments/${cash.id}/refunds`,
+    {
+      submissionId: randomUUID(),
+      appliedAmount: "0.00",
+      tipAmount: "3.00",
+      reason: "Return part of tip",
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect((await list({ type })).rows[0]).toMatchObject({
+    amount: "5.00",
+    keptTips: expect.arrayContaining([
+      expect.objectContaining({
+        paymentId: cash.id,
+        amount: "3.00",
+        refundable: "0.00",
+        keptAt: expect.any(String),
+        keptBy: expect.any(String),
+        refunds: [
+          expect.objectContaining({
+            amount: "3.00",
+            method: "cash",
+            by: expect.any(String),
+            at: expect.any(String),
+          }),
+        ],
+      }),
+      expect.objectContaining({
+        paymentId: paid.find((p) => p.method === "card")!.id,
+        amount: "2.00",
+        refundable: "2.00",
+        refunds: [],
+      }),
+    ]),
+  });
 });
