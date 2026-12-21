@@ -15,9 +15,9 @@
     "probe:linux": "node src/probes/linux-binaries.ts"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/client-s3": "^3.1192.0",
     "@types/node": "^26.6.12",
-    "testcontainers": "^12.2.2",
+    "testcontainers": "^12.2.3",
     "typescript": "^7.0.0"
   }
 }
