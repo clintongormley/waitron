@@ -1809,7 +1809,7 @@ it("explains an unsupported Demo province", async () => {
   });
   const events = collect(host);
   for (const [field, value] of Object.entries({
-    name: "Local",
+    name: "Main Street",
     addressLine1: "Main Street 1",
     postalCode: "35001",
     city: "Las Palmas",
