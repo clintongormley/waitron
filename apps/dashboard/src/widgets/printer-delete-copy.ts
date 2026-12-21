@@ -31,7 +31,7 @@ function assignmentNames(impact: DeleteImpact): string[] {
       ? [fill(countKey, { count: String(names.size) })]
       : [...names.values()].map((name) => fill(nameKey, { name }));
   }).concat(
-    impact.removes.some(({ key, count }) => key === "venue_printers" && count > 0)
+    impact.removes.some(({ key }) => key === "venue_printers")
       ? [t("printers.delete_venue_printers")]
       : [],
   );
