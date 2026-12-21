@@ -11,6 +11,7 @@ import {
   resetPage,
   servedMenus,
 } from "../widgets/test-helpers.js";
+import { burgerLine } from "../../test/sent-row-fixtures.js";
 import { bill, daily } from "../../test/set-menu-widgets.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import "./till-counter-screen.js";
@@ -231,11 +232,31 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   await pageAt(390, 844);
   const name = "Daily menu from the kitchen garden and the morning market";
   const store = new WorkingOrderStore();
-  const product = { id: "hake", name: "Hake", unitPrice: "21.50", category: null, allergens: null };
-  store.loadFrom("set-menu", [{ product, quantity: "1", workingOrderLineId: "fish" }]);
+  const product = { id: "hake", name: "Hake", unitPrice: "0.00", category: null, allergens: null };
+  store.loadFrom(
+    "set-menu",
+    [{ product, quantity: "1", workingOrderLineId: "fish" }],
+    undefined,
+    4,
+  );
   store.addProduct({ ...product, id: "tea", name: "Tea", unitPrice: "2.00" }, "1");
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
+    storedLines: {
+      orderId: "set-menu",
+      revision: 4,
+      lines: [
+        {
+          ...burgerLine("fish", 1),
+          name: "Hake",
+          productId: "hake",
+          sentAt: null,
+          firedAt: null,
+          unitPriceGross: "0.00",
+          listUnitPriceGross: "21.50",
+        },
+      ],
+    },
     setMenuBill: {
       ...bill,
       copies: [{ ...bill.copies[0]!, name }],
@@ -254,14 +275,25 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   expect(price.offsetWidth).toBeGreaterThan(0);
   expect(price.offsetWidth).toBeLessThan(195);
   expect(price.scrollWidth).toBeLessThanOrEqual(price.clientWidth + 1);
+  store.setLineQuantity(0, "2");
+  await el.updateComplete;
+  await basket.updateComplete;
+  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe("Was €43.00 €0.00");
+  store.setLineQuantity(0, "1");
+  await el.updateComplete;
+  await basket.updateComplete;
+  basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!.click();
+  await el.updateComplete;
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(`in ${name}`);
   basket.compactRows = false;
   await basket.updateComplete;
   expect(basket.shadowRoot!.querySelector(".line-total")?.textContent).toBe(`in ${name}`);
 });
 
-it("adds the saved supplement and the other Sirloin before, during and after unfolding", async () => {
+it("adds two saved Sirloin supplements before, during and after unfolding", async () => {
   const store = new WorkingOrderStore();
-  const ids = ["sent-sirloin", "ordinary"];
+  const ids = ["sent-sirloin", "second"];
   store.loadFrom("parked", [
     {
       product: {
@@ -269,7 +301,7 @@ it("adds the saved supplement and the other Sirloin before, during and after unf
         menuItemId: "steak",
         name: "Sirloin",
         pricingUnit: "each",
-        unitPrice: "21.50",
+        unitPrice: "5.00",
         category: null,
         allergens: null,
       },
@@ -280,7 +312,11 @@ it("adds the saved supplement and the other Sirloin before, during and after unf
   ]);
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
-    setMenuBill: { ...bill, setMenus: [bill.setMenus[0]!] },
+    setMenuBill: {
+      ...bill,
+      setMenus: bill.setMenus.slice(0, 2),
+      dishes: [...bill.dishes, { ...bill.dishes[0]!, lineId: "second", setMenuLineId: "daily-2" }],
+    },
   });
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   const amounts = async () => {
@@ -291,11 +327,11 @@ it("adds the saved supplement and the other Sirloin before, during and after unf
       (node) => node.textContent,
     );
   };
-  expect.soft(await amounts()).toEqual(["€26.50"]);
+  expect.soft(await amounts()).toEqual(["+€10.00"]);
   basket.querySelector<HTMLElement>("[data-split-draft-line]")!.click();
-  expect(await amounts()).toEqual(["+€5.00", "€21.50"]);
+  expect(await amounts()).toEqual(["+€5.00", "+€5.00"]);
   const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]")!;
-  expect.soft(fold.querySelector(".row-price")!.textContent).toBe("€26.50");
+  expect.soft(fold.querySelector(".row-price")!.textContent).toBe("+€10.00");
   fold.click();
-  expect(await amounts()).toEqual(["€26.50"]);
+  expect(await amounts()).toEqual(["+€10.00"]);
 });
