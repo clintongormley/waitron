@@ -1009,8 +1009,6 @@ export class TillApp extends LitElement {
   @state() private basketRefresh?: BasketRefreshDialogState;
   @state() private lateSendWindow: LateSendPrompt | null = null;
   @state() private lateSendApproval: LateSendApprovalPrompt | null = null;
-  /** Whether an unsaved basket line keeps Pay shut: it cannot be sold as it stands, or it was priced
-   * against a menu version staff have not yet reviewed. */
   @state() private basketHeld = false;
   @state() private basketStale = false;
   readonly #tableDraftFlow = this.#createTableDraft(this);
