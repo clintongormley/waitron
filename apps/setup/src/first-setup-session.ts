@@ -620,6 +620,18 @@ export class FirstSetupSession {
       return result;
     });
   }
+  async canRetryPublication(error: unknown): Promise<boolean> {
+    if (!(error as { status?: number } | null)?.status) return false;
+    try {
+      await this.refresh();
+      return (
+        !this.repairPage &&
+        (this.#state?.status === "committed" || this.#state?.status === "publication")
+      );
+    } catch {
+      return false;
+    }
+  }
   provision(
     settings: Omit<FirstSetupProvisionBody, "firstSetup">,
     locale?: string,

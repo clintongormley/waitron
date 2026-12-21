@@ -680,7 +680,61 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   expect(second.requests.filter((request) => request.path.endsWith("/claim"))).toEqual([]);
 });
 
+it.each(["committed", "publication"])(
+  "retries unchanged Provision after a known failure in %s",
+  async (status) => {
+    let failed = false;
+    const { app, requests } = await mountLive({
+      intercept(path, _body, headers) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/provision") && !failed) {
+          failed = true;
+          return Response.json({ error: { code: "server.internal" } }, { status: 500 });
+        }
+        if (failed && path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
+          return Response.json({
+            claimed: true,
+            state: { ...initial, status, consumptionIntent: true, revision: 7 },
+          });
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "retry");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => failed).toBe(true);
+    await expect
+      .poll(() =>
+        app
+          .shadowRoot!.querySelector("setup-provisioning-screen")
+          ?.shadowRoot?.querySelector("[data-test=retry]"),
+      )
+      .toBeTruthy();
+    const retry = await screen(app, "provisioning");
+    expect(retry.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
+    clickStep(retry, "retry");
+    await screen(app, "done");
+    const calls = requests.filter((r) => r.path.endsWith("/provision"));
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.body).toEqual({
+      ...(calls[0]!.body as object),
+      firstSetup: { attemptId: initial.attemptId, revision: 7 },
+    });
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toHaveLength(1);
+  },
+);
+
 const activationReplies = [
+  {
+    name: "keeps recovery after a lost reply even when Reconnect sees publication",
+    status: "publication",
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "First setup was interrupted",
+  },
   {
     name: "reads back a completed activation after a lost response and offers no second activation",
     status: "complete",
@@ -688,8 +742,8 @@ const activationReplies = [
     resultWords: "Setup is complete.",
   },
   {
-    name: "reads back publication after a 500 and offers no second activation",
-    status: "publication",
+    name: "reads back an unfinished activation after a 500 and offers no second activation",
+    status: "activation-started",
     reply: () => Response.json({ error: { code: "server.internal" } }, { status: 500 }),
     resultWords: "First setup was interrupted",
   },
@@ -859,7 +913,7 @@ async function checkActivationReply({
   await expect
     .poll(() => ownerWords(owner))
     .toBe(
-      status === "publication"
+      status === "activation-started"
         ? "Request unsuccessful, please try again."
         : "The box did not confirm the result of the setup request.",
     );
