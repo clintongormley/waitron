@@ -1008,6 +1008,16 @@ declare module "@waitron/shared" {
      * something on `workingOrderId`.
      */
     "bill.merge_invoice_choice_required": { workingOrderId: string; intoWorkingOrderId: string };
+    /**
+     * A merge or move of dishes from `workingOrderId` into `intoWorkingOrderId`, a bill holding
+     * `percentBp` off the whole bill (its first such percentage), was sent with no answer to Keep
+     * or Discard while a discount of the dishes' old bill would go with them or be dropped.
+     */
+    "bill.original_discounts_choice_required": {
+      workingOrderId: string;
+      intoWorkingOrderId: string;
+      percentBp: number;
+    };
     /** No bill payment was found for `paymentId`, the id the caller sent. */
     "bill.payment_not_found": { paymentId: string };
     "bill.payment_not_stuck": { paymentId: string };
