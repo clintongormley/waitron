@@ -87,7 +87,16 @@ const action = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=compare]")?.textContent?.trim();
 async function proceed(el: LitElement) {
   await vi.waitFor(() => {
-    expect(["Proceed", "Continuar"]).toContain(action(el));
+    const locale = (el as Entry).locale;
+    const label =
+      locale === "gl-ES"
+        ? "Continúa"
+        : locale?.startsWith("ca")
+          ? "Continua"
+          : locale?.startsWith("es")
+            ? "Continuar"
+            : "Proceed";
+    expect(action(el)).toBe(label);
     expect(button(el, "compare").disabled).toBe(false);
   });
   await userEvent.click(button(el, "compare"));
