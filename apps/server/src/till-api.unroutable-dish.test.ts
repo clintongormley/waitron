@@ -218,7 +218,7 @@ async function routedDish(name: string): Promise<{ dish: Dish; stationId: string
   return { dish: made, stationId };
 }
 
-async function park(id: string, dishes: Dish[], label = "Mesa 3"): Promise<void> {
+async function park(id: string, dishes: Dish[], label = "Table 3"): Promise<void> {
   const res = await app.request("/api/working-orders", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: session },
@@ -377,7 +377,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await kitchenItems(id)).toEqual([]);
     expect(await filedFor(id)).toBe(1);
     expect(await alertsFor(await saleOf(id))).toEqual([
-      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Mesa 3")),
+      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Table 3")),
     ]);
   });
 
@@ -397,7 +397,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const [sale] = await inTx(v, (tx) =>
       tx.select({ deviceId: sales.deviceId }).from(sales).where(eq(sales.id, saleId)),
     );
-    const expected = dishNotSent(id, made.name, await orderNumberOf(id), "Mesa 3");
+    const expected = dishNotSent(id, made.name, await orderNumberOf(id), "Table 3");
     // The alert names the device the sale was taken on.
     expect(sale!.deviceId).not.toBeNull();
     expect(await alertsFor(saleId)).toEqual([
@@ -423,7 +423,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await statusOf(id)).toBe("settled");
     expect(await kitchenItems(id)).toEqual([]);
     expect(await alertsFor(await saleOf(id))).toEqual([
-      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Mesa 3")),
+      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Table 3")),
     ]);
   });
 
@@ -476,7 +476,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("does the same for a walk-up cash sale", async () => {
-    const made = await strandedDish("Tortilla");
+    const made = await strandedDish("Omelette");
     const id = randomUUID();
 
     const res = await payCash(await enrolTill(), id, [made]);
@@ -491,9 +491,9 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("does the same for a counter order never sent in a zone that sends before payment, which then has nothing to hand over", async () => {
-    const made = await strandedDish("Croqueta");
+    const made = await strandedDish("Croquette");
     const zoneId = await inTx(v, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: `Barra ticket ${randomUUID()}` })];
+      const [zone] = [await seedZone(tx, { name: `Counter ticket ${randomUUID()}` })];
       return (
         await offerProducts(tx, {
           zone: { zoneId: zone!.id },
@@ -526,7 +526,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   it("sends the dishes a station can take and names only the others", async () => {
     const { dish: routed, stationId } = await routedDish("Salad");
     const stranded = await strandedDish("Paella");
-    const missing = await dish("Crema");
+    const missing = await dish("Cream soup");
     const id = randomUUID();
     await park(id, [stranded, routed, missing]);
 
@@ -536,18 +536,18 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await kitchenItems(id)).toEqual([{ productId: routed.productId, stationId }]);
     expect(await alertsFor(await saleOf(id))).toEqual([
       expect.objectContaining(
-        dishNotSent(id, `${stranded.name}, ${missing.name}`, await orderNumberOf(id), "Mesa 3"),
+        dishNotSent(id, `${stranded.name}, ${missing.name}`, await orderNumberOf(id), "Table 3"),
       ),
     ]);
   });
 
   it("raises a separate alert for each sale on one device", async () => {
-    const made = await strandedDish("Gazpacho");
+    const made = await strandedDish("Cold soup");
     const till = await enrolTill();
     const first = randomUUID();
     const second = randomUUID();
-    await park(first, [made], "Uno");
-    await park(second, [made], "Dos");
+    await park(first, [made], "One");
+    await park(second, [made], "Two");
 
     expect((await payCash(till, first)).status).toBe(200);
     expect((await payCash(till, second)).status).toBe(200);
@@ -566,12 +566,12 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("takes a bill payment that pays the order off, and raises the alert", async () => {
-    const made = await strandedDish("Croquetas");
+    const made = await strandedDish("Croquettes");
     const id = randomUUID();
     await parkOrder({ db: suite.db }, v.cfg, {
       id,
       lines: [{ menuItemId: made.counterOffer, quantity: "1" }],
-      label: "Barra",
+      label: "Counter",
       zoneId: v.counter.zoneId,
     });
 
@@ -595,14 +595,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await filedFor(id)).toBe(1);
     expect(await kitchenItems(id)).toEqual([]);
     expect(await alertsFor(await saleOf(id))).toEqual([
-      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Barra")),
+      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Counter")),
     ]);
   });
 
   it("takes a card-reader payment of a parked order, and raises the alert", async () => {
-    const made = await strandedDish("Pimientos");
+    const made = await strandedDish("Peppers");
     const id = randomUUID();
-    await park(id, [made], "Terraza");
+    await park(id, [made], "Terrace");
 
     const out = await readerPay(id);
 
@@ -611,14 +611,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await filedFor(id)).toBe(1);
     expect(await kitchenItems(id)).toEqual([]);
     expect(await alertsFor(await saleOf(id))).toEqual([
-      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Terraza")),
+      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Terrace")),
     ]);
   });
 
   it("recovers a card payment captured before its sale was filed, and raises the alert", async () => {
-    const made = await strandedDish("Boquerones");
+    const made = await strandedDish("Anchovies");
     const id = randomUUID();
-    await park(id, [made], "Barra");
+    await park(id, [made], "Counter");
     const provider = new FakePaymentProvider(suite.db);
     provider.crashNextCollect("captured");
     await expect(readerPay(id, provider)).rejects.toThrow("process stopped");
@@ -629,7 +629,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await filedFor(id)).toBe(1);
     expect(await kitchenItems(id)).toEqual([]);
     expect(await alertsFor(await saleOf(id))).toEqual([
-      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Barra")),
+      expect.objectContaining(dishNotSent(id, made.name, await orderNumberOf(id), "Counter")),
     ]);
   });
 
@@ -760,7 +760,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     it("still recovers a card payment captured before its sale was filed", async () => {
       const made = await strandedDish("Refused recovery");
       const id = randomUUID();
-      await park(id, [made], "Barra");
+      await park(id, [made], "Counter");
       const provider = new FakePaymentProvider(suite.db);
       provider.crashNextCollect("captured");
       await expect(readerPay(id, provider)).rejects.toThrow("process stopped");
@@ -777,7 +777,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       await parkOrder({ db: suite.db }, v.cfg, {
         id,
         lines: [{ menuItemId: made.counterOffer, quantity: "1" }],
-        label: "Barra",
+        label: "Counter",
         zoneId: v.counter.zoneId,
       });
 
@@ -804,8 +804,8 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("still refuses a table round with a dish no station can take", async () => {
-    const stranded = await strandedDish("Pulpo");
-    const missing = await dish("Navajas");
+    const stranded = await strandedDish("Octopus");
+    const missing = await dish("Razor clams");
     const { partyId } = await seat(v, await v.table(`T-${randomUUID().slice(0, 8)}`));
     const round = (d: Dish) =>
       inTx(v, (tx) =>
@@ -823,9 +823,9 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("names every dish in a round that no station can take, once each, in line order", async () => {
-    const navajas = await dish("Navajas");
-    const { dish: routed } = await routedDish("Pulpo");
-    const almejas = await dish("Almejas");
+    const razorClams = await dish("Razor clams");
+    const { dish: routed } = await routedDish("Octopus");
+    const clams = await dish("Clams");
     const { partyId } = await seat(v, await v.table(`T-${randomUUID().slice(0, 8)}`));
 
     await expect(
@@ -833,7 +833,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         placeGroups(tx, v.cfg, partyId, {
           groups: [
             {
-              lines: [navajas, routed, almejas, navajas].map((d) => ({
+              lines: [razorClams, routed, clams, razorClams].map((d) => ({
                 menuItemId: d.tablesOffer,
                 quantity: "1",
               })),
@@ -845,15 +845,15 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       ),
     ).rejects.toMatchObject({
       code: "station.no_default",
-      params: { dishes: `${navajas.name}, ${almejas.name}` },
+      params: { dishes: `${razorClams.name}, ${clams.name}` },
     });
   });
 
   it("names a menu dish no station can take beside a dish with no product, in line order", async () => {
     const coffee = await dish("Coffee");
-    const { dish: routed } = await routedDish("Pulpo");
-    const stranded = await strandedDish("Navajas");
-    const chosen = await dish("Almejas");
+    const { dish: routed } = await routedDish("Octopus");
+    const stranded = await strandedDish("Razor clams");
+    const chosen = await dish("Clams");
     const id = randomUUID();
     await parkOrder({ db: suite.db }, v.cfg, {
       id,
@@ -890,8 +890,8 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("with an active default station, a table round sends a dish with no route and one whose route's station is off", async () => {
-    const stranded = await strandedDish("Pulpo");
-    const missing = await dish("Navajas");
+    const stranded = await strandedDish("Octopus");
+    const missing = await dish("Razor clams");
     const { partyId } = await seat(v, await v.table(`T-${randomUUID().slice(0, 8)}`));
     const round = (d: Dish) =>
       inTx(v, (tx) =>

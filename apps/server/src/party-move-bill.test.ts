@@ -93,7 +93,7 @@ let v: PartyVenue;
 let ticketThenPayZone: string;
 /** A second zone of dining tables. */
 let terraceZone: string;
-/** Caña at 3.50, offered in the counter zone only; everywhere else it sells at 3.00. */
+/** Beer at 3.50, offered in the counter zone only; everywhere else it sells at 3.00. */
 let counterBeer: string;
 /** The tables zone's own department. */
 let diningRoomDepartment: string;
@@ -131,7 +131,7 @@ useVenueDb({
     });
     ticketThenPayZone = await inTx(v, (tx) => zoneNamed(tx, "Invoice counter", "ticket_then_pay"));
     terraceZone = await inTx(v, (tx) => zoneNamed(tx, "Terrace", "table_tab"));
-    counterBeer = await pricedInZone(v, v.counter.zoneId, "Caña", "3.50");
+    counterBeer = await pricedInZone(v, v.counter.zoneId, BEER, "3.50");
     // water is handed over at the bar, so it is never sent to the kitchen.
     await inTx(v, (tx) =>
       setRoutingCell(
@@ -1514,7 +1514,7 @@ describe("the service area of a moved bill", () => {
   it("keeps an item's price, and prices what is added later from the receiving zone", async () => {
     const table = await v.table("Table zone");
     const anna = await seat(v, table);
-    await order(v, anna.tabId, "Caña");
+    await order(v, anna.tabId, BEER);
     const orderId = randomUUID();
     await parkOrder({ db: v.db }, v.cfg, {
       id: orderId,
@@ -1527,11 +1527,11 @@ describe("the service area of a moved bill", () => {
     expect((await linesOf(v, anna.tabId)).map((l) => l.unitPriceGross)).toEqual([300]);
 
     await move(orderId, { tableId: table });
-    await orderForParty(v, anna.partyId, ["Caña"], orderId);
+    await orderForParty(v, anna.partyId, [BEER], orderId);
 
     expect((await linesOf(v, orderId)).map((l) => [l.name, l.unitPriceGross])).toEqual([
-      ["Caña", 350],
-      ["Caña", 300],
+      [BEER, 350],
+      [BEER, 300],
     ]);
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
     // The counter's own offer is no longer served on it.
