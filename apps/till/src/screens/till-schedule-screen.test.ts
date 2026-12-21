@@ -85,8 +85,8 @@ const absences: MyAbsence[] = [
 ];
 
 const staff: StaffMember[] = [
-  { personId: "me", displayName: "Yo" },
-  { personId: "col1", displayName: "Colega" },
+  { personId: "me", displayName: "Me" },
+  { personId: "col1", displayName: "Colleague" },
 ];
 
 function stubApi(overrides: Record<string, unknown> = {}): TillApi {
@@ -190,7 +190,7 @@ describe("till-schedule-screen", () => {
     expect(swapRows[0]!.getAttribute("data-swap")).toBe("sw-offered");
     expect(root(el).querySelector('[data-swap="sw-accepted"]')).toBeNull();
     expect(root(el).querySelector('[data-swap="sw-mine"]')).toBeNull();
-    expect(root(el).textContent).toContain("Colega");
+    expect(root(el).textContent).toContain("Colleague");
     const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
     expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
     expect(offer).toContain("Return shift: Mon 4 May 09:00–17:00");
@@ -325,7 +325,7 @@ describe("till-schedule-screen", () => {
     expect(colleague!.placeholder).toBe("—");
     expect(colleague!.options).toEqual([
       { value: "", label: "—" },
-      { value: "col1", label: "Colega" },
+      { value: "col1", label: "Colleague" },
     ]);
     expect(kind!.label).toBe(t("schedule.absence_kind"));
     expect(kind!.options).toEqual(
@@ -375,7 +375,7 @@ describe("till-schedule-screen", () => {
     await setSelect(el, 'wt-combobox[name="abs-kind"]', "leave");
     setInput(el, "wt-input.abs-from", "2026-07-01");
     setInput(el, "wt-input.abs-to", "2026-07-05");
-    setInput(el, "wt-input.abs-note", "Boda");
+    setInput(el, "wt-input.abs-note", "Wedding");
     await el.updateComplete;
     root(el).querySelector<HTMLElement>("wt-button.abs-submit")!.click();
     await flush(el);
@@ -383,7 +383,7 @@ describe("till-schedule-screen", () => {
       kind: "leave",
       startsOn: "2026-07-01",
       endsOn: "2026-07-05",
-      note: "Boda",
+      note: "Wedding",
     });
   });
 
@@ -991,17 +991,17 @@ describe("till-schedule-screen", () => {
     await el.updateComplete;
 
     el.staff = [
-      { personId: "me", displayName: "Yo" },
-      { personId: "col2", displayName: "Otra" },
-      { personId: "col1", displayName: "Colega" },
+      { personId: "me", displayName: "Me" },
+      { personId: "col2", displayName: "Other" },
+      { personId: "col1", displayName: "Colleague" },
     ];
     await el.updateComplete;
     expect(colleague.value).toBe("col1");
     expect(submit.hasAttribute("disabled")).toBe(false);
 
     el.staff = [
-      { personId: "me", displayName: "Yo" },
-      { personId: "col2", displayName: "Otra" },
+      { personId: "me", displayName: "Me" },
+      { personId: "col2", displayName: "Other" },
     ];
     await el.updateComplete;
     expect(colleague.value).toBe("");

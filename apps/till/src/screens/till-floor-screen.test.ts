@@ -9,7 +9,7 @@ import type { FloorZone, TableState, TableToday } from "../api/floor-api.js";
 function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
-    name: "Comedor",
+    name: "Dining room",
     displayOrder: 0,
     active: true,
     closesAt: null,
@@ -145,7 +145,7 @@ describe("till-floor-screen", () => {
   it("groups tables by zone and shows occupancy + to-serve badges", async () => {
     const { el } = await mount({
       zones: [
-        zone({ id: "z1", name: "Comedor" }),
+        zone({ id: "z1", name: "Dining room" }),
         zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
       ],
       tables: [
@@ -160,7 +160,7 @@ describe("till-floor-screen", () => {
       ],
     });
     // The zone name labels its tab; the open tab's gross total shows on the card.
-    expect(el.shadowRoot!.textContent).toContain("Comedor");
+    expect(el.shadowRoot!.textContent).toContain("Dining room");
     expect(el.shadowRoot!.textContent).toContain("47.50");
     // The "N still to serve" badge carries the pendingToServe count.
     expect(el.shadowRoot!.querySelector("[data-to-serve]")!.textContent).toContain("2");
@@ -396,14 +396,14 @@ describe("till-floor-screen", () => {
       tables: [
         table({
           id: "t1",
-          status: { id: "s1", label: "Reservada", color: "#8b5cf6" },
+          status: { id: "s1", label: "Reserved", color: "#8b5cf6" },
         } as unknown as TableState),
       ],
     });
     expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-status]')).toBeNull();
   });
 
-  it("shows a 'Reservada HH:MM' chip on the list card when the table has a next reservation", async () => {
+  it("shows a reservation chip with the time on the list card when the table has a next reservation", async () => {
     const { el } = await mount({
       tables: [
         table({
@@ -479,19 +479,19 @@ describe("till-floor-screen", () => {
   it("orders the chooser rooms by displayOrder", async () => {
     const { el } = await mount({
       zones: [
-        zone({ id: "z2", name: "Terraza", displayOrder: 1 }),
-        zone({ id: "z1", name: "Comedor", displayOrder: 0 }),
+        zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
+        zone({ id: "z1", name: "Dining room", displayOrder: 0 }),
       ],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
     const tabs = (await floorRooms(el)).map((row) => row.dataset.floorOverviewZone);
-    // Comedor (displayOrder 0) precedes Terraza (displayOrder 1) regardless of array order.
+    // Dining room (displayOrder 0) precedes Terrace (displayOrder 1) regardless of array order.
     expect(tabs).toEqual(["z1", "z2"]);
   });
 
   it("shows no zone-less choice when every table belongs to a zone", async () => {
     const { el } = await mount({
-      zones: [zone({ id: "z1", name: "Comedor" })],
+      zones: [zone({ id: "z1", name: "Dining room" })],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
     expect((await floorRooms(el)).map((row) => row.dataset.floorOverviewZone)).not.toContain(
@@ -632,7 +632,7 @@ it("opens the first zone for an address with an empty zone segment", async () =>
     tables: [table(), table({ id: "t9", label: "9", zoneId: null })],
   });
   expect((await floorRooms(el)).map((row) => row.dataset.floorOverviewZone)).not.toContain("none");
-  expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Comedor");
+  expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Dining room");
   expect(el.shadowRoot!.querySelector('[data-table="t1"]')).not.toBeNull();
   expect(el.shadowRoot!.querySelector('[data-table="t9"]')).toBeNull();
   await floorRooms(el, "z2");

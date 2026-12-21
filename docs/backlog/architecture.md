@@ -676,7 +676,9 @@ also qualifies the historical operation-description references in this section.
   `apps/till/test/party-app-fixture.ts` together with the tests that check those names,
   including `till-app-pay-for-items.test.ts` and `till-app-parties.test.ts`.
   In the till, keep the translated refusals, badges and button labels listed in
-  `KEEPS_NON_ENGLISH`. Screens, widgets, table and floor tests still have samples to review.
+  `KEEPS_NON_ENGLISH`. Change the ham name in `till-table-order-screen.test-helpers.ts` with
+  the drafting and last-added-refresh tests that look it up. Review the remaining screens,
+  widgets and till app tests on the list.
   In setup, keep translated labels, local street prefixes and province names in the tests.
   Review the remaining setup tests separately from the two initial setup translation files.
   Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.

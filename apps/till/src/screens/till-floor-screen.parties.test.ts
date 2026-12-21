@@ -89,7 +89,7 @@ async function mountFloor(
     zones: [
       {
         id: "z1",
-        name: "Comedor",
+        name: "Dining room",
         displayOrder: 0,
         active: true,
         closesAt: null,
@@ -144,7 +144,7 @@ describe("till-floor-screen: seating a party", () => {
     expect(opened).toEqual([]);
     expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at 4");
     expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe(
-      "Comedor · 4 seats",
+      "Dining room · 4 seats",
     );
   });
 
@@ -809,7 +809,7 @@ describe("till-floor-screen: a party's release reminder", () => {
       zones: [
         {
           id: "z1",
-          name: "Comedor",
+          name: "Dining room",
           displayOrder: 0,
           active: true,
           closesAt: null,

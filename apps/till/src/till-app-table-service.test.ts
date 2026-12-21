@@ -55,18 +55,18 @@ import { openSentDetails } from "../test/open-sent-row.js";
 
 const coffee: TillProduct = {
   id: "cafe",
-  name: "Café",
+  name: "Coffee",
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
   allergens: null,
   menuId: "cat-default",
-  menuName: "Carta",
+  menuName: "Menu",
 };
 
 const floorZone: FloorZone = {
   id: "z1",
-  name: "Comedor",
+  name: "Dining room",
   displayOrder: 0,
   active: true,
   closesAt: null,
@@ -145,7 +145,7 @@ const saleResult: TillSaleResult = {
   issuedAt: "2026-08-05T10:00:00.000Z",
   total: "3.00",
   vatBreakdown: [{ rate: "21", base: "2.48", tax: "0.52" }],
-  lines: [{ descriptions: { "es-ES": "Café" }, quantity: "2", gross: "3.00" }],
+  lines: [{ descriptions: { "es-ES": "Coffee" }, quantity: "2", gross: "3.00" }],
   tender: { method: "cash", change: "2.00" },
   qr: "https://example.test/vf?nif=B1&num=F-0001&fecha=05-08-2026&total=3.00",
 };
@@ -225,7 +225,7 @@ function zoneOffers(
 }
 
 const counterOffers = zoneOffers(
-  { menus: [{ id: "cat-default", name: "Carta", isDefault: true }], products: [coffee] },
+  { menus: [{ id: "cat-default", name: "Menu", isDefault: true }], products: [coffee] },
   "cat-default",
 );
 
@@ -237,8 +237,8 @@ const diningOffers = zoneOffers(
   {
     menus: diningMenus,
     products: [
-      { ...coffee, id: "sopa", name: "Sopa", menuId: "menu-lunch" },
-      { ...coffee, id: "cordero", name: "Cordero", menuId: "menu-dinner" },
+      { ...coffee, id: "soup", name: "Soup", menuId: "menu-lunch" },
+      { ...coffee, id: "lamb", name: "Lamb", menuId: "menu-dinner" },
     ],
   },
   "menu-dinner",
@@ -253,7 +253,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -326,7 +326,7 @@ async function ringCoffee(el: TillApp, screen: TillTableOrderScreen) {
       id: "cafe",
       menuId: screen.selectedMenuId ?? "menu-dinner",
       menuItemId: "menu-item-cafe-0",
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
       category: null,
@@ -660,7 +660,7 @@ it.each([
     workingOrderId: "wo-7",
     lineId: "line-1",
     ...(lineIds === undefined ? {} : { lineIds }),
-    name: "Café",
+    name: "Coffee",
     stationId: "bar",
   });
   await flush(el);
@@ -706,7 +706,7 @@ describe("opening a table station move while its station list is pending", () =>
       why: "default" as const,
     },
   ];
-  const move = { workingOrderId: "wo-7", lineId: "line-1", name: "Café", stationId: "bar" };
+  const move = { workingOrderId: "wo-7", lineId: "line-1", name: "Coffee", stationId: "bar" };
 
   it("does not reopen the dialog or repopulate stations after logout", async () => {
     const listStations = vi.fn().mockResolvedValue(listed);
@@ -808,7 +808,7 @@ describe("A773 table station moves retain their bill observation", () => {
     sendsTo: null,
     why: "open",
   }));
-  const move = { workingOrderId: "wo-7", lineId: "line-1", name: "Café", stationId: "bar" };
+  const move = { workingOrderId: "wo-7", lineId: "line-1", name: "Coffee", stationId: "bar" };
   const observation = (editorVersion: number) => ({
     billId: "wo-7",
     editorVersion,
@@ -1048,7 +1048,7 @@ it("keeps the move dialog open with a raced start refusal and rereads the lines"
   emit(screen, "move-station", {
     workingOrderId: "wo-7",
     lineId: "line-1",
-    name: "Café",
+    name: "Coffee",
     stationId: "bar",
   });
   await flush(el);
@@ -1101,7 +1101,7 @@ it("reuses the submission id when a station move gets no answer", async () => {
   emit(screen, "move-station", {
     workingOrderId: "wo-7",
     lineId: "line-1",
-    name: "Café",
+    name: "Coffee",
     stationId: "bar",
   });
   await flush(el);
@@ -1150,7 +1150,7 @@ describe("till-app table ordering: a handheld's order screen with no table opene
     ["cancel-item", { lineId: "line-1" }, "getCancellation"],
     [
       "change-line",
-      { lineNo: 1, lineName: "Café", patch: { note: "sin sal" }, revision: 0 },
+      { lineNo: 1, lineName: "Coffee", patch: { note: "no salt" }, revision: 0 },
       "updateOrderLine",
     ],
     ["move-guests", { toTableId: "t9" }, "moveGuests"],
@@ -1196,7 +1196,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
     ],
     [
       "change-line",
-      { lineNo: 1, lineName: "Café", patch: { note: "sin sal" }, revision: 0 },
+      { lineNo: 1, lineName: "Coffee", patch: { note: "no salt" }, revision: 0 },
       "updateOrderLine",
     ],
     ["send-lines", { lineNos: [1] }, "sendLines"],
@@ -1257,7 +1257,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
         [method]: vi.fn().mockRejectedValue({
           code: "station.no_default",
           status: 409,
-          dishes: "Navajas, Almejas",
+          dishes: "Mussels, Clams",
         }),
       });
       const screen = await toTableOrder(el);
@@ -1266,7 +1266,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        fill(t("station.no_default_named"), { dishes: "Navajas, Almejas" }),
+        fill(t("station.no_default_named"), { dishes: "Mussels, Clams" }),
       );
       expect(banner(el)!.textContent).not.toContain(codeMessage("station.no_default"));
     },
@@ -1675,7 +1675,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     // Three different texts for the three names, so a surface reading the wrong one fails.
     offers.offers[0] = {
       ...offers.offers[0]!,
-      customerName: { es: "Hamburguesa de la casa" },
+      customerName: { es: "House burger" },
       kitchenName: "BRG",
     };
     return offers;
@@ -2187,7 +2187,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         tableIds: ["t3"],
       },
     };
-    const otherLine: TabLine = { ...burgerLine, name: "Tarta", state: "preparing" };
+    const otherLine: TabLine = { ...burgerLine, name: "Cake", state: "preparing" };
 
     /** Sends a change on table 2, then opens table 3 before the server answers it. */
     async function changeThenOpenTable3(table2: TableState = openTable) {
@@ -2247,7 +2247,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
           }),
         }),
       );
-      expect(banner(el)!.textContent).not.toContain("Tarta");
+      expect(banner(el)!.textContent).not.toContain("Cake");
       await flush(el);
       expect(cancelDialog(el)).toBeNull();
       expect(tableOrder(el)!.revision).toBe(2);
@@ -2286,7 +2286,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         joinId: null,
         joinSeats: null,
         zoneRevision: 1,
-        name: "Terraza",
+        name: "Terrace",
       },
     };
 
@@ -2297,7 +2297,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "Tu cambio en Burger de Terraza no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
+        "Tu cambio en Burger de Terrace no se ha guardado. No se pudo completar la solicitud. Inténtalo de nuevo.",
       );
     });
 
@@ -2326,7 +2326,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       expect(banner(el)!.textContent).toContain(
-        "El servidor no ha respondido a tu cambio en Burger de Terraza. Puede que se haya guardado.",
+        "El servidor no ha respondido a tu cambio en Burger de Terrace. Puede que se haya guardado.",
       );
     });
 
@@ -2810,7 +2810,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         getTabLines: vi.fn((orderId: string) =>
           Promise.resolve(
             orderId === "wo-8"
-              ? { lines: [{ ...burgerLine, name: "Tarta" }], revision: 2 }
+              ? { lines: [{ ...burgerLine, name: "Cake" }], revision: 2 }
               : isSaved
                 ? { lines: [noted], revision: 8 }
                 : { lines: [burgerLine], revision: 7 },
@@ -2990,7 +2990,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         tableIds: ["t3"],
       },
     };
-    const otherLine: TabLine = { ...burgerLine, name: "Tarta", state: "preparing" };
+    const otherLine: TabLine = { ...burgerLine, name: "Cake", state: "preparing" };
     let finishReload!: () => void;
     const getTabLines = vi
       .fn()
@@ -3024,7 +3024,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
     expect(getTabLines.mock.calls.map(([orderId]) => orderId)).toEqual(["wo-7", "wo-7", "wo-8"]);
     expect(tableOrder(el)!.orderId).toBe("wo-8");
-    expect(tableOrder(el)!.lines.map((line) => line.name)).toEqual(["Tarta"]);
+    expect(tableOrder(el)!.lines.map((line) => line.name)).toEqual(["Cake"]);
     expect(tableOrder(el)!.revision).toBe(2);
     expect(tableOrder(el)!.lines.map((line) => line.changesAfterSending)).toEqual([
       "held-or-waiting",
@@ -3050,7 +3050,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         tableIds: ["t3"],
       },
     };
-    const otherLine: TabLine = { ...burgerLine, name: "Tarta", state: "preparing" };
+    const otherLine: TabLine = { ...burgerLine, name: "Cake", state: "preparing" };
     let failReload!: () => void;
     const getTabLines = vi
       .fn()
@@ -3079,7 +3079,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     await flush(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-8");
-    expect(tableOrder(el)!.lines.map((line) => line.name)).toEqual(["Tarta"]);
+    expect(tableOrder(el)!.lines.map((line) => line.name)).toEqual(["Cake"]);
   });
 
   it("hands the next table's screen no refusal when the waiter moves to another table while the refused line reloads", async () => {
@@ -3101,7 +3101,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         tableIds: ["t3"],
       },
     };
-    const otherLine: TabLine = { ...burgerLine, name: "Tarta", state: "preparing" };
+    const otherLine: TabLine = { ...burgerLine, name: "Cake", state: "preparing" };
     let finishReload!: () => void;
     const getTabLines = vi
       .fn()
@@ -3514,8 +3514,8 @@ describe("till-app table ordering: what Pay sends", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "Calle Mayor 1",
+          legalName: "Ana Morgan",
+          address: "1 Main Street",
           countryCode: "ES",
         },
       }),
@@ -3608,12 +3608,12 @@ describe("till-app table ordering: a menu published while a table is open", () =
 
     const round = screen.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
     round.addProduct(
-      screen.products.find((product) => product.menuItemId === "menu-item-sopa-0")!,
+      screen.products.find((product) => product.menuItemId === "menu-item-soup-0")!,
       "1",
     );
     await flush(el);
     emit(screen, "submit-draft", {
-      lines: [{ menuItemId: "menu-item-sopa-0", quantity: "1" }],
+      lines: [{ menuItemId: "menu-item-soup-0", quantity: "1" }],
       groups: [{ release: "fire", lineIndexes: [0] }],
       store: round,
       sent: round.lines,
@@ -3648,7 +3648,7 @@ describe("till-app table ordering: a menu published while a table is open", () =
           endedPeriodName: menu.endedPeriodName,
         })),
         unavailable: {
-          products: ["cordero"],
+          products: ["lamb"],
           optionLabels: [],
         },
       }));
@@ -3665,7 +3665,7 @@ describe("till-app table ordering: a menu published while a table is open", () =
       await flush(el);
 
       expect(menuState.mock.calls.map((call) => call[0])).toEqual(["zone-counter", floorZone.id]);
-      const lamb = tableOrder(el)!.products.find((product) => product.id === "cordero")!;
+      const lamb = tableOrder(el)!.products.find((product) => product.id === "lamb")!;
       expect(lamb.available).toBe(false);
       expect(api.listZoneOffers).toHaveBeenCalledTimes(1);
     } finally {
@@ -3724,7 +3724,7 @@ describe("till-app table ordering: a menu published while a table is open", () =
       expect(listZoneOffers).toHaveBeenLastCalledWith(floorZone.id, {
         signal: expect.any(AbortSignal),
       });
-      expect(tableOrder(el)!.products.map((product) => product.id)).toEqual(["cordero"]);
+      expect(tableOrder(el)!.products.map((product) => product.id)).toEqual(["lamb"]);
       // Lunch is no longer in the zone, so the table falls back to its default menu.
       expect(tableOrder(el)!.selectedMenuId).toBe("menu-dinner");
     } finally {

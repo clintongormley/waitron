@@ -687,7 +687,7 @@ describe("today's names", () => {
   const window4 = table("c4", "Counter 4", { today: today({ joinId: "j", name: "Window" }) });
   const named = (each: TableState): TableState => ({
     ...each,
-    today: { ...each.today!, joinName: "García birthday" },
+    today: { ...each.today!, joinName: "Morgan birthday" },
   });
 
   it("shows a table's own name for today, else its saved label", () => {
@@ -704,7 +704,7 @@ describe("today's names", () => {
     expect(tablesTitle(["3", "4", "7"])).toBe("3, 4 and 7");
     expect(tablesTitle(["3", "B1"])).toBe("3 and B1");
     expect(tablesTitle(["3", "12A", "Terrace 4"])).toBe("3, 12A and Terrace 4");
-    expect(tablesTitle(["García birthday", "5"])).toBe("García birthday and 5");
+    expect(tablesTitle(["Morgan birthday", "5"])).toBe("Morgan birthday and 5");
     setLocale("es");
     expect(tablesTitle(["4"])).toBe("4");
     expect(tablesTitle(["3", "4"])).toBe("3 y 4");
@@ -720,7 +720,7 @@ describe("today's names", () => {
     expect(joinSeatHeading(both, "t4", "t3", "fallback")).toBe("Join 3 and 4");
     expect(joinSeatHeading(both, "t3", "t6", "fallback")).toBe("Join 3, 5 and 6");
     const party = [t3, named(j5), named(j6)];
-    expect(joinSeatHeading(party, "t5", "t3", "fallback")).toBe("Join 3 and García birthday");
+    expect(joinSeatHeading(party, "t5", "t3", "fallback")).toBe("Join 3 and Morgan birthday");
     expect(joinSeatHeading(both, "t3", "gone", "12A")).toBe(
       fill(t("floor.seats_title"), { table: "12A" }),
     );
@@ -731,7 +731,7 @@ describe("today's names", () => {
   });
 
   it("names a group by its own name, else its tables' shown names in number order", () => {
-    expect(groupName([named(bar), named(window4)])).toBe("García birthday");
+    expect(groupName([named(bar), named(window4)])).toBe("Morgan birthday");
     expect(groupName([window4, bar])).toBe("Bar and Window");
     expect(groupName([c4, bar])).toBe("Bar and Counter 4");
     expect(groupName([{ ...bar, today: { ...bar.today!, joinName: null } }, c4])).toBe(
@@ -787,14 +787,14 @@ describe("tightName", () => {
 });
 
 describe("today's names on a drop and a group split", () => {
-  const garcia = (id: string, label: string, x: number, over: Partial<TableToday> = {}) =>
+  const morgan = (id: string, label: string, x: number, over: Partial<TableToday> = {}) =>
     table(id, label, {
-      today: today({ placement: place(x, 0), joinId: "g", joinName: "García birthday", ...over }),
+      today: today({ placement: place(x, 0), joinId: "g", joinName: "Morgan birthday", ...over }),
     });
   const c6 = table("c6", "Counter 6", { today: today({ placement: place(20, 0) }) });
 
   it("lists all saved table names when seating at a named group", () => {
-    const zone = [garcia("c4", "Counter 4", 0, { fixed: true }), garcia("c5", "Counter 5", 4), c6];
+    const zone = [morgan("c4", "Counter 4", 0, { fixed: true }), morgan("c5", "Counter 5", 4), c6];
     expect(dropAction(zone, { tableId: "c6", x: 8, y: 0, targetId: "c5" })).toEqual({
       kind: "seat",
       tableId: "c6",
@@ -820,7 +820,7 @@ describe("today's names on a drop and a group split", () => {
     const seatedAt = (...ids: string[]) => {
       const p = party("p", ids);
       return (id: string, label: string, x: number, name: string | null = null) => {
-        const each = garcia(id, label, x, { name });
+        const each = morgan(id, label, x, { name });
         return ids.includes(id) ? { ...each, ...seatedBy(p) } : each;
       };
     };
@@ -833,8 +833,8 @@ describe("today's names on a drop and a group split", () => {
         seated("c5", "Counter 5", 8),
       ];
       const split = groupSplitOf(zone[0]!, zone)!;
-      expect(split.name).toBe("García birthday");
-      expect(split.guestsMoveTo(["c3"])).toEqual(["García birthday"]);
+      expect(split.name).toBe("Morgan birthday");
+      expect(split.guestsMoveTo(["c3"])).toEqual(["Morgan birthday"]);
     });
 
     it("names the group once for guests keeping one of its tables while others stay", () => {
@@ -845,7 +845,7 @@ describe("today's names on a drop and a group split", () => {
         seated("c5", "Counter 5", 8),
         seated("bar", "Bar", 12),
       ];
-      expect(groupSplitOf(zone[0]!, zone)!.guestsMoveTo(["c3"])).toEqual(["García birthday"]);
+      expect(groupSplitOf(zone[0]!, zone)!.guestsMoveTo(["c3"])).toEqual(["Morgan birthday"]);
     });
 
     it("names the one table that stays by its own shown name, the group ending", () => {
@@ -897,7 +897,7 @@ describe("a table named in a sentence", () => {
     expect(detailsHeading(four, null)).toBe("4");
     expect(detailsHeading(b1, null)).toBe("B1");
     expect(detailsHeading(window, null)).toBe("Window");
-    expect(detailsHeading(four, "García birthday")).toBe("García birthday");
+    expect(detailsHeading(four, "Morgan birthday")).toBe("Morgan birthday");
   });
 
   it("names the refused table of a group by its own name alone", () => {

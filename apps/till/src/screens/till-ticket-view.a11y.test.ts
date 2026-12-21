@@ -26,9 +26,9 @@ const result: TillSaleResult = {
     { rate: "10.00", base: "5.82", tax: "0.58" },
   ],
   lines: [
-    { descriptions: { "es-ES": "Café" }, quantity: "2", gross: "3.00" },
-    { descriptions: { "es-ES": "Jamón" }, quantity: "0.32", gross: "6.40", parentLineNo: null },
-    { descriptions: { "es-ES": "Extra queso" }, quantity: "1", gross: "0.50", parentLineNo: 2 },
+    { descriptions: { "es-ES": "Coffee" }, quantity: "2", gross: "3.00" },
+    { descriptions: { "es-ES": "Ham" }, quantity: "0.32", gross: "6.40", parentLineNo: null },
+    { descriptions: { "es-ES": "Extra cheese" }, quantity: "1", gross: "0.50", parentLineNo: 2 },
   ],
   tender: { method: "cash", change: "0.60" },
   qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345678&numserie=A%2F1",
@@ -588,7 +588,7 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
                   rate: "IVA",
                 },
                 withRate,
-                rows: [{ units: "4", item: "Pan", price: "1,00", amount: "4,00", rate: "10%" }],
+                rows: [{ units: "4", item: "Bread", price: "1,00", amount: "4,00", rate: "10%" }],
               },
             },
             {

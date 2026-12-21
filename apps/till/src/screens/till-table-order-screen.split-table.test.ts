@@ -63,9 +63,9 @@ function dish(id: string, lineNo: number, price: string, over: Partial<TabLine> 
 
 const billNumberInSpanish = (n: number) => fill(t("floor.unsent_bill", "es-ES"), { n: String(n) });
 
-const garcia: TableParty = {
+const morgan: TableParty = {
   ...switcherParty,
-  name: "García",
+  name: "Morgan",
   guestCount: 5,
   tableIds: ["t7", "t8"],
 };
@@ -75,7 +75,7 @@ function table(id: string, over: Partial<TableState> = {}): TableState {
     id,
     label: id.toUpperCase(),
     shortName: id.toUpperCase(),
-    party: garcia,
+    party: morgan,
     signals: [],
     zoneId: null,
     state: "open-tab",
@@ -142,7 +142,7 @@ const board08 = {
 
 const draft = (billId: string, ownerId: string, ownerName: string): Draft => ({
   id: `draft-${billId}`,
-  partyId: garcia.id,
+  partyId: morgan.id,
   billId,
   ownerId,
   ownerName,
@@ -156,7 +156,7 @@ async function mountScreen(over: Partial<TillTableOrderScreen> = {}) {
     products: [],
     lines: [],
     orderId: "b1",
-    party: garcia,
+    party: morgan,
     tables,
     personId: "me",
     ...board08,
@@ -358,10 +358,10 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    ["en-GB", "T8 leaves García (T7 and T8)", "Split off T8"],
+    ["en-GB", "T8 leaves Morgan (T7 and T8)", "Split off T8"],
     [
       "es-ES",
-      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "García (T7 y T8)" }),
+      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "Morgan (T7 y T8)" }),
       fill(t("table.split_confirm", "es-ES"), { table: "T8" }),
     ],
   ])(
@@ -392,12 +392,12 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-pick]")!.bodyLabel,
-    ).toBe("Window leaves García (T7 and Window)");
+    ).toBe("Window leaves Morgan (T7 and Window)");
     expect(stepper(el, "leaving").label).toBe("Guests at Window");
   });
 
   it("starts the staying side empty when the party has no count", async () => {
-    const noCount = { ...garcia, guestCount: null };
+    const noCount = { ...morgan, guestCount: null };
     const el = await mountScreen({
       party: noCount,
       tables: tables.map((each) => ({ ...each, party: noCount })),
@@ -428,7 +428,7 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7 and T8):");
+    ).toBe("Split a table off Morgan (T7 and T8):");
     for (const [id, name] of [
       ["t7", "T7 4 seats"],
       ["t8", "T8 1 seat"],
@@ -447,11 +447,11 @@ describe("Split a table's panel", () => {
 
   it.each([
     [null, "Split a table off 4 and 5:"],
-    ["García", "Split a table off García (4 and 5):"],
+    ["Morgan", "Split a table off Morgan (4 and 5):"],
   ])(
     "the list step names a party's tables by their numbers alone, in its choices and its heading (%s)",
     async (name, heading) => {
-      const party = { ...garcia, name, displayName: name ?? "4, 5" };
+      const party = { ...morgan, name, displayName: name ?? "4, 5" };
       const el = await mountScreen({
         party,
         tables: [
@@ -477,11 +477,11 @@ describe("Split a table's panel", () => {
 
   it.each([
     [null, "4 leaves 4 and 5"],
-    ["García", "4 leaves García (4 and 5)"],
+    ["Morgan", "4 leaves Morgan (4 and 5)"],
   ])(
     "the pick step names numbered tables by their numbers alone in every sentence (%s)",
     async (name, heading) => {
-      const party = { ...garcia, name, displayName: name ?? "4, 5" };
+      const party = { ...morgan, name, displayName: name ?? "4, 5" };
       const el = await mountScreen({
         party,
         tables: [
@@ -528,11 +528,11 @@ describe("Split a table's panel", () => {
       .toBeVisible();
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7 and Window):");
+    ).toBe("Split a table off Morgan (T7 and Window):");
   });
 
   it("the hint names the tables that stay", async () => {
-    const threeTables = { ...garcia, tableIds: ["t7", "t8", "t9"] };
+    const threeTables = { ...morgan, tableIds: ["t7", "t8", "t9"] };
     const el = await mountScreen({
       party: threeTables,
       tables: [table("t7"), table("t8"), table("t9")],
@@ -854,7 +854,7 @@ describe("Split a table's panel", () => {
       plain.remove();
 
       const allergyView: PartyAllergyRead = {
-        partyId: garcia.id,
+        partyId: morgan.id,
         snapshot: {
           answer: "allergies",
           revision: 1,
@@ -893,7 +893,7 @@ describe("Split a table's panel", () => {
     ])(
       "adds one guest to the leaving table when the initial count is %s",
       async (count, staying) => {
-        const el = await mountScreen({ party: { ...garcia, guestCount: count } });
+        const el = await mountScreen({ party: { ...morgan, guestCount: count } });
         await toPanel(el);
 
         await pressCount(stepper(el, "leaving"), 1);
@@ -902,7 +902,7 @@ describe("Split a table's panel", () => {
     );
 
     it("can add another guest after taking the staying table's last guest", async () => {
-      const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
+      const el = await mountScreen({ party: { ...morgan, guestCount: 1 } });
       await toPanel(el);
 
       await pressCount(stepper(el, "leaving"), 1, 2);
@@ -910,7 +910,7 @@ describe("Split a table's panel", () => {
     });
 
     it("subtracts only from the leaving table when the split started without a count", async () => {
-      const el = await mountScreen({ party: { ...garcia, guestCount: null } });
+      const el = await mountScreen({ party: { ...morgan, guestCount: null } });
       await toPanel(el);
 
       await pressCount(stepper(el, "leaving"), 1);
@@ -919,7 +919,7 @@ describe("Split a table's panel", () => {
     });
 
     it("can give the last transferred guest back", async () => {
-      const el = await mountScreen({ party: { ...garcia, guestCount: 1 } });
+      const el = await mountScreen({ party: { ...morgan, guestCount: 1 } });
       await toPanel(el);
 
       await pressCount(stepper(el, "leaving"), 1);
@@ -1156,7 +1156,7 @@ const focused = (el: TillTableOrderScreen) => el.shadowRoot!.activeElement as HT
 
 describe("A803 split: the steps before the panel follow the party", () => {
   const threeTables = [table("t7"), table("t8"), table("t9")];
-  const onTables = (...tableIds: string[]) => ({ ...garcia, tableIds });
+  const onTables = (...tableIds: string[]) => ({ ...morgan, tableIds });
   const listOpen = (el: TillTableOrderScreen) => q(el, "[data-split-table]") !== null;
 
   async function toList(over: Partial<TillTableOrderScreen>) {
@@ -1260,10 +1260,10 @@ describe("A803 split: a re-read", () => {
   });
 
   it.each([
-    ["a party switch", { party: { ...garcia, id: "another", name: "Other" } }],
-    ["the table leaving", { party: { ...garcia, tableIds: ["t7", "t9"] } }],
+    ["a party switch", { party: { ...morgan, id: "another", name: "Other" } }],
+    ["the table leaving", { party: { ...morgan, tableIds: ["t7", "t9"] } }],
     ["the party going", { party: null }],
-    ["the party left on that one table", { party: { ...garcia, tableIds: ["t8"] } }],
+    ["the party left on that one table", { party: { ...morgan, tableIds: ["t8"] } }],
   ] as const)("a re-read: %s closes the panel, sending nothing", async (_name, change) => {
     const el = await mountScreen();
     const sent = heard<SplitTableDetail>(el, "split-table");
@@ -1282,7 +1282,7 @@ describe("A803 split: a re-read", () => {
     await toPanel(el);
     await tickBill(el, "b2");
 
-    el.party = { ...garcia, guestCount: 9 };
+    el.party = { ...morgan, guestCount: 9 };
     await settled(el);
 
     expect([...ticked(el).whole]).toEqual(["b2"]);
@@ -1306,7 +1306,7 @@ describe("A803 split: a re-read", () => {
     await openPartyMenu(el);
     await click(el, '[data-action="split-table"]');
 
-    el.party = { ...garcia, guestCount: 9 };
+    el.party = { ...morgan, guestCount: 9 };
     await el.updateComplete;
 
     expect(q(el, "[data-split-table]")).not.toBeNull();
@@ -1604,8 +1604,8 @@ describe("A803 split: reopening with a refusal", () => {
   });
 
   it.each([
-    ["a table no longer held", { party: { ...garcia, tableIds: ["t7", "t9"] } }],
-    ["a party left on one table", { party: { ...garcia, tableIds: ["t8"] } }],
+    ["a table no longer held", { party: { ...morgan, tableIds: ["t7", "t9"] } }],
+    ["a party left on one table", { party: { ...morgan, tableIds: ["t8"] } }],
     ["a party gone", { party: null }],
   ] as const)("reopen: a refusal for %s does not reopen", async (_name, change) => {
     const { el, prompt } = await sentOnce();
@@ -1616,7 +1616,7 @@ describe("A803 split: reopening with a refusal", () => {
 
   it("reopen: a refusal arriving with a party switch does not reopen", async () => {
     const { el, prompt } = await sentOnce();
-    el.party = { ...garcia, id: "another" };
+    el.party = { ...morgan, id: "another" };
     await refuse(el, reopenedAt({ prompt }));
     expect(inPanel(el)).toBe(false);
   });
@@ -2025,7 +2025,7 @@ describe("A803 split: Everything ticked", () => {
   });
 
   it("Everything ticked: the note's table names are plural when two tables stay", async () => {
-    const threeTables = { ...garcia, tableIds: ["t6", "t7", "t8"] };
+    const threeTables = { ...morgan, tableIds: ["t6", "t7", "t8"] };
     const { el } = await everythingTicked({
       party: threeTables,
       tables: [table("t6"), table("t7"), table("t8")],
@@ -2989,7 +2989,7 @@ describe("Split a table's mark on a dish waiting for its course", () => {
     id,
     position: 1,
     displayNumber: 1,
-    numberPartyId: garcia.id,
+    numberPartyId: morgan.id,
     state,
     firedAt: null,
     remindAt: null,

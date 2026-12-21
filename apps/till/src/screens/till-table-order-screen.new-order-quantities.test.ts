@@ -29,7 +29,7 @@ describe("New order quantities keep display separate from submission", () => {
         it(`${locale} at ${width}px shows the weighed row ${locked ? "read-only" : "editable"}`, async () => {
           setLocale(locale);
           await page.viewport(width, 900);
-          const product = { ...ham, name: "Jamón 1.5, 2 small" };
+          const product = { ...ham, name: "Ham 1.5, 2 small" };
           const { el, host } = await mount({ products: [product], menus: menuOf([product]) });
           host.style.width = "100%";
           await resized(el);
@@ -47,11 +47,11 @@ describe("New order quantities keep display separate from submission", () => {
           const quantity = basket.shadowRoot!.querySelector<HTMLElement>(".row-qty")!;
           expect(lead.checkVisibility()).toBe(true);
           expect(quantity.checkVisibility()).toBe(true);
-          expect(lead.textContent).toBe("Jamón 1.5, 2 small");
+          expect(lead.textContent).toBe("Ham 1.5, 2 small");
           expect(lead.parentElement!.textContent!.trim()).toBe(
             locale === "es"
-              ? "Jamón 1.5, 2 small\u00a00,375\u00a0kg"
-              : "Jamón 1.5, 2 small\u00a00.375\u00a0kg",
+              ? "Ham 1.5, 2 small\u00a00,375\u00a0kg"
+              : "Ham 1.5, 2 small\u00a00.375\u00a0kg",
           );
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
           expect(draft.lines[0]!.quantity).toBe("0.375");

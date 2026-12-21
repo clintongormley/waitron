@@ -16,7 +16,7 @@ const facts: TillSaleResult = {
   orderNumber: 42,
   total: "3.00",
   vatBreakdown: [{ rate: "10.00", base: "2.73", tax: "0.27" }],
-  lines: [{ descriptions: { "es-ES": "Café" }, quantity: "1", gross: "3.00" }],
+  lines: [{ descriptions: { "es-ES": "Coffee" }, quantity: "1", gross: "3.00" }],
   tender: { method: "cash", change: "2.00" },
   qr: "",
   locale: "es-ES",
@@ -84,15 +84,15 @@ describe("per-answer receipt presentation", () => {
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
       result: {
         ...answer(rich),
-        receiptPreview: [{ kind: "logo" }, line("Terraza"), line("Hasta pronto")],
+        receiptPreview: [{ kind: "logo" }, line("Terrace"), line("See you soon")],
       },
     });
     const article = () => el.shadowRoot!.querySelector("article")!;
     const lines = () => [...article().querySelectorAll("p")].map((row) => row.textContent!.trim());
-    expect(article().textContent).toContain("Terraza");
-    el.result = { ...facts, receiptPreview: [line("Comedor"), line("Gracias")] };
+    expect(article().textContent).toContain("Terrace");
+    el.result = { ...facts, receiptPreview: [line("Dining room"), line("Thank you")] };
     await el.updateComplete;
-    expect(lines()).toEqual(["Comedor", "Gracias"]);
+    expect(lines()).toEqual(["Dining room", "Thank you"]);
     el.result = { ...facts, receiptPreview: [line("Filed Legal SL")] };
     await el.updateComplete;
     expect(lines()).toEqual(["Filed Legal SL"]);

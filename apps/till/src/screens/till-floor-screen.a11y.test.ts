@@ -19,7 +19,7 @@ import { noOrderWarning } from "../../test/table-warning.js";
 const zones: FloorZone[] = [
   {
     id: "z1",
-    name: "Comedor",
+    name: "Dining room",
     displayOrder: 0,
     active: true,
     closesAt: null,
@@ -31,7 +31,7 @@ const zones: FloorZone[] = [
   },
   {
     id: "z2",
-    name: "Terraza",
+    name: "Terrace",
     displayOrder: 1,
     active: true,
     closesAt: null,
@@ -930,10 +930,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             const { el, host } = await mountWidget<TillFloorScreen>(
               "till-floor-screen",
               {
-                zones: [
-                  { ...zones[0]!, name: locale === "en-GB" ? "Terrace" : "Terraza", closed: true },
-                  zones[1]!,
-                ],
+                zones: [{ ...zones[0]!, name: "Terrace", closed: true }, zones[1]!],
                 tables: [
                   {
                     ...tables[2]!,
@@ -946,7 +943,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             );
             expect(
               (await floorRooms(el)).find((row) => row.dataset.floorOverviewZone === "z1")!.label,
-            ).toContain(locale === "en-GB" ? "Terrace · Closed" : "Terraza · Cerrada");
+            ).toContain(locale === "en-GB" ? "Terrace · Closed" : "Terrace · Cerrada");
             if (view === "map") {
               el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
                 new CustomEvent("wt-table-tap", {
@@ -992,7 +989,7 @@ for (const locale of ["en-GB", "es-ES"]) {
                 zones: [
                   {
                     ...zones[0]!,
-                    name: locale === "en-GB" ? "Bar" : "Barra",
+                    name: "Bar",
                     serviceMode: "prepay",
                   },
                   zones[1]!,

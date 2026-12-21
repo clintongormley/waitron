@@ -23,8 +23,8 @@ import { bill } from "../../test/set-menu-widgets.js";
 const products: TillProduct[] = [
   {
     id: "p1",
-    name: "Café",
-    customerName: { "es-ES": "Café para el cliente" },
+    name: "Coffee",
+    customerName: { "es-ES": "House coffee" },
     pricingUnit: "each",
     unitPrice: "1.50",
     category: null,
@@ -32,8 +32,8 @@ const products: TillProduct[] = [
   },
   {
     id: "p2",
-    name: "Jamón",
-    customerName: { "es-ES": "Jamón para el cliente" },
+    name: "Ham",
+    customerName: { "es-ES": "House ham" },
     pricingUnit: "weight",
     unitPrice: "20.00",
     category: null,
@@ -82,7 +82,7 @@ describe.each(["light", "dark"] as const)("till-counter-screen a11y (%s theme)",
         store: new WorkingOrderStore(),
         products: products.map((product) => ({ ...product, menuId: "cat-default" })),
         menus: servedMenus(
-          [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+          [{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }],
           [],
         ),
         service: {

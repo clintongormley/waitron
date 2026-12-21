@@ -137,7 +137,7 @@ describe("till-floor-screen: the layout banner", () => {
 
   it("names the period in Spanish", async () => {
     setLocale("es-ES");
-    const { el } = await mount([zone("z1", "Terraza", dinner)]);
+    const { el } = await mount([zone("z1", "Terrace", dinner)]);
     expect(statusText(el)).toBe("El plano de Dinner está listo.");
   });
 

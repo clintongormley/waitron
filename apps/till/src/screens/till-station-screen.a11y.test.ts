@@ -17,7 +17,7 @@ import { chooseApprover } from "../widgets/approval-step.test-helpers.js";
 const stations: Station[] = [
   {
     id: "st-1",
-    name: "Cocina",
+    name: "Kitchen",
     isDefault: true,
     active: true,
     open: true,
@@ -27,7 +27,7 @@ const stations: Station[] = [
   },
   {
     id: "st-2",
-    name: "Barra",
+    name: "Bar",
     isDefault: false,
     active: true,
     open: true,
@@ -77,7 +77,7 @@ const groups: StationQueueGroup[] = [
         id: "ti-2",
         workingOrderLineId: "wol-2",
         state: "preparing",
-        name: "Agua",
+        name: "Water",
         quantity: "1.000",
         course: null,
         firedAt: "2026-08-17T10:00:00.000Z",
@@ -92,7 +92,7 @@ const groups: StationQueueGroup[] = [
         id: "ti-3",
         workingOrderLineId: "wol-3",
         state: "ready",
-        name: "Café",
+        name: "Coffee",
         quantity: "3.000",
         course: null,
         firedAt: "2026-08-17T10:00:00.000Z",
@@ -120,10 +120,10 @@ const groups: StationQueueGroup[] = [
         id: "ti-4",
         workingOrderLineId: "wol-4",
         state: "queued",
-        name: "Vino",
+        name: "Wine",
         quantity: "1.000",
         // A HELD later course (fired_at null) — greyed + non-advanceable.
-        course: { id: "co-2", name: "Postres", displayOrder: 2 },
+        course: { id: "co-2", name: "Desserts", displayOrder: 2 },
         firedAt: null,
         phase: "held",
         requestedAt: null,
@@ -203,7 +203,7 @@ const notices: KitchenNotice[] = [
   baseNotice,
   { ...baseNotice, id: "kn-recalled", kind: "recalled", wasStarted: false },
   { ...baseNotice, id: "kn-changed", kind: "changed", wasStarted: false, note: "no onions" },
-  { ...baseNotice, id: "kn-moved", kind: "moved", wasStarted: false, movedTo: "Terraza 2" },
+  { ...baseNotice, id: "kn-moved", kind: "moved", wasStarted: false, movedTo: "Terrace 2" },
   // Moved to the counter, onto an order with another number.
   {
     ...baseNotice,
@@ -335,7 +335,7 @@ describe.each(["light", "dark"] as const)("till-station-screen a11y (%s theme)",
   it.each([
     [
       "its chosen stations",
-      { available: true, stations: [{ id: "st-1", name: "Cocina", available: false }] },
+      { available: true, stations: [{ id: "st-1", name: "Kitchen", available: false }] },
     ],
     ["the station screen itself", { available: false, stations: [] }],
   ])("has no violations at a till whose %s a narrowing took", async (_case, screen) => {
@@ -366,7 +366,7 @@ function deviceStubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceStationScreen: vi.fn().mockResolvedValue({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -403,7 +403,7 @@ describe.each(["light", "dark"] as const)(
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -439,7 +439,7 @@ describe.each(["light", "dark"] as const)(
           stations: [
             {
               id: "st-1",
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -457,7 +457,7 @@ describe.each(["light", "dark"] as const)(
             { id: "st-deli", name: "Deli", available: false },
             {
               id: "st-2",
-              name: "Barra",
+              name: "Bar",
               available: true,
               today: {
                 open: true,
@@ -502,7 +502,7 @@ describe.each(["light", "dark"] as const)(
           stations: [
             {
               id: "st-1",
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: today("open"),
               queue: groups,
@@ -544,7 +544,7 @@ describe.each(["light", "dark"] as const)(
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
             { id: "st-deli", name: "Deli", available: false },
-            { id: "st-2", name: "Barra", available: false },
+            { id: "st-2", name: "Bar", available: false },
           ],
         }),
       });
@@ -569,7 +569,7 @@ describe.each(["light", "dark"] as const)(
           stations: [
             {
               id: "st-1",
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -587,7 +587,7 @@ describe.each(["light", "dark"] as const)(
             { id: "st-deli", name: "Deli", available: false },
             {
               id: "st-2",
-              name: "Barra",
+              name: "Bar",
               colour: "grey",
               available: true,
               today: {
@@ -619,8 +619,8 @@ describe.each(["light", "dark"] as const)(
       await queue.updateComplete;
       expect(el.shadowRoot!.querySelectorAll("till-station-queue")).toHaveLength(1);
       const tags = [...queue.shadowRoot!.querySelectorAll<HTMLElement>(".station-tag")];
-      const kitchen = tags.find((tag) => tag.textContent?.trim() === "Cocina")!;
-      const bar = tags.find((tag) => tag.textContent?.trim() === "Barra")!;
+      const kitchen = tags.find((tag) => tag.textContent?.trim() === "Kitchen")!;
+      const bar = tags.find((tag) => tag.textContent?.trim() === "Bar")!;
       expect(bar.dataset.stationColour).toBe("grey");
       expect(getComputedStyle(bar).getPropertyValue("--station-fill")).toContain("color-mix");
       expect(kitchen.hasAttribute("data-station-colour")).toBe(false);
@@ -655,7 +655,7 @@ describe.each(["light", "dark"] as const)("printer warning a11y (%s theme)", (th
             getDeviceStationScreen: vi.fn().mockResolvedValue({
               stations: [
                 {
-                  name: "Cocina",
+                  name: "Kitchen",
                   available: true,
                   today: {
                     open: true,
@@ -723,7 +723,7 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
       {
         api: stubApi({
           stationToday: vi.fn().mockResolvedValue({
-            destinations: [{ id: "st-1", name: "Cocina", isDefault: true }],
+            destinations: [{ id: "st-1", name: "Kitchen", isDefault: true }],
             openDishCount: 0,
           }),
         }),

@@ -31,7 +31,7 @@ describe.each(["en", "es"] as const)("Sent course in %s", (locale) => {
       const name =
         locale === "en"
           ? "Desserts to share at the table $& $'"
-          : "Postres para compartir en la mesa $& $'";
+          : "Desserts for everyone at the table $& $'";
       const course = { id: "retired", name, displayOrder: 2, fireNowZoneIds: [] };
       const { el, host } = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",

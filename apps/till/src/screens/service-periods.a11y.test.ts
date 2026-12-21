@@ -20,7 +20,7 @@ const coffee: TillProduct = {
   menuVersionId: "v1",
   productId: "coffee",
   name: "Staff coffee",
-  customerName: { en: "Customer coffee", es: "Café para el cliente" },
+  customerName: { en: "Customer coffee", es: "House coffee" },
   kitchenName: "Kitchen coffee",
   unitPrice: "3.00",
   pricingUnit: "each",

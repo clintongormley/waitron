@@ -520,7 +520,7 @@ describe("A773 pass screen", () => {
           stations: [
             {
               id: "st-1",
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
               queue: [],
@@ -864,13 +864,13 @@ describe("A773 pass screen", () => {
     const covers = (el: TillPassScreen) =>
       el.shadowRoot!.querySelector("[data-covers]")?.textContent?.trim() ?? null;
     const stations = [
-      { id: "st-2", name: "Parrilla", available: true },
-      { id: "st-1", name: "Freidora", available: true },
+      { id: "st-2", name: "Grill", available: true },
+      { id: "st-1", name: "Fryer", available: true },
     ];
 
     it("names the stations in the server's order, in the board's lead slot, with no zone filter", async () => {
       const el = await mount({ deviceMode: true, initialBoard: deviceBoard(boardA, { stations }) });
-      expect(covers(el)).toBe("Stations: Parrilla, Freidora");
+      expect(covers(el)).toBe("Stations: Grill, Fryer");
       const line = el.shadowRoot!.querySelector("[data-covers]")!;
       expect(line.getAttribute("slot")).toBe("lead");
       expect(line.parentElement).toBe(boardOf(el));
@@ -882,12 +882,12 @@ describe("A773 pass screen", () => {
         initialBoard: deviceBoard(boardA, {
           stations,
           zones: [
-            { id: "z-2", name: "Terraza", available: true },
-            { id: "z-1", name: "Sala", available: true },
+            { id: "z-2", name: "Terrace", available: true },
+            { id: "z-1", name: "Hall", available: true },
           ],
         }),
       });
-      expect(covers(el)).toBe("Stations: Parrilla, Freidora · Zones: Terraza, Sala");
+      expect(covers(el)).toBe("Stations: Grill, Fryer · Zones: Terrace, Hall");
     });
 
     it("leaves a station or zone no longer available to its lost line", async () => {
@@ -895,19 +895,19 @@ describe("A773 pass screen", () => {
         deviceMode: true,
         initialBoard: deviceBoard(boardA, {
           stations: [
-            { id: "st-1", name: "Parrilla", available: true },
-            { id: "st-2", name: "Freidora", available: false },
+            { id: "st-1", name: "Grill", available: true },
+            { id: "st-2", name: "Fryer", available: false },
           ],
           zones: [
-            { id: "z-1", name: "Terraza", available: false },
-            { id: "z-2", name: "Sala", available: true },
+            { id: "z-1", name: "Terrace", available: false },
+            { id: "z-2", name: "Hall", available: true },
           ],
         }),
       });
-      expect(covers(el)).toBe("Stations: Parrilla · Zones: Sala");
+      expect(covers(el)).toBe("Stations: Grill · Zones: Hall");
       expect(unavailableLines(el)).toEqual([
-        t("station.unavailable").replace("{name}", "Freidora"),
-        t("zone.unavailable").replace("{name}", "Terraza"),
+        t("station.unavailable").replace("{name}", "Fryer"),
+        t("zone.unavailable").replace("{name}", "Terrace"),
       ]);
     });
 
@@ -917,7 +917,7 @@ describe("A773 pass screen", () => {
       });
       const el = await mount({ api, monitor: true });
       expect(api.getDevicePassMonitorBoard).toHaveBeenCalledOnce();
-      expect(covers(el)).toBe("Stations: Parrilla, Freidora");
+      expect(covers(el)).toBe("Stations: Grill, Fryer");
     });
 
     it("shows the same line on the pass opened from the counter", async () => {
@@ -925,15 +925,12 @@ describe("A773 pass screen", () => {
         getDevicePassBoard: vi.fn().mockResolvedValue(deviceBoard(boardA, { stations })),
       });
       const el = await mount({ api });
-      expect(covers(el)).toBe("Stations: Parrilla, Freidora");
+      expect(covers(el)).toBe("Stations: Grill, Fryer");
     });
 
     it.each([
       ["names no station at all", { stations: [] }],
-      [
-        "has lost every station",
-        { stations: [{ id: "st-1", name: "Freidora", available: false }] },
-      ],
+      ["has lost every station", { stations: [{ id: "st-1", name: "Fryer", available: false }] }],
     ])("draws no line when the pass %s", async (_, slots) => {
       const el = await mount({ deviceMode: true, initialBoard: deviceBoard(boardA, slots) });
       expect(covers(el)).toBeNull();
@@ -959,7 +956,7 @@ describe("A773 pass screen", () => {
           getDevicePassMonitorBoard: vi.fn(() => monitorRead.promise),
         });
         const el = await mount({ api });
-        expect(covers(el)).toBe("Stations: Parrilla, Freidora");
+        expect(covers(el)).toBe("Stations: Grill, Fryer");
         api.getDeviceIdentity.mockResolvedValue(identity([chosen("pass_monitor")]));
         await vi.advanceTimersByTimeAsync(15_000);
         await flush(el);
@@ -967,10 +964,10 @@ describe("A773 pass screen", () => {
         expect(boardOf(el)!.mode).toBe("monitor");
         expect(covers(el)).toBeNull();
         monitorRead.resolve(
-          deviceBoard(boardB, { stations: [{ id: "st-3", name: "Postres", available: true }] }),
+          deviceBoard(boardB, { stations: [{ id: "st-3", name: "Desserts", available: true }] }),
         );
         await flush(el);
-        expect(covers(el)).toBe("Stations: Postres");
+        expect(covers(el)).toBe("Stations: Desserts");
       }));
 
     it("words the line in Spanish", async () => {
@@ -981,10 +978,10 @@ describe("A773 pass screen", () => {
           deviceMode: true,
           initialBoard: deviceBoard(boardA, {
             stations,
-            zones: [{ id: "z-1", name: "Terraza", available: true }],
+            zones: [{ id: "z-1", name: "Terrace", available: true }],
           }),
         });
-        expect(covers(el)).toBe("Estaciones: Parrilla, Freidora · Zonas: Terraza");
+        expect(covers(el)).toBe("Estaciones: Grill, Fryer · Zonas: Terrace");
       } finally {
         setLocale(previous);
       }
@@ -1064,18 +1061,18 @@ describe("A773 pass screen", () => {
         deviceMode: true,
         initialBoard: deviceBoard(boardA, {
           stations: [
-            { id: "st-1", name: "Parrilla", available: true },
-            { id: "st-2", name: "Freidora", available: false },
+            { id: "st-1", name: "Grill", available: true },
+            { id: "st-2", name: "Fryer", available: false },
           ],
           zones: [
-            { id: "z-1", name: "Terraza", available: false },
-            { id: "z-2", name: "Sala", available: true },
+            { id: "z-1", name: "Terrace", available: false },
+            { id: "z-2", name: "Hall", available: true },
           ],
         }),
       });
       expect(unavailableLines(el)).toEqual([
-        t("station.unavailable").replace("{name}", "Freidora"),
-        t("zone.unavailable").replace("{name}", "Terraza"),
+        t("station.unavailable").replace("{name}", "Fryer"),
+        t("zone.unavailable").replace("{name}", "Terrace"),
       ]);
       for (const line of el.shadowRoot!.querySelectorAll("[data-unavailable]")) {
         expect(line.getAttribute("slot")).toBe("status");
@@ -1087,12 +1084,10 @@ describe("A773 pass screen", () => {
       const el = await mount({
         deviceMode: true,
         initialBoard: deviceBoard(boardA, {
-          stations: [{ id: "st-2", name: "Freidora", available: false }],
+          stations: [{ id: "st-2", name: "Fryer", available: false }],
         }),
       });
-      expect(unavailableLines(el)).toEqual([
-        t("station.unavailable").replace("{name}", "Freidora"),
-      ]);
+      expect(unavailableLines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
       expect(boardOf(el)).toBeNull();
       expect(el.shadowRoot!.querySelector(".stale")).toBeNull();
     });
@@ -1112,15 +1107,13 @@ describe("A773 pass screen", () => {
           ...overrides,
           [read]: vi.fn().mockResolvedValue(
             deviceBoard(boardA, {
-              stations: [{ id: "st-2", name: "Freidora", available: false }],
+              stations: [{ id: "st-2", name: "Fryer", available: false }],
             }),
           ),
         });
         const el = await mount({ api, ...props });
         expect(api[read]).toHaveBeenCalledOnce();
-        expect(unavailableLines(el)).toEqual([
-          t("station.unavailable").replace("{name}", "Freidora"),
-        ]);
+        expect(unavailableLines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
         expect(boardOf(el)).toBeNull();
       },
     );
@@ -1129,10 +1122,10 @@ describe("A773 pass screen", () => {
       const el = await mount({
         deviceMode: true,
         initialBoard: deviceBoard(boardA, {
-          zones: [{ id: "z-1", name: "Terraza", available: false }],
+          zones: [{ id: "z-1", name: "Terrace", available: false }],
         }),
       });
-      expect(unavailableLines(el)).toEqual([t("zone.unavailable").replace("{name}", "Terraza")]);
+      expect(unavailableLines(el)).toEqual([t("zone.unavailable").replace("{name}", "Terrace")]);
       expect(boardOf(el)).toBeNull();
     });
 
@@ -1140,11 +1133,11 @@ describe("A773 pass screen", () => {
       const el = await mount({
         deviceMode: true,
         initialBoard: deviceBoard(boardA, {
-          stations: [{ id: "st-1", name: "Parrilla", available: true }],
-          zones: [{ id: "z-1", name: "Terraza", available: false }],
+          stations: [{ id: "st-1", name: "Grill", available: true }],
+          zones: [{ id: "z-1", name: "Terrace", available: false }],
         }),
       });
-      expect(unavailableLines(el)).toEqual([t("zone.unavailable").replace("{name}", "Terraza")]);
+      expect(unavailableLines(el)).toEqual([t("zone.unavailable").replace("{name}", "Terrace")]);
       expect(boardOf(el)).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-covers]")).toBeNull();
     });
@@ -1155,7 +1148,7 @@ describe("A773 pass screen", () => {
           getDeviceIdentity: vi.fn().mockResolvedValue(identity([chosen("pass")])),
           getDevicePassBoard: vi.fn().mockResolvedValue(
             deviceBoard(boardA, {
-              stations: [{ id: "st-1", name: "Parrilla", available: true }],
+              stations: [{ id: "st-1", name: "Grill", available: true }],
             }),
           ),
         });
@@ -1206,7 +1199,7 @@ describe("A773 pass screen", () => {
               getDeviceIdentity: vi.fn().mockResolvedValue(identity([chosen("pass")])),
               getDevicePassBoard: vi.fn().mockResolvedValue(
                 deviceBoard(boardA, {
-                  zones: [{ id: "z-1", name: "Terraza", available: false }],
+                  zones: [{ id: "z-1", name: "Terrace", available: false }],
                 }),
               ),
             }),
@@ -1226,8 +1219,8 @@ describe("A773 pass screen", () => {
               getDevicePassBoard: vi.fn().mockResolvedValue(
                 deviceBoard(boardA, {
                   zones: [
-                    { id: "z-1", name: "Terraza", available: false },
-                    { id: "z-2", name: "Sala", available: true },
+                    { id: "z-1", name: "Terrace", available: false },
+                    { id: "z-2", name: "Hall", available: true },
                   ],
                 }),
               ),
@@ -1267,13 +1260,13 @@ describe("A773 pass screen", () => {
     it.each([
       [
         "en-GB",
-        "This station is no longer available: Freidora",
-        "This zone is no longer available: Terraza",
+        "This station is no longer available: Fryer",
+        "This zone is no longer available: Terrace",
       ],
       [
         "es-ES",
-        "Esta estación ya no está disponible: Freidora",
-        "Esta zona ya no está disponible: Terraza",
+        "Esta estación ya no está disponible: Fryer",
+        "Esta zona ya no está disponible: Terrace",
       ],
     ])(
       "at a till following its pass, shows each station and zone a narrowing took (%s)",
@@ -1286,12 +1279,12 @@ describe("A773 pass screen", () => {
             getDevicePassBoard: vi.fn().mockResolvedValue(
               deviceBoard(boardA, {
                 stations: [
-                  { id: "st-grill", name: "Parrilla", available: true },
-                  { id: "st-fryer", name: "Freidora", available: false },
+                  { id: "st-grill", name: "Grill", available: true },
+                  { id: "st-fryer", name: "Fryer", available: false },
                 ],
                 zones: [
-                  { id: "z-room", name: "Sala", available: true },
-                  { id: "z-terrace", name: "Terraza", available: false },
+                  { id: "z-room", name: "Hall", available: true },
+                  { id: "z-terrace", name: "Terrace", available: false },
                 ],
               }),
             ),
@@ -1308,7 +1301,7 @@ describe("A773 pass screen", () => {
     it("shows the board again once a read gives it a station back", () =>
       withFakeTimers(async () => {
         const lost = deviceBoard(boardA, {
-          stations: [{ id: "st-2", name: "Freidora", available: false }],
+          stations: [{ id: "st-2", name: "Fryer", available: false }],
         });
         const api = fakeApi({ getDevicePassBoard: vi.fn().mockResolvedValue(deviceBoard(boardB)) });
         const el = await mount({ api, deviceMode: true, initialBoard: lost });
@@ -1831,11 +1824,11 @@ describe("A773 pass screen: a till's configured Pass", () => {
         passItem({
           optionSnapshots: [
             {
-              listName: { es: "Punto personal" },
-              listCustomerName: { "es-ES": "¿Cómo lo quiere?" },
+              listName: { es: "Staff doneness" },
+              listCustomerName: { "es-ES": "How would you like it?" },
               listKitchenName: "PTO",
-              labelName: { es: "Poco personal" },
-              labelCustomerName: { "es-ES": "Poco hecho" },
+              labelName: { es: "Staff rare" },
+              labelCustomerName: { "es-ES": "Rare" },
               labelKitchenName: "PH",
             },
           ],
@@ -1989,7 +1982,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
           ],
         }),
         passItem({ id: "for", crossRefs: [{ kind: "for", name: "BURG", stationName: "Grill" }] }),
-        passItem({ id: "none", crossRefs: [{ kind: "for", name: "AGUA", stationName: null }] }),
+        passItem({ id: "none", crossRefs: [{ kind: "for", name: "WATER", stationName: null }] }),
         passItem({ id: "plain" }),
       ]),
     );
@@ -2002,7 +1995,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
       "for BURG at Grill",
     );
     expect(itemOf(el, "none").querySelector("[data-crossref]")!.textContent).toContain(
-      "for AGUA, no preparation",
+      "for WATER, no preparation",
     );
     expect(itemOf(el, "plain").querySelector(".crossref, [data-crossref]")).toBeNull();
     expect(inBoard(el).textContent).not.toContain("+ CHIPS");
@@ -2018,14 +2011,14 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
             id: "with",
             crossRefs: [{ kind: "with", name: "CHIPS", perDish: 2, stationName: "Fryer" }],
           }),
-          passItem({ id: "none", crossRefs: [{ kind: "for", name: "AGUA", stationName: null }] }),
+          passItem({ id: "none", crossRefs: [{ kind: "for", name: "WATER", stationName: null }] }),
         ]),
       );
       expect(itemOf(el, "with").querySelector("[data-crossref]")!.textContent).toContain(
         "con 2 × CHIPS de Fryer",
       );
       expect(itemOf(el, "none").querySelector("[data-crossref]")!.textContent).toContain(
-        "para AGUA, sin preparación",
+        "para WATER, sin preparación",
       );
     } finally {
       setLocale(previous);
@@ -2042,7 +2035,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
 
   it.each<[string, Partial<PassCardItem>]>([
     ["another state", { state: "ready", phase: "ready" }],
-    ["another station", { stationName: "Parrilla" }],
+    ["another station", { stationName: "Fryer" }],
     ["another extra", { modifiers: [{ name: "Cheese" }] }],
     ["another note", { note: "no salt" }],
     ["a measure", { qty: "200.000", unitName: { "en-GB": "ml" }, soldInEach: false }],
@@ -2138,12 +2131,12 @@ describe("A773 pass screen: a pass monitor", () => {
     });
   const lostSlots = {
     stations: [
-      { id: "st-1", name: "Parrilla", available: true },
-      { id: "st-2", name: "Freidora", available: false },
+      { id: "st-1", name: "Grill", available: true },
+      { id: "st-2", name: "Fryer", available: false },
     ],
     zones: [
-      { id: "z-1", name: "Terraza", available: false },
-      { id: "z-2", name: "Sala", available: true },
+      { id: "z-1", name: "Terrace", available: false },
+      { id: "z-2", name: "Hall", available: true },
     ],
   };
   const mountDisplay = (api = fakeApi(), initialBoard?: DevicePassBoard, props = {}) =>
@@ -2300,16 +2293,16 @@ describe("A773 pass screen: a pass monitor", () => {
   ])("%s, shows each station and zone a narrowing took, and its board", async (_, mountOne) => {
     const el = await mountOne();
     expect(unavailableLines(el)).toEqual([
-      t("station.unavailable").replace("{name}", "Freidora"),
-      t("zone.unavailable").replace("{name}", "Terraza"),
+      t("station.unavailable").replace("{name}", "Fryer"),
+      t("zone.unavailable").replace("{name}", "Terrace"),
     ]);
     expect(cardKeys(el)).toEqual(["bill:a"]);
   });
 
   it("at a till whose device chose it, shows only its lines and no board when a narrowing left it no station", async () => {
-    const slots = { stations: [{ id: "st-2", name: "Freidora", available: false }] };
+    const slots = { stations: [{ id: "st-2", name: "Fryer", available: false }] };
     const el = await mount({ api: tillApi(deviceBoard(passBoard(), slots), slots) });
-    expect(unavailableLines(el)).toEqual([t("station.unavailable").replace("{name}", "Freidora")]);
+    expect(unavailableLines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
     expect(boardOf(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-card], [data-empty], .stale")).toBeNull();
   });

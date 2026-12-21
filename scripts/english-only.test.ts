@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 409;
+const STILL_TO_CLEAN_COUNT = 371;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -505,7 +505,27 @@ describe("the lists", () => {
       "apps/setup/src/server-fields.test.ts",
       "apps/setup/src/setup-app-resolution.test.ts",
       "apps/setup/src/setup-app.theme.test.ts",
+      "apps/till/src/screens/service-periods.a11y.test.ts",
+      "apps/till/src/screens/till-floor-screen.a11y.test.ts",
+      "apps/till/src/screens/till-floor-screen.layout.test.ts",
+      "apps/till/src/screens/till-floor-screen.needs-moving.test.ts",
+      "apps/till/src/screens/till-floor-screen.parties.test.ts",
+      "apps/till/src/screens/till-floor-screen.rename.test.ts",
+      "apps/till/src/screens/till-floor-screen.test.ts",
+      "apps/till/src/screens/till-floor-screen.today.test.ts",
+      "apps/till/src/screens/till-lock-screen.test.ts",
+      "apps/till/src/screens/till-pass-screen.fire.test.ts",
+      "apps/till/src/screens/till-pass-screen.test.ts",
+      "apps/till/src/screens/till-refund-acknowledgment.test.ts",
+      "apps/till/src/screens/till-schedule-screen.test.ts",
+      "apps/till/src/screens/till-station-screen.test.ts",
+      "apps/till/src/screens/till-table-order-screen.others.test.ts",
+      "apps/till/src/screens/till-table-order-screen.parties.test.ts",
+      "apps/till/src/screens/till-table-order-screen.sent-actions.a11y.test.ts",
+      "apps/till/src/screens/till-ticket-view.a11y.test.ts",
+      "apps/till/src/screens/till-ticket-view.test.ts",
       "apps/till/src/state/bill-unsent.test.ts",
+      "apps/till/src/state/floor-today.test.ts",
       "apps/till/src/state/printer-order.test.ts",
       "apps/till/src/till-app-boot-and-counter.test.ts",
       "apps/till/src/till-app-chain-handed-over.test.ts",
@@ -513,6 +533,8 @@ describe("the lists", () => {
       "apps/till/src/till-app-late-send.test.ts",
       "apps/till/src/till-app-menu-timetable.test.ts",
       "apps/till/src/till-app-move-dishes.test.ts",
+      "apps/till/src/till-app-split-table.reads.test.ts",
+      "apps/till/src/till-app-table-service.test.ts",
       "apps/till/src/till-app.a11y.test.ts",
       "apps/till/src/till-app.test.ts",
       "packages/bookings/src/dashboard/booking-form.validation.test.ts",
