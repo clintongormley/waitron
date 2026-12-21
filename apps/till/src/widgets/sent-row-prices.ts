@@ -1,15 +1,9 @@
-import {
-  decimal,
-  shareByWeight,
-  subtractDecimal,
-  sumDecimals,
-  type BillSetMenuState,
-} from "@waitron/shared";
+import { decimal, shareByWeight, subtractDecimal, type BillSetMenuState } from "@waitron/shared";
 import { html, type TemplateResult } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import { shareAmong } from "../state/sent-portions.js";
 import { type SentRow, push } from "../state/sent-sections.js";
-import type { CoursePrice, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import { together, type CoursePrice, type TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
 type CoursePrices = ReadonlyMap<string, CoursePrice> | undefined;
@@ -19,10 +13,8 @@ const coursePriceView = (price: CoursePrice) => ({
   inMenu: price.covered && Number(price.amount) === 0,
 });
 
-function together(prices: readonly (CoursePrice | undefined)[]): CoursePrice | undefined {
-  if (prices.some((price) => price === undefined)) return undefined;
-  const covered = prices.every((price) => price!.covered);
-  return { amount: sumDecimals(prices.map((price) => price!.amount)), covered };
+function knownPrices(prices: readonly (CoursePrice | undefined)[]): CoursePrice | undefined {
+  return prices.every((price) => price !== undefined) ? together(prices) : undefined;
 }
 
 function coursePrice(
@@ -46,7 +38,7 @@ function coursePrice(
     const [servedAmount, leftAmount] = shareByWeight(activeAmount!, [served, left]);
     return { ...price, amount: row.state === "served" ? servedAmount! : leftAmount! };
   });
-  return together(prices);
+  return knownPrices(prices);
 }
 
 /** A sent row's price: its Courses price where every line it holds has one, else the bill's. */
@@ -82,7 +74,7 @@ export function sentPortionPrices(
     const slices = row.slices.filter((slice) => slice.row.lineId === lineId);
     const course = coursePrice({ slices, state: row.state }, coursePrices)!;
     shareAmong(course.amount, shown.length).forEach((amount, index) =>
-      prices.set(shown[index]!.id, coursePriceView({ amount, covered: course.covered })),
+      prices.set(shown[index]!.id, coursePriceView({ ...course, amount })),
     );
   }
   return prices;
@@ -98,7 +90,9 @@ export function sentFallbackRows<T extends { members: readonly TabLine[] }>(
   return groups
     .filter(({ members }) => !members.some(({ id }) => charges.has(id)))
     .map((group) => {
-      const course = known ? together(group.members.map(({ id }) => display!.sent.get(id))) : null;
+      const course = known
+        ? knownPrices(group.members.map(({ id }) => display!.sent.get(id)))
+        : null;
       const view = course && coursePriceView(course);
       return {
         ...group,

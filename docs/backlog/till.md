@@ -622,7 +622,6 @@ think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
 - **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
-- **Set menus (§8.3)** Check folded and individual prices after adding dessert and show the menu name on included dishes.
 
 ## Decisions and deliberate limits
 

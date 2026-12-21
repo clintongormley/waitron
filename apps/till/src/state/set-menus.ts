@@ -159,12 +159,13 @@ export function menusWithCopies(bill: BillSetMenuState) {
 }
 
 export function sentMenuDishes(bill: BillSetMenuState | null | undefined) {
-  const result = new Map<string, { setMenuId: string; price: string }>();
+  const result = new Map<string, { setMenuId: string; price: string; name: string }>();
   if (bill === null || bill === undefined) return result;
-  const ids = new Map(menusWithCopies(bill).map(({ menu, copy }) => [menu.lineId, copy.setMenuId]));
+  const copies = new Map(menusWithCopies(bill).map(({ menu, copy }) => [menu.lineId, copy]));
   for (const dish of bill.dishes)
     result.set(dish.lineId, {
-      setMenuId: ids.get(dish.setMenuLineId)!,
+      setMenuId: copies.get(dish.setMenuLineId)!.setMenuId,
+      name: copies.get(dish.setMenuLineId)!.name,
       price: centsToDecimal(dish.priceCents),
     });
   return result;

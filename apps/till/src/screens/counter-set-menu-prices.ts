@@ -3,7 +3,8 @@ import { savedOrderTotal } from "../state/bill-total.js";
 import { draftSetMenuUnitPrice } from "../state/draft-layout.js";
 import { lineGross } from "../state/order-line.js";
 import { menusWithCopies, sentMenuDishes } from "../state/set-menus.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 
 export function counterSetMenuPrices(bill: BillSetMenuState | undefined, store: WorkingOrderStore) {
   const lines = store.lines;
@@ -21,14 +22,33 @@ export function counterSetMenuPrices(bill: BillSetMenuState | undefined, store: 
   const menuPrices = (bill === undefined ? [] : menusWithCopies(bill)).map(({ copy }) =>
     centsToDecimal(copy.priceCents),
   );
+  const coursePrices = new Map<OrderLine, CoursePrice>();
   const linePrices = lines.map((line) => {
-    if (line.setMenuId === undefined) return lineGross(line);
-    const unitPrice = placedPrice(line) ?? ungroupedPrice(line);
-    return lineGross({ ...line, product: { ...line.product, unitPrice } });
+    const unitPrice =
+      line.setMenuId === undefined ? undefined : (placedPrice(line) ?? ungroupedPrice(line));
+    const amount =
+      unitPrice === undefined
+        ? lineGross(line)
+        : lineGross({ ...line, product: { ...line.product, unitPrice } });
+    // Raising the count can keep a saved id without a placement for the extra dish.
+    const count = Number(line.quantity);
+    const ids = line.portionLineIds?.slice(0, count) ?? [line.workingOrderLineId];
+    const names = new Set<string>();
+    let placed = 0;
+    for (const id of ids) {
+      const dish = id === undefined ? undefined : saved.get(id);
+      if (!dish) continue;
+      placed++;
+      names.add(dish.name);
+    }
+    if (placed > 0)
+      coursePrices.set(line, { amount, covered: placed === count, names: [...names] });
+    return amount;
   });
   return {
     hasSetMenus,
     placedPrice,
+    coursePrices,
     ungroupedPrice,
     total: savedOrderTotal(sumDecimals([...menuPrices, ...linePrices]), store.boxTotal, store),
   };

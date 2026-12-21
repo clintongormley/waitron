@@ -728,6 +728,22 @@ describe("a new dish's compact row", () => {
     );
   });
 
+  it("wraps a moved dish’s menu name and keeps its old price together", async () => {
+    const before = { product: { ...hake, menuItemId: "hake" }, quantity: "1" };
+    const { el, store } = await rows([
+      { ...before, placementReview: { place: "T1", zone: "Room", before } },
+    ]);
+    const name = "Daily menu from the kitchen garden and the morning market";
+    el.coursePrices = new Map([
+      [store.lines[0]!, { amount: decimal("0.00"), covered: true, names: [name] }],
+    ]);
+    await el.updateComplete;
+    const price = el.shadowRoot!.querySelector<HTMLElement>(".place-price")!;
+    expect(price.textContent).toContain(name);
+    expect(getComputedStyle(price).whiteSpace).toBe("normal");
+    expect(getComputedStyle(price.querySelector("s")!).whiteSpace).toBe("nowrap");
+  });
+
   it("drops the old price when a waiter adds cheese during review", async () => {
     const product = { ...burger, menuItemId: "burger" };
     const before = { product: { ...product, unitPrice: "7.00" }, quantity: "1" };

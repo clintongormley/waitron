@@ -27,6 +27,7 @@ import {
   OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
+  includedMenuLabel,
   kitchenNoteText,
   openPortionRowStyles,
   openRowBox,
@@ -202,6 +203,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
   const name = lineProductName(line.product);
   const label =
     line.notOffered === true ? dishQuantityText(name, line.quantity) : draftDishText(name, line);
+  const inMenu = view.coursePrice?.covered && Number(view.coursePrice.amount) === 0;
   const price =
     view.coursePrice === undefined
       ? formatMoney(view.price, currentLocale())
@@ -264,13 +266,10 @@ export function draftRow(view: DraftRowView): TemplateResult {
             view.coursePrice?.amount ?? view.price,
             "row-price place-price",
             price,
+            inMenu,
           )
         : view.priceBefore === undefined
-          ? html`<span
-              class="row-price"
-              ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
-              >${price}</span
-            >`
+          ? html`<span class="row-price" ?data-in-menu=${inMenu}>${price}</span>`
           : lineTotal(view.priceBefore, view.price, "row-price")
     }
   </button>`;
@@ -343,6 +342,7 @@ export const draftRowStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   .row-price.place-price .list-total {
+    white-space: nowrap;
     display: inline;
     font-size: calc(var(--wt-font-size-md) * 13 / 14);
     font-weight: normal;
@@ -863,5 +863,9 @@ export const draftOnlyStyles = css`
     font-size: var(--wt-font-size-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .draft-family-row .row-price[data-in-menu] {
+    ${includedMenuLabel}
+    color: var(--wt-color-text-muted);
   }
 `;

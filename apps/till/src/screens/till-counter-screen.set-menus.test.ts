@@ -7,9 +7,12 @@ import {
   cleanupWidgets,
   counterInvoiceAction,
   mountWidget,
+  pageAt,
+  resetPage,
   servedMenus,
 } from "../widgets/test-helpers.js";
-import { bill, daily } from "../../test/set-menu-widgets.js";
+import { burgerLine } from "../../test/sent-row-fixtures.js";
+import { bill, daily, seaBass } from "../../test/set-menu-widgets.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -220,4 +223,92 @@ describe("a Counter order that started a set menu during Lunch, after Lunch ends
     expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(daily.name);
   });
+});
+
+it("keeps an ordinary pick included in the saved menu when adding another dish", async ({
+  onTestFinished,
+}) => {
+  onTestFinished(() => resetPage());
+  await pageAt(390, 844);
+  const name = "Daily menu from the kitchen garden and the morning market";
+  const store = new WorkingOrderStore();
+  const product = { id: "hake", name: "Hake", unitPrice: "0.00", category: null, allergens: null };
+  const fish = { product, quantity: "1", workingOrderLineId: "fish" };
+  store.loadFrom("set-menu", [fish], undefined, 4);
+  const fishLine = { ...burgerLine("fish", 1), name: "Hake", productId: "hake" };
+  const listed = { ...fishLine, sentAt: null, firedAt: null };
+  const lines = [{ ...listed, unitPriceGross: "0.00", listUnitPriceGross: "21.50" }];
+  store.addProduct({ ...product, id: "tea", name: "Tea", unitPrice: "2.00" }, "1");
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+    store,
+    storedLines: { orderId: "set-menu", revision: 4, lines },
+    setMenuBill: {
+      ...bill,
+      copies: [{ ...bill.copies[0]!, name }],
+      setMenus: [bill.setMenus[0]!],
+      dishes: [{ ...bill.dishes[0]!, lineId: "fish", productId: "hake", priceCents: 0 }],
+    },
+  });
+  const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await pay.updateComplete;
+  expect(pay.shadowRoot!.querySelector("[data-counter-pay]")!.textContent).toContain("16.00");
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  const prices = basket.shadowRoot!.querySelectorAll(".row-price");
+  expect(Array.from(prices, (node) => node.textContent)).toEqual([`in ${name}`, "€2.00"]);
+  await document.fonts.ready;
+  const price = prices[0] as HTMLElement;
+  expect(price.offsetWidth).toBeGreaterThan(0);
+  expect(price.offsetWidth).toBeLessThan(195);
+  expect(price.scrollWidth).toBeLessThanOrEqual(price.clientWidth + 1);
+  store.setLineQuantity(0, "2");
+  await el.updateComplete;
+  await basket.updateComplete;
+  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe("€0.00");
+  store.setLineQuantity(0, "1");
+  await el.updateComplete;
+  await basket.updateComplete;
+  basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!.click();
+  await el.updateComplete;
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(`in ${name}`);
+  basket.compactRows = false;
+  await basket.updateComplete;
+  expect(basket.shadowRoot!.querySelector(".line-total")?.textContent).toBe(`in ${name}`);
+});
+
+it("adds two saved Sirloin supplements before, during and after unfolding", async () => {
+  const store = new WorkingOrderStore();
+  const ids = ["sent-sirloin", "second"];
+  const steak = { ...seaBass.product, id: "sirloin", menuItemId: "steak", name: "Sirloin" };
+  const product = { ...steak, unitPrice: "5.00" };
+  store.loadFrom("parked", [
+    { product, quantity: "2", workingOrderLineId: ids[0], portionLineIds: ids },
+  ]);
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+    store,
+    setMenuBill: {
+      ...bill,
+      setMenus: bill.setMenus.slice(0, 2),
+      dishes: [...bill.dishes, { ...bill.dishes[0]!, lineId: "second", setMenuLineId: "daily-2" }],
+    },
+  });
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  const amounts = async () => {
+    await el.updateComplete;
+    await basket.updateComplete;
+    return Array.from(
+      basket.shadowRoot!.querySelectorAll(".row-price"),
+      (node) => node.textContent,
+    );
+  };
+  expect.soft(await amounts()).toEqual(["+€10.00"]);
+  basket.querySelector<HTMLElement>("[data-split-draft-line]")!.click();
+  expect(await amounts()).toEqual(["+€5.00", "+€5.00"]);
+  const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]")!;
+  expect.soft(fold.querySelector(".row-price")!.textContent).toBe("+€10.00");
+  fold.click();
+  expect(await amounts()).toEqual(["+€10.00"]);
+  store.setLineQuantity(0, "1");
+  expect(await amounts()).toEqual(["+€5.00"]);
 });

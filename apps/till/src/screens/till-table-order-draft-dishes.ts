@@ -7,13 +7,7 @@ import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import {
-  draftLayout,
-  draftLinePrice,
-  fireGroups,
-  sendAllGroups,
-  type LayoutGroup,
-} from "../state/draft-layout.js";
+import { draftLayout, fireGroups, sendAllGroups, type LayoutGroup } from "../state/draft-layout.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
@@ -401,6 +395,7 @@ export class TableOrderDraftDishes {
       drawSection: (group, section) => {
         const place = JSON.stringify([group.key, section.course?.id]);
         const rows = tableDraftPortionRows({
+          coursePrices: this.options.coursePrices(),
           store,
           section: section.indexes,
           place,
@@ -496,7 +491,6 @@ export class TableOrderDraftDishes {
               {
                 lines: family,
                 count,
-                price: sumDecimals(family.map((line) => draftLinePrice(line))),
                 step: (next) => {
                   if (!current()) return;
                   if (next > Number(count)) store.addPortionOf(last);
@@ -512,6 +506,8 @@ export class TableOrderDraftDishes {
                   }
                 },
               },
+              undefined,
+              this.options.coursePrices(),
             ),
             true,
           ),
@@ -573,6 +569,9 @@ export class TableOrderDraftDishes {
             run: () => void this.removeDraftLines(store, [line]),
           },
           singlePortion,
+          undefined,
+          undefined,
+          this.options.coursePrices(),
         ),
       warning: () => this.#draftRoutingWarning(store, line, index),
     });

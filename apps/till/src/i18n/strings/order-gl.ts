@@ -277,6 +277,7 @@ export const galicianOrderEntry = {
     "Con tantos pratos non se puideron comprobar todas as combinacións. Pode haber unha máis económica.",
   "set_menu.folders": "Menús",
   "set_menu.in_menu": "no menú",
+  "set_menu.in_named_menu": "en {name}",
   "set_menu.included": "Incluído",
   "set_menu.many": "{n} menús",
   "set_menu.none_maybe_cheaper": "Pode que a conta saia máis barata con menús.",

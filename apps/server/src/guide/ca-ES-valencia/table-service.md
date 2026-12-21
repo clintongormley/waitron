@@ -1048,7 +1048,7 @@ compte els agrupa en els menús tancats més barats que troba. Cobra a la carta 
 quede fora d’eixos menús. Obri la carpeta d’un menú tancat per a vore’n els plats i els suplements.
 La trobaràs en la quadrícula o pel nom en **Busca en la carta**.
 
-En **Comanda**, un plat cobert mostra **al menú** o l’import que afig per un suplement o per extres
+En **Comanda**, un plat inclòs mostra el nom del menú o l’import que afig per un suplement o per extres
 de pagament. En un compte sense res pagat ni retingut, tria **Cobra** per a mostrar el compte al
 client. Per a revisar un menú tancat i els llocs que encara queden per demanar, tria **Cobra** i
 després **Plats**. Selecciona els plats del menú i continua fins a la revisió del pagament.

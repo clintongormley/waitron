@@ -647,7 +647,9 @@ export class TillBasket extends LitElement {
               index,
               price: draftLinePrice(line, this.placedPrice),
               priceBefore:
-                previousUnit === undefined || line.setMenuId !== undefined
+                previousUnit === undefined ||
+                line.setMenuId !== undefined ||
+                (this.counterTicket && this.coursePrices?.has(line))
                   ? undefined
                   : draftLinePrice({
                       ...line,
@@ -698,6 +700,7 @@ export class TillBasket extends LitElement {
             sent,
             counterSent,
             ended: ended !== undefined,
+            coursePrice: this.counterTicket ? this.coursePrices?.get(line) : undefined,
             setMenuPrice,
             ungroupedSetMenuPrice: () => this.ungroupedSetMenuPrice?.(line),
             name: lineProductName(line.product),

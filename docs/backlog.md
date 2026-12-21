@@ -527,7 +527,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   map, the boards and the Counter's list.
   [Detail](backlog/till.md#a1976-refusals-the-person-notices).
 
-- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Check dish order across stations, set-menu prices and names.
+- **A1984. A quieter order screen, phone and till alike (owner, 2026-12-09).** Check dish order across stations.
   The Floor unsent dish count is its own slice. Drawings approved; spec
   `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`.
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).

@@ -345,8 +345,10 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     linesRead: { billId: "wo-4" },
     currentOrders: null,
   });
+  const included = el.shadowRoot!.querySelector(".sent-fallback-price:has([data-in-menu])")!;
+  expect(getComputedStyle(included).maxInlineSize).not.toBe("none");
   expect(fallbackRows(el)).toEqual([
-    ["soup", "Soup in menu"],
+    ["soup", "Soup in Daily menu"],
     ["squid", "Squid +€1.00 Cheese"],
     ["sirloin-1", "Sirloin × 2 +€10.00"],
     ["burger-1", "Burger €10.50 Cheese"],

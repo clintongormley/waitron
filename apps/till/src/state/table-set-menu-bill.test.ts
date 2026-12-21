@@ -74,7 +74,7 @@ it("joins the box's portions to their own draft lines and counts each charged ex
   expect(menu!.places[1]!.dishes[0]!.options).toEqual(["Chips"]);
   expect(display.draft.get(bass)).toMatchObject({ covered: false });
   expect(display.draft.get(bass)!.partly).toBe(true);
-  expect(display.draft.get(soup)).toMatchObject({ covered: true });
+  expect(display.draft.get(soup)).toMatchObject({ covered: true, names: [daily.name] });
   expect(display.draft.get(soup)!.partly).toBeUndefined();
   expect(Number(display.draft.get(bass)!.amount)).toBe(10);
   expect(
@@ -295,6 +295,8 @@ it("falls when a new dish completes a set menu cheaper than the sent dishes' own
   ]);
   const lines = [sentDish("starter", 1, "8.00"), sentDish("main", 2, "9.00")];
   const display = tableSetMenuBill({ total: "17.00" }, lines, [dessert], quote, [], () => "");
+  expect(display.sent.get("main")?.names).toEqual(["Daily menu"]);
+  expect(display.draft.get(dessert)?.names).toEqual(["Daily menu"]);
   expect(Number(newOrderRise([dessert], display))).toBe(-3);
 });
 

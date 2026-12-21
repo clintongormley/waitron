@@ -2327,6 +2327,10 @@ fits the column moves to the next line whole. On a kitchen screen, pass the labe
 to show the `+` marker. Use `kitchenExtraStyles` with
 `class="dish-extras"` on the lines below the dish name.
 
+Use `together` to add the portions in a folded dish row. Pass the result to `coursePriceText`.
+When every portion belongs to a set menu and the total is zero, mark the price with `data-in-menu`.
+The menu names wrap within the column. Keep money on one line.
+
 Sent Table rows and their More sheet also use `kitchenExtraLabel` with the per-dish quantities
 from Current orders. The Counter basket and a parked dish's sheet use each selected
 extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail

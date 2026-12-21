@@ -1,9 +1,9 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { currentContentLanguages } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, subtractDecimal } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { extraGross, quantityLabel } from "../state/order-line.js";
+import { dishGross, extraGross, lineGross, quantityLabel } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import { dishTotal, extraTotal } from "./basket-listed-lines.js";
 import {
@@ -17,7 +17,8 @@ import { lineMarks, notOfferedMarker, orderExtraLabel } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
 import { soldByTheUnit } from "./product-name.js";
-import { setMenuTag } from "./set-menu-presentation.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText, setMenuTag } from "./set-menu-presentation.js";
 
 type Markup = TemplateResult | typeof nothing;
 
@@ -29,6 +30,7 @@ interface DishRow {
   sent: boolean;
   counterSent: boolean;
   ended: boolean;
+  coursePrice?: CoursePrice;
   setMenuPrice: string | undefined;
   ungroupedSetMenuPrice: () => string | undefined;
   name: string;
@@ -64,6 +66,14 @@ interface DishRow {
   onMakeAt: () => void;
   onNoteChange: (note: string) => void;
   onSetQuantity: (quantity: string) => void;
+}
+
+function menuDishTotal(line: OrderLine, price: CoursePrice) {
+  const extras = subtractDecimal(lineGross(line), dishGross(line));
+  const amount = subtractDecimal(price.amount, extras);
+  return html`<span class="line-total" ?data-in-menu=${price.covered && Number(amount) === 0}
+    >${coursePriceText({ ...price, amount })}</span
+  >`;
 }
 
 export function renderBasketDishRow(row: DishRow) {
@@ -128,10 +138,10 @@ export function renderBasketDishRow(row: DishRow) {
               ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
                 >${fixed ? draftDishText(name, line) : name}</span
               ></slot
-            >${setMenuTag(setMenuPrice)}${nutrition}${lineMarks(line)}</span
+            >${row.coursePrice ? nothing : setMenuTag(setMenuPrice)}${nutrition}${lineMarks(line)}</span
           >
           ${fixed ? nothing : quantityCell(row)}
-          ${dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? ungroupedSetMenuPrice() ?? "0.00"))}
+          ${row.coursePrice ? menuDishTotal(line, row.coursePrice) : dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? ungroupedSetMenuPrice() ?? "0.00"))}
           ${
             lineDetails
               ? html`<wt-button

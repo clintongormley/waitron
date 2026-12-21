@@ -35,7 +35,6 @@ import {
   type OwnSetMenuOffers,
 } from "../state/set-menus.js";
 import { newOrderItems } from "../state/new-order-count.js";
-import { portionGroups } from "../state/portion-groups.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import * as bill from "./counter-bill-actions.js";
@@ -85,6 +84,7 @@ import type {
 } from "../api/menu-api.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import {
+  counterPortionIndexes,
   draftFamilyHeader,
   draftSplitArrow,
   portionNeedsOwnRow,
@@ -601,6 +601,7 @@ export class TillCounterScreen extends LitElement {
     sentIds: ReadonlySet<string>,
     portionKeys: Map<number, string>,
     portions: Map<number, DraftPortionRow>,
+    coursePrices: ReturnType<typeof counterSetMenuPrices>["coursePrices"],
   ) {
     if (
       !this.#editsDraft ||
@@ -640,6 +641,7 @@ export class TillCounterScreen extends LitElement {
     }
     return html`${draftGrip(index)}${draftFamilyHeader({
       family,
+      coursePrices,
       indexes,
       expanded: true,
       keepsOpen,
@@ -650,7 +652,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   #gridBody(): TemplateResult {
-    const { hasSetMenus, placedPrice, ungroupedPrice, total } = counterSetMenuPrices(
+    const { hasSetMenus, placedPrice, coursePrices, ungroupedPrice, total } = counterSetMenuPrices(
       this.setMenuBill,
       this.store,
     );
@@ -720,16 +722,9 @@ export class TillCounterScreen extends LitElement {
     const portionKeys = new Map<number, string>();
     const portions = new Map<number, DraftPortionRow>();
     const portionControls = this.store.lines.map((line, index) =>
-      this.#portionControls(line, index, sentIds, portionKeys, portions),
+      this.#portionControls(line, index, sentIds, portionKeys, portions, coursePrices),
     );
-    const lineIndexes =
-      portionKeys.size === 0
-        ? this.store.lines.map((_, index) => index)
-        : portionGroups(
-            this.store.lines.map((_, index) => index),
-            (index) => portionKeys.get(index) ?? null,
-            (index) => index,
-          ).flat();
+    const lineIndexes = counterPortionIndexes(this.store.lines, portionKeys);
     const draftItems = newOrderItems(draftLines);
     const sentUnread = round && this.store.editsHeldFor === "unread";
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
@@ -816,6 +811,7 @@ export class TillCounterScreen extends LitElement {
             .store=${this.store}
             .readOrderSheetInsets=${this.#readOrderSheetInsets}
             .placedPrice=${placedPrice}
+            .coursePrices=${coursePrices}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
             .compactRows=${this.#editsDraft}
@@ -863,6 +859,7 @@ export class TillCounterScreen extends LitElement {
                     portions.get(index) === "portion",
                     undefined,
                     saved,
+                    coursePrices,
                   ),
                   true,
                 )}`,

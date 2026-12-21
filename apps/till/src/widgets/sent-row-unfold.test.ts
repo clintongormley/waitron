@@ -234,9 +234,15 @@ it("shares a dish's Courses price between its unfolded dishes, as the row's own 
   el.coursePrices = new Map([["bravas", { amount: decimal("3.00"), covered: true }]]);
   await el.updateComplete;
   expect(portionTexts(el).map(([, , price]) => price)).toEqual(["+€1.00", "+€1.00", "+€1.00"]);
-  el.coursePrices = new Map([["bravas", { amount: decimal("0.00"), covered: true }]]);
+  el.coursePrices = new Map([
+    ["bravas", { amount: decimal("0.00"), covered: true, names: ["Daily menu"] }],
+  ]);
   await el.updateComplete;
-  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["in menu", "in menu", "in menu"]);
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual([
+    "in Daily menu",
+    "in Daily menu",
+    "in Daily menu",
+  ]);
 });
 
 it("gives the dishes of a row whose lines do not all have a Courses price the bill's price, as the row has", async () => {
@@ -1209,5 +1215,37 @@ it.each([
       "Soup",
       "Bread",
     ]);
+  },
+);
+
+it.each([
+  ["21.50", "8.00", "€29.50", "€21.50", "+€8.00", "Special menu"],
+  ["5.00", "8.00", "+€13.00", "+€5.00", "+€8.00", "Special menu"],
+  [
+    "0.00",
+    "0.00",
+    "in Daily menu and Special menu",
+    "in Daily menu",
+    "in Special menu",
+    "Special menu",
+  ],
+  ["0.00", "0.00", "in Daily menu", "in Daily menu", "in Daily menu", "Daily menu"],
+] as const)(
+  "keeps the sent pair's price %s + %s as %s when opened and refolded",
+  async (a, b, total, first, second, menu) => {
+    const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
+      lines: burgers.slice(0, 2),
+      coursePrices: new Map<string, CoursePrice>([
+        ["burger-1", { amount: decimal(a), covered: a !== "21.50", names: ["Daily menu"] }],
+        ["burger-2", { amount: decimal(b), covered: true, names: [menu] }],
+      ]),
+    });
+    const heading = () => text(find(el, "li:not([data-sent-portion]) .row-price")!);
+    expect(heading()).toBe(total);
+    await tap(el, arrow("burger-1"));
+    expect(portionTexts(el).map(([, , price]) => price)).toEqual([first, second]);
+    await tap(el, arrow("burger-1"));
+    expect(portions(el)).toHaveLength(0);
+    expect(heading()).toBe(total);
   },
 );

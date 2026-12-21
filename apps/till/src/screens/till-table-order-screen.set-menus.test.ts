@@ -63,10 +63,15 @@ it.each([
       .element(order.getByRole("button", { name: "Pay €47.00", exact: true }))
       .toBeVisible();
     const price = draftRow(el, 0)!.querySelector(".row-price")!;
-    expect(price.textContent?.trim()).toBe("in menu");
+    expect(price.textContent?.trim()).toBe("in Special menu");
     expect(getComputedStyle(price).fontSize).toBe("14px");
     await expect.element(order.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
     expect(order.getByRole("radiogroup", { name: "Courses or Bill" }).elements()).toHaveLength(0);
+    await userEvent.click(draftRow(el, 0)!);
+    const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+    expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(
+      "in Special menu",
+    );
   },
 );
 
@@ -463,4 +468,85 @@ it("shows the box's quoted total on Pay and what each discount takes off", async
   expect(amountOf("d-menu")).toBe("−\u2060€2.00");
   expect(amountOf("d-bill")).toBe("−\u2060€0.60");
   expect(rows.find((row) => row.discount.id === "d-bill")!.hasAttribute("marked")).toBe(true);
+});
+
+async function quotedPair(included: boolean) {
+  const draft = new WorkingOrderStore();
+  const product = { ...seaBass.product, menuItemId: "steak", name: "Sirloin", unitPrice: "21.50" };
+  draft.appendLines(
+    ["one", "two"].map((draftLineId) => ({ product, draftLineId, quantity: "1", noMerge: true })),
+  );
+  const keys = included ? ["daily-1", "daily-2"] : ["daily-1"];
+  const menu = { setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" };
+  const quote: DraftPreview = {
+    billId: "wo-4",
+    billRevision: 4,
+    draftId: "draft-1",
+    draftRevision: 2,
+    exact: true,
+    total: included ? "28.00" : "43.50",
+    discounts: [],
+    menus: keys.map((key) => ({ key, ...menu })),
+    copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
+    lines: ["one", "two"].map((draftLineId, index) => ({
+      draftLineId,
+      portion: 0,
+      quantity: "1",
+      charge: included ? "0.00" : index === 0 ? "21.50" : "8.00",
+      setMenu:
+        included || index === 1 ? { key: index === 0 ? "daily-2" : "daily-1", place: 1 } : null,
+      extras: [],
+    })),
+  };
+  const setMenus = { ...bill, setMenus: [bill.setMenus[0]!], dishes: [] };
+  const { el } = await mount({
+    party: { ...switcherParty, openingBillId: "wo-4" },
+    revision: 4,
+    bills: [partyBill("wo-4", 1, "14.00", { revision: 4, setMenus })],
+    lines: [dailyLine("daily-1", 1)],
+    draftStore: draft,
+    setMenuCopies: [{ copy: daily, versionId: "lunch" }],
+    api: { getDraftPreview: async () => quote } as unknown as TillApi,
+    billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
+    routingRevision: 2,
+  });
+  await showView(el, "order", { ifShown: true });
+  const name = included ? "Pay €28.00" : "Pay €43.50";
+  const pay = page.elementLocator(el).getByRole("button", { name, exact: true });
+  await expect.element(pay, { timeout: 2000 }).toBeVisible();
+  return el;
+}
+
+it("names the menu on the folded pair’s dish sheet", async () => {
+  const el = await quotedPair(true);
+  const label = el.shadowRoot!.querySelector("[data-draft-family] .row-price")!;
+  expect(getComputedStyle(label).maxInlineSize).not.toBe("none");
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-family]")!);
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(
+    "in Daily menu",
+  );
+});
+
+it("adds quoted Sirloin portions in the folded heading and on Pay", async () => {
+  const el = await quotedPair(false);
+  const heading = () => el.shadowRoot!.querySelector("[data-draft-family] .row-price")?.textContent;
+  const toggle = () => el.shadowRoot!.querySelector<HTMLElement>("[data-fold-draft-family]")!;
+  expect(heading()).toBe("€29.50");
+  await userEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  expect(
+    [0, 1].map((index) => draftRow(el, index)?.querySelector(".row-price")?.textContent),
+  ).toEqual(["€21.50", "+€8.00"]);
+  await userEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect(heading()).toBe("€29.50");
+});
+
+it("repeats the quoted supplement on the unsent dish sheet", async () => {
+  const el = await quotedPair(false);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-fold-draft-family]")!);
+  await userEvent.click(draftRow(el, 1)!);
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain("+€8.00");
 });

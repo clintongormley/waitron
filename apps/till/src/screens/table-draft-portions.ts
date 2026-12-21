@@ -1,5 +1,6 @@
 import { decimal, sumDecimals } from "@waitron/shared";
 import { type TemplateResult, html, nothing } from "lit";
+import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import {
@@ -11,6 +12,7 @@ import {
 import { draftGrip } from "../widgets/draft-row.js";
 
 interface TableDraftPortionRows {
+  coursePrices?: TableSetMenuBill["draft"];
   store: WorkingOrderStore;
   section: readonly number[];
   place: string;
@@ -71,6 +73,7 @@ export function tableDraftPortionRows(view: TableDraftPortionRows) {
     controls.push(
       draftFamilyHeader({
         family,
+        coursePrices: view.coursePrices,
         indexes: members,
         dragging: family.some(view.dragging),
         expanded,
