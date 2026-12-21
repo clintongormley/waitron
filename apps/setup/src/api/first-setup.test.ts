@@ -130,7 +130,7 @@ describe("first setup HTTP client", () => {
       },
     };
     await api.runFirstSetupFiscalTest(owner, body);
-    await api.provisionFirstSetup(owner, body, "es");
+    await api.provisionFirstSetup(owner, body, "es-ES");
     expect(requests).toEqual([
       {
         url: "https://box.test/setup-api/fiscal-test",
@@ -146,7 +146,12 @@ describe("first setup HTTP client", () => {
         init: {
           method: "POST",
           credentials: "include",
-          headers: { "content-type": "application/json", ...headers, "accept-language": "es" },
+          headers: {
+            "content-type": "application/json",
+            ...headers,
+            "accept-language": "es-ES",
+            "x-waitron-recovery-pack-locale": "es-ES",
+          },
           body: JSON.stringify(body),
         },
       },
