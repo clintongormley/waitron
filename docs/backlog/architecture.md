@@ -650,6 +650,8 @@ also qualifies the historical operation-description references in this section.
   operation, station, table and contact samples; their Spanish locale keys remain.
   Server attendance, bill, floor, order, party, report and time zone tests keep the translated
   output, accented inputs, shared table labels and module names listed in `KEEPS_NON_ENGLISH`.
+  The category sales page test uses English category samples and keeps its Spanish output checks
+  and printer character sample.
   The separate `report-api.categories-reconcile.test.ts` still has Spanish sample names.
   The server alert, device, kitchen, station and till suites A2188 took off
   `scripts/english-only-still-to-clean.ts` use English table, dish, device and customer samples.

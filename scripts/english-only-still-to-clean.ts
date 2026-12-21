@@ -31,7 +31,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/server/src/boot.invoice-delivery.test.ts",
   "apps/server/src/boot.producer-change.test.ts",
   "apps/server/src/cancel-invoiced-order.test.ts",
-  "apps/server/src/category-sales-page.test.ts",
   "apps/server/src/chain-height.test.ts",
   "apps/server/src/chain-height.ts",
   "apps/server/src/clock-behind-stop.open.test.ts",
