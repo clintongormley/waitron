@@ -25,8 +25,6 @@ for (const theme of ["light", "dark"] as const)
             "later",
             "in-use",
             "in-use-no-time",
-            "series",
-            "pdf",
           ] as const) {
             const comparing = state === "confirm" || state === "refused" || state === "answered";
             if ((locale === "ca-ES" || locale === "ca-ES-valencia") && !comparing) continue;
@@ -127,15 +125,6 @@ for (const theme of ["light", "dark"] as const)
                 async importInput() {},
                 async enrol() {},
                 async confirm() {},
-                async stageNodeKey() {
-                  return {
-                    stage: { stageId: "stage", nodeId: "node", name: "Caja principal" },
-                    masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-                    masterKeyName: "2026-11-23 · QZJV",
-                  };
-                },
-                async registerRecoveryDocument() {},
-                async confirmRecoveryDocument() {},
               },
             }) as LitElement;
             host.append(parent);
@@ -164,8 +153,6 @@ for (const theme of ["light", "dark"] as const)
               later: "minute-not-later",
               "in-use": "minute-taken",
               "in-use-no-time": "minute-in-use",
-              series: "prepare-pdf",
-              pdf: "prepare-pdf",
             } as const;
             await vi.waitFor(() =>
               expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull(),
@@ -198,18 +185,6 @@ for (const theme of ["light", "dark"] as const)
             if (state === "answered") {
               await userEvent.click(choice("server")!);
               await vi.waitFor(() => expect(choice("check-again")).toBeTruthy());
-            }
-            if (state === "pdf") {
-              await click("prepare-pdf");
-              await vi.waitFor(
-                () =>
-                  expect(
-                    el
-                      .shadowRoot!.querySelector("wt-master-key-box")
-                      ?.shadowRoot!.querySelector("[data-test=download]") ?? null,
-                  ).not.toBeNull(),
-                { timeout: 5_000 },
-              );
             }
             expect((await axe.run(host)).violations).toEqual([]);
             expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);

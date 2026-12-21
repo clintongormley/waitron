@@ -2,21 +2,14 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatZoneName } from "@waitron/shared";
 import { countryNameFor } from "@waitron/country-packs";
-import { baseStyles, draftScopeFor, type DraftScope, type MasterKeyBoxCopy } from "@waitron/ui";
-import type {
-  InitialSetupActions,
-  InitialSetupRecoveryReference,
-} from "@waitron/module/src/setup-contract.js";
-import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
-import type { createRecoveryDelivery } from "../recovery-delivery.js";
-import { WAITRON_ID_SISTEMA } from "../software.js";
+import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
+import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 import { isMinuteIdentity } from "../hour-identity.js";
 import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
-import "@waitron/ui/src/components/wt-master-key-box.js";
 import {
   ClockWait,
   clockProblem,
@@ -37,14 +30,12 @@ import {
   checkVenueStyles,
   checkVenueValencia,
   detailRow,
-  focusNewScreen,
 } from "./check-venue.js";
 import { emergencyClockWords } from "./recovery-hour-words.js";
 import { seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 interface Draft {
   reviewed: boolean;
-  recoveryRevision: number;
 }
 interface Context {
   status: string;
@@ -70,11 +61,15 @@ interface Selected {
   };
 }
 type ClockView = Extract<BoxTimeView, { kind: "ask" }>;
-const empty = (): Draft => ({ reviewed: false, recoveryRevision: 0 });
+const empty = (): Draft => ({ reviewed: false });
+function venueWords<T extends { chosen: string }>({ chosen: seriesHeading, ...words }: T) {
+  void seriesHeading;
+  return words;
+}
 const shippedFirstHourStrings = {
   en: {
     ...clockWaitStrings.en,
-    ...checkVenueStrings.en,
+    ...venueWords(checkVenueStrings.en),
     rangeBlocked: "The date is outside the range Waitron supports.",
     place: "Place",
     confirmWhyProceedServer:
@@ -83,26 +78,10 @@ const shippedFirstHourStrings = {
       "Let the box keep its time over the internet, or open this page on a phone or till on the venue's network and enter the setup password.",
     secondClockEnds:
       "It carries on by itself once the box keeps its time over the internet, or on the phone if you carry on there.",
-    next: "Recovery pack",
-    packLead:
-      "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
-    packWarning: "This is the only time the master key is shown.",
-    showKey: "Show the master key",
-    masterKey: "Master key",
-    download: "Download",
-    print: "Print",
-    copy: "Copy",
-    copied: "Copied.",
-    copyFailed: "Copy did not work.",
-    printFailed: "Your browser blocked printing.",
-    confirmKept: "Continue",
-    complete: "Recovery pack confirmed.",
-    keyLost: "The box no longer holds the master key it made.",
-    replace: "Make a new master key",
   },
   es: {
     ...clockWaitStrings.es,
-    ...checkVenueStrings.es,
+    ...venueWords(checkVenueStrings.es),
     rangeBlocked: "La fecha está fuera del intervalo que admite Waitron.",
     place: "Lugar",
     confirmWhyProceedServer:
@@ -111,28 +90,12 @@ const shippedFirstHourStrings = {
       "Deja que el servidor se ponga en hora por internet, o abre esta página desde un móvil o una caja del local y escribe la contraseña de la configuración.",
     secondClockEnds:
       "Sigue sola cuando el servidor se ponga en hora por internet, o en el móvil si sigues allí.",
-    next: "Paquete de recuperación",
-    packLead:
-      "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
-    packWarning: "Esta es la única vez que se muestra la clave maestra.",
-    showKey: "Mostrar la clave maestra",
-    masterKey: "Clave maestra",
-    download: "Descargar",
-    print: "Imprimir",
-    copy: "Copiar",
-    copied: "Copiada.",
-    copyFailed: "No se ha podido copiar.",
-    printFailed: "El navegador ha bloqueado la impresión.",
-    confirmKept: "Continuar",
-    complete: "Paquete de recuperación confirmado.",
-    keyLost: "El servidor ya no guarda la clave maestra que creó.",
-    replace: "Crear una clave maestra nueva",
   },
 };
 
 export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string> = {
   ...clockWaitCa,
-  ...checkVenueCa,
+  ...venueWords(checkVenueCa),
   rangeBlocked: "La data queda fora de l’interval que admet Waitron.",
   place: "Local",
   confirmWhyProceedServer:
@@ -141,43 +104,23 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
     "Deixa que el servidor ajusti el rellotge per internet, o obre aquesta pàgina en un mòbil o una caixa de la xarxa del local i introdueix la contrasenya de configuració.",
   secondClockEnds:
     "La configuració continuarà automàticament quan el servidor ajusti el rellotge per internet, o al mòbil si continues des d’allà.",
-  next: "Paquet de recuperació",
-  packLead:
-    "Descarrega, imprimeix o copia la clau mestra i guarda\u2011la en un lloc segur, lluny d’aquest servidor.",
-  packWarning: "La clau mestra només es mostra aquesta vegada.",
-  showKey: "Mostra la clau mestra",
-  masterKey: "Clau mestra",
-  download: "Descarrega",
-  print: "Imprimeix",
-  copy: "Copia",
-  copied: "S’ha copiat.",
-  copyFailed: "No s’ha pogut copiar la clau.",
-  printFailed: "El navegador ha bloquejat la impressió.",
-  confirmKept: "Continua",
-  complete: "Paquet de recuperació confirmat.",
-  keyLost: "El servidor ja no té la clau mestra que va crear.",
-  replace: "Crea una clau mestra nova",
 };
 
 export const firstHourValencia = {
   ...clockWaitValencia,
-  ...checkVenueValencia,
+  ...venueWords(checkVenueValencia),
   rangeBlocked: "La data queda fora de l’interval que admet Waitron.",
   secondClockDo:
     "Deixa que el servidor ajuste el rellotge per internet, o obri esta pàgina en un mòbil o una caixa de la xarxa del local i introduïx la contrasenya de configuració.",
   secondClockEnds:
     "La configuració continuarà automàticament quan el servidor ajuste el rellotge per internet, o al mòbil si continues des d’allí.",
-  packLead:
-    "Descarrega, imprimix o copia la clau mestra i guarda\u2011la en un lloc segur, lluny d’este servidor.",
-  packWarning: "La clau mestra només es mostra esta vegada.",
-  print: "Imprimix",
 } satisfies Partial<typeof firstHourCa>;
 
 const translations = {
   ...shippedFirstHourStrings,
   "gl-ES": {
     ...clockWaitGl,
-    ...checkVenueGl,
+    ...venueWords(checkVenueGl),
     rangeBlocked: "A data está fóra do intervalo que admite Waitron.",
     place: "Local",
     confirmWhyProceedServer:
@@ -186,22 +129,6 @@ const translations = {
       "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina nun móbil ou nun punto de venda da rede do local e introduce o contrasinal de configuración.",
     secondClockEnds:
       "A configuración continuará automaticamente cando o servidor axuste o reloxo por internet ou no móbil se continúas desde alí.",
-    next: "Paquete de recuperación",
-    packLead:
-      "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
-    packWarning: "A chave mestra só se amosa esta vez.",
-    showKey: "Amosa a chave mestra",
-    masterKey: "Chave mestra",
-    download: "Descarga",
-    print: "Imprime",
-    copy: "Copia",
-    copied: "Copiouse.",
-    copyFailed: "Non se puido copiar a chave.",
-    printFailed: "O navegador bloqueou a impresión.",
-    confirmKept: "Continúa",
-    complete: "Paquete de recuperación confirmado.",
-    keyLost: "O servidor xa non ten a chave mestra que creou.",
-    replace: "Crea unha chave mestra nova",
   },
   "ca-ES": firstHourCa,
   "ca-ES-valencia": { ...firstHourCa, ...firstHourValencia },
@@ -212,7 +139,6 @@ function setupWords(locale: FiscalSetupLocale) {
   const start = emergencyClockWords[locale];
   return {
     ...words,
-    chosen: words.next,
     whyWait: start.whyWait,
     whySecondClock: start.whySecondClock,
     minuteTaken: start.minuteTaken,
@@ -244,13 +170,6 @@ export class FirstSetupHour extends LitElement {
       h2 {
         font-size: var(--wt-font-size-lg);
       }
-      fieldset {
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-3);
-        margin: var(--wt-space-4) 0;
-        min-width: 0;
-      }
       label {
         display: flex;
         align-items: baseline;
@@ -262,19 +181,6 @@ export class FirstSetupHour extends LitElement {
       input {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
-      }
-      a {
-        color: var(--wt-color-primary-text);
-        min-height: var(--wt-tap-min);
-        display: inline-flex;
-        align-items: center;
-      }
-      .pack-warning {
-        margin: var(--wt-space-3) 0;
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
       }
     `,
     checkVenueStyles,
@@ -289,17 +195,6 @@ export class FirstSetupHour extends LitElement {
   @state() private sending?:
     "proceed" | "compareAgain" | "tryAgain" | "yes" | "device" | "check-again";
   @state() private error = false;
-  @state() private pdfUrl?: string;
-  @state() private keyUsed = false;
-  /**
-   * The box answered that it no longer holds the master key it made, as after a restart. Only then
-   * may the step make a new one: a new key would orphan a master key the person already copied.
-   */
-  @state() private keyLost = false;
-  @state() private masterKey?: { masterKey: string; masterKeyName: string };
-  @state() private kept = false;
-  #delivery?: ReturnType<typeof createRecoveryDelivery<void>>;
-  #reference?: InitialSetupRecoveryReference;
   #wait = new ClockWait<Selected>(this, () => void this.#run(true));
   #tested = false;
   #confirmed = false;
@@ -312,20 +207,10 @@ export class FirstSetupHour extends LitElement {
   #askedOrEdited = false;
   #generation = 0;
   #scope?: DraftScope<Draft>;
-  #seriesShown = false;
   #clockInFlight?: ClockView;
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
-  }
-  override updated(): void {
-    const shown = this.#wait.result?.status === "selected";
-    if (shown && !this.#seriesShown)
-      focusNewScreen(
-        this.shadowRoot!,
-        this.shadowRoot!.querySelector<HTMLElement>("[data-test=selected-hour] h2"),
-      );
-    this.#seriesShown = shown;
   }
   override willUpdate(changed: PropertyValues<this>): void {
     if (this.isConnected && !this.#scope) {
@@ -337,7 +222,7 @@ export class FirstSetupHour extends LitElement {
             : undefined,
         current: () => this.draft,
         snapshot: (v) => ({ ...v }),
-        equal: (a, b) => a.reviewed === b.reviewed && a.recoveryRevision === b.recoveryRevision,
+        equal: (a, b) => a.reviewed === b.reviewed,
         restore: () => this.#clear(),
       }).scope;
       this.#scope.commit(empty());
@@ -354,7 +239,6 @@ export class FirstSetupHour extends LitElement {
   }
   override disconnectedCallback(): void {
     ++this.#generation;
-    this.#disposeDelivery();
     this.busy = false;
     this.sending = undefined;
     this.#clockInFlight = undefined;
@@ -365,18 +249,7 @@ export class FirstSetupHour extends LitElement {
     this.#askedOrEdited = true;
     super.disconnectedCallback();
   }
-  #disposeDelivery(): void {
-    this.#delivery?.dispose();
-    this.#delivery = undefined;
-    this.#reference = undefined;
-    this.pdfUrl = undefined;
-    this.keyUsed = false;
-    this.masterKey = undefined;
-    this.kept = false;
-  }
   #clear(): void {
-    this.#disposeDelivery();
-    this.keyLost = false;
     ++this.#generation;
     this.busy = false;
     this.sending = undefined;
@@ -595,158 +468,13 @@ export class FirstSetupHour extends LitElement {
         break;
     }
   }
-  async #preparePdf(replace = false): Promise<void> {
-    const result = this.#wait.result;
-    if (
-      this.busy ||
-      result?.status !== "selected" ||
-      (!replace && this.pdfUrl) ||
-      !(replace ? this.api.reissueNodeKey : this.api.stageNodeKey) ||
-      !this.api.registerRecoveryDocument ||
-      !this.api.confirmRecoveryDocument
-    )
-      return;
-    const input = result.input;
-    const { api, context, current } = this.#begin();
-    this.busy = true;
-    this.error = false;
-    if (replace) {
-      this.#disposeDelivery();
-      this.draft = { ...this.draft, recoveryRevision: this.draft.recoveryRevision + 1 };
-      this.#changed();
-    }
-    let delivery: ReturnType<typeof createRecoveryDelivery<void>> | undefined;
-    try {
-      const staged = replace ? await api.reissueNodeKey!() : await api.stageNodeKey!();
-      if (!current()) return;
-      const { createRecoveryDelivery } = await import("../recovery-delivery.js");
-      if (!current()) return;
-      delivery = createRecoveryDelivery(
-        {
-          kind: "waitron-recovery-document",
-          version: 1,
-          scope: {
-            taxpayerNif: context.venue.taxId,
-            environment: context.environment,
-            softwareId: WAITRON_ID_SISTEMA,
-          },
-          taxpayerName: context.venue.legalName,
-          venueName: context.venue.name,
-          createdAt: new Date().toISOString(),
-          nodeKey: { nodeId: staged.stage.nodeId, name: staged.stage.name },
-        },
-        { masterKey: staged.masterKey, masterKeyName: staged.masterKeyName },
-        packCoverLocaleFor(this.locale),
-        async () => {
-          await api.confirmRecoveryDocument!(this.#reference!);
-        },
-        context.venue.timeZone,
-      );
-      const binding = await delivery.ready();
-      if (!current()) return;
-      const canonical = (v: unknown): string => {
-        if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
-        if (record(v))
-          return `{${Object.keys(v)
-            .sort()
-            .map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`)
-            .join(",")}}`;
-        return JSON.stringify(v);
-      };
-      const inputDigest = Array.from(
-        new Uint8Array(
-          await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(input))),
-        ),
-        (b) => b.toString(16).padStart(2, "0"),
-      ).join("");
-      if (!current()) return;
-      const reference = {
-        stageId: staged.stage.stageId,
-        inputDigest,
-        bindingDigest: binding.bindingDigest,
-        documentDigest: binding.documentDigest,
-      };
-      await api.registerRecoveryDocument!({ ...reference, statement: binding.statement });
-      if (!current()) return;
-      const url = await delivery.download();
-      if (!current()) return;
-      this.#reference = reference;
-      this.#delivery = delivery;
-      delivery = undefined;
-      this.pdfUrl = url;
-      this.masterKey = { masterKey: staged.masterKey, masterKeyName: staged.masterKeyName };
-      this.keyLost = false;
-    } catch (error) {
-      if (!current()) return;
-      if ((error as { code?: unknown } | null)?.code === "setup.node_key_lost") this.keyLost = true;
-      else this.error = true;
-    } finally {
-      delivery?.dispose();
-      if (current()) this.busy = false;
-    }
-  }
-  async #keepPdf(): Promise<void> {
-    if (this.busy || !this.keyUsed || !this.#delivery || this.kept) return;
-    const generation = ++this.#generation,
-      delivery = this.#delivery;
-    this.busy = true;
-    this.error = false;
-    try {
-      await delivery.kept();
-      if (this.isConnected && generation === this.#generation) {
-        this.kept = true;
-        this.#scope?.commit({ ...this.draft });
-      }
-    } catch {
-      if (this.isConnected && generation === this.#generation) this.error = true;
-    } finally {
-      if (this.isConnected && generation === this.#generation) this.busy = false;
-    }
-  }
-  #packControls(
-    t: (typeof firstHourStrings)[FiscalSetupLocale],
-    made: { masterKey: string; masterKeyName: string },
-    pdfUrl: string,
-  ) {
-    const copy: MasterKeyBoxCopy = {
-      name: (name) => `${t.masterKey} · ${name}`,
-      download: t.download,
-      print: t.print,
-      copy: t.copy,
-      copied: t.copied,
-      copyFailed: t.copyFailed,
-      printFailed: t.printFailed,
-    };
-    return html`<wt-master-key-box
-        data-test="master-key-box"
-        .masterKey=${made.masterKey}
-        .keyName=${made.masterKeyName}
-        .pdfUrl=${pdfUrl}
-        fileName="waitron-recovery-pack-1.pdf"
-        .copy=${copy}
-        @wt-master-key-used=${() => (this.keyUsed = true)}
-      ></wt-master-key-box>
-      ${
-        this.keyUsed
-          ? html`<wt-form-actions
-              ><wt-button
-                data-test="kept"
-                variant=${this.kept ? "secondary" : "primary"}
-                ?disabled=${this.busy || this.kept}
-                @click=${() => void this.#keepPdf()}
-                >${t.confirmKept}</wt-button
-              ></wt-form-actions
-            >`
-          : nothing
-      }
-      ${this.kept ? html`<p role="status">${t.complete}</p>` : nothing}`;
-  }
   override render() {
     const t = firstHourStrings[this.locale];
     const venue = this.context.venue,
       clock = this.comparison?.clock;
     const result = this.#wait.result;
-    const locked = this.busy || result?.status === "selected";
+    if (result?.status === "selected") return nothing;
+    const locked = this.busy;
     const carrying = this.#confirmed || this.#recordedWait;
     const problem = this.#wait.problem?.kind;
     const sending = this.busy ? this.sending : undefined;
@@ -768,7 +496,7 @@ export class FirstSetupHour extends LitElement {
         : nothing
     }`;
     if (this.api.beforeSelection)
-      return html`${dialog}${problem === "second-clock" ? html`<p role="status">${t.onBox}</p>` : nothing}`;
+      return html`${dialog}${problem === "second-clock" ? this.#wait.renderProblem({ ...t, secondClockDo: "", secondClockEnds: "" }, clock, this.locale, venue.timeZone, () => void this.#setClock()) : nothing}`;
     const action =
       sending === "yes" || sending === "device" || sending === "check-again" || clockOpen
         ? undefined
@@ -807,7 +535,7 @@ export class FirstSetupHour extends LitElement {
             >`
           : nothing
       }${
-        result?.status === "selected" || carrying || sending
+        carrying || sending
           ? nothing
           : html`<wt-button
               slot="secondary"
@@ -821,35 +549,6 @@ export class FirstSetupHour extends LitElement {
             >`
       }
     </wt-form-actions>`;
-    if (result?.status === "selected")
-      return html`<section aria-label=${t.next}>
-          <div data-test="selected-hour" role="status">
-            <h2 data-test="pack-heading" tabindex="-1">${t.chosen}</h2>
-          </div>
-          <p data-test="pack-lead">${t.packLead}</p>
-          <p class="pack-warning" data-test="pack-warning">${t.packWarning}</p>
-          ${
-            this.pdfUrl && this.masterKey
-              ? this.#packControls(t, this.masterKey, this.pdfUrl)
-              : this.keyLost && this.api.reissueNodeKey
-                ? html`<p data-test="key-lost">${t.keyLost}</p>
-                    <wt-button
-                      data-test="replace-key"
-                      variant=${this.busy ? "secondary" : "primary"}
-                      ?disabled=${this.busy}
-                      @click=${() => void this.#preparePdf(true)}
-                      >${t.replace}</wt-button
-                    >`
-                : html`<wt-button
-                    data-test="prepare-pdf"
-                    variant="primary"
-                    ?disabled=${this.busy}
-                    @click=${() => void this.#preparePdf()}
-                    >${t.showKey}</wt-button
-                  >`
-          }
-        </section>
-        ${failure}`;
     return html`<h2>${t.checkHeading}</h2>
       <dl class="details" data-test="venue-review" data-clock=${clock ? "read" : "reading"}>
         ${detailRow(t.environment, t[this.context.environment])}
