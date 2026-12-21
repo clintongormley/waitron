@@ -126,7 +126,9 @@ export interface InvoiceCorrectionView {
   correctiveSaleId: string | null;
   /** The filed corrective, when it is a full invoice's and reading it did not fail. */
   corrective?: SentCorrective;
-  /** How the receipts its filing printed stand ({@link readCorrectionReceiptPrint}), when it printed any and reading them did not fail. */
+  /** How the receipts its filing printed stand ({@link readCorrectionReceiptPrint}); absent when it
+   * filed none, when each one went by an email that has not failed or names a customer's tax
+   * number, or when reading them failed. */
   receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the

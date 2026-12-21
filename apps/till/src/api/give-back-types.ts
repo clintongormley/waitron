@@ -190,7 +190,8 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */
     cancellation?: true;
-    /** How the receipts a correction's filing printed stand; absent when it printed none, or the box could not read them. */
+    /** How the receipts a correction's filing printed stand; absent when each went by an email that
+     * did not fail or names a customer's tax number, or the box could not read them. */
     receiptPrint?: CorrectionReceiptPrint;
     /** What this press itself gave back of its correction in cash, when it did; `amount` is the
      * whole correction, which another press may have finished or ended since. */

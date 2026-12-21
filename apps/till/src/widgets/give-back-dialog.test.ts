@@ -2261,7 +2261,7 @@ describe("sending", () => {
       ),
     });
     /** Refunded on `wayId` by a device whose receipt printer read `receiptPrinter` as it pressed,
-     * the box answering `print` for the correction's receipt (null: it printed none). */
+     * the box answering `print` for the correction's receipt (null: the answer carries no receipt print). */
     async function refunded(
       wayId: string,
       receiptPrinter: RoleEquipment | undefined,

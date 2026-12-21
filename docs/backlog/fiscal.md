@@ -37,6 +37,10 @@ Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-w
 `split-after-print.ts`) queue a corrected receipt or credit through `deliverPartialCorrective`, whose print write drops a
 failure (`optionalDocument`, `apps/server/src/partial-corrective.ts`), and unlike a refund no screen says when it did not
 print; Close without paying's "A corrected receipt prints." can promise a print the box then drops.
+When another till's Check again finishes a card refund and files its correction, the box names the till that
+opened the refund as the one that filed it (`readFilingReceiptPrint`, `apps/server/src/partial-corrective.ts`),
+so a receipt that could not print there shows "Receipt could not print" on the finishing till instead of its own
+printer words; the box records no device a filing printed through.
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f and 3l.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
