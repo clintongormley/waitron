@@ -30,7 +30,7 @@ e os seus axustes.
 Cada unha das dúas últimas filas aparece cando axustas á man polo menos un dos seus valores.
 En **Amósase en** verás o panel, as caixas, os dispositivos de man e as pantallas de estación,
 ademais de onde se imprime o logotipo. Cada pantalla escolle entre **Claro**, **Escuro** e
-**Segundo o dispositivo**. Para cambiar o estilo dunha carta, ábrea en **Cartas**, vai a
+**Dispositivo**. Para cambiar o estilo dunha carta, ábrea en **Cartas**, vai a
 **Carta para a clientela** e escolle **Estilo**.
 
 Co rol de **Supervisor** ou superior podes consultar as dúas tarxetas. Só podes cambiar o
@@ -40,7 +40,7 @@ deseño se tes o rol de **Responsable** ou **Administrador**.
 
 Se es **Responsable** ou **Administrador**, preme **Edita** en **Deseño** para abrir o tema
 en uso, sexa cal sexa. Na tarxeta **Temas**, debaixo, preme a fila dun tema gardado ou
-escolle **Edita** no seu menú. Podes abrir calquera das dúas ligazóns nunha pestana nova ou
+escolle **Edita** no seu menú. Podes abrir calquera das dúas ligazóns nunha lapela nova ou
 copiala para volver ao mesmo tema máis adiante. Para comezar de cero, preme **Engade un tema**.
 
 Se usas o tema de Waitron, **Edita** abre os seus axustes. O tema orixinal consérvase sempre.
@@ -153,7 +153,7 @@ Verás o logotipo do tema en uso nestes lugares.
 Cando hai logotipo tamén aparece «Con tecnoloxía de Waitron» baixo o formulario de inicio de
 sesión do panel e, unha vez dentro, antes dos botóns do final da cabeceira. Nunha pantalla
 estreita, como a dun teléfono, aparece na segunda liña despois da razón social ou debaixo se
-non caben xuntas. No punto de venda aparece ao pé da pantalla de inicio de sesión e ao final
+non caben xuntas. No punto de venda verás «Coa tecnoloxía de Waitron» ao pé da pantalla de inicio de sesión e ao final
 do menú **Máis** (☰), debaixo de **Pecha a sesión**.
 
 Agás nos tíckets, cada pantalla escolle a imaxe segundo o seu axuste **Tema**. Se falta a versión
@@ -162,7 +162,7 @@ logotipo tarda o mesmo en verse ca cambiar as cores, como se explica máis abaix
 
 Se non carga a imaxe, a cabeceira do panel amosa o logotipo de Waitron, a barra do dispositivo
 de man amosa «Waitron» e a da caixa deixa ese lugar baleiro. Ao iniciar sesión no punto de venda
-desaparecen o logotipo e o seu espazo. Tampouco aparece «Con tecnoloxía de Waitron». A pantalla
+desaparecen o logotipo e o seu espazo. Tampouco aparece a mención a Waitron. A pantalla
 volve tentar cargar a imaxe cada minuto e amósaa en canto carga.
 
 ## Nos tíckets e nas facturas {#logo-receipts}
@@ -170,7 +170,7 @@ volve tentar cargar a imaxe cada minuto e amósaa en canto carga.
 O logotipo do tema en uso imprímese con puntos negros sobre o nome do local nos tíckets e nas
 facturas A4 dos departamentos sen logotipo de tícket propio e nas vendas sen departamento.
 
-O logotipo que escollas na pestana **Tíckets** dun departamento ten preferencia. Así podes
+O logotipo que escollas na lapela **Tíckets** dun departamento ten preferencia. Así podes
 imprimir unha imaxe distinta da do resto do local. No papel úsase sempre o logotipo principal.
 
 Se gardas outro logotipo, o retiras ou activas outro tema, o cambio aplícase ao seguinte tícket
@@ -351,7 +351,7 @@ nada ata que o corrixas.
 **Temas** amosa todos os temas do local, co de Waitron primeiro. Na táboa ancha, os tres puntos
 de **Cores** indican a cor da marca e as da páxina clara e escura. Busca **En uso** para saber
 que tema usan as pantallas. En **Estado** tamén verás avisos como «2 de lectura difícil».
-Na lista estreita aparecen baixo o nome. O tema de Waitron leva a marca **Incorporado**.
+Na lista estreita aparecen baixo o nome. O tema de Waitron leva a marca **Integrado**.
 
 Se es **Responsable** ou **Administrador**, preme **Engade un tema** sobre a táboa para comezar
 cos axustes de Waitron. Preme un tema que engadiches para editalo ou abre o menú de accións da fila.
@@ -373,7 +373,7 @@ ves a lista sen o botón de engadir nin os menús.
 Verás **Ponlle nome a este tema** ao gardar por primeira vez o tema de Waitron ou un tema novo,
 ao gardar como tema novo, ao facer unha copia e ao cambiar o nome. Usa de 1 a 60 caracteres.
 Os espazos do comezo e do final elimínanse. Non podes repetir nomes aínda que cambies as
-maiúsculas. Se xa tes «Terraza», non podes usar «terraza». O nome «Waitron» está reservado
+maiúsculas. Se xa tes «Terraza», ao escribir «terraza» verás «Xa hai un tema con ese nome.» O nome «Waitron» está reservado
 para o tema incorporado en calquera combinación de maiúsculas e minúsculas.
 
 Ao cambiar o nome non aparece **Úsao agora en todas as pantallas** e o aspecto das pantallas

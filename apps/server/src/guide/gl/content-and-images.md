@@ -133,20 +133,20 @@ O idioma do tícket determina os encabezamentos. Os nomes dos pratos, as unidade
 os nomes das liñas dun tícket xa emitido. Se o idioma dos tíckets queda fóra dos idiomas activados,
 verás unha nota na tarxeta de idiomas.
 
-As pantallas dos postos de preparación, os pedidos que recuperes e os informes de vendas conservan
+As pantallas das estacións de preparación, os pedidos que recuperes e os informes de vendas conservan
 os nomes rexistrados aínda que retires ese idioma. O idioma dos botóns e das pantallas de Waitron
 escóllese por separado. Estes axustes de idioma tamén servirán para os futuros contidos en liña.
 Por si sós non crean unha web de pedidos.
 
 Se volves pedir o tícket orixinal, mantense o mesmo traballo de impresión. Para imprimir outra
-folla cando ese traballo remate, abre **Imprime ou volve imprimir**, escolle unha impresora para
+folla cando ese traballo remate, abre **Imprime ou reimprime**, escolle unha impresora para
 **Tícket** e preme **Imprime unha copia en {printer}**. Se abriches o tícket en
 **Busca unha conta ou tícket**, escolle **Imprime de novo**, escolle unha impresora e preme
 **Imprime en {printer}**. A copia leva o mesmo número de factura e unha marca de duplicado.
 
-O idioma principal tamén determina os encabezamentos e os avisos dos tíckets novos dos postos
+O idioma principal tamén determina os encabezamentos e os avisos dos tíckets novos das estacións
 e das reimpresións, e o encabezamento dos comprobantes co número de recollida. Antes de cambialo,
-comproba o idioma en **Ao gardar**. Consulta [o papel dos postos](kitchen-service.md#paper-language).
+comproba o idioma en **Ao gardar**. Consulta [o papel das estacións](kitchen-service.md#paper-language).
 
 ## Sobe cada fotografía unha soa vez {#upload}
 
@@ -204,7 +204,7 @@ Abre o menú **⋮** da foto e escolle **Edita** para cambiar un nome, mesmo o d
 rexional, axustar o encadramento ou substituír a foto. Tamén podes cambiar os nomes rexionais
 en **Traducións** se abres a fila desa variante. Podes abrir **Edita** desde a foto a tamaño
 completo. O editor amosa as dimensións orixinais e o nome do ficheiro se consta. Consulta
-**Subida o {date}** para saber cando se engadiu.
+**Subida** para saber cando se engadiu.
 
 Antes de substituír unha foto, revisa no editor a lista de sitios onde se usa. Segue unha
 ligazón para ver onde aparece.
