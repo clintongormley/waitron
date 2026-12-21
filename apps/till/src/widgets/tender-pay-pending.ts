@@ -87,7 +87,9 @@ export class TenderPayPending {
     const unread = this.#unread;
     if (unread && unread.bill === this.host.directBalance)
       return html`<wt-foot-button-bar class="direct-foot"
-        ><div slot="message">${formMessage(t("bill_pay.ticket_unread"))}</div>
+        ><div slot="message">
+          ${countedPaid(unread.bill) ? html`${t("bill_pay.counted_pending")}${formMessage(t("paid.receipt_read_failed"))}` : formMessage(t("bill_pay.ticket_unread"))}
+        </div>
         ${pendingCheck(unread.retry, this.host.busy)}</wt-foot-button-bar
       >`;
   }
@@ -170,11 +172,14 @@ export class TenderPayPending {
           balance,
           update: (next) => {
             if (store.id !== id || store.loadGeneration !== loadGeneration) return;
-            if (
-              !next.payments.some((p) => p.submissionId === submissionId && p.state === "pending")
-            )
-              readerApi.dropWholeBill(id, submissionId);
+            const answer = next.payments.find((p) => p.submissionId === submissionId);
+            if (answer && answer.state !== "pending") readerApi.dropWholeBill(id, submissionId);
             this.host.onBalance?.(next);
+            if (answer?.state === "received" && next.status === "settled")
+              this.host.directPayment?.settled(
+                { ...ticket, payment: answer, slipPaymentId: answer.id },
+                reader,
+              );
           },
         });
       } else if (ticket)

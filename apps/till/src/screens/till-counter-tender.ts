@@ -577,14 +577,14 @@ export class TillCounterTender {
         void this.host.handOver.afterPayment(id);
         if (this.placement.store.id === id && basketVisit === this.placement.store.loadGeneration)
           this.placement.commitBasket(payload);
-        this.placement.showTicket(
-          id,
-          true,
-          settlementForTicket("counter", out.ticket, {
-            name: readerName,
-            printsSlip: readerMakesSlip,
-          }),
-        );
+        const document = settlementForTicket("counter", out.ticket, {
+          name: readerName,
+          printsSlip: readerMakesSlip,
+        });
+        const balance = out.settledBalance;
+        if (balance && pendingReplacements(balance).length)
+          document.earlierCards = { balance, api: this.placement.api(), live: undefined };
+        this.placement.showTicket(id, true, document);
         paid = true;
       } else {
         if (

@@ -8258,6 +8258,7 @@ describe("till-app: a bill payment on the card reader", () => {
       confirm,
       decline,
       checkDeclined,
+      stream,
       printPaymentSlip,
       getBillBalance,
       payment,
@@ -8308,7 +8309,7 @@ describe("till-app: a bill payment on the card reader", () => {
     "replaces a fully held table card only on confirmation (%s, %s) #%#",
     async (decision, method, tip?: string) => {
       const { el, held, update } = await lateContribution(true);
-      const waiting: BillPaymentView = { ...held.payment, canChoose: true };
+      const waiting: BillPaymentView = { ...held.payment, canChoose: true, tip: "5.00" };
       const balance = {
         ...held.balance,
         revision: 2,
@@ -8318,6 +8319,15 @@ describe("till-app: a bill payment on the card reader", () => {
       };
       await update(balance);
       expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("hint", money("40.00"));
+      const line = () => inDialog(el, "[data-quiet-pay] wt-form-actions")!.error;
+      expect(line()).toContain(money("45.00"));
+      if (decision === "count-paid") {
+        api.checkBillReaderPayment = vi
+          .fn()
+          .mockRejectedValue({ code: "clock.unconfirmed", status: 409 });
+        await press(el, "[data-count-paid]");
+        expect(line()).toContain("waiting for its time");
+      }
       if (decision === "count-paid") {
         await pageAt(390, 844);
         setLocale("es");
@@ -8419,10 +8429,10 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it.each(["declined", "received"] as const)(
+  it.each(["declined", "received", "short", "covered", "tip", "two"] as const)(
     "follows a counted card on its receipt until the reader answers %s",
     async (state) => {
-      const { el, held, update, getBillBalance } = await lateContribution();
+      const { el, held, update, getBillBalance, stream } = await lateContribution();
       const waiting: BillPaymentView = { ...held.payment, canChoose: true };
       const full = {
         ...held.balance,
@@ -8433,8 +8443,20 @@ describe("till-app: a bill payment on the card reader", () => {
       };
       await update(full);
       const at = "2026-12-16T19:14:00.000Z";
-      const payment = { ...held.payment, readerChoice: "count-paid" as const, readerCheckedAt: at };
-      const balance = { ...full, revision: 3, saleId: "sale", payments: [payment] };
+      const payment = {
+        ...held.payment,
+        tip: state === "tip" ? "5.00" : "0.00",
+        readerChoice: "count-paid" as const,
+        readerCheckedAt: at,
+      };
+      const other = { ...payment, id: "second", submissionId: "second-send", applied: "80.00" };
+      const balance = {
+        ...full,
+        ...(state === "two" ? { received: "0.00", reserved: "120.00" } : {}),
+        revision: 3,
+        saleId: "sale",
+        payments: state === "two" ? [payment, other] : [payment],
+      };
       getBillBalance.mockResolvedValue(balance);
       api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00"));
       api.getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "done", printerName: "Bar" });
@@ -8447,7 +8469,7 @@ describe("till-app: a bill payment on the card reader", () => {
           ?.shadowRoot?.querySelector("till-paid-screen");
       await expect.poll(result).toBeTruthy();
       const screen = result()!;
-      expect(text(screen)).toContain("€40.00 by card");
+      expect(text(screen)).toContain(state === "tip" ? "€45.00 by card" : "€40.00 by card");
       expect(text(screen)).toContain(t("bill_pay.counted_pending"));
       expect(text(screen)).toContain(`Last checked ${clockTime(Date.parse(at))}.`);
       await expect
@@ -8464,21 +8486,57 @@ describe("till-app: a bill payment on the card reader", () => {
             .shadowRoot!.querySelector('[part="amount"]')!,
         ).fontSize,
       );
-      const answer = { ...payment, state };
+      const answer = {
+        ...payment,
+        applied: state === "short" ? "30.00" : payment.applied,
+        state:
+          state === "short" || state === "received" ? ("received" as const) : ("declined" as const),
+      };
       const charged = state === "received";
       const final = {
         ...balance,
         reserved: "0.00",
         payments: [answer],
-        received: charged ? "120.00" : "80.00",
-        outstanding: charged ? "0.00" : "40.00",
-        status: charged ? ("settled" as const) : ("placed" as const),
+        received:
+          state === "short" ? "110.00" : charged || state === "covered" ? "120.00" : "80.00",
+        outstanding:
+          state === "short" ? "10.00" : charged || state === "covered" ? "0.00" : "40.00",
+        status: charged || state === "covered" ? ("settled" as const) : ("placed" as const),
       };
       getBillBalance.mockResolvedValue(final);
-      check.mockResolvedValue({ payment: answer, balance: final, outcome: state });
       const again = screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!;
       expect(text(again)).toBe(t("bill_pay.recheck"));
+      if (state === "two") {
+        check.mockResolvedValueOnce({
+          payment: answer,
+          balance: {
+            ...balance,
+            received: "40.00",
+            reserved: "80.00",
+            payments: [{ ...payment, state: "received" }, other],
+          },
+        });
+        again.click();
+        await flush(el, 6);
+        expect(tick()).toBe(0);
+        expect(text(screen)).toContain("€80.00 by card");
+        expect(screen.payRest).toBe(t("bill_pay.recheck"));
+        screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+        await flush(el, 10);
+        expect(screen.isConnected).toBe(false);
+        getBillBalance.mockClear();
+        stream.event("change", '[{"type":"bill_payments"}]');
+        await flush(el, 10);
+        expect(getBillBalance).not.toHaveBeenCalled();
+        return;
+      }
+      const reading = deferred<unknown>();
+      check.mockReturnValueOnce(reading.promise);
+      again.focus();
       again.click();
+      await flush(el);
+      expect.soft(again).toHaveProperty("loading", true);
+      reading.resolve({ payment: answer, balance: final, outcome: answer.state });
       await expect.poll(() => screen.payRest).toBeNull();
       expect(check).toHaveBeenLastCalledWith(
         "wo-4",
@@ -8486,9 +8544,22 @@ describe("till-app: a bill payment on the card reader", () => {
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(text(screen)).not.toContain(t("bill_pay.counted_pending"));
+      expect.soft(screen.matches(":focus-within")).toBe(true);
+      expect.soft(screen.querySelector('[slot="result"] [role="alert"]')).toBeNull();
+      if (!charged)
+        expect
+          .soft(getComputedStyle(screen.querySelector("[data-pay-outstanding] dd")!).marginLeft)
+          .toBe("0px");
       expect(tick()).toBe(charged ? 1 : 0);
       if (charged) expect(screen.shadowRoot!.textContent).toContain("€40.00 by card");
-      else expect(text(screen)).toContain("The earlier card of €40.00 was not charged");
+      else if (state === "short") {
+        expect(text(screen)).toContain("€30.00");
+        expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€10.00");
+      } else if (state === "covered") expect(text(screen)).not.toContain("still owed");
+      else if (state === "tip") {
+        expect(text(screen)).toContain("€45.00");
+        expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€40.00");
+      } else expect(text(screen)).toContain("The earlier card of €40.00 was not charged");
       expect(sent()).toHaveLength(1);
     },
   );

@@ -79,7 +79,7 @@ export function pendingReplacements(balance: BillBalance) {
 function waitingCards(source: EarlierCards) {
   return source.balance.payments.filter(
     (p) =>
-      p.state === "pending" && (p.readerChoice === "replace" || p.submissionId === source.counted),
+      p.state === "pending" && (p.readerChoice === "replace" || p.readerChoice === "count-paid"),
   );
 }
 
@@ -125,6 +125,14 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
         pending.every((p) => next.payments.some((row) => row.submissionId === p.submissionId))
       ) {
         source.balance = next;
+        const remaining = next.payments.find(
+          (p) => p.state === "pending" && p.readerChoice === "count-paid",
+        );
+        if (
+          remaining &&
+          !next.payments.some((p) => p.submissionId === source.counted && p.state === "pending")
+        )
+          source.counted = remaining.submissionId;
         source.onBalance?.(next);
         state.failed = false;
       } else if (id) state.failed = true;

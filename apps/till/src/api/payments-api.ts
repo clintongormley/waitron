@@ -545,7 +545,7 @@ export interface BillRefundResult {
 }
 /** The till's Pay result, mapped from the bill payment response. */
 export type PayOutcome = (
-  | { outcome: "captured"; ticket: TillSaleResult }
+  | { outcome: "captured"; ticket: TillSaleResult; settledBalance?: BillBalance }
   | { outcome: "partial"; balance: BillBalance; slipPaymentId?: string }
   /** `owedChanged`: the bill now owes another amount than Pay sent. */
   | { outcome: "declined"; failureReason?: string; owedChanged?: true }

@@ -514,6 +514,7 @@ export class TillApi extends FindBillApi {
         return {
           ...facts,
           outcome: "captured",
+          ...(options?.directCounter ? { settledBalance: result.balance } : {}),
           ticket: { ...result.invoice, ...slip, ...receivedPayment(result.payment) },
         };
       if (result.outcome === "received")
