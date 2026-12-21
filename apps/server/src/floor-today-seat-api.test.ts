@@ -574,6 +574,22 @@ it("withholds the whole selection when a second table is taken off or in another
   }
 });
 
+it("returns only warnings for an occupied table even when an arrival is due", async () => {
+  const { a } = await threeTables();
+  await book(a);
+  const [table] = await inTx(v, (tx) =>
+    tx.select().from(diningTables).where(eq(diningTables.id, a)),
+  );
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const answer = await app.request(`/api/tables/${a}/seat-booking?warningsOnly=1`, {
+    headers: { cookie },
+  });
+  expect(await answer.json()).toEqual({
+    booking: null,
+    warnings: [{ guestName: "Garcia", time: "13:45", tableLabel: table!.label }],
+  });
+});
+
 it("reads private booking details only on opening a free table's seating screen", async () => {
   const { a } = await threeTables();
   const id = await book(a);

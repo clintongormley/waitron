@@ -44,7 +44,7 @@ import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { Renaming, RenameShown } from "./till-floor-table-dialogs.js";
 
-import { checkedBanner } from "./floor-layout-warnings.js";
+import { checkedBanner, JoinWarnings } from "./floor-layout-warnings.js";
 
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
 export interface FloorRefreshDetail {
@@ -146,6 +146,7 @@ interface FloorLayoutEditsOptions {
 
 export class FloorLayoutEdits {
   readonly #todayTurns = new Map<string | null, Promise<void>>();
+  readonly warnings = new JoinWarnings(() => this.options.host.requestUpdate());
   #joinWork: FloorJoin | null = null;
   #connection = 0;
   #drops = new Set<PendingDrop>();
@@ -583,6 +584,7 @@ export class FloorLayoutEdits {
   }
 
   clearJoin(): void {
+    this.warnings.clear();
     if (this.#joinWork === null) return;
     this.#joinWork.read.abort();
     this.#forgetDrop(this.#joinWork.drop);
@@ -617,6 +619,7 @@ export class FloorLayoutEdits {
   }
 
   retireStale(): void {
+    this.warnings.retireStale();
     if (this.#joinWork !== null && !this.#joinCurrent(this.#joinWork)) this.clearJoin();
     if (this.#askingSeats !== null && !this.#inContext(this.#askingSeats.context))
       this.#closeSeats();
@@ -743,6 +746,10 @@ export class FloorLayoutEdits {
           current: () => this.#inContext(asked),
         }) === true,
     });
+    if (drop.answeredAt !== undefined && this.#inContext(asked)) {
+      const ids = [...party.tableIds, ...(other?.tableIds ?? [])].filter((id) => id !== tableId);
+      this.warnings.show(api, tableId, ids, () => this.#inContext(asked));
+    }
   }
 
   async #merge(

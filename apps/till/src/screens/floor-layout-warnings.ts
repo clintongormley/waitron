@@ -1,3 +1,7 @@
+import { html, nothing } from "lit";
+import { bookingWarning } from "../widgets/seat-dialog.js";
+import { firstReadNotice } from "../widgets/first-read-notice.js";
+import { t } from "../i18n/t.js";
 import { floorLayoutBanner } from "./till-floor-map-panel.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -38,4 +42,51 @@ export function checkedBanner(
     const sent = current.revision;
     void current.checkLayout(() => apply(event, sent));
   });
+}
+
+export class JoinWarnings {
+  #notice: (() => ReturnType<typeof html>) | undefined;
+  #current: (() => boolean) | undefined;
+
+  constructor(private update: () => void) {}
+
+  clear() {
+    if (!this.#current) return;
+    this.#current = undefined;
+    this.#notice = undefined;
+    this.update();
+  }
+
+  retireStale() {
+    if (this.#current && !this.#current()) this.clear();
+  }
+
+  show(api: TillApi, id: string, others: string[], current: () => boolean) {
+    this.#current = current;
+    const read = async () => {
+      let result: SeatBookings | null | undefined;
+      try {
+        result = await api.getSeatBooking(id, others, "warningsOnly");
+      } catch {
+        result = undefined;
+      }
+      if (this.#current !== current || !current()) return;
+      if (result !== undefined && !result?.warnings.length) return this.clear();
+      this.#notice = () =>
+        html`<div class="table-warning-bands" role="status">
+          ${result ? result.warnings.map(bookingWarning) : firstReadNotice({ failed: "seat.bookings_failed" }, read, true)}
+          <div>
+            <wt-button variant="secondary" @click=${() => this.clear()}
+              >${t("table.submitted_close")}</wt-button
+            >
+          </div>
+        </div>`;
+      this.update();
+    };
+    void read();
+  }
+
+  render() {
+    return this.#notice?.() ?? nothing;
+  }
 }

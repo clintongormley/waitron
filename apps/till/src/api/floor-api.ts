@@ -464,9 +464,14 @@ export class FloorApi extends InvoiceDeliveryApi {
   getLayoutWarnings(zoneId: string, action: "update" | "reset"): Promise<SeatBookings["warnings"]> {
     return this.#request(`/api/zones/${zoneId}/today/layout-warnings?action=${action}`, "GET");
   }
-  getSeatBooking(tableId: string, withTableIds: string[] = []): Promise<SeatBookings | null> {
+  getSeatBooking(
+    tableId: string,
+    withTableIds: string[] = [],
+    mode?: "warningsOnly",
+  ): Promise<SeatBookings | null> {
     const query = new URLSearchParams();
     for (const id of withTableIds) query.append("withTableIds", id);
+    if (mode) query.set(mode, "1");
     return this.#request(
       `/api/tables/${tableId}/seat-booking${query.size ? "?" + query.toString() : ""}`,
       "GET",
