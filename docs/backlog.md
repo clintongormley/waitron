@@ -1416,6 +1416,8 @@ rebuilds Claude's own copy.
 
 - **Keep the pre-push hook quick, with typechecking retained (owner, 2026-11-08, A1449).** The hook checks changed files for English (owner, 2026-11-24). [Decision and limits](backlog/ci.md#decisions-and-deliberate-limits). [Hook scope](developers/ci-and-gates.md#the-pre-push-hook).
 
+- **Root coverage measures the English vocabulary and exception files alongside their test (watcher, 2026-12-21, A2200).** [Coverage scope](developers/ci-and-gates.md#coverage-thresholds-one-bar-for-every-package).
+
 - **Older PR heads may lack a newer workflow's browser smoke script (watcher, 2026-11-08, A1402).** Skip only an absent script with a notice; current source guards require it and existing script failures stay fatal. [Decision and limits](backlog/ci.md#decisions-and-deliberate-limits).
 
 - **Investigate CI failures before retrying (owner, 2026-10-31, A1243).**

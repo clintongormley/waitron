@@ -26,14 +26,13 @@ export default defineConfig({
       //
       // drizzle.config.ts is a drizzle-kit CLI input, never imported at runtime.
       //
-      // src/english-only.ts is measured by the ROOT Vitest project, where its only suite lives
-      // (scripts/english-only.test.ts); nothing in this package imports it. It stays under src/ so
-      // this package's typecheck covers it, since the root project typechecks nothing.
+      // Root Vitest measures src/english-only*.ts where scripts/english-only.test.ts runs.
+      // Keep these files in src/ for db's typecheck because the root has no typecheck.
       exclude: [
         ...coverageConfigDefaults.exclude,
         "drizzle/**",
         "drizzle.config.ts",
-        "src/english-only.ts",
+        "src/english-only*.ts",
       ],
       thresholds: { statements: 98, lines: 98, functions: 98, branches: 95 },
     },
