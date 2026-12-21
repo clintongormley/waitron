@@ -209,7 +209,7 @@ arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with ever
 already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back the part of a booking's payment the meal did not use, or the whole of a waiting one, and the VAT given back. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back the part of a booking's payment the meal did not use, and the VAT given back. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 

@@ -117,9 +117,8 @@ mateixa, no la de l’original, mostra els diners que et quedes, sense el seu IV
 indemnització (EUR)**, aquest IVA a **IVA que el client podria reclamar (EUR)**, o els diners que
 has retornat a **Retornat al client (EUR)**.
 
-Un senyal es fa servir afegint-lo a un compte. Per això, quan un compte descompta el pagament
-d’una reserva **Reservada** o **A taula**, i cap altre pagament de la reserva no està pendent, la
-reserva passa sola a **Completada**.
+Quan un compte descompta el pagament d’una reserva **Reservada** o **A taula**, i cap altre pagament
+de la reserva no està pendent, la reserva passa sola a **Completada**.
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 

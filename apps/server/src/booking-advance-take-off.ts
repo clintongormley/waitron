@@ -81,9 +81,10 @@ function fingerprintOf(req: TakeOffBookingAdvanceRequest): string {
 /**
  * Take what is left of a waiting booking payment off the open bill, for good (under
  * `keepDifference`, only what the meal still owes): a received `booking_advance` bill payment of
- * that amount, linked to the advance in `bill_advances`, then the
- * bill's invoice when that leaves it paid. The payment moves no money; its money came on the
- * advance's own invoice. A retry of `submissionId` answers the bill as it stands.
+ * that amount, linked to the advance in `bill_advances`, then the bill's invoice when that leaves
+ * it paid. Through each `bookingPayments` seat it also completes a booked or seated booking none of
+ * whose other payments still waits. The payment moves no money; its money came on the advance's
+ * own invoice. A retry of `submissionId` answers the bill as it stands.
  */
 export async function takeOffBookingAdvance(
   tx: Transaction,

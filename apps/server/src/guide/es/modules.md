@@ -113,9 +113,8 @@ no la del original, muestra el dinero que te quedas, sin su IVA, en **Retenido c
 (EUR)**, ese IVA en **IVA que el cliente podría reclamar (EUR)**, o el dinero que devolviste en
 **Devuelto al cliente (EUR)**.
 
-Una señal se usa añadiéndola a una cuenta. Por eso, cuando una cuenta descuenta el pago de una
-reserva **Reservada** o **Sentada**, y ningún otro pago de la reserva sigue pendiente, la reserva
-pasa a **Completada** por sí sola.
+Cuando una cuenta descuenta el pago de una reserva **Reservada** o **Sentada**, y ningún otro pago
+de la reserva sigue pendiente, la reserva pasa a **Completada** por sí sola.
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 

@@ -54,6 +54,7 @@ Complete button.
 to completed and the Complete button came from the watcher's clearance of 6 Dec 04:51, not from the
 owner's words. When 5a-ii's drawing goes to the owner, the question says so and asks the owner for
 each of them explicitly.
+_2026-12-21:_ Answered 21 Dec 16:48 (see [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026)).
 
 ## Revision, 19 December 2026 (lane N)
 
@@ -372,6 +373,7 @@ Decision 8(a) under §7 carries a dated line for B. The owner's words are kept i
   of what is left, for a party that cancelled early or a bill paid in full without taking the
   payment off (piece 4's Q9). A booking whose payment a bill took off can be marked **Complete**
   while still booked.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **5b.** On a booking whose payment was kept, **Give back the VAT (3,64 €)** records that the
   customer had the VAT back on request (D8); no invoice is filed for it. **Download for accountant
   (XLSX)** on Sales & takings shows, on each booking payment's corrective, **Kept as compensation**,
@@ -432,10 +434,12 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
 - **No repeat files twice.** No-show and Cancel meet `booking.invalid_transition` on a repeat; a
   whole Give back pressed again finds nothing left and is refused `advance.not_waiting`; VAT given
   back meets its unique index. No submission id is needed.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **No-show keeps without asking** (D8: "we should issue a corrective to reduce the whole deposit
   to zero"); a venue that wants to give it back uses Cancel's **Give it back**, or (5a-ii) **Give
   back** first (Q1). A no-show or cancel with no waiting payment is as today: no sale permission, no
   clock check.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - **Permissions.** The routes stay under `booking.manage`; the corrective checks `sale.rectify` on
   the same management session (`record-correction.ts:274-278`, READ). Managers hold both by default
   (`packages/bookings/src/permissions.ts:4`, `packages/identity/src/permissions.ts:14`, READ).
@@ -509,6 +513,8 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
 - **K7 taken off at the till.** Piece 4's E2, the party seated at the till (booking still `booked`),
   F/3 taken off. No-show and Cancel: status changes, nothing filed, no outcome row, no choice asked.
   (5a-ii) Complete: status changes to completed, nothing filed.
+
+_2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026): Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 
 ## Review Focus
 
@@ -748,6 +754,8 @@ task and the revision differ, the revision won; the text below it is the plan as
   (5a-i); beside piece 4's `#booking-payment` in `table-service.md`, Refund the difference (5c); the
   workbook's three columns (5b). Backlog A447 (`docs/backlog/fiscal.md`, RUN `rg`): delete what each
   pull request builds.
+  _2026-12-21:_ for 5a-ii, read [Piece 5a-ii as cleared](#piece-5a-ii-as-cleared-21-december-2026):
+  Refund…, not Give back; no Complete button; K7's booking completes at take-off.
 - [ ] `/finish-branch`.
 
 ## 5. Should this exist?

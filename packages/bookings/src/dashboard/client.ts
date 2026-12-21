@@ -42,26 +42,26 @@ export interface BookingPayment {
   /** What its correctives leave, while it is waiting. */
   left: string | null;
   purpose: "deposit" | "advance";
-  /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
+  /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** While it is waiting on a booking No-show or Cancel can still close, whether that corrective
-   * would be emailed to the guest or printed on the named venue printer; null otherwise. */
+  /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
+   * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none). */
   usedOn: { table: string | null } | null;
 }
 
-/** A waiting payment as a No-show or Cancel confirmation named it. */
+/** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
 export interface ConfirmedPayment {
   saleId: string;
   amount: string;
   invoiceNumber: string;
 }
 
-/** A No-show's or Cancel's answer: each payment it credited, and whether an email of its corrective
- * is on its way. */
+/** A No-show's, Cancel's or Refund…'s answer: each payment it credited, and whether an email of
+ * its corrective is on its way. */
 export interface CloseAnswer {
-  /** Each corrective the close filed, by the payment it corrects, with its own invoice number. */
+  /** Each corrective it filed, by the payment it corrects, with its own invoice number. */
   correctives: { saleId: string; invoiceNumber: string; emailed: boolean }[];
 }
 
@@ -161,7 +161,7 @@ export class BookingApi {
 
   /** Gives the whole of what is left of one waiting payment back in cash, as the confirmation
    * showed it. */
-  giveBackBookingPayment(
+  refundBookingPayment(
     id: string,
     saleId: string,
     req: { amount: string; invoiceNumber: string },

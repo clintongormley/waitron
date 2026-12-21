@@ -156,7 +156,7 @@ export async function issueBookingAdvance(
   return { saleId };
 }
 
-/** What a No-show or Cancel recorded for each of `saleIds` that has one, dated by the venue day
+/** What a No-show, Cancel or Refund… recorded for each of `saleIds` that has one, dated by the venue day
  * its corrective was issued. */
 async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   const rows = await tx

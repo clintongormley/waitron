@@ -74,7 +74,7 @@ function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): Book
   return {
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
-    giveBackBookingPayment: vi.fn().mockResolvedValue(NOTHING_EMAILED),
+    refundBookingPayment: vi.fn().mockResolvedValue(NOTHING_EMAILED),
     ...overrides,
   } as unknown as BookingApi;
 }
@@ -252,7 +252,7 @@ describe("the refund dialog", () => {
     const el = await mount(api);
     await openRefund(el);
     await press(el, "Cash refund €40.00");
-    expect(api.giveBackBookingPayment).toHaveBeenCalledExactlyOnceWith("bk-ana", "sale-s4", {
+    expect(api.refundBookingPayment).toHaveBeenCalledExactlyOnceWith("bk-ana", "sale-s4", {
       amount: "40.00",
       invoiceNumber: "S/4",
     });
@@ -272,7 +272,7 @@ describe("the refund dialog", () => {
     expect(text(el)).toContain("€25.00 goes back to Ana Lopez.");
     expect(names(el)).toEqual(["Back", "Cash refund €25.00"]);
     await press(el, "Cash refund €25.00");
-    expect(api.giveBackBookingPayment).toHaveBeenCalledWith("bk-ana", "sale-s4", {
+    expect(api.refundBookingPayment).toHaveBeenCalledWith("bk-ana", "sale-s4", {
       amount: "25.00",
       invoiceNumber: "S/4",
     });
@@ -284,12 +284,12 @@ describe("the refund dialog", () => {
     await openRefund(el);
     await press(el, "Back");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
-    expect(api.giveBackBookingPayment).not.toHaveBeenCalled();
+    expect(api.refundBookingPayment).not.toHaveBeenCalled();
   });
 
   it("shows Cash refund as sending and holds Back while it is sent", async () => {
     const api = stubApi([ANA], {
-      giveBackBookingPayment: vi.fn().mockReturnValue(new Promise<CloseAnswer>(() => {})),
+      refundBookingPayment: vi.fn().mockReturnValue(new Promise<CloseAnswer>(() => {})),
     });
     const el = await mount(api);
     await openRefund(el);
@@ -298,14 +298,14 @@ describe("the refund dialog", () => {
     expect(cash!.loading).toBe(true);
     expect(back!.disabled).toBe(true);
     await press(el, "Cash refund €40.00");
-    expect(api.giveBackBookingPayment).toHaveBeenCalledOnce();
+    expect(api.refundBookingPayment).toHaveBeenCalledOnce();
   });
 });
 
 describe("a refund refused", () => {
   it("advance.not_waiting closes the dialog, shows the floating red box and reads the list again", async () => {
     const api = stubApi([ANA], {
-      giveBackBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }),
+      refundBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }),
     });
     const el = await mount(api);
     expect(api.listBookings).toHaveBeenCalledOnce();
@@ -328,11 +328,11 @@ describe("a refund refused", () => {
       total: "60.00",
       left: "60.00",
     };
-    const giveBackBookingPayment = vi
+    const refundBookingPayment = vi
       .fn()
       .mockRejectedValueOnce(changed)
       .mockResolvedValue(NOTHING_EMAILED);
-    const api = stubApi([{ ...ANA, payments: [S4, S5] }], { giveBackBookingPayment });
+    const api = stubApi([{ ...ANA, payments: [S4, S5] }], { refundBookingPayment });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([{ ...ANA, payments: [S4, S5] }])
       .mockResolvedValue([{ ...ANA, payments: [{ ...S4, left: "25.00" }, S5] }]);
@@ -347,7 +347,7 @@ describe("a refund refused", () => {
       "This booking's payments changed after they were shown, so that change can't be made.",
     );
     await press(el, "Cash refund €25.00");
-    expect(giveBackBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
+    expect(refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "25.00",
       invoiceNumber: "S/4",
     });
@@ -355,7 +355,7 @@ describe("a refund refused", () => {
 
   it("booking.payments_changed when the payment no longer waits closes the dialog with the red box, though another still waits", async () => {
     const api = stubApi([{ ...ANA, payments: [S4, F3] }], {
-      giveBackBookingPayment: vi.fn().mockRejectedValue(changed),
+      refundBookingPayment: vi.fn().mockRejectedValue(changed),
     });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([{ ...ANA, payments: [S4, F3] }])
@@ -373,7 +373,7 @@ describe("a refund refused", () => {
 
   it("booking.payments_changed when the payment no longer waits reads the list once, not again for the drop", async () => {
     const api = stubApi([ANA], {
-      giveBackBookingPayment: vi.fn().mockRejectedValue(changed),
+      refundBookingPayment: vi.fn().mockRejectedValue(changed),
     });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ANA])
@@ -392,7 +392,7 @@ describe("a refund refused", () => {
     registerCodeMessages({
       "authorization.not_permitted": { en: "You don't have permission to do that.", es: "" },
     });
-    const giveBackBookingPayment = vi
+    const refundBookingPayment = vi
       .fn()
       .mockRejectedValueOnce({
         code: "authorization.not_permitted",
@@ -414,7 +414,7 @@ describe("a refund refused", () => {
         return value;
       },
     };
-    const el = await mount(stubApi([ANA], { giveBackBookingPayment }), auth);
+    const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
     await press(el, "Cash refund €40.00");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
@@ -422,10 +422,10 @@ describe("a refund refused", () => {
     expect(signIn).not.toHaveBeenCalled();
 
     await press(el, "Cash refund €40.00");
-    await vi.waitFor(() => expect(giveBackBookingPayment).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(refundBookingPayment).toHaveBeenCalledTimes(2));
     expect(signIn).toHaveBeenCalledOnce();
     expect(signIn.mock.calls[0]![0].permission).toBe("sale.rectify");
-    expect(giveBackBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
+    expect(refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "40.00",
       invoiceNumber: "S/4",
     });
@@ -448,7 +448,7 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
 
   it("that went shows nothing", async () => {
     const api = stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }], {
-      giveBackBookingPayment: vi.fn().mockResolvedValue({
+      refundBookingPayment: vi.fn().mockResolvedValue({
         correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: true }],
       }),
     });

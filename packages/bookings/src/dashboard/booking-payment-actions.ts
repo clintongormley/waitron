@@ -77,7 +77,7 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
-/** Keep, or Cash refund: the same answer on No-show and Cancel. */
+/** Keep, or Cash refund: the answers on No-show and Cancel; Refund… offers only Cash refund. */
 type Choice = "keep" | "give_back";
 
 function close(
@@ -118,7 +118,7 @@ function sendChoice(
       deposit: choice,
     });
   const [{ saleId, left, invoiceNumber }] = waiting as [BookingPayment];
-  return api.giveBackBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber });
+  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber });
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */

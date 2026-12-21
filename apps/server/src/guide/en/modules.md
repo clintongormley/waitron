@@ -107,9 +107,8 @@ original's, shows the money you kept, less its VAT, under **Kept as compensation
 under **VAT the customer could ask back (EUR)**, or the money you refunded under **Refunded to the
 customer (EUR)**.
 
-A deposit is used by adding it to a bill. So when a bill takes off the payment of a **Booked** or
-**Seated** booking, and none of the booking's other payments is still waiting, the booking becomes
-**Completed** by itself.
+When a bill takes off the payment of a **Booked** or **Seated** booking, and none of the booking's
+other payments is still waiting, the booking becomes **Completed** by itself.
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 

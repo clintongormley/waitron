@@ -71,7 +71,7 @@ function api(after: Booking, overrides: Partial<BookingApi> = {}): BookingApi {
   return {
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValueOnce([ANA]).mockResolvedValue([after]),
-    giveBackBookingPayment: vi.fn().mockResolvedValue(ANSWER),
+    refundBookingPayment: vi.fn().mockResolvedValue(ANSWER),
     markNoShow: vi.fn().mockResolvedValue(ANSWER),
     cancelBooking: vi.fn().mockResolvedValue(ANSWER),
     ...overrides,
@@ -132,7 +132,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
           status: "completed",
           payments: [{ ...S4, waiting: false, left: null, usedOn: { table: "T2" } }],
         },
-        { giveBackBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }) },
+        { refundBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }) },
       ),
     }).then(async ({ el }) => (await flush(el), el));
     await openFrom(el, "refund-payment-sale-s4");
@@ -145,7 +145,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
       api: api(
         { ...ANA, payments: [REFUNDED] },
         {
-          giveBackBookingPayment: vi.fn().mockRejectedValue({ code: "booking.payments_changed" }),
+          refundBookingPayment: vi.fn().mockRejectedValue({ code: "booking.payments_changed" }),
         },
       ),
     }).then(async ({ el }) => (await flush(el), el));

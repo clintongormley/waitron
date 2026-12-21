@@ -150,11 +150,11 @@ describe("BookingApi — bookings", () => {
     });
   });
 
-  it("giveBackBookingPayment POSTs the amount and document number to that payment's give-back route", async () => {
-    const answer = { correctives: [{ saleId: "s-1", emailed: false }] };
+  it("refundBookingPayment POSTs the amount and document number to that payment's give-back route", async () => {
+    const answer = { correctives: [{ saleId: "s-1", invoiceNumber: "R/7", emailed: false }] };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     await expect(
-      api(fetchImpl as unknown as typeof fetch).giveBackBookingPayment("bk-1", "s-1", {
+      api(fetchImpl as unknown as typeof fetch).refundBookingPayment("bk-1", "s-1", {
         amount: "25.00",
         invoiceNumber: "S/4",
       }),
