@@ -1,3 +1,4 @@
+import { JoinWarnings } from "./floor-layout-warnings.js";
 import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
 import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
 import { needsModifierPicker } from "../state/order-line.js";
@@ -312,11 +313,10 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   static override styles = tableOrderStyleSheets;
-
+  readonly joinWarnings = new JoinWarnings(() => this.requestUpdate());
   @property({ attribute: false }) lines: TabLine[] = [];
   @property({ attribute: false }) linesRead?: Parameters<typeof linesCurrent>[1]["linesRead"];
-  /** ALL sellable products across the zone's menus: a tab may span several menus, and every line must
-   * still render its name whatever menu is shown. */
+  /** Include all menus so a bill can name dishes from menus other than the one on screen. */
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) menus: TillZoneMenu[] = [];
   @property({ attribute: false }) service: MenuState["service"] | null = {
@@ -1145,9 +1145,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #heldGroupIds?: ReadonlySet<string>;
-  /** The party's bill on screen, when {@link bills} lists it. */
   #shownBill: PartyBill | undefined;
-  /** Built with {@link groups}: every group, and the held ones, in position order. */
   #groupsInOrder: OrderGroup[] = [];
   #heldInOrder: OrderGroup[] = [];
 
@@ -1189,6 +1187,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    this.joinWarnings.retireStale();
     if (changed.has("printProblems"))
       this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
     if (changed.has("loading") || changed.has("serviceVisit")) this.#orderRead.watch(this.loading);
@@ -1490,13 +1489,14 @@ export class TillTableOrderScreen extends LitElement {
    * sheet covers the screen's head. */
   #notices(): TemplateResult | typeof nothing {
     const problem = printProblem(this);
-    if (this.billGone === null && problem === nothing) return nothing;
+    const joined = this.joinWarnings.render();
+    if (this.billGone === null && problem === nothing && joined === nothing) return nothing;
     return html`${
       this.billGone === null
         ? nothing
         : html`<p class="bill-gone" role="status" data-bill-gone>${this.billGone}</p>`
     }
-    ${problem}`;
+    ${joined} ${problem}`;
   }
 
   readonly #undo = new DraftUndo(this);

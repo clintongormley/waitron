@@ -1,3 +1,4 @@
+import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
 import { visuallyHiddenStyles, floorChipStyles, baseStyles } from "@waitron/ui";
@@ -478,6 +479,7 @@ export const tableOrderStyleSheets = [
   emptyReadMessageStyles,
   billMoneyNoticeStyles,
   ...tableOrderLoadingStyles,
+  tableWarningBandStyles,
   ...refusalLineStyles,
   flagChoiceStyles,
   dishDetailsWindowStyles,

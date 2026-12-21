@@ -1522,6 +1522,9 @@ On a touch screen, hold the table for a moment before dragging it. To join from 
 single table and let go to open its actions, then choose **Join tables**. Use **−** and **+** if the
 till asks how many seats the group has.
 
+When you join tables in **Tables** or from an order, the till warns you about upcoming bookings.
+Each warning shows the assigned table and start time. Joining leaves the assignments in **Bookings** unchanged.
+
 To take tables out of a group, open it and choose **Split tables…**. If the till asks which table
 the guests keep, choose that table. If there are tick boxes, tick the tables you want to take out.
 Choose **Split**. If two or more tables stay joined, set their seats in the next window and confirm.

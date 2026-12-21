@@ -249,6 +249,7 @@ export function mountTillTableRoutes(
       if (bookingSeating === undefined) return c.json(null);
       const booking = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
+        const warningsOnly = c.req.query("warningsOnly") === "1";
         const others = requireOtherTables(c.req.queries("withTableIds"), id);
         const selected = [id, ...others];
         const joins = tx
@@ -284,11 +285,11 @@ export function mountTillTableRoutes(
           !first ||
           selected.some((key) => !labels.has(key)) ||
           tables.some((t) => t.zoneId !== first.zoneId) ||
-          (await holdersOf(tx, ids)).size
+          (!warningsOnly && (await holdersOf(tx, ids)).size)
         )
           return null;
         const now = deps.clock.now().instant;
-        const card = others.length ? null : await bookingSeating.read(tx, now, id);
+        const card = warningsOnly || others.length ? null : await bookingSeating.read(tx, now, id);
         const window = await seatBookingWindow(tx, first.departmentId, now);
         const rows = window
           ? await bookingsInWindow(tx, deps.tableRemovals ?? [], ids, window)

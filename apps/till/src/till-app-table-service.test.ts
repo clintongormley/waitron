@@ -3827,24 +3827,36 @@ describe("A803 action results: the bill on screen after a table action", () => {
   });
 
   it("Join a seated table keeps the bill on screen, and the next draft names it", async () => {
+    const getSeatBooking = vi.fn().mockResolvedValue({
+      booking: null,
+      warnings: [{ guestName: "Garcia", tableLabel: "9", time: "21:30" }],
+    });
     let floorAfter = false;
     const t9 = { id: "t9", label: "9" };
+    const next = seated(
+      { id: "t4", label: "4" },
+      { id: "v-4", openingBillId: "wo-9", tableIds: ["t4"] },
+    );
     const { el } = await mountApp({
+      getSeatBooking,
       getTablesState: vi.fn(async () =>
         floorAfter
           ? [
-              seated(openTable, { revision: 4, openingBillId: null, tableIds: ["t2", "t9"] }),
-              seated(t9, { revision: 4, openingBillId: null, tableIds: ["t2", "t9"] }),
+              next,
+              seated(openTable, { revision: 4, openingBillId: null, tableIds: ["t2", "t9", "t3"] }),
+              seated(t9, { revision: 4, openingBillId: null, tableIds: ["t2", "t9", "t3"] }),
             ]
           : [
               openTable,
-              seated(t9, { id: "v-9", revision: 4, openingBillId: "wo-8", tableIds: ["t9"] }),
+              seated(t9, { id: "v-9", revision: 4, openingBillId: "wo-8", tableIds: ["t9", "t3"] }),
             ],
       ),
-      getPartyBills: vi.fn(async () =>
-        floorAfter
-          ? [partyBill("wo-8", "v-2", 1), partyBill("wo-7", "v-2", 2)]
-          : [partyBill("wo-7", "v-2", 1)],
+      getPartyBills: vi.fn(async (id: string) =>
+        id === "v-4"
+          ? [partyBill("wo-9", "v-4", 1)]
+          : floorAfter
+            ? [partyBill("wo-8", "v-2", 1), partyBill("wo-7", "v-2", 2)]
+            : [partyBill("wo-7", "v-2", 1)],
       ),
       listDrafts: destinationDrafts(() => !floorAfter),
       joinTables: vi.fn(async () => {
@@ -3859,9 +3871,21 @@ describe("A803 action results: the bill on screen after a table action", () => {
     await flush(el);
 
     expect(api.joinTables).toHaveBeenCalledOnce();
+    expect(getSeatBooking).toHaveBeenCalledWith("t9", ["t2", "t3"], "warningsOnly");
+    await vi.waitFor(() =>
+      expect(tableOrder(el)!.renderRoot.textContent).toContain(
+        fill(t("seat.booking_warning"), { guestName: "Garcia", tableLabel: "9", time: "21:30" }),
+      ),
+    );
     expect(tableOrder(el)!.orderId).toBe("wo-7");
     expect(banner(el)).toBeNull();
     expect(await nextSavedBill(el)).toBe("wo-7");
+    emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
+    await flush(el);
+    await openFromFloor(el, next);
+    expect(tableOrder(el)!.orderId).toBe("wo-9");
+    expect(tableOrder(el)!.renderRoot.textContent).not.toContain("Garcia");
   });
 
   it("Split a table giving away the bill on screen shows the staying party's lowest-numbered owing bill, and the next draft names it", async () => {

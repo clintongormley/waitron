@@ -5,6 +5,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-icon-button.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { nextMapJobMinute, pinLook, type PinLook } from "../state/floor-look.js";
@@ -33,7 +34,53 @@ function partyRows(tables: readonly TableState[], party: TableParty): TableState
   return rows.sort((a, b) => at(a) - at(b));
 }
 
+export function dismissibleWarning(content: ReturnType<typeof html>, close: () => void) {
+  return html`<div class="dismissible-warning">
+    ${content}
+    <wt-icon-button
+      icon="close-thin"
+      .label=${t("refusal.close_message")}
+      @click=${(event: Event) => {
+        const button = event.currentTarget as HTMLElement;
+        if (button.matches(":focus-within")) {
+          const screen = (button.getRootNode() as ShadowRoot).host as HTMLElement;
+          screen.tabIndex = -1;
+          screen.focus({ preventScroll: true });
+        }
+        close();
+      }}
+    ></wt-icon-button>
+  </div>`;
+}
+
 export const tableWarningBandStyles = css`
+  .dismissible-warning {
+    position: relative;
+  }
+  .dismissible-warning
+    :is(.table-warning-band[data-fill], .first-read-notice.inline[data-first-read-failed]) {
+    box-sizing: border-box;
+    min-block-size: var(--wt-tap-min);
+    padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
+  }
+  .dismissible-warning > wt-icon-button {
+    --wt-icon-tooltip-end: 1;
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+  }
+  .dismissible-warning > wt-icon-button:is(:focus-within, :hover) {
+    z-index: 1;
+  }
+  :host(till-floor-screen) .dismissible-warning > wt-icon-button {
+    --wt-icon-tooltip-above: 1;
+  }
+  .dismissible-warning > wt-icon-button::part(button) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--wt-color-text-muted);
+  }
   .table-warning-bands {
     display: grid;
     gap: var(--wt-space-2);

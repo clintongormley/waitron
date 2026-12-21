@@ -221,9 +221,38 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(drawnAt(el, "t1")).toBe(18);
     expect(refreshes.count).toBe(0);
 
+    expect(api.getSeatBooking).not.toHaveBeenCalled();
+    api.getSeatBooking.mockResolvedValue({
+      booking: null,
+      warnings: [
+        { guestName: "Garcia", tableLabel: "2", time: "21:30" },
+        { guestName: "Smith", tableLabel: "1", time: "22:00" },
+      ],
+    });
     answer();
     await settle(el);
     expect(refreshes.count).toBe(1);
+    expect(api.getSeatBooking).toHaveBeenCalledWith("t2", ["t1"], "warningsOnly");
+    await vi.waitFor(() =>
+      expect(el.renderRoot.textContent).toContain("Booking “Garcia” starts on 2 at 21:30."),
+    );
+    const close = el.renderRoot.querySelector<HTMLElement>(
+      '.table-warning-bands wt-icon-button[icon="close-thin"]',
+    );
+    expect(close).toBeTruthy();
+    await userEvent.keyboard("{Tab}");
+    close!.focus();
+    await document.fonts.ready;
+    const label = close!.shadowRoot!.querySelector(".icon-tooltip")!.getBoundingClientRect();
+    const button = close!.getBoundingClientRect();
+    expect(label.width).toBeGreaterThan(0);
+    expect(label.right).toBeLessThanOrEqual(button.right);
+    expect(label.bottom).toBeLessThanOrEqual(button.top);
+    close!.click();
+    await settle(el);
+    expect(el.renderRoot.textContent).not.toContain("Garcia");
+    expect(el.renderRoot.textContent).toContain("Smith");
+    expect(el.matches(":focus")).toBe(true);
     expect(refusal(el)).toBeNull();
   });
 
@@ -525,6 +554,89 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(drawnAt(el, "F2")).toBe(20);
   });
 
+  it.each(["move", "operator"])(
+    "handles a pending Join warning across a table move or staff change (%s)",
+    async (change) => {
+      const api = stubApi();
+      let answer!: () => void;
+      api.getSeatBooking.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              booking: null,
+              warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+            });
+        }),
+      );
+      const el = await mount(
+        [planned("t1", 2, {}, "1", P), planned("t2", 20, { fixed: true }), planned("t3", 30)],
+        api,
+      );
+      await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
+      expect(api.getSeatBooking).toHaveBeenCalledOnce();
+      if (change === "move") {
+        await drop(el, { tableId: "t3", x: 26, y: 3, targetId: null });
+        expect(api.moveToday).toHaveBeenCalledOnce();
+      } else el.operatorSession++;
+      await el.updateComplete;
+      answer();
+      await settle(el);
+      if (change === "move") {
+        expect(el.renderRoot.textContent).toContain("Garcia");
+        el.renderRoot.querySelector<HTMLElement>(".table-warning-bands wt-icon-button")!.click();
+        await el.updateComplete;
+      }
+      expect(el.renderRoot.textContent).not.toContain("Garcia");
+    },
+  );
+
+  it("removes the previous Close button while the next successful Join checks bookings", async () => {
+    const api = stubApi();
+    const warning = {
+      booking: null,
+      warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+    };
+    let answer!: () => void;
+    api.getSeatBooking.mockResolvedValueOnce(warning).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () => resolve(warning);
+      }),
+    );
+    const el = await mount(
+      [
+        planned("t1", 2, {}, "1", P),
+        planned("t2", 20, { fixed: true }),
+        planned("t3", 30, { fixed: true }),
+      ],
+      api,
+    );
+    await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
+    expect(el.renderRoot.textContent).toContain("Garcia");
+    await drop(el, { tableId: "t3", x: 5, y: 3, targetId: "t1" });
+    expect(api.getSeatBooking).toHaveBeenCalledTimes(2);
+    expect(el.renderRoot.textContent).not.toContain("Garcia");
+    answer();
+    await settle(el);
+    expect(el.renderRoot.textContent).toContain("Garcia");
+  });
+
+  it("retries a failed booking read without joining the seated guests twice", async () => {
+    const api = stubApi();
+    api.getSeatBooking.mockRejectedValueOnce(new TypeError());
+    const el = await mount([planned("t1", 2, {}, "1", P), planned("t2", 20, { fixed: true })], api);
+    await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
+    await settle(el);
+    expect(api.joinTables).toHaveBeenCalledOnce();
+    expect(api.getSeatBooking).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(el.renderRoot.textContent).toContain(t("seat.bookings_failed")));
+    expect(el.renderRoot.querySelector('[role="status"] [role="alert"]')).toBeNull();
+    el.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await settle(el);
+    expect(api.getSeatBooking).toHaveBeenCalledTimes(2);
+    expect(api.joinTables).toHaveBeenCalledOnce();
+    expect(el.renderRoot.textContent).not.toContain(t("seat.bookings_failed"));
+  });
+
   it("a join without a merge is not asked for seats", async () => {
     const api = stubApi();
     api.joinTables.mockRejectedValueOnce(seatsRefusal);
@@ -538,6 +650,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(refusal(el)).toBe("The number of seats for the joined tables is missing.");
+    expect(api.getSeatBooking).not.toHaveBeenCalled();
   });
 
   it("without an api a join sends nothing and draws nothing new", async () => {
@@ -771,6 +884,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     it("two free unfixed tables still merge", async () => {
       const api = stubApi();
+      api.getSeatBooking.mockResolvedValue({
+        booking: null,
+        warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+      });
       const el = await mount([planned("t1", 2), planned("t2", 20)], api, prepay);
       await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
       expect(api.mergeToday).not.toHaveBeenCalled();
@@ -780,6 +897,8 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
       await settle(el);
 
       expect(api.mergeToday).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(el.renderRoot.textContent).toContain("Garcia"));
+      expect(api.getSeatBooking).toHaveBeenCalledWith("t1", ["t2"], "warningsOnly");
       expect(refusal(el)).toBeNull();
     });
   });

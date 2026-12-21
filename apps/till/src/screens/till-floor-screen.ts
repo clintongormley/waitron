@@ -1,3 +1,4 @@
+import { tableWarningBandStyles } from "../widgets/table-status.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { draftMarkAt } from "../state/table-precedence.js";
@@ -114,6 +115,7 @@ export class TillFloorScreen extends LitElement {
     floorJobListStyles,
     floorTablePressStyles,
     firstReadNoticeStyles,
+    tableWarningBandStyles,
     floorMapStyles,
     floorRefusalStyles,
     floorOverviewStyles,
@@ -729,6 +731,7 @@ export class TillFloorScreen extends LitElement {
                 )
           }
         </div>
+        ${this.#layoutEdits.warnings.render()}
         ${this.#showAllZones ? nothing : this.#layoutEdits.layoutBanner(activeKey)}
         ${
           refusedZone === undefined

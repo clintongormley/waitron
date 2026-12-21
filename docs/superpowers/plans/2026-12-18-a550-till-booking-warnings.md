@@ -31,7 +31,37 @@ Run each named case red, implement, then rerun the file with `pnpm --filter @wai
 - [ ] Add a private zone warning read in `floor-today-api.ts` and the same till client. Test “Update checks offered Dinner, Reset recorded Lunch” in `floor-today-api.test.ts` using server `floor-layout-due.ts`’s `zoneLayoutsOn` or `recordedOnto`. Export `followersOf` in `floor-plan.ts` to map `planOf`/`layoutTables` to `floor-revision.ts`’s `readRoomPlans`. Reuse `affectedTables` with an option to skip position. Compare presence, effective label and group members by physical ID. Ignore position and rotation alone.
 - [ ] In a new `screens/floor-layout-warnings.ts` called by `screens/till-floor-layout-edits.ts`, check on opening Reset or tapping Update. Keep one Reset prompt. Mark Update busy and proceed directly only if clear. Otherwise use `openPlanAction` with “Update layout”, Cancel and primary Update. Test “Cancel writes nothing, confirm sends once with original revision” in `till-app-floor-layout.test.ts`.
 
-**3. Join (25–45 product lines, 15–30 test lines)**
+### 3. Join
+
+Watcher clearance (Lane F questions, 21 Dec 2026 at 06:59). Seat skips occupied tables.
+For Join, add a warnings-only option to the same read. Keep session, zone and room checks.
+Return no arrival card. Keep the occupied Seat privacy case unchanged and test the exact
+warnings-only response, client query and warning after a successful Join with guests.
+
+Watcher clearance (Lane F questions, 21 Dec 2026 at 07:13). Include the free-table
+merge and the order screen's Join in this slice. Reuse the same strips, retry and Close
+in the order header beside existing warnings. A later move must leave the warning visible.
+Test free-table Join on the floor and occupied Join in the order screen, with pictures of both screens.
+
+Land-check:
+product: 25-140
+tests: 15-140
+files:
+- apps/server/src/till-table-routes.ts
+- apps/server/src/floor-today-seat-api.test.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/api/client.test.ts
+- apps/till/src/screens/*floor*.ts
+- apps/till/src/screens/table-bill-actions.ts
+- apps/till/src/screens/till-table-order-screen.ts
+- apps/till/src/screens/table-order-screen-styles.ts
+- apps/till/src/till-app-table-service.test.ts
+- apps/server/src/guide/*/table-service.md
+- docs/backlog*.md
+- docs/backlog/till.md
+- docs/developers/shared-pieces.md
+- docs/superpowers/plans/2026-12-18-a550-till-booking-warnings.md
+
 
 - [ ] After a successful Join in `screens/till-floor-layout-edits.ts`, show the same warnings for the joined tables without another step. Check that the warning follows success in `screens/till-floor-screen.today-joins.test.ts`.
 
