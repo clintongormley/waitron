@@ -43,7 +43,7 @@ export class TillScreenBodies {
       this.options.app.requestUpdate();
     };
     return finishOverpaidSheet({
-      handOverTitle: fill(t("waiting.hand_over_title"), {
+      handOverTitle: fill(t(row.label ? "waiting.hand_over_named" : "waiting.hand_over_title"), {
         order: row.label || orderLabelFor(row.orderNumber),
       }),
       paid: [],
@@ -63,12 +63,13 @@ export class TillScreenBodies {
             close();
             this.options.refundCounter(excess);
           },
-          keep: this.options.bill.permissions.includes("payment.take")
-            ? () => {
-                close();
-                void this.options.keepCounter({ overpaid: excess });
-              }
-            : undefined,
+          keep:
+            balance.status !== "settled" && this.options.bill.permissions.includes("payment.take")
+              ? () => {
+                  close();
+                  void this.options.keepCounter({ overpaid: excess });
+                }
+              : undefined,
         },
       ],
     });

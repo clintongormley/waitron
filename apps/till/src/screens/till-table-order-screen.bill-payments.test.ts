@@ -551,6 +551,12 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       `Bill 1 · ${money("5.00")} overpaid`,
     );
     expect(el.shadowRoot!.querySelector("[data-overpaid] p:not([data-closes-bill])")).toBeNull();
+    const note = getComputedStyle(el.shadowRoot!.querySelector("[data-closes-bill]")!);
+    expect([note.textAlign, note.fontSize, note.marginBlockStart]).toEqual([
+      "center",
+      "12px",
+      "12px",
+    ]);
     expect(text(el.shadowRoot!.querySelector("[data-overpaid] [data-closes-bill]"))).toBe(
       `Either one closes Bill 1 at ${money("10.00")}.`,
     );

@@ -184,6 +184,33 @@ describe("bill money notices", () => {
     );
   });
 
+  it.each([false, true])(
+    "omits the promise when one refund falls short (advance %s)",
+    (advance) => {
+      overpaid({
+        closeLabel: "Bill 1",
+        balance: balance({
+          payments: [
+            paymentOf({ applied: "3.00", tendered: "3.00" }),
+            {
+              ...card("12.00"),
+              ...(advance ? { hasTicket: true as const, left: "12.00", tipLeft: "0.00" } : {}),
+            },
+          ],
+        }),
+      });
+      expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
+      expect(host.querySelector("[data-closes-bill]")).toBeNull();
+    },
+  );
+
+  it("hides Keep on a settled bill with an overpayment", () => {
+    overpaid({ balance: balance({ status: "settled" }), closeLabel: "Bill 1" });
+    expect(host.querySelector("[data-overpaid]")).not.toBeNull();
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(host.querySelector("[data-closes-bill]")).toBeNull();
+  });
+
   it("explains that either action closes a mixed bill", () => {
     overpaid({
       balance: balance({

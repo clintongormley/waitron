@@ -111,7 +111,6 @@ export interface FinishTableHost {
 
 interface OverpaidFinish {
   context: Pick<BillComposition, "api" | "partyId" | "session" | "visit">;
-  kept: Map<string, string>;
   balances: Map<string, BillBalance | undefined>;
   activity?: "reading" | "settling";
   refunding: boolean;
@@ -229,7 +228,6 @@ export class FinishTable {
   async #openOverpaid(asked: BillComposition, rereadFloor = false): Promise<void> {
     const open: OverpaidFinish = {
       context: asked,
-      kept: new Map(),
       balances: new Map(),
       refunding: false,
       error: "",
@@ -318,7 +316,7 @@ export class FinishTable {
           return;
         }
         open.refunding = false;
-      } else if (await this.host.keepTip({ overpaid: excess })) open.kept.set(id, excess);
+      } else await this.host.keepTip({ overpaid: excess });
     }
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     const error = this.host.readError();
@@ -356,11 +354,13 @@ export class FinishTable {
     return finishOverpaidSheet({
       table: this.host.tableTitle(),
       paid: bills
-        .filter((bill) => bill.status === "settled" && !bill.leftUnpaid)
+        .filter(
+          (bill) => bill.status === "settled" && !bill.leftUnpaid && overpaidOf(bill) === null,
+        )
         .map((bill) => ({
           label: billNumberLabel(bill),
           total: bill.total,
-          kept: open.kept.get(bill.workingOrderId),
+          kept: bill.keptTip,
         })),
       blocks,
       busy: open.activity === "settling",

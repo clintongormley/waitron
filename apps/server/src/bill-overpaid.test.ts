@@ -491,6 +491,15 @@ describe("A1515 a bill left owing less than it was paid", () => {
       status: 409,
       json: { code: "working_order.not_open", params: { workingOrderId: billId } },
     });
+    const listed = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/parties/${party.partyId}/bills`,
+    );
+    expect(listed.json).toContainEqual(
+      expect.objectContaining({ workingOrderId: billId, keptTip: "5.00" }),
+    );
     expect(await paymentOf(card)).toEqual({ applied: "0.00", tip: "3.00" });
     expect(await paymentOf(cash)).toEqual({ applied: "10.00", tip: "2.00" });
     expect(await invoicesOf(billId)).toEqual(["10.00"]);

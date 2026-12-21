@@ -26,6 +26,8 @@ export const galicianCorrections = {
   "bill_refund.done_card": "Devolvéronse {amount} á tarxeta.",
   "bill_refund.done_cash": "Devolvéronse {amount}. Entrégalle o importe en efectivo ao cliente.",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
+  "bill_refund.tip_on_advance":
+    "Parte do pagado de máis ten o seu propio tícket e non se pode deixar de propina.",
   "bill_refund.excess_on_advance": "O importe de máis corresponde a un pagamento á conta.",
   "bill_refund.failed":
     "Non se completou a devolución de {amount} á tarxeta. Non se devolveu nada.",

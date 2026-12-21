@@ -40,6 +40,7 @@ import {
   billPaymentsNotice,
   billWriteError,
   counterError,
+  tipOnAdvance,
   lineWriteError,
   tableWriteError,
   zoneLoadError,
@@ -5881,12 +5882,11 @@ export class TillApp extends LitElement {
         signal: limit.signal,
       });
     } catch (error) {
-      const tip = checkWording("tip");
-      if (
-        !this.#tableChecks.hasLeftOrder(billId, visit) &&
-        !this.#billDiscounts.ask(error, { counter: false, wording: tip })
-      )
-        await this.#tableChecks.onTableRefusal(error);
+      if (!this.#tableChecks.hasLeftOrder(billId, visit)) {
+        if (tipOnAdvance(error)) this.errorKey = "bill_refund.tip_on_advance";
+        else if (!this.#billDiscounts.ask(error, { counter: false, wording: checkWording("tip") }))
+          await this.#tableChecks.onTableRefusal(error);
+      }
     } finally {
       limit.done();
       this.overpaidBusy = false;
@@ -5909,12 +5909,11 @@ export class TillApp extends LitElement {
         signal: limit.signal,
       });
     } catch (error) {
-      const tip = checkWording("tip");
-      if (
-        !this.#hasLeftCounterOrder(id, session) &&
-        !this.#billDiscounts.ask(error, { counter: true, wording: tip })
-      )
-        this.errorKey = counterError(error, "sale.error");
+      if (!this.#hasLeftCounterOrder(id, session)) {
+        if (tipOnAdvance(error)) this.errorKey = "bill_refund.tip_on_advance";
+        else if (!this.#billDiscounts.ask(error, { counter: true, wording: checkWording("tip") }))
+          this.errorKey = counterError(error, "sale.error");
+      }
     } finally {
       limit.done();
       this.overpaidBusy = false;

@@ -1,4 +1,7 @@
-import type { Transaction } from "@waitron/db";
+import { eq, inArray, sum } from "drizzle-orm";
+import { billKeptTips, billPayments, type Transaction } from "@waitron/db";
+import { centsToDecimal } from "@waitron/shared";
+import { money } from "./bill-allocation.js";
 import { withUnsentAmounts } from "./bill-unsent-amounts.js";
 import { bookingPaymentWaitsAtParty } from "./booking-advance-waiting.js";
 import type { Logger } from "./logger.js";
@@ -44,7 +47,21 @@ export async function readTillPartyBills(
     tx,
     await withReopenedMoney(tx, await withUnsentAmounts(tx, cfg, log, partyId, read), reopened),
   );
+  const settled = priced
+    .filter((bill) => bill.status === "settled")
+    .map((bill) => bill.workingOrderId);
+  const kept = new Map<string, string>();
+  if (settled.length) {
+    const shares = await tx
+      .select({ id: billPayments.workingOrderId, amount: sum(billKeptTips.amount).mapWith(Number) })
+      .from(billPayments)
+      .innerJoin(billKeptTips, eq(billPayments.id, billKeptTips.billPaymentId))
+      .where(inArray(billPayments.workingOrderId, settled))
+      .groupBy(billPayments.workingOrderId);
+    for (const share of shares) kept.set(share.id, money(centsToDecimal(share.amount)));
+  }
   return priced.map((bill) => ({
+    ...(kept.has(bill.workingOrderId) ? { keptTip: kept.get(bill.workingOrderId)! } : {}),
     ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
     ...reopen.get(bill.workingOrderId)!,
   }));

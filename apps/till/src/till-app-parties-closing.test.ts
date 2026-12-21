@@ -2140,7 +2140,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       getPartyBills: vi.fn(async () =>
         [tabBill, checkBill].map((bill) => {
           const { status, overpaid, outstanding } = balances[bill.workingOrderId]!;
-          return { ...bill, hasPayments: true, status, overpaid, outstanding };
+          return {
+            ...bill,
+            hasPayments: true,
+            status,
+            overpaid,
+            outstanding,
+            ...(status === "settled"
+              ? { keptTip: bill.workingOrderId === "wo-check" ? "6.00" : "2.00" }
+              : {}),
+          };
         }),
       ),
       getBillBalance: vi.fn(async (id: string) => balances[id]),
@@ -2220,6 +2229,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect
       .poll(() => button(`${second} [data-keep-as-tip]`)?.textContent?.trim())
       .toBe("Keep €6.00 as tip");
+    vi.mocked(api.keepOverpaidAsTip).mockRejectedValueOnce({ code: "bill.below_advances" });
+    button(`${second} [data-keep-as-tip]`)!.click();
+    await expect
+      .poll(() => sheet()?.querySelector("wt-form-actions")?.error)
+      .toBe("Part of the overpayment has its own receipt and cannot be kept as a tip.");
+    await expect.poll(() => button(`${second} [data-keep-as-tip]`)?.disabled).toBe(false);
     const refusal = codeMessage("bill.overpaid_changed");
     vi.mocked(api.keepOverpaidAsTip).mockRejectedValueOnce({
       code: "bill.overpaid_changed",
@@ -2369,6 +2384,39 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
     },
   );
+
+  it("shows a previously kept amount when Finish opens", async () => {
+    const { el } = await mountFinish({
+      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      getPartyBills: vi.fn().mockResolvedValue([
+        { ...tabBill, outstanding: "-5.00", overpaid: "5.00", hasPayments: true },
+        {
+          ...checkBill,
+          status: "settled",
+          outstanding: "0.00",
+          hasPayments: true,
+          keptTip: "6.00",
+        },
+      ]),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          total: "14.00",
+          received: "19.00",
+          outstanding: "-5.00",
+          overpaid: "5.00",
+          payments: [paymentOf({ applied: "19.00" })],
+        }),
+      ),
+    });
+    await openFinish(el);
+    await expect
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector("[data-finish-overpaid]")?.querySelector("wt-menu-row")
+            ?.value,
+      )
+      .toBe("€6.00 kept as tip");
+  });
 
   it("closes Finish's overpaid question at once on Escape, and it slides away", async () => {
     const balance = balanceOf({

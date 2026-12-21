@@ -1406,7 +1406,7 @@ async function sentWaitingOrder(
             paid() === "no"
               ? [
                   {
-                    ...row(overpaid ? { status: undefined } : {}),
+                    ...row(overpaid ? { status: undefined, label: "Ana" } : {}),
                     partyId: null,
                     billNumber: null,
                     billName: null,
@@ -1563,6 +1563,7 @@ it("asks about the excess before handing over an overpaid Ready order", async ()
     "overpaid",
   );
   const sheet = el.shadowRoot!.querySelector("[data-hand-over-overpaid]")!;
+  expect(sheet.querySelector("h2")?.textContent).toBe("Hand over Ana’s order");
   expect(sheet.textContent).toContain("This order is overpaid");
   expect(sheet.querySelector("[data-give-back]")).not.toBeNull();
   expect(api.markCollected).not.toHaveBeenCalled();

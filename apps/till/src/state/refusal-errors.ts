@@ -222,6 +222,10 @@ function periodRefusal(error: unknown): CounterError | undefined {
   return { code, ...(typeof menuId === "string" ? { menuId } : {}) };
 }
 
+export function tipOnAdvance(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === "bill.below_advances";
+}
+
 export function counterError(error: unknown, fallback: StringKey): CounterError {
   const recovery = recoveryRefusalOf(error);
   if (recovery !== undefined) return recovery;

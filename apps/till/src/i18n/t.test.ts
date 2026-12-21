@@ -453,3 +453,9 @@ it.each(["ca-ES", "gl-ES"] as const)(
       expect(t(key, locale)).not.toBe(t(key, "en"));
   },
 );
+
+it("uses the Valencian wording for an overpaid order at handover", () => {
+  expect(t("waiting.overpaid", "ca-ES-valencia")).toBe(
+    "En esta comanda s’han pagat {amount} de més.",
+  );
+});
