@@ -112,13 +112,19 @@ export async function submitFiscalReadiness(args: {
     const existing = await db.execute<{ count: number }>(sql`
       select count(*) as count from sales
     `);
-    // A refused certificate leaves the record pending. Only a terminal record refusal
-    // needs a new sample in the retained test venue.
-    if (
-      existing.rows[0]!.count === 0 ||
-      (await args.contribution.readinessRejections?.(db, venue.nodeId, "latest-record-only"))
-        ?.length
-    ) {
+    const sample =
+      args.captureReply && existing.rows[0]!.count > 0
+        ? await args.contribution.readinessSampleState?.(db, venue.nodeId)
+        : undefined;
+    if (sample === "conflict") {
+      const rejections = await args.contribution.readinessRejections?.(
+        db,
+        venue.nodeId,
+        "latest-record-only",
+      );
+      return { status: "rejected", rejections };
+    }
+    if (existing.rows[0]!.count === 0 || sample === "fresh") {
       const now = (args.now ?? (() => new Date()))();
       await withIssuanceTransaction(db, async (tx) => {
         const clock = await prepareIssueClock(tx, { nodeId: venue.nodeId }, args.clock());

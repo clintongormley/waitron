@@ -42,7 +42,7 @@ const venue: VenueRequest = {
   admin: { displayName: "Admin", email: "admin@example.test", pinHash: "pin", passwordHash: "pw" },
 };
 
-it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refusals) => {
+async function sampleRunner(refusals = 0) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-verifactu-"));
   dirs.push(stateDir);
   const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
@@ -52,13 +52,15 @@ it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refus
   const aeat = createFakeAeat({ serverNow: now });
   const real = aeat.client();
   let sent = 0;
+  const keys: string[] = [];
   const refusesFirst: VerifactuClient = {
     submit: async (header, records) => {
-      if (sent > 0) expect(waits).toEqual([17_000]);
+      if (refusals && sent > 0) expect(waits).toEqual([17_000]);
       sent += records.length;
       for (const entry of records) {
         const record: RegistroAlta | RegistroAnulacion =
           "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
+        keys.push(keyOf(record));
         if (sent <= refusals) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
       }
       return { ...(await real.submit(header, records)), TiempoEsperaEnvio: 17 };
@@ -113,22 +115,72 @@ it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refus
     now: () => now,
   };
 
+  return { args, now, waits, keys, aeat, sent: () => sent };
+}
+
+function renamed(args: Parameters<typeof submitFiscalReadiness>[0]) {
+  const legalName = "Changed SL";
+  return {
+    ...args,
+    venue: { ...args.venue, legalName },
+    readinessInput: { ...args.readinessInput, legalName },
+  };
+}
+
+it("sends a fresh sample when returning to an accepted legal name", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { args, now, aeat, keys } = await sampleRunner();
+    for (const input of [args, renamed(args), args]) {
+      expect(await submitFiscalReadiness(input)).toEqual({ status: "accepted" });
+      vi.setSystemTime(Date.now() + 120_000);
+      now.setTime(now.getTime() + 120_000);
+      aeat.setServerNow(now);
+    }
+    expect(new Set(keys).size).toBe(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("returns the original duplicate refusal without another send after a conflict", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-20T12:00:02Z"));
+    const { args, keys, aeat } = await sampleRunner();
+    expect(await submitFiscalReadiness(args)).toEqual({ status: "accepted" });
+    aeat.dropRegistroDuplicadoDetail(keys[0]!);
+    vi.setSystemTime(Date.now() + 2000);
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-conflict-"));
+    dirs.push(stateDir);
+    const other = { ...renamed(args), stateDir };
+    const refusal = await submitFiscalReadiness(other);
+    expect(refusal).toMatchObject({ status: "rejected", rejections: [{ code: "3000" }] });
+    expect(await submitFiscalReadiness(other)).toEqual(refusal);
+    expect(keys).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refusals) => {
+  const { args, waits, now, sent } = await sampleRunner(refusals);
   const result = await submitFiscalReadiness(args);
-  expect(sent).toBe(1);
+  expect(sent()).toBe(1);
   expect(result).toEqual({
     status: "rejected",
     rejections: [{ code: "1161", message: "Valor incorrecto" }],
   });
   for (let attempt = 2; attempt <= refusals; attempt++) {
     expect(await submitFiscalReadiness(args)).toEqual(result);
-    expect(sent).toBe(attempt);
+    expect(sent()).toBe(attempt);
     expect(waits).toEqual([17_000]);
     waits.length = 0;
     now.setSeconds(now.getSeconds() + 17);
   }
   const retry = await submitFiscalReadiness({ ...args, venue: { ...venue, name: "Corrected" } });
   expect(waits).toEqual([17_000]);
-  expect(sent).toBe(refusals + 1);
+  expect(sent()).toBe(refusals + 1);
   expect(retry).toEqual({ status: "accepted" });
 });
 

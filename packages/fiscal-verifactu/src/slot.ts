@@ -1,4 +1,5 @@
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { readActiveConflicts } from "./conflict-evidence.js";
 import { tableExists } from "@waitron/db";
 import { hasCode, isAppError } from "@waitron/shared";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -61,6 +62,15 @@ export const FISCAL_SLOT: FiscalContribution = {
       .where(or(isNull(verifactuRecords.entorno), ne(verifactuRecords.entorno, "production")))
       .limit(1);
     return rows.length > 0;
+  },
+  readinessSampleState: async (db, nodeId) => {
+    if ((await readActiveConflicts(db, nodeId)).length) return "conflict";
+    const pending = await db
+      .select({ id: verifactuSubmissions.registroId })
+      .from(verifactuSubmissions)
+      .where(inArray(verifactuSubmissions.estado, ["pendiente", "enviando"]))
+      .limit(1);
+    return pending.length ? "pending" : "fresh";
   },
   readinessRejections: async (db, nodeId, scope) => {
     const refused =
