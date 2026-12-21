@@ -77,7 +77,8 @@ by the answers):
 - **The rest of "who did what" in the download** (design §2.1 row s12). What is left:
   - **The core columns** the guard in `apps/server/src/personal-data-actions.coverage.test.ts`
     lists as missing from the download include the person who chose how to handle an
-    unanswered card payment (`bill_payments.reader_chosen_by`) and the actors in
+    unanswered card payment (`bill_payments.reader_chosen_by`), the person who kept an
+    overpayment as a tip (`bill_kept_tips.kept_by`) and the actors in
     `sales`, `invoice_corrections`,
     `invoice_deliveries`, `invoice_pdf_downloads`, `device_invoice_save_operations`,
     `document_delivery_requests` and `document_page_reprints`.

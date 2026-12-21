@@ -80,6 +80,7 @@ const NOT_YET_REASON =
 const NOT_YET: Record<string, string> = Object.fromEntries(
   [
     "advance_outcomes.recorded_by",
+    "bill_kept_tips.kept_by",
     "bill_payments.reader_chosen_by",
     "device_invoice_save_operations.person_id",
     "document_delivery_requests.person_id",
