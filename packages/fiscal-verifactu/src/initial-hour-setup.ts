@@ -119,6 +119,7 @@ export function createHourInitialSetup(
   const candidates = new WeakSet<object>();
   return {
     ...base,
+    browserPublicationFromLocalCommit: true,
     configure: undefined,
     resolutionEvidence: () => ({ files: [], directories: [] }),
     async commandRecoveryDocument(context, imported, document) {
