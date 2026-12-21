@@ -461,7 +461,7 @@ export class TillPassScreen extends LitElement {
     const places = card.orders.flatMap((order) => {
       const name = order.counter
         ? order.billName
-        : passOrderPlace({ ...order, billName: undefined });
+        : passOrderPlace(card.party ? { ...order, billName: undefined } : order);
       return name ? [name] : [];
     });
     const label = [kitchenUndoPlace(card.orders, places), passCourses(card.items)]

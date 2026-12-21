@@ -225,6 +225,28 @@ describe("A773 pass screen: levers", () => {
     );
   });
 
+  it("keeps the counter order name after the destination table in Undo", async () => {
+    const card = passCard({
+      orders: [
+        {
+          ...passCard().orders[0]!,
+          tableLabel: "Table 4",
+          tableShortNames: ["T4"],
+          billName: "Ana",
+        },
+      ],
+    });
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+    });
+    await press(el, '[data-ready="order-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+      "T4 · Ana · Mains moved to Ready",
+    );
+  });
+
   it.each(["T4", "T5"])(
     "names each table once for two named bills including %s",
     async (second) => {
