@@ -12857,6 +12857,29 @@ describe("till-app: merging a bill set for a full invoice", () => {
       ]);
       expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
     });
+
+    it("a Keep or Discard answer sent after the bill was set for a full invoice does not ask the full-invoice question", async () => {
+      let bills: PartyBill[] = [tabBill, checkBill];
+      const el = await mergeCheckInto([], {
+        getPartyBills: vi.fn(async () => bills),
+        mergeBills: vi
+          .fn()
+          .mockImplementationOnce(async () => {
+            bills = [tabBill, acmeCheck];
+            throw unanswered;
+          })
+          .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 }),
+      });
+
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(question(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+      expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
+    });
   });
 });
 
