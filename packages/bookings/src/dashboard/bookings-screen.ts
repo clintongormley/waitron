@@ -57,7 +57,14 @@ import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
-import { paymentLine, paymentStateLine } from "./booking-payment-row.js";
+import {
+  emailHeading,
+  paymentLine,
+  paymentMenuItems,
+  paymentPanel,
+  paymentStateLine,
+  type PaymentHandlers,
+} from "./booking-payment-row.js";
 import {
   asksBeforeClosing,
   closeBooking,
@@ -86,12 +93,6 @@ function refusalOf(error: unknown): PaymentRefusal {
   return typeof params === "object" && params !== null
     ? { code: codeOf(error), params: params as Record<string, unknown> }
     : { code: codeOf(error) };
-}
-
-function emailHeading(payment: BookingPayment): string {
-  const key =
-    payment.kind === "full" ? "payment.email_heading_full" : "payment.email_heading_ticket";
-  return t(key).replace("{number}", () => payment.invoiceNumber);
 }
 
 type BookingLinkRefusal = "missing" | "unavailable";
@@ -670,12 +671,7 @@ export class BookingsScreen extends LitElement {
               >`
             : nothing
       }
-      ${b.payments.map(
-        (payment) =>
-          html`<wt-button icon="menu-resend" @click=${() => this.#openEmail(b.id, payment)}
-            >${emailHeading(payment)}…</wt-button
-          >`,
-      )}
+      ${paymentMenuItems(b, this.#paymentHandlers(b))}
       ${
         b.status === "booked"
           ? rowActionTail(true, [
@@ -754,7 +750,7 @@ export class BookingsScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.#renderPayments(b)}
+      ${paymentPanel(b, this.invoicePreviewHref, this.#paymentHandlers(b))}
     </wt-card>`;
   }
 
@@ -814,27 +810,8 @@ export class BookingsScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderPayments(b: Booking): TemplateResult | typeof nothing {
-    if (b.payments.length === 0) return nothing;
-    return html`<div class="payments">
-      ${b.payments.map(
-        (payment) =>
-          html`<div class="payment">
-            <span class="payment-text">
-              <span class="payment-line" data-test="payment-line"
-                >${paymentLine(payment, this.invoicePreviewHref)}</span
-              >${paymentStateLine(payment, "panel")}
-            </span>
-            <wt-button
-              size="sm"
-              variant="secondary"
-              data-test=${`email-payment-${payment.saleId}`}
-              @click=${() => this.#openEmail(b.id, payment)}
-              >${t("payment.email")}</wt-button
-            >
-          </div>`,
-      )}
-    </div>`;
+  #paymentHandlers(b: Booking): PaymentHandlers {
+    return { email: (payment) => this.#openEmail(b.id, payment) };
   }
 
   #readPanel() {
