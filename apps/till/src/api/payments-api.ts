@@ -661,6 +661,22 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
+  attestRestoredCard(
+    bill: string,
+    id: string,
+    body: {
+      outcome: "received" | "failed";
+      note: string;
+      override: { personId: string; pin: string };
+    },
+  ): Promise<{
+    outcome: "received" | "not_charged";
+    invoiceNumber?: string;
+    advanceSaleId?: string;
+  }> {
+    return this.#request(`/api/working-orders/${bill}/payments/${id}/attest`, "POST", body);
+  }
+
   /** How a payment would split between the bill, change and tip, writing nothing →
    * `POST /api/working-orders/:id/payments/preview`. Refuses as the payment would. */
   previewBillPayment(

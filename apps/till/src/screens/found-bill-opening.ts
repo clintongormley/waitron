@@ -611,6 +611,7 @@ export class FoundBillOpening {
     signal: AbortSignal,
     reopened?: { paid: boolean },
     paymentRead?: AbortSignal,
+    notCharged?: string,
   ) {
     const h = this.host;
     const session = h.operatorSession();
@@ -639,9 +640,24 @@ export class FoundBillOpening {
       const row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
       if (!current()) return;
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
+      const restored =
+        pending === undefined &&
+        row.restoredCardIds?.length &&
+        h.capabilities().includes("integrated-card-payment") &&
+        h.permissions().includes("payment.take")
+          ? (await api.getBillBalance(workingOrderId, { signal })).payments.flatMap(
+              (payment, index) =>
+                payment.state === "pending" && row.restoredCardIds!.includes(payment.id)
+                  ? [{ payment, number: index + 1 }]
+                  : [],
+            )
+          : [];
+      if (!current()) return;
       const presentedWithoutCounter =
         !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
       if (
+        notCharged ||
+        restored.length > 0 ||
         row.collectionStatus !== null ||
         pending !== undefined ||
         (presentedWithoutCounter && !row.pendingReader)
@@ -654,13 +670,14 @@ export class FoundBillOpening {
           expectedEdit: foundBillEdit(row),
           shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
         };
-        h.setCollectionBill(
-          h.foundReopen().collection(row, pending, {
-            fullInvoices: h.placement.fullInvoices(),
-            capabilities: h.capabilities(),
-            permissions: h.permissions(),
-          }),
-        );
+        const bill = h.foundReopen().collection(row, pending, {
+          fullInvoices: h.placement.fullInvoices(),
+          capabilities: h.capabilities(),
+          permissions: h.permissions(),
+        });
+        if (notCharged) bill.notCharged = notCharged;
+        if (restored.length) bill.restoredCards = restored;
+        h.setCollectionBill(bill);
         h.setFindBillError(undefined);
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
@@ -840,6 +857,17 @@ export class FoundBillOpening {
     if (!h.findingBill()) return nothing;
     const bill = h.collectionBill();
     return html`<till-find-bill-dialog
+        .api=${h.api()}
+        @card-recorded=${(event: CustomEvent<string>) => {
+          if (bill !== null && bill === h.collectionBill())
+            void this.#openBill(
+              bill.workingOrderId,
+              this.startRead().signal,
+              undefined,
+              undefined,
+              event.detail,
+            );
+        }}
         .bill=${bill}
         .behindPay=${h.wholePay().presentedNow()?.found === true && h.panelInset() > 0}
         .unconfirmed=${bill !== null && h.unansweredWholePayments.has(bill.workingOrderId)}
@@ -847,7 +875,7 @@ export class FoundBillOpening {
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
         .busy=${h.findBillBusy()}
-        .cardUnanswered=${h.readerOnly(bill?.workingOrderId)}
+        .cardUnanswered=${!!bill?.restoredCards || h.readerOnly(bill?.workingOrderId)}
         .error=${this.foundWindowError()}
         .paymentSlip=${this.#foundSlipAction()}
         .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}

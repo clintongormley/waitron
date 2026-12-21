@@ -179,6 +179,13 @@ export const catalanPay = {
   "bill_pay.state_failed": "Ha fallat",
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "bill_pay.count_paid": "Dona per pagat",
+  "bill_pay.restored": "Compte restaurat",
+  "bill_pay.confirm_note": "Nota sobre la confirmació del proveïdor",
+  "bill_pay.confirm_failed_payment_option": "Pagament no cobrat",
+  "bill_pay.confirm_received_option": "Pagament rebut",
+  "bill_pay.confirm_choose_outcome": "Tria un resultat",
+  "bill_pay.confirm_outcome": "Resultat confirmat",
+  "bill_pay.record": "Registra el resultat confirmat",
   "bill_pay.no_answer": "Sense resposta",
   "bill_pay.unanswered_card":
     "La targeta de {amount} no ha tingut resposta i pot ser que s’hagi cobrat.",

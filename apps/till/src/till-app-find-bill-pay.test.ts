@@ -3380,3 +3380,101 @@ it("uses the earlier card sentence for a whole card owed without a tip", async (
   const shown = await openPay(el);
   expect(shownLine(shown)).toBe(t("bill_pay.late_not_charged").replace("{amount}", money("52.00")));
 });
+
+async function restoredCardWindow() {
+  const attest = vi.fn().mockResolvedValue({ outcome: "not_charged" });
+  const waiting = cardPaymentOf({
+    id: "missing",
+    state: "pending",
+    applied: "32.00",
+    entry: "reader",
+  });
+  const live = { ...waiting, id: "live", submissionId: "other", applied: "20.00" };
+  const row = {
+    ...found,
+    collectionStatus: null,
+    restoredCardIds: ["missing"],
+  };
+  const getFindBill = vi.fn().mockResolvedValue(row);
+  const result = await findBill(
+    [],
+    { activeReaders: [], defaultReaderId: null },
+    {
+      smallScreen: true,
+      getFindBill,
+      attestRestoredCard: attest,
+      listStaff: vi.fn().mockResolvedValue([{ personId: "m", displayName: "Marta" }]),
+      boxBalance: { ...owing, reserved: "52.00", outstanding: "0.00", payments: [live, waiting] },
+    },
+  );
+  const panel = windowOf(result.el)!.shadowRoot!;
+  return { ...result, panel, getFindBill, attest };
+}
+
+it("offers only the restored card with no provider answer and keeps Pay live without a reader", async () => {
+  const { panel, posts } = await restoredCardWindow();
+  const buttons = panel.querySelectorAll<HTMLElement>("[data-record-outcome]");
+  expect(buttons).toHaveLength(1);
+  const row = buttons[0]!.closest("[data-payment]")!;
+  expect(row.getAttribute("data-payment")).toBe("missing");
+  expect(row.textContent).toContain("Payment 2");
+  expect(row.textContent).toContain("Restored bill");
+  const collect = panel.querySelector<HTMLButtonElement>("[data-pay]")!;
+  expect(collect.disabled).toBe(false);
+  const actions = panel.querySelector("wt-form-actions")!;
+  expect(actions.error).toBe(t("deferred_close.payment_unconfirmed"));
+  collect.click();
+  await vi.waitFor(() => expect(actions.error).toBe(t("copied_bill.refused_payment_in_flight")));
+  expect(posts).toEqual([]);
+});
+
+it("requires a note and PIN for the selected restored card and refreshes the amount after Not charged", async () => {
+  const { panel, attest, getFindBill, el } = await restoredCardWindow();
+  const click = (key: string) => panel.querySelector<HTMLElement>(key)!.click();
+  click("[data-record-outcome]");
+  await flush(el);
+  const next = panel.querySelector<HTMLButtonElement>("[data-outcome-next]")!;
+  expect(next).toBeTruthy();
+  expect(next.disabled).toBe(true);
+  emit(panel.querySelector("wt-combobox[name=outcome]")!, "wt-change", { value: "failed" });
+  await flush(el);
+  expect(next.disabled).toBe(true);
+  emit(panel.querySelector("wt-input[name=note]")!, "wt-change", {
+    value: " No charge on statement ",
+  });
+  await flush(el);
+  next.click();
+  const approval = () => panel.querySelector("till-supervisor-override-dialog");
+  await vi.waitFor(() => expect(approval()?.authorizers[0]?.displayName).toBe("Marta"));
+  expect(attest).not.toHaveBeenCalled();
+  getFindBill.mockResolvedValue({ ...found, stillOwed: "32.00" });
+  const override = { personId: "m", pin: "1234" };
+  emit(approval()!, "override-confirm", override);
+  await vi.waitFor(() =>
+    expect(attest).toHaveBeenCalledWith("wo-52", "missing", {
+      outcome: "failed",
+      note: "No charge on statement",
+      override,
+    }),
+  );
+  await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
+  expect(windowOf(el)!.shadowRoot!.querySelector("[data-record-outcome]")).toBeNull();
+  expect(windowOf(el)!.shadowRoot!.querySelector("wt-form-actions")!.error).toContain("still owed");
+});
+
+it("reports a failed staff read and lets the operator cancel the restored card decision", async () => {
+  const { panel, api, attest, el } = await restoredCardWindow();
+  panel.querySelector<HTMLElement>("[data-record-outcome]")!.click();
+  await flush(el);
+  vi.mocked(api.listStaff).mockRejectedValueOnce(new Error("offline"));
+  emit(panel.querySelector("wt-combobox")!, "wt-change", { value: "received" });
+  emit(panel.querySelector("wt-input")!, "wt-change", { value: "Confirmed" });
+  await flush(el);
+  panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
+  await vi.waitFor(() =>
+    expect(panel.querySelector("wt-form-actions")!.error).toBe(t("sale.error")),
+  );
+  panel.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+  await vi.waitFor(() => expect(panel.querySelector("[data-record-outcome]")).toBeTruthy());
+  expect(attest).not.toHaveBeenCalled();
+});
