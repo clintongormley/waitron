@@ -1742,7 +1742,7 @@ export class SetupApp extends LitElement {
     const current = () => this.isConnected && generation === this.#firstGeneration;
     this.firstOwnerBusy = true;
     this.firstOwnerError = undefined;
-    this.screen = provision ? "provisioning" : "first-owner";
+    if (!provision) this.screen = "first-owner";
     let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
       const result = await this.api.firstSetupOfferings(submitted.venue!.fiscalTerritory!);
@@ -1786,6 +1786,9 @@ export class SetupApp extends LitElement {
         await new Promise<void>((ready, selectionFailed) => {
           this.firstFlow = {
             beforeSelection: async () => {
+              this.screen = "provisioning";
+              await this.updateComplete;
+              if (!current()) return false;
               const test = await this.#runFiscalTest();
               if (!current()) return false;
               if (test.status !== "rejected" && test.status !== "uncertain") return true;
@@ -3410,35 +3413,38 @@ export class SetupApp extends LitElement {
           }
         ></setup-cert-screen>`;
       case "review":
-        return html`<setup-review-screen
-          data-test="screen-review"
-          .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
-          .draft=${this.draft}
-          .fiscalResult=${this.fiscalResult}
-          .errorMessage=${this.reviewError?.()}
-          .errorReportExample=${this.errorReportExample}
-        ></setup-review-screen>`;
       case "provisioning":
-        return html`<setup-provisioning-screen
-            data-test="screen-provisioning"
-            .legalName=${this.draft.venue?.legalName}
-            .onboardingIntent=${this.draft.mode}
-            .message=${this.provisionMessage?.()}
-            .canRetry=${this.provisionCanRetry}
-            .reloadLabel=${this.provisionReloadLabel?.()}
-            .canReset=${this.provisionCanReset}
-          ></setup-provisioning-screen
-          >${
-            this.firstFlow
-              ? html`<setup-initial-setup-screen
-                  .session=${this.#firstSession}
-                  .offerings=${this.firstOfferings}
-                  .contributions=${SETUP_MODULES}
-                  .locale=${currentLocale()}
-                  .flow=${this.firstFlow}
-                ></setup-initial-setup-screen>`
-              : nothing
-          }`;
+        return html`${
+          this.screen === "review"
+            ? html`<setup-review-screen
+                ?inert=${this.firstOwnerBusy}
+                data-test="screen-review"
+                .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
+                .draft=${this.draft}
+                .fiscalResult=${this.fiscalResult}
+                .errorMessage=${this.reviewError?.()}
+                .errorReportExample=${this.errorReportExample}
+              ></setup-review-screen>`
+            : html`<setup-provisioning-screen
+                data-test="screen-provisioning"
+                .legalName=${this.draft.venue?.legalName}
+                .onboardingIntent=${this.draft.mode}
+                .message=${this.provisionMessage?.()}
+                .canRetry=${this.provisionCanRetry}
+                .reloadLabel=${this.provisionReloadLabel?.()}
+                .canReset=${this.provisionCanReset}
+              ></setup-provisioning-screen>`
+        }${
+          this.firstFlow
+            ? html`<setup-initial-setup-screen
+                .session=${this.#firstSession}
+                .offerings=${this.firstOfferings}
+                .contributions=${SETUP_MODULES}
+                .locale=${currentLocale()}
+                .flow=${this.firstFlow}
+              ></setup-initial-setup-screen>`
+            : nothing
+        }`;
       case "reset":
         return html`<setup-reset-screen
           data-test="screen-reset"
