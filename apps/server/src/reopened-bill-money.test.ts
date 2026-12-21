@@ -263,6 +263,18 @@ describe("the money on a reopened bill", () => {
     expect(await moneyOf(tabId)).toEqual({ due: 2700, kept: 2700, owed: 0 });
   });
 
+  it("refunds a tip kept after reopening only as tip money", async () => {
+    const { tabId, cardId } = await settledCardBill();
+    await reopenedWithDiscount(tabId);
+    ok(await keepAsTip(tabId, "9.50"));
+    expect(await refund(tabId, cardId, "20.51")).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_exceeds_payment", params: { applied: "20.50", tip: "9.50" } },
+    });
+    ok(await refund(tabId, cardId, "0.00", { tip: "9.50" }));
+    expect(await moneyOf(tabId)).toEqual({ due: 2050, kept: 2050, owed: 0 });
+  });
+
   it("keeps as a tip only the €4.50 really overpaid after €5 went back to the first card", async () => {
     const { partyId, tabId, cardId } = await settledCardBill();
     ok(await reopenInPlace(venue(), tabId));
