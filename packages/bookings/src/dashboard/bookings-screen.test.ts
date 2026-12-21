@@ -1312,9 +1312,7 @@ it.each(["settings.venue_printers", "printers"])(
     expect((el as unknown as { bookings: Booking[] }).bookings).toHaveLength(2);
     vi.mocked(api.listBookings).mockResolvedValue([]);
     liveData.invalidate([{ type }]);
-    await vi.waitFor(() =>
-      expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]),
-    );
+    await vi.waitFor(() => expect((el as unknown as { bookings: Booking[] }).bookings).toEqual([]));
   },
 );
 
