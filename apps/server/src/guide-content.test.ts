@@ -9,7 +9,7 @@ import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-cata
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
 const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
-type Language = (typeof checkedLanguages)[number];
+type Language = (typeof checkedLanguages)[number] | "gl";
 type Page = (typeof GUIDE_PAGES)[number];
 
 const root = guideRoot();
@@ -151,6 +151,7 @@ describe("the user guides", () => {
   });
 
   const linkCases: [Page, Language][] = [
+    ["modifiers", "gl"],
     ["products", "ca"],
     ["data-protection", "ca"],
     ["data-protection", "ca-ES-valencia"],
