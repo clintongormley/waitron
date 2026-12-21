@@ -1,3 +1,4 @@
+import { REASON_WORDS } from "../widgets/basket-refresh-dialog.js";
 import { codeMessage } from "../i18n/codes.js";
 import { billEditConflictRows } from "../state/bill-edit-conflicts.js";
 import { takeOverRemoteConflict } from "../till-app-helpers.js";
@@ -202,20 +203,19 @@ export class OrderDestination extends LitElement {
         versions,
         offers.selectable,
       );
-      if (
-        typeof match === "string" ||
-        "missingExtra" in match ||
-        lineBlock(line, offers.byId.get(match.menuItemId))
-      ) {
+      if (typeof match === "string" || "missingExtra" in match) {
         if (named)
           this.refusal = this.#offerError(
             line,
             typeof match === "string"
               ? { reason: match }
-              : "missingExtra" in match
-                ? { reason: "extra", extraId: match.missingExtra }
-                : { reason: "missing" },
+              : { reason: "extra", extraId: match.missingExtra },
           );
+        return;
+      }
+      const block = lineBlock(line, offers.byId.get(match.menuItemId));
+      if (block) {
+        if (named) this.refusal = t(REASON_WORDS[block.reason]).replace("{name}", () => block.name);
         return;
       }
       // Compare the same selling identity on both sides while keeping the original price.
@@ -345,10 +345,11 @@ export class OrderDestination extends LitElement {
     if (!recovered && o.afterFirstSend()) return;
     const visit = o.store.loadGeneration;
     const left = () => visit !== o.store.loadGeneration || session !== o.operatorSession();
-    o.setSavedCounterFlow("ticket_then_pay");
+    const unlock = o.store.lockEdits();
     const loaded = await readPlacedAfterFirstSend((signal) =>
       o.loadPlacedCounterOrder(id, left, signal),
     );
+    unlock();
     if (loaded !== undefined) o.navigation.openCounterCollect(id);
     else if (!left()) o.say("held.reread_failed");
   }
@@ -461,14 +462,14 @@ export class OrderDestination extends LitElement {
           this.floor = undefined;
           o.setPlacing(false);
           o.clearBasket();
-          if (moved.invoice) {
-            o.setResult(moved.invoice);
-            o.showTicket(moved.billId, true, { surface: "counter", cashChange: null });
-          } else await this.#showNamed(moved.billId, session);
           void o.refreshListsAfterWrite(session, [
             ["waiting", "refresh.waiting_after_place"],
             ["held", "refresh.held"],
           ]);
+          if (moved.invoice) {
+            o.setResult(moved.invoice);
+            o.showTicket(moved.billId, true, { surface: "counter", cashChange: null });
+          } else await this.#showNamed(moved.billId, session);
           return;
         }
       } catch (error) {
@@ -511,6 +512,10 @@ export class OrderDestination extends LitElement {
             this.floor = undefined;
             o.setPlacing(false);
             o.clearBasket();
+            void o.refreshListsAfterWrite(session, [
+              ["waiting", "refresh.waiting_after_place"],
+              ["held", "refresh.held"],
+            ]);
             await this.#showNamed(named.bill.order.id, session, true);
             return;
           }

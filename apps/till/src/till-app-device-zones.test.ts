@@ -1559,7 +1559,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it.each(["changed", "invoice", "lost", "allergy", "missing", "unpaid", "unread"])(
+  it.each(["changed", "invoice", "lost", "allergy", "sold", "missing", "unpaid", "unread"])(
     "open bill picker sends to a named order (%s)",
     async (kind) => {
       const sam = {
@@ -1592,23 +1592,29 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         draftId: null,
         draftRevision: null,
       });
+      const read = deferred<void>();
+      const getTabLines = vi.fn(async () => {
+        if (kind === "changed") await read.promise;
+        return {
+          revision: 7,
+          lines: [line({ id: "sent", name: "Coffee", quantity: "1", unitPriceGross: "2.00" })],
+        };
+      });
       const { el, api } = await mount(selection(["room", "shop"], "room"), {
         listCounterWaiting: vi.fn().mockResolvedValue([sam]),
-        retrievePlacedOrder: vi
-          .fn()
-          .mockResolvedValue({
-            ...sam,
-            revision: 7,
-            canAddRound: true,
-            discounts: [],
-            kitchenNote: {
-              scope: { workingOrderId: "sam" },
-              note: null,
-              revision: 0,
-              ownerRevision: 7,
-            },
-            lines: [{ workingOrderLineId: "sent", menuItemId: "other-coffee", quantity: "1.000" }],
-          }),
+        retrievePlacedOrder: vi.fn().mockResolvedValue({
+          ...sam,
+          revision: 7,
+          canAddRound: true,
+          discounts: [],
+          kitchenNote: {
+            scope: { workingOrderId: "sam" },
+            note: null,
+            revision: 0,
+            ownerRevision: 7,
+          },
+          lines: [{ workingOrderLineId: "sent", menuItemId: "other-coffee", quantity: "1.000" }],
+        }),
         getFindBill: async (id: string) => ({ workingOrderId: id, partyId: null, edit: edit(id) }),
         parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51 }),
         getFiledTicket,
@@ -1620,12 +1626,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
               ? new TypeError("Failed to fetch")
               : { code: "working_order.not_found" },
           ),
-        getTabLines: vi
-          .fn()
-          .mockResolvedValue({
-            revision: 7,
-            lines: [line({ id: "sent", name: "Coffee", quantity: "1", unitPriceGross: "2.00" })],
-          }),
+        getTabLines,
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
         moveBill,
       });
@@ -1639,8 +1640,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       api.listZoneOffers.mockResolvedValue(otherMenu("shop", kind === "changed" ? "3.00" : "2.00"));
       if (kind === "missing")
         api.listZoneOffers.mockResolvedValue({ ...zoneOffers("shop"), offers: [] });
+      if (kind === "sold") {
+        const offers = zoneOffers("shop");
+        offers.offers[0]!.available = false;
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
       await sheet.getByText("Sam", { exact: true }).click();
+      if (kind === "sold")
+        return vi.waitFor(() =>
+          expect(sheet.getByText("Coffee is not available").query()).toBeTruthy(),
+        );
       if (kind === "unpaid") {
         await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
         expect(moveBill).toHaveBeenCalledOnce();
@@ -1689,6 +1699,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       expect(screen.store.total).toBe("2.00");
       await send.click();
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(getTabLines).toHaveBeenCalled());
+      const locked = screen.store.editsLocked;
+      read.resolve();
+      expect(locked).toBe(true);
       for (const [i, version] of ["v2", "v3"].entries()) {
         expect(moveBill.mock.calls[i]).toMatchObject([
           source,
@@ -2973,6 +2987,7 @@ describe("a handheld's zones", () => {
       screen.store.addProduct(screen.products[0]!, "1");
       if (kind === "course")
         Object.assign(screen.store.lines[0]!, { courseId: "main", course: main });
+      if (kind === "lost") drafts.personId = "person";
       const earlier = drafts.save(partyId, {
         billId,
         draftId: null,
@@ -3004,7 +3019,6 @@ describe("a handheld's zones", () => {
           ]);
           throw { code: "party.out_of_date" };
         }
-        if (kind === "lost") throw new TypeError("Failed to fetch");
         if (kind === "missing")
           throw { code: "service_zone.offer_not_allowed", menuItemId: "coffee-offer" };
         if (kind === "pay first") throw { code: "bill.unsent_dishes" };
@@ -3017,6 +3031,7 @@ describe("a handheld's zones", () => {
           lines: [...earlier.lines, { ...placement.lines[0], noMerge: true }],
         });
         added = combined.lines[1]!.id;
+        if (kind === "lost") throw new TypeError("Failed to fetch");
         return { partyId, billId };
       });
       Object.assign(api, {
@@ -3048,7 +3063,9 @@ describe("a handheld's zones", () => {
       }
       if (kind === "lost") {
         await vi.waitFor(() =>
-          expect(el.shadowRoot!.querySelector("till-table-order-screen")?.orderId).toBe(billId),
+          expect(
+            el.shadowRoot!.querySelector("till-table-order-screen")?.draftStore?.lines,
+          ).toHaveLength(2),
         );
         expect(moveBill).toHaveBeenCalledOnce();
         expect(drafts.submitDraft).not.toHaveBeenCalled();
