@@ -148,7 +148,7 @@ describe("sentSections (till redesign PR 8a)", () => {
     ]);
   });
 
-  it("orders ready rows by readiness and dishes fired together by bill line number", () => {
+  it("breaks equal ready and firing times and waiting ties by bill line number", () => {
     const [section] = sentSections(
       current([
         group("g1", "fired", [
@@ -166,8 +166,8 @@ describe("sentSections (till redesign PR 8a)", () => {
       "bill-1",
     );
     expect(ids(section!.rows).flat()).toEqual([
-      "ready-also",
       "ready-early",
+      "ready-also",
       "ready-late",
       "b-same",
       "a-same",

@@ -169,10 +169,7 @@ function compareRows(
   const aLeft = a.left[0]!.row;
   const bLeft = b.left[0]!.row;
   if (aPlace.rank === 2) return readOrder.get(aLeft)! - readOrder.get(bLeft)!;
-  const byTime = byNumber(aPlace.when, bPlace.when);
-  if (byTime !== 0) return byTime;
-  if (aPlace.rank === 1) return aLeft.lineNo - bLeft.lineNo;
-  return aLeft.lineId.localeCompare(bLeft.lineId);
+  return byNumber(aPlace.when, bPlace.when) || aLeft.lineNo - bLeft.lineNo;
 }
 
 /** A section's rows in order, each row of served portions joined to the first row listed with
