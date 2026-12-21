@@ -212,21 +212,9 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "Spanish booking validation messages",
     findings: 3,
   },
-  "packages/bookings/src/dashboard/bookings-screen.test.ts": {
-    reason: "Spanish booking refusals and locale-dependent table ordering",
-    findings: 7,
-  },
-  "packages/bookings/src/dashboard/index.test.ts": {
-    reason: "Spanish and Catalan navigation labels and the Spanish table booking message",
-    findings: 1,
-  },
   "packages/dashboard-kit/src/alert-messages.test.ts": {
     reason: "translated alert fallback and localised time zone names",
     findings: 3,
-  },
-  "packages/dashboard-kit/src/codes.test.ts": {
-    reason: "Spanish registered messages and translated fallbacks in Spanish, Catalan and Galician",
-    findings: 5,
   },
   "packages/dashboard-kit/src/date-format.test.ts": {
     reason: "Spanish dates and Spanish and Catalan time zone names",
