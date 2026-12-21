@@ -6,6 +6,7 @@ import {
   VERIFACTU_NAMES,
 } from "./english-only-server-fixtures.js";
 import { DASHBOARD_KEEPS, DASHBOARD_WORDING } from "./english-only-dashboard-keeps.js";
+import { DASHBOARD_WIDGET_KEEPS } from "./english-only-dashboard-widgets-keeps.js";
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 
@@ -191,6 +192,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   ...SERVER_FIXTURE_KEEPS,
   ...SERVER_TILL_KEEPS,
   ...DASHBOARD_KEEPS,
+  ...DASHBOARD_WIDGET_KEEPS,
   ...SERVER_BOOT_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
