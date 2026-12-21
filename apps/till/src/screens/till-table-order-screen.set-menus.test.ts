@@ -519,6 +519,8 @@ async function quotedPair(included: boolean) {
 
 it("names the menu on the folded pair’s dish sheet", async () => {
   const el = await quotedPair(true);
+  const label = el.shadowRoot!.querySelector("[data-draft-family] .row-price")!;
+  expect(getComputedStyle(label).maxInlineSize).not.toBe("none");
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-family]")!);
   const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
   expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(
@@ -539,4 +541,12 @@ it("adds quoted Sirloin portions in the folded heading and on Pay", async () => 
   await userEvent.click(toggle());
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
   expect(heading()).toBe("€29.50");
+});
+
+it("repeats the quoted supplement on the unsent dish sheet", async () => {
+  const el = await quotedPair(false);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-fold-draft-family]")!);
+  await userEvent.click(draftRow(el, 1)!);
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain("+€8.00");
 });

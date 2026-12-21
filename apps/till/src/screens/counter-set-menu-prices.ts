@@ -34,12 +34,15 @@ export function counterSetMenuPrices(bill: BillSetMenuState | undefined, store: 
     const count = Number(line.quantity);
     const ids = line.portionLineIds?.slice(0, count) ?? [line.workingOrderLineId];
     const names = new Set<string>();
+    let placed = 0;
     for (const id of ids) {
       const dish = id === undefined ? undefined : saved.get(id);
-      if (!dish) return amount;
+      if (!dish) continue;
+      placed++;
       names.add(dish.name);
     }
-    if (ids.length === count) coursePrices.set(line, { amount, covered: true, names: [...names] });
+    if (placed > 0)
+      coursePrices.set(line, { amount, covered: placed === count, names: [...names] });
     return amount;
   });
   return {

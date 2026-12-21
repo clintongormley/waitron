@@ -264,7 +264,7 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   store.setLineQuantity(0, "2");
   await el.updateComplete;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe("Was €43.00 €0.00");
+  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe("€0.00");
   store.setLineQuantity(0, "1");
   await el.updateComplete;
   await basket.updateComplete;

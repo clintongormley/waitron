@@ -306,9 +306,7 @@ export class OpenDraftRow implements ReactiveController {
         : price
       : dishUnitPrice(price, unitName(line.product));
     const members = (group?.lines ?? [line]).map((member) => prices?.get(member));
-    const included = members.every(
-      (member): member is CoursePrice => member?.covered === true && Number(member.amount) === 0,
-    );
+    const included = members.every((member): member is CoursePrice => member?.covered === true);
     const subtitle = `${included ? coursePriceText(together(members)) : unitPrice} · ${t("floor.job_not_sent")}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
