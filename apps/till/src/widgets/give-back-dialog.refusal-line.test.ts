@@ -180,6 +180,7 @@ it("says on the red line, above Back to the receipt, that no receipt printer is 
     ...ALL_BACK,
     state: "filed",
     correctiveSaleId: "corrective-1",
+    receiptPrint: { status: "not_queued", thisDevice: true },
   });
   button(el, "[data-choice=finish]").click();
   await expect

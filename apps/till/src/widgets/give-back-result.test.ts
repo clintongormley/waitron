@@ -4,7 +4,11 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { SPANISH_ENDINGS, SPANISH_UNDER_WAY } from "../i18n/refund-endings.test-helpers.js";
-import type { GiveBackOutcome, GiveBackRequest } from "../api/give-back-types.js";
+import type {
+  CorrectionReceiptPrint,
+  GiveBackOutcome,
+  GiveBackRequest,
+} from "../api/give-back-types.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { GiveBackSession } from "../state/give-back.js";
@@ -113,11 +117,14 @@ const refund = (amount: string, state: Part["state"] = "completed"): Part => ({
   state,
   refundId: "refund-1",
 });
+/** The box queued nothing for this device's own filing. */
+const NOT_QUEUED_HERE: CorrectionReceiptPrint = { status: "not_queued", thisDevice: true };
 const correction = (amount: string, state: Part["state"], cashGiven?: string): Part => ({
   kind: "correction",
   amount,
   state,
   correctionId: "correction-1",
+  ...(state === "completed" && { receiptPrint: NOT_QUEUED_HERE }),
   ...(cashGiven !== undefined && { cashGiven }),
 });
 const CONFLICT = {
@@ -191,7 +198,12 @@ const UNRECORDABLE = {
   reason: "voided",
   closable: true,
 };
-const FILED = open({ state: "filed", moneyBack: "6.00", left: "0.00" });
+const FILED = open({
+  state: "filed",
+  moneyBack: "6.00",
+  left: "0.00",
+  receiptPrint: NOT_QUEUED_HERE,
+});
 const NO_PRINTER = () => t("document.no_printers_note");
 
 interface Shown {
@@ -404,7 +416,7 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
     "a full invoice's refund finished later",
     () =>
       underWay(open({ moneyBack: "6.00", left: "0.00", fileNow: SPLIT }), "finish", {
-        ...FILED,
+        ...open({ state: "filed", moneyBack: "6.00", left: "0.00" }),
         corrective: sentCorrective({ medium: "a4" }),
       }),
     {
@@ -421,7 +433,8 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
   ],
   [
     "a refund stopped part-way",
-    () => underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed" }),
+    () =>
+      underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed", receiptPrint: NOT_QUEUED_HERE }),
     {
       title: "Partly refunded",
       mark: false,
@@ -527,7 +540,13 @@ describe("every way a refund ends", () => {
     api.giveBack.mockResolvedValueOnce(
       answer([refund("18.50"), correction("6.50", "pending")], { underWay: start }),
     );
-    cashLeaves(api, { ...start, state: "filed", moneyBack: "6.50", left: "0.00" });
+    cashLeaves(api, {
+      ...start,
+      state: "filed",
+      receiptPrint: NOT_QUEUED_HERE,
+      moneyBack: "6.50",
+      left: "0.00",
+    });
     const el = await press(api);
     await choose(el, "cash");
     expect(await shown(el)).toEqual({
@@ -586,6 +605,7 @@ describe("a refund given in more than one step", () => {
           moneyBack: (6.5 - left).toFixed(2),
           left: left.toFixed(2),
           state: left === 0 ? "filed" : "open",
+          ...(left === 0 && { receiptPrint: NOT_QUEUED_HERE }),
         }),
         refunds: [],
         replayed: false,
@@ -640,7 +660,13 @@ describe("a refund given in more than one step", () => {
         answer([refund("2.00"), correction("3.00", "not_started")], { rest: REST }),
       )
       .mockResolvedValueOnce(answer([correction("3.00", "pending")], { underWay: rest }));
-    cashLeaves(api, { ...rest, state: "filed", moneyBack: "3.00", left: "0.00" });
+    cashLeaves(api, {
+      ...rest,
+      state: "filed",
+      receiptPrint: NOT_QUEUED_HERE,
+      moneyBack: "3.00",
+      left: "0.00",
+    });
     const el = await press(api, "card-1");
     await vi.waitFor(() => expect(find(el, "[data-check-again]")).not.toBeNull());
     find(el, "[data-check-again]")!.click();
@@ -810,7 +836,11 @@ describe("the cash to hand over", () => {
     const START = open({ moneyBack: "0.00", left: "6.00", fileNow: SPLIT });
     const ENDED: [string, InvoiceCorrectionView, string][] = [
       ["by that cash", FILED, "€6.00 refunded"],
-      ["by Stop here", open({ state: "filed" }), "€2.00 refunded in cash"],
+      [
+        "by Stop here",
+        open({ state: "filed", receiptPrint: NOT_QUEUED_HERE }),
+        "€2.00 refunded in cash",
+      ],
       ["without being recorded", open({ state: "closed" }), "€2.00 refunded in cash"],
     ];
     /** Gives €2.00 in cash, whose answer is lost, and the box then shows the refund as `ended`. */
@@ -866,7 +896,7 @@ describe("the cash to hand over", () => {
     });
 
     it("says only how the refund ended when the cash was never paid out", async () => {
-      const { api, el } = await lostCash(FILED);
+      const { api, el } = await lostCash(open({ state: "filed", moneyBack: "6.00", left: "0.00" }));
       api.giveInvoiceCorrectionCash.mockRejectedValueOnce({
         code: "invoice_correction.not_open",
         status: 409,
@@ -956,7 +986,13 @@ describe("the cash to hand over", () => {
       await vi.waitFor(() => expect(told(el)).toEqual(["Give the customer €23.00 in cash."]));
       expect(text(find(el, "[data-back]"))).toBe("€23.00 refunded so far, of €28.00.");
       expect(root(el).querySelector("[data-outcome]")).toBeNull();
-      cashLeaves(api, { ...LEFT, state: "filed", moneyBack: "25.00", left: "0.00" });
+      cashLeaves(api, {
+        ...LEFT,
+        state: "filed",
+        receiptPrint: NOT_QUEUED_HERE,
+        moneyBack: "25.00",
+        left: "0.00",
+      });
       await choose(el, "cash");
       expect(await shown(el)).toMatchObject({
         heading: "€28.00 refunded in cash",
@@ -969,7 +1005,11 @@ describe("the cash to hand over", () => {
     it("is not said again by Stop here", async () => {
       const api = fakeGiveBackApi();
       api.giveBack.mockResolvedValueOnce(leaves([refund("3.00")]));
-      api.fileInvoiceCorrection.mockResolvedValue({ ...LEFT, state: "filed" });
+      api.fileInvoiceCorrection.mockResolvedValue({
+        ...LEFT,
+        state: "filed",
+        receiptPrint: NOT_QUEUED_HERE,
+      });
       const el = await press(api);
       await choose(el, "stop");
       expect(await shown(el)).toMatchObject({
@@ -1378,7 +1418,11 @@ describe("the result's look", () => {
 
   it("starts a heading with no mark where the mark would be", async () => {
     await page.viewport(390, 844);
-    const el = await underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed" });
+    const el = await underWay(UNDER_WAY, "stop", {
+      ...UNDER_WAY,
+      state: "filed",
+      receiptPrint: NOT_QUEUED_HERE,
+    });
     await shown(el);
     const bar = root(el).querySelector("wt-top-bar")!.getBoundingClientRect();
     const heading = find(el, "wt-amount-block")!.shadowRoot!.querySelector("strong")!;
@@ -1453,7 +1497,8 @@ describe("the foot's buttons", () => {
     await vi.waitFor(() => expect(find(el, "[data-send-again]")).not.toBeNull());
     return el;
   }
-  const stopped = () => underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed" });
+  const stopped = () =>
+    underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed", receiptPrint: NOT_QUEUED_HERE });
 
   it("Find a bill closes the window towards the list once finished later", async () => {
     const el = await stopped();

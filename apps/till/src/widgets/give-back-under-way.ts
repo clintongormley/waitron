@@ -20,7 +20,6 @@ import {
   APPROVER_OR_RIGHT_REFUSALS,
   NEEDS_APPROVER,
   askedAgainText,
-  correctiveReceiptRefusal,
   holdingReload,
   readApprovers,
   recoveryLinkOf,
@@ -32,6 +31,7 @@ import {
   terminalStep,
 } from "./give-back-steps.js";
 import { positive } from "./give-back-draft.js";
+import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import {
   cashToHandOver,
   correctionEnding,
@@ -197,11 +197,6 @@ export class TillGiveBackUnderWay extends LitElement {
   #retry?: Retry;
   #approverRight?: GiveBackRight;
   #lastHeld = false;
-  /** The correction an answer to this window's own Finish or cash showed filed. */
-  #filedHere: string | null = null;
-  /** The card refunds whose answer to this window's request said that request filed their
-   * correction. */
-  readonly #filedBy = new Set<string>();
   #printerAtFiling?: RoleEquipment;
   #focused = false;
 
@@ -507,10 +502,7 @@ export class TillGiveBackUnderWay extends LitElement {
     };
   }
   #answered(correction: InvoiceCorrectionView): void {
-    if (correction.state === "filed") {
-      this.#filedHere = correction.id;
-      this.#printerAtFiling = this.receiptPrinter;
-    }
+    if (correction.state === "filed") this.#printerAtFiling = this.receiptPrinter;
     this.current = correction;
   }
   /** The card's payment is read again first: it may have changed since the window read it. */
@@ -561,10 +553,7 @@ export class TillGiveBackUnderWay extends LitElement {
     if (result.state === "completed" && this.current.state === "open") this.cashGiven = null;
     this.#answers.set(result.id, result);
     if (ours) this.#sentHere.add(result.id);
-    if (result.filedCorrection) {
-      this.#filedBy.add(result.id);
-      this.#printerAtFiling = this.receiptPrinter;
-    }
+    if (result.filedCorrection) this.#printerAtFiling = this.receiptPrinter;
     if (result.state !== "pending") this.#asked = true;
     if (result.state === "failed")
       this.message =
@@ -783,15 +772,10 @@ export class TillGiveBackUnderWay extends LitElement {
       correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective),
     );
   }
-  /** Why this device cannot print the receipt's own corrective a request of this window filed. */
   #printerRefusal(): string {
-    const correction = this.current;
-    const filedHere =
-      this.#filedHere === correction.id || correction.legs.some(({ id }) => this.#filedBy.has(id));
-    const receiptsOwn = filedHere && correction.corrective === undefined && !this.fullInvoice;
-    if (!receiptsOwn) return "";
+    if (this.current.receiptPrint === undefined) return "";
     this.#printerAtFiling ??= this.receiptPrinter;
-    return correctiveReceiptRefusal(this.#printerAtFiling);
+    return filingReceiptNote(this.current.receiptPrint, this.#printerAtFiling);
   }
   /** The buttons the window pins in its foot for what this view shows. */
   #foot(): RefundFoot {

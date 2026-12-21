@@ -28,7 +28,7 @@ import {
 import { recoveryLink, recoveryRefusalText, type RecoveryRefusal } from "./recovery-refusal.js";
 import type { TillApi } from "../api/client.js";
 import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
-import { receiptPrinterFault } from "../screens/receipt-printer-note.js";
+import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import type { HoldReloadDetail } from "../screens/till-station-screen.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refusalOf } from "../state/bill-payment.js";
@@ -422,11 +422,6 @@ export const NO_RECEIPT_PRINTER: RoleEquipment = {
   choices: [],
 };
 
-/** Why this device did not print a receipt's own corrective, for the red line above the buttons;
- * empty while its receipt printer is unknown, or ready. */
-export const correctiveReceiptRefusal = (role: RoleEquipment | undefined): string =>
-  receiptPrinterFault(role, "document.no_receipt_printer_assigned")?.text ?? "";
-
 /** What a press gave back and how, with what earlier sends of the same refund gave: a rest goes to
  * the payment its first part went to. */
 function givenBack(step: Done, way: GiveBackWay | undefined): GivenBack[] {
@@ -502,13 +497,11 @@ const filedCorrections = ({ outcome }: Done) =>
 const filedAsInvoice = (corrected: ReturnType<typeof filedCorrections>, fullInvoice: boolean) =>
   fullInvoice || corrected.some((part) => part.corrective !== undefined);
 
-/** Why this device cannot print the receipt's own corrective (an R5) the press filed, once its
- * receipt printer is known. */
-function printerRefusal(step: Done, fullInvoice: boolean): string {
-  const corrected = filedCorrections(step);
-  if (corrected.length === 0 || filedAsInvoice(corrected, fullInvoice)) return "";
-  return correctiveReceiptRefusal(step.printer);
-}
+/** What the red line says of the receipts the press's filings printed. */
+const printerRefusal = (step: Done): string =>
+  filedCorrections(step)
+    .map((part) => filingReceiptNote(part.receiptPrint, step.printer))
+    .find(Boolean) ?? "";
 
 /** Where a press's filed full invoice correctives went: in Find a bill unless the box is sending
  * or has sent its corrective invoice. A full invoice's includes a receipt's correction filed
@@ -648,7 +641,7 @@ export function doneStep(
   const refused = pressRefusal(step);
   const said = {
     ...refused,
-    error: [refused.error, printerRefusal(step, fullInvoice)].filter(Boolean).join(" "),
+    error: [refused.error, printerRefusal(step)].filter(Boolean).join(" "),
   };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
