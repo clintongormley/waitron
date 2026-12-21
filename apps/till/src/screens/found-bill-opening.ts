@@ -898,6 +898,7 @@ export class FoundBillOpening {
           if (bill === null || bill !== h.collectionBill()) return;
           h.setFindingBill(false);
           h.setCollectionBill(null);
+          if (event.detail.refusal === undefined) h.foundBillPay().refreshAfterConfirmation();
           void this.#openBill(
             bill.workingOrderId,
             this.startRead().signal,

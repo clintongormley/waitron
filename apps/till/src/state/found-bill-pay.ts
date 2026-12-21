@@ -172,6 +172,9 @@ export class FoundBillPay {
       ...settlementForTicket("counter", result),
       keepsBasket: true,
     });
+  }
+
+  refreshAfterConfirmation() {
     this.host.refreshAfterWrite(this.host.session());
   }
 

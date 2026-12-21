@@ -3463,7 +3463,10 @@ it.each([
   "second card",
 ])("restored card result — %s", async (result) => {
   const two = result === "second card";
-  const { panel, el, attest, getFindBill } = await restoredCardWindow(two, result === "received");
+  const { panel, el, attest, getFindBill, api } = await restoredCardWindow(
+    two,
+    result === "received",
+  );
   const confirm = await askForOutcome(panel, el, two, two);
   const pin = () => panel.querySelector("till-supervisor-override-dialog");
   if (result === "clock.unconfirmed") {
@@ -3483,7 +3486,11 @@ it.each([
   if (result === "closed" || result === "acknowledged") {
     getFindBill.mockRejectedValueOnce({ code: "working_order.not_found" });
     if (result === "closed") attest.mockRejectedValueOnce(new Error("offline"));
-    else attest.mockResolvedValueOnce({ outcome: "received" });
+    else {
+      expect(openBills(el)).toEqual(["wo-52"]);
+      vi.mocked(api.listBills).mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50 });
+      attest.mockResolvedValueOnce({ outcome: "received" });
+    }
     confirm();
     if (result === "closed")
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeTruthy());
@@ -3495,6 +3502,7 @@ it.each([
           )?.message,
         ).toBe(t("bill_pay.confirm_received_option")),
       );
+    if (result === "acknowledged") await vi.waitFor(() => expect(openBills(el)).toEqual([]));
     return;
   }
   confirm();
