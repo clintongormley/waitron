@@ -2961,6 +2961,14 @@ describe("a handheld's zones", () => {
     await expect.element(destination.getByText("This bill already has its receipt.")).toBeVisible();
     await skip.click();
     await expect.element(skip).not.toBeInTheDocument();
+    await expect
+      .element(
+        page
+          .elementLocator(screen)
+          .getByRole("alert")
+          .getByText("Request unsuccessful, please try again."),
+      )
+      .toBeVisible();
     expect(moveBill).toHaveBeenCalledTimes(2);
     expect(screen.store.unplaced).toBe(true);
     expect(screen.store.lines).toHaveLength(1);

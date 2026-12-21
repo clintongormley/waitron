@@ -2636,12 +2636,14 @@ describe("TillApi", () => {
 
   it("reads the draft preview for the selected bill and forwards cancellation", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ lines: [] }));
-    const signal = new AbortController().signal;
-    await new TillApi("", fetchStub).getDraftPreview("p1", "b2", { signal });
+    const caller = new AbortController();
+    await new TillApi("", fetchStub).getDraftPreview("p1", "b2", { signal: caller.signal });
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/parties/p1/bills/b2/draft-preview",
-      expect.objectContaining({ method: "GET", signal }),
+      expect.objectContaining({ method: "GET" }),
     );
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal.aborted).toBe(true);
   });
 
   it("posts a save-only Counter round with its submission and revision", async () => {
@@ -2685,12 +2687,16 @@ describe("TillApi", () => {
       .mockResolvedValueOnce(jsonResponse(board))
       .mockResolvedValueOnce(jsonResponse(counts));
     const api = new TillApi("", fetchStub);
-    const signal = new AbortController().signal;
+    const caller = new AbortController();
+    const { signal } = caller;
     expect(await api.getDeviceStationWatchBoard(["hot", "cold"], { signal })).toEqual(board);
     expect(await api.getKitchenEntryCounts({ signal })).toEqual(counts);
-    expect(fetchStub.mock.calls.map(([url, init]) => [url, init.method, init.signal])).toEqual([
-      ["/api/device/station-watch-board?stationId=hot&stationId=cold", "GET", signal],
-      ["/api/kitchen/entry-counts", "GET", signal],
+    caller.abort();
+    expect(
+      fetchStub.mock.calls.map(([url, init]) => [url, init.method, init.signal.aborted]),
+    ).toEqual([
+      ["/api/device/station-watch-board?stationId=hot&stationId=cold", "GET", true],
+      ["/api/kitchen/entry-counts", "GET", true],
     ]);
   });
 
