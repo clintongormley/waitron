@@ -1,5 +1,4 @@
 import { deepMerge, sameDraftValue, switchMode, fiscalTestInputs } from "./setup-draft.js";
-import { getVenueSetupCountryPack } from "@waitron/country-packs";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import {
   FirstSetupSession,
@@ -58,6 +57,7 @@ import "./screens/mode-screen.js";
 import "./screens/admin-screen.js";
 import "./screens/venue-screen.js";
 import {
+  certificateVenue,
   certificateRefusal,
   certificateRefusalText,
   type CertificateRefusal,
@@ -962,7 +962,7 @@ export class SetupApp extends LitElement {
     return (
       this.draft.mode === "live" &&
       !this.developmentMode &&
-      !this.draft.configurationImport &&
+      (!this.draft.configurationImport || this.#editingClaim) &&
       (this.draft.venue?.fiscalTerritory ?? "ES-common") === "ES-common" &&
       (!this.#firstSession?.state || this.#firstReplacing || this.#editingClaim)
     );
@@ -987,30 +987,14 @@ export class SetupApp extends LitElement {
       return false;
     }
     if (!current() || this.screen !== "cert" || !this.#certificateFirst) return false;
-    const previous = this.#certificateIdentity;
-    const venue = { ...this.draft.venue };
-    if (identity.taxId !== null) {
-      const validated = getVenueSetupCountryPack("ES")?.taxIdentifier?.validate(identity.taxId);
-      if (!validated?.valid)
-        throw {
-          code: "setup.certificate_refused",
-          params: { field: "pfxBase64", reason: "invalid_tax_id" },
-        };
-      identity.taxId = validated.normalized;
-    }
-    const sameReplacementTaxId =
-      (this.#firstReplacing || (this.#editingClaim && !previous)) &&
-      identity.taxId !== null &&
-      venue.taxId === identity.taxId;
-    const sameIdentity =
-      previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
-    if (identity.taxId !== null) venue.taxId = identity.taxId;
-    else if (previous?.taxId) delete venue.taxId;
-    if (!sameIdentity && !sameReplacementTaxId) {
-      if (identity.legalName) venue.legalName = identity.legalName;
-      else if (previous?.legalName || (this.#firstReplacing && identity.taxId !== null))
-        delete venue.legalName;
-    }
+    const venue = certificateVenue(
+      this.draft.venue,
+      identity,
+      this.#certificateIdentity,
+      this.#firstSession?.state,
+      this.#firstReplacing,
+      this.#editingClaim,
+    );
     this.#certificateIdentity = identity;
     this.draft = { ...this.draft, venue };
     return true;
@@ -1607,7 +1591,7 @@ export class SetupApp extends LitElement {
   }
 
   #afterFirstOwner(): void {
-    this.#checkingCertificateBeforeVenue = false;
+    this.#checkingCertificateBeforeVenue = this.#editingClaim;
     const { mode, venue, aeatCert } = this.draft;
     if (this.developmentMode) this.screen = "review";
     else if (mode === "live" && venue?.fiscalTerritory === "ES-common")
@@ -1700,6 +1684,10 @@ export class SetupApp extends LitElement {
     this.draft = {
       ...this.draft,
       mode: "live",
+      ...(state.configurationImport && {
+        configurationImport: true,
+        newTaxpayer: state.newTaxpayer,
+      }),
       ...(this.draft.errorReportsEnabled === undefined && this.#firstSession!.errorReportsEnabled
         ? { errorReportsEnabled: true }
         : {}),
@@ -1806,6 +1794,13 @@ export class SetupApp extends LitElement {
         this.firstFlow = undefined;
         await this.#provision();
         return;
+      }
+      if (
+        session.state?.configurationImport &&
+        !this.developmentMode &&
+        session.state.venue.fiscalTerritory === "ES-common"
+      ) {
+        session.reviewing = true;
       }
       this.#acceptFirstIdentity();
       this.#afterFirstOwner();

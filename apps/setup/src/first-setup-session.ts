@@ -354,7 +354,15 @@ export class FirstSetupSession {
   }
   edit(venue: ProvisionBody["venue"], locale?: string): Promise<void> {
     return this.#change(undefined, (owner) =>
-      this.#api.claimFirstSetup(venue, locale, undefined, undefined, owner),
+      this.#api.claimFirstSetup(
+        venue,
+        locale,
+        this.#state?.configurationImport
+          ? { configurationImport: true, newTaxpayer: this.#state.newTaxpayer }
+          : undefined,
+        undefined,
+        owner,
+      ),
     );
   }
   replaceAbandoned(

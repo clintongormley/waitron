@@ -2160,3 +2160,83 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
     expect((await screen(app, "review")).shadowRoot!.textContent).toContain("Corrected SL");
   },
 );
+
+it("retries an imported shop on the same attempt with its taxpayer choice after refusal", async () => {
+  let revision = 0;
+  let tests = 0;
+  const intent = { configurationImport: true, newTaxpayer: true };
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/claim"))
+        return Response.json({
+          state: { ...initial, ...intent, revision: ++revision },
+          capability: "A".repeat(43),
+          ownerGeneration: 1,
+        });
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({
+          status: "rejected",
+          rejections: [{ code: "4109", message: "Invalid ID" }],
+        });
+    },
+  });
+  await importAsNewTaxpayer(app);
+  const cert = await screen(app, "cert");
+  await selectCertificate(cert, "import");
+  clickStep(cert, "next");
+  await screen(app, "venue");
+  expect(inspections(requests)[0]?.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+  for (const legalName of ["First Company", "Corrected Company"]) {
+    emit(app, "setup-patch", { patch: { venue: { legalName } } });
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => tests).toBe(legalName === "First Company" ? 1 : 2);
+    const edit = claims(requests).at(-1)!;
+    expect(edit.body).toMatchObject({ ...intent, venue: { legalName } });
+    expect(edit.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+    if (tests === 1) {
+      await screen(app, "review");
+      emit(app, "setup-goto", { screen: "venue" });
+      await screen(app, "venue");
+    }
+  }
+  await screen(app, "done");
+});
+
+it("protects the kept taxpayer from a different certificate before and after reload", async () => {
+  const state = { ...initial, configurationImport: true, newTaxpayer: false };
+  const intercept: Intercept = (path, body, headers) => {
+    if (path.endsWith("/claim"))
+      return Response.json({ state, capability: "A".repeat(43), ownerGeneration: 1 });
+    if (path.endsWith("/certificate/inspect"))
+      return Response.json({ taxId: "B76365782", legalName: "Different Company" });
+    return ownerStatus(state)(path, body, headers);
+  };
+  const { app } = await mount({ intercept });
+  await screen(app, "mode");
+  emit(app, "setup-patch", {
+    patch: { mode: "live", venue, configurationImport: true, newTaxpayer: false },
+  });
+  emit(app, "setup-goto", { screen: "venue" });
+  await screen(app, "venue");
+  emit(app, "setup-advance");
+  async function mismatch(host: SetupApp) {
+    const cert = await screen(host, "cert");
+    await selectCertificate(cert, "wrong");
+    clickStep(cert, "next");
+    await expect
+      .poll(
+        () =>
+          cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!.error,
+      )
+      .toContain("This certificate is for tax ID B76365782, but the venue's tax ID is B12345674.");
+  }
+  await mismatch(app);
+  app.remove();
+  await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
+  await mismatch((await mount({ claimed: true, intercept })).app);
+});
