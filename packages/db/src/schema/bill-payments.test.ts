@@ -994,7 +994,33 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       expect(await amounts(id)).toEqual({ applied: 1000, tip: 500 });
     });
 
-    it("a payment that is a tender may not move it", async () => {
+    it.each([
+      ["pending", {}],
+      ["completed", { state: "completed", completedAt: AT }],
+    ] as const)(
+      "keeps only money left after a %s refund through the bill's own tender",
+      async (_, refund) => {
+        const bill = await seedWorkingOrder(suite.db, {
+          ...DASHBOARD,
+          nodeId,
+          status: "open",
+          openedAt: AT,
+        });
+        const id = await receivedPayment({ applied: 1500, workingOrderId: bill.id });
+        const saleId = await tenderFor(id, 1500, bill.id);
+        const [tender] = await suite.db.select().from(tenders).where(eq(tenders.saleId, saleId));
+        await insertRefund(id, { billPaymentId: null, saleId, tenderId: tender!.id, ...refund });
+        const error = await captureError(() => updatePayment(id, `applied = 499, tip = 1001`));
+        expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+        await updatePayment(id, `applied = 500, tip = 1000`);
+        expect(await amounts(id)).toEqual({ applied: 500, tip: 1000 });
+        expect(await suite.db.select().from(tenders).where(eq(tenders.saleId, saleId))).toEqual([
+          tender,
+        ]);
+      },
+    );
+
+    it("a payment on a sale without a bill may not move it", async () => {
       const id = await receivedPayment({ applied: 1500, tip: 0 });
       await tenderFor(id, 1500);
       const error = await captureError(() => updatePayment(id, `applied = 1000, tip = 500`));

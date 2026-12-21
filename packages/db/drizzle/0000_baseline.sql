@@ -3272,8 +3272,11 @@ BEGIN
         AND new.applied + new.tip = old.applied + old.tip
         AND new.tip > old.tip
         AND new.applied >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
-          WHERE bill_payment_id = old.id AND state IN ('pending', 'completed'))
-        AND NOT exists (SELECT 1 FROM tenders WHERE bill_payment_id = old.id)
+          WHERE state IN ('pending', 'completed')
+            AND (bill_payment_id = old.id OR tender_id IN
+              (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
+        AND NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
+          WHERE tenders.bill_payment_id = old.id AND sales.working_order_id IS NOT old.working_order_id)
         AND (SELECT status FROM working_orders WHERE id = old.working_order_id)
           IN ('open', 'placed')))
     AND (new.remaining_after IS old.remaining_after

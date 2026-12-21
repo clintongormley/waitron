@@ -31,7 +31,7 @@ export const billPaymentState = enumType(["pending", "received", "failed", "decl
  *
  * Its state moves only pending → received, pending → failed, and received → declined while no
  * tender names it. Applied money and tip change only as a pending card payment becomes received,
- * or when a received payment that no tender names, on an open or placed bill, moves money from
+ * or when a received payment on an open or placed bill, tendered only on that bill, moves money from
  * applied to tip, keeping their sum and leaving applied at least what its pending and completed
  * refunds give back of it. Its bill changes only when a received payment moves from an abandoned
  * bill to the bill reopened from it, while the only tender naming it, if any, is on the sale of the
