@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { mapComments } from "@waitron/shared";
+import { SERVER_FIXTURE_KEEPS, VERIFACTU_NAMES } from "./english-only-server-fixtures.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
   "fiscal-verifactu",
@@ -37,9 +38,6 @@ export interface Keep {
   /** How many findings the file holds today; one more, or one fewer, fails the suite. */
   findings: number;
 }
-
-const VERIFACTU_NAMES =
-  "names Veri*Factu tables or columns, which packages/fiscal-verifactu's schema spells in Spanish";
 
 const NATIVE_LANGUAGE_NAME = "uses the language picker’s own name for Spanish";
 const DASHBOARD_WORDING = "checks localized dashboard wording against literal translations";
@@ -185,6 +183,35 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/dashboard/src/screens/venue-details-panel.test.ts": {
     reason: "checks translated venue details and the normalized spelling of an accented name",
     findings: 18,
+  },
+  ...SERVER_FIXTURE_KEEPS,
+  "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
+    reason: "Spanish booking validation messages",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/alert-messages.test.ts": {
+    reason: "translated alert fallback and localised time zone names",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/date-format.test.ts": {
+    reason: "Spanish dates and Spanish and Catalan time zone names",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/table-strings.test.ts": {
+    reason: "Spanish empty table message and locale fallback",
+    findings: 3,
+  },
+  "packages/layouts/src/theme-store.test.ts": {
+    reason: "accented case folding and Unicode normalisation of layout names",
+    findings: 5,
+  },
+  "packages/module/src/personal-data.test.ts": {
+    reason: "non-ASCII export filename rejection",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-combobox.test.ts": {
+    reason: "accent-insensitive search and Spanish alphabetical order",
+    findings: 13,
   },
   "apps/server/src/upgrade-sale.test.ts": {
     reason: VERIFACTU_NAMES,

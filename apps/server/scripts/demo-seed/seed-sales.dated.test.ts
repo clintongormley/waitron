@@ -62,7 +62,7 @@ describe("seedSales across a rate change", () => {
           country: "ES",
           taxId: "81000001G",
           legalName: "Casa Delgado SL",
-          name: "Sala principal",
+          name: "Main room",
           fiscalTerritory: "ES-common",
           invoiceLocales: ["es-ES"],
           addressLine1: "Calle Mayor 1",
@@ -75,7 +75,7 @@ describe("seedSales across a rate change", () => {
           seriesCode: "A",
           correctiveSeriesCode: "R",
           admin: {
-            displayName: "Administradora",
+            displayName: "Administrator",
             pinHash: hashPin("1234"),
             passwordHash: hashPassword("dashPass123"),
             email: "owner@example.test",
@@ -88,20 +88,20 @@ describe("seedSales across a rate change", () => {
 
     await suite.db
       .insert(products)
-      .values({ id: "p-reduced", name: "Pan de la casa", unitPrice: 240 });
+      .values({ id: "p-reduced", name: "House bread", unitPrice: 240 });
     await seedSales(suite.db, {
       venue: {
         nodeId: venue.nodeId,
         seriesId: venue.seriesIds[0]!,
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
       },
       invoiceLocale: "es-ES",
       days: 3,
       products: [
         {
           id: "p-reduced",
-          name: "Pan de la casa",
-          customerName: { es: "Pan de la casa" },
+          name: "House bread",
+          customerName: { es: "House bread" },
           unitPrice: "2.40",
         },
       ],

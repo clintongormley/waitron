@@ -145,7 +145,7 @@ export async function cloudFixture(
         ? {
             organisationId,
             legalBusinessId,
-            organisationName: "Café Sol",
+            organisationName: "Sun Cafe",
             legalBusinessName: "Sol SL",
           }
         : {}),

@@ -264,7 +264,7 @@ export async function voidInvoice(venue: OrderVenue, billId: string): Promise<vo
       tx,
       venue.backend,
       brandSaleId(saleId),
-      "Error de cobro",
+      "Payment error",
       { sessionId: session.id },
       venue.cfg.nodeId,
     );

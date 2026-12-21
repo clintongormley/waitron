@@ -35,7 +35,7 @@ export function fiscalWrites(db: Database) {
 
 export const RECIPIENT = {
   taxId: "B12345674",
-  legalName: "Cliente SL",
+  legalName: "Customer SL",
   address: "2 Main Street, 28013 Madrid, Madrid",
   countryCode: "ES",
 };

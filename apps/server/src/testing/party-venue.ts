@@ -109,7 +109,7 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
         country: "ES",
         taxId: "60000001Q",
         legalName: "Visitas SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -154,7 +154,7 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
       .insert(personStaffRoles)
       .values({ personId: admin!.id, staffRoleId: await ensureFixtureJobRole(tx) });
     const cat = await createMenu(tx, { name: `Party menu ${venue.nodeId}` });
-    const category = await createCategory(tx, { name: "Platos" });
+    const category = await createCategory(tx, { name: "Dishes" });
     for (const product of MENU) {
       await createProduct(tx, {
         categoryId: category.id,
@@ -518,7 +518,7 @@ export async function pricedInZone(
   price: string,
 ): Promise<string> {
   return inTx(v, async (tx) => {
-    const menu = await createMenu(tx, { name: `Precios ${randomUUID().slice(0, 8)}` });
+    const menu = await createMenu(tx, { name: `Prices ${randomUUID().slice(0, 8)}` });
     const offer = await addProductToMenu(tx, {
       menuId: menu.id,
       productId: v.productId(productName),
