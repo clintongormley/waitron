@@ -10,6 +10,7 @@ import {
   workingOrderLines,
   ticketItems,
   orderGroups,
+  nowIso,
   workingOrders,
   orderGroupHoldStations,
   readVenueClock,
@@ -719,7 +720,13 @@ export async function enqueueFireCorrections(
     );
     await markHoldPaper(tx, items, stations);
     const group = dishes[0]!.group;
-    if (group) await recordHeldPaper(tx, group.id, stations);
+    if (group) {
+      await recordHeldPaper(tx, group.id, stations);
+      await tx
+        .update(orderGroups)
+        .set({ holdPrintedAt: nowIso() })
+        .where(and(eq(orderGroups.id, group.id), isNull(orderGroups.holdPrintedAt)));
+    }
   }
 }
 

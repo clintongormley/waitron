@@ -9,6 +9,7 @@ import {
   kitchenStations,
   parties,
   printJobs,
+  printers,
   serviceCommands,
   ticketItems,
   withTransaction,
@@ -839,7 +840,15 @@ describe("A773 pass release: authority", () => {
     const { venue, billId } = await burgersOnTwoBills();
     const { by } = await signedInTillPass(venue, "Till pass");
     const fire = askOf((await toFire(by))[0]!);
-    await release(venue, by, fire);
+    let tail = 999999;
+    const ids = vi
+      .spyOn(crypto, "randomUUID")
+      .mockImplementation(() => `00000000-0000-4000-8000-000000${tail--}` as const);
+    try {
+      await release(venue, by, fire);
+    } finally {
+      ids.mockRestore();
+    }
     const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
     const recorder = vi.fn<typeof recordAttendanceFact>().mockResolvedValue(undefined);
     for (let i = 0; i < 2; i++) await release(venue, by, undo, { recorder, clock: systemClock() });
@@ -1046,7 +1055,7 @@ describe("A773 pass release: paper", () => {
       pass: [`Fryer · Grill\nSplit extras\nOrder 1\n${AT_CLOCK}\nFryer\n${chips}Grill\n${burger}`],
     });
   });
-  it("prints the frozen allergy block, then the correction, where the answer changed while the dish waited", async () => {
+  async function allergyOrder(held: boolean) {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const v = await setupPartyVenue(db);
     const [station] = await v.db
@@ -1064,6 +1073,7 @@ describe("A773 pass release: paper", () => {
         stationId,
         printerId: p.id,
       });
+      if (held) await setStationPrinting(tx, { printHeldWork: true }, [stationId]);
       await setStationsWaitForPass(tx, true, [stationId]);
       return p.id;
     });
@@ -1077,7 +1087,12 @@ describe("A773 pass release: paper", () => {
           expectedPartyRevision: await partyRevisionOf(tx, p.partyId),
           operatorId: OPERATOR,
           expectedEdit: await readBillEditState(tx, p.tabId),
-          groups: [{ release: "fire", lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
+          groups: [
+            {
+              release: held ? "hold" : "fire",
+              lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+            },
+          ],
           allergy: {
             party: { answer: "allergies", guests },
             ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
@@ -1109,6 +1124,36 @@ describe("A773 pass release: paper", () => {
         );
         await enqueueKitchenAllergyChanges(tx, v.cfg, changes);
       });
+    return { v, p, first, change, jobs, notices, station, stationId, submit, printerId, before };
+  }
+
+  it("sends an allergy edit to the HOLD printer while waiting for the pass and repeats it at Fire", async () => {
+    const { v, p, first, change, notices, printerId } = await allergyOrder(true);
+    await inTx(v, async (tx) =>
+      fireGroup(tx, v.cfg, p.partyId, first, {
+        operatorId: OPERATOR,
+        submissionId: randomUUID(),
+        expectedPartyRevision: await partyRevisionOf(tx, p.partyId),
+      }),
+    );
+    const by = await passOn(v, "Every pass", null);
+    const fire = askOf(await cardOf(by, first));
+    await change(CURRENT.who, "New tools");
+    expect((await printedAt(printerId)).at(-1)).toContain("New tools");
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_changed"]);
+    vi.setSystemTime(new Date(LATER));
+    await release(v, by, fire);
+    expect(
+      (await printedAt(printerId)).filter((ticket) => ticket.includes("New tools")),
+    ).toHaveLength(2);
+    await release(v, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
+    await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
+    expect((await printedAt(printerId)).at(-1)).toContain(AT_CLOCK);
+  });
+
+  it("prints the frozen allergy block, then the correction, where the answer changed while the dish waited", async () => {
+    const { v, first, change, jobs, notices, station, stationId, submit, printerId, before } =
+      await allergyOrder(false);
     await change(CURRENT.who, "New tools");
     expect(await jobs()).toBe(before);
     expect(await notices()).toEqual([]);
@@ -2028,17 +2073,38 @@ describe("A773 pass release: races", () => {
     });
   });
 
+  it("refuses the whole Undo when an original printer is switched off", async () => {
+    const f = await burgerCard();
+    const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    await release(f.venue, f.pass.by, fire);
+    await withTransaction(db, (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, f.venue.printers.pass)),
+    );
+    await refusedWhole(
+      release(f.venue, f.pass.by, {
+        ...fire,
+        submissionId: randomUUID(),
+        undoOf: fire.submissionId,
+      }),
+      "printer.not_found",
+      fire.ticketItemIds,
+    );
+  });
+
   it("reprints the HOLD after undoing the first paper for the group", async () => {
     const f = await burgerCard();
     const fire = askOf(await cardOf(f.pass.by, f.placed.groupId));
+    vi.setSystemTime(new Date(LATER));
     await release(f.venue, f.pass.by, fire);
     await release(f.venue, f.pass.by, {
       ...fire,
       submissionId: randomUUID(),
       undoOf: fire.submissionId,
     });
+    vi.setSystemTime(new Date(Date.parse(LATER) + 60000));
     await withTransaction(db, (tx) => reprintOrderTickets(tx, f.venue.cfg, f.venue.party.tabId));
     expect((await printed(f.venue)).grill!.at(-1)).toContain("HOLD");
+    expect((await printed(f.venue)).grill!.at(-1)).toContain(LATER_CLOCK);
     expect((await printed(f.venue)).grill!.at(-1)).toContain("REPRINT");
   });
 
@@ -2047,19 +2113,22 @@ describe("A773 pass release: races", () => {
     const v = await setupSplitExtrasVenue();
     const { partyId, zoneId } = v.party;
     const extra = await withTransaction(db, (tx) => createTable(tx, { label: "Extra", zoneId }));
+    const placed = await requestedBurger(v);
+    vi.setSystemTime(new Date(Date.parse(AT) + 500));
     const joining = await commandFor({ db }, partyId);
     await withTransaction(db, (tx) =>
       joinTables(tx, v.cfg, partyId, extra.id, { ...joining, otherPartyId: null }),
     );
-    vi.setSystemTime(new Date(Date.parse(AT) + 1000));
-    const placed = await requestedBurger(v);
+    vi.setSystemTime(new Date(LATER));
     const by = await passOn(v, "Pass", null);
     const fire = askOf(await cardOf(by, placed.groupId));
     await release(v, by, fire);
     await release(v, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
     const before = await printed(v);
     const leaving = await commandFor({ db }, partyId);
-    await withTransaction(db, (tx) => splitTable(tx, v.cfg, partyId, extra.id, null, leaving));
+    await withTransaction(db, (tx) =>
+      splitTable(tx, v.cfg, partyId, v.party.tableId, null, leaving),
+    );
     expect(await printed(v)).toEqual(before);
   });
 
