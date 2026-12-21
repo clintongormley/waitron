@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
 import type { PagePrinterRow, Printer, VenuePrinters } from "../api/printing-api.js";
+import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { deep } from "../testing/department-receipt-app-fixture.js";
@@ -228,7 +229,7 @@ it.each([
 
 it.each([
   ["receipt", "receiptPrinterId", "p2", "en-GB", "This printer is switched off."],
-  ["invoice", "invoicePrinterId", "pp1", "es-ES", "Esta impresora está desactivada."],
+  ["invoice", "invoicePrinterId", "pp1", "es-ES", es["printers.venue_switched_off"]],
 ] as const)(
   "says under the %s picker that its printer is switched off when the save is refused for it",
   async (which, field, value, locale, words) => {
@@ -321,10 +322,18 @@ it("leaves the Payments card's 12 px between the pickers and Save", async () => 
 it("names the box and its choices in Spanish", async () => {
   const screen = await mount({ locale: "es-ES" });
   await loaded(screen);
-  expect(box(screen)!.textContent).toContain("Impresoras del local");
-  expect(picker(screen, "receipt")!.getAttribute("label")).toBe("Impresora de tickets");
-  expect(picker(screen, "invoice")!.getAttribute("label")).toBe("Impresora de facturas");
-  expect(picker(screen, "receipt")!.options[0]!.label).toBe("Ninguna");
+  const keys = [
+    "printers.venue_heading",
+    "printers.venue_receipt",
+    "printers.venue_invoice",
+    "equipment.none_printer",
+    "printers.venue_switched_off",
+  ] as const;
+  for (const key of keys) expect(es[key]).not.toBe(en[key]);
+  expect(box(screen)!.textContent).toContain(es["printers.venue_heading"]);
+  expect(picker(screen, "receipt")!.getAttribute("label")).toBe(es["printers.venue_receipt"]);
+  expect(picker(screen, "invoice")!.getAttribute("label")).toBe(es["printers.venue_invoice"]);
+  expect(picker(screen, "receipt")!.options[0]!.label).toBe(es["equipment.none_printer"]);
 });
 
 it.each([
