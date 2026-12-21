@@ -1,3 +1,4 @@
+import { keyed } from "lit/directives/keyed.js";
 import {
   type ReactiveController,
   type ReactiveControllerHost,
@@ -184,20 +185,36 @@ export class DraftUndo implements ReactiveController {
   }
 }
 
-export function undoBar(undo: DraftUndo, onUndo: () => void): TemplateResult | typeof nothing {
-  const message = undo.message;
+interface UndoOffer {
+  message: string | undefined;
+  focus?(inside: boolean): void;
+  busy?: boolean;
+  duration?: number;
+  close?(): void;
+  served?: { print: boolean; command: object | null };
+}
+
+export function undoBar(undo: UndoOffer & { message: string }, onUndo: () => void): TemplateResult;
+export function undoBar(undo: UndoOffer, onUndo: () => void): TemplateResult | typeof nothing;
+export function undoBar(undo: UndoOffer, onUndo: () => void): TemplateResult | typeof nothing {
+  const { message, served } = undo;
   if (message === undefined) return nothing;
+  const open = served?.command !== null;
   return html`<wt-toast
-    class="undo-bar"
-    data-undo-bar
+    class=${!served ? "undo-bar" : served.print && open ? "print-served" : nothing}
+    slot=${served && !served.print ? "served-undo" : nothing}
+    ?data-print-served=${served?.print}
+    ?data-served-toast=${served && !served.print}
+    ?data-undo-bar=${!served}
     variant="bar"
-    duration="0"
-    open
+    duration=${undo.duration ?? 0}
+    ?open=${open}
     message=${message}
-    @focusin=${() => undo.focus(true)}
-    @focusout=${() => undo.focus(false)}
+    @wt-close=${undo.close}
+    @focusin=${() => undo.focus?.(true)}
+    @focusout=${() => undo.focus?.(false)}
   >
-    <button slot="action" type="button" data-undo @click=${onUndo}>${t("expo.undo")}</button>
+    ${open ? keyed(served?.command, html`<button slot="action" type="button" ?data-undo=${!served} ?data-undo-served=${!!served} ?disabled=${undo.busy} @click=${onUndo}>${t("expo.undo")}</button>`) : nothing}
   </wt-toast>`;
 }
 

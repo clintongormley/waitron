@@ -9,7 +9,7 @@ import {
 } from "@waitron/db";
 import type { AllergyCommand } from "@waitron/module";
 import { AppError } from "@waitron/shared";
-import { type SQL, eq, and, inArray, notInArray, isNull, ne, isNotNull, exists } from "drizzle-orm";
+import { sql, type SQL, eq, and, inArray, notInArray, isNull, ne, isNotNull } from "drizzle-orm";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { onDishesOrTheirExtras } from "./dish-kitchen.js";
@@ -425,103 +425,106 @@ export async function setLineCourse(
   await bumpRevisionKeepingPayment(tx, [tabId]);
   if (line.courseId !== courseId) await captureOrderService(tx, attendance, tabId, "course");
 }
-/** The forward kitchen transitions, keyed by target state: the one legal predecessor and the column
- *  stamped. `queued` is not a target: a fire reaches it. `advanceTicketItem` also takes a Ready item
- *  back to `preparing`. */
-const TICKET_TRANSITIONS = {
-  preparing: { from: "queued", stampedAt: "preparingAt" },
-  ready: { from: "preparing", stampedAt: "readyAt" },
-} as const satisfies Record<
-  Exclude<TicketState, "queued">,
-  { from: TicketState; stampedAt: "preparingAt" | "readyAt" }
->;
-/** A ternary, not a computed key: a computed key would widen the payload to a string index and lose
- *  Drizzle's typing against `ticket_items`. */
+const nextMove = sql`${ticketItems.moveCount} + 1`;
+
 export function advanceSet(to: Exclude<TicketState, "queued">) {
   const at = nowIso();
-  return TICKET_TRANSITIONS[to].stampedAt === "preparingAt"
-    ? { state: to, preparingAt: at }
-    : { state: to, readyAt: at };
+  return to === "preparing"
+    ? { state: to, preparingAt: at, moveCount: nextMove }
+    : { state: to, readyAt: at, moveCount: nextMove };
 }
-/** Advance one fired ticket item one step, or put a Ready item still on its station's screen
- *  ({@link kitchenWork}) back to `preparing` (clearing `readyAt`, keeping `preparingAt`). A `to`
- *  outside the transition table is refused `management.request_invalid` on `to`, an unknown item
- *  `ticket_item.not_found`, an item not released yet (`fired_at` is null: held, or Requested and
- *  waiting for the pass) `ticket.item_held`, and a skip, a repeat or a Ready item going back once it
- *  is off that screen `ticket.invalid_transition`. */
+
+export interface StationMoveResult {
+  itemId: string;
+  stationId: string;
+  from: TicketState;
+  state: TicketState;
+  moveCount: number;
+  previousReadyAt: string | null;
+  preparingAt: string | null;
+  readyAt: string | null;
+}
+
 export async function advanceTicketItem(
   tx: Transaction,
   itemId: string,
   to: TicketState,
   attendance?: OrderAttendance & { personId: string },
-): Promise<void> {
-  // Own string keys only: `hasOwn` converts its key, so ["preparing"] would otherwise match, and an
-  // inherited name such as "__proto__" is not a transition.
-  if (typeof to !== "string" || !Object.hasOwn(TICKET_TRANSITIONS, to)) {
+  undo?: StationMoveResult,
+): Promise<StationMoveResult> {
+  if (to !== "preparing" && to !== "ready" && !(to === "queued" && undo !== undefined)) {
     throw new AppError("management.request_invalid", { field: "to" });
   }
-  const validTo = to as Exclude<TicketState, "queued">;
-  const transition = TICKET_TRANSITIONS[validTo];
+  const [item] = await tx
+    .select({
+      state: ticketItems.state,
+      stationId: ticketItems.stationId,
+      moveCount: ticketItems.moveCount,
+      preparingAt: ticketItems.preparingAt,
+      readyAt: ticketItems.readyAt,
+      firedAt: ticketItems.firedAt,
+      orderId: workingOrders.id,
+      outstanding: sql<number>`${kitchenWork()}`,
+    })
+    .from(ticketItems)
+    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+    .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
+    .where(eq(ticketItems.id, itemId));
+  if (!item) throw new AppError("ticket_item.not_found", { ticketItemId: itemId });
+  if (item.firedAt === null) throw new AppError("ticket.item_held", { ticketItemId: itemId });
+  const invalid = () => new AppError("ticket.invalid_transition", { ticketItemId: itemId });
+  if (
+    undo !== undefined &&
+    (!item.outstanding ||
+      undo?.itemId !== itemId ||
+      undo.stationId !== item.stationId ||
+      undo.from !== to ||
+      undo.state !== item.state ||
+      undo.moveCount !== item.moveCount ||
+      undo.preparingAt !== item.preparingAt ||
+      undo.readyAt !== item.readyAt)
+  )
+    throw invalid();
 
-  const updated = await tx
-    .update(ticketItems)
-    .set(advanceSet(validTo))
-    .where(
-      and(
-        eq(ticketItems.id, itemId),
-        eq(ticketItems.state, transition.from),
-        isNotNull(ticketItems.firedAt),
-      ),
+  // Pass can mark a fired dish Ready without a separate Start.
+  const earliestReady = item.preparingAt ?? item.firedAt;
+  const change = () => {
+    if (item.state === "queued" && to === "preparing" && undo === undefined) return advanceSet(to);
+    if (item.state === "ready" && to === "preparing" && item.outstanding)
+      return { state: to, readyAt: null, moveCount: nextMove };
+    if (item.state !== "preparing") throw invalid();
+    if (to === "queued" && undo !== undefined)
+      return { state: to, preparingAt: null, moveCount: nextMove };
+    if (to !== "ready") throw invalid();
+    if (undo === undefined) return advanceSet(to);
+    const at = undo.previousReadyAt;
+    if (
+      typeof at !== "string" ||
+      !Number.isFinite(Date.parse(at)) ||
+      new Date(at).toISOString() !== at ||
+      at < earliestReady ||
+      at > nowIso()
     )
-    .returning({ lineId: ticketItems.workingOrderLineId });
-  if (updated.length === 0 && validTo === "preparing") {
-    updated.push(
-      ...(await tx
-        .update(ticketItems)
-        .set({ state: "preparing", readyAt: null })
-        .where(
-          and(
-            eq(ticketItems.id, itemId),
-            eq(ticketItems.state, "ready"),
-            isNotNull(ticketItems.firedAt),
-            exists(
-              tx
-                .select({ id: workingOrderLines.id })
-                .from(workingOrderLines)
-                .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
-                .where(
-                  and(eq(workingOrderLines.id, ticketItems.workingOrderLineId), kitchenWork()),
-                ),
-            ),
-          ),
-        )
-        .returning({ lineId: ticketItems.workingOrderLineId })),
-    );
-  }
-  if (updated.length === 0) {
-    const [item] = await tx
-      .select({ firedAt: ticketItems.firedAt })
-      .from(ticketItems)
-      .where(eq(ticketItems.id, itemId));
-    if (item === undefined) throw new AppError("ticket_item.not_found", { ticketItemId: itemId });
-    if (item.firedAt === null) throw new AppError("ticket.item_held", { ticketItemId: itemId });
-    throw new AppError("ticket.invalid_transition", { ticketItemId: itemId });
-  }
-  if (attendance === undefined) return;
-  await captureKitchenActivity(
-    tx,
-    attendance,
-    attendance.personId,
-    (
-      await tx
-        .select({ orderId: workingOrderLines.workingOrderId })
-        .from(workingOrderLines)
-        .where(
-          inArray(
-            workingOrderLines.id,
-            updated.map((row) => row.lineId),
-          ),
-        )
-    ).map((row) => row.orderId),
-  );
+      throw invalid();
+    return { state: to, readyAt: at, moveCount: nextMove };
+  };
+  const [result] = await tx
+    .update(ticketItems)
+    .set(change())
+    .where(eq(ticketItems.id, itemId))
+    .returning({
+      state: ticketItems.state,
+      moveCount: ticketItems.moveCount,
+      preparingAt: ticketItems.preparingAt,
+      readyAt: ticketItems.readyAt,
+    });
+  if (attendance !== undefined)
+    await captureKitchenActivity(tx, attendance, attendance.personId, [item.orderId]);
+  return {
+    itemId,
+    stationId: item.stationId,
+    from: item.state,
+    previousReadyAt: item.readyAt,
+    ...result!,
+  };
 }

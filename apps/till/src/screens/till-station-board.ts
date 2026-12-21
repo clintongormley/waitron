@@ -1,3 +1,4 @@
+import { dishChanged } from "./kitchen-undo.js";
 import { codeMessage } from "../i18n/codes.js";
 import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
 import { ref } from "lit/directives/ref.js";
@@ -531,7 +532,16 @@ export function renderStationStatus(view: {
     </div>
     ${localRefusals(
       view.chipError ? box("chipError", codeMessage(view.chipError)) : nothing,
-      view.bumpErrorCode ? box("bumpErrorCode", codeMessage(view.bumpErrorCode)) : nothing,
+      view.bumpErrorCode
+        ? box(
+            "bumpErrorCode",
+            view.bumpErrorCode === "storage.disk_full"
+              ? codeMessage(view.bumpErrorCode)
+              : dishChanged(view.bumpErrorCode)
+                ? t("station.order_changed")
+                : t("first_read.failed"),
+          )
+        : nothing,
       view.reprintErrorCode ? box("reprintErrorCode", codeMessage(view.reprintErrorCode)) : nothing,
       view.moveErrorCode ? box("moveErrorCode", codeMessage(view.moveErrorCode)) : nothing,
       view.acknowledgeError

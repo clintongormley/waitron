@@ -304,7 +304,12 @@ export class TillStationQueue extends LitElement {
     );
   }
 
-  #step(group: MergedQueueGroup, members: readonly StationQueueItem[], stage: TicketState): void {
+  #step(
+    group: MergedQueueGroup,
+    members: readonly StationQueueItem[],
+    stage: TicketState,
+    card?: string,
+  ): void {
     const stationId = group.stationId ?? this.stationId;
     if (stationId === undefined) return;
     const to = NEXT[stage];
@@ -313,11 +318,12 @@ export class TillStationQueue extends LitElement {
         members.map((member) => member.id),
         stationId,
         to,
+        card,
       );
     } else {
       this.dispatchEvent(
         new CustomEvent("advance-ticket-item", {
-          detail: { itemId: members[0]!.id, stationId, to },
+          detail: { itemId: members[0]!.id, stationId, to, card },
           bubbles: true,
           composed: true,
         }),
@@ -347,10 +353,17 @@ export class TillStationQueue extends LitElement {
           ? t(single ? "station.start" : "station.start_all")
           : t(single ? "station.state.ready" : "station.all_ready");
     const run = () => {
-      if (single) return this.#step(first, single, stage);
+      const places = [...new Set(card.orders.flatMap(queueOrderPlaces))];
+      const name = [
+        places.join(" · ") || card.orders.map((order) => "#" + order.orderNumber).join(" · "),
+        card.sections.length === 1 ? card.sections[0]!.course?.name : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (single) return this.#step(first, single, stage, name);
       const stationId = first.stationId ?? this.stationId;
       if (stationId !== undefined)
-        this.#advanceDishes(dishesAt(card, stage), stationId, NEXT[stage]);
+        this.#advanceDishes(dishesAt(card, stage), stationId, NEXT[stage], name);
     };
     const label = single
       ? this.#stepLabel(first, single, verb)
@@ -370,10 +383,15 @@ export class TillStationQueue extends LitElement {
     </div>`;
   }
 
-  #advanceDishes(itemIds: string[], stationId: string, to: Exclude<TicketState, "queued">): void {
+  #advanceDishes(
+    itemIds: string[],
+    stationId: string,
+    to: Exclude<TicketState, "queued">,
+    card?: string,
+  ): void {
     this.dispatchEvent(
       new CustomEvent("advance-dishes", {
-        detail: { itemIds, stationId, to },
+        detail: { itemIds, stationId, to, card },
         bubbles: true,
         composed: true,
       }),

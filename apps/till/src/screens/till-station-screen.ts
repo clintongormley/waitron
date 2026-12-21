@@ -1,3 +1,4 @@
+import { KitchenUndo, kitchenUndoStyles, type StationStep } from "./kitchen-undo.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusalStyles } from "../widgets/refusal-box.js";
@@ -53,12 +54,7 @@ import type {
   StationPrinterDown,
   TillApi,
 } from "../api/client.js";
-import type {
-  DevicePassBoard,
-  DeviceStationScreen,
-  Station,
-  TicketState,
-} from "../api/kitchen-api.js";
+import type { DevicePassBoard, DeviceStationScreen, Station } from "../api/kitchen-api.js";
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
 import { moveCard, observeBill, type MoveBill } from "./station-card-move.js";
 import {
@@ -118,6 +114,7 @@ export class TillStationScreen extends LitElement {
   );
 
   static override styles = [
+    kitchenUndoStyles,
     firstReadNoticeStyles,
     localRefusalStyles,
     baseStyles,
@@ -169,6 +166,7 @@ export class TillStationScreen extends LitElement {
   @state() private acknowledgeError?: { code: string; noticeId: string };
   readonly #chipFade = stationChipFade();
   @state() private chipError?: ChipError;
+  readonly #undo = new KitchenUndo(() => this.requestUpdate());
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -320,6 +318,7 @@ export class TillStationScreen extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#undo.clear();
     this.#collectGeneration++;
     this.#moveGeneration++;
     this.#moveOpening = false;
@@ -528,6 +527,7 @@ export class TillStationScreen extends LitElement {
     // No queue read happens before the first pick (`#reload` returns while no station is picked),
     // so there is nothing to reset and the clock keeps the creation time.
     if (this.activeStationId !== undefined && this.activeStationId !== id) {
+      this.#undo.clear();
       this.groups = [];
       this.notices = [];
       this.printersDown = [];
@@ -573,38 +573,31 @@ export class TillStationScreen extends LitElement {
     return true;
   }
 
-  async #onAdvanceTicketItem(event: Event): Promise<void> {
+  async #onAdvance(event: CustomEvent<StationStep>): Promise<void> {
     event.stopPropagation();
-    const { itemId, stationId, to } = (
-      event as CustomEvent<{
-        itemId: string;
-        stationId: string;
-        to: Exclude<TicketState, "queued">;
-      }>
-    ).detail;
-    await this.#advance(() =>
-      this.deviceMode
-        ? this.api.deviceAdvance(itemId, to)
-        : this.api.advanceTicketItem(itemId, stationId, to),
-    );
+    const { stationId, to, card } = event.detail;
+    const ids = "itemIds" in event.detail ? event.detail.itemIds : [event.detail.itemId];
+    const device = this.deviceMode;
+    const api = this.api;
+    await this.#advance(async () => {
+      if (card)
+        return this.#undo.move(card, to, ids, (id) =>
+          api.moveStationCardItem(device, id, stationId, to),
+        );
+      for (const id of ids)
+        await (device ? api.deviceAdvance(id, to) : api.advanceTicketItem(id, stationId, to));
+    });
   }
 
-  async #onAdvanceDishes(event: Event): Promise<void> {
-    event.stopPropagation();
-    const { itemIds, stationId, to } = (
-      event as CustomEvent<{
-        itemIds: readonly string[];
-        stationId: string;
-        to: Exclude<TicketState, "queued">;
-      }>
-    ).detail;
-    // In turn, never Promise.all: the dishes move in the order the cook sees, and the first refusal
-    // stops the rest.
+  async #reverse(): Promise<void> {
+    const device = this.deviceMode;
+    const api = this.api;
     await this.#advance(async () => {
-      for (const itemId of itemIds) {
-        await (this.deviceMode
-          ? this.api.deviceAdvance(itemId, to)
-          : this.api.advanceTicketItem(itemId, stationId, to));
+      try {
+        await this.#undo.reverse((move) => api.undoStationCardItem(device, move));
+      } catch (error) {
+        this.bumpErrorCode = (error as { code?: string } | null)?.code ?? "server.internal";
+        throw error;
       }
     });
   }
@@ -804,6 +797,7 @@ export class TillStationScreen extends LitElement {
             canControl: this.#canControl,
             layout: this.#stationSettings.layout,
             chooseLayout: (layout) => {
+              this.#undo.clear();
               this.#stationSettings.chooseLayout(this.deviceId, layout);
               this.requestUpdate();
               void this.#refresh();
@@ -812,6 +806,7 @@ export class TillStationScreen extends LitElement {
               this.settingsOpener = undefined;
             },
             choose: (id, role) => {
+              this.#undo.clear();
               this.#stationSettings.choose(id, role);
               if (this.#resolveStationChoices()) void this.#refresh();
             },
@@ -870,6 +865,7 @@ export class TillStationScreen extends LitElement {
       selected: this.#stationSettings.selectedTab,
       now: this.#tabClock.now,
       select: (id) => {
+        this.#undo.clear();
         this.#stationSettings.chooseTab(this.#columnScope(undefined), id);
         this.requestUpdate();
       },
@@ -909,8 +905,8 @@ export class TillStationScreen extends LitElement {
         aria-label=${t("station.title")}
         style=${`--board-scale:${this.#boardHost.textScale}`}
         ?data-device-header=${this.deviceHeader !== undefined}
-        @advance-ticket-item=${(event: Event) => void this.#onAdvanceTicketItem(event)}
-        @advance-dishes=${(event: Event) => void this.#onAdvanceDishes(event)}
+        @advance-ticket-item=${this.#onAdvance}
+        @advance-dishes=${this.#onAdvance}
         @mark-collected=${(event: Event) => void this.#onMarkCollected(event)}
         @reprint-order=${(event: Event) => void this.#onReprintOrder(event)}
         @acknowledge-notice=${(event: Event) => void this.#onAcknowledgeNotice(event)}
@@ -930,7 +926,7 @@ export class TillStationScreen extends LitElement {
                 ></wt-top-bar>`
               : html`<header><h1 class="title">${t("station.title")}</h1></header>`
         }
-        ${opts.body}
+        ${opts.body} ${this.#undo.render(() => void this.#reverse())}
       </section>
     `;
   }

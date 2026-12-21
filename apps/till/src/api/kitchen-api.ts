@@ -175,6 +175,18 @@ export interface PrintProblemRead {
 }
 /** The kitchen state a ticket item advances through: `queued → preparing → ready`. */
 export type TicketState = "queued" | "preparing" | "ready";
+
+export interface StationMoveResult {
+  itemId: string;
+  stationId: string;
+  from: TicketState;
+  state: TicketState;
+  moveCount: number;
+  previousReadyAt: string | null;
+  preparingAt: string | null;
+  readyAt: string | null;
+}
+
 /**
  * A working order's own status (`open → placed → settled|abandoned`). The station queue carries it so
  * the display offers the collect action only on a `settled` order awaiting its counter handover
@@ -654,6 +666,28 @@ export class KitchenApi extends DeviceSessionApi {
   ): Promise<void> {
     await this.#request<void>(`/api/ticket-items/${itemId}/advance`, "POST", { to, stationId });
   }
+
+  #stationStep<T>(device: boolean, itemId: string, stationId: string, body: object): Promise<T> {
+    return this.#request<T>(
+      `/api${device ? "/device" : ""}/ticket-items/${itemId}/advance`,
+      "POST",
+      device ? body : { ...body, stationId },
+    );
+  }
+
+  moveStationCardItem(
+    device: boolean,
+    itemId: string,
+    stationId: string,
+    to: Exclude<TicketState, "queued">,
+  ): Promise<StationMoveResult> {
+    return this.#stationStep(device, itemId, stationId, { to, card: true });
+  }
+
+  undoStationCardItem(device: boolean, undo: StationMoveResult): Promise<void> {
+    return this.#stationStep(device, undo.itemId, undo.stationId, { to: undo.from, undo });
+  }
+
   getDeviceStationScreen(
     options: ReadOptions & { control?: readonly string[]; watch?: readonly string[] } = {},
   ): Promise<DeviceStationScreen> {

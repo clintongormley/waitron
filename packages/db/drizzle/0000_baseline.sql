@@ -772,6 +772,7 @@ CREATE TABLE `ticket_items` (
 	`working_order_line_id` text NOT NULL,
 	`station_id` text NOT NULL,
 	`state` text DEFAULT 'queued' NOT NULL,
+	`move_count` integer DEFAULT 0 NOT NULL,
 	`queued_at` text NOT NULL,
 	`preparing_at` text,
 	`ready_at` text,

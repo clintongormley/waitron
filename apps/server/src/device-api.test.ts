@@ -1252,6 +1252,23 @@ describe("Device API — the device-guarded routes", () => {
       error: { code: "device.forbidden_station", params: { stationId: cold.id } },
     });
 
+    const move = (item: string, body: object) =>
+      send(app, "POST", `/api/device/ticket-items/${item}/advance`, { cookie: jar, body });
+    const ready = await move(ownItem, { to: "ready", card: true });
+    expect(ready.status).toBe(200);
+    const undo = (await ready.json()) as { moveCount: number };
+    expect(undo).toMatchObject({
+      itemId: ownItem,
+      from: "preparing",
+      state: "ready",
+      moveCount: 2,
+    });
+    expect((await move(foreignItem, { to: "preparing", undo })).status).toBe(403);
+    expect((await move(ownItem, { to: "preparing", undo: { ...undo, moveCount: 1 } })).status).toBe(
+      409,
+    );
+    expect((await move(ownItem, { to: "preparing", undo })).status).toBe(204);
+
     const revoke = await send(app, "DELETE", `/management-api/devices/${deviceId}`, {
       cookie: venue.managerCookie,
     });

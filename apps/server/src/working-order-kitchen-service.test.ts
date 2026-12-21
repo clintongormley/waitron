@@ -48,6 +48,96 @@ import {
 } from "./testing/working-order.test-support.js";
 
 describe("advanceTicketItem / listStationQueue (bump + queue)", () => {
+  it("refuses an old Undo Start after another cook marks Ready then returns to Preparing", async () => {
+    const { cfg } = await setupVenue();
+    await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const { id } = await placeOrderWith(tx, cfg, [line(await makeProduct(tx, {}))]);
+      const [item] = await ticketItemRows(tx, id);
+      const start = await advanceTicketItem(tx, item!.id, "preparing");
+      await advanceTicketItem(tx, item!.id, "ready");
+      await advanceTicketItem(tx, item!.id, "preparing");
+      await expect(
+        advanceTicketItem(tx, item!.id, "queued", undefined, start),
+      ).rejects.toMatchObject({
+        code: "ticket.invalid_transition",
+      });
+      expect((await ticketItemRows(tx, id))[0]!.state).toBe("preparing");
+    });
+  });
+
+  it("leaves a served dish in Preparing when the cook tries to undo Start", async () => {
+    const { cfg } = await setupVenue();
+    await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const id = await fireTableKitchenOrder(tx, cfg, [line(await makeProduct(tx, {}))]);
+      const [item] = await ticketItemRows(tx, id);
+      const start = await advanceTicketItem(tx, item!.id, "preparing");
+      await serveLine(tx, cfg, id, 1);
+      await expect(
+        advanceTicketItem(tx, item!.id, "queued", undefined, start),
+      ).rejects.toMatchObject({
+        code: "ticket.invalid_transition",
+      });
+      expect((await ticketItemRows(tx, id))[0]!.state).toBe("preparing");
+    });
+  });
+
+  it("undoes Back to Preparing when the pass marked a waiting dish ready directly", async () => {
+    const { cfg } = await setupVenue();
+    await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const { id } = await placeOrderWith(tx, cfg, [line(await makeProduct(tx, {}))]);
+      const [item] = await ticketItemRows(tx, id);
+      await bumpBillReady(tx, id);
+      const back = await advanceTicketItem(tx, item!.id, "preparing");
+      expect(back.preparingAt).toBeNull();
+      const restored = await advanceTicketItem(tx, item!.id, "ready", undefined, back);
+      expect(restored.state).toBe("ready");
+      expect(restored.readyAt).toBe(back.previousReadyAt);
+    });
+  });
+
+  it("undoes each Station card move, keeping queue age and restoring the original Ready time", async () => {
+    const { cfg } = await setupVenue();
+    await withTransaction(db, async (tx) => {
+      await createStation(tx, { name: "Kitchen", isDefault: true });
+      const { id } = await placeOrderWith(tx, cfg, [line(await makeProduct(tx, {}))]);
+      const [item] = await ticketItemRows(tx, id);
+      const read = async () =>
+        (await tx.select().from(ticketItems).where(eq(ticketItems.id, item!.id)))[0]!;
+      const { queuedAt } = await read();
+      const start = await advanceTicketItem(tx, item!.id, "preparing");
+      await advanceTicketItem(tx, item!.id, "queued", undefined, start);
+      expect(await read()).toMatchObject({
+        state: "queued",
+        preparingAt: null,
+        queuedAt,
+        moveCount: 2,
+      });
+      await advanceTicketItem(tx, item!.id, "preparing");
+      const { preparingAt } = await read();
+      const ready = await advanceTicketItem(tx, item!.id, "ready");
+      await advanceTicketItem(tx, item!.id, "preparing", undefined, ready);
+      expect(await read()).toMatchObject({
+        state: "preparing",
+        preparingAt,
+        readyAt: null,
+        moveCount: 5,
+      });
+      await advanceTicketItem(tx, item!.id, "ready");
+      const { readyAt } = await read();
+      const back = await advanceTicketItem(tx, item!.id, "preparing");
+      for (const previousReadyAt of ["2000-01-01T00:00:00.000Z", "2999-01-01T00:00:00.000Z"]) {
+        await expect(
+          advanceTicketItem(tx, item!.id, "ready", undefined, { ...back, previousReadyAt }),
+        ).rejects.toMatchObject({ code: "ticket.invalid_transition" });
+      }
+      await advanceTicketItem(tx, item!.id, "ready", undefined, back);
+      expect(await read()).toMatchObject({ state: "ready", preparingAt, readyAt, moveCount: 8 });
+    });
+  });
+
   it("bumps a line queued→preparing→ready, and a Ready line still to serve back to preparing", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {

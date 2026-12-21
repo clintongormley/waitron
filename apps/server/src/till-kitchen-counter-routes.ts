@@ -18,7 +18,11 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { readKitchenEntryCounts } from "./kitchen-entry-counts.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
 import { listCounterWaiting, handOverOrder } from "./working-order-counter.js";
-import { bumpBillReady, advanceTicketItem } from "./working-order-kitchen-service.js";
+import {
+  bumpBillReady,
+  advanceTicketItem,
+  type StationMoveResult,
+} from "./working-order-kitchen-service.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { checkKitchenOrderZone, visiblePickupOrders } from "./zone-access.js";
 import type { Logger } from "./logger.js";
@@ -98,13 +102,16 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       const session = await requireSession(deps, c, { action: "prepare-orders" });
       const id = c.req.param("id");
       if (!isUuid(id)) throw new AppError("ticket_item.not_found", { ticketItemId: id });
-      const body = await readJsonBody<{ to?: string; stationId?: unknown }>(c);
+      const body = await readJsonBody<{
+        card?: boolean;
+        undo?: StationMoveResult;
+        to?: string;
+        stationId?: unknown;
+      }>(c);
       const stationId = requireBodyUuid(body.stationId, "stationId").toLowerCase();
-      // `advanceTicketItem` refuses any target outside its transition table before the update runs.
       const to = body.to as TicketState;
-      await withTransaction(deps.db, async (tx) => {
-        // `advanceTicketItem` never checks the station, and a view can still show a dish another
-        // station has since taken. An unknown item is left to the verb.
+      const result = await withTransaction(deps.db, async (tx) => {
+        // A dish can change stations while the old card is still on screen.
         const [item] = await tx
           .select({ stationId: ticketItems.stationId })
           .from(ticketItems)
@@ -112,16 +119,17 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
         if (item !== undefined && item.stationId !== stationId) {
           throw new AppError("device.forbidden_station", { stationId: item.stationId });
         }
-        await advanceTicketItem(
+        return advanceTicketItem(
           tx,
           id,
           to,
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
+          body.undo,
         );
       });
-      return c.body(null, 200);
+      return body.card === true ? c.json(result) : c.body(null, 200);
     }),
   );
 

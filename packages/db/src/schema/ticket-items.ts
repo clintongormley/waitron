@@ -44,6 +44,7 @@ export const ticketItems = table(
       .notNull()
       .references(() => kitchenStations.id),
     state: ticketState("state").notNull().default("queued"),
+    moveCount: count("move_count").notNull().default(0),
     queuedAt: tsString("queued_at").notNull().$defaultFn(nowIso),
     preparingAt: tsString("preparing_at"),
     readyAt: tsString("ready_at"),

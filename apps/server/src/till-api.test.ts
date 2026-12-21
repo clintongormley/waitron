@@ -1441,6 +1441,21 @@ describe("station-display operate routes", () => {
       items: { orderId: string; items: { state: string }[] }[];
     };
     expect(groups2.find((g) => g.orderId === id)!.items[0]!.state).toBe("preparing");
+    const move = (stationId: string, body: object) =>
+      app.request(`/api/ticket-items/${itemId}/advance`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ stationId, ...body }),
+      });
+    const ready = await move(kitchenStation.id, { to: "ready", card: true });
+    expect(ready.headers.get("content-type")).toContain("application/json");
+    const undo = (await ready.json()) as { moveCount: number };
+    expect(undo).toMatchObject({ itemId, from: "preparing", state: "ready", moveCount: 2 });
+    expect((await move(crypto.randomUUID(), { to: "preparing", undo })).status).toBe(403);
+    expect(
+      (await move(kitchenStation.id, { to: "preparing", undo: { ...undo, moveCount: 1 } })).status,
+    ).toBe(409);
+    expect((await move(kitchenStation.id, { to: "preparing", undo })).status).toBe(200);
   });
 
   it("a queued item bumped straight to ready (skipping preparing) is refused 409 ticket.invalid_transition", async () => {
