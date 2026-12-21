@@ -3,7 +3,8 @@
 Si falla una impresora, abre **Impresoras** y elige **Mostrar solo estas** para ver las que
 necesitan atención. En el móvil, puedes ver en cada fila el estado y qué tipo de documentos
 imprime esa impresora. En la tabla ancha, **Imprime** muestra los perfiles de dispositivo y las
-estaciones de preparación que la usan. **Conexión a través de** indica el agente de impresión
+estaciones de preparación que la usan, y **Tickets del panel** o **Facturas del panel** cuando es una
+[impresora del local](printers.md#venue-printers). **Conexión a través de** indica el agente de impresión
 cuando corresponde.
 
 ## Añadir una impresora {#add-printer}
@@ -121,6 +122,14 @@ etiqueta en ella. El personal escanea la etiqueta para recoger la impresora. En 
 Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el teléfono.
 
 Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la etiqueta desde este ordenador.
+
+## Impresoras del local {#venue-printers}
+
+Arriba en la pestaña **Impresoras**, **Impresoras del local** fija dónde imprime el panel el pago de
+una reserva y su corrección: un ticket en la **Impresora de tickets** y una factura completa en la
+**Impresora de facturas**. La impresora de facturas puede ser una impresora de tickets o una A4. Elige
+una impresora en cada una, o **Ninguna** para no imprimir nada en ella, y elige **Guardar**. Necesitas
+**Gestionar dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
 
 ## Cola de impresión {#print-queue}
 

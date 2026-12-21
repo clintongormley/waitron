@@ -53,8 +53,10 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 ## Registrar el pago de una reserva {#booking-payment-record}
 
 Cuando una empresa paga su reserva antes del día, por transferencia, registra el pago en la
-reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa, y la noche de la
-reserva el personal descuenta el pago de la cuenta de la mesa en lugar de volver a cobrarlo
+reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime en la
+impresora de tickets o de facturas del local, si hay una elegida
+([Impresoras del local](printers.md#venue-printers)). La noche de la reserva el personal descuenta el
+pago de la cuenta de la mesa en lugar de volver a cobrarlo
 ([Descontar el pago de una reserva](table-service.md#booking-payment)). Necesitas **Gestionar
 reservas**, que los encargados tienen por defecto.
 
@@ -95,8 +97,10 @@ opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Wa
 opción.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
-original, cuando el servidor puede enviar correo. Si no, no se envían, y están en **Buscar cuenta o
-ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
+original. Si el original no se envió por correo, se imprimen en la impresora de tickets o de
+facturas del local ([Impresoras del local](printers.md#venue-printers)). Si no se pueden
+enviar por correo ni imprimir así, no se envían, y están en **Buscar
+cuenta o ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
 ([Buscar cuenta o ticket](table-service.md#find-a-bill)).
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}

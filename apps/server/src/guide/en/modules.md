@@ -51,10 +51,11 @@ An administrator without a password cannot use that recovery action.
 ## Record a booking's payment {#booking-payment-record}
 
 When a company pays for its booking before the day, by bank transfer, record the payment against
-the booking. Waitron issues the company its receipt or full invoice straight away, and on the night
-staff take the payment off the table's bill instead of charging it again
-([Take off a booking's payment](table-service.md#booking-payment)). You need **Manage bookings**,
-which managers have by default.
+the booking. Waitron issues the company its receipt or full invoice straight away and prints it on
+the venue's receipt or invoice printer, when one is chosen
+([Venue printers](printers.md#venue-printers)). On the night staff take the payment off the table's
+bill instead of charging it again ([Take off a booking's payment](table-service.md#booking-payment)).
+You need **Manage bookings**, which managers have by default.
 
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
 You can record a payment while the booking is **Booked**.
@@ -89,8 +90,10 @@ On such a booking, **No-show** and **Cancel** need the **Issue corrective receip
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
-The corrected receipt or invoice is emailed to the address the original was emailed to, when the
-box can send email. Otherwise it is not sent, and it is in **Find a bill or receipt** on the till,
+The corrected receipt or invoice is emailed to the address the original was emailed to. If the
+original was not emailed, it prints on the venue's receipt or invoice printer
+([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
+sent, and it is in **Find a bill or receipt** on the till,
 where you can print it or email an invoice correction
 ([Find a bill or receipt](table-service.md#find-a-bill)).
 
