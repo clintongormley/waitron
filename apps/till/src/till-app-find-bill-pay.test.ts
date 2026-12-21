@@ -1,5 +1,5 @@
 import { stalledBox } from "../test/stalled-read.js";
-import { expectRefusal } from "../test/order-refusal.js";
+import { appText, expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -3397,14 +3397,23 @@ async function restoredCardWindow() {
   };
   const getFindBill = vi.fn().mockResolvedValue(row);
   const result = await findBill(
-    [],
+    [refusal("copied_bill.unanswered", 409, { workingOrderId: "wo-52" })],
     { activeReaders: [], defaultReaderId: null },
     {
       smallScreen: true,
+      retrieveWorkingOrder: copiedOrder,
       getFindBill,
       attestRestoredCard: attest,
       listStaff: vi.fn().mockResolvedValue([{ personId: "m", displayName: "Marta" }]),
-      boxBalance: { ...owing, reserved: "52.00", outstanding: "0.00", payments: [live, waiting] },
+      boxBalance: { ...owing, received: "20.00", outstanding: "32.00" },
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue({
+          ...owing,
+          reserved: "52.00",
+          outstanding: "0.00",
+          payments: [live, waiting],
+        }),
     },
   );
   const panel = windowOf(result.el)!.shadowRoot!;
@@ -3447,7 +3456,12 @@ it("requires a note and PIN for the selected restored card and refreshes the amo
   const approval = () => panel.querySelector("till-supervisor-override-dialog");
   await vi.waitFor(() => expect(approval()?.authorizers[0]?.displayName).toBe("Marta"));
   expect(attest).not.toHaveBeenCalled();
-  getFindBill.mockResolvedValue({ ...found, stillOwed: "32.00" });
+  getFindBill.mockResolvedValue({
+    ...found,
+    state: "part-paid",
+    paid: "20.00",
+    stillOwed: "32.00",
+  });
   const override = { personId: "m", pin: "1234" };
   emit(approval()!, "override-confirm", override);
   await vi.waitFor(() =>
@@ -3460,6 +3474,15 @@ it("requires a note and PIN for the selected restored card and refreshes the amo
   await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
   expect(windowOf(el)!.shadowRoot!.querySelector("[data-record-outcome]")).toBeNull();
   expect(windowOf(el)!.shadowRoot!.querySelector("wt-form-actions")!.error).toContain("still owed");
+  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+  await vi.waitFor(() => expect(pay(el)).not.toBeNull());
+  await flush(el);
+  emit(pay(el)!, "presented-pay", { method: "cash", tendered: "32.00" });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull(),
+  );
+  expect(pay(el)).toBeNull();
+  expect(ticket(el)).toBeNull();
 });
 
 it("reports a failed staff read and lets the operator cancel the restored card decision", async () => {
@@ -3477,4 +3500,21 @@ it("reports a failed staff read and lets the operator cancel the restored card d
   panel.querySelector<HTMLElement>('[slot="cancel"]')!.click();
   await vi.waitFor(() => expect(panel.querySelector("[data-record-outcome]")).toBeTruthy());
   expect(attest).not.toHaveBeenCalled();
+});
+
+it("closes the saved card decision and reports a load failure when the bill cannot refresh", async () => {
+  const { panel, getFindBill, el, attest } = await restoredCardWindow();
+  panel.querySelector<HTMLElement>("[data-record-outcome]")!.click();
+  await flush(el);
+  emit(panel.querySelector("wt-combobox")!, "wt-change", { value: "failed" });
+  emit(panel.querySelector("wt-input")!, "wt-change", { value: "No charge" });
+  await flush(el);
+  panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
+  const approval = () => panel.querySelector("till-supervisor-override-dialog");
+  await vi.waitFor(() => expect(approval()?.authorizers[0]?.displayName).toBe("Marta"));
+  getFindBill.mockRejectedValueOnce(new Error("offline"));
+  emit(approval()!, "override-confirm", { personId: "m", pin: "1234" });
+  await vi.waitFor(() => expect(attest).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  expect(appText(el)).toContain(t("held.open_failed"));
 });

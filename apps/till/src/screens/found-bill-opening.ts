@@ -859,14 +859,16 @@ export class FoundBillOpening {
     return html`<till-find-bill-dialog
         .api=${h.api()}
         @card-recorded=${(event: CustomEvent<string>) => {
-          if (bill !== null && bill === h.collectionBill())
-            void this.#openBill(
-              bill.workingOrderId,
-              this.startRead().signal,
-              undefined,
-              undefined,
-              event.detail,
-            );
+          if (bill === null || bill !== h.collectionBill()) return;
+          h.setFindingBill(false);
+          h.setCollectionBill(null);
+          void this.#openBill(
+            bill.workingOrderId,
+            this.startRead().signal,
+            undefined,
+            undefined,
+            event.detail,
+          );
         }}
         .bill=${bill}
         .behindPay=${h.wholePay().presentedNow()?.found === true && h.panelInset() > 0}
