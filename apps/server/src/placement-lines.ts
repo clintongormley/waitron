@@ -49,6 +49,7 @@ export async function placementLines(
   parked: EditableParent[],
   lines: unknown,
   ticks: AllergyLineTick[],
+  requirePreview = false,
 ) {
   const { menus, offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
   const versions = new Map(menus.map((menu) => [menu.id, menu.versionId]));
@@ -106,6 +107,14 @@ export async function placementLines(
           reason: "extra",
           extraId: match.missingExtra,
         });
+      // A named round sends immediately. Its preview names the destination version,
+      // while the item id still identifies the parked dish on the source menu.
+      if (requirePreview && input.menuVersionId !== match.menuVersionId) {
+        const menuId = offers.find((offer) => offer.id === match.menuItemId)!.menuId;
+        throw new AppError("menu.version_changed", {
+          menus: [{ menuId, liveVersionId: match.menuVersionId }],
+        });
+      }
       const entries = sources.get(match.menuItemId) ?? new Set<string>();
       sources.set(match.menuItemId, entries.add(input.menuItemId));
       requireDishSelection(dish, input, choices.get(match.menuItemId) ?? []);
@@ -270,6 +279,7 @@ export async function appendParkToCounter(
     parked,
     placement.lines,
     source.ticks,
+    true,
   );
   const lines = draftLines.map((line, index) =>
     draftPricingLine({ ...line, id: parked[index]!.id, source: null, unavailable: false }, index),
