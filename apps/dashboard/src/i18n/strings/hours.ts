@@ -22,7 +22,6 @@ export const catalanHours = {
   "attendance_export.unavailable":
     "L’exportació del registre de jornada no està disponible en aquest local.",
   "attendance_export.options_load_failed": "No s’han pogut carregar les opcions d’exportació.",
-  "attendance_export.retry_options": "Torna a carregar les opcions d’exportació",
   "hours.tab": "Hores",
   "hours.refresh": "Actualitza",
   "hours.window": "Període",

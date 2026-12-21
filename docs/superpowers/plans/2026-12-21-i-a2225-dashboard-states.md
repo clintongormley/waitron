@@ -53,6 +53,9 @@ files:
 - apps/dashboard/src/widgets/fresh-sign-in.test.ts
 - apps/dashboard/src/widgets/attendance-export-dialog.ts
 - apps/dashboard/src/widgets/attendance-export-dialog.test.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/hours.ts
+- apps/dashboard/src/i18n/strings/hours-gl.ts
 - apps/dashboard/src/widgets/product-browser.ts
 - apps/dashboard/src/widgets/product-browser.test.ts
 - apps/dashboard/src/widgets/product-editor.ts

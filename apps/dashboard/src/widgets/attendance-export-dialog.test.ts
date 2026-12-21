@@ -3,7 +3,6 @@ import type { WtButton, WtCombobox, WtDialog, WtInput } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import type { AttendanceExportDialog } from "./attendance-export-dialog.js";
 const modules = import.meta.glob<typeof import("./attendance-export-dialog.js")>(
   "./attendance-export-dialog.ts",
@@ -434,15 +433,14 @@ it("offers to read the export options again after a failed read, and enables Dow
     readOptions: () => reads.shift()!(),
     awaitDownload: false,
   });
-  const retry = () =>
-    [...el.shadowRoot!.querySelectorAll<WtButton>("wt-button")].find(
-      (button) => button.textContent?.trim() === t("attendance_export.retry_options"),
-    );
-  await expect.poll(retry).toBeTruthy();
-  expect(bottom()).toContain(codeMessage("connection.failed"));
+  const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+  const retry = () => panel()?.querySelector<WtButton>("[data-floor-retry]");
+  await expect.poll(() => panel()?.textContent).toContain("Can't reach the box.");
+  expect(retry()?.textContent?.trim()).toBe("Try again");
+  expect(bottom()).toBe("");
   expect(download().disabled).toBe(true);
   retry()!.click();
   await expect.poll(() => download().disabled).toBe(false);
-  expect(retry()).toBeUndefined();
+  expect(panel()).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });
