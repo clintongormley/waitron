@@ -1211,7 +1211,7 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 ### CI, tests and developer tooling
 
 
-- **CI incidents to watch.** The table groups retained CI sightings with their evidence and what to retain on recurrence, including the pauses during pnpm archive downloads and the first-hour PDF assertion in fiscal shard 2. [Detail](backlog/ci.md#ci-incidents-to-watch)
+- **CI incidents to watch.** Use the table to check earlier failures and see what to capture if they recur. Keep the log before you retry. [Detail](backlog/ci.md#ci-incidents-to-watch)
 
 - **Finish qualifying CI's server routing and action setup** (bundle of 2, size M). A1424/A1440 still need an image guest, remaining-workflow evidence and the full-day queue measurement. The bundle remains open. [Detail](backlog/ci.md#bundle-qualify-cis-server-routing-and-action-setup)
 
