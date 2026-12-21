@@ -749,56 +749,21 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   through `quantityText` (till and receipts).
 - **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
   the owner left unchanged.
-- **Rule, a quantity with its name:** a counted quantity is the number, a space, the `×` sign, a
-  space, then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a weighed extra,
-  the amount and its unit come before the name with no `×`: `0,5 kg Pulpo`. On the kitchen card
-  the amount has a column of its own, but the words and their order stay the same. Drawn by
-  `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
-  `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now) use it, as do:
-  - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there: a
-    set menu and its dishes show no count of one (a count above one stays), the empty count keeps
-    its column so the menu's name starts where an à la carte dish's does, and a dish's supplement
-    reads `+€1.50`;
-  - a sent dish's read-only details, where extras whose list the menu no longer offers sit under an
-    **Extras** heading (`Extras` / `Extras`);
-  - Paid's paid card (`250 ml Juice, Steak`) and its list of dishes still owed, where a set menu
-    is drawn as on Items Pay's list: the menu's name in bold with its price and no count of one,
-    keeping the empty count column, then each of its dishes one step in on the page's grey, a
-    covered dish with no amount and a supplement as `+€1.50`;
-  - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
-    its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
-    Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
-    keeps its amount column;
-  - receipts, the printed bill and invoices. On the roll a counted amount reads `2 × Gravy`, a
-    measured one `0,35 kg Pescado`, and a credit `-2 × Tarta`. A single dish keeps its count
-    (`1 × Tortilla`), as on kitchen paper. One extra on one dish is its name alone on a simplified
-    receipt. An extra shows its total over its dishes, on the roll, on A4 and on a full invoice: two
-    burgers with two cheese each read `4 × Queso`. Screens and kitchen paper show an extra's amount
-    for one dish. A full invoice's table and every A4 page keep the amount in a column of its own,
-    without `×` (`4`, `0,15 kg`). A venue's own counted unit prints with its name (`2 bot Vino`);
-    only the built-in "each" unit, or a whole amount in a unit named like it, is written as a bare
-    count. Half a dish in such a unit keeps it: `0,5 ud Hamburguesa`. The amount and its unit come
-    from `quantityText` in `packages/orders-sales/src/receipt-figures.ts`.
+- **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), kitchen
+  paper, invoices and A4 pages give the amount first. A counted quantity is the number, a space,
+  the `×` sign, a space, then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a
+  weighed extra, the amount and its unit come before the name with no `×`: `0,5 kg Pulpo`. On the
+  kitchen card the amount has a column of its own, but the words and their order stay the same.
+  Drawn by `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
+  `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`) on the boards.
+  - Kitchen paper, station tickets and kitchen slips: `2 × Paella`, `0,5 kg Pulpo`, each extra on
+    its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one. A
+    single dish keeps its count there (`1 × Tortilla`), as the kitchen card keeps its amount column.
+  - A full invoice's table and every A4 page keep the amount in a column of its own, without `×`
+    (`4`, `0,15 kg`). A full invoice's rows outside its table, on the roll, read `2 × Gravy`.
 
-  Kitchen paper, receipts, the printed bill and invoices trim their amounts with
-  `quantityForDisplay` (`packages/orders-sales/src/receipt-lines.ts`). On the roll, outside a full
-  invoice's table, `quantityLead` (`packages/shared/src/quantity.ts`) writes what goes before a name.
-
-  Where a list gives the amount a column of its own (Items, the priced review, Paid's dishes still
-  owed), a measured dish shows its unit there (`250 ml` | `Juice`), and every row's amount column
-  takes the width of the widest one, up to 40% of the row. On a row of
-  identical dishes an extra's count is for one dish: a parked row of two Bocadillo, each with two
-  Cheese, reads `2 × Cheese`. What still writes its own form and moves to it: the plain rows Items
-  Pay's review shows while its prices load, which put `1` before each set menu dish (A1913). For an
-  invoice with no bill, Order details may show a venue's own counted unit by its short name
-  (`2 bot Wine`), because the invoice's line does not record that the unit is counted (#6118). Part
-  of a dish in a unit named like "each" keeps its unit there, as on paper.
-
-  **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
-  Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
-  #6091; Paid's list A2065, #6132). Each screen's amounts keep the weight its own approved frame
-  draws, or today's weight where no frame shows it (watcher, 15 Dec 2026).
+  On kitchen paper and those invoice rows, `quantityLead` (`packages/shared/src/quantity.ts`) writes
+  what goes before a name.
 
 - **Rule, the amount after the name:** on these lists a dish's amount follows its name on the same
   line, held to the name's last word so it never starts a line of its own: `Croqueta × 2`, the name
@@ -831,6 +796,22 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   - the order screen's sent list when its portions cannot load, built from the bill's lines:
     `Burger × 2`, each extra on its own smaller, muted line with its amount for one dish
     (`Lime × 2`)
+  - Items Pay's list, picked dishes and priced review, Paid's paid card (`Juice 250 ml, Steak`) and
+    its list of dishes still owed. The rows have no amount column, on Pay or on Paid. A set menu is
+    its name in bold with its price and no count of one, then its dishes indented under it, each
+    with its amount after its name; a dish the menu covers shows no price, and a supplement reads
+    `+€1.50`
+  - a dish's read-only details on the bill and the Counter's set-menu Pay panel: `Soup`, never
+    `1 ea`. Extras whose list the menu no longer offers sit under an **Extras** heading
+    (`Extras` / `Extras`), and each extra shows its amount for one dish
+  - the dishes in Move and in Split bill. A counted row picked in Move shows the name alone, the
+    bill's count on its grey line (`4 on the bill` / `4 en la cuenta`) and the count to move in its
+    stepper
+  - the unserved dishes in bill printing and Cancel credit, and Give back's dishes
+  - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 0,35 kg`, `Tortilla`.
+    A credit keeps its sign after the name, for one dish too: `Tarta × -2`, `Solomillo × -1`,
+    `Jamón -0,35 kg`. An advance deduction is its name alone. The price sits beside the last line
+    of a long name
 
   In the Counter's order preview and on the allergy checks a saved extra follows the same order,
   with its amount for one dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. When a unit has no
@@ -839,10 +820,22 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   Cancel's free dishes, Finish table and Close without paying in #6413; the watcher's plan
   clearance, 17 Dec 2026 05:32, not an owner decision).
 
-  Still amount-first until A2086's later parts: the Move dishes picker, Items Pay, Paid, the
-  read-only dish panel, the set-menu Pay panel (`1 ea`), the unserved-dish lists (Give back, bill
-  printing, Cancel credit), and receipts and the printed bill. Amount first for good: Station, Pass, Make now
-  and kitchen paper; invoices and A4 keep their column.
+  **Rule, extras and units on receipts and invoices:** an extra shows its total over its dishes, on
+  the roll, on A4 and on a full invoice: two burgers with two cheese each read `Queso × 4` on a
+  receipt. One extra on one dish is its name alone on a simplified receipt. Screens and kitchen
+  paper show an extra's amount for one dish instead: a parked row of two Bocadillo, each with two
+  Cheese, reads `Cheese × 2`. A venue's own counted unit prints with the amount (`Vino 2 bot`); only
+  the built-in "each" unit, or a whole amount in a unit named like it, is written as a bare count.
+  Half a dish in such a unit keeps it: `Hamburguesa 0,5 ud`. The amount and its unit come from
+  `quantityText` in `packages/orders-sales/src/receipt-figures.ts`, and kitchen paper, receipts,
+  printed bills and invoices trim their amounts with `quantityForDisplay`
+  (`packages/orders-sales/src/receipt-lines.ts`). For an invoice with no bill, Order details may
+  show a venue's own counted unit by its short name (`Wine 2 bot`), because the invoice's line does
+  not record that the unit is counted (#6118).
+
+  **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
+  Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
+  #6091; Paid's list A2065, #6132), without the frame's amount column since A2086.
 
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
@@ -878,7 +871,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
   Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass
   and Make now; the Counter's order preview writes the amount after the extra (above).
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)). Amount after the name: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086: every till screen, the Dashboard following the till, kitchen and invoice columns first); this replaces the amount column of Close without paying's frames `b1`–`b4`. One new function, the default left alone, units left out: the watcher, 16 Dec 2026 19:32. Only the Counter preview's saved extras move now, with the unserved and saved-extra labels in PR 4: the watcher, 16 Dec 2026 23:32. The amount in the name's colour on these lists; Pay follows frame 7's grey: the watcher, 17 Dec 2026 00:06 (A2086, #6265). Order and Counter rows: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086), replacing the amount column of `2026-12-09-order-screen-quieter` `b1`, `b3`, `b5`, `b6` and the Counter's `2026-12-09-counter` frames `c1`–`c6`; the amount in the name's weight, the watcher, 17 Dec 2026 06:25; the compact rows in PR 3 and the set-menu Pay panel in PR 4, the watcher, 17 Dec 2026 05:38 (A2086, #6296).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)). Amount after the name: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086: every till screen, the Dashboard following the till, kitchen and invoice columns first); this replaces the amount column of Close without paying's frames `b1`–`b4`. One new function, the default left alone, units left out: the watcher, 16 Dec 2026 19:32. The amount in the name's colour: the watcher, 17 Dec 2026 00:06 (A2086, #6265). Order and Counter rows: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086), replacing the amount column of `2026-12-09-order-screen-quieter` `b1`, `b3`, `b5`, `b6` and the Counter's `2026-12-09-counter` frames `c1`–`c6`; the amount in the name's weight, the watcher, 17 Dec 2026 06:25 (A2086, #6296). Pay, Paid, Move, the set-menu Pay panel, the unserved lists, receipts and printed bills: the same 16 Dec 2026 decision, "on receipts we keep the quantity inline after the name"; a credit as `Tarta × -2`: the owner, 17 Dec 2026, relayed by the watcher at 22:42; an advance deduction without `1 ×`: the watcher, 17 Dec 2026 09:28, not an owner decision (A2086, #6343).
 
 ### Counts
 
