@@ -198,8 +198,8 @@ export class DrawerCloseHistory extends LitElement {
         }
         ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
         ${pending.length ? html`<p class="muted">${t("sales.drawer_pending_dates")}</p>` : nothing}
-        ${this.#printRefusal.render(this.printError === "printer.not_found" ? `${message}.` : message, t("action.close"))}
-        ${renderRows(pending)} ${renderRows(completed)}
+        ${this.#printRefusal.render(message, t("action.close"))} ${renderRows(pending)}
+        ${renderRows(completed)}
         ${this.report !== null && visible.length === 0 ? html`<wt-card>${emptyReadMessage(t("sales.drawer_empty"))}</wt-card>` : nothing}
         <div role="status">
           ${this.sentTo ? fill("sales.drawer_print_sent", { printer: this.sentTo }) : nothing}

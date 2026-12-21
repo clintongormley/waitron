@@ -37,6 +37,10 @@ export class VenuePrintersBox extends LitElement {
       .settings-card {
         margin-block-end: var(--wt-space-4);
       }
+      .body {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
       .pickers {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -230,7 +234,8 @@ export class VenuePrintersBox extends LitElement {
       action: nothing,
       editing: !save.unchanged,
       dataTest: "venue-printers",
-      body: html`<div class="pickers">
+      body: html`<div class="body">
+        <div class="pickers">
           ${this.#picker("receipt", receipts)} ${this.#picker("invoice", invoices)}
         </div>
         <wt-form-actions .error=${message}>
@@ -241,7 +246,8 @@ export class VenuePrintersBox extends LitElement {
             @click=${() => void this.#save()}
             >${t("action.save")}</wt-button
           >
-        </wt-form-actions>`,
+        </wt-form-actions>
+      </div>`,
     });
   }
 }

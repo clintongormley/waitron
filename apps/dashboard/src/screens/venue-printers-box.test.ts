@@ -249,6 +249,14 @@ it("shows nothing of the venue's printers to a person who cannot manage printers
   expect(box(screen)).toBeNull();
 });
 
+it("leaves the Payments card's 12 px between the pickers and Save", async () => {
+  const screen = await mount();
+  await loaded(screen);
+  const pickers = deep(box(screen)!, ".pickers")!.getBoundingClientRect();
+  const save = (deep(box(screen)!, "wt-form-actions") as HTMLElement).getBoundingClientRect();
+  expect(save.top - pickers.bottom).toBeCloseTo(12, 0);
+});
+
 it("names the box and its choices in Spanish", async () => {
   const screen = await mount({ locale: "es-ES" });
   await loaded(screen);

@@ -1922,11 +1922,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Unha impresora portátil non pode ter caixón.",
   },
   "printer.not_found": {
-    en: "That printer no longer exists",
-    es: "Esa impresora ya no existe",
-    "ca-ES": "Aquesta impressora ja no existeix",
-    "ca-ES-valencia": "Esta impressora ja no existix",
-    "gl-ES": "Esa impresora xa non existe",
+    en: "That printer no longer exists.",
+    es: "Esa impresora ya no existe.",
+    "ca-ES": "Aquesta impressora ja no existeix.",
+    "ca-ES-valencia": "Esta impressora ja no existix.",
+    "gl-ES": "Esa impresora xa non existe.",
   },
   "drawer.close_not_found": {
     en: "This drawer close is unavailable.",

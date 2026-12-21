@@ -130,7 +130,7 @@ describe("printer delete confirmation", () => {
       "That printer no longer exists: Clint, Bar",
     );
     expect(copy.refusal({ code: "printer.not_found", params: {}, targets: [] })).toBe(
-      "That printer no longer exists",
+      "That printer no longer exists.",
     );
   });
 });
