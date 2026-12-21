@@ -16,20 +16,25 @@ Keep the heading in `packages/ui/src/components/wt-course-heading.ts`, dish text
 
 ## One PR
 
-- [ ] **Fail first** in `current-orders.test.ts` with “keeps a saved group in Send order”. Use `setupVenue`, `seated`, `save` and `item` to save steak then flan for Alex. With `submit`, send both IDs in one `fire` group, flan first. Expect `placed` to return `[[1, "fired", ["flan", "steak"]]]`. From `apps/server` run `pnpm exec vitest run src/current-orders.test.ts -t "keeps a saved group in Send order"` and confirm steak comes first instead.
-- [ ] In `order-drafts.ts`, move `positionOf` up to replace `known`. Keep the unknown and duplicate ID checks. Map each group’s validated `lineIds` to `lines` by saved index before `shapeDraftRound` and `normaliseDraftLines`. Keep the saved index for `draftPricingLine`’s set-menu position. Derive `sourceDraftLineIds` from the same merged rows as pricing so allergy ticks follow their dishes. Leave unsent rows alone.
-- [ ] Rerun the case, then run `pnpm exec vitest run src/current-orders.test.ts src/order-drafts.db.test.ts src/set-menu-send.test.ts src/kitchen-print.fire.test.ts` from `apps/server`. Check passing counts, including partial sends, refusals, allergy ticks, periods, set menus and tickets.
+Wait for #6670 before building. Its `sent-sections.ts:172` breaks time ties by bill line. Reuse its fired Soup before Bread check in `sent-row-unfold.test.ts`.
 
-`placeGroups` calls `priceTabRound` and `expandPortionRows` to number lines in Send order. Both the bill (`order-group-reads.ts:602–607`) and kitchen tickets within one station and group (`kitchen-ticket-plan.ts:202`) follow those numbers. Flan can print first. Routing and grouping stay unchanged.
+- [ ] In `apps/server/src/current-orders.test.ts`, save steak then flan with `save`. Use `submit` for one fired group, flan first. Expect `placed` to return `[[1, "fired", ["flan", "steak"]]]`. Run `pnpm --filter @waitron/server exec vitest run src/current-orders.test.ts` and see steak first.
+- [ ] Watch the old order fail in `order-drafts.db.test.ts:3280` with wine before beer and in `party-allergy.submit.test.ts:241` with c before a. Keep both guest checks, Sam on c and Alex on a, and the variant and unsent checks. Remove the old saved-order comment.
+- [ ] In `set-menu-send.test.ts`, compare quote and Send for two of the same dish with different extras submitted in reverse. Check which dish is included and the total. If either changes, stop and take the result to the watcher before changing pricing.
+- [ ] In `order-drafts.ts`, make `known` a map from ID to line. Keep unknown and duplicate checks. Read each group’s validated IDs in order before `shapeDraftRound` and `normaliseDraftLines`. Leave `positionOf`, pricing and `sourceDraftLineIds` alone.
+- [ ] Run the server tests found by `rg -l submitDraft apps/server/src -g '*.test.ts'` plus the named suites and `kitchen-print.fire.test.ts`. Check the counts and repeat the till check above.
 
-Keep `draftAddTimes` for every submitted saved row, even when dishes merge. `ordered-periods.ts` uses distinct add minutes, independent of line order.
+The till sorts by course and dish name. Replacing saved order with submitted order changes bill numbering and can change kitchen ticket order within a station and group (`kitchen-ticket-plan.ts:202`). Check HOLD slips, receipts and invoices for changes where they follow line numbers. Keep every submitted row’s `draftAddTimes`, including merged dishes. `ordered-periods.ts:21` reads distinct minutes.
 
-Estimate about 5 product lines and 12 test lines added.
+Estimate 5 product lines and 40 test lines added.
 
 Land-check:
 product: 2-8
-tests: 9-18
+tests: 20-55
 files:
 - apps/server/src/order-drafts.ts
 - apps/server/src/current-orders.test.ts
+- apps/server/src/order-drafts.db.test.ts
+- apps/server/src/party-allergy.submit.test.ts
+- apps/server/src/set-menu-send.test.ts
 - docs/superpowers/plans/2026-12-21-k-a1984-saved-drafts.md
