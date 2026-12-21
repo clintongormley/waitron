@@ -141,13 +141,23 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
       printers.set(printer, (printers.get(printer) ?? new Set()).add(payment.kind));
     else (payment.correctiveGoes === "email" ? emailed : findBill).push(payment);
   }
-  const lines = [...printers].flatMap(([printer, kinds]) =>
+  const ways = [...printers].flatMap(([printer, kinds]) =>
     (["ticket", "full"] as const)
       .filter((kind) => kinds.has(kind))
-      .map((kind) => tf(`payment.quiet_prints_${kind}`, { printer })),
+      .map((kind) => ({ printer, kind })),
+  );
+  const kindsOf = (group: readonly BookingPayment[]) => [...new Set(group.map((p) => p.kind))];
+  const lineKinds = [...ways.map(({ kind }) => kind), ...kindsOf(emailed), ...kindsOf(findBill)];
+  // A kind named by more than one line is more than one document, so its lines say "a", not "the".
+  const many = (kind: BookingPayment["kind"]) => lineKinds.filter((k) => k === kind).length > 1;
+  const lines = ways.map(({ printer, kind }) =>
+    tf(`payment.quiet_prints_${kind}${many(kind) ? "_a" : ""}`, { printer }),
   );
   if (emailed.length > 0) lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}`));
-  if (findBill.length > 0) lines.push(t(`payment.quiet_find_bill_${documentsKind(findBill)}`));
+  if (findBill.length > 0) {
+    const shared = kindsOf(findBill).some(many);
+    lines.push(t(`payment.quiet_find_bill_${documentsKind(findBill)}${shared ? "_a" : ""}`));
+  }
   return lines;
 }
 
