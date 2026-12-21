@@ -183,17 +183,23 @@ async function providerRowOf(billPaymentId: string) {
   return row;
 }
 
+const originalReceipts = (billId: string) =>
+  venue.db.all(sql`select j.id from print_jobs j join sales s on s.id = j.sale_id
+          where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
+
 async function settleInTwoShares(billId: string) {
   const sales = () =>
     venue.db.all<{
       id: string;
+      total: number;
       counterparty_tax_id: string | null;
       settled_at: string | null;
-    }>(sql`select s.id, s.counterparty_tax_id, t.settled_at
+    }>(sql`select s.id, s.total, s.counterparty_tax_id, t.settled_at
     from sales s left join sale_settlements t on t.sale_id = s.id
     where s.working_order_id = ${billId}`);
   const original = sales();
-  expect(original).toMatchObject([{ settled_at: null }]);
+  expect(original).toMatchObject([{ total: 3500, settled_at: null }]);
+  const receipts = originalReceipts(billId);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
   for (const shareOf of [2, 1]) {
     const ask = { kind: "share", shareOf, method: "cash", tendered: "17.50" } as const;
@@ -213,6 +219,7 @@ async function settleInTwoShares(billId: string) {
   expect(sales()).toEqual([{ ...original[0], settled_at: expect.any(String) }]);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
   expect((await tendersOfBill(venue, billId)).map((row) => row.amount)).toEqual([1750, 1750]);
+  expect(originalReceipts(billId)).toEqual(receipts);
   return original[0];
 }
 
@@ -577,9 +584,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       });
       expect(after.payments[0]).not.toHaveProperty("canChoose");
       expect(fiscalRecordCount(venue, billId)).toBe(count ? 1 : 0);
-      const originals = () =>
-        venue.db.all(sql`select j.id from print_jobs j join sales s on s.id = j.sale_id
-          where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
+      const originals = () => originalReceipts(billId);
       const beforeCapture = originals();
       if (count) expect(beforeCapture).toHaveLength(1);
       const notices = async () =>
@@ -647,18 +652,16 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
             throw rollback;
           }),
         ).rejects.toBe(rollback);
-        if (provider === "stripe") {
-          await settleInTwoShares(billId);
-        } else {
-          if (tip) {
-            expect((await cashContribution(billId, "10.00")).json).toMatchObject({
-              outcome: "received",
-            });
-            expect(await found()).toMatchObject({ failedCountedCard: amount, stillOwed: "25.00" });
-          }
-          expect((await cashContribution(billId, tip ? "25.00" : "35.00")).json).toMatchObject({
+        if (tip) {
+          expect((await cashContribution(billId, "10.00")).json).toMatchObject({
             outcome: "received",
           });
+          expect(await found()).toMatchObject({ failedCountedCard: amount, stillOwed: "25.00" });
+          expect((await cashContribution(billId, "25.00")).json).toMatchObject({
+            outcome: "received",
+          });
+        } else {
+          await settleInTwoShares(billId);
         }
         expect(await statusOf(venue, billId)).toBe("settled");
         expect(fiscalRecordCount(venue, billId)).toBe(1);
