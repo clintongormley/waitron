@@ -248,6 +248,22 @@ it("authenticates against the placed database and keeps the scoped authority ali
   expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
 });
 
+it("admission refuses a lost node before placement", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  f.deps.withModuleOperations!.checkBeforePlacement = async () => {};
+  const identity = join(f.deps.stateDir, "trading.env");
+  await writeFile(identity, "original identity");
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      migrate: async (directory) => {
+        await rm(join(directory, "node.db"));
+      },
+    }),
+  ).rejects.toMatchObject({ code: "restore.archive_incomplete", params: { missing: "node.dump" } });
+  expect(await readFile(identity, "utf8")).toBe("original identity");
+});
+
 it("the admission check's folder holds the backup's node copy, not an empty node.db", async () => {
   await suite.node.run(sql`create table backup_marker (v text)`);
   try {

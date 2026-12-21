@@ -63,7 +63,6 @@ import {
   validateArtifact,
   validateArtifactFile,
   validateDatabaseEntries,
-  writeStagedNodeCopy,
   type CopyTargeted,
   type EntryValidationDeps,
   type PlacementDeps,
@@ -705,7 +704,6 @@ async function runHeld(
                 databasePath,
                 validation,
               );
-              await writeStagedNodeCopy(databasePath, validated.nodeDump);
               return { ...validated, discard };
             } catch (error) {
               await discard();

@@ -922,9 +922,6 @@ restructuring wider than a review fix:
 - The venue and node handles travel as separate fields under four names (`nodeDb`, `node`,
   `ownerNode`, `nodeDatabase()`), with three near-identical pair types (`VenueDatabase`,
   `VenueAndNodeHandles`, `MigrationFiles`). Pass one pair type.
-- "Opening a staged folder must not create an empty `node.db`" is enforced by about fifteen
-  callers (`writeStagedNodeCopy`, `openStagedCopy` and `assertStagedNodeCopy`). Let
-  `validateDatabaseEntries` write the copy, and give the store an option that refuses a missing `node.db`.
 - Matching lock nests use `withVenueAndNodeTransaction`; the remaining sites do work before or
   between venue transactions. Keep their separate commit/check stages when consolidating them,
   such as credential rotation, spare join and return records.

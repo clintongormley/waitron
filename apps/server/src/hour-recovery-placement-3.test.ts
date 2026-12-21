@@ -30,7 +30,7 @@ import { ensureBoxSecrets } from "./box-secrets.js";
 import { startServer, type StartedServer } from "./boot.js";
 import { freePorts } from "./testing/free-ports.js";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { invoiceSeries, nodes, openVenueDatabase } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
@@ -556,8 +556,23 @@ describe("selected-hour admission before archive placement", () => {
       JSON.parse(await readFile(join(f.roots.stateDir, "flows/restore/record.json"), "utf8"))
         .request,
     ).toHaveProperty("recoveryContext", context);
+    const preview = recoveryPreview.readRecoveryCopyPreview;
+    let stagedNode: Buffer | undefined;
+    const spy = vi
+      .spyOn(recoveryPreview, "readRecoveryCopyPreview")
+      .mockImplementationOnce(async (copy, ...args) => {
+        stagedNode = await readFile(join(dirname(copy.databasePath), "node.db"));
+        return preview(copy, ...args);
+      });
+    onTestFinished(() => spy.mockRestore());
     agreeInternet();
     expect(await runStagedRestore(f.restore)).toBe(true);
+    expect(stagedNode).toEqual(
+      Buffer.from(f.entries.find((entry) => entry.name === "node.dump")!.bytes),
+    );
+    await expect(readFile(join(f.roots.stateDir, "flows/restore/node.db"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     const placed = await openVenueDatabase(f.roots.venueDir);
     try {
       expect(await recordedRecoveryRows(placed.venue)).toEqual(history);

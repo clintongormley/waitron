@@ -1,16 +1,11 @@
 import { dirname } from "node:path";
-import {
-  openVenueDatabase,
-  readCurrentMasterKey,
-  readTaxpayer,
-  readVenue,
-  readSettings,
-} from "@waitron/db";
+import { readCurrentMasterKey, readTaxpayer, readVenue, readSettings } from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
-import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
+import { migrationOptionsFor } from "@waitron/migrations";
 import { orderedMigrationSets, modulesSettings } from "@waitron/module";
 import {
   assertArchiveNotAhead,
+  migrateStagedCopy,
   openStagedCopy,
   readArtifactNode,
   validateDatabaseEntries,
@@ -68,11 +63,11 @@ export async function readRecoveryCopyPreview(
     await original.close();
   }
   // Only the validated private copy is upgraded; the source and live venue retain their bytes.
-  await applyMigrations(
+  await migrateStagedCopy(
     directory,
     migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
   );
-  const store = await openVenueDatabase(directory);
+  const store = await openStagedCopy(directory);
   try {
     const taxpayer = await readTaxpayer(store.venue);
     if (taxpayer === null) throw new AppError("restore.identity_unknown", { nodeId: node.nodeId });

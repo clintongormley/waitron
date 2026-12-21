@@ -26,6 +26,7 @@ export interface OpenVenueOptions {
    * folder. Default true.
    */
   readonly exclusive?: boolean;
+  readonly requireExistingNode?: boolean;
 }
 
 export type Schema = typeof schema;
@@ -85,6 +86,7 @@ export async function openVenueDatabase(
       venueSchema: schema,
       nodeSchema: schema,
       exclusive: options.exclusive,
+      requireExistingNode: options.requireExistingNode,
     }),
   );
   return { venue: store.venue, node: store.node as NodeDatabase, close: store.close };

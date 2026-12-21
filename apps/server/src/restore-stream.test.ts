@@ -1,3 +1,4 @@
+import * as sealedState from "./sealed-state.js";
 import { saveVenueFields } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPassword } from "@waitron/identity";
@@ -455,7 +456,15 @@ describe("prepareStreamRestore", () => {
 
   it("restores the pointer's generation and unlocks the node's secrets row", async () => {
     const deps = await prepareDeps(await bucket());
-    const prepared = await prepareStreamRestore(deps);
+    const unseal = sealedState.unsealNodeState;
+    let atUnlock: string[] | undefined;
+    const spy = vi.spyOn(sealedState, "unsealNodeState").mockImplementationOnce((...args) => {
+      atUnlock = readdirSync(dirname(copyFixture.mock.lastCall![0].outPath));
+      return unseal(...args);
+    });
+    const prepared = await prepareStreamRestore(deps).finally(() => spy.mockRestore());
+    expect(atUnlock).toBeDefined();
+    expect(atUnlock).not.toContain("node.db");
     expect(prepared.nodeId).toBe(T.nodeId);
     expect(prepared.generation).toBe(GENERATION);
     expect(prepared.venue).toEqual(VENUE);
@@ -468,9 +477,7 @@ describe("prepareStreamRestore", () => {
         streamKey: STREAM_KEY,
       }),
     );
-    expect(await readFile(join(dirname(prepared.databasePath), "node.db"))).toEqual(
-      Buffer.from(ENTRIES.find((entry) => entry.name === "node.dump")!.bytes),
-    );
+    expect(await readdir(dirname(prepared.databasePath))).not.toContain("node.db");
     // The checks only read, so no committed row is left in a side file beside the one staged.
     const wal = await stat(`${prepared.databasePath}-wal`).catch(() => null);
     expect(wal === null || wal.size === 0).toBe(true);
@@ -1099,6 +1106,17 @@ describe("refuseIfArchiveSourceLive", () => {
     openStore,
   });
 
+  it("source check never recreates node.db", async () => {
+    const a = await args(await archive(false), vi.fn());
+    const folder = dirname(a.validated.databasePath);
+    await rm(join(folder, "node.db"));
+    await expect(refuseIfArchiveSourceLive(a)).rejects.toMatchObject({
+      code: "restore.archive_incomplete",
+      params: { missing: "node.dump" },
+    });
+    expect(await readdir(folder)).not.toContain("node.db");
+  });
+
   it("goes ahead without opening a bucket when the archive holds no bucket settings", async () => {
     const openStore = vi.fn();
     const a = await args(await archive(false), openStore);
@@ -1495,6 +1513,27 @@ describe("restoreFromStream (the command line's whole path)", () => {
     expect(
       (await readdir(deps.stateDir)).filter((name) => name.startsWith("stream-restore")),
     ).toEqual([]);
+  });
+
+  it("command-line recovery opens the saved node before placement", async () => {
+    const deps = await prepareDeps(await bucket());
+    const stop = new Error("stop after inspecting the copy");
+    await expect(
+      restoreFromStream({
+        ...deps,
+        venueDir: await fresh("waitron-stream-venue-"),
+        stagingDir: join(deps.stateDir, "scratch/restore"),
+        environment: "preproduction",
+        modules: [],
+        confirmVenue: () => true,
+        prepareModuleOperations: async (copy) => {
+          expect(await readFile(join(dirname(copy.databasePath), "node.db"))).toEqual(
+            Buffer.from(ENTRIES.find((entry) => entry.name === "node.dump")!.bytes),
+          );
+          throw stop;
+        },
+      }),
+    ).rejects.toBe(stop);
   });
 
   it("a bucket rebuild restores node.db from the sealed state", async () => {

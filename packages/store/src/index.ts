@@ -1,4 +1,5 @@
 import { VENUE_FILE, NODE_FILE } from "./state-layout.js";
+import { lstatSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -54,6 +55,10 @@ export {
 } from "./venue-liveness.js";
 import { createWriteQueue } from "./write-queue.js";
 
+export class MissingNodeFileError extends Error {
+  override name = "MissingNodeFileError";
+}
+
 export interface VenueStoreConfig<
   TVenueSchema extends Record<string, unknown>,
   TNodeSchema extends Record<string, unknown>,
@@ -68,6 +73,7 @@ export interface VenueStoreConfig<
    * server: it takes no lock, so it neither refuses nor is refused.
    */
   exclusive?: boolean;
+  requireExistingNode?: boolean;
 }
 
 /**
@@ -259,6 +265,11 @@ export async function openVenueStore<
   let venueFile: Connections;
   let nodeFile: Connections;
   try {
+    if (
+      config.requireExistingNode &&
+      !lstatSync(join(config.directory, NODE_FILE), { throwIfNoEntry: false })?.isFile()
+    )
+      throw new MissingNodeFileError();
     venueFile = await openBoth(join(config.directory, VENUE_FILE));
     nodeFile = await openBoth(join(config.directory, NODE_FILE));
   } catch (error) {
