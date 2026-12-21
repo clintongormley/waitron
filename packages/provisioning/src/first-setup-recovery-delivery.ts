@@ -34,9 +34,6 @@ export interface RecoveryDeliveryReference {
 export interface RecoveryDeliveryInput extends RecoveryDeliveryReference {
   statement: unknown;
 }
-export interface RecoveryKeptInput extends RecoveryDeliveryReference {
-  kept: true;
-}
 interface Manifest extends RecoveryDeliveryInput {
   version: 1;
   kind: "recovery-key-delivery";
@@ -67,10 +64,7 @@ function exact(value: unknown, keys: readonly string[]): value is Record<string,
     keys.every((key) => Object.hasOwn(value, key))
   );
 }
-function reference(
-  value: unknown,
-  extra: string[],
-): asserts value is RecoveryDeliveryInput & RecoveryKeptInput {
+function reference(value: unknown): asserts value is RecoveryDeliveryInput {
   if (
     !exact(value, [
       "module",
@@ -78,7 +72,7 @@ function reference(
       "inputDigest",
       "bindingDigest",
       "documentDigest",
-      ...extra,
+      "statement",
     ]) ||
     typeof value.module !== "string" ||
     !/^[a-z][a-z0-9-]{0,127}$/.test(value.module) ||
@@ -143,7 +137,7 @@ function readManifest(
       (key) => [key, value[key]],
     ),
   );
-  reference(input, ["statement"]);
+  reference(input);
   const manifest = value as unknown as Manifest;
   readFirstSetupStagedKey(manifest.stage, state);
   if (
@@ -192,7 +186,6 @@ export function readFirstSetupRecoveryDeliverySnapshot(
   return readManifest(value, state, module, modules);
 }
 export function createFirstSetupRecoveryDelivery(options: Options) {
-  const grants = new Map<string, { manifest: Manifest; expires: number }>();
   const inside = <T>(
     hold: FirstSetupHold | undefined,
     run: (held: FirstSetupHold) => Promise<T>,
@@ -206,24 +199,15 @@ export function createFirstSetupRecoveryDelivery(options: Options) {
       throw new AppError("setup.attempt_invalid", {});
     return readManifest(value === undefined ? null : value, state, module, options.modules);
   };
-  const sameReference = (manifest: Manifest, value: RecoveryDeliveryReference) =>
-    ["module", "stageId", "inputDigest", "bindingDigest", "documentDigest"].every(
-      (key) => manifest[key as keyof Manifest] === value[key as keyof RecoveryDeliveryReference],
-    );
   return {
-    invalidate(attemptId: string) {
-      for (const [module, grant] of grants)
-        if (grant.manifest.attemptId === attemptId) grants.delete(module);
-    },
     registerRecoveryDocumentDelivery(
       owner: FirstSetupOwnerAttempt,
       supplied: RecoveryDeliveryInput,
       hold?: FirstSetupHold,
     ) {
-      this.invalidate(owner.attemptId);
       return inside(hold, async (held) => {
         const state = await options.owner.authorize(owner);
-        reference(supplied, ["statement"]);
+        reference(supplied);
         if (
           state.status !== "consumption-intent" ||
           !state.consumptionIntent ||
@@ -279,55 +263,12 @@ export function createFirstSetupRecoveryDelivery(options: Options) {
         }));
       });
     },
-    confirmRecoveryDocumentKept(
-      owner: FirstSetupOwnerAttempt,
-      supplied: RecoveryKeptInput,
-      reconfirmation: string,
-      hold?: FirstSetupHold,
-    ) {
-      this.invalidate(owner.attemptId);
-      return inside(hold, async (held) => {
-        const state = await options.owner.authorize(owner);
-        await options.owner.consumeReconfirmation(owner, reconfirmation, "activation", held);
-        reference(supplied, ["kept"]);
-        const manifest = await read(state, supplied.module);
-        if (
-          supplied.kept !== true ||
-          state.status !== "consumption-intent" ||
-          manifest === null ||
-          manifest.revision !== state.revision ||
-          manifest.ownerGeneration !== state.ownerGeneration ||
-          !sameReference(manifest, supplied) ||
-          !equal(manifest.stage, await options.keys.readStage(owner, held))
-        )
-          refuse();
-        grants.set(supplied.module, { manifest, expires: performance.now() + 300000 });
-      });
-    },
     checkDelivery(owner: FirstSetupOwnerAttempt, module: string, hold?: FirstSetupHold) {
       return inside(hold, async (held) => {
         const state = await options.owner.authorize(owner);
         const manifest = await read(state, module);
         if (
           manifest === null ||
-          manifest.revision !== state.revision ||
-          manifest.ownerGeneration !== state.ownerGeneration ||
-          !equal(manifest.stage, await options.keys.readStage(owner, held))
-        )
-          refuse();
-      });
-    },
-    consume(owner: FirstSetupOwnerAttempt, module: string, hold?: FirstSetupHold) {
-      const grant = grants.get(module);
-      grants.delete(module);
-      return inside(hold, async (held) => {
-        const state = await options.owner.authorize(owner),
-          manifest = await read(state, module);
-        if (
-          grant === undefined ||
-          performance.now() >= grant.expires ||
-          manifest === null ||
-          !equal(grant.manifest, manifest) ||
           manifest.revision !== state.revision ||
           manifest.ownerGeneration !== state.ownerGeneration ||
           !equal(manifest.stage, await options.keys.readStage(owner, held))

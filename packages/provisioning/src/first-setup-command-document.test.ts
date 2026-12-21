@@ -431,7 +431,7 @@ it("a setup stopped during the kept confirmation cannot authorise the stale comm
   await expect(
     f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "en"),
   ).rejects.toMatchObject({ code: "setup.owner_required" });
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).rejects.toMatchObject({
     code: "setup.owner_required",
   });
 });

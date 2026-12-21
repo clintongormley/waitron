@@ -94,7 +94,7 @@ it("takes an immutable environment snapshot and configures module copies without
   });
 });
 
-it("the bound runtime retains its recovery document after restart and prepares only a fresh owner-confirmed attempt", async () => {
+it("the bound runtime retains its recovery document after restart and checks it before preparation", async () => {
   const { createFirstSetupModuleHost } = await import("./module-operation-host.js");
   vi.useFakeTimers({ toFake: ["Date", "performance"] });
   vi.setSystemTime("2026-10-16T11:40:00Z");
@@ -111,7 +111,7 @@ it("the bound runtime retains its recovery document after restart and prepares o
       });
     const attempt = (runtime: ReturnType<typeof make>) =>
       runtime.coordinator.run(async (hold) => {
-        await runtime.recoveryDelivery.consume(f.ownerAttempt, f.module, hold);
+        await runtime.recoveryDelivery.checkDelivery(f.ownerAttempt, f.module, hold);
         return withOperationAuthority(f.context.binding, f.context.administratorId, (authority) =>
           runtime.modules
             .find((m) => m.name === f.module)!
@@ -127,15 +127,7 @@ it("the bound runtime retains its recovery document after restart and prepares o
       statement: f.staged.statement,
     });
     expect(await restarted.keys.readStage(f.ownerAttempt)).toEqual(f.staged.stage);
-    await expect(attempt(restarted)).rejects.toMatchObject({ code: "setup.not_ready", params: {} });
-    const fresh = await restarted.owner.reconfirm(f.ownerAttempt, f.password, "activation");
-    await restarted.recoveryDelivery.confirmRecoveryDocumentKept(
-      f.ownerAttempt,
-      { ...f.staged.ref, kept: true },
-      fresh,
-    );
     await expect(attempt(restarted)).resolves.toBe("prepared");
-    await expect(attempt(restarted)).rejects.toMatchObject({ code: "setup.not_ready", params: {} });
   } finally {
     await f.dispose();
   }
@@ -178,16 +170,10 @@ it.each([
             readBoot,
           })
         : f.host;
-      const fresh = await runtime.owner.reconfirm(f.ownerAttempt, f.password, "activation");
-      await runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-        f.ownerAttempt,
-        { ...f.staged.ref, kept: true },
-        fresh,
-      );
       time.clock.advance(120_000);
       const run = vi.fn(async () => "prepared");
       const attempt = runtime.coordinator.run(async (hold) => {
-        await runtime.recoveryDelivery.consume(f.ownerAttempt, f.module, hold);
+        await runtime.recoveryDelivery.checkDelivery(f.ownerAttempt, f.module, hold);
         return withOperationAuthority(f.context.binding, f.context.administratorId, (authority) =>
           runtime.modules
             .find((m) => m.name === f.module)!

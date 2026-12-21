@@ -290,6 +290,9 @@ it.each([
       status: 200,
       body: {
         provisioned: true,
+        masterKey: expect.any(String),
+        masterKeyName: expect.any(String),
+        recoveryPackPdf: expect.any(String),
         restarting: true,
         ...(answered ? { contactUrl: ownContactUrl(advertisedOrigin, nodeId) } : {}),
       },

@@ -3,5 +3,4 @@ export {
   readFirstSetupRecoveryDeliverySnapshot,
   type RecoveryDeliveryReference,
   type RecoveryDeliveryInput,
-  type RecoveryKeptInput,
 } from "@waitron/provisioning";

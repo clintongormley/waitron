@@ -116,12 +116,6 @@ async function fixture() {
       ],
       modules,
     );
-  const kept = async () =>
-    runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-      owner,
-      { ...reference, kept: true },
-      await runtime.owner.reconfirm(owner, PASSWORD, "activation"),
-    );
   return {
     runtime,
     owner,
@@ -134,21 +128,19 @@ async function fixture() {
     path,
     options,
     snapshot,
-    kept,
   };
 }
 
 it("recovers the exact public delivery from retained bytes without granting activation", async () => {
   const f = await fixture();
+  expect(f.runtime.recoveryDelivery).not.toHaveProperty("confirmRecoveryDocumentKept");
+  expect(f.runtime.recoveryDelivery).not.toHaveProperty("consume");
   expect(f.snapshot()).toEqual(f.manifest);
   expect(
     (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
   ).toMatchObject({
     ...f.reference,
     statement: f.statement,
-  });
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
   });
   expect(f.bytes.toString()).not.toContain(f.staged.masterKey);
   expect(f.bytes.toString()).not.toContain(PASSWORD);
@@ -160,10 +152,9 @@ it("recovers the exact public delivery from retained bytes without granting acti
 });
 
 it.each(["stageId", "inputDigest", "bindingDigest"] as const)(
-  "refuses registration with a different %s and revokes the previous kept confirmation",
+  "refuses registration with a different %s",
   async (field) => {
     const f = await fixture();
-    await f.kept();
     await expect(
       f.runtime.recoveryDelivery.registerRecoveryDocumentDelivery(f.owner, {
         ...f.reference,
@@ -172,11 +163,9 @@ it.each(["stageId", "inputDigest", "bindingDigest"] as const)(
       }),
     ).rejects.toMatchObject({ code: "setup.not_ready" });
     expect(await readFile(f.path)).toEqual(f.bytes);
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-      code: "setup.not_ready",
-    });
-    await f.kept();
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
+    await expect(
+      f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE),
+    ).resolves.toBeUndefined();
   },
 );
 
@@ -190,8 +179,7 @@ it("refuses replacement bytes for an already registered stage and preserves its 
     }),
   ).rejects.toMatchObject({ code: "setup.not_ready" });
   expect(await readFile(f.path)).toEqual(f.bytes);
-  await f.kept();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
 });
 
 it("refuses installation when the delivery record is absent", async () => {
@@ -337,49 +325,4 @@ it("distinguishes absent snapshot bytes from malformed or oversized delivery", a
       expect.objectContaining({ code: "setup.not_ready" }),
     );
   expect(f.snapshot()).toEqual(f.manifest);
-});
-
-it("consume refuses an expired kept confirmation and accepts a fresh one", async () => {
-  const f = await fixture();
-  await f.kept();
-  vi.advanceTimersByTime(299999);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  await f.kept();
-  vi.advanceTimersByTime(300000);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  expect(await readFile(f.path)).toEqual(f.bytes);
-  await f.kept();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-});
-
-it("invalidates only the matching attempt's kept confirmation", async () => {
-  const f = await fixture();
-  await f.kept();
-  f.runtime.recoveryDelivery.invalidate("another-attempt");
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  await f.kept();
-  f.runtime.recoveryDelivery.invalidate(f.owner.attemptId);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  expect(await readFile(f.path)).toEqual(f.bytes);
-});
-
-it("consume refuses a changed delivery after kept confirmation", async () => {
-  const f = await fixture();
-  await f.kept();
-  await updateSetupFlowSection(f.options.stateDir, "recoveryManifests", () => ({
-    [MODULE]: { ...f.manifest, documentDigest: "b".repeat(64) },
-  }));
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
-  await writeFile(f.path, f.bytes);
-  await f.kept();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
 });

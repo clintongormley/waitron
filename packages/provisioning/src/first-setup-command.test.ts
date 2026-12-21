@@ -612,7 +612,6 @@ async function recoveryDeliveryFixture() {
   const prepared = await prepareCommandPastWaits(f.runtime, f.owner, f.io);
   expect(prepared.status).toBe("ready");
   expect(f.runtime).toHaveProperty("keys.stageInitialNodeKey", expect.any(Function));
-  expect(f.runtime).toHaveProperty("recoveryDelivery.consume", expect.any(Function));
   const owner = prepared.owner;
   const staged = await f.runtime.keys.stageInitialNodeKey(
     owner,
@@ -639,20 +638,11 @@ async function recoveryDeliveryFixture() {
     ...reference,
     statement,
   });
-  const kept = async () =>
-    f.runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-      owner,
-      { ...reference, kept: true },
-      await f.runtime.owner.reconfirm(owner, PASSWORD, "activation"),
-    );
-  return { ...f, owner, prepared, staged, statement, reference, kept };
+  return { ...f, owner, prepared, staged, statement, reference };
 }
 
-it("the command runtime retains public delivery bindings but requires a fresh kept confirmation", async () => {
+it("the command runtime retains public delivery bindings", async () => {
   const f = await recoveryDeliveryFixture();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
   const manifest = (await readSetupFlowRecord(join(f.root, "state")))?.recoveryManifests?.[MODULE];
   expect(manifest).toMatchObject({
     ...f.reference,
@@ -663,11 +653,7 @@ it("the command runtime retains public delivery bindings but requires a fresh ke
   });
   expect(JSON.stringify(manifest)).not.toContain(f.staged.masterKey);
   expect(JSON.stringify(manifest)).not.toContain(PASSWORD);
-  await f.kept();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
   expect((await f.runtime.store.read())!.status).toBe("consumption-intent");
   expect(
     await venue.db.execute("select count(*) as count from verifactu_identities"),
@@ -676,29 +662,8 @@ it("the command runtime retains public delivery bindings but requires a fresh ke
   });
 });
 
-it.each(["stageId", "inputDigest", "bindingDigest", "documentDigest"] as const)(
-  "the command runtime refuses a kept confirmation for a changed %s",
-  async (field) => {
-    const f = await recoveryDeliveryFixture();
-    const value = field === "stageId" ? "00000000-0000-4000-8000-000000000000" : "b".repeat(64);
-    await expect(
-      f.runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-        f.owner,
-        { ...f.reference, [field]: value, kept: true },
-        await f.runtime.owner.reconfirm(f.owner, PASSWORD, "activation"),
-      ),
-    ).rejects.toMatchObject({ code: "setup.not_ready" });
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-      code: "setup.not_ready",
-    });
-    await f.kept();
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  },
-);
-
-it("a restarted command runtime reads the staged verifier but has no delivery grant or raw key", async () => {
+it("a restarted command runtime reads the staged verifier and checks delivery without the raw key", async () => {
   const f = await recoveryDeliveryFixture();
-  await f.kept();
   const runtime = createFirstSetupRuntime({
     environment: {},
     stateDir: join(f.root, "state"),
@@ -707,9 +672,7 @@ it("a restarted command runtime reads the staged verifier but has no delivery gr
     database: () => venue.db,
   });
   expect(await runtime.keys.readStage(f.owner)).toEqual(f.staged.stage);
-  await expect(runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  await expect(runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
   await expect(
     runtime.keys.stageInitialNodeKey(
       f.owner,

@@ -3003,6 +3003,9 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         });
         expect(await provisioned.json()).toEqual({
           provisioned: true,
+          masterKey: expect.any(String),
+          masterKeyName: expect.any(String),
+          recoveryPackPdf: expect.any(String),
           restarting: true,
         });
         await poll(() => (kills.length > 0 ? kills.length : undefined));
