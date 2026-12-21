@@ -52,8 +52,11 @@ it("uses reminted ids from the final save for both allergy ticks and draft group
   });
   const { el } = await mountApp({ saveDraft: save, previewPartyAllergy: preview });
   await openTable(el);
+  // Keep the dish and its group in one revision even if autosave would run between them.
+  const hold = draft(el).holdSaves!(() => {})!;
   await addDish(el);
   draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
+  hold.release();
   await userEvent.click(
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );
