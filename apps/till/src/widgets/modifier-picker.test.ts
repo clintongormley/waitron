@@ -1498,7 +1498,7 @@ describe("till-modifier-picker", () => {
       expect(seen.at(-1)).toMatchObject({ quantity: "3" });
     });
 
-    it("is not savable while a required list is unanswered, however the draft changed", async () => {
+    it("allows one attempt before blocking an unanswered required list", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: sandwich,
         quantity: "1",
@@ -1509,6 +1509,9 @@ describe("till-modifier-picker", () => {
       });
       const seen = reports(el);
       await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, "2");
+      await el.updateComplete;
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
+      el.confirm();
       await el.updateComplete;
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: false });
       pickBox(el, "list-bread", "p-white")!.click();

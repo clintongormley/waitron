@@ -92,7 +92,7 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   /** The draft differs from what it opened with, or from what it last confirmed; always true for a
    * picker opened with no `initialSelections`, as a new dish may be added unchanged. */
   changed: boolean;
-  /** Whether {@link confirm} would save now. */
+  /** Whether to enable the action, including the first press that reveals missing choices. */
   savable: boolean;
 }
 
@@ -224,7 +224,7 @@ export class TillModifierPicker extends LitElement {
     stale: SelectedExtra[];
     totals: Map<string, number>;
     saveAction: ReturnType<typeof saveActionState>;
-    satisfied: boolean;
+    choicesReady: boolean;
   };
 
   override willUpdate(): void {
@@ -242,7 +242,7 @@ export class TillModifierPicker extends LitElement {
       stale,
       totals,
       saveAction: this.#saveAction(),
-      satisfied: this.#satisfied(stale, totals),
+      choicesReady: this.#satisfied(stale, totals, !this.feedback.attempted),
     };
   }
 
@@ -556,13 +556,17 @@ export class TillModifierPicker extends LitElement {
 
   override updated(): void {
     if (!this.inline || !this.product || !this.#scope) return;
-    const { saveAction, satisfied } = this.#checks;
+    const { saveAction, choicesReady } = this.#checks;
     const quantityRefused = this.feedback.attempted && this.lineDetails && this.#quantityInvalid();
     const extras = selectedExtras(this.#selections);
     const report: ModifierChangeDetail = {
       changed: !saveAction.unchanged,
       savable:
-        !this.disabled && !this.readOnly && !saveAction.unchanged && !quantityRefused && satisfied,
+        !this.disabled &&
+        !this.readOnly &&
+        !saveAction.unchanged &&
+        !quantityRefused &&
+        choicesReady,
       ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
       ...(extras.length === 0 ? {} : { extras }),
     };
@@ -644,17 +648,16 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderPanel() {
-    const { stale, totals, saveAction, satisfied } = this.#checks;
+    const { stale, totals, saveAction, choicesReady } = this.#checks;
     const variants = this.#variants;
     const adding = this.#adding;
     const editingDraft = this.removeDraft !== undefined && !this.readOnly;
     const amount =
       editingDraft || (!adding && this.#quantityInvalid()) ? null : lineGross(this.#previewLine());
     const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
-    const firstPress = (adding || editingDraft) && !this.feedback.attempted;
     const addDisabled =
       this.disabled ||
-      !(satisfied || (firstPress && this.#satisfied(stale, totals, true))) ||
+      !choicesReady ||
       quantityRefused ||
       (!adding && !editingDraft && saveAction.unchanged);
     const [plain, withAmount] = adding
@@ -810,9 +813,7 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderGroups(totals: ReadonlyMap<string, number>) {
-    const attempted =
-      this.feedback.attempted &&
-      (this.#adding || (this.removeDraft !== undefined && !this.readOnly));
+    const attempted = this.feedback.attempted;
     return offered(this.#selections).map((entry) =>
       entry.kind === "options"
         ? renderOptionChoices({

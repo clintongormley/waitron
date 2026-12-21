@@ -157,13 +157,23 @@ it("a press that reaches Save's handler on untouched choices sends nothing", asy
   expect(sent).toEqual([]);
 });
 
-it("a change that leaves a required list short keeps Save primary but disabled", async () => {
+it("Save explains a missing side on first press and waits for a choice", async () => {
   const el = await mount({ initialSelections: stored });
   await pick(el, "pick-list-sides-p-chips");
+  const sent = confirmations(el);
+  const error = () => el.shadowRoot!.querySelector(".choice-group .error");
+  expect(error()).toBeNull();
+  expect(await saveState(el)).toEqual(ready);
+  confirmButton(el).shadowRoot!.querySelector("button")!.click();
   expect(await saveState(el)).toEqual(blocked);
-  el.confirm();
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".choice-group .error")).toBeNull();
+  expect(sent).toEqual([]);
+  expect(error()?.textContent).toContain("Sides — choose at least 1");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(error()!.closest(".choice-group"));
+  await pick(el, "pick-list-sides-p-salad");
+  expect(error()).toBeNull();
+  expect(await saveState(el)).toEqual(ready);
+  confirmButton(el).click();
+  expect(sent).toHaveLength(1);
 });
 
 it("a change made before the picker turns busy keeps Save primary but disabled", async () => {
