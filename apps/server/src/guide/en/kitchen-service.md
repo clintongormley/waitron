@@ -168,7 +168,7 @@ You choose when to request cooking from the till. There is no venue-wide firing 
 
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
 **Prep stations** and open **Station screen**. Use − or +, or type the minutes. Set each time higher than the one before it.
-**Ready warning** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
+**Ready warning after** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
 [See which tables have food ready](table-service.md#ready-bar).
 
 To set up a new station, open **Prep stations** and choose **Add a station**. Open **Tickets**,
@@ -291,8 +291,9 @@ On a kitchen display, open **☰ → Stations** to decide what you work on here.
 stations whose dishes you prepare, **Watch** to see related dishes under **Also on this order**, or
 **Off** to hide a station here. For example, control Kitchen and watch Deli prep to see how its part
 of the same order is coming along. If you only watch stations, you see their orders on the
-**View only** Pass display. The choices are saved on this device. A profile without **Marks dishes
-ready** offers **Watch** and **Off**.
+**View only** Pass display. The choices are saved on this device. Without **Marks dishes ready**,
+you can watch stations but can’t control them. To turn the last visible station **Off**, first
+choose **Watch** or **Control** for another station.
 
 On the till’s Station screen, **Goes with Grill and Pastry** means those stations have dishes for
 the pass in the same group. The station editor’s **Also list the order’s dishes from other stations**
@@ -335,10 +336,10 @@ this pass to their stations; the card then moves to **In progress**. If the tabl
 screen last read it, nothing is sent. The screen says **The action did not go through. The screen
 has been refreshed.**
 
-If a dish's station is closed, the dish says **Grill is closed: move the dish to another station
-from the till, or open Grill for today**, and **Fire** stays off until one of those is done. An
-extra going to a closed station of its own says **Grill is closed: Fire still sends it there**
-instead, and **Fire** stays on.
+If a dish waiting for this pass says **Grill is closed for today: this dish can't be sent**, **Fire** is off for the
+whole card. Move the dish to another station from the till or open Grill for today.
+An extra sent to its own station may say **Grill is closed: Fire still sends it there**.
+That extra doesn’t block **Fire**.
 
 Nothing this pass covers is dimmed until a station it covers waits for the pass, or one of its cards
 holds a dish it covers that was sent to wait for the pass. While either is so, its dishes that wait
@@ -353,12 +354,12 @@ profile inherits these choices. For a pass view or pass display (view only), tur
 stations' dishes on the pass** off to hide dimmed dishes. Use **Columns** on the pass to choose
 and arrange its columns.
 
-Wait for the new board before you tap **Ready**.
+When switching to the pass, wait for the Pass board to appear before you tap **Ready**.
 
 On each card **In progress**, tap **Ready** to mark its sent dishes ready at every station,
 including dishes this pass hides. This covers the whole card, including counter orders and dishes
-without a course. Dishes still held or waiting for the pass stay as they are. **Fire** and **Ready**
-need **Runs the pass** on the device's profile.
+without a course. Dishes still held or waiting for the pass stay as they are. To use **Fire** and **Ready**,
+[set up the device profile](kitchen-service.md#station-waits).
 
 After you tap **Fire**, you have five seconds to tap **Undo** on that screen. If a cook
 has already started a dish or a printer that got the ticket is switched off or deleted,
@@ -496,7 +497,7 @@ Mains and Desserts start held for later. Choose the course on each product, then
 table’s new dishes before sending them. At the counter, sending fires all the dishes together.
 
 Request held food from the table's order screen. Station queues and the pass show held courses and groups
-without a Fire button. On a station queue, held dishes stay dimmed and have no step button.
+without a Fire button. On a station queue, held dishes have no step button.
 On the pass, a card whose dishes are all held sits under **Held** at the bottom of
 **To fire**, or in **Held** if the pass shows that column. On the table's order screen, a dish says
 **At the pass** while it, or one of its extras, waits for the pass to fire it.
@@ -539,7 +540,8 @@ Only a pass view whose device can press **Fire** releases the dishes. For a stat
 service zone, that takes both of these:
 
 - Under **Device profiles**, choose **Pass** and include the station and zone in its lists.
-  Turn on **Prepares orders** and **Runs the pass**. If a POS device profile names a department,
+  Turn on **Marks orders ready, and fires courses that wait for the pass**.
+  On a till, also turn on **Marks dishes ready**. If a POS device profile names a department,
   include the zone under **Where it serves** too.
 - Under **Devices**, enable the device and choose that profile. The device inherits the profile's
   screen, stations and zones. A dish whose order has no service zone needs a pass view on every zone.

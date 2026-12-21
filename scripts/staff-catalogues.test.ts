@@ -626,7 +626,7 @@ const tillCounterChangeCodes = Object.fromEntries(
 function tillKitchen(strings: Partial<Record<string, string>> = {}): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(station|station_today|kitchen_screen|kitchen_allergy|pass|expo|counter|waiting)\.|^(zone\.unavailable|bill_pay\.amount_pay)$/.test(
+      /^(station|station_today|kitchen_screen|kitchen_allergy|pass|expo|counter|counter_check|make_now|waiting)\.|^(zone\.unavailable|bill_pay\.amount_pay)$/.test(
         key,
       ),
     ),

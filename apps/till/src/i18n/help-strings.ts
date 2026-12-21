@@ -169,7 +169,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.notices":
       "Llig cada canvi, que indica la comanda, i toca «D’acord». Això lleva l’avís de totes les pantalles d’esta estació sense canviar la targeta.",
     "help.pass.card":
-      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seues estacions perquè els preparen. Una vora discontínua indica que la comanda està en espera: el personal de sala encara no l’ha demanada. Tota la vora passa a ambre i després a roig mentre esperen els plats.",
+      "Cada targeta és una comanda d’una taula o del taulell. «Envia ara» envia els plats marcats «Pendent del passe» a les seues estacions perquè els preparen. Les targetes pendents d’enviar tenen la vora discontínua. Si el personal de sala ja les ha demanades, la capçalera indica quan. Tota la vora passa a ambre i després a roig mentre esperen els plats.",
     "help.pass.ready":
       "Marca els plats d’esta targeta com a preparats en totes les estacions, també els que no es mostren en esta pantalla. Els plats que encara no s’han enviat a preparar es queden com estan.",
     "help.floor.tables_map":

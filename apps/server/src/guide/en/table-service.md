@@ -1400,8 +1400,8 @@ Tap **Tables** to see all zones. Choose a room to check which tables have food r
 
 To see ready dishes across rooms, open **All zones** and choose a station under **Kitchen**.
 If you see two choices, tap **To collect**. Each row names the table and shows how long its
-food has waited. The wait turns amber at the station's
-[**Ready warning** time](kitchen-service.md#service-lifetime). Tap the row to open the table.
+food has waited. The wait turns amber after the time set under
+[**Ready warning after**](kitchen-service.md#service-lifetime). Tap the row to open the table.
 
 ## Set up bar seating and pickup {#bar-seating}
 

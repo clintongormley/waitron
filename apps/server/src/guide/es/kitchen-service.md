@@ -328,7 +328,8 @@ para las estaciones cuyos platos preparas, **Seguir** para ver platos relacionad
 este pedido** u **Ocultar** para quitar una estación de esta pantalla. Por ejemplo, controla Cocina
 y sigue Preparación fría para ver cómo va su parte del mismo pedido. Si solo sigues estaciones, ves
 sus pedidos en la pantalla de pase de **Solo lectura**. La selección se guarda en el dispositivo.
-Si el perfil no permite marcar platos como listos, puedes elegir **Seguir** u **Ocultar**.
+Sin **Marca platos como listos**, puedes seguir estaciones, pero no controlarlas. Para ocultar
+la última estación visible, elige primero **Seguir** o **Controlar** en otra estación.
 
 En la pantalla de estación del punto de venta, **Sale con Parrilla y Pastelería** indica que esas
 estaciones tienen platos para el pase en el mismo grupo. El ajuste **Mostrar también los platos
@@ -372,10 +373,10 @@ estaciones los platos que esperan a este pase; la tarjeta pasa entonces a **En c
 ha cambiado desde la última lectura de la pantalla, no se envía nada. La pantalla dice **No se
 pudo completar la acción. La pantalla se ha actualizado.**
 
-Si la estación de un plato está cerrada, el plato dice **Parrilla está cerrada: cambia el plato de
-estación desde la caja o abre Parrilla por hoy**, y **Marchar** sigue desactivado hasta que se haga
-una de las dos cosas. Un extra que va a su propia estación cerrada dice en cambio **Parrilla está
-cerrada: Marchar lo envía allí igualmente**, y **Marchar** sigue activo.
+Si un plato que espera a este pase dice **Parrilla está cerrada por hoy: este plato no se puede marchar**, **Marchar**
+se desactiva para toda la tarjeta. Cambia el plato de estación desde la caja o abre Parrilla por hoy.
+Un extra que va a su propia estación puede decir **Parrilla está cerrada: Marchar lo envía allí igualmente**.
+Ese extra no impide marchar la tarjeta.
 
 Nada de lo que cubre este pase se atenúa hasta que una estación que cubre espere al pase, o una de
 sus tarjetas lleve un plato que cubre y que se envió a esperar al pase. Mientras sea así, sus platos
@@ -390,12 +391,13 @@ que usan ese perfil heredan estas opciones. Para una vista de pase o una pantall
 lectura), desactiva **Mostrar en el pase los platos de otras estaciones** para ocultar los platos
 atenuados. Usa **Columnas** en el pase para elegir y ordenar sus columnas.
 
-Espera a que aparezca la nueva vista para tocar **Listo**.
+Al cambiar al pase, espera a que aparezca la pantalla del pase antes de tocar **Listo**.
 
 En cada tarjeta en **En curso**, toca **Listo** para marcar como listos sus platos enviados en todas
 las estaciones, también los que oculta este pase. El botón cubre toda la tarjeta, incluidos los
 pedidos de mostrador y los platos sin orden del plato. Los platos en espera o esperando al pase se quedan
-como están. **Marchar** y **Listo** requieren **Lleva el pase** en el perfil del dispositivo.
+como están. Para usar **Marchar** y **Listo**,
+[configura el perfil del dispositivo](kitchen-service.md#station-waits).
 
 Después de tocar **Marchar**, tienes cinco segundos para tocar **Deshacer** en esa pantalla.
 Si ya se ha empezado a preparar algún plato o se ha desactivado o eliminado una impresora
@@ -539,8 +541,8 @@ defecto. Platos principales y Postres quedan en espera para más tarde. Elige el
 cada producto y organiza los platos nuevos de la mesa antes de enviarlos. En el mostrador, el envío marcha todos los platos juntos.
 
 Pide los platos en espera desde el pedido de la mesa. Las colas de las estaciones y el pase muestran
-los órdenes de plato y los grupos en espera sin botón Marchar. En las colas de las estaciones, los platos en espera se muestran
-atenuados y sin botón para avanzarlos. En el pase, una tarjeta con todos sus platos en espera está bajo
+los órdenes de plato y los grupos en espera sin botón Marchar. En las colas de las estaciones, los platos
+en espera no tienen botón para avanzarlos. En el pase, una tarjeta con todos sus platos en espera está bajo
 **En espera** al final de **Por marchar**, o en **En espera** si el pase muestra esa columna. En la
 pantalla del pedido de la mesa, un plato dice **En el pase** mientras él, o uno de sus extras,
 espera a que el pase lo marche.
@@ -587,7 +589,8 @@ Solo una vista de pase cuyo dispositivo puede pulsar **Marchar** envía los plat
 platos de una estación en una zona de servicio, hacen falta las dos cosas:
 
 - En **Perfiles de dispositivo**, elige **Pase** e incluye la estación y la zona en sus listas.
-  Activa **Prepara pedidos** y **Lleva el pase**. Si un perfil de dispositivo TPV tiene un
+  Activa **Marca los pedidos como listos y marcha los grupos de platos que esperan al pase**.
+  En una caja, activa también **Marca platos como listos**. Si un perfil de dispositivo TPV tiene un
   departamento, incluye la zona también en **Dónde atiende**.
 - En **Dispositivos**, habilita el dispositivo y elige ese perfil. El dispositivo hereda su pantalla,
   estaciones y zonas. Un plato cuyo pedido no tiene zona de servicio necesita una vista de pase
