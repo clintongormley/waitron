@@ -927,7 +927,8 @@ async function openCancelledCharged(
   orders.groups[0]!.rows[0]!.cancelledQuantity = cancelled;
   orders.groups[0]!.rows[0]!.servedQuantity = "0.000";
   if (status !== "open") orders.groups[0]!.rows[0]!.billStatus = status;
-  const croquettes = { id: "l-croq", name: "Croquetas", quantity: "4.000", groupId: "g1" };
+  const { lineNo } = orders.groups[0]!.rows[0]!;
+  const croquettes = { lineNo, id: "l-croq", name: "Croquetas", quantity: "4.000", groupId: "g1" };
   return openLine("served", {
     currentOrders: orders,
     draftStore: store,
@@ -935,8 +936,8 @@ async function openCancelledCharged(
       heldLine({ ...croquettes, state: "ready", unitPriceGross: dishPrice }),
       heldLine({
         id: "salsa",
-        lineNo: 2,
-        parentLineNo: 1,
+        lineNo: 5,
+        parentLineNo: lineNo,
         name: "Salsa",
         unitPriceGross: salsaPrice,
       }),
