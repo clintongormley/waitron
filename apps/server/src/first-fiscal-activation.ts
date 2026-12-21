@@ -6,6 +6,7 @@ import { initialSetupFor } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
   activateFirstSetup,
+  stageBrowserBackupKey,
   firstSetupPublicationDigest,
   publishCheckedFirstSetup,
   checkedFirstSetupCommit,
@@ -290,6 +291,7 @@ export async function publishCheckedFirstFiscal(
           onboardingIntent: "live",
         });
         await deps.clearConfiguration?.();
+        await stageBrowserBackupKey(host.roots.stateDir, pack.publicKey);
         output.pack = await pack.save();
         await pack.retire();
       },

@@ -5,7 +5,7 @@ import { makeMasterKey, masterKeyId, sealingPublicKey } from "@waitron/credentia
 import { BACKUP_ENV_FILE, FIRST_SETUP_FILE } from "@waitron/store";
 import { afterEach, expect, it } from "vitest";
 import { updateSetupFlowSection } from "./setup-flow-record.js";
-import { deleteStagedBackupKey } from "./staged-backup-key-file.js";
+import { deleteStagedBackupKey, stageBrowserBackupKey } from "./staged-backup-key-file.js";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -63,3 +63,19 @@ it("a missing backup.env is not an error, and an unreadable one is thrown", asyn
   await mkdir(join(stateDir, BACKUP_ENV_FILE));
   await expect(deleteStagedBackupKey(stateDir)).rejects.toMatchObject({ code: "EISDIR" });
 });
+
+it.each([true, false])(
+  "interrupted replacement deletes only our previous file (owned %s)",
+  async (owned) => {
+    const { stateDir } = await staged();
+    const file = join(stateDir, BACKUP_ENV_FILE);
+    const key = sealingPublicKey(makeMasterKey());
+    await stageBrowserBackupKey(stateDir, key);
+    const text = held(owned ? masterKeyId(key).toString("hex") : "0123456789abcdef");
+    await writeFile(file, text);
+    await stageBrowserBackupKey(stateDir, sealingPublicKey(makeMasterKey()));
+    await deleteStagedBackupKey(stateDir);
+    if (owned) await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+    else expect(await readFile(file, "utf8")).toBe(text);
+  },
+);

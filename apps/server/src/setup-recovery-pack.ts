@@ -31,6 +31,7 @@ export async function prepareSetupRecoveryPack(
   const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
 
   return {
+    publicKey: masterKey.publicKey,
     async save() {
       await writeBackupKeyOne(stateDir, masterKey);
       const key = await saveNewMasterKey(db, masterKey, madeAt, null, pack);

@@ -5,40 +5,41 @@ import { isAppError } from "@waitron/shared";
 import { BACKUP_ENV_FILE, parseEnvFile } from "@waitron/store";
 import { errnoOf } from "./errno.js";
 import { removeAndSync } from "./folder-sync.js";
-import { readSetupFlowRecord } from "./setup-flow-record.js";
+import { readSetupFlowRecord, updateSetupFlowSection } from "./setup-flow-record.js";
 
-async function stagedMasterKeyId(stateDir: string): Promise<string | null> {
+async function backupId(stateDir: string) {
   try {
-    const nodeKey = (await readSetupFlowRecord(stateDir))?.nodeKey;
-    const publicKey =
-      typeof nodeKey === "object" && nodeKey !== null
-        ? (nodeKey as { masterKeyPublicKey?: unknown }).masterKeyPublicKey
-        : undefined;
-    return typeof publicKey === "string"
-      ? masterKeyId(Buffer.from(publicKey, "base64")).toString("hex")
-      : null;
+    const text = await readFile(join(stateDir, BACKUP_ENV_FILE), "utf8");
+    return parseEnvFile(text).WAITRON_BACKUP_MASTER_KEY_ID;
   } catch (error) {
-    if (isAppError(error) && error.code === "setup.attempt_invalid") return null;
+    if (errnoOf(error) === "ENOENT") return undefined;
     throw error;
   }
 }
 
-/**
- * Live setup writes `backup.env` from the master key it stages, which Start again throws away.
- * Deletes the file and syncs the state folder only while it names that staged key; a file from any
- * other master key, or one naming none, stays. Runs before the setup record goes.
- */
+export async function stageBrowserBackupKey(stateDir: string, publicKey: Uint8Array) {
+  const prior = await backupId(stateDir);
+  const next = masterKeyId(publicKey).toString("hex");
+  // A failed replacement can leave either key on disk.
+  await updateSetupFlowSection(stateDir, "browserBackupIds", (ids) =>
+    prior && ids?.includes(prior) ? [next, prior] : [next],
+  );
+}
+
 export async function deleteStagedBackupKey(stateDir: string): Promise<void> {
-  const staged = await stagedMasterKeyId(stateDir);
-  if (staged === null) return;
-  const path = join(stateDir, BACKUP_ENV_FILE);
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (error) {
-    if (errnoOf(error) === "ENOENT") return;
+  const record = await readSetupFlowRecord(stateDir).catch((error: unknown) => {
+    if (isAppError(error) && error.code === "setup.attempt_invalid") return null;
     throw error;
-  }
-  if (parseEnvFile(text).WAITRON_BACKUP_MASTER_KEY_ID !== staged) return;
-  await removeAndSync(path, "file");
+  });
+  const nodeKey = record?.nodeKey;
+  const publicKey =
+    typeof nodeKey === "object" && nodeKey !== null
+      ? (nodeKey as { masterKeyPublicKey?: unknown }).masterKeyPublicKey
+      : undefined;
+  const ids = [...(record?.browserBackupIds ?? [])];
+  if (typeof publicKey === "string")
+    ids.push(masterKeyId(Buffer.from(publicKey, "base64")).toString("hex"));
+  if (!ids.length) return;
+  const id = await backupId(stateDir);
+  if (id && ids.includes(id)) await removeAndSync(join(stateDir, BACKUP_ENV_FILE), "file");
 }
