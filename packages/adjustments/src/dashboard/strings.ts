@@ -202,7 +202,7 @@ const en = {
   "adjustment_report.entries.order": "Order",
   "adjustment_report.entries.guest": "Guest",
   "adjustment_report.entries.show_more": "Show more",
-  "adjustment_report.entries.more_error": "More adjustments could not be loaded: {reason}",
+  "adjustment_report.entries.more_error": "More adjustments could not be loaded.",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -399,7 +399,7 @@ const es: Record<keyof typeof en, string> = {
   "adjustment_report.entries.order": "Pedido",
   "adjustment_report.entries.guest": "Cliente",
   "adjustment_report.entries.show_more": "Mostrar más",
-  "adjustment_report.entries.more_error": "No se pudieron cargar más ajustes: {reason}",
+  "adjustment_report.entries.more_error": "No se pudieron cargar más ajustes.",
 };
 
 const reasons = "Cancelacións e descontos";
@@ -602,7 +602,7 @@ const galicianAdjustments = {
   "adjustment_report.entries.order": "Pedido",
   "adjustment_report.entries.guest": "Comensal",
   "adjustment_report.entries.show_more": "Amosa máis",
-  "adjustment_report.entries.more_error": "Non se puideron cargar máis axustes: {reason}",
+  "adjustment_report.entries.more_error": "Non se puideron cargar máis axustes.",
 } satisfies Record<StringKey, string>;
 
 const ca = {
@@ -801,7 +801,7 @@ const ca = {
   "adjustment_report.entries.order": "Comanda",
   "adjustment_report.entries.guest": "Comensal",
   "adjustment_report.entries.show_more": "Mostra’n més",
-  "adjustment_report.entries.more_error": "No s’han pogut carregar més ajustos: {reason}",
+  "adjustment_report.entries.more_error": "No s’han pogut carregar més ajustos.",
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
