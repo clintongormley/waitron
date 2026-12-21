@@ -12,7 +12,7 @@ import {
   servedMenus,
 } from "../widgets/test-helpers.js";
 import { burgerLine } from "../../test/sent-row-fixtures.js";
-import { bill, daily } from "../../test/set-menu-widgets.js";
+import { bill, daily, seaBass } from "../../test/set-menu-widgets.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -233,30 +233,15 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   const name = "Daily menu from the kitchen garden and the morning market";
   const store = new WorkingOrderStore();
   const product = { id: "hake", name: "Hake", unitPrice: "0.00", category: null, allergens: null };
-  store.loadFrom(
-    "set-menu",
-    [{ product, quantity: "1", workingOrderLineId: "fish" }],
-    undefined,
-    4,
-  );
+  const fish = { product, quantity: "1", workingOrderLineId: "fish" };
+  store.loadFrom("set-menu", [fish], undefined, 4);
+  const fishLine = { ...burgerLine("fish", 1), name: "Hake", productId: "hake" };
+  const listed = { ...fishLine, sentAt: null, firedAt: null };
+  const lines = [{ ...listed, unitPriceGross: "0.00", listUnitPriceGross: "21.50" }];
   store.addProduct({ ...product, id: "tea", name: "Tea", unitPrice: "2.00" }, "1");
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
-    storedLines: {
-      orderId: "set-menu",
-      revision: 4,
-      lines: [
-        {
-          ...burgerLine("fish", 1),
-          name: "Hake",
-          productId: "hake",
-          sentAt: null,
-          firedAt: null,
-          unitPriceGross: "0.00",
-          listUnitPriceGross: "21.50",
-        },
-      ],
-    },
+    storedLines: { orderId: "set-menu", revision: 4, lines },
     setMenuBill: {
       ...bill,
       copies: [{ ...bill.copies[0]!, name }],
@@ -269,9 +254,10 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
   expect(pay.shadowRoot!.querySelector("[data-counter-pay]")!.textContent).toContain("16.00");
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
-  expect(basket.shadowRoot!.querySelector(".row-price")?.textContent).toBe(`in ${name}`);
+  const prices = basket.shadowRoot!.querySelectorAll(".row-price");
+  expect(Array.from(prices, (node) => node.textContent)).toEqual([`in ${name}`, "€2.00"]);
   await document.fonts.ready;
-  const price = basket.shadowRoot!.querySelector<HTMLElement>(".row-price")!;
+  const price = prices[0] as HTMLElement;
   expect(price.offsetWidth).toBeGreaterThan(0);
   expect(price.offsetWidth).toBeLessThan(195);
   expect(price.scrollWidth).toBeLessThanOrEqual(price.clientWidth + 1);
@@ -294,21 +280,10 @@ it("keeps an ordinary pick included in the saved menu when adding another dish",
 it("adds two saved Sirloin supplements before, during and after unfolding", async () => {
   const store = new WorkingOrderStore();
   const ids = ["sent-sirloin", "second"];
+  const steak = { ...seaBass.product, id: "sirloin", menuItemId: "steak", name: "Sirloin" };
+  const product = { ...steak, unitPrice: "5.00" };
   store.loadFrom("parked", [
-    {
-      product: {
-        id: "sirloin",
-        menuItemId: "steak",
-        name: "Sirloin",
-        pricingUnit: "each",
-        unitPrice: "5.00",
-        category: null,
-        allergens: null,
-      },
-      quantity: "2",
-      workingOrderLineId: ids[0],
-      portionLineIds: ids,
-    },
+    { product, quantity: "2", workingOrderLineId: ids[0], portionLineIds: ids },
   ]);
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
@@ -334,4 +309,6 @@ it("adds two saved Sirloin supplements before, during and after unfolding", asyn
   expect.soft(fold.querySelector(".row-price")!.textContent).toBe("+€10.00");
   fold.click();
   expect(await amounts()).toEqual(["+€10.00"]);
+  store.setLineQuantity(0, "1");
+  expect(await amounts()).toEqual(["+€5.00"]);
 });

@@ -470,43 +470,39 @@ it("shows the box's quoted total on Pay and what each discount takes off", async
   expect(rows.find((row) => row.discount.id === "d-bill")!.hasAttribute("marked")).toBe(true);
 });
 
-it("adds quoted Sirloin portions in the folded heading and on Pay", async () => {
+async function quotedPair(included: boolean) {
   const draft = new WorkingOrderStore();
   const product = { ...seaBass.product, menuItemId: "steak", name: "Sirloin", unitPrice: "21.50" };
   draft.appendLines(
     ["one", "two"].map((draftLineId) => ({ product, draftLineId, quantity: "1", noMerge: true })),
   );
+  const keys = included ? ["daily-1", "daily-2"] : ["daily-1"];
+  const menu = { setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" };
   const quote: DraftPreview = {
     billId: "wo-4",
     billRevision: 4,
     draftId: "draft-1",
     draftRevision: 2,
     exact: true,
-    total: "43.50",
+    total: included ? "28.00" : "43.50",
     discounts: [],
-    menus: [{ key: "daily-1", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
+    menus: keys.map((key) => ({ key, ...menu })),
     copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
-    lines: [
-      { draftLineId: "one", portion: 0, quantity: "1", charge: "21.50", setMenu: null, extras: [] },
-      {
-        draftLineId: "two",
-        portion: 0,
-        quantity: "1",
-        charge: "8.00",
-        setMenu: { key: "daily-1", place: 1 },
-        extras: [],
-      },
-    ],
+    lines: ["one", "two"].map((draftLineId, index) => ({
+      draftLineId,
+      portion: 0,
+      quantity: "1",
+      charge: included ? "0.00" : index === 0 ? "21.50" : "8.00",
+      setMenu:
+        included || index === 1 ? { key: index === 0 ? "daily-2" : "daily-1", place: 1 } : null,
+      extras: [],
+    })),
   };
+  const setMenus = { ...bill, setMenus: [bill.setMenus[0]!], dishes: [] };
   const { el } = await mount({
     party: { ...switcherParty, openingBillId: "wo-4" },
     revision: 4,
-    bills: [
-      partyBill("wo-4", 1, "14.00", {
-        revision: 4,
-        setMenus: { ...bill, setMenus: [bill.setMenus[0]!], dishes: [] },
-      }),
-    ],
+    bills: [partyBill("wo-4", 1, "14.00", { revision: 4, setMenus })],
     lines: [dailyLine("daily-1", 1)],
     draftStore: draft,
     setMenuCopies: [{ copy: daily, versionId: "lunch" }],
@@ -515,11 +511,23 @@ it("adds quoted Sirloin portions in the folded heading and on Pay", async () => 
     routingRevision: 2,
   });
   await showView(el, "order", { ifShown: true });
-  await expect
-    .element(page.elementLocator(el).getByRole("button", { name: "Pay €43.50", exact: true }), {
-      timeout: 2000,
-    })
-    .toBeVisible();
+  const name = included ? "Pay €28.00" : "Pay €43.50";
+  const pay = page.elementLocator(el).getByRole("button", { name, exact: true });
+  await expect.element(pay, { timeout: 2000 }).toBeVisible();
+  return el;
+}
+
+it("names the menu on the folded pair’s dish sheet", async () => {
+  const el = await quotedPair(true);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-family]")!);
+  const facts = el.shadowRoot!.querySelector("[data-draft-open] wt-dish-facts")!;
+  expect(facts.shadowRoot!.querySelector("[part=subtitle]")?.textContent).toContain(
+    "in Daily menu",
+  );
+});
+
+it("adds quoted Sirloin portions in the folded heading and on Pay", async () => {
+  const el = await quotedPair(false);
   const heading = () => el.shadowRoot!.querySelector("[data-draft-family] .row-price")?.textContent;
   const toggle = () => el.shadowRoot!.querySelector<HTMLElement>("[data-fold-draft-family]")!;
   expect(heading()).toBe("€29.50");
