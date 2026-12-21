@@ -156,7 +156,7 @@ async function notedVoidReason() {
   return inTx(venue, (tx) =>
     createAdjustmentReason(tx, {
       name: `Cancel-key-${randomUUID()}`,
-      names: { en: "Noted void", es: "Cancelación con nota" },
+      names: { en: "Noted void", es: "ES noted void" },
       kind: "void",
       actions: ["cancel"],
       maxPercentBp: null,

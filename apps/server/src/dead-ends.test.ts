@@ -7,7 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setRoutingCell, setStationToday } from "@waitron/venue-service";
 import { findDeadEnds } from "./dead-ends.js";
-import { inTx, setupPartyVenue } from "./testing/party-venue.js";
+import { BEER, inTx, setupPartyVenue } from "./testing/party-venue.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -28,7 +28,7 @@ describe("findDeadEnds", () => {
     await inTx(v, async (tx) => {
       await setRoutingCell(
         tx,
-        { row: { kind: "product", productId: v.productId("Caña") }, zoneId: null },
+        { row: { kind: "product", productId: v.productId(BEER) }, zoneId: null },
         { kind: "station", stationId: bar!.id },
       );
       const [kitchen] = await tx
@@ -51,7 +51,7 @@ describe("findDeadEnds", () => {
         tx,
         v.counter.zoneId,
         [
-          { key: "lager", productId: v.productId("Caña"), quantity: "2", makeAt: null },
+          { key: "lager", productId: v.productId(BEER), quantity: "2", makeAt: null },
           { key: "bread", productId: v.productId("Burger"), quantity: "1", makeAt: null },
         ],
         at,
@@ -60,7 +60,7 @@ describe("findDeadEnds", () => {
     expect(answer).toEqual([
       {
         key: "lager",
-        name: "Caña",
+        name: BEER,
         quantity: "2",
         stationId: bar!.id,
         stationName,
@@ -71,7 +71,7 @@ describe("findDeadEnds", () => {
       findDeadEnds(
         tx,
         v.counter.zoneId,
-        [{ key: "lager", productId: v.productId("Caña"), quantity: "2", makeAt: bar!.id }],
+        [{ key: "lager", productId: v.productId(BEER), quantity: "2", makeAt: bar!.id }],
         at,
       ),
     );
@@ -83,7 +83,7 @@ describe("findDeadEnds", () => {
       findDeadEnds(
         tx,
         v.counter.zoneId,
-        [{ key: "lager", productId: v.productId("Caña"), quantity: "2", makeAt: null }],
+        [{ key: "lager", productId: v.productId(BEER), quantity: "2", makeAt: null }],
         at,
       ),
     );
@@ -104,7 +104,7 @@ describe("findDeadEnds", () => {
       findDeadEnds(
         tx,
         v.counter.zoneId,
-        [{ key: "lager", productId: v.productId("Caña"), quantity: "2", makeAt: null }],
+        [{ key: "lager", productId: v.productId(BEER), quantity: "2", makeAt: null }],
         at,
       ),
     );

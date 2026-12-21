@@ -64,7 +64,7 @@ interface Venue {
 
 async function setupVenue(): Promise<Venue> {
   await seedVenue(db, {
-    name: "Barra",
+    name: "Counter service",
     invoiceLocales: [LOCALE],
   });
   const nodeId = await seedNode(db);
@@ -134,7 +134,7 @@ describe("bookings seat route → real seatTable", () => {
       bookingDate: "2026-08-20",
       bookingTime: "20:00",
       partySize: 4,
-      contactName: "García",
+      contactName: "Green",
       tableId,
     });
     expect(created.status).toBe(201);
@@ -233,7 +233,7 @@ describe("bookings seat route → real seatTable", () => {
       bookingDate: "2026-08-20",
       bookingTime: "21:00",
       partySize: 2,
-      contactName: "López",
+      contactName: "Lewis",
       tableId,
     });
     expect(created.status).toBe(201);
@@ -347,7 +347,7 @@ describe("bookings seat route → real seatTable", () => {
       bookingDate: "2026-08-20",
       bookingTime: "21:00",
       partySize: 2,
-      contactName: "López",
+      contactName: "Lewis",
       tableId,
     });
     expect(created.status).toBe(201);
@@ -401,7 +401,7 @@ describe("bookings seat route → real seatTable", () => {
       bookingDate: "2026-08-20",
       bookingTime: "21:00",
       partySize: 2,
-      contactName: "López",
+      contactName: "Lewis",
       tableId,
     });
     expect(created.status).toBe(201);
@@ -468,7 +468,7 @@ describe("bookings seat route → real seatTable", () => {
       bookingDate: "2026-08-20",
       bookingTime: "21:00",
       partySize: 8,
-      contactName: "López",
+      contactName: "Lewis",
       tableId: table.c3,
     });
     expect(created.status).toBe(201);

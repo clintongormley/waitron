@@ -22,14 +22,14 @@ import {
 const mediumRare: OptionLabel = {
   id: "label-medium-rare",
   name: "Medium rare staff",
-  customerName: { en: "Medium rare diner", es: "Al punto cliente" },
+  customerName: { en: "Medium rare diner", es: "ES medium rare diner" },
   kitchenName: "MR kitchen",
   available: true,
 };
 const cooked: OptionList = {
   id: "list-cooked",
   name: "Cooked staff",
-  customerName: { en: "How cooked? diner", es: "Punto cliente" },
+  customerName: { en: "How cooked? diner", es: "ES doneness diner" },
   kitchenName: "Cook kitchen",
   defaultLabelId: null,
   active: true,
@@ -119,7 +119,7 @@ const products = new Map<string, ExtraProductFacts>([
     {
       id: "product-wine",
       name: "Wine staff",
-      descriptions: { en: "Wine diner", es: "Vino cliente" },
+      descriptions: { en: "Wine diner", es: "ES wine diner" },
       kitchenName: "Wine kitchen",
     },
   ],
@@ -312,11 +312,15 @@ describe("buildLineExtras", () => {
   it("narrows each customer map to one entry under the default language, leaving staff and kitchen names", () => {
     const trilingual: OptionList = {
       ...cooked,
-      customerName: { ca: "Punt client", en: "How cooked? diner", es: "Punto cliente" },
+      customerName: { ca: "CA doneness diner", en: "How cooked? diner", es: "ES doneness diner" },
       labels: [
         {
           ...mediumRare,
-          customerName: { ca: "Al punt client", en: "Medium rare diner", es: "Al punto cliente" },
+          customerName: {
+            ca: "CA medium rare diner",
+            en: "Medium rare diner",
+            es: "ES medium rare diner",
+          },
         },
       ],
     };
@@ -330,10 +334,10 @@ describe("buildLineExtras", () => {
       {
         listId: cooked.id,
         listName: { es: "Cooked staff" },
-        listCustomerName: { es: "Punto cliente" },
+        listCustomerName: { es: "ES doneness diner" },
         listKitchenName: "Cook kitchen",
         labelName: { es: "Medium rare staff" },
-        labelCustomerName: { es: "Al punto cliente" },
+        labelCustomerName: { es: "ES medium rare diner" },
         labelKitchenName: "MR kitchen",
       },
     ]);
@@ -366,7 +370,7 @@ describe("buildLineExtras", () => {
       {
         productId: "product-wine",
         name: "Wine staff",
-        descriptions: { en: "Wine diner", es: "Vino cliente" },
+        descriptions: { en: "Wine diner", es: "ES wine diner" },
         kitchenName: "Wine kitchen",
         price: "4.50",
         // The list the pick was taken from, so a stored child can be matched to its own list.
@@ -550,11 +554,15 @@ describe("editLineOptions", () => {
   it("keeps an answer rebuilt from a menu with three customer languages equal to the stored one", () => {
     const trilingual: OptionList = {
       ...cooked,
-      customerName: { ca: "Punt client", en: "How cooked? diner", es: "Punto cliente" },
+      customerName: { ca: "CA doneness diner", en: "How cooked? diner", es: "ES doneness diner" },
       labels: [
         {
           ...mediumRare,
-          customerName: { ca: "Al punt client", en: "Medium rare diner", es: "Al punto cliente" },
+          customerName: {
+            ca: "CA medium rare diner",
+            en: "Medium rare diner",
+            es: "ES medium rare diner",
+          },
         },
       ],
     };
@@ -563,10 +571,10 @@ describe("editLineOptions", () => {
       {
         listId: cooked.id,
         listName: { es: "Cooked staff" },
-        listCustomerName: { es: "Punto cliente" },
+        listCustomerName: { es: "ES doneness diner" },
         listKitchenName: "Cook kitchen",
         labelName: { es: "Medium rare staff" },
-        labelCustomerName: { es: "Al punto cliente" },
+        labelCustomerName: { es: "ES medium rare diner" },
         labelKitchenName: "MR kitchen",
       },
     ];
@@ -608,7 +616,7 @@ describe("editLineOptions", () => {
         {
           id: "label-garlic",
           name: "Garlic staff",
-          customerName: { en: "Garlic diner", es: "Ajo cliente" },
+          customerName: { en: "Garlic diner", es: "ES garlic diner" },
           kitchenName: "Garlic kitchen",
           available: true,
         },
@@ -646,7 +654,7 @@ describe("editLineOptions", () => {
     const twin = (id: string, catalan: string): OptionList => ({
       id,
       name: "Twin staff",
-      customerName: { es: "Gemelo cliente", ca: catalan },
+      customerName: { es: "ES twin diner", ca: catalan },
       kitchenName: "Twin kitchen",
       defaultLabelId: null,
       active: true,
@@ -654,14 +662,14 @@ describe("editLineOptions", () => {
         {
           id: `${id}-label`,
           name: "Twin label staff",
-          customerName: { es: "Etiqueta cliente" },
+          customerName: { es: "ES label diner" },
           kitchenName: "Twin label kitchen",
           available: true,
         },
       ],
     });
-    const first = twin("list-first", "Primer client");
-    const second = twin("list-second", "Segon client");
+    const first = twin("list-first", "First diner");
+    const second = twin("list-second", "Second diner");
     const requested = [
       { listId: first.id, labelId: "list-first-label" },
       { listId: second.id, labelId: "list-second-label" },

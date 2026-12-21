@@ -30,7 +30,7 @@ const suite = useVenueDb({
     await seedTaxpayer(db);
     await seedVenue(db, {});
     await seedLegacySellingUnits(db);
-    await seedPhotoMetadata(db, { filename: PHOTO, names: { es: "Sopa" } });
+    await seedPhotoMetadata(db, { filename: PHOTO, names: { es: "Soup" } });
     const { managerSid, staffSid } = await withTransaction(db, async (tx) => {
       const [manager] = await seedPersons(tx, {
         displayName: "Anna Manager",
@@ -242,7 +242,7 @@ describe("reading and patching a menu's live version", () => {
         )
       ).versionId;
     };
-    const queued = [await queue("SOPA 1", "2099-01-05"), await queue("SOPA 2", "2099-01-06")];
+    const queued = [await queue("SOUP 1", "2099-01-05"), await queue("SOUP 2", "2099-01-06")];
     await suite.db.execute(
       sql`update products set allergens = '{"milk":{}}' where id = ${rows[0]!.id}`,
     );
@@ -320,7 +320,7 @@ describe("reading and patching a menu's live version", () => {
       suite.db.execute(
         sql`update products set ${sql.identifier(column)} = ${value} where name = 'Soup'`,
       );
-    await setSoup("kitchen_name", "SOPA");
+    await setSoup("kitchen_name", "SOUP");
     const preview = await json<MenuPreview>(
       await send(app, "GET", `/management-api/menus/${menuId}/preview`),
       200,
@@ -426,7 +426,7 @@ describe("reading and patching a menu's live version", () => {
           {
             target: { kind: "offer", menuItemId: itemId },
             field: "customerName",
-            value: { es: "Sopa del día" },
+            value: { es: "Soup of the day" },
           },
         ],
       }),
@@ -434,7 +434,7 @@ describe("reading and patching a menu's live version", () => {
     );
     expect(result.number).toBe(2);
     const after = await json<LiveMenu>(await live(app, menuId), 200);
-    expect(after.document.offers[itemId]!.customerName).toMatchObject({ es: "Sopa del día" });
+    expect(after.document.offers[itemId]!.customerName).toMatchObject({ es: "Soup of the day" });
   });
 
   it("accepts a picture from the media library and records it for the new version", async () => {
@@ -462,7 +462,7 @@ describe("reading and patching a menu's live version", () => {
     await publish(app, menuId);
     const base = await json<LiveMenu>(await live(app, menuId), 200);
     const deleted = `${"d".repeat(64)}.jpg`;
-    await seedPhotoMetadata(suite.db, { filename: deleted, names: { es: "Borrada" } });
+    await seedPhotoMetadata(suite.db, { filename: deleted, names: { es: "Deleted" } });
     await suite.db.execute(sql`delete from media_images where filename = ${deleted}`);
     const before = await publicationTables();
     expect(

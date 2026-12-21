@@ -1001,8 +1001,8 @@ describe("content-language configuration", () => {
 
   it("answers the venue's content-language rules and area note to a manager", async () => {
     const requiredNote = {
-      area: { en: "Catalonia", es: "Cataluña" },
-      reason: { en: "Required for menus.", es: "Obligatorio para las cartas." },
+      area: { en: "Catalonia", es: "ES Catalonia" },
+      reason: { en: "Required for menus.", es: "Menus required." },
     };
     const response = await send(
       mountApp("es-ES", BARCELONA, requiredNote),
@@ -1063,7 +1063,7 @@ describe("the missing-translations report", () => {
       body: {
         categoryId: null,
         name: "STAFF Bread gap report",
-        customerName: { es: "CLIENT-ES Bread con tomate" },
+        customerName: { es: "CLIENT-ES Tomato bread" },
         kitchenName: "KITCHEN Bread",
         pricingUnit: "each",
         unitPrice: "3",
@@ -2047,7 +2047,7 @@ describe("mountMenuApi — products", () => {
       body: {
         categoryId,
         name: "ES black coffee",
-        customerName: { es: "ES coffee con leche" },
+        customerName: { es: "ES milky coffee" },
         pricingUnit: "each",
         unitPrice: "1.20",
         allergens: { milk: {} },
@@ -2070,7 +2070,7 @@ describe("mountMenuApi — products", () => {
     expect(product).toMatchObject({
       categoryId,
       name: "ES black coffee",
-      customerName: { es: "ES coffee con leche" },
+      customerName: { es: "ES milky coffee" },
       unitPrice: "1.20",
       pricingUnit: "each",
       active: true,
@@ -2104,7 +2104,7 @@ describe("mountMenuApi — products", () => {
     const value = {
       name: "ES coffee",
       customerName: { es: "Freshly ground ES coffee" },
-      description: { es: "Recién molido" },
+      description: { es: "Freshly ground" },
       kitchenName: "COFFEE BAR",
       image: null,
       unitId,
@@ -2116,7 +2116,7 @@ describe("mountMenuApi — products", () => {
       variants: [
         {
           name: "Double",
-          customerName: { es: "Doble portion" },
+          customerName: { es: "Double portion" },
           kitchenName: "DBL",
           image: null,
           unitPrice: "3.25",
@@ -2463,9 +2463,9 @@ describe("mountMenuApi — products", () => {
     const created = await send(app, "POST", `/management-api/products/editor`, {
       body: await editorBody(app, {
         name: "ES coffee",
-        customerName: { es: "ES coffee de la casa" },
+        customerName: { es: "ES house coffee" },
         kitchenName: "COFFEE",
-        description: { es: "Tostado natural" },
+        description: { es: "Natural roast" },
         unitPrice: "2.00",
         categoryId,
         allergens: { milk: {} },
@@ -2473,7 +2473,7 @@ describe("mountMenuApi — products", () => {
         variants: [
           {
             name: "ES double coffee",
-            customerName: { es: "Doble de la casa" },
+            customerName: { es: "House double" },
             kitchenName: "DOUBLE",
             image: null,
             unitPrice: "2.40",
@@ -2523,7 +2523,7 @@ describe("mountMenuApi — products", () => {
       id: variantId,
       parentId,
       name: "ES double coffee",
-      customerName: { es: "Doble de la casa" },
+      customerName: { es: "House double" },
       kitchenName: "DOUBLE",
       description: null,
       unitPrice: "2.40",
@@ -2534,7 +2534,7 @@ describe("mountMenuApi — products", () => {
       variants: [],
       inherited: {
         name: "ES coffee",
-        description: { es: "Tostado natural" },
+        description: { es: "Natural roast" },
         unitPrice: "2.00",
         categoryId,
         allergens: { milk: {} },
@@ -3935,11 +3935,11 @@ describe("mountMenuApi — option lists", () => {
    */
   const doneness = () => ({
     name: "Steak doneness",
-    customerName: { es: "¿Cómo la quiere?" },
+    customerName: { es: "ES how cooked?" },
     kitchenName: "COOK",
     labels: [
-      { name: "Rare", customerName: { es: "Rare hecha" }, kitchenName: "LOW" },
-      { name: "Medium", customerName: { es: "En su punto" }, kitchenName: "MID" },
+      { name: "Rare", customerName: { es: "ES rare" }, kitchenName: "LOW" },
+      { name: "Medium", customerName: { es: "ES medium" }, kitchenName: "MID" },
     ],
   });
 
@@ -3953,14 +3953,14 @@ describe("mountMenuApi — option lists", () => {
     const list = await createListVia(mountApp(), doneness());
     expect(list).toMatchObject({
       name: "Steak doneness",
-      customerName: { es: "¿Cómo la quiere?" },
+      customerName: { es: "ES how cooked?" },
       kitchenName: "COOK",
       active: true,
     });
     expect(list.defaultLabelId).toBeNull();
     expect(list.labels.map((label) => label.name)).toEqual(["Rare", "Medium"]);
     expect(list.labels[0]).toMatchObject({
-      customerName: { es: "Rare hecha" },
+      customerName: { es: "ES rare" },
       kitchenName: "LOW",
       available: true,
     });
@@ -4007,19 +4007,19 @@ describe("mountMenuApi — option lists", () => {
     const res = await send(app, "PATCH", `/management-api/modifiers/options/${list.id}`, {
       body: {
         name: "Reordered and renamed list",
-        customerName: { es: "¿Al punto?" },
+        customerName: { es: "ES medium?" },
         kitchenName: "COOK2",
         labels: [
           {
             id: second!.id,
             name: "Medium",
-            customerName: { es: "En su punto" },
+            customerName: { es: "ES medium" },
             kitchenName: "MID",
           },
           {
             id: first!.id,
             name: "Blue",
-            customerName: { es: "Casi cruda" },
+            customerName: { es: "Very rare" },
             kitchenName: "RAW",
           },
         ],
@@ -4277,7 +4277,7 @@ describe("mountMenuApi — extras lists", () => {
     const res = await send(app, "PATCH", `/management-api/modifiers/extras/${list.id}`, {
       body: {
         name: "Reordered and renamed list",
-        customerName: { es: "¿Dos salsas?" },
+        customerName: { es: "Two sauces?" },
         kitchenName: "SAUCE2",
         minPicks: 1,
         maxPicks: 3,
@@ -4291,7 +4291,7 @@ describe("mountMenuApi — extras lists", () => {
     const { extraList } = (await res.json()) as { extraList: ExtraList };
     expect(extraList).toMatchObject({
       name: "Reordered and renamed list",
-      customerName: { es: "¿Dos salsas?" },
+      customerName: { es: "Two sauces?" },
       kitchenName: "SAUCE2",
       minPicks: 1,
       maxPicks: 3,
@@ -4787,7 +4787,7 @@ describe("a menu's prices", () => {
       body: {
         categoryId: null,
         name,
-        customerName: { en: `${name} (customer)`, es: `${name} (cliente)` },
+        customerName: { en: `${name} (customer)`, es: `${name} (ES customer)` },
         pricingUnit: "each",
         unitPrice: "1.00",
       },

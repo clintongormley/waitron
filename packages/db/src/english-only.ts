@@ -9,6 +9,7 @@ import { DASHBOARD_KEEPS, DASHBOARD_WORDING } from "./english-only-dashboard-kee
 import { DASHBOARD_WIDGET_KEEPS } from "./english-only-dashboard-widgets-keeps.js";
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_MISC_KEEPS } from "./english-only-server-misc-keeps.js";
+import { SERVER_AM_KEEPS } from "./english-only-server-am-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 import { SETUP_KEEPS } from "./english-only-setup-keeps.js";
 import { PACKAGE_FIXTURE_KEEPS } from "./english-only-small-packages-keeps.js";
@@ -196,6 +197,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   ...SERVER_FIXTURE_KEEPS,
   ...SERVER_MISC_KEEPS,
+  ...SERVER_AM_KEEPS,
   ...SERVER_TILL_KEEPS,
   ...DASHBOARD_KEEPS,
   ...DASHBOARD_WIDGET_KEEPS,

@@ -5,14 +5,14 @@ import { AppError } from "@waitron/shared";
 import { issueMoment } from "./issue-moment.js";
 
 const smallBeer: PriceableProduct = {
-  name: "Caña",
-  descriptions: { "es-ES": "Caña" },
+  name: "Small beer",
+  descriptions: { "es-ES": "Draft beer" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
-    name: { "es-ES": "unidad" },
+    name: { "es-ES": "unit" },
     precision: 0,
-    abbreviation: { "es-ES": "ud" },
+    abbreviation: { "es-ES": "ea" },
   },
   unitPrice: "2.50",
   // A reduced rate of 11% from 1 January 2027.

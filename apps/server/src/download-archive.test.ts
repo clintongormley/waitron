@@ -232,7 +232,7 @@ describe("zipStream", () => {
   type Entry = { name: string; content: string | Uint8Array };
   const pdfBytes = new Uint8Array(40_000).map((_, index) => (index * 7) & 0xff);
   const entries: Entry[] = [
-    { name: "README.txt", content: "Facturas de marzo\n".repeat(50) },
+    { name: "README.txt", content: "March invoices\n".repeat(50) },
     { name: "invoices/FF-1.pdf", content: pdfBytes },
     { name: "invoices.csv", content: "number;total\nFF-1;12.10\n" },
   ];

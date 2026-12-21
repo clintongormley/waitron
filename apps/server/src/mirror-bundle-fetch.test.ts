@@ -53,7 +53,7 @@ const SAMPLE_BUNDLE: MirrorBundle = {
     nodeId: "44444444-4444-4444-4444-444444444444",
   },
   taxpayer: { country: "ES", taxId: "B00000000" },
-  primaryNode: { name: "Caja 1", filingModule: "fiscal-verifactu", taxModule: null },
+  primaryNode: { name: "Box 1", filingModule: "fiscal-verifactu", taxModule: null },
   environment: "preproduction",
   boxHostname: "waitron.local",
   boxCaPem: "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----\n",

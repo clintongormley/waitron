@@ -37,7 +37,7 @@ it("provisions Spain's demo business and files its practice sales under the demo
     name: identity.venueName,
     fiscalTerritory: "ES-common",
     invoiceLocales: ["es-ES"],
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "1 Main Street",
     addressLine2: null,
     postalCode: "28013",
     city: "Madrid",
