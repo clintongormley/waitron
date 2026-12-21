@@ -1086,7 +1086,8 @@ a la cuenta, aparece ese nombre.
 
 Toca el título para ver las cuentas por orden de número. La marca indica cuál tienes abierta.
 Cada fila muestra lo que queda por pagar, lo que se pagó de más o **Pagada**. Una cuenta aplazada
-dice **Pago aplazado**. La fila dice quién tiene platos por enviar y marca con **Sin enviar** otra
+dice **Pago aplazado**. En el pedido ves los platos de la cuenta abierta. En las demás
+cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
 de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
 si tiene ticket. Añade los platos nuevos a una cuenta aparte.

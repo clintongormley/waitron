@@ -1033,7 +1033,8 @@ short table name, the current bill and a down arrow. A named bill takes its name
 
 Tap the title to list the bills by number. The check marks the bill on screen. Each row shows what
 is still due, what was paid over its total, or **Paid**. A deferred bill says **Deferred payment**.
-The row names who has dishes to send and marks another bill with your dishes **Unsent**. Choose
+You can see the current bill’s dishes on the order itself. For other bills, the list shows who
+has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
 You can name a paid bill and print a copy if it has a receipt. Put new dishes on a separate bill.
 
