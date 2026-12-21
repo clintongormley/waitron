@@ -208,6 +208,11 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;
   expect(getComputedStyle(billHeading).textTransform).toBe("none");
   const tableLink = bill.querySelector<HTMLElement>("[data-open-table-menu]")!;
+  const row = tableLink.querySelector("wt-menu-row")!.shadowRoot!;
+  const arrow = row.querySelector('[part="chevron"]')!.getBoundingClientRect();
+  expect(arrow.right).toBeCloseTo(
+    row.querySelector('[part="trailing"]')!.getBoundingClientRect().right,
+  );
   const tableIcon = tableLink.querySelector('wt-icon[slot="leading"]')!;
   expect.soft(tableIcon.getAttribute("name")).toBe("menu-guests");
   expect(tableIcon.shadowRoot!.querySelector("path")?.getAttribute("d")).toBeTruthy();

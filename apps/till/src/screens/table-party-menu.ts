@@ -175,7 +175,9 @@ const partyMenuStyles = css`
   }
   [data-open-table-menu] wt-menu-row::part(trailing) {
     flex: 1;
-    justify-content: space-between;
+  }
+  [data-open-table-menu] wt-menu-row::part(chevron) {
+    margin-inline-start: auto;
   }
   [data-back-to-bill-menu] wt-icon {
     color: var(--wt-color-primary-text);
