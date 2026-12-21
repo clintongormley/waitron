@@ -578,6 +578,29 @@ describe("sending a choice", () => {
     expect(listRefusal(el)).toBeNull();
   });
 
+  it("a read again of the first day that lands after the screen moved to another day shows no refusal there", async () => {
+    let reread!: (bookings: Booking[]) => void;
+    const api = stubApi([ACME], { markNoShow: vi.fn().mockRejectedValue(changed) });
+    vi.mocked(api.listBookings)
+      .mockResolvedValueOnce([ACME])
+      .mockImplementationOnce(() => new Promise((resolve) => (reread = resolve)))
+      .mockResolvedValue([{ ...ACME, id: "bk-other", contactName: "Other Guest", payments: [] }]);
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    await press(el, "Keep €40.00");
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
+    el.shadowRoot!.querySelector("[data-test=booking-date-picker]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    expect(openDialog(el)).not.toBeNull();
+    reread([{ ...ACME, payments: [{ ...S4, waiting: false, left: null }] }]);
+    await flush(el);
+    await flush(el);
+    expect(el.shadowRoot!.textContent).toContain("Other Guest");
+    expect(listRefusal(el)?.message).toBeUndefined();
+  });
+
   it("stopping the dialog shows no refusal on the list", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
@@ -663,6 +686,57 @@ describe("a corrective the confirmation said is emailed", () => {
       expect(listRefusal(el)?.message).toBe(words);
     },
   );
+
+  it("that could not go is not shown on another day's list the screen moved to before the answer came", async () => {
+    let answer!: (value: CloseAnswer) => void;
+    const markNoShow = vi.fn(() => new Promise<CloseAnswer>((resolve) => (answer = resolve)));
+    const other: Booking = {
+      ...ACME,
+      id: "bk-other",
+      bookingDate: "2026-12-15",
+      contactName: "Other Guest",
+      payments: [],
+    };
+    const api = stubApi([{ ...ACME, payments: [EMAILED_F2] }], { markNoShow });
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    await press(el, "Keep €40.00");
+    expect(markNoShow).toHaveBeenCalledOnce();
+    vi.mocked(api.listBookings).mockResolvedValue([other]);
+    el.shadowRoot!.querySelector("[data-test=booking-date-picker]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(3));
+    await flush(el);
+    expect(el.shadowRoot!.textContent).toContain("Other Guest");
+    expect(listRefusal(el)?.message).toBeUndefined();
+  });
+
+  it("that could not go is not shown on another day's list still being read when the answer came", async () => {
+    let answer!: (value: CloseAnswer) => void;
+    let read!: (bookings: Booking[]) => void;
+    const markNoShow = vi.fn(() => new Promise<CloseAnswer>((resolve) => (answer = resolve)));
+    const api = stubApi([{ ...ACME, payments: [EMAILED_F2] }], { markNoShow });
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    await press(el, "Keep €40.00");
+    vi.mocked(api.listBookings).mockImplementation(
+      () => new Promise((resolve) => (read = resolve)),
+    );
+    el.shadowRoot!.querySelector("[data-test=booking-date-picker]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
+    );
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith("2026-12-15"));
+    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    read([{ ...ACME, id: "bk-other", contactName: "Other Guest", payments: [] }]);
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    await flush(el);
+    expect(listRefusal(el)?.message).toBeUndefined();
+  });
 
   it("that went shows nothing on the list", async () => {
     const el = await closeWith(

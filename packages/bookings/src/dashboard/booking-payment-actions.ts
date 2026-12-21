@@ -13,7 +13,7 @@ import {
   signInInPlace,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { t, tf } from "./strings.js";
+import { t, tf, type BookingsKey } from "./strings.js";
 import type {
   Booking,
   BookingApi,
@@ -27,6 +27,11 @@ export type CloseAction = "no_show" | "cancel";
 export interface ClosingBooking {
   booking: Booking;
   action: CloseAction;
+}
+
+export interface BookingClosedDetail {
+  notice: BookingsKey | null;
+  bookingId: string;
 }
 
 const FROM: Record<CloseAction, readonly Booking["status"][]> = {
@@ -145,7 +150,7 @@ function notSentKey(
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
  * request itself and answers `booking-closed`, with the words for a corrective it said is emailed
- * that could not go, or null, or `booking-close-refused` with the error while it
+ * that could not go, or null, and the closed booking's id, or `booking-close-refused` with the error while it
  * stays open; `wt-close` when the person stops or it closes itself; before closing itself because no
  * payment is left to confirm, `booking-close-dropped` with the refusal's code.
  */
@@ -239,13 +244,14 @@ export class BookingPaymentActions extends LitElement {
       const booking = this.reread ?? active.booking;
       const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
-      this.#emit(
-        "booking-closed",
-        notSentKey(
+      const closed: BookingClosedDetail = {
+        notice: notSentKey(
           booking.payments.filter((p) => p.waiting),
           answer,
         ),
-      );
+        bookingId: booking.id,
+      };
+      this.#emit("booking-closed", closed);
     } catch (error) {
       this.error = codeMessage(codeOf(error));
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";

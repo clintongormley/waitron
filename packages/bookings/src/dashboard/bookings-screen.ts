@@ -62,6 +62,7 @@ import {
   asksBeforeClosing,
   closeBooking,
   type CloseAction,
+  type BookingClosedDetail,
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
@@ -240,6 +241,10 @@ export class BookingsScreen extends LitElement {
     this.errorKey = null;
     this.#queries.release("bookings");
     return this.#reload();
+  }
+
+  #showing(bookingId: string): boolean {
+    return this.bookingsDate === this.date && this.bookings.some((b) => b.id === bookingId);
   }
 
   #rereadIfBookingChanged(error: unknown): void {
@@ -932,9 +937,9 @@ export class BookingsScreen extends LitElement {
         .closing=${this.closing}
         .bookings=${this.bookings}
         .permissionContinuation=${this.permissionContinuation}
-        @booking-closed=${(e: CustomEvent<BookingsKey | null>) => {
+        @booking-closed=${(e: CustomEvent<BookingClosedDetail>) => {
           this.closing = null;
-          this.closeNotice = e.detail;
+          this.closeNotice = this.#showing(e.detail.bookingId) ? e.detail.notice : null;
           void this.#reload();
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
