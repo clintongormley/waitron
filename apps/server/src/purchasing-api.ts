@@ -186,7 +186,7 @@ export function mountPurchasingApi(app: Hono, deps: PurchasingApiDeps, log: Logg
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "PurchaseInvoiceId");
-      // An empty patch still updates `updated_at`. Supplying `lines` replaces all invoice lines.
+      // An empty patch still updates `updated_at`. Supplying `lines` replaces all VAT lines.
       const body = await readJsonBody<{ header?: unknown; lines?: unknown }>(c);
       const patch: UpdatePurchaseInvoiceInput = {};
       if (body.header !== undefined) patch.header = screenHeaderPatch(body.header);

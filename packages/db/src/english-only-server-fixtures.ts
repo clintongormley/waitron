@@ -113,8 +113,9 @@ export const SERVER_FIXTURE_KEEPS = {
     findings: 2,
   },
   "apps/server/src/testing/bill-venue.ts": {
-    reason: "Spanish customer-facing steak and croquette names for receipts",
-    findings: 2,
+    reason:
+      "Spanish receipt names and the table prefix read by orders-list, orders-api and deferred-close",
+    findings: 3,
   },
   "apps/server/src/testing/deferred-close-fixture.ts": {
     reason: VERIFACTU_NAMES,
@@ -134,7 +135,7 @@ export const SERVER_FIXTURE_KEEPS = {
   },
   "apps/server/src/testing/party-venue.ts": {
     reason:
-      "Spanish beer name used as a table service test selector and its customer-facing translation",
+      "Spanish beer selector used by till-api.profile-actions.test.ts and its customer-facing name",
     findings: 2,
   },
   "apps/server/src/testing/signed-in-till.ts": {
