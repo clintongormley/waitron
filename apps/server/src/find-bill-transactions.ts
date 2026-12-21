@@ -101,6 +101,33 @@ function givenThroughTicket(refund: SQL): SQL {
     where icr.tender_refund_id = ${refund}.id)`;
 }
 
+const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
+        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
+          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
+
+function keptTipRelation(inZones?: OrderZoneCondition): SQL {
+  return sql`with shares as (
+    select bp.working_order_id, k.kept_by, k.kept_at,
+      row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
+      sum(k.amount) over (partition by bp.working_order_id) as amount_cents
+    from bill_kept_tips k join bill_payments bp on bp.id = k.bill_payment_id
+  ), transactions as (
+    select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
+      k.kept_at as issued_at, null as invoice_number, 'tip' as type, null as customer_name,
+      k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
+      wo.order_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
+      coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
+      wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||
+        coalesce(${tableNames},'') as order_search,
+      '[]' as methods, null as card_search
+    from shares k join working_orders wo on wo.id = k.working_order_id
+    left join persons person on person.id = k.kept_by
+    left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
+    left join floor_zones z on z.id = ${VENUE_SERVICE.orderZoneIdSql(sql`wo.id`)}
+    where k.position = 1 and wo.status = 'settled' and ${inZones?.(sql`wo.id`) ?? sql`1`}
+  )`;
+}
+
 export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?: SQL): SQL {
   return sql`${scopeRelation(saleIds)}, tender_methods as (
     select distinct t.sale_id, t.method, case when t.method = 'card' then p.card_last4 else null end as last4
@@ -110,9 +137,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
         or (t.bill_payment_id is null and p.bill_payment_id is null and p.sale_id = t.sale_id))
   ), order_labels as (
     select so.sale_id, wo.id as order_id, wo.order_number, wo.label, p.name as party_name,
-      coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
-        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
-          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label) as table_names
+      ${tableNames} as table_names
     from scope_orders so join working_orders wo on wo.id = so.order_id
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
   ), invoices as (
@@ -187,18 +212,19 @@ function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
         'replacement', 'full-replacement', 'receipt-credit')`,
     );
-  else if (query.type !== undefined) clauses.push(sql`r.type = ${query.type}`);
+  else if (query.type !== undefined && query.type !== "overpaid")
+    clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined) clauses.push(sql`r.operator_id = ${query.staffId}`);
   return sql.join(clauses, sql` and `);
 }
 
 type RawTransaction = {
   id: string;
-  sale_id: string;
+  sale_id: string | null;
   refund_id: string | null;
   working_order_id: string | null;
   issued_at: string;
-  invoice_number: string;
+  invoice_number: string | null;
   type: TransactionRow["type"];
   table_name: string | null;
   customer_name: string | null;
@@ -236,7 +262,9 @@ export async function readFindTransactions(
       : amount.strong
         ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
-  const ranked = sql`${findTransactionsRelation(inZones)}, matched as (
+  const relation =
+    query.type === "overpaid" ? keptTipRelation(inZones) : findTransactionsRelation(inZones);
+  const ranked = sql`${relation}, matched as (
     select r.*, ${words} as word_rank, ${amountMatch} as amount_match from transactions r
   ), ranked as materialized (select m.*, ${rank} as search_rank from matched m)`;
   const where = filtered(query, dates);
@@ -251,7 +279,7 @@ export async function readFindTransactions(
     limit ${50} offset ${query.page * 50}`);
   return {
     rows: rows.map((row) => ({
-      transactionId: `${row.refund_id === null ? "sale" : "refund"}:${row.id}`,
+      transactionId: `${row.type === "tip" ? "tip" : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,
       workingOrderId: row.working_order_id,

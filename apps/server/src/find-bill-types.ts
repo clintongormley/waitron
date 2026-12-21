@@ -67,14 +67,14 @@ export interface BillRow {
 export interface TransactionRow {
   transactionId: string;
   refundId: string | null;
-  saleId: string;
+  saleId: string | null;
   workingOrderId: string | null;
   orderNumber: number | null;
   zoneName: string | null;
   scopeOrderIds: string[];
   issuedAt: string;
-  invoiceNumber: string;
-  type: TransactionType;
+  invoiceNumber: string | null;
+  type: TransactionType | "tip";
   tableName: string | null;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];

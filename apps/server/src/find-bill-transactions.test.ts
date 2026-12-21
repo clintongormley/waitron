@@ -35,7 +35,8 @@ import {
   resolveTransactionScope,
 } from "./find-bill-transactions.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { inTx, seatedWith } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
@@ -1023,6 +1024,7 @@ describe("Find Transactions amount search", () => {
   it("finds a counter sale by its order number, and still by its invoice number", async () => {
     const { saleId } = await paidCounterSale(4321);
     const sale = (await list()).rows.find((r) => r.saleId === saleId)!;
+    if (sale.invoiceNumber === null) throw new Error("Expected an invoiced transaction");
     expect(`${sale.invoiceNumber} ${sale.amount}`).not.toContain("4321");
     expect((await list({ q: "4321" })).rows.map((r) => r.transactionId)).toEqual([
       `sale:${saleId}`,
@@ -1437,4 +1439,52 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await typeOf(cancel)).toBe("cancellation");
     expect((await list()).rows.filter((r) => r.refundId === refund.id)).toEqual([]);
   });
+});
+
+it("finds one kept tip across two payments without an invoice, within zone and search limits", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  const post = (route: string, body: Record<string, string>) =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/${route}`, {
+      submissionId: randomUUID(),
+      ...body,
+    });
+  for (const amount of ["3.00", "2.00"]) {
+    expect(
+      await post("payments", {
+        kind: "contribution",
+        amount,
+        method: "cash",
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+      }),
+    ).toMatchObject({ status: 200 });
+  }
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
+    status: 200,
+  });
+  expect(await post("overpaid/keep-as-tip", { overpaid: "5.00" })).toMatchObject({ status: 200 });
+  const type = "overpaid";
+  expect(await list({ type, q: "€5.00" })).toMatchObject({
+    total: 1,
+    rows: [
+      {
+        transactionId: `tip:${tabId}`,
+        type: "tip",
+        workingOrderId: tabId,
+        saleId: null,
+        amount: "5.00",
+        amountMatch: "amount",
+        staff: { name: expect.any(String) },
+        scopeOrderIds: [tabId],
+      },
+    ],
+  });
+  expect(await list({ type, q: "€4.99" })).toMatchObject({ total: 0, rows: [] });
+  expect(await list({ type, page: "1" })).toMatchObject({ total: 1, rows: [] });
+  expect(
+    await inTx(venue, (tx) =>
+      readFindTransactions(tx, query({ type }), (id) => sql`${id} != ${tabId}`),
+    ),
+  ).toMatchObject({ total: 0, rows: [] });
 });

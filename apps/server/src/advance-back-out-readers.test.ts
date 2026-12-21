@@ -104,7 +104,10 @@ async function placedAtCounter(...names: string[]): Promise<string> {
 async function listedFor(...saleIds: string[]) {
   const page = (await read("/api/transactions")) as { rows: TransactionRow[] };
   return page.rows
-    .filter((row) => saleIds.includes(row.saleId))
+    .filter((row) => {
+      if (row.saleId === null) throw new Error("Expected an invoiced transaction");
+      return saleIds.includes(row.saleId);
+    })
     .map((row) => [row.invoiceNumber, row.type, row.amount])
     .sort();
 }
