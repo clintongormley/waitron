@@ -33,7 +33,7 @@ Para SumUp, introduce a **Clave de API**. Se serve para varios comercios, escoll
 
 Nun servidor de demostración ou preparación, inicia un pagamento con tarxeta no punto de venda.
 No **Lector de tarxetas de demostración**, escolle **Aproba**, **Rexeita** ou **Sen resposta**.
-O servidor simula o pagamento. Escolle **Cancela o pagamento** para volver a Cobrar antes de
+O servidor simula o pagamento. Escolle **Cancela o pagamento** para volver a **Cobra** antes de
 enviar nada.
 
 Para practicar como comprobar un pagamento sen resposta, escolle **Sen resposta**. En

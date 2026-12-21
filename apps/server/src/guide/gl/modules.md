@@ -51,9 +51,10 @@ Os puntos de venda volven conectarse. Comproba e repite os envíos ás estación
 o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
 
 Se o servidor principal falla varias veces ao iniciar, a páxina de recuperación permite
-desactivar Reservas e volver iniciar o servidor. En inglés, escolle **Switch Bookings off and start again**.
-Abre o enderezo seguro e introduce o contrasinal dunha conta de administración activa
-ou escolle **Stop** para deixalo como está.
+desactivar Reservas e volver iniciar o servidor. Abre o enderezo seguro e introduce
+o contrasinal dunha conta de administración activa. En castelán, escolle
+**Desactivar Reservas y volver a arrancar** ou **Parar** para deixalo como está.
+En inglés, as opcións son **Switch Bookings off and start again** e **Stop**.
 Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
@@ -92,7 +93,7 @@ Nun móbil, escolle o documento polo número no menú da fila da reserva.
 
 Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
-para conservar os cartos ou **Devolver en efectivo** para rexistrar a devolución en efectivo.
+para conservar os cartos ou **Devolver** o importe **en efectivo** para rexistrar a devolución en efectivo.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
 o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba.
 
@@ -108,9 +109,13 @@ ou enviar por correo unha corrección de factura
 ([Busca unha conta ou tícket](table-service.md#find-a-bill)).
 
 En **Descarga para a asesoría (XLSX)**, en **Vendas e cobramentos**, mira a fila da rectificación
-en vez da do orixinal. **Kept as compensation (EUR)** indica o que conservaches sen IVE,
-**VAT the customer could ask back (EUR)** indica ese IVE e **Refunded to the customer (EUR)**
-indica o que devolviches.
+en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
+
+- O que conservaches sen IVE figura en **Retenido como indemnización (EUR)** en castelán
+  ou **Kept as compensation (EUR)** en inglés.
+- O IVE dese importe figura en **IVA que el cliente podría reclamar (EUR)** ou
+  **VAT the customer could ask back (EUR)**.
+- O que devolviches figura en **Devuelto al cliente (EUR)** ou **Refunded to the customer (EUR)**.
 
 ## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
 

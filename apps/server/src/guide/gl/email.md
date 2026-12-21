@@ -133,7 +133,7 @@ no fuso horario do dispositivo e o motivo.
 Podes volver enviar unha factura, un informe diario de vendas, un aviso do servidor,
 unha pregunta sobre unha fichaxe ou un recordatorio mensual de horas.
 **Volve tentar o envío** aparece mentres o servidor poida crear de novo a mensaxe
-para o mesmo enderezo. Para as preguntas sobre fichaxes, primeiro remata de procesar
+para o mesmo enderezo. Para as preguntas sobre fichaxes, o servidor remata primeiro de procesar
 os cambios dese día.
 
 Se o enderezo xa funciona, escolle **Volve tentar o envío**, escribe o enderezo completo
