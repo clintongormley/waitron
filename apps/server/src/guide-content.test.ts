@@ -163,6 +163,7 @@ describe("the user guides", () => {
     ["products", "ca-ES-valencia"],
     ["table-service", "ca"],
     ["table-service", "ca-ES-valencia"],
+    ["table-service", "gl"],
   ];
   for (const page of [
     "backups",
