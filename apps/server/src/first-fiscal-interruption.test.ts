@@ -14,7 +14,7 @@ import { parseModuleConfig, type ModuleConfig } from "@waitron/module";
 import { loadKeyRing } from "@waitron/credentials";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { publicFirstSetupState } from "./first-setup-owner.js";
-import { hourFirstFiscalFixture } from "../test/hour-first-fiscal.js";
+import { hourFirstFiscalFixture, secureSetupPost } from "../test/hour-first-fiscal.js";
 import { keepHourRecoveryDocument } from "../test/hour-recovery-delivery.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { mountSetup } from "./setup-api.js";
@@ -146,7 +146,7 @@ async function fixture(
   const app = new Hono();
   mountSetup(app, deps, () => {});
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    app.request(path, {
+    secureSetupPost(app, path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body),
@@ -200,6 +200,7 @@ it("activates the frozen assignment once and completes only after host publicati
   await f.confirm();
   const response = await f.activate();
   expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toMatchObject({ provisioned: true, restarting: true });
   const state = (await f.host.store.read())!;
   expect(state.status).toBe("complete");

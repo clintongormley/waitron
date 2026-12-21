@@ -1,3 +1,5 @@
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,5 +90,14 @@ export async function hourFirstFiscalFixture(options: {
   } catch (error) {
     if (options.workspace === undefined) await rm(root, { recursive: true, force: true });
     throw error;
+  }
+}
+
+export async function secureSetupPost(app: Hono, path: string, init: RequestInit) {
+  const socket = new TLSSocket(new Socket());
+  try {
+    return await app.request(path, init, { incoming: { socket } });
+  } finally {
+    socket.destroy();
   }
 }
