@@ -1839,7 +1839,7 @@ describe("staff-screen — row actions, filters and edit races", () => {
     }
 
     it("shows the reloaded copy of its person", async () => {
-      const renamed = { ...people[1]!, displayName: "Beatriz" };
+      const renamed = { ...people[1]!, displayName: "Beatrice" };
       const el = await openDuringReload([people[0]!, renamed]);
       expect(editForm(el).open).toBe(true);
       expect(editForm(el).person).toEqual(renamed);

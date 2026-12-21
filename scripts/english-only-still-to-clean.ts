@@ -7,18 +7,6 @@
  * `packages/db/src/english-only.ts`, or the area file it spreads in, with its reason and its number of findings.
  */
 export const STILL_TO_CLEAN: readonly string[] = [
-  "apps/dashboard/src/screens/backup-screen.test.ts",
-  "apps/dashboard/src/screens/dashboard-sales-screen.categories.test.ts",
-  "apps/dashboard/src/screens/menus-screen.test.ts",
-  "apps/dashboard/src/screens/staff-screen.test.ts",
-  "apps/dashboard/src/widgets/course-list.test.ts",
-  "apps/dashboard/src/widgets/device-home-preview.test.ts",
-  "apps/dashboard/src/widgets/menu-document-tree.test.ts",
-  "apps/dashboard/src/widgets/menu-patch-dialog.test.ts",
-  "apps/dashboard/src/widgets/menu-patch-draft.test.ts",
-  "apps/dashboard/src/widgets/menu-patch-review.test.ts",
-  "apps/dashboard/src/widgets/menu-preview.test.ts",
-  "apps/dashboard/src/widgets/test-helpers.ts",
   "apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts",
   "apps/server/src/adjustments-bill-payments.test.ts",
   "apps/server/src/aeat.preprod.test.ts",

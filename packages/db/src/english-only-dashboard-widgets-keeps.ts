@@ -42,6 +42,10 @@ export const DASHBOARD_WIDGET_KEEPS = {
     reason: DASHBOARD_WORDING,
     findings: 6,
   },
+  "apps/dashboard/src/widgets/course-list.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 1,
+  },
   "apps/dashboard/src/widgets/device-delete-copy.test.ts": {
     reason: DASHBOARD_WORDING,
     findings: 12,
@@ -49,6 +53,10 @@ export const DASHBOARD_WIDGET_KEEPS = {
   "apps/dashboard/src/widgets/device-home-preview.a11y.test.ts": {
     reason: DASHBOARD_WORDING,
     findings: 1,
+  },
+  "apps/dashboard/src/widgets/device-home-preview.test.ts": {
+    reason: "checks translated labels and accented names in search or sorting",
+    findings: 7,
   },
   "apps/dashboard/src/widgets/email-settings-form.test.ts": {
     reason: DASHBOARD_WORDING,
@@ -61,10 +69,26 @@ export const DASHBOARD_WIDGET_KEEPS = {
     reason: DASHBOARD_WORDING,
     findings: 7,
   },
+  "apps/dashboard/src/widgets/menu-document-tree.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 3,
+  },
+  "apps/dashboard/src/widgets/menu-patch-dialog.test.ts": {
+    reason: "checks translated labels and accented names in search or sorting",
+    findings: 12,
+  },
+  "apps/dashboard/src/widgets/menu-patch-review.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 11,
+  },
   "apps/dashboard/src/widgets/menu-preview-top.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/widgets/menu-preview-tree.test.ts": {
     reason: DASHBOARD_WORDING,
     findings: 5,
+  },
+  "apps/dashboard/src/widgets/menu-preview.test.ts": {
+    reason: DASHBOARD_WORDING,
+    findings: 15,
   },
   "apps/dashboard/src/widgets/menu-publications.test.ts": {
     reason: DASHBOARD_WORDING,

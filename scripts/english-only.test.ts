@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 168;
+const STILL_TO_CLEAN_COUNT = 156;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -293,6 +293,7 @@ describe("the lists", () => {
       "apps/dashboard/src/screens/alerts-screen.test.ts",
       "apps/dashboard/src/screens/approvals-screen.test.ts",
       "apps/dashboard/src/screens/attendance-corrections-screen.test.ts",
+      "apps/dashboard/src/screens/backup-screen.test.ts",
       "apps/dashboard/src/screens/box-status-screen.test.ts",
       "apps/dashboard/src/screens/business-day-start-editor.test.ts",
       "apps/dashboard/src/screens/cloud-services-screen.billing.test.ts",
@@ -301,6 +302,7 @@ describe("the lists", () => {
       "apps/dashboard/src/screens/content-languages-screen.test.ts",
       "apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts",
       "apps/dashboard/src/screens/dashboard-overview-screen.test.ts",
+      "apps/dashboard/src/screens/dashboard-sales-screen.categories.test.ts",
       "apps/dashboard/src/screens/department-receipt-editor.retained.test.ts",
       "apps/dashboard/src/screens/device-profiles-screen.test.ts",
       "apps/dashboard/src/screens/devices-screen.test.ts",
@@ -313,6 +315,7 @@ describe("the lists", () => {
       "apps/dashboard/src/screens/look-card.test.ts",
       "apps/dashboard/src/screens/menus-screen.heading.test.ts",
       "apps/dashboard/src/screens/menus-screen.home-tab.test.ts",
+      "apps/dashboard/src/screens/menus-screen.test.ts",
       "apps/dashboard/src/screens/modifiers-screen.test.ts",
       "apps/dashboard/src/screens/my-schedule-screen.test.ts",
       "apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts",
@@ -325,6 +328,7 @@ describe("the lists", () => {
       "apps/dashboard/src/screens/profile-screen.test.ts",
       "apps/dashboard/src/screens/recovery-pack-card.test.ts",
       "apps/dashboard/src/screens/servers-screen.test.ts",
+      "apps/dashboard/src/screens/staff-screen.test.ts",
       "apps/dashboard/src/screens/stream-settings-panel.test.ts",
       "apps/dashboard/src/screens/units-screen.test.ts",
       "apps/dashboard/src/screens/venue-defaults-panel.test.ts",
@@ -344,15 +348,21 @@ describe("the lists", () => {
       "apps/dashboard/src/widgets/content-translations-model.multilingual.test.ts",
       "apps/dashboard/src/widgets/content-translations-model.test.ts",
       "apps/dashboard/src/widgets/course-delete-copy.test.ts",
+      "apps/dashboard/src/widgets/course-list.test.ts",
       "apps/dashboard/src/widgets/device-delete-copy.test.ts",
       "apps/dashboard/src/widgets/device-home-preview.a11y.test.ts",
+      "apps/dashboard/src/widgets/device-home-preview.test.ts",
       "apps/dashboard/src/widgets/email-settings-form.test.ts",
       "apps/dashboard/src/widgets/extra-list-form.test.ts",
       "apps/dashboard/src/widgets/form-fields.test.ts",
       "apps/dashboard/src/widgets/image-upload.test.ts",
       "apps/dashboard/src/widgets/invoice-email-dialog.test.ts",
+      "apps/dashboard/src/widgets/menu-document-tree.test.ts",
+      "apps/dashboard/src/widgets/menu-patch-dialog.test.ts",
+      "apps/dashboard/src/widgets/menu-patch-review.test.ts",
       "apps/dashboard/src/widgets/menu-preview-top.test.ts",
       "apps/dashboard/src/widgets/menu-preview-tree.test.ts",
+      "apps/dashboard/src/widgets/menu-preview.test.ts",
       "apps/dashboard/src/widgets/menu-publications.test.ts",
       "apps/dashboard/src/widgets/menu-structure-table.test.ts",
       "apps/dashboard/src/widgets/option-list-form.test.ts",

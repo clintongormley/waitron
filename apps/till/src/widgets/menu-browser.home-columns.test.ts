@@ -226,7 +226,11 @@ it.each(cases.flatMap((size) => [100, 130].map((scale) => ({ ...size, scale })))
  * shortened box Chromium gives the cut text. */
 function expectNameDrawnInside(name: HTMLElement): void {
   const look = getComputedStyle(name);
-  const room = name.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
+  // clientWidth is a whole number of pixels, so a word that fits by under a pixel could be judged too wide.
+  const room =
+    name.getBoundingClientRect().width -
+    parseFloat(look.paddingLeft) -
+    parseFloat(look.paddingRight);
   const pen = document.createElement("canvas").getContext("2d")!;
   pen.font = look.font;
   const words = name.textContent!.match(/\S+/g)!;

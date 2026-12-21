@@ -114,15 +114,15 @@ function product(id: string, name: string, overrides: Partial<Product> = {}): Pr
     modifiers: [],
     categoryId: null,
     name,
-    customerName: { es: `${name} para clientes`, en: `${name} for guests` },
+    customerName: { es: `${name} for diners`, en: `${name} for guests` },
     unitId: "unit-each",
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-each",
-      name: { es: "Unidad" },
+      name: { es: "Unit" },
       precision: 0,
-      abbreviation: { es: "ud" },
+      abbreviation: { es: "un" },
     },
     description: null,
     kitchenName: `${name.toUpperCase()} KITCHEN`,
@@ -191,7 +191,7 @@ function drinksNode(memberId: string, sectionId = "s-drinks"): MenuStructureNode
     memberId,
     ref: { kind: "section", sectionId },
     internalName: "Drinks",
-    names: { en: "Something to drink", es: "Bebidas frías" },
+    names: { en: "Something to drink", es: "Cold drinks" },
     image: null,
     color: null,
     ownerMenuId: "menu-lunch",
@@ -1358,7 +1358,7 @@ describe("the menus list's heading row", () => {
       const oneLine = headerAdd(el).getBoundingClientRect().height;
       // Appended beside Lit's own text, which it must not replace. Too long to share the heading's
       // line at 320 px, short enough for a line of its own.
-      headerAdd(el).append(" nueva de temporada");
+      headerAdd(el).append(" new for the season");
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const add = headerAdd(el).getBoundingClientRect();
       const heading = q(el, "h1")!.getBoundingClientRect();
@@ -3425,7 +3425,7 @@ it("reopens menu details with customer names, image and colour and retains them 
     root: {
       id: "root-lunch",
       internalName: "Lunch Menu",
-      names: { en: "Lunch", es: "Almuerzo" },
+      names: { en: "Lunch", es: "Midday meal" },
       image: "lunch-photo.png",
       color: "#aa3300",
       members: [],
@@ -3445,7 +3445,7 @@ it("reopens menu details with customer names, image and colour and retains them 
   await vi.waitFor(() =>
     expect(client.updateMenuDetails).toHaveBeenCalledWith("menu-lunch", {
       internalName: "Weekday Lunch",
-      names: { en: "Lunch", es: "Almuerzo" },
+      names: { en: "Lunch", es: "Midday meal" },
       image: "lunch-photo.png",
       color: "#aa3300",
     }),
@@ -3531,7 +3531,7 @@ it("shows the root's members, and expanding Drinks shows its members inline", as
   expect(names()).toEqual(["Burger", "Drinks", "Lager", "Beer", "Lemonade", "Favourites"]);
   // Staff names only.
   const shown = text(inStructure(el, "tbody"));
-  for (const wrong of ["Bebidas", "Something to drink", "for guests", "KITCHEN"])
+  for (const wrong of ["Cold drinks", "Something to drink", "for guests", "KITCHEN"])
     expect(shown).not.toContain(wrong);
 });
 
@@ -3760,7 +3760,7 @@ it("creates a section without leaving the editor and adds it to the list being e
   );
   expect(name.required).toBe(true);
   const customerName = inModal(el, "new-section", 'wt-input[name="names-es"]');
-  type(customerName, "Sidras");
+  type(customerName, "Cider list");
   await el.updateComplete;
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await el.updateComplete;
@@ -3946,7 +3946,7 @@ it("stages section details and confirms removing the nonempty section", async ()
   expect(form.value?.internalName).toBe("Drinks");
   emit(form, "wt-submit", {
     internalName: "Drinks list",
-    names: { en: "Refreshments", es: "Bebidas" },
+    names: { en: "Refreshments", es: "Soft drinks" },
     image: null,
     color: "#aa3300",
   });
@@ -3954,7 +3954,7 @@ it("stages section details and confirms removing the nonempty section", async ()
   expect(client.updateSection).not.toHaveBeenCalled();
   expect(structure(el).nodes.find(({ memberId }) => memberId === "m-drinks")).toMatchObject({
     internalName: "Drinks list",
-    names: { en: "Refreshments", es: "Bebidas" },
+    names: { en: "Refreshments", es: "Soft drinks" },
     image: null,
     color: "#aa3300",
   });
@@ -4511,7 +4511,7 @@ it("waits for both arrangement and prices before offering Structure edits", asyn
 
 /** The staff name, the included menu's own customer names and the folder's fixed name all read
  * differently, so a dialog showing the wrong one fails. */
-const WINE_NAMES = { en: "Wine list", es: "Carta de vinos" };
+const WINE_NAMES = { en: "Wine list", es: "Wine card" };
 
 /** Lunch and the Wines menu it includes. */
 function winesClient(folder: IncludeFolder, overrides: ApiOverrides = {}) {
@@ -6999,7 +6999,7 @@ describe("an include's Edit dialog", () => {
       t("menus.include_edit_heading").replace("{name}", "Wines"),
     );
     expect(includeField(el, "names-en").value).toBe("Our wines");
-    expect(includeField(el, "names-es").value).toBe("Carta de vinos");
+    expect(includeField(el, "names-es").value).toBe("Wine card");
   });
 
   it("opens the copied address of the nested placement of a repeated menu", async () => {
@@ -7170,7 +7170,7 @@ describe("an include's Edit dialog", () => {
     const { client, live, rename } = winesClient({ showAsFolder: true, overrides: {} });
     const el = await mountLunch(client);
     await openWines(el);
-    rename({ en: "Wines by the glass", es: "Vinos por copa" });
+    rename({ en: "Wines by the glass", es: "Glass wines" });
     live.invalidate([{ type: "sections" }]);
     await vi.waitFor(() =>
       expect(structure(el).nodes.find((node) => node.memberId === "included-wine")?.names?.en).toBe(
@@ -7658,7 +7658,7 @@ describe("publishing", () => {
     const live = lunchDocument();
     snapshot.live = { versionId: "live-lunch-2", document: live };
     const offer = snapshot.document.offers["mi-lemonade"]!;
-    offer.description = { en: "Proposed fresh lemon", es: "Limón propuesto" };
+    offer.description = { en: "Proposed fresh lemon", es: "Lemon proposal" };
     const variant = {
       kitchenName: offer.kitchenName,
       image: offer.image,
@@ -7675,14 +7675,14 @@ describe("publishing", () => {
         ...variant,
         id: "v-small",
         name: "Counter small",
-        customerName: { en: "Small glass", es: "Vaso pequeño" },
+        customerName: { en: "Small glass", es: "Small cup" },
         unitPrice: "2.00",
       },
       {
         ...variant,
         id: "v-large",
         name: "Counter large",
-        customerName: { en: "Large glass", es: "Vaso grande" },
+        customerName: { en: "Large glass", es: "Large cup" },
         unitPrice: "4.00",
       },
     ];
@@ -7781,7 +7781,7 @@ describe("publishing", () => {
     await followChange(el, "lemon-description");
     const renderer = await content(el);
     expect(renderer.view).toEqual({ kind: "customer", language: "es" });
-    expect(treeRows(renderer).textContent).toContain("Lemonade para clientes");
+    expect(treeRows(renderer).textContent).toContain("Lemonade for diners");
     const reads = client.getMenuPreview.mock.calls.length;
     setLocale("es-ES");
     await panel(el).updateComplete;
@@ -7929,7 +7929,7 @@ describe("publishing", () => {
       expect(renderer.document!.menuId).toBe("menu-dinner");
       expect(renderer.view).toEqual({ kind: "customer", language: "es" });
       expect(treeRows(renderer).textContent).toContain("Frozen dinner title");
-      expect(treeRows(renderer).textContent).not.toContain("Lemonade para clientes");
+      expect(treeRows(renderer).textContent).not.toContain("Lemonade for diners");
       expect(previewReadAlert(el)).toBeNull();
       expect(inPanel(el, "return-change")).toBeNull();
       expect(writeCalls(client)).toEqual([]);
@@ -8257,7 +8257,7 @@ describe("publishing", () => {
 
   it.each([
     ["en-GB", "Main menu", "Staff menus", "Kind", "Lunch"],
-    ["es-ES", "Carta principal", "Cartas del personal", "Tipo", "Almuerzo"],
+    ["es-ES", "Carta principal", "Cartas del personal", "Tipo", "Midday"],
   ] as const)(
     "shows starting and staff periods on desktop and phone in %s, with Actions in view",
     async (locale, mainHeading, staffHeading, kindHeading, periodName) => {
@@ -8950,10 +8950,10 @@ describe("publishing", () => {
       "The menu as it is live",
     );
     expect(await wholeMenu(el)).toEqual([
-      "Burger para clientes",
-      "Drinks para clientes",
-      "Lemonade para clientes",
-      "Chips para clientes",
+      "Burger for diners",
+      "Drinks for diners",
+      "Lemonade for diners",
+      "Chips for diners",
     ]);
   });
 
@@ -8981,10 +8981,10 @@ describe("publishing", () => {
     expect(tree.document).toEqual(lunchDocument());
     expect(tree.view).toEqual({ kind: "customer", language: "es" });
     expect(await wholeMenu(el)).toEqual([
-      "Burger para clientes",
-      "Drinks para clientes",
-      "Lemonade para clientes",
-      "Chips para clientes",
+      "Burger for diners",
+      "Drinks for diners",
+      "Lemonade for diners",
+      "Chips for diners",
     ]);
     expect((await wholeMenu(el)).join(" ")).not.toContain("Lager");
     expect((await wholeMenu(el)).join(" ")).not.toContain("Favourites");
@@ -9560,7 +9560,7 @@ describe("the name forms", () => {
     async (form) => {
       const client = api();
       const { el, name, save, customerName } = await opened(form, client);
-      await rename(el, customerName(), "Terraza");
+      await rename(el, customerName(), "Terrace");
       await rename(el, name(), "");
       save().click();
       await el.updateComplete;
@@ -9609,7 +9609,7 @@ describe("the name forms", () => {
     async (form) => {
       const client = api({ [form.write]: vi.fn().mockRejectedValue({ code: "server.internal" }) });
       const { el, name, save, customerName } = await opened(form, client);
-      await rename(el, customerName(), "Terraza");
+      await rename(el, customerName(), "Terrace");
       await rename(el, name(), "Terrace");
       save().click();
       await vi.waitFor(async () =>
@@ -9628,7 +9628,7 @@ describe("the name forms", () => {
 
   it.each(forms)("$form starts again when it is reopened", async (form) => {
     const { el, name, save, customerName } = await opened(form);
-    await rename(el, customerName(), "Terraza");
+    await rename(el, customerName(), "Terrace");
     await rename(el, name(), "");
     save().click();
     await el.updateComplete;
@@ -9646,7 +9646,7 @@ describe("the name forms", () => {
 
   it.each(forms)("$form keeps no message once it is cancelled", async (form) => {
     const { el, name, save, customerName } = await opened(form);
-    await rename(el, customerName(), "Terraza");
+    await rename(el, customerName(), "Terrace");
     await rename(el, name(), "");
     save().click();
     await el.updateComplete;
@@ -9703,7 +9703,7 @@ it("saves the staged new section's names, image and colour in the same request a
   await rowAction(el, "", "new-section");
   const details = {
     internalName: "Starters",
-    names: { en: "To begin", es: "Para empezar" },
+    names: { en: "To begin", es: "To start" },
     image: "starters.png",
     color: "#aa3300",
   };

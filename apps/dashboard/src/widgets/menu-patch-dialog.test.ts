@@ -455,7 +455,7 @@ it("shows a dish's patchable fields and nothing else, in every content language"
   ]);
   expect(field(el, "wt-input", "name").value).toBe("Soup");
   expect(field(el, "wt-input", "name").required).toBe(true);
-  expect(field(el, "wt-input", "customer-name-es").value).toBe("Soup para clientes");
+  expect(field(el, "wt-input", "customer-name-es").value).toBe("Soup for diners");
   expect(field(el, "wt-input", "kitchen-name").value).toBe("SOUP KITCHEN");
   expect(field(el, "wt-price-input", "price").value).toBe("3.00");
   expect(form(el).querySelector("wt-combobox")).toBeNull();
@@ -474,7 +474,7 @@ it("shows a section's internal name, customer names and picture", async () => {
     "dashboard-image-upload",
   ]);
   expect(field(el, "wt-input", "internal-name").required).toBe(true);
-  expect(field(el, "wt-input", "names-es").value).toBe("Drinks para clientes");
+  expect(field(el, "wt-input", "names-es").value).toBe("Drinks for diners");
 });
 
 it("marks an item changed when its price is edited, and unmarks it when set back", async () => {
@@ -520,7 +520,7 @@ it("shows the inherited customer name and stages it when explicitly entered", as
     {
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Soup para clientes" },
+      value: { en: "Soup", es: "Soup for diners" },
     },
   ]);
 });
@@ -533,7 +533,7 @@ it("stages a translated name as every content language's text", async () => {
     {
       target: soup,
       field: "customerName",
-      value: { en: "Daily soup", es: "Soup para clientes" },
+      value: { en: "Daily soup", es: "Soup for diners" },
     },
   ]);
 });
@@ -773,7 +773,7 @@ function startersFixedInEnglish(): MenuDocument {
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  starters.names = { en: "Fixed English", es: "Entrantes" };
+  starters.names = { en: "Fixed English", es: "First plates" };
   starters.fixed = { names: { en: "Fixed English" } };
   return document;
 }
@@ -788,12 +788,12 @@ it("draws a name language every copy's folder fixes as disabled, and reviews onl
   };
   expect([shown("names-en"), shown("names-es")]).toEqual([
     { value: "Fixed English", disabled: true, hint: "The included folder sets this name." },
-    { value: "Entrantes", disabled: false, hint: "" },
+    { value: "First plates", disabled: false, hint: "" },
   ]);
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   await press(el, "review");
   expect(reviewLines(el)).toEqual([
-    "Starters: Customer-facing name · Spanish: Entrantes → Para empezar",
+    "Starters: Customer-facing name · Spanish: First plates → To start",
   ]);
 });
 
@@ -802,7 +802,7 @@ it("lets go of a section name typed only in a language a newer version's folder 
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -819,12 +819,12 @@ it("lets go of a section name typed only in a language a newer version's folder 
   expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
   expect(field(el, "wt-input", "names-en").disabled).toBe(true);
   expect(footerButton(el, "review")!.disabled).toBe(true);
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   expect(el.changes).toEqual([
     {
       target: { kind: "section", sectionId: "sec-starters" },
       field: "names",
-      value: { en: "Fixed English", es: "Para empezar" },
+      value: { en: "Fixed English", es: "To start" },
     },
   ]);
 });
@@ -834,7 +834,7 @@ it("shows a newer version's folder name in its locked language beside a staged c
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -843,17 +843,17 @@ it("shows a newer version's folder name in its locked language beside a staged c
   const el = await mount(stubApi({ liveData: data, getLiveMenu }));
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
   expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  expect(field(el, "wt-input", "names-es").value).toBe("Para empezar");
+  expect(field(el, "wt-input", "names-es").value).toBe("To start");
   expect(droppedNote(el)).toBeNull();
   expect(el.changes).toEqual([
     {
       target: { kind: "section", sectionId: "sec-starters" },
       field: "names",
-      value: { en: "Fixed English", es: "Para empezar" },
+      value: { en: "Fixed English", es: "To start" },
     },
   ]);
 });
@@ -863,7 +863,7 @@ it("says so when a Reload replaces typed name text that a newer version's folder
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -872,10 +872,10 @@ it("says so when a Reload replaces typed name text that a newer version's folder
   const el = await mount(stubApi({ liveData: data, getLiveMenu }));
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-es").value).toBe("Para empezar");
+  expect(field(el, "wt-input", "names-es").value).toBe("To start");
   expect(el.changes).toHaveLength(1);
   expect(folderNote(el)).toBe(
     "1 change lost the name typed in a language the included folder now sets.",
@@ -889,7 +889,7 @@ it("lets go of a name language failing its own check once a newer version's fold
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -898,7 +898,7 @@ it("lets go of a name language failing its own check once a newer version's fold
   const el = await mount(stubApi({ liveData: data, getLiveMenu }));
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "x".repeat(5000));
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   await press(el, "review");
   expect(field(el, "wt-input", "names-en").error).not.toBe("");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
@@ -909,7 +909,7 @@ it("lets go of a name language failing its own check once a newer version's fold
     {
       target: { kind: "section", sectionId: "sec-starters" },
       field: "names",
-      value: { en: "Fixed English", es: "Para empezar" },
+      value: { en: "Fixed English", es: "To start" },
     },
   ]);
   expect(footerButton(el, "review")!.disabled).toBe(false);
@@ -923,7 +923,7 @@ it("says so when a Reload replaces typed name text that a newer version's folder
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -941,12 +941,12 @@ it("says so when a Reload replaces typed name text that a newer version's folder
   expect(folderNote(el)).toBe(
     "1 change lost the name typed in a language the included folder now sets.",
   );
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   expect(el.changes).toEqual([
     {
       target: { kind: "section", sectionId: "sec-starters" },
       field: "names",
-      value: { en: "Fixed English", es: "Para empezar" },
+      value: { en: "Fixed English", es: "To start" },
     },
   ]);
 });
@@ -956,7 +956,7 @@ it("says in Spanish that a newer version's folder took typed name text", async (
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   const getLiveMenu = vi
     .fn()
@@ -965,7 +965,7 @@ it("says in Spanish that a newer version's folder took typed name text", async (
   const el = await mount(stubApi({ liveData: data, getLiveMenu }));
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
   setLocale("es");
@@ -1519,13 +1519,13 @@ it("takes away a refusal under a language the venue switches off", async () => {
   );
   await pick(el, "Soup");
   await type(el, "wt-input", "description-en", "Hot");
-  await type(el, "wt-input", "description-es", "Caliente");
+  await type(el, "wt-input", "description-es", "Served hot");
   await press(el, "review");
   await press(el, "put-live");
   expect(bottomMessage(el)).toBe("Invalid fields in Soup.");
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Caliente" } }]);
+  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Served hot" } }]);
   expect(node(el, "Soup").querySelector('[data-test="needs-correcting"]')).toBeNull();
   expect(refusalsIn(el)).toBe("");
 });
@@ -1978,11 +1978,11 @@ it("counts as text let go a change typed only in a language the venue's content 
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  drinks.names = { en: "Bar", es: "Bebidas" };
+  drinks.names = { en: "Bar", es: "Soft drinks" };
   drinks.fixed = { names: { en: "Bar" } };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Copas");
+  await type(el, "wt-input", "names-es", "Glasses");
   await pick(el, "Soup");
   await type(el, "wt-price-input", "price", "4");
   expect(el.changes).toHaveLength(2);
@@ -2003,7 +2003,7 @@ for (const [width, height] of [
     try {
       const el = await mount();
       await pick(el, "Soup");
-      await type(el, "wt-input", "customer-name-es", "Sopa");
+      await type(el, "wt-input", "customer-name-es", "House soup");
       await type(el, "wt-price-input", "price", "4");
       const body = modal(el).shadowRoot!.querySelector<HTMLElement>(".body")!;
       const scroller = width > 400 ? form(el) : body;
@@ -2032,7 +2032,7 @@ it("forgets and counts an error in a language the venue switches off", async () 
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  drinks.names = { en: "Bar", es: "Bebidas" };
+  drinks.names = { en: "Bar", es: "Soft drinks" };
   delete drinks.fixed;
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
@@ -2054,7 +2054,7 @@ it("shows a refusal for a change the venue's content languages drop while it is 
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  drinks.names = { en: "Bar", es: "Bebidas" };
+  drinks.names = { en: "Bar", es: "Soft drinks" };
   drinks.fixed = { names: { en: "Bar" } };
   let refuse!: (error: Error) => void;
   const el = await mount(
@@ -2071,7 +2071,7 @@ it("shows a refusal for a change the venue's content languages drop while it is 
   window.addEventListener("unhandledrejection", record);
   try {
     await pick(el, "Drinks");
-    await type(el, "wt-input", "names-es", "Copas");
+    await type(el, "wt-input", "names-es", "Glasses");
     await press(el, "review");
     await press(el, "put-live");
     setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
@@ -2092,7 +2092,7 @@ it("shows a refusal for a change the venue's content languages drop while it is 
 
 it("keeps a field's refusal for when the form is back after a read fails during the send, and applies what waited for the answer", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
@@ -2116,7 +2116,7 @@ it("keeps a field's refusal for when the form is back after a read fails during 
   try {
     await pick(el, "Soup");
     await type(el, "wt-input", "description-en", "Hot");
-    await type(el, "wt-input", "description-es", "Caliente");
+    await type(el, "wt-input", "description-es", "Served hot");
     await pick(el, "Salad");
     await type(el, "wt-input", "kitchen-name", "SALAD");
     await press(el, "review");
@@ -2356,11 +2356,11 @@ it("goes back to editing, saying why, when a removed language leaves the review 
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  drinks.names = { en: "Bar", es: "Bebidas" };
+  drinks.names = { en: "Bar", es: "Soft drinks" };
   drinks.fixed = { names: { en: "Bar" } };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Copas");
+  await type(el, "wt-input", "names-es", "Glasses");
   await press(el, "review");
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).not.toBeNull();
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
@@ -2379,7 +2379,7 @@ it("retires a no-longer-fits refusal once the content languages drop the change 
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  drinks.names = { en: "Bar", es: "Bebidas" };
+  drinks.names = { en: "Bar", es: "Soft drinks" };
   drinks.fixed = { names: { en: "Bar" } };
   const patchLiveMenu = vi.fn(async () => {
     throw refusal("menu_patch.invalid", { change: 0, field: "target" });
@@ -2388,7 +2388,7 @@ it("retires a no-longer-fits refusal once the content languages drop the change 
     stubApi({ getLiveMenu: vi.fn(async () => live(3, document)), patchLiveMenu }),
   );
   await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Copas");
+  await type(el, "wt-input", "names-es", "Glasses");
   await press(el, "review");
   await press(el, "put-live");
   expect(bottomMessage(el)).toContain("no longer fits");
@@ -2637,13 +2637,13 @@ it("shows in a section name's field the live text once a newer version stops fix
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   let current = live(3, before);
   const el = await mount(stubApi({ liveData: data, getLiveMenu: vi.fn(async () => current) }));
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   current = live(4, startersFixedInEnglish());
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
@@ -2658,7 +2658,7 @@ it("shows in a section name's field the live text once a newer version stops fix
     {
       target: { kind: "section", sectionId: "sec-starters" },
       field: "names",
-      value: { en: "Starters", es: "Para empezar" },
+      value: { en: "Starters", es: "To start" },
     },
   ]);
 });
@@ -2702,7 +2702,7 @@ it("shows a newer version's folder name in its locked language in a field still 
   const before = lunch();
   (before.root.members[0] as { names: Record<string, string> }).names = {
     en: "Starters",
-    es: "Entrantes",
+    es: "First plates",
   };
   let current = live(3, before);
   const el = await mount(
@@ -2716,7 +2716,7 @@ it("shows a newer version's folder name in its locked language in a field still 
   );
   await pick(el, "Starters");
   await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "Para empezar");
+  await type(el, "wt-input", "names-es", "To start");
   await press(el, "review");
   await press(el, "put-live");
   expect(el.changes).toHaveLength(1);
@@ -2724,7 +2724,7 @@ it("shows a newer version's folder name in its locked language in a field still 
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
   expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  await type(el, "wt-input", "names-es", "Para comenzar");
+  await type(el, "wt-input", "names-es", "To kick off");
   expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
 });
 
@@ -2896,7 +2896,7 @@ it("keeps focus on a tree item when it is picked", async () => {
 
 it("lets go of a refusal under a language the venue switches off, keeping its change staged", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa" };
+  document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup" };
   const el = await mount(
     stubApi({
       getLiveMenu: vi.fn(async () => live(3, document)),
@@ -2910,7 +2910,7 @@ it("lets go of a refusal under a language the venue switches off, keeping its ch
     }),
   );
   await pick(el, "Soup");
-  await type(el, "wt-input", "customer-name-es", "Sopa del día");
+  await type(el, "wt-input", "customer-name-es", "Soup of the day");
   await press(el, "review");
   await press(el, "put-live");
   expect(field(el, "wt-input", "customer-name-en").error).toBe(
@@ -2926,17 +2926,17 @@ it("lets go of a refusal under a language the venue switches off, keeping its ch
 
 it("keeps a translated change in the languages the venue keeps, and counts each change that lost typed text", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Soup");
   await type(el, "wt-input", "description-en", "Hot");
-  await type(el, "wt-input", "description-es", "Caliente");
+  await type(el, "wt-input", "description-es", "Served hot");
   await pick(el, "Salad");
   await type(el, "wt-input", "description-en", "Fresh");
   expect(el.changes).toHaveLength(2);
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Caliente" } }]);
+  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Served hot" } }]);
   expect(droppedNote(el)).toBeNull();
   expect(trimmedNote(el)).toBe("2 changes lost what was typed in a language that was removed.");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
@@ -2944,19 +2944,19 @@ it("keeps a translated change in the languages the venue keeps, and counts each 
   await pick(el, "Soup");
   // The typed English went with the language; the field shows what a send carries.
   expect(field(el, "wt-input", "description-en").value).toBe("Old soup");
-  expect(field(el, "wt-input", "description-es").value).toBe("Caliente");
+  expect(field(el, "wt-input", "description-es").value).toBe("Served hot");
   expect(el.changes).toEqual([
-    { target: soup, field: "description", value: { en: "Old soup", es: "Caliente" } },
+    { target: soup, field: "description", value: { en: "Old soup", es: "Served hot" } },
   ]);
 });
 
 it("sends the stored text of a language switched off and back on that the person never changed", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const api = stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) });
   const el = await mount(api);
   await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Sopa nueva");
+  await type(el, "wt-input", "description-es", "Newly made soup");
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await el.updateComplete;
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
@@ -2965,11 +2965,13 @@ it("sends the stored text of a language switched off and back on that the person
   expect(droppedNote(el)).toBeNull();
   expect(trimmedNote(el)).toBeNull();
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Sopa vieja → Sopa nueva"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-3",
-    changes: [{ target: soup, field: "description", value: { en: "Old soup", es: "Sopa nueva" } }],
+    changes: [
+      { target: soup, field: "description", value: { en: "Old soup", es: "Newly made soup" } },
+    ],
   });
 });
 
@@ -2977,19 +2979,19 @@ it("sends the stored text, or a blank, in each language switched on while a chan
   const document = lunch();
   document.offers["mi-soup"]!.description = {
     en: "Old soup",
-    es: "Sopa vieja",
-    fr: "Vieille soupe",
+    es: "Stale soup",
+    fr: "Aged soup (fr)",
   };
   const api = stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) });
   const el = await mount(api);
   await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Sopa nueva");
+  await type(el, "wt-input", "description-es", "Newly made soup");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "fr", "it"] });
   await el.updateComplete;
-  expect(field(el, "wt-input", "description-fr").value).toBe("Vieille soupe");
+  expect(field(el, "wt-input", "description-fr").value).toBe("Aged soup (fr)");
   expect(field(el, "wt-input", "description-it").value).toBe("");
   await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Sopa vieja → Sopa nueva"]);
+  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-3",
@@ -2997,7 +2999,7 @@ it("sends the stored text, or a blank, in each language switched on while a chan
       {
         target: soup,
         field: "description",
-        value: { en: "Old soup", es: "Sopa nueva", fr: "Vieille soupe", it: "" },
+        value: { en: "Old soup", es: "Newly made soup", fr: "Aged soup (fr)", it: "" },
       },
     ],
   });
@@ -3005,12 +3007,12 @@ it("sends the stored text, or a blank, in each language switched on while a chan
 
 it("counts a change once however many times it loses wording to a switched-off language", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Soup");
   for (const english of ["Hot", "Warm"]) {
     await type(el, "wt-input", "description-en", english);
-    await type(el, "wt-input", "description-es", "Caliente");
+    await type(el, "wt-input", "description-es", "Served hot");
     setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
     await el.updateComplete;
     setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
@@ -3019,8 +3021,8 @@ it("counts a change once however many times it loses wording to a switched-off l
   expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
-/** Soup's description is "Old soup" in English throughout; version 3's Spanish is "Sopa vieja",
- * and a Reload reads version 4, whose Spanish is "Sopa de otro". */
+/** Soup's description is "Old soup" in English throughout; version 3's Spanish is "Stale soup",
+ * and a Reload reads version 4, whose Spanish is "Rival soup". */
 async function reloadedOntoOtherSpanish() {
   const description = (es: string) => {
     const document = lunch();
@@ -3030,8 +3032,8 @@ async function reloadedOntoOtherSpanish() {
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
-    .mockResolvedValueOnce(live(3, description("Sopa vieja")))
-    .mockResolvedValue(live(4, description("Sopa de otro")));
+    .mockResolvedValueOnce(live(3, description("Stale soup")))
+    .mockResolvedValue(live(4, description("Rival soup")));
   const api = stubApi({ liveData: data, getLiveMenu });
   const el = await mount(api);
   await pick(el, "Soup");
@@ -3043,15 +3045,13 @@ async function reloadedOntoOtherSpanish() {
 
 it("moves text the person left as it was onto the version a Reload reads, and sends only what they typed", async () => {
   const { api, el } = await reloadedOntoOtherSpanish();
-  expect(field(el, "wt-input", "description-es").value).toBe("Sopa de otro");
+  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
   await press(el, "review");
   expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-4",
-    changes: [
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa de otro" } },
-    ],
+    changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
   });
 });
 
@@ -3075,8 +3075,8 @@ async function fixedAfterReloadOntoOtherSpanish() {
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
-    .mockResolvedValueOnce(live(3, description("Sopa vieja")))
-    .mockResolvedValue(live(4, description("Sopa de otro")));
+    .mockResolvedValueOnce(live(3, description("Stale soup")))
+    .mockResolvedValue(live(4, description("Rival soup")));
   const api = stubApi({ liveData: data, getLiveMenu });
   const el = await mount(api);
   await pick(el, "Soup");
@@ -3084,22 +3084,20 @@ async function fixedAfterReloadOntoOtherSpanish() {
   expect(el.changes).toEqual([]);
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "description-es").value).toBe("Sopa de otro");
+  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
   await type(el, "wt-input", "description-en", "New soup");
   return { api, el };
 }
 
 it("moves the untouched text of a field failing its own check onto the version a Reload reads", async () => {
   const { api, el } = await fixedAfterReloadOntoOtherSpanish();
-  expect(field(el, "wt-input", "description-es").value).toBe("Sopa de otro");
+  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
   await press(el, "review");
   expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
     baseVersionId: "v-4",
-    changes: [
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa de otro" } },
-    ],
+    changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
   });
 });
 
@@ -3114,10 +3112,10 @@ it("says nothing was lost when a language left untouched in a field failing its 
 
 it("counts text typed in a language removed while its field fails its own check", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Sopa mia");
+  await type(el, "wt-input", "description-es", "Own soup");
   await type(el, "wt-input", "description-en", "x".repeat(5000));
   expect(el.changes).toEqual([]);
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
@@ -3125,16 +3123,16 @@ it("counts text typed in a language removed while its field fails its own check"
   expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
   await el.updateComplete;
-  expect(field(el, "wt-input", "description-es").value).toBe("Sopa vieja");
+  expect(field(el, "wt-input", "description-es").value).toBe("Stale soup");
   await type(el, "wt-input", "description-en", "New soup");
   expect(el.changes).toEqual([
-    { target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } },
+    { target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } },
   ]);
 });
 
 it("keeps and stages the valid text of a field whose failing language is removed, counting only the removed text", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Soup");
   await type(el, "wt-input", "description-en", "Hot soup");
@@ -3155,7 +3153,7 @@ it("keeps and stages the valid text of a field whose failing language is removed
 
 it("keeps marking a field whose failing language is removed while another of its languages still fails", async () => {
   const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja", fr: "Soupe" };
+  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup", fr: "Soup (fr)" };
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "fr"] });
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Soup");
@@ -3186,9 +3184,9 @@ it("judges a field whose failing language was removed against the version shown 
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
-    .mockResolvedValueOnce(live(3, drinksNamed("Bebidas")))
-    .mockResolvedValueOnce(live(4, drinksNamed("Copas")))
-    .mockResolvedValue(live(5, drinksNamed("Refrescos")));
+    .mockResolvedValueOnce(live(3, drinksNamed("Soft drinks")))
+    .mockResolvedValueOnce(live(4, drinksNamed("Glasses")))
+    .mockResolvedValue(live(5, drinksNamed("Cool drinks")));
   const el = await mount(stubApi({ liveData: data, getLiveMenu }));
   await pick(el, "Drinks");
   await type(el, "wt-input", "names-es", "x".repeat(5000));
@@ -3204,7 +3202,7 @@ it("judges a field whose failing language was removed against the version shown 
     {
       target: { kind: "section", sectionId: "sec-drinks" },
       field: "names",
-      value: { en: "Refreshments", es: "Copas" },
+      value: { en: "Refreshments", es: "Glasses" },
     },
   ]);
   // The Spanish was left as version 4 has it, so it follows the version a Reload reads.
@@ -3212,12 +3210,12 @@ it("judges a field whose failing language was removed against the version shown 
   await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(5)));
   await press(el, "reload");
   expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  expect(field(el, "wt-input", "names-es").value).toBe("Refrescos");
+  expect(field(el, "wt-input", "names-es").value).toBe("Cool drinks");
   expect(el.changes).toEqual([
     {
       target: { kind: "section", sectionId: "sec-drinks" },
       field: "names",
-      value: { en: "Refreshments", es: "Refrescos" },
+      value: { en: "Refreshments", es: "Cool drinks" },
     },
   ]);
 });

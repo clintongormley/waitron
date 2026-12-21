@@ -40,10 +40,14 @@ it.each(
   async ({ width, columns, scale }) => {
     const document = lunch(
       [],
-      [drinks(), documentProduct("mi-lemonade", "p-lemonade"), documentProduct("mi-ham", "p-ham")],
+      [
+        drinks({ names: { es: "Beer on tap and wine" } }),
+        documentProduct("mi-lemonade", "p-lemonade"),
+        documentProduct("mi-ham", "p-ham"),
+      ],
     );
-    document.offers["mi-lemonade"]!.name = "Extraordinariamenteextralargapalabra";
-    document.offers["mi-ham"]!.name = "Pollo asado con patatas y verduras";
+    document.offers["mi-lemonade"]!.name = "Extraordinarilyextralongsinglewordlemonade";
+    document.offers["mi-ham"]!.name = "Roast chicken with potatoes and greens";
     const { el, host } = await mount({ document });
     const styles = getComputedStyle(host);
     for (const size of ["sm", "md"]) {
@@ -62,6 +66,12 @@ it.each(
     );
     expect(tracks(grid)).toBe(columns);
     expect(tiles(el, "structure")).toHaveLength(3);
+    // The section's short words run past its two lines here, so a clamped name is checked too.
+    const label = root(el).querySelector<HTMLElement>(
+      '[data-region="structure"] [data-kind="section"] .name',
+    )!;
+    if (width === 360 || scale === 130)
+      expect(label.scrollHeight).toBeGreaterThan(label.clientHeight);
     for (const cell of tiles(el, "structure")) {
       const box = cell.getBoundingClientRect();
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -284,8 +294,8 @@ describe("dashboard-device-home-preview", () => {
     const homeFirst = await mount();
     const shortcutNames = names(tiles(homeFirst.el, "shortcuts"));
     const structureNames = names(tiles(homeFirst.el, "structure"));
-    expect(shortcutNames).toEqual(["Lemonade", "Drinks para clientes"]);
-    expect(structureNames).toEqual(["Drinks para clientes", "Lemonade", "Ham", "Water"]);
+    expect(shortcutNames).toEqual(["Lemonade", "Drinks for diners"]);
+    expect(structureNames).toEqual(["Drinks for diners", "Lemonade", "Ham", "Water"]);
     const { el } = await mount({
       document: { ...lunch(), home: { ...lunch().home, order: "menu_first" } },
     });
@@ -383,7 +393,7 @@ describe("dashboard-device-home-preview", () => {
       expect(lemonade.hasAttribute("data-painted")).toBe(true);
       expect(fillOf(lemonade)).toBe(paletteFill(el.shadowRoot!, "blue"));
       for (const region of ["shortcuts", "structure"]) {
-        const section = tile(el, region, "Drinks para clientes");
+        const section = tile(el, region, "Drinks for diners");
         expect(section.hasAttribute("data-painted"), region).toBe(false);
         expect(section.hasAttribute("style"), region).toBe(false);
         const probe = document.createElement("span");
@@ -395,7 +405,7 @@ describe("dashboard-device-home-preview", () => {
         expect(look.borderTopColor, region).toBe(getComputedStyle(probe).color);
         probe.remove();
       }
-      const section = tile(el, "structure", "Drinks para clientes");
+      const section = tile(el, "structure", "Drinks for diners");
       expect(image(section)).toBeNull();
       expect(section.querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
       expect(
@@ -403,7 +413,7 @@ describe("dashboard-device-home-preview", () => {
       ).toBeLessThanOrEqual(1);
       await expect
         .element(page.elementLocator(section.shadowRoot!.querySelector("button")!))
-        .toHaveAccessibleName("Drinks para clientes Section");
+        .toHaveAccessibleName("Drinks for diners Section");
       const water = tile(el, "structure", "Water");
       expect(water.hasAttribute("data-painted")).toBe(false);
     });
@@ -413,7 +423,7 @@ describe("dashboard-device-home-preview", () => {
       const lemonade = tile(el, "structure", "Lemonade");
       expect(image(lemonade)).toBeNull();
       expect(fillOf(lemonade)).toBe(paletteFill(el.shadowRoot!, "blue"));
-      const section = tile(el, "structure", "Drinks para clientes");
+      const section = tile(el, "structure", "Drinks for diners");
       expect(image(section)).toBeNull();
       expect(section.querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
     });
@@ -439,11 +449,11 @@ describe("dashboard-device-home-preview", () => {
     await click(el, lemonade);
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
 
-    const section = tile(el, "structure", "Drinks para clientes");
+    const section = tile(el, "structure", "Drinks for diners");
     expect(section.localName).toBe("wt-button");
     await click(el, section);
     expect(regions(el)).toEqual(["search", "section"]);
-    expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
+    expect(breadcrumb(el)).toBe("Home › Drinks for diners");
     expect(names(tiles(el, "section"))).toEqual(["Beer"]);
     await click(el, home(el));
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
@@ -453,7 +463,7 @@ describe("dashboard-device-home-preview", () => {
     const { el } = await mount({
       document: { ...lunch(), home: { ...lunch().home, order: "menu_first" } },
     });
-    await click(el, tile(el, "structure", "Drinks para clientes"));
+    await click(el, tile(el, "structure", "Drinks for diners"));
     await click(el, home(el));
     expect(regions(el)).toEqual(["search", "structure", "shortcuts"]);
     expect(divider(el)).toBe("Shortcuts");
@@ -559,8 +569,8 @@ describe("dashboard-device-home-preview", () => {
         documentProduct("mi-lemonade", "p-lemonade"),
       ]),
     });
-    await click(el, tile(el, "shortcuts", "Drinks para clientes"));
-    expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
+    await click(el, tile(el, "shortcuts", "Drinks for diners"));
+    expect(breadcrumb(el)).toBe("Home › Drinks for diners");
     expect(names(tiles(el, "section"))).toEqual(["Beer"]);
     await click(el, home(el));
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
@@ -571,13 +581,13 @@ describe("dashboard-device-home-preview", () => {
     const { el } = await mount();
     expect(divider(el)).toBe("Carta completa");
     expect(regionName(el, "shortcuts")).toBe("Accesos directos");
-    await click(el, tile(el, "structure", "Drinks para clientes"));
-    expect(breadcrumb(el)).toBe("Inicio › Drinks para clientes");
+    await click(el, tile(el, "structure", "Drinks for diners"));
+    expect(breadcrumb(el)).toBe("Inicio › Drinks for diners");
   });
 
   it("goes home when a new document no longer holds the open section", async () => {
     const { el } = await mount();
-    await click(el, tile(el, "structure", "Drinks para clientes"));
+    await click(el, tile(el, "structure", "Drinks for diners"));
     el.document = lunch(SHORTCUTS, [documentProduct("mi-lemonade", "p-lemonade")]);
     await el.updateComplete;
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
@@ -586,7 +596,7 @@ describe("dashboard-device-home-preview", () => {
   it("stays home when the document that dropped the open section is replaced by one holding it again", async () => {
     const original = lunch();
     const { el } = await mount({ document: original });
-    await click(el, tile(el, "structure", "Drinks para clientes"));
+    await click(el, tile(el, "structure", "Drinks for diners"));
     el.document = lunch(SHORTCUTS, [documentProduct("mi-lemonade", "p-lemonade")]);
     await el.updateComplete;
     el.document = original;
@@ -606,9 +616,9 @@ describe("dashboard-device-home-preview", () => {
 
     /** Opens Drinks, then Beer inside it. */
     async function openBeer(el: DeviceHomePreview): Promise<void> {
-      await click(el, tile(el, "structure", "Drinks para clientes"));
-      await click(el, tile(el, "section", "Beer para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Drinks para clientes › Beer para clientes");
+      await click(el, tile(el, "structure", "Drinks for diners"));
+      await click(el, tile(el, "section", "Beer for diners"));
+      expect(breadcrumb(el)).toBe("Home › Drinks for diners › Beer for diners");
       expect(names(tiles(el, "section"))).toEqual(["Beer"]);
     }
 
@@ -616,11 +626,11 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({ document: nested() });
       await openBeer(el);
       const crumbs = [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb li wt-button")];
-      expect(crumbs.map(crumbName)).toEqual(["Home", "Drinks para clientes"]);
+      expect(crumbs.map(crumbName)).toEqual(["Home", "Drinks for diners"]);
       await click(el, crumbs[1]!);
       expect(regions(el)).toEqual(["search", "section"]);
-      expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
-      expect(names(tiles(el, "section"))).toEqual(["Beer para clientes", "Water para clientes"]);
+      expect(breadcrumb(el)).toBe("Home › Drinks for diners");
+      expect(names(tiles(el, "section"))).toEqual(["Beer for diners", "Water for diners"]);
     });
 
     it("draws the till's Home icon in the nested section trail", async () => {
@@ -638,7 +648,7 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({ document: nested() });
       await openBeer(el);
       const current = root(el).querySelector('[aria-current="location"]')!;
-      expect(current.textContent!.trim()).toBe("Beer para clientes");
+      expect(current.textContent!.trim()).toBe("Beer for diners");
       const words = current.getBoundingClientRect();
       const first = tile(el, "section", "Beer").getBoundingClientRect();
       expect(Math.round(first.top - (words.top + words.height / 2))).toBe(32);
@@ -652,8 +662,8 @@ describe("dashboard-device-home-preview", () => {
       async (locale, hint, clear) => {
         setLocale(locale);
         const { el } = await mount({ document: nested() });
-        await click(el, tile(el, "structure", "Drinks para clientes"));
-        await click(el, tile(el, "section", "Beer para clientes"));
+        await click(el, tile(el, "structure", "Drinks for diners"));
+        await click(el, tile(el, "section", "Beer for diners"));
         const field = root(el).querySelector('[data-region="search"] wt-input')!;
         expect(field.getAttribute("variant")).toBe("outlined");
         const icon = field.shadowRoot!.querySelector<WtIcon>('wt-icon[name="menu-search"]')!;
@@ -674,7 +684,7 @@ describe("dashboard-device-home-preview", () => {
         );
         await clearButton.click();
         expect(root(el).querySelector('[aria-current="location"]')!.textContent!.trim()).toBe(
-          "Beer para clientes",
+          "Beer for diners",
         );
         expect(names(tiles(el, "section"))).toEqual(["Beer"]);
       },
@@ -726,8 +736,8 @@ describe("dashboard-device-home-preview", () => {
     /** Drinks at the top level as a folder named "Bar", and inside Food under its own name. */
     const bar = (extra: Partial<SectionNode> = {}) =>
       included({
-        names: { es: "Barra para clientes" },
-        fixed: { names: { es: "Barra para clientes" } },
+        names: { es: "Counter bar for diners" },
+        fixed: { names: { es: "Counter bar for diners" } },
         ...extra,
       });
     const twice = (top: DocumentMember, shortcuts: DocumentTile[] = []) =>
@@ -737,7 +747,7 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({ document: lunch([], [lemonade(), direct(), ham()]) });
       expect(names(tiles(el, "structure"))).toEqual([
         "Lemonade",
-        "Beer para clientes",
+        "Beer for diners",
         "Water",
         "Ham",
       ]);
@@ -745,8 +755,8 @@ describe("dashboard-device-home-preview", () => {
 
     it("opens one of its sections with a breadcrumb that skips the included menu", async () => {
       const { el } = await mount({ document: lunch([], [lemonade(), direct()]) });
-      await click(el, tile(el, "structure", "Beer para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Beer para clientes");
+      await click(el, tile(el, "structure", "Beer for diners"));
+      expect(breadcrumb(el)).toBe("Home › Beer for diners");
       expect(names(tiles(el, "section"))).toEqual(["Beer"]);
     });
 
@@ -754,50 +764,50 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({
         document: lunch([], [documentSection("s-food", "Food", [ham(), direct()])]),
       });
-      await click(el, tile(el, "structure", "Food para clientes"));
-      expect(names(tiles(el, "section"))).toEqual(["Ham", "Beer para clientes", "Water"]);
-      await click(el, tile(el, "section", "Beer para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Food para clientes › Beer para clientes");
+      await click(el, tile(el, "structure", "Food for diners"));
+      expect(names(tiles(el, "section"))).toEqual(["Ham", "Beer for diners", "Water"]);
+      await click(el, tile(el, "section", "Beer for diners"));
+      expect(breadcrumb(el)).toBe("Home › Food for diners › Beer for diners");
     });
 
     it("a shortcut to the included menu still opens it as a folder", async () => {
       const { el } = await mount({
         document: lunch([sectionTile("s-drinks")], [lemonade(), direct()]),
       });
-      await click(el, tile(el, "shortcuts", "Drinks para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
-      expect(names(tiles(el, "section"))).toEqual(["Beer para clientes", "Water"]);
+      await click(el, tile(el, "shortcuts", "Drinks for diners"));
+      expect(breadcrumb(el)).toBe("Home › Drinks for diners");
+      expect(names(tiles(el, "section"))).toEqual(["Beer for diners", "Water"]);
     });
 
     it("draws each copy of a menu included in two lists with its own name", async () => {
       const { el } = await mount({ document: twice(bar()) });
-      expect(names(tiles(el, "structure"))).toEqual(["Barra para clientes", "Food para clientes"]);
-      await click(el, tile(el, "structure", "Barra para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Barra para clientes");
+      expect(names(tiles(el, "structure"))).toEqual(["Counter bar for diners", "Food for diners"]);
+      await click(el, tile(el, "structure", "Counter bar for diners"));
+      expect(breadcrumb(el)).toBe("Home › Counter bar for diners");
       await click(el, home(el));
-      await click(el, tile(el, "structure", "Food para clientes"));
-      expect(names(tiles(el, "section"))).toEqual(["Ham", "Drinks para clientes"]);
+      await click(el, tile(el, "structure", "Food for diners"));
+      expect(names(tiles(el, "section"))).toEqual(["Ham", "Drinks for diners"]);
 
       const shownDirectly = await mount({ document: twice(bar({ direct: true })) });
       expect(names(tiles(shownDirectly.el, "structure"))).toEqual([
-        "Beer para clientes",
+        "Beer for diners",
         "Water",
-        "Food para clientes",
+        "Food for diners",
       ]);
-      await click(shownDirectly.el, tile(shownDirectly.el, "structure", "Food para clientes"));
-      expect(names(tiles(shownDirectly.el, "section"))).toEqual(["Ham", "Drinks para clientes"]);
+      await click(shownDirectly.el, tile(shownDirectly.el, "structure", "Food for diners"));
+      expect(names(tiles(shownDirectly.el, "section"))).toEqual(["Ham", "Drinks for diners"]);
     });
 
     it("keeps an open folder open when a new document shows it directly", async () => {
       const { el } = await mount({ document: twice(bar()) });
-      await click(el, tile(el, "structure", "Food para clientes"));
-      await click(el, tile(el, "section", "Drinks para clientes"));
+      await click(el, tile(el, "structure", "Food for diners"));
+      await click(el, tile(el, "section", "Drinks for diners"));
       el.document = lunch(
         [],
         [bar(), documentSection("s-food", "Food", [ham(), included({ direct: true })])],
       );
       await el.updateComplete;
-      expect(breadcrumb(el)).toBe("Home › Food para clientes › Drinks para clientes");
+      expect(breadcrumb(el)).toBe("Home › Food for diners › Drinks for diners");
     });
 
     describe("two direct includes each holding one menu as a folder of its own name", () => {
@@ -820,8 +830,8 @@ describe("dashboard-device-home-preview", () => {
         expect(names(tiles(el, "structure"))).toEqual(["First bar", "Second bar"]);
         await click(el, tile(el, "structure", "Second bar"));
         expect(breadcrumb(el)).toBe("Home › Second bar");
-        await click(el, tile(el, "section", "Beer para clientes"));
-        expect(breadcrumb(el)).toBe("Home › Second bar › Beer para clientes");
+        await click(el, tile(el, "section", "Beer for diners"));
+        expect(breadcrumb(el)).toBe("Home › Second bar › Beer for diners");
         await click(
           el,
           [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb li wt-button")][1]!,
@@ -842,25 +852,25 @@ describe("dashboard-device-home-preview", () => {
     });
 
     it("opens the top-level copy from a shortcut to a menu included twice, drawn from that copy", async () => {
-      // The two copies differ by name: "Barra para clientes" at the top level, the included
-      // menu's own "Drinks para clientes" inside Food.
+      // The two copies differ by name: "Counter bar for diners" at the top level, the included
+      // menu's own "Drinks for diners" inside Food.
       const shortcut = [sectionTile("s-drinks")];
       const { el } = await mount({ document: twice(bar(), shortcut) });
-      await click(el, tile(el, "structure", "Food para clientes"));
-      expect(names(tiles(el, "section"))).toContain("Drinks para clientes");
-      expect(names(tiles(el, "section"))).not.toContain("Barra para clientes");
+      await click(el, tile(el, "structure", "Food for diners"));
+      expect(names(tiles(el, "section"))).toContain("Drinks for diners");
+      expect(names(tiles(el, "section"))).not.toContain("Counter bar for diners");
       await click(el, home(el));
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Barra para clientes"]);
-      await click(el, tile(el, "shortcuts", "Barra para clientes"));
-      expect(breadcrumb(el)).toBe("Home › Barra para clientes");
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Counter bar for diners"]);
+      await click(el, tile(el, "shortcuts", "Counter bar for diners"));
+      expect(breadcrumb(el)).toBe("Home › Counter bar for diners");
 
       // Shown directly, the top level holds no copy: the shortcut opens, and names, Food's.
       const shownDirectly = await mount({
         document: twice(bar({ direct: true }), shortcut),
       });
-      expect(names(tiles(shownDirectly.el, "shortcuts"))).toEqual(["Drinks para clientes"]);
-      await click(shownDirectly.el, tile(shownDirectly.el, "shortcuts", "Drinks para clientes"));
-      expect(breadcrumb(shownDirectly.el)).toBe("Home › Drinks para clientes");
+      expect(names(tiles(shownDirectly.el, "shortcuts"))).toEqual(["Drinks for diners"]);
+      await click(shownDirectly.el, tile(shownDirectly.el, "shortcuts", "Drinks for diners"));
+      expect(breadcrumb(shownDirectly.el)).toBe("Home › Drinks for diners");
     });
   });
 
@@ -951,14 +961,14 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
 
   it("draws the given shortcuts in the given order, one the published document lacks included", async () => {
     const { el } = await mount({ shortcuts: [HAM, DRINKS, LEMONADE] });
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Drinks para clientes", "Lemonade"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Drinks for diners", "Lemonade"]);
     expect(root(el).querySelector('[data-region="shortcuts"] .slot')).toBeNull();
     expect(grip(el, "sc-ham").getAttribute("aria-label")).toBe("Reorder: Ham");
     expect(remove(el, "sc-drinks").getAttribute("aria-label")).toBe(
-      "Remove shortcut: Drinks para clientes",
+      "Remove shortcut: Drinks for diners",
     );
     expect(names(tiles(el, "structure"))).toEqual([
-      "Drinks para clientes",
+      "Drinks for diners",
       "Lemonade",
       "Ham",
       "Water",
@@ -1221,10 +1231,10 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
   });
 
   it.each([
-    ["ArrowRight", "sc-lemonade", 1, ["Drinks para clientes", "Lemonade", "Ham"]],
-    ["ArrowDown", "sc-lemonade", 1, ["Drinks para clientes", "Lemonade", "Ham"]],
-    ["ArrowLeft", "sc-ham", 1, ["Lemonade", "Ham", "Drinks para clientes"]],
-    ["ArrowUp", "sc-ham", 1, ["Lemonade", "Ham", "Drinks para clientes"]],
+    ["ArrowRight", "sc-lemonade", 1, ["Drinks for diners", "Lemonade", "Ham"]],
+    ["ArrowDown", "sc-lemonade", 1, ["Drinks for diners", "Lemonade", "Ham"]],
+    ["ArrowLeft", "sc-ham", 1, ["Lemonade", "Ham", "Drinks for diners"]],
+    ["ArrowUp", "sc-ham", 1, ["Lemonade", "Ham", "Drinks for diners"]],
   ] as const)(
     "moves a shortcut one place with %s on its grip, at once, keeping focus and announcing it",
     async (key, memberId, to, order) => {
@@ -1249,7 +1259,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     await press(el, "sc-ham", "ArrowRight");
     await press(el, "sc-ham", "ArrowDown");
     expect(events).toEqual([]);
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
     expect(status(el)).toBe("");
   });
 
@@ -1264,13 +1274,13 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     const { el } = await mount({ shortcuts: LIST });
     await press(el, "sc-lemonade", "ArrowRight");
     await press(el, "sc-lemonade", "ArrowRight");
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks para clientes", "Ham", "Lemonade"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks for diners", "Ham", "Lemonade"]);
     el.document = lunch();
     await el.updateComplete;
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks para clientes", "Ham", "Lemonade"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks for diners", "Ham", "Lemonade"]);
     el.shortcuts = [...LIST];
     await el.updateComplete;
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
   });
 
   it("while busy, disables grips, Remove buttons and the Add shortcuts tile, and sends nothing", async () => {
@@ -1285,7 +1295,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     await click(el, remove(el, "sc-lemonade"));
     await click(el, add(el));
     expect(events).toEqual([]);
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
 
     el.busy = false;
     await el.updateComplete;
@@ -1296,21 +1306,21 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
 
   it("opens a section from its shortcut tile, which holds no other control", async () => {
     const { el } = await mount({ shortcuts: LIST });
-    const section = tile(el, "shortcuts", "Drinks para clientes");
+    const section = tile(el, "shortcuts", "Drinks for diners");
     expect(section.localName).toBe("wt-button");
     expect(section.querySelector("button, wt-button, wt-row-actions")).toBeNull();
     for (const control of root(el).querySelectorAll("button, wt-button, wt-row-actions"))
       expect(control.parentElement!.closest("button, wt-button")).toBeNull();
     await click(el, section);
     expect(regions(el)).toEqual(["search", "section"]);
-    expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
+    expect(breadcrumb(el)).toBe("Home › Drinks for diners");
   });
 
   it("keeps shortcut controls within their tiles on a phone", async () => {
     const { el, host } = await mount({ shortcuts: LIST });
     await widen(host, 326);
     const events = heard(host);
-    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+    expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
     expect(add(el)).not.toBeNull();
     await press(el, "sc-drinks", "ArrowRight");
     expect(events).toEqual([
@@ -1448,7 +1458,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(events).toEqual([
         { type: "wt-shortcut-move", detail: { memberId: "sc-lemonade", to: 1 } },
       ]);
-      expect(readingOrder(el, "shortcuts")).toEqual(["Drinks para clientes", "Lemonade", "Ham"]);
+      expect(readingOrder(el, "shortcuts")).toEqual(["Drinks for diners", "Lemonade", "Ham"]);
       for (const cell of [source, second, third]) {
         expect(centre(motionOf(cell))).toEqual(centre(cell));
       }
@@ -1493,7 +1503,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(Math.abs(centre(gapOf(el)!).y - centre(first).y)).toBeLessThan(1);
       await release(el, "sc-ham", cellOf(el, "sc-lemonade"));
       expect(events).toEqual([{ type: "wt-shortcut-move", detail: { memberId: "sc-ham", to: 0 } }]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Lemonade", "Drinks para clientes"]);
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Lemonade", "Drinks for diners"]);
     });
 
     it("sends nothing when released where it started, or pressed without moving", async () => {
@@ -1508,7 +1518,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(document.body.style.cursor).toBe("");
       await release(el, "sc-drinks", grip(el, "sc-drinks"));
       expect(events).toEqual([]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
       expect(document.body.style.cursor).toBe("");
     });
 
@@ -1530,7 +1540,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(document.body.style.cursor).toBe("");
       await release(el, "sc-lemonade", cellOf(el, "sc-ham"));
       expect(events).toEqual([]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
     });
 
     it("ends without a move when the pointer is cancelled", async () => {
@@ -1558,7 +1568,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       await hold(el, "sc-lemonade", water);
       await release(el, "sc-lemonade", water);
       expect(events).toEqual([]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks para clientes", "Ham"]);
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Lemonade", "Drinks for diners", "Ham"]);
     });
 
     it("sends nothing when it turns busy, or the dragged shortcut leaves the list, before release", async () => {
@@ -1577,7 +1587,7 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       await el.updateComplete;
       await release(el, "sc-ham", cellOf(el, "sc-ham"));
       expect(events).toEqual([]);
-      expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks para clientes", "Ham"]);
+      expect(names(tiles(el, "shortcuts"))).toEqual(["Drinks for diners", "Ham"]);
       expect(document.body.style.cursor).toBe("");
     });
 
@@ -1739,7 +1749,11 @@ it("keeps the staff unit abbreviation on a menu preview tile with empty customer
  * shortened box Chromium gives the cut text. */
 function expectNameDrawnInside(name: HTMLElement): void {
   const look = getComputedStyle(name);
-  const room = name.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
+  // clientWidth is a whole number of pixels, so a word that fits by under a pixel could be judged too wide.
+  const room =
+    name.getBoundingClientRect().width -
+    parseFloat(look.paddingLeft) -
+    parseFloat(look.paddingRight);
   const pen = document.createElement("canvas").getContext("2d")!;
   pen.font = look.font;
   const words = name.textContent!.match(/\S+/g)!;
