@@ -190,21 +190,18 @@ describe("FISCAL_SLOT.drain with a stop signal", () => {
     "returns unreadable replies only for setup (%s)",
     async (environment) => {
       const observeTestReply = vi.fn();
-      const nextSend = vi.fn();
       refusedFetch.mockResolvedValueOnce(new Response("<broken>", { status: 502 }));
       await drainDueRecord(undefined, environment, {
         observeTestReply,
-        setupSample: { nextSend, unavailable: vi.fn(), refused: vi.fn() },
+        setupSample: { unavailable: vi.fn(), refused: vi.fn() },
       });
       expect(refusedFetch).toHaveBeenCalledOnce();
       if (environment === "production") {
         expect(observeTestReply).not.toHaveBeenCalled();
-        expect(nextSend).not.toHaveBeenCalled();
       } else {
         expect(observeTestReply).toHaveBeenCalledWith(
           expect.objectContaining({ body: "<broken>", status: 502 }),
         );
-        expect(nextSend).toHaveBeenCalledOnce();
       }
     },
   );

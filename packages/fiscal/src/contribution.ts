@@ -28,7 +28,6 @@ export interface FiscalDutyDeps {
   readonly skipRetryMs: number;
   /** Only the isolated, explicitly requested setup submission can bypass local retry delays. */
   readonly setupSample?: {
-    nextSend: (sentAt: Date, intervalMs: number) => void;
     unavailable: () => void;
     refused: (code: string, message: string | null) => void;
   };
@@ -203,7 +202,10 @@ export interface FiscalContribution {
   /** Regimes with stored fiscal records probe their environment before boot migrates anything.
    * An absent regime table is an empty history; an unknown record environment is not production. */
   hasNonproductionRecords?(db: Database): Promise<boolean>;
-  readinessSampleState?(db: Database, nodeId: string): Promise<"conflict" | "pending" | "fresh">;
+  readinessSampleState?(
+    db: Database,
+    nodeId: string,
+  ): Promise<"conflict" | "pending" | "interrupted" | "fresh">;
   /** Saved authority refusals from the isolated readiness sample, without changing its records;
    * `code` is the authority's error number, or `fiscal.certificate_not_accepted` when the authority
    * refused the certificate `nodeId`'s latest install names. */

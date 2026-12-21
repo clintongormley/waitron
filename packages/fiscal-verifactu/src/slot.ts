@@ -66,10 +66,11 @@ export const FISCAL_SLOT: FiscalContribution = {
   readinessSampleState: async (db, nodeId) => {
     if ((await readActiveConflicts(db, nodeId)).length) return "conflict";
     const pending = await db
-      .select({ id: verifactuSubmissions.registroId })
+      .select({ state: verifactuSubmissions.estado })
       .from(verifactuSubmissions)
       .where(inArray(verifactuSubmissions.estado, ["pendiente", "enviando"]))
       .limit(1);
+    if (pending[0]?.state === "enviando") return "interrupted";
     return pending.length ? "pending" : "fresh";
   },
   readinessRejections: async (db, nodeId, scope) => {
