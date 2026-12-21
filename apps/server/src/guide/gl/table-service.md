@@ -219,7 +219,7 @@ PDF. Para un tícket orixinal, amósalle ao cliente o aviso sobre a entrega por 
 de recibir unha copia en papel. Introduce o enderezo electrónico do cliente e preme **Envía** ao
 pé da xanela. Imprimir e enviar por correo son accións independentes.
 
-Se o punto de venda indica **Pode que a factura xa se entregase.**, pregúntalle ao cliente ou mira a impresora
+Se o punto de venda indica **Pode que a factura xa se entregase**, pregúntalle ao cliente ou mira a impresora
 antes de volver envialo. Se falla o envío ou o cliente non o recibe, escolle **Volve enviar o
 correo** para tentalo co mesmo enderezo ou escolle outro. Se o servidor de correo rexeitou o
 enderezo, xa non podes repetir o envío a ese enderezo.
@@ -1248,8 +1248,9 @@ quítaos. Podes cobrar aínda que noutra conta da mesa haxa pratos sen enviar. S
 un cobramento desta conta e falta confirmar o resultado, **Cobra** volve abrilo para que poidas
 comprobalo. Nesa xanela non podes cobrar de novo mentres haxa pratos sen enviar.
 
-Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás **Aínda queda unha conta desta mesa por pagar.** por riba dos
-botóns. Escolle **Cobra esta conta** para ver unha conta pendente e cobrala. Se aparece **Imprime
+Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás por riba dos botóns
+**Aínda queda unha conta desta mesa por pagar.**
+Escolle **Cobra esta conta** para ver unha conta pendente e cobrala. Se aparece **Imprime
 a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir.
 
 Se pagaron de máis, axusta a diferenza na xanela de **Pecha a mesa**. Podes devolvela ou, se
@@ -1344,20 +1345,20 @@ Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación. En
 O que xa pagaron conta para a conta reaberta. Recupéranse os descontos e podes quitalos antes
 de volver imprimir. Se era unha factura completa, anúlase a factura. Tanto a conta reaberta coma
 cada conta nova á que movas os pratos comezan cunha factura completa a nome do mesmo cliente.
-Para reabrir unha conta precisas permiso para cobrar. Tamén podes reabrir a conta de quen
+Para reabrir unha conta precisas o permiso **Cobra pagamentos**. Tamén podes reabrir a conta de quen
 marchou sen pagar.
 
 Se **Reabre a conta** amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
-para os que chegaron. Só aparece se o perfil do dispositivo permite entregar pedidos. Cando xa
+para os que chegaron. Só aparece se o perfil do dispositivo ten activado **Entrega pedidos**. Cando xa
 serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
 na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
-quedan na conta e cóbranse. Esta opción só aparece se o perfil permite tomar pedidos. Para
+quedan na conta e cóbranse. Esta opción só aparece se o perfil ten activado **Toma pedidos**. Para
 quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
 un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
 novo tícket e a conta queda pagada.
 
 Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
-un tícket ou unha factura, precisas permiso para emitir tíckets e facturas rectificativas.
+un tícket ou unha factura, precisas o permiso **Emite tíckets e facturas rectificativas**.
 
 Se un comensal xa pagou unha parte con
 [un tícket ou unha factura de seu](table-service.md#pay-window), na conta verás os pratos e,
@@ -1499,8 +1500,8 @@ escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
 Se a comida para levar ten un IVE distinto, na lapela **Servizo** do departamento no panel de
 control escolle a **Modalidade de venda**. As opcións son **Para tomar no local**, **Para levar**
 e **Escóllese no punto de venda**. Con **Escóllese no punto de venda**, o persoal escolle en cada
-pedido e **Opción inicial** determina como comezan os pedidos de mostrador. Os de mesa comezan como pedidos para comer no local. Se cambias o axuste, os pedidos
-abertos conservan a súa modalidade.
+pedido e **Opción inicial** determina como comezan os pedidos de mostrador. Os de mesa comezan
+como pedidos para comer no local. Se cambias o axuste, os pedidos abertos conservan a súa modalidade.
 
 No **Mostrador**, escolle **Para comer aquí** ou **Para levar** cando premas **Cobra**, mesmo
 para unha bebida que sirvas ti. Se envías primeiro o pedido, escolle ao premer **Envía**.
@@ -1534,7 +1535,8 @@ Toca **Mesas** para ver todas as zonas. Escolle unha sala para ver que mesas te�
 
 Para ver pratos listos de varias salas, abre **Todas as zonas** e escolle unha estación en **Cociña**.
 Se ves dúas opcións, toca **Pratos por recoller**. Cada fila indica a mesa e canto tempo leva a comida
-agardando. O tempo pasa a ámbar ao superar o [**Aviso de prato listo aos**](kitchen-service.md#service-lifetime).
+agardando. O tempo pasa a ámbar ao superar o tempo indicado en
+[**Aviso de prato listo aos**](kitchen-service.md#service-lifetime).
 Toca a fila para abrir a mesa.
 
 ## Configurar as prazas da barra e a recollida {#bar-seating}
