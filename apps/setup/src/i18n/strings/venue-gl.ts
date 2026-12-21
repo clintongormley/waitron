@@ -209,8 +209,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.refusal.busy": "O servidor está a comprobar outro certificado.",
   "cert.checking": "Comprobando o certificado…",
   "venue.hint.certificate_tax_id": "Este NIF procede do teu certificado.",
-  "cert.refusal.setup_stopped":
-    "A configuración detívose despois de crear as series de facturas. Non se emitiu ningunha factura.",
+  "cert.refusal.setup_stopped": "A configuración detívose. Non se emitiu ningunha factura.",
   "cert.refusal.old_encryption":
     "O servidor non puido abrir o ficheiro do certificado porque usa un cifrado antigo.",
   "cert.refusal.no_private_key":

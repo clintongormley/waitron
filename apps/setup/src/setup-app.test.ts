@@ -1867,13 +1867,11 @@ describe("setup-app", () => {
   it.each(["provisioning.duplicate_series_code", "setup.request_invalid"])(
     "keeps an internal series refusal (%s) on Review without exposing the code",
     async (code) => {
-      const provision = vi
-        .fn()
-        .mockRejectedValue({
-          code,
-          params: { field: "correctiveSeriesCode", code: "FS" },
-          status: 400,
-        });
+      const provision = vi.fn().mockRejectedValue({
+        code,
+        params: { field: "correctiveSeriesCode", code: "FS" },
+        status: 400,
+      });
       const el = await mountSetupApp(stubApi({ provision }));
       provisionRequest(el);
       await flush(el);
@@ -6721,14 +6719,8 @@ describe("first setup owner refusals", () => {
   );
   it("shows a stored series pick found taken at activation as a fault in Waitron, without a retry, in both languages", async () => {
     for (const [locale, sentence] of [
-      [
-        "en-GB",
-        "The invoice series cannot be created: the minute this setup chose is already in this box's records. This is a fault in Waitron.",
-      ],
-      [
-        "es-ES",
-        "No se pueden crear las series de facturas: el minuto que eligió esta configuración ya está en los registros de este servidor. Es un fallo de Waitron.",
-      ],
+      ["en-GB", "Setup could not finish. This is a fault in Waitron."],
+      ["es-ES", "No se pudo completar la configuración. Es un fallo de Waitron."],
     ]) {
       try {
         const el = await mountSetupApp(
