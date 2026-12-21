@@ -83,6 +83,7 @@ interface FoundBillOpeningHost {
   permissions(): string[];
   renderRoot(): ParentNode;
   drill: Drill | undefined;
+  showCardReceived(): void;
   setErrorKey(value: CounterError | undefined): void;
   findBillBusy(): boolean;
   setFindBillBusy(value: boolean): void;
@@ -669,7 +670,7 @@ export class FoundBillOpening {
         if (!current()) return;
         if (recorded.refusal === "server.internal") return await showPaid();
         if (recorded.refusal === undefined && recorded.answer.outcome === "received") {
-          h.setErrorKey("bill_pay.confirm_received_option");
+          h.showCardReceived();
           return;
         }
         throw error;

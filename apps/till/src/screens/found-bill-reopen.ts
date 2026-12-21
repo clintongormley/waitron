@@ -25,6 +25,7 @@ import { writeWithClosedZone, type LateSendPrompt } from "../widgets/late-send-p
 import { otherPartyRead, seatedRead } from "../widgets/table-targets.js";
 
 type FoundRead = BillRow & {
+  billNumber?: number;
   edit: BillEditState | null;
   close: FoundBillClose | null;
   partyClosed?: true;
@@ -46,6 +47,7 @@ function foundCollectionBill(
     pending?.bill ?? {
       workingOrderId: row.workingOrderId,
       orderNumber: row.orderNumber,
+      billNumber: row.billNumber,
       label: row.label,
       partyName: row.partyName,
       tables: row.tables,

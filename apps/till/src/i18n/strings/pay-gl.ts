@@ -219,6 +219,8 @@ export const galicianPay = {
   "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.restored": "Conta restaurada",
   "bill_pay.confirm_note": "Nota de confirmación do provedor",
+  "bill_pay.outcome_required": "Escolle o resultado que confirmou o provedor.",
+  "bill_pay.note_required": "Escribe o que confirmou o provedor.",
   "bill_pay.confirm_failed_payment_option": "Non se cobrou o pagamento",
   "bill_pay.confirm_received_option": "Recibiuse o pagamento",
   "bill_pay.confirm_choose_outcome": "Escolle un resultado",

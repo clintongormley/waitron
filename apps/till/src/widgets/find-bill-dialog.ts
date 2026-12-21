@@ -29,7 +29,13 @@ import { trackDialog } from "./track-dialog.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { MediaQueryController } from "@waitron/ui";
 import { pickableTables, tablePicker, tablePickerStyles } from "./table-picker.js";
-import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
+import {
+  payNotice,
+  payNoticeStyles,
+  paymentSlipButton,
+  paymentSlipStyles,
+  type PaymentSlipAction,
+} from "./pay-equipment.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
@@ -63,9 +69,21 @@ export class TillFindBillDialog extends LitElement {
     approvalStepStyles,
     tablePickerStyles,
     paymentSlipStyles,
+    payNoticeStyles,
     formMessageStyles,
     css`
+      wt-step-sheet::part(heading) {
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+        color: var(--wt-color-text);
+        letter-spacing: normal;
+        text-transform: none;
+      }
+      wt-step-sheet:has(> till-supervisor-override-dialog)::part(rows) {
+        padding-inline: 0;
+      }
       .fields {
+        padding-inline: var(--wt-space-1);
         display: grid;
         gap: var(--wt-space-4);
       }
@@ -153,6 +171,7 @@ export class TillFindBillDialog extends LitElement {
   @state() private outcome?: "received" | "failed";
   @state() private note = "";
   @state() private approval?: ApprovalAsked;
+  @state() private attempted = false;
   @state() private staffError = false;
   @state() private sending = false;
   @state() private refusedPay = false;
@@ -262,10 +281,19 @@ export class TillFindBillDialog extends LitElement {
     } satisfies FindBillPayDetail);
   }
 
+  #reference(bill: BillLookupRow) {
+    return (
+      bill.invoiceNumber ??
+      (bill.billNumber === undefined
+        ? String(bill.orderNumber ?? "")
+        : billNumberLabel({ billNumber: bill.billNumber }))
+    );
+  }
+
   #record(bill: BillLookupRow, index: number) {
     const { payment, number } = bill.restoredCards![index]!;
     const amount = formatMoney(moneyPlus(payment.applied, payment.tip), currentLocale());
-    const ref = bill.invoiceNumber ?? billNumberLabel({ billNumber: bill.orderNumber });
+    const ref = this.#reference(bill);
     const card = t("bill_pay.payment")
       .replace("{n}", String(number))
       .replace("{method}", t("tender.card"));
@@ -276,7 +304,11 @@ export class TillFindBillDialog extends LitElement {
     const cancel = () => {
       if (!this.sending) this.card = undefined;
     };
+    const incomplete = !this.outcome || !this.note.trim();
     const next = async () => {
+      this.attempted = true;
+      if (incomplete || this.sending) return;
+      this.staffError = false;
       this.sending = true;
       try {
         this.approval = { authorizers: await this.api.listStaff({ everyone: true }), error: null };
@@ -292,7 +324,7 @@ export class TillFindBillDialog extends LitElement {
       try {
         const answer = await this.api.attestRestoredCard(bill.workingOrderId, payment.id, {
           outcome: this.outcome,
-          note: this.note,
+          note: this.note.trim(),
           override,
         });
         if (this.isConnected && this.selected === bill)
@@ -314,7 +346,9 @@ export class TillFindBillDialog extends LitElement {
       heading=${t("bill_pay.record")}
       ?busy=${this.sending}
       @wt-step-sheet-dismiss=${(e: CustomEvent) => leaveApproval(this.renderRoot, e.detail.reason, cancel)}
-      @override-cancel=${cancel}
+      @override-cancel=${() => {
+        if (!this.sending) this.approval = undefined;
+      }}
       @override-confirm=${send}
     >
       ${
@@ -331,6 +365,7 @@ export class TillFindBillDialog extends LitElement {
                 <wt-combobox
                   preserve-order
                   name="outcome"
+                  .error=${this.attempted && !this.outcome ? t("bill_pay.outcome_required") : ""}
                   required
                   search="never"
                   label=${t("bill_pay.confirm_outcome")}
@@ -342,8 +377,10 @@ export class TillFindBillDialog extends LitElement {
                 <wt-input
                   required
                   name="note"
+                  .value=${this.note}
+                  .error=${this.attempted && !this.note.trim() ? t("bill_pay.note_required") : ""}
                   label=${t("bill_pay.confirm_note")}
-                  @wt-change=${(e: CustomEvent) => (this.note = e.detail.value.trim())}
+                  @wt-change=${(e: CustomEvent) => (this.note = e.detail.value)}
                 ></wt-input>
               </section>
               <wt-form-actions slot="footer" .error=${this.staffError ? t("sale.error") : ""}>
@@ -354,7 +391,7 @@ export class TillFindBillDialog extends LitElement {
                   variant="primary"
                   data-outcome-next
                   .loading=${this.sending}
-                  .disabled=${!this.outcome || !this.note}
+                  .disabled=${this.attempted && incomplete}
                   @click=${next}
                   >${t("bill_pay.continue")}</wt-button
                 >
@@ -426,7 +463,7 @@ export class TillFindBillDialog extends LitElement {
     const actions = saleId !== undefined || deferred || reopen;
     return html`<div class="body">
       <div class="summary">
-        <span>${bill.invoiceNumber ?? bill.orderNumber} ${bill.label ?? ""}</span
+        <span>${this.#reference(bill)} ${bill.label ?? ""}</span
         ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
         ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
@@ -435,6 +472,7 @@ export class TillFindBillDialog extends LitElement {
         bill.restoredCards
           ? restoredPayments(bill.restoredCards, this.busy, (index) => {
               this.staffError = false;
+              this.attempted = false;
               this.card = index;
               this.approval = undefined;
               this.outcome = undefined;
@@ -493,6 +531,7 @@ export class TillFindBillDialog extends LitElement {
               }
             </div>`
       }
+      ${typeof this.error === "object" && "cardNotice" in this.error && this.error.received ? payNotice({ message: this.error.cardNotice, tone: "info" }) : nothing}
       <wt-form-actions
         ?stacked=${this.#phone.matches}
         .error=${
@@ -500,8 +539,7 @@ export class TillFindBillDialog extends LitElement {
             ? codeMessage(this.shownReopenRefusal)
             : !this.#payable(bill) && !deferred
               ? codeMessage("device.forbidden_action")
-              : this.#errorText(bill) ||
-                (this.cardUnanswered ? t("deferred_close.payment_unconfirmed") : "")
+              : this.#errorText(bill)
         }
       >
         <wt-button
@@ -532,7 +570,7 @@ export class TillFindBillDialog extends LitElement {
   #errorText(bill: BillLookupRow): string {
     if (this.refusedPay) return t("copied_bill.refused_payment_in_flight");
     if (this.error && typeof this.error !== "string" && "cardNotice" in this.error)
-      return this.error.cardNotice;
+      return this.error.received ? "" : this.error.cardNotice;
     return typeof this.error === "string"
       ? t(this.error)
       : this.error
@@ -546,7 +584,9 @@ export class TillFindBillDialog extends LitElement {
                   this.error.clockUnusable.offsetMinutes,
                 )
               : overLimitText(this.error.overLimit)
-        : "";
+        : this.cardUnanswered
+          ? t("deferred_close.payment_unconfirmed")
+          : "";
   }
 }
 

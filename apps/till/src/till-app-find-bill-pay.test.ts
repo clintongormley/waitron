@@ -1,4 +1,8 @@
-import { chooseApprover, typeApproverPin } from "./widgets/approval-step.test-helpers.js";
+import {
+  expectApprovalStepLinesUp,
+  chooseApprover,
+  typeApproverPin,
+} from "./widgets/approval-step.test-helpers.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { appText, expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -3382,7 +3386,7 @@ it("uses the earlier card sentence for a whole card owed without a tip", async (
   expect(shownLine(shown)).toBe(t("bill_pay.late_not_charged").replace("{amount}", money("52.00")));
 });
 
-async function restoredCardWindow(two = false, marked = false) {
+async function restoredCardWindow(two = false, marked = false, seated = false) {
   const attest = vi.fn().mockResolvedValue({ outcome: "not_charged" });
   const waiting = cardPaymentOf({
     id: "missing",
@@ -3394,6 +3398,7 @@ async function restoredCardWindow(two = false, marked = false) {
   const row = {
     ...found,
     collectionStatus: null,
+    ...(seated ? { invoiceNumber: null, orderNumber: 77, billNumber: 1 } : {}),
     restoredCardIds: two ? ["missing", "live"] : ["missing"],
   };
   const getFindBill = vi.fn().mockResolvedValue(row);
@@ -3483,7 +3488,13 @@ it.each([
     if (result === "closed")
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeTruthy());
     else
-      await vi.waitFor(() => expect(appText(el)).toContain(t("bill_pay.confirm_received_option")));
+      await vi.waitFor(() =>
+        expect(
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+            'wt-toast[open][tone="info"]',
+          )?.message,
+        ).toBe(t("bill_pay.confirm_received_option")),
+      );
     return;
   }
   confirm();
@@ -3492,9 +3503,14 @@ it.each([
     await vi.waitFor(() => expect(message()).toContain("still owed"));
     windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
     await vi.waitFor(() => expect(message()).toBe(t("copied_bill.refused_payment_in_flight")));
-  } else if (result === "received")
-    await vi.waitFor(() => expect(message()).toContain("was charged"));
-  else {
+  } else if (result === "received") {
+    await vi.waitFor(() =>
+      expect(windowOf(el)?.shadowRoot?.querySelector("[data-pay-notice]")?.textContent).toContain(
+        "was charged",
+      ),
+    );
+    expect(message()).toBe("");
+  } else {
     await vi.waitFor(() =>
       expect(message()).toBe(
         result === "authorization.not_permitted"
@@ -3512,7 +3528,8 @@ it.each([
 });
 
 it("offers only the restored card with no provider answer and keeps Pay live without a reader", async () => {
-  const { panel, posts } = await restoredCardWindow();
+  const { panel, posts } = await restoredCardWindow(false, false, true);
+  expect(panel.querySelector(".summary")!.textContent).toContain("Bill 1");
   const buttons = panel.querySelectorAll<HTMLElement>("[data-record-outcome]");
   expect(buttons).toHaveLength(1);
   const row = buttons[0]!.closest("[data-payment]")!;
@@ -3528,14 +3545,45 @@ it("offers only the restored card with no provider answer and keeps Pay live wit
   expect(posts).toEqual([]);
 });
 
+it("lines up the restored card PIN step with its bold title", async () => {
+  const { panel, el, attest } = await restoredCardWindow();
+  attest.mockRejectedValue({ code: "pin.invalid" });
+  await askForOutcome(panel, el, false);
+  await expectApprovalStepLinesUp(windowOf(el)!);
+  const title = panel.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("h2")!;
+  expect(getComputedStyle(title).textTransform).toBe("none");
+});
+
+it("Cancel on the PIN step keeps the restored card choice and note", async () => {
+  const { panel, el } = await restoredCardWindow();
+  await askForOutcome(panel, el, false);
+  panel
+    .querySelector("till-supervisor-override-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>(".cancel")!
+    .click();
+  await flush(el);
+  expect(panel.querySelector("wt-combobox")?.value).toBe("received");
+  expect(panel.querySelector("wt-input")?.value).toBe("Checked");
+});
+
 it("requires a note and PIN for the selected restored card and refreshes the amount after Not charged", async () => {
   const { panel, attest, getFindBill, el } = await restoredCardWindow();
   const click = (key: string) => panel.querySelector<HTMLElement>(key)!.click();
   click("[data-record-outcome]");
   await flush(el);
   const next = panel.querySelector<HTMLButtonElement>("[data-outcome-next]")!;
+  const heading = panel.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("h2")!;
+  expect(
+    heading.getBoundingClientRect().left + parseFloat(getComputedStyle(heading).paddingLeft),
+  ).toBeCloseTo(panel.querySelector(".fact")!.getBoundingClientRect().left, 0);
   expect(next).toBeTruthy();
-  expect(next.disabled).toBe(true);
+  expect(next.disabled).toBe(false);
+  next.click();
+  await flush(el);
+  expect(panel.querySelector("wt-combobox")!.error).toBe(
+    "Choose the outcome the provider confirmed.",
+  );
+  expect(panel.querySelector("wt-input")!.error).toBe("Enter what the provider confirmed.");
   emit(panel.querySelector("wt-combobox[name=outcome]")!, "wt-change", { value: "failed" });
   await flush(el);
   expect(next.disabled).toBe(true);

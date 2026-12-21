@@ -204,6 +204,8 @@ The checked manual path retains a stopped copy, requires a successful disposable
 
 The image ships with backups OFF, deliberately.
 
+- After a restore, confirming a reopened bill’s card leaves the bill open. Closing returns `copied_bill.unanswered`, and answering `normal` skips closure too (`apps/server/src/copied-bill-answer.ts:84`, Lane L’s #6699 experiment 6).
+
 Scope the flat `resolvers` map by module when a second `nonDbState` module lands; generalise
 archive entry routing off declared source ids when a second non-DB source lands.
 Physical power loss during database placement remains unqualified. The placement kill tests in

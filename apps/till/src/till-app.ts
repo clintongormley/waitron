@@ -3563,6 +3563,7 @@ export class TillApp extends LitElement {
       leave: () => app.leave,
       collectionBill: () => app.collectionBill,
       setCollectionBill: (value) => (app.collectionBill = value),
+      showCardReceived: () => app.renderRoot.querySelector<WtToast>("[data-card-received]")!.show(),
       findBillError: () => app.findBillError,
       setFindBillError: (value) => (app.findBillError = value),
       foundSlip: () => app.foundSlip,

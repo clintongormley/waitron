@@ -46,6 +46,7 @@ export function cardMessage(recorded?: RecordedCard): FoundBillError | undefined
   let message: FoundBillError | undefined;
   if (recorded && recorded.refusal === undefined)
     message = {
+      received: recorded.answer.outcome === "received",
       cardNotice: t(
         recorded.answer.outcome === "received"
           ? "bill_pay.late_received"
@@ -61,7 +62,7 @@ export function cardMessage(recorded?: RecordedCard): FoundBillError | undefined
   return message;
 }
 
-export type FoundBillError = FoundBillRefusal | { cardNotice: string };
+export type FoundBillError = FoundBillRefusal | { cardNotice: string; received: boolean };
 
 type FoundBillRefusal =
   | StringKey

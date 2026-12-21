@@ -1542,6 +1542,7 @@ it("Find a bill keeps the pending reader flag when a restored card covers the bi
   expect(await inTx(venue, (tx) => readFindBill(tx, bill))).toMatchObject({
     pendingReader: true,
     restoredCardIds: [id],
+    billNumber: 1,
   });
   expect(await listed(venue.cookie)).toContainEqual(
     expect.objectContaining({ workingOrderId: bill, partyId: expect.any(String) }),

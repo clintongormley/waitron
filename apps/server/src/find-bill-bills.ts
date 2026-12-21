@@ -97,7 +97,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, wo.opened_at, wo.order_number, wo.party_id, p.state as party_state,
+    select wo.id, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -356,6 +356,7 @@ export async function readFindBill(
     failedCountedCard?: string;
     pendingReader?: true;
     restoredCardIds?: string[];
+    billNumber?: number;
     partyClosed?: true;
     latestCustomer?: string;
     latestCustomerTaxId?: string;
@@ -365,11 +366,12 @@ export async function readFindBill(
     RawBill & {
       failed_card: number | null;
       pending_reader: number;
+      bill_number: number | null;
       latest_customer: string | null;
       latest_customer_tax_id: string | null;
     }
   >(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
@@ -392,6 +394,7 @@ export async function readFindBill(
   const projected = {
     ...(await projectBills(tx, rows, now))[0]!,
     ...(cards.length ? { restoredCardIds: cards } : {}),
+    ...(rows[0]!.bill_number !== null ? { billNumber: rows[0]!.bill_number } : {}),
   };
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
   const failed = rows[0]!.failed_card;
