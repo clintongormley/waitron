@@ -322,7 +322,7 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   unit translations, unit identities, quantities and all six day-boundary readings stay.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
   product, variant, kitchen, options-list, label and extras-list names to what it creates.
-  Keep its multibyte description limit case and its language keys. The full-manifest suite
+  It keeps its multibyte customer-name limit case and its language keys. The full-manifest suite
   (`apps/server/src/menu-api.full-manifest.test.ts`) gives its location, administrator,
   category, product and section English names, and keeps its `es-ES` locale, its Spanish street
   address and the operation description "Venta en establecimiento". The setup API suite
@@ -631,7 +631,7 @@ also qualifies the historical operation-description references in this section.
   unit translations, unit identities, quantities and all six day-boundary readings stay.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
   product, variant, kitchen, options-list, label and extras-list names to what it creates.
-  Keep its multibyte description limit case and its language keys. The full-manifest suite
+  It keeps its multibyte customer-name limit case and its language keys. The full-manifest suite
   (`apps/server/src/menu-api.full-manifest.test.ts`) gives its location, administrator,
   category, product and section English names, and keeps its `es-ES` locale, its Spanish street
   address and the operation description "Venta en establecimiento". The setup API suite
