@@ -3205,6 +3205,7 @@ it.each([
   ["replace", false],
   ["count-paid", false],
   ["replace", true],
+  ["count-paid", true],
 ] as const)(
   "reopens a fully held bill in Find a bill for %s (handheld Counter %s)",
   async (choice, smallScreen) => {
