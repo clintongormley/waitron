@@ -1,3 +1,4 @@
+import { billPicker, openBills, type OpenBills } from "./open-bill-picker.js";
 import { placementOffer } from "@waitron/menu/src/placement-offer.js";
 import { lineBlock } from "../state/menu-refresh.js";
 import { LitElement, html, css, nothing } from "lit";
@@ -175,6 +176,8 @@ export class OrderDestination extends LitElement {
   @state() private guests = "";
   @state() private refusal = "";
   @state() private floor?: { tables: TableState[]; zones: FloorZone[]; visit: number };
+  @state() private choosingBill = false;
+  private bills?: OpenBills;
   @state() private query?: string;
 
   async open() {
@@ -186,7 +189,10 @@ export class OrderDestination extends LitElement {
     o.setPlacing(true);
     try {
       const [tables, zones] = await Promise.all([api.getTablesState(), api.listZones()]);
+      const bills = await openBills(api, tables, zones).catch(() => undefined);
       if (visit === o.store.loadGeneration && this.isConnected && o.store.unplaced) {
+        this.bills = bills;
+        this.choosingBill = false;
         this.table = undefined;
         this.query = undefined;
         this.floor = { tables, zones, visit };
@@ -476,7 +482,8 @@ export class OrderDestination extends LitElement {
     const counter = this.counters.find((c) => c.id === newOrder.ownZoneId);
     const free = pickableTables(tables, zones, newOrder).length;
     const picking = this.query !== undefined;
-    const search = t("floor.destination_search");
+    const pickBill = picking && this.choosingBill;
+    const search = t(pickBill ? "find_bill.title" : "floor.destination_search");
     const insets = this.options.insets();
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -485,13 +492,16 @@ export class OrderDestination extends LitElement {
       focus-sheet
       heading-back
       .busy=${this.options.placing()}
-      .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(picking ? "floor.destination_table" : "floor.destination_heading")}
+      .heading=${this.table ? `${shownName(this.table)} · ${t("seat.guest_count")}` : t(pickBill ? "floor.destination_bill" : picking ? "floor.destination_table" : "floor.destination_heading")}
       .backLabel=${picking ? t("action.back") : ""}
       style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
         if (this.table) this.table = undefined;
-        else this.query = undefined;
+        else {
+          this.query = undefined;
+          this.choosingBill = false;
+        }
       }}
     >
       ${
@@ -508,22 +518,43 @@ export class OrderDestination extends LitElement {
                   .value=${this.query}
                   @wt-change=${(e: CustomEvent<{ value: string }>) => (this.query = e.detail.value)}
                 ></wt-input>
-                ${tablePicker(
-                  tables,
-                  (table) => {
-                    this.guests = "";
-                    this.refusal = "";
-                    this.table = table;
-                    void this.#readBookings(table);
-                  },
-                  { zones, newOrder, empty: t("floor.booking_no_tables") },
-                )}`
+                ${
+                  pickBill && this.bills
+                    ? billPicker(this.bills, this.query ?? "")
+                    : tablePicker(
+                        tables,
+                        (table) => {
+                          this.guests = "";
+                          this.refusal = "";
+                          this.table = table;
+                          void this.#readBookings(table);
+                        },
+                        { zones, newOrder, empty: t("floor.booking_no_tables") },
+                      )
+                }`
             : html`<p>
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
                   · ${formatMoney(store.total, currentLocale())}
                 </p>
                 ${this.refusal ? formMessage(this.refusal) : nothing}
                 ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
+                ${
+                  this.bills
+                    ? partyActionRow(
+                        "bill",
+                        "floor.destination_bill",
+                        countText(
+                          this.bills.length,
+                          "floor.destination_open",
+                          "floor.destination_open_one",
+                        ),
+                        () => {
+                          this.choosingBill = true;
+                          this.query = "";
+                        },
+                      )
+                    : firstReadNotice({ failed: "find_page.load_failed" }, () => this.open(), true)
+                }
                 ${
                   this.counters.length
                     ? partyActionRow(

@@ -1478,6 +1478,71 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
+  it("open bill picker can retry without hiding the other destinations", async () => {
+    const { el, api } = await mount(selection(["room", "bar"], "room"));
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    api.listWorkingOrders.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
+    expect(page.getByText("A name", { exact: true }).query()).toBeTruthy();
+    await page.getByRole("button", { name: "Try again" }).click({ timeout: 1500 });
+    await vi.waitFor(() => expect(page.getByText("0 open", { exact: true }).query()).toBeTruthy());
+  });
+
+  it("open bill picker searches sent names and separate table bills newest first", async () => {
+    const table = { ...parkedOrder, partyId: "party", tableLabel: "Terrace", zoneId: "room" };
+    const sam = {
+      ...parkedOrder,
+      id: "sam",
+      label: "Sam",
+      collectedAt: null,
+      status: "placed",
+      serviceMode: "ticket_then_pay",
+      openedAt: "2026-11-27T09:05:00.000Z",
+    };
+    const { el } = await mount(selection(["room", "bar"], "room"), {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue([
+          parkedOrder,
+          { ...table, id: "one", billNumber: 1 },
+          { ...table, id: "two", billNumber: 2, openedAt: "2026-11-27T09:10:00.000Z" },
+        ]),
+      listCounterWaiting: vi
+        .fn()
+        .mockResolvedValue([
+          sam,
+          { ...sam, id: "paid", status: "settled", label: "Paid" },
+          { ...sam, id: "copy", fromCopy: true },
+          { ...sam, id: "collected", collectedAt: sam.openedAt },
+          { ...sam, id: "issued", invoiceNumber: "A/1" },
+        ]),
+    });
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    await sendNewOrder(screen);
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    expect(page.getByText("3 open", { exact: true }).query()).toBeTruthy();
+    await page.getByText("An open bill", { exact: true }).click();
+    const sheet = el.shadowRoot!.querySelector("till-order-destination")!;
+    const names = () =>
+      [...sheet.shadowRoot!.querySelectorAll("wt-answer-row")].map((row) => row.label);
+    await vi.waitFor(() =>
+      expect(names()).toEqual(["Terrace · Bill 2", "Sam", "Terrace · Bill 1"]),
+    );
+    await page.elementLocator(sheet).getByRole("searchbox", { name: "Find a bill" }).fill("sam");
+    await vi.waitFor(() => expect(names()).toEqual(["Sam"]));
+    await page.elementLocator(sheet).getByRole("button", { name: "Back" }).click();
+    await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
+    expect(screen.store.unplaced).toBe(true);
+    expect(screen.store.lines).toHaveLength(1);
+  });
+
   const collectionCases = [
     "room",
     "garden",
