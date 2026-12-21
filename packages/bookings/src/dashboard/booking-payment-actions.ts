@@ -186,7 +186,6 @@ export class BookingPaymentActions extends LitElement {
   /** The screen's list, read again after a refusal that the payments changed. */
   @property({ attribute: false }) bookings: readonly Booking[] = [];
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
-  /** The day the screen shows. */
   @property({ attribute: false }) date = "";
   @state() private sending: Choice | null = null;
   @state() private error = "";
