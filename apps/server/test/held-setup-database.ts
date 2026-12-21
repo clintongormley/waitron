@@ -142,7 +142,6 @@ export async function heldSetup(options: HeldSetupOptions = {}): Promise<HeldSet
       },
       persistTrading: async (settings) => {
         if (options.tradingSettings === true) await writeTradingEnv(f.roots.stateDir, settings);
-        if (status === "committed") throw new Error("injected publication failure");
       },
       requestRestart: () => {},
       assertFiscalReady: async () => {},
@@ -163,6 +162,13 @@ export async function heldSetup(options: HeldSetupOptions = {}): Promise<HeldSet
             pfxBase64: issued.pfx.toString("base64"),
             passphrase: issued.passphrase,
           };
+    const update = host.store.update.bind(host.store);
+    if (status === "committed")
+      host.store.update = async (...args) => {
+        if (args[2].kind !== "publication") return update(...args);
+        host.store.update = update;
+        throw new Error("injected publication failure");
+      };
     const activated = await secureSetupPost(app, "/setup-api/provision", {
       method: "POST",
       headers: {
