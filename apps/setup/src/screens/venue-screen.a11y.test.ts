@@ -60,7 +60,7 @@ describe.each(["light", "dark"] as const)("setup-venue-screen a11y (%s theme)", 
   it("has no violations with a server-refused field marked and explained", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>(
       "setup-venue-screen",
-      { invalidField: "seriesCode" },
+      { invalidField: "legalName" },
       theme,
     );
     expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);

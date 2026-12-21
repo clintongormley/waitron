@@ -93,6 +93,7 @@ import type { CloudField, CloudRestoreRetry } from "./screens/cloud-restore-scre
 import type { BucketField } from "./screens/restore-bucket-screen.js";
 import type { RestoreField } from "./screens/restore-screen.js";
 import type { ResetScreenOutcome } from "./screens/reset-screen.js";
+import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import { VENUE_SERVER_FIELDS } from "./server-fields.js";
 import { LocaleChangeController } from "./i18n/locale-controller.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
@@ -2261,6 +2262,14 @@ export class SetupApp extends LitElement {
   #mapProvisionError(error: ApiError, awaitingReply: boolean): void {
     const code = typeof error.code === "string" ? error.code : undefined;
     if (this.#mapFirstSetupError(error)) return;
+    if (
+      typeof error.params?.field === "string" &&
+      Object.hasOwn(DEFAULT_SERIES_CODES, error.params.field)
+    ) {
+      this.reviewError = say("shell.review.request_invalid");
+      this.screen = "review";
+      return;
+    }
     const refusal = venueRefusal(error);
     if (refusal !== undefined) {
       this.#backToVenue(refusal);
