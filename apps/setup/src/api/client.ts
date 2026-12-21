@@ -982,7 +982,7 @@ export class SetupApi {
     owner: FirstSetupOwner,
     module: string,
     proposal: unknown,
-    reconfirmation: string,
+    reconfirmation?: string,
   ): Promise<FirstSetupUpdate & { preparation?: unknown }> {
     return this.#request(
       "/setup-api/first-setup/candidates",

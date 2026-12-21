@@ -19,8 +19,7 @@ export interface InitialSetupActions {
   ): Promise<void>;
   confirmRecoveryDocument?(value: InitialSetupRecoveryReference): Promise<void>;
   preparation?(proposal: unknown): Promise<unknown>;
-  /** The host calls beforePassword just before opening a password prompt. */
-  candidates(proposal: unknown, beforePassword?: () => Promise<void>): Promise<unknown>;
+  candidates(proposal: unknown, proof?: "browser-owner"): Promise<unknown>;
   request(): Promise<unknown>;
   importInput(input: unknown): Promise<unknown>;
   enrol(publicKey: unknown, comparison: unknown): Promise<void>;

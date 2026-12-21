@@ -512,10 +512,25 @@ export class FirstSetupSession {
    * A waiting answer leaves the password grant unspent, so it is kept in memory for the next call;
    * `password` is asked only when no grant is held, or once more when the server refuses a held one.
    */
-  candidates(module: string, proposal: unknown, password: () => Promise<string>): Promise<unknown> {
+  candidates(
+    module: string,
+    proposal: unknown,
+    password: "browser-owner" | (() => Promise<string>),
+  ): Promise<unknown> {
     return this.#run(async (current) => {
       this.#module(module);
       const owner = this.#owner();
+      if (password === "browser-owner") {
+        try {
+          const result = await this.#api.firstSetupCandidates(owner, module, proposal);
+          current();
+          this.#acceptState(result.state);
+          return result.preparation;
+        } catch (error) {
+          this.#needsRefresh = true;
+          throw error;
+        }
+      }
       const reconfirm = async () => {
         const typed = await password();
         current();
