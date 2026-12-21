@@ -1479,11 +1479,17 @@ describe("the corrective invoice's paper", () => {
       onTestFinished(() => {
         printReadFault.on = false;
       });
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
       const filed = await fileNow(id, fileBody());
       expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
       const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
       expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
       expect(filed.json).not.toHaveProperty("receiptPrint");
+      expect(warned).toHaveBeenCalledWith(
+        "receipt.optional_document_failed",
+        expect.objectContaining({ operation: "readFilingReceiptPrint" }),
+      );
     }));
 
   it("a lost answer read again carries it, thisDevice false for another till", () =>

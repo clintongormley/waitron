@@ -275,6 +275,34 @@ describe("the deposit's card refund failing, then File now", () => {
     }
   });
 
+  it("answers how the deposit's newest credit printed, not a credit it had before the ticket's correction", async () => {
+    await letTheTillPrintReceipts(venue());
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await giveBack(advanceId, "5.00");
+    const [older] = await correctivesAgainst(advanceId);
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${older!.id}`);
+    await payRest(billId, "54.50");
+    const saleId = await restId(billId);
+    const body = await pressBody(saleId, "55.00");
+
+    expect((await press(saleId, body)).status).toBe(200);
+    const [, newer] = await correctivesAgainst(advanceId);
+    const ticket = (await correctivesAgainst(saleId)).at(-1)!;
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${ticket.id}`);
+    venue().db.run(sql`update print_jobs set status = 'failed' where sale_id = ${newer!.id}`);
+    expect(
+      venue().db.all(
+        sql`select status from print_jobs where sale_id in (${older!.id}, ${newer!.id}, ${ticket.id})
+            order by status`,
+      ),
+    ).toEqual([{ status: "done" }, { status: "done" }, { status: "failed" }]);
+
+    expect((await press(saleId, body)).json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "failed" } }],
+    });
+  });
+
   it("answers failed when the deposit's credit failed to print though the ticket's correction is still queued", async () => {
     const { saleId, advanceId, card } = await filedForOwnMoney();
     await letTheTillPrintReceipts(venue());
