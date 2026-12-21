@@ -3,7 +3,7 @@ import "@waitron/dashboard-modules";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { bookedReason } from "./floor-plan-booked.js";
 
-const sentence = "Move or cancel this table’s bookings before deleting it.";
+const sentence = "This table has bookings.";
 
 let originalLocale = currentLocale();
 beforeEach(() => {

@@ -209,7 +209,7 @@ it("refuses to delete the style this tab has chosen but not saved, without askin
   const { el, manageCustomerStyle } = await mount({ savedStyleId: null });
   await button("Delete…").click();
   await vi.waitFor(async () =>
-    expect(await messageOf(el)).toBe("Choose another style on this tab before deleting Terrace."),
+    expect(await messageOf(el)).toBe("Terrace is selected on this tab."),
   );
   expect(deleteDialog().query()).toBeNull();
   await expect.element(styleChoice("Terrace")).toBeVisible();
@@ -219,13 +219,12 @@ it("refuses to delete the style this tab has chosen but not saved, without askin
 it.each([
   {
     refusal: { code: "customer_menu.style_in_use", params: { menus: ["Lunch", "Brunch"] } },
-    words: "Save another style for Lunch and Brunch before deleting this one.",
+    words: "This style is still in use on Lunch and Brunch.",
     blocked: true,
   },
   {
     refusal: { code: "customer_menu.style_is_default", params: { menus: ["Lunch"] } },
-    words:
-      "Make another style the venue default. Check Lunch and save a different style for any menu still using this one.",
+    words: "This is the venue’s default style and is still in use on Lunch.",
     blocked: true,
   },
   {
