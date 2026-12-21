@@ -10,6 +10,9 @@ import {
   refuseDiscountsNotHolding,
 } from "./bill-discounts-crystallise.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
+import { closeEmptyBill } from "./bill-close.js";
+import { endCancelledBill } from "./cancelled-bill.js";
+import { readBillEditState } from "./bill-editing.js";
 import { partyOfOrder } from "./parties.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { moveOrderLines } from "./working-order-transfer.js";
@@ -24,6 +27,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { createTable } from "./testing/live-table.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { commandFor } from "./testing/party-venue.js";
 import { combineParties, joinTables, splitTable } from "./testing/table-action-fixture.js";
 
@@ -83,6 +87,18 @@ async function move(
     moveDishes(tx, venue.cfg, fromBillId, toBillId, lineIds, sent),
   );
   return billId;
+}
+
+/** Merges `fromBillId` of `partyId` into `intoBillId`, with the waiter's answer
+ * `originalDiscounts` when given. */
+async function merge(
+  partyId: string,
+  intoBillId: string,
+  fromBillId: string,
+  originalDiscounts?: OriginalDiscounts,
+) {
+  const sent = { ...(await command(partyId)), partyId, originalDiscounts };
+  await inTx(venue, (tx) => mergeBills(tx, venue.cfg, intoBillId, fromBillId, sent));
 }
 
 /** What the bill shows: its total, what its held discounts take off, and each one it holds, on
@@ -313,20 +329,6 @@ describe("a whole-bill discount when dishes move to a bill that already exists",
     });
   });
 
-  it("takes only the 10% of the bill it joins off a 9.00 Pizza, which ends at 8.10 beside a 12.00 Burger", async () => {
-    const { partyId, billId, line, other } = await twoBills();
-    await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
-    await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: other }));
-
-    await move(partyId, billId, other, [line.Pizza!]);
-
-    expect(await shown(other)).toEqual({
-      total: "18.90",
-      takes: 210,
-      held: [onBill({ action: "discount_percent", percentBp: 1000, amount: null })],
-    });
-  });
-
   describe("into a bill holding 10% off the whole bill", () => {
     /** The two bills, each holding 10% off the whole bill, or the first `firstHeld` instead. */
     async function bothDiscounted(firstHeld: Partial<typeof tenEuros> = {}) {
@@ -337,6 +339,14 @@ describe("a whole-bill discount when dishes move to a bill that already exists",
       await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: bills.other }));
       return bills;
     }
+
+    it("takes only the bill's 10% off a 9.00 Pizza when the waiter answers nothing: 8.10 beside the Burger's 10.80", async () => {
+      const { partyId, billId, line, other } = await bothDiscounted();
+
+      await move(partyId, billId, other, [line.Pizza!]);
+
+      expect(await shown(other)).toEqual({ total: "18.90", takes: 210, held: [tenPercent] });
+    });
 
     it("drops the Pizza's share when the waiter discards it: 8.10 beside the Burger's 10.80", async () => {
       const { partyId, billId, line, other } = await bothDiscounted();
@@ -533,6 +543,31 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
     expect((await shown(billId)).total).toBe("28.00");
   });
 
+  it.each([undefined, "discard"] as const)(
+    "gives the Pizza's 1.80 of 10.00 off back to its bill when it moves on into a bill holding 10%, the waiter answering %s",
+    async (originalDiscounts) => {
+      const bill = await fiftyEuroBill([{ name: "Burger" }, { name: "Bread" }]);
+      const { partyId, billId, line } = bill;
+      const plain = await move(partyId, billId, null, [line.Burger!]);
+      const tenOff = await move(partyId, billId, null, [line.Bread!]);
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: tenOff }));
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId, ...tenEuros }));
+      await move(partyId, billId, plain, [line.Pizza!]);
+      expect((await shown(plain)).held).toEqual([shareOn("Pizza", 180)]);
+
+      await move(partyId, plain, tenOff, [line.Pizza!], originalDiscounts);
+
+      expect(await shown(billId)).toEqual({
+        total: "31.00",
+        takes: 1000,
+        held: [onBill(tenEuros)],
+      });
+      // The Bread 2.50 and the Pizza 9.00, less 10%.
+      expect(await shown(tenOff)).toEqual({ total: "10.35", takes: 115, held: [tenPercent] });
+      expect(await shown(plain)).toEqual({ total: "12.00", takes: 0, held: [] });
+    },
+  );
+
   it("still puts the share on each dish as an amount when they move on to a third bill", async () => {
     const { partyId, billId, line, other } = await twoBills();
     await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
@@ -607,23 +642,89 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
     await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
 
     const newBill = await move(partyId, billId, null, [line.Pizza!, line.Soup!]);
-    const sent = { ...(await command(partyId)), partyId };
-    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, billId, newBill, sent));
+    await merge(partyId, billId, newBill);
 
     expect(await shown(billId)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
   });
 
-  it("takes 10% once on the bill holding a copy when the percentage first given was removed", async () => {
-    const { partyId, billId, line } = await fiftyEuroBill();
-    const given = await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
-    const one = await move(partyId, billId, null, [line.Pizza!]);
-    const two = await move(partyId, billId, null, [line.Soup!]);
-    await inTx(venue, (tx) => deletePendingDiscounts(tx, [given]));
+  it.each([undefined, "keep"] as const)(
+    "takes 10% once on the bill holding a copy when the percentage first given was removed, the waiter answering %s",
+    async (originalDiscounts) => {
+      const { partyId, billId, line } = await fiftyEuroBill();
+      const given = await inTx(venue, (tx) =>
+        holdDiscount(tx, giver(), { workingOrderId: billId }),
+      );
+      const one = await move(partyId, billId, null, [line.Pizza!]);
+      const two = await move(partyId, billId, null, [line.Soup!]);
+      await inTx(venue, (tx) => deletePendingDiscounts(tx, [given]));
 
-    await move(partyId, one, two, [line.Pizza!]);
+      await move(partyId, one, two, [line.Pizza!], originalDiscounts);
 
-    expect(await shown(two)).toEqual({ total: "13.50", takes: 150, held: [tenPercent] });
-  });
+      expect(await shown(two)).toEqual({ total: "13.50", takes: 150, held: [tenPercent] });
+    },
+  );
+
+  it.each(
+    (["closed", "cancelled"] as const).flatMap((ending) =>
+      ([undefined, "keep"] as const).map((answer) => [ending, answer] as const),
+    ),
+  )(
+    "takes 10% once when the bill first given it is emptied and %s and one copy's dish follows the other's, the waiter answering %s",
+    async (ending, originalDiscounts) => {
+      const { partyId, billId, line } = await fiftyEuroBill();
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
+      const one = await move(partyId, billId, null, [line.Pizza!]);
+      const two = await move(partyId, billId, null, [line.Soup!]);
+      await move(partyId, billId, two, [line.Steak!, line.Salad!]);
+      const sent = await command(partyId);
+      await inTx(venue, async (tx) => {
+        if (ending === "cancelled") {
+          await endCancelledBill(tx, venue.cfg, { billId, partyId }, undefined);
+          return;
+        }
+        await closeEmptyBill(tx, venue.cfg, billId, {
+          ...sent,
+          partyId,
+          expectedEdits: [await readBillEditState(tx, billId)],
+          admission: testTradingAdmission(),
+        });
+      });
+
+      await move(partyId, one, two, [line.Pizza!], originalDiscounts);
+
+      expect(await shown(two)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
+    },
+  );
+
+  it.each([undefined, "keep"] as const)(
+    "takes 10% once when the bill first given it merged into one copy's bill and the other copy's dish follows, the waiter answering %s",
+    async (originalDiscounts) => {
+      const { partyId, billId, line } = await fiftyEuroBill();
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
+      const one = await move(partyId, billId, null, [line.Pizza!]);
+      const two = await move(partyId, billId, null, [line.Soup!]);
+      await merge(partyId, two, billId);
+
+      await move(partyId, one, two, [line.Pizza!], originalDiscounts);
+
+      expect(await shown(two)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
+    },
+  );
+
+  it.each([undefined, "keep"] as const)(
+    "takes 10% once when the bill first given it merged into the Pizza's copy's bill and the Soup follows, the waiter answering %s",
+    async (originalDiscounts) => {
+      const { partyId, billId, line } = await fiftyEuroBill();
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
+      const one = await move(partyId, billId, null, [line.Pizza!]);
+      const two = await move(partyId, billId, null, [line.Soup!]);
+      await merge(partyId, one, billId);
+
+      await move(partyId, two, one, [line.Soup!], originalDiscounts);
+
+      expect(await shown(one)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
+    },
+  );
 });
 
 describe("10% coming back to the bill holding it, or a copy of it, when the waiter keeps the original discounts", () => {
@@ -704,8 +805,7 @@ describe("10% coming back to the bill holding it, or a copy of it, when the wait
     const { partyId, billId, line } = await tenPercentOff();
 
     const newBill = await move(partyId, billId, null, [line.Pizza!, line.Soup!]);
-    const sent = { ...(await command(partyId)), partyId, originalDiscounts: "keep" as const };
-    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, billId, newBill, sent));
+    await merge(partyId, billId, newBill, "keep");
 
     expect(await shown(billId)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
   });
@@ -814,7 +914,7 @@ describe("a table split's loose dishes from several bills (D9)", () => {
     expect(await shown(party.first)).toEqual({ total: "22.50", takes: 250, held: [tenPercent] });
   });
 
-  it("drops the Soup's share of 20% when it moves on into a bill holding its own 10%, which alone covers it", async () => {
+  it("drops the Soup's share of 20% when the waiter answers nothing on moving into a bill holding its own 10%", async () => {
     const party = await twoDiscountedBills();
     const newBill = await splitOff(party, [
       { billId: party.first, lineIds: [party.line.Pizza!] },
@@ -851,19 +951,28 @@ describe("a table split's loose dishes from several bills (D9)", () => {
     });
   });
 
-  it("drops the Pizza's share of 10% when it comes back to the bill holding that 10%, kept or not", async () => {
-    const party = await twoDiscountedBills();
-    const newBill = await splitOff(party, [
-      { billId: party.first, lineIds: [party.line.Pizza!] },
-      { billId: party.second, lineIds: [party.line.Soup!] },
-    ]);
+  it.each([undefined, "keep"] as const)(
+    "drops the Pizza's share of 10% when it comes back to the bill holding that 10%, the waiter answering %s",
+    async (originalDiscounts) => {
+      const party = await twoDiscountedBills();
+      const newBill = await splitOff(party, [
+        { billId: party.first, lineIds: [party.line.Pizza!] },
+        { billId: party.second, lineIds: [party.line.Soup!] },
+      ]);
 
-    await move(await rejoin(party, newBill), newBill, party.first, [party.line.Pizza!], "keep");
+      await move(
+        await rejoin(party, newBill),
+        newBill,
+        party.first,
+        [party.line.Pizza!],
+        originalDiscounts,
+      );
 
-    const tenPercent = onBill({ action: "discount_percent", percentBp: 1000, amount: null });
-    // The Steak (25.00) and the Pizza (9.00), less 10% once.
-    expect(await shown(party.first)).toEqual({ total: "30.60", takes: 340, held: [tenPercent] });
-  });
+      const tenPercent = onBill({ action: "discount_percent", percentBp: 1000, amount: null });
+      // The Steak (25.00) and the Pizza (9.00), less 10% once.
+      expect(await shown(party.first)).toEqual({ total: "30.60", takes: 340, held: [tenPercent] });
+    },
+  );
 
   it("keeps the Pizza's share of 10% when it moves on into a bill with no discount", async () => {
     const party = await twoDiscountedBills(null);
@@ -915,16 +1024,6 @@ describe("merging a bill holding a whole-bill discount into one holding its own"
     const other = await move(bill.partyId, bill.billId, null, [bill.line.Burger!]);
     await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: other, ...held }));
     return { ...bill, other };
-  }
-
-  async function merge(
-    partyId: string,
-    intoBillId: string,
-    fromBillId: string,
-    originalDiscounts?: OriginalDiscounts,
-  ) {
-    const sent = { ...(await command(partyId)), partyId, originalDiscounts };
-    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, intoBillId, fromBillId, sent));
   }
 
   const oneEuroOff = onBill({ ...tenEuros, amount: 100 });
@@ -980,6 +1079,26 @@ describe("merging a bill holding a whole-bill discount into one holding its own"
     expect(await shown(other)).toEqual({ total: "55.80", takes: 620, held: [tenPercent] });
     expect(await discountsHeldOn(venue, billId)).toEqual([]);
   });
+
+  it.each([undefined, "discard"] as const)(
+    "gives a merged bill's 3.00 share of 10.00 off back to the bill holding the 10.00 when it merges into a bill holding 10%, the waiter answering %s",
+    async (originalDiscounts) => {
+      const { partyId, billId, line, other } = await twoDiscountedBills({});
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId, ...tenEuros }));
+      const newBill = await move(partyId, billId, null, [line.Pizza!, line.Soup!]);
+      expect((await shown(newBill)).held).toEqual([onBill({ ...tenEuros, amount: 300 })]);
+
+      await merge(partyId, other, newBill, originalDiscounts);
+
+      expect(await shown(billId)).toEqual({
+        total: "25.00",
+        takes: 1000,
+        held: [onBill(tenEuros)],
+      });
+      // The Burger 12.00, the Pizza 9.00 and the Soup 6.00, less 10%.
+      expect(await shown(other)).toEqual({ total: "24.30", takes: 270, held: [tenPercent] });
+    },
+  );
 
   it("keeps the merged bill's 10.00 on its dishes when the waiter keeps it, the bill's own 10% on top", async () => {
     const { partyId, billId, other } = await twoDiscountedBills({});

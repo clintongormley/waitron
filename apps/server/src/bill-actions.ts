@@ -1,3 +1,4 @@
+import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { newId, workingOrderLines, workingOrders } from "@waitron/db";
@@ -18,6 +19,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { requireBillEditors } from "./bill-editing.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import {
+  giveAmountSharesBack,
   setMenusHeldWhole,
   type DiscountMove,
   type OriginalDiscounts,
@@ -203,6 +205,8 @@ export async function mergeCheckedBills(
   );
   await moveKitchenPrintLinks(tx, fromBillId, intoBillId);
   await bumpRevision(tx, [fromBillId, intoBillId]);
+  await giveAmountSharesBack(tx, fromBillId);
+  await deleteDiscountsHeldOn(tx, fromBillId);
   await tx
     .update(workingOrders)
     .set({ status: "abandoned" })

@@ -21,7 +21,7 @@ import {
 } from "./testing/bill-venue.js";
 import { openTillSession } from "./testing/session-device.js";
 import { readBillEditState } from "./bill-editing.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
+import { discountRowsHeldOn, holdTenPercent } from "./testing/bill-discounts.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 
@@ -275,13 +275,8 @@ describe("the bill action routes", () => {
     "%s: originalDiscounts %s between two bills each holding 10% off leaves %i share of the bill the dish left",
     async (route, originalDiscounts, shares) => {
       const { partyId, main, second } = await twoBills();
-      await inTx(venue, async (tx) => {
-        const [reason] = await listAdjustmentReasons(tx);
-        const giver = { reasonId: { complaint: reason!.id }, staffId: venue.operatorId };
-        for (const billId of [main, second]) {
-          await holdDiscount(tx, giver, { workingOrderId: billId });
-        }
-      });
+      const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+      for (const billId of [main, second]) await holdTenPercent(venue, reason!.id, billId);
       const into = route === "merge" ? main : second;
 
       const answer = await post(
@@ -294,11 +289,7 @@ describe("the bill action routes", () => {
       );
 
       expect(answer.status).toBeLessThan(300);
-      const held = venue.db.all<{ origin: string }>(sql`
-        select d.origin from bill_discounts d
-        join working_order_lines l on l.id = d.line_id
-        where l.working_order_id = ${into}
-      `);
+      const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, into));
       expect(held.filter(({ origin }) => origin === "bill_share")).toHaveLength(shares);
     },
   );

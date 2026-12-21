@@ -1,3 +1,4 @@
+import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -56,6 +57,7 @@ export async function closeEmptyBill(
   if (other === undefined) throw new AppError("bill.last_bill", { workingOrderId: billId });
 
   await bumpRevision(tx, [billId]);
+  await deleteDiscountsHeldOn(tx, billId);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   return { state: "bill_closed" };

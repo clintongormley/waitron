@@ -17,6 +17,7 @@ import { policySnapshotOf } from "./policy.js";
 import {
   approvePendingDiscounts,
   copyPendingDiscountsToParts,
+  deleteDiscountsHeldOn,
   deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
@@ -417,6 +418,85 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect(await held([middle])).toEqual([]);
   });
 
+  it("makes one copy of a deleted whole-bill percentage the percentage its other copies and dish shares are shared from", async () => {
+    const [source, one, two, three] = [await bill(), await bill(), await bill(), await bill()];
+    const given = await give({ workingOrderId: source });
+    const copies = [
+      await give({ workingOrderId: one, sharedFrom: given }),
+      await give({ workingOrderId: two, sharedFrom: given }),
+    ].sort((a, b) => a.localeCompare(b));
+    const onDish = await give({
+      lineId: await burger(three),
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+      ...amountOff(100),
+      sharedFrom: given,
+    });
+
+    await inTx((tx) => deletePendingDiscounts(tx, [given]));
+
+    const [heir, other] = copies;
+    expect(await held([one, two, three])).toEqual(
+      expect.arrayContaining([
+        { id: heir, billId: expect.any(String), amount: null, sharedFrom: null },
+        { id: other, billId: expect.any(String), amount: null, sharedFrom: heir },
+        { id: onDish, billId: three, amount: 100, sharedFrom: heir },
+      ]),
+    );
+  });
+
+  it("links a deleted percentage's dish shares to nothing when no copy of it is left, and a copy deleted with it takes nothing", async () => {
+    const [source, one, three] = [await bill(), await bill(), await bill()];
+    const given = await give({ workingOrderId: source });
+    const copy = await give({ workingOrderId: one, sharedFrom: given });
+    const onDish = await give({
+      lineId: await burger(three),
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+      ...amountOff(100),
+      sharedFrom: given,
+    });
+
+    await inTx((tx) => deletePendingDiscounts(tx, [given, copy]));
+
+    expect(await held([source, one, three])).toEqual([
+      { id: onDish, billId: three, amount: 100, sharedFrom: null },
+    ]);
+  });
+
+  it("links the shares of a deleted share past every row deleted with it", async () => {
+    const [source, middle, last, target] = [await bill(), await bill(), await bill(), await bill()];
+    const from = await give({ workingOrderId: source, ...amountOff(1000) });
+    const [toMiddle, toLast, toTarget] = [
+      await values({ workingOrderId: middle }),
+      await values({ workingOrderId: last }),
+      await values({ workingOrderId: target }),
+    ];
+    const share = await inTx((tx) => moveShare(tx, from, 300, toMiddle));
+    const part = await inTx((tx) => moveShare(tx, share, 200, toLast));
+    const end = await inTx((tx) => moveShare(tx, part, 100, toTarget));
+
+    await inTx((tx) => deletePendingDiscounts(tx, [share, part]));
+
+    expect(await held([source, target])).toEqual([
+      { id: from, billId: source, amount: 700, sharedFrom: null },
+      { id: end, billId: target, amount: 100, sharedFrom: from },
+    ]);
+  });
+
+  it("deletes a bill's own discounts and its lines', and no other bill's, linking their copies as a delete does", async () => {
+    const [order, other] = [await bill(), await bill()];
+    const given = await give({ workingOrderId: order });
+    await give({ lineId: await burger(order) });
+    const copy = await give({ workingOrderId: other, sharedFrom: given });
+
+    await inTx((tx) => deleteDiscountsHeldOn(tx, order));
+
+    expect(await held([order, other])).toEqual([
+      { id: copy, billId: other, amount: null, sharedFrom: null },
+    ]);
+  });
+
   it("sets an amount row to a new total, refusing a row that is not an amount and a total of nothing or of more than it holds", async () => {
     const order = await bill();
     const percent = await give({ workingOrderId: order });
@@ -451,7 +531,7 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
       { id: second, amount: 100 },
       { id: third, amount: 1 },
     ];
-    expect(await statementsOf((tx) => setDiscountTotal(tx, rows, 201))).toBe(2);
+    expect(await statementsOf((tx) => setDiscountTotal(tx, rows, 201))).toBe(3);
     expect(await held([order])).toEqual([
       { id: first, billId: order, amount: 151, sharedFrom: null },
       { id: second, billId: order, amount: 50, sharedFrom: null },

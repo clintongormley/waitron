@@ -1,3 +1,4 @@
+import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { carryMergeInvoice, type MergeInvoices } from "./merge-invoice.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
@@ -421,6 +422,7 @@ export async function abandonPlacedOrder(
     "VOID",
   );
 
+  await deleteDiscountsHeldOn(tx, id);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, id));
 }
 /** Withdraws the order's pending department transfers and records its cancellation. */

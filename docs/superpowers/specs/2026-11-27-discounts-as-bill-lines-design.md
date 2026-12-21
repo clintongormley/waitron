@@ -266,7 +266,9 @@ transferred to a new bill, the 10% discount goes with them").
   - If it holds a whole-bill percentage, the waiter chooses whether the moved dishes keep their
     shares of their old bills' whole-bill discounts. Keep: the shares stay and the bill's percentage
     applies on top (a 9.00 Pizza with a 0.90 share joining a bill with 10% off ends at 7.29).
-    Discard: the shares go (the Pizza ends at 8.10), and the old bill keeps all of an amount. No
+    Discard: the shares go (the Pizza ends at 8.10), and the old bill keeps all of an amount; a
+    share of an amount that a dish carries from an earlier move, or that a merged bill holds, goes
+    back into that amount while any bill still holds it. No
     answer counts as Discard; the till does not ask yet.
   - A discount given on the dish itself always moves with it, whatever the answer.
   - A discount coming home adds nothing and is never asked about. A copy of a percentage, or a share
@@ -274,8 +276,9 @@ transferred to a new bill, the 10% discount goes with them").
     meeting that amount goes back into it: the part its bill no longer charges for, all of it when
     that bill is left charging nothing. So after two dishes go out and come back, by any route, 10%
     off a 50.00 bill still asks 45.00 and 10.00 off still asks 40.00. Copies are recognised through
-    the percentage first given; once that percentage is removed, its copies no longer recognise
-    each other, and only Discard keeps them from both applying.
+    the percentage first given; when staff remove it, or its bill is merged, closed or cancelled,
+    one of its copies takes its place. A percentage Reopen to split gives again is not recognised
+    as a copy, so a dish coming back from it with Keep takes the percentage twice.
 
   Pinned by `apps/server/src/bill-discounts-moves.test.ts`._
 - A **card declined** in Pay for items puts the items back (`putItemsBack`,

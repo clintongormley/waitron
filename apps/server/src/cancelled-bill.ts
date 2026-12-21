@@ -1,3 +1,4 @@
+import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { eq, sql } from "drizzle-orm";
 import { orderAmendments, workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -33,6 +34,7 @@ export async function endCancelledBill(
   { billId, partyId }: { billId: string; partyId: string | null },
   log: Logger | undefined,
 ): Promise<void> {
+  await deleteDiscountsHeldOn(tx, billId);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
   await clearBillRequestIfPaid(tx, billId, log);
   if (partyId !== null && (await ensureFamilyBill(tx, cfg, partyId)))
