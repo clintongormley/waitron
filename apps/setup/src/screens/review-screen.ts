@@ -117,7 +117,6 @@ export class SetupReviewScreen extends LitElement {
   ];
 
   @property({ attribute: false }) draft: DeepPartial<ProvisionBody> = {};
-  @property({ type: Boolean }) usesAllocation = false;
 
   @property() backScreen: "venue" | "email" = "venue";
   @property() errorMessage?: string;
@@ -188,31 +187,6 @@ export class SetupReviewScreen extends LitElement {
             ${mode === "demo" ? nothing : this.#row("review.taxpayer_domicile", venue?.taxpayerDomicile, "summary-taxpayerDomicile")}
             ${this.#row("review.tax_id", venue?.taxId, "summary-taxId")}
             ${this.#row("review.country", venue?.country === undefined ? "—" : countryNameFor(venue.country, currentLocale()), "summary-country")}
-          `,
-        )}
-        ${this.#group(
-          "venue",
-          "review.group.venue",
-          "review.help.venue",
-          "venue",
-          html`
-            ${this.#row("review.venue_name", venue?.name, "summary-name")}
-            ${this.#row("review.staff_language", t(`venue.staff_language.${staffLanguage}`), "summary-staffLanguage")}
-            ${this.#row("review.address", joinRegisteredAddress({ street: venue?.addressLine1 ?? "", line2: venue?.addressLine2 ?? "", postalCode: venue?.postalCode ?? "", city: venue?.city ?? "", province: venue?.province ?? "" }, getCountryPack(venue?.country ?? "")) || "—", "summary-address")}
-            ${this.#row("review.invoice_locales", venue?.invoiceLocales?.map((locale) => (Object.hasOwn(RECEIPT_LANGUAGES, locale) ? t(RECEIPT_LANGUAGES[locale]!.selectionLabel) : locale)).join(", "), "summary-invoiceLocales")}
-            ${this.#row("review.day_cutover", venue?.dayCutover, "summary-dayCutover")}
-          `,
-        )}
-        ${this.#group(
-          "invoicing",
-          "review.group.invoicing",
-          "review.help.invoicing",
-          "venue",
-          html`
-            ${this.#row(this.usesAllocation ? "review.series_base" : "review.series", venue?.seriesCode, "summary-seriesCode")}
-            ${this.#row(this.usesAllocation ? "review.full_series_base" : "review.full_series", venue?.fullSeriesCode, "summary-fullSeriesCode")}
-            ${this.#row(this.usesAllocation ? "review.corrective_series_base" : "review.corrective_series", venue?.correctiveSeriesCode, "summary-correctiveSeriesCode")}
-            ${this.#row(this.usesAllocation ? "review.full_corrective_series_base" : "review.full_corrective_series", venue?.fullCorrectiveSeriesCode, "summary-fullCorrectiveSeriesCode")}
             ${
               mode === "demo"
                 ? nothing
@@ -229,6 +203,19 @@ export class SetupReviewScreen extends LitElement {
                       >
                     </dd>`
             }
+          `,
+        )}
+        ${this.#group(
+          "venue",
+          "review.group.venue",
+          "review.help.venue",
+          "venue",
+          html`
+            ${this.#row("review.venue_name", venue?.name, "summary-name")}
+            ${this.#row("review.staff_language", t(`venue.staff_language.${staffLanguage}`), "summary-staffLanguage")}
+            ${this.#row("review.address", joinRegisteredAddress({ street: venue?.addressLine1 ?? "", line2: venue?.addressLine2 ?? "", postalCode: venue?.postalCode ?? "", city: venue?.city ?? "", province: venue?.province ?? "" }, getCountryPack(venue?.country ?? "")) || "—", "summary-address")}
+            ${this.#row("review.invoice_locales", venue?.invoiceLocales?.map((locale) => (Object.hasOwn(RECEIPT_LANGUAGES, locale) ? t(RECEIPT_LANGUAGES[locale]!.selectionLabel) : locale)).join(", "), "summary-invoiceLocales")}
+            ${this.#row("review.day_cutover", venue?.dayCutover, "summary-dayCutover")}
           `,
         )}
         ${this.#group(

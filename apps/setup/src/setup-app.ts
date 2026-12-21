@@ -3407,7 +3407,6 @@ export class SetupApp extends LitElement {
       case "review":
         return html`<setup-review-screen
           data-test="screen-review"
-          .usesAllocation=${this.#firstSession !== undefined}
           .backScreen=${(this.draft.mode === "live" || this.draft.mode === "prepare") && !this.developmentMode ? "email" : "venue"}
           .draft=${this.draft}
           .errorMessage=${this.reviewError?.()}
