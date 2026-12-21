@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
+import { firstHourStrings } from "./first-hour.js";
 import { FISCAL_SETUP } from "@waitron/fiscal-verifactu/setup";
 const instant = Date.parse("2026-10-18T12:30:00Z");
 const clock = {
@@ -222,10 +223,10 @@ const remaining = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=remaining]")?.textContent?.trim();
 const actionsOf = (calls: { action: string; value?: unknown }[]) =>
   calls.map((c) => (c.action === "prepare" ? (c.value as { action: string }).action : c.action));
-const WHY_WAIT = "Waiting to confirm the time, so no invoice series is ever repeated.";
+const WHY_WAIT = "Waiting to confirm this box's time before the venue starts.";
 const NOTHING_TO_DO = "Nothing to do; keep this page open.";
 const WHY_SECOND =
-  "So no invoice series is ever repeated, the box checks its time over the internet, or you confirm it against this device's time.";
+  "Before the venue starts here, the box checks its time over the internet, or you confirm it against this device's time.";
 const ON_BOX = "This screen is on the box itself, so it does not count.";
 const SETUP_DO =
   "Let the box keep its time over the internet, or open this page on a phone or till on the venue's network and enter the setup password.";
@@ -315,7 +316,7 @@ it("requires the scope confirmation then imports only selected server input", as
     { action: "candidates", value: { comparisonId: "comparison-2" } },
   ]);
   for (const code of ["A-0CSQW", "FF-0CSQW", "R-0CSQW", "RF-0CSQW"])
-    expect(el.shadowRoot!.textContent).toContain(code);
+    expect(el.shadowRoot!.textContent).not.toContain(code);
   expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull();
   const chosen = el.shadowRoot!.querySelector("[data-test=selected-hour] h2");
   expect(chosen).not.toBeNull();
@@ -699,6 +700,12 @@ it("with the tick and the clocks agreeing, nothing asks for the series until Pro
     vi.useRealTimers();
   }
 });
+it.each(Object.entries(firstHourStrings))(
+  "%s keeps invoice series out of first setup messages",
+  (_, words) => {
+    expect(Object.values(words).join(" ")).not.toMatch(/s[eè]rie/i);
+  },
+);
 it.each(["en", "es"] as const)(
   "%s: no line says Waitron will start the series, before Proceed or during the wait after it",
   async (locale) => {
@@ -710,12 +717,10 @@ it.each(["en", "es"] as const)(
     try {
       const { el } = await mount({ locale, select: async () => answers.shift() });
       await ready(el);
-      expect(text(el)).not.toContain("start this box's invoice series");
-      expect(text(el)).not.toContain("las series de facturas de este servidor");
+      expect(text(el)).not.toMatch(/s[eè]rie/i);
       await proceed(el);
       await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
-      expect(text(el)).not.toContain("start this box's invoice series");
-      expect(text(el)).not.toContain("las series de facturas de este servidor");
+      expect(text(el)).not.toMatch(/s[eè]rie/i);
     } finally {
       vi.useRealTimers();
     }
@@ -907,7 +912,7 @@ it("a later minute allowed from beyond the date range is explained without a tim
   await proceed(el);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=minute-not-later]")?.textContent?.trim()).toBe(
-      "The invoice series cannot be created yet: this box's clock is earlier than a time it has already used for invoice series.",
+      "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
     ),
   );
 });
@@ -927,7 +932,7 @@ it("a later minute in use is explained and does not count down", async () => {
     await proceed(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
-        "The invoice series cannot be created yet: this box's clock is earlier than a time it has already used for invoice series.",
+        "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
       ),
     );
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
@@ -965,16 +970,16 @@ it("a minute in use shows one countdown, checks again quietly and keeps saying w
         .trim();
     await vi.waitFor(() =>
       expect(taken()).toBe(
-        "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
+        "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
       ),
     );
     expect(remaining(el)).toBe("03:00");
-    expect(text(el)).toContain("New invoice series in 03:00");
+    expect(text(el)).toContain("Continues in 03:00");
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
     await el.updateComplete;
     expect(taken()).toBe(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
+      "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
     );
     expect(remaining(el)).toBe("02:30");
     expect(el.shadowRoot!.querySelector("[data-test=minute-in-use]")).toBeNull();
@@ -1012,7 +1017,7 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     await el.updateComplete;
     expect(remaining(el)).toBe("02:29");
     expect(text(el)).toContain(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
+      "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
     );
     expect(el.shadowRoot!.querySelector("wt-form-actions")?.getAttribute("data-failed")).toBe(
       "false",
@@ -1022,7 +1027,7 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     await el.updateComplete;
     expect(remaining(el)).toBe("02:15");
     expect(text(el)).toContain(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
+      "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
     );
   } finally {
     vi.useRealTimers();
@@ -1723,46 +1728,13 @@ it("an answer it cannot read while waiting for a second clock shows the failure"
   }
 });
 it.each([
-  [
-    "en",
-    "We've created these invoice series:",
-    "Waitron cannot create invoice series for this date: it is outside the range the series codes cover.",
-    [
-      "A-0CSQW — Simplified invoices (tickets)",
-      "FF-0CSQW — Full invoices",
-      "R-0CSQW — Corrective receipts",
-      "RF-0CSQW — Corrective invoices",
-    ],
-  ],
-  [
-    "es",
-    "Hemos creado estas series de facturas:",
-    "Waitron no puede crear series de facturas para esta fecha: está fuera del rango que cubren los códigos de serie.",
-    [
-      "A-0CSQW — Facturas simplificadas (tickets)",
-      "FF-0CSQW — Facturas completas",
-      "R-0CSQW — Tickets rectificativos",
-      "RF-0CSQW — Facturas rectificativas",
-    ],
-  ],
-] as const)(
-  "%s labels say invoice series, list each code with what it is for and never the bare name",
-  async (locale, chosen, range, listed) => {
-    const { el } = await mount({ locale });
-    await ready(el);
-    await proceed(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
-    const result = el.shadowRoot!.querySelector("[data-test=selected-hour]")!;
-    expect(result.querySelector("h2")?.textContent?.trim()).toBe(chosen);
-    expect([...result.querySelectorAll("li")].map((li) => li.textContent?.trim())).toEqual(listed);
-    expect(text(el).replaceAll(/[A-Z]+-0CSQW/g, "")).not.toContain("0CSQW");
-    const blocked = await mount({ locale, decision: { ...clock, rangeBlocked: true } });
-    await vi.waitFor(() => expect(text(blocked.el)).toContain(range));
-  },
-);
-it("says in Spanish that the series code already exists, with the countdown", async () => {
+  ["en", "The date is outside the range Waitron supports."],
+  ["es", "La fecha está fuera del intervalo que admite Waitron."],
+] as const)("%s explains an unsupported date without mentioning series", async (locale, range) => {
+  const blocked = await mount({ locale, decision: { ...clock, rangeBlocked: true } });
+  await vi.waitFor(() => expect(text(blocked.el)).toContain(range));
+});
+it("says in Spanish that the venue must wait, with the countdown", async () => {
   const { el } = await mount({
     locale: "es",
     select: async () => {
@@ -1783,15 +1755,15 @@ it("says in Spanish that the series code already exists, with the countdown", as
     await proceed(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
-        "Este código de serie de facturas ya se ha usado. Waitron creará otro por sí solo cuando termine la cuenta atrás.",
+        "El servidor debe esperar un momento antes de iniciar el local. Sigue solo cuando termine la cuenta atrás.",
       ),
     );
-    expect(text(el)).toContain("Nueva serie de facturas en 03:00");
+    expect(text(el)).toContain("Sigue en 03:00");
   } finally {
     vi.useRealTimers();
   }
 });
-it("says in Spanish that the series cannot be made yet, with the plural verb", async () => {
+it("says in Spanish that the venue cannot start yet", async () => {
   const { el } = await mount({
     locale: "es",
     select: async () => {
@@ -1805,7 +1777,7 @@ it("says in Spanish that the series cannot be made yet, with the plural verb", a
   await proceed(el);
   await vi.waitFor(() =>
     expect(text(el)).toContain(
-      "Todavía no se pueden crear las series de facturas: la hora de este servidor es anterior a una hora que ya usó para series de facturas.",
+      "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
     ),
   );
 });
@@ -2004,7 +1976,9 @@ it.each<[string, string | undefined, boolean, () => Promise<LitElement>]>([
     false,
     async () => {
       const { el } = await mount({ decision: { ...clock, rangeBlocked: true } });
-      await vi.waitFor(() => expect(text(el)).toContain("Waitron cannot create invoice series"));
+      await vi.waitFor(() =>
+        expect(text(el)).toContain("The date is outside the range Waitron supports."),
+      );
       return el;
     },
   ],
@@ -2302,7 +2276,7 @@ it("Check again after Proceed carries on to the series once the clocks agree", a
   await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
   await shows(el, "selected-hour");
 });
-it("a taken minute's countdown says the code was used and makes the series at zero with no press", async () => {
+it("a taken minute's countdown explains the wait and makes the series at zero with no press", async () => {
   const answers: (() => unknown)[] = [
     () => {
       throw {
@@ -2324,9 +2298,9 @@ it("a taken minute's countdown says the code was used and makes the series at ze
     await proceed(el);
     await shows(el, "minute-taken");
     expect(el.shadowRoot!.querySelector("[data-test=minute-taken]")?.textContent?.trim()).toBe(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
+      "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
     );
-    expect(text(el)).toContain("New invoice series in 01:00");
+    expect(text(el)).toContain("Continues in 01:00");
     expect(action(el)).toBeUndefined();
     vi.advanceTimersByTime(60_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
@@ -2354,7 +2328,7 @@ it.each([
     const el = await pressed({ locale });
     await shows(el, "selected-hour");
     const section = el.shadowRoot!.querySelector(`section[aria-label="${heading}"]`)!;
-    expect(section.querySelector("h3")?.textContent?.trim()).toBe(heading);
+    expect(section.querySelector("h2")?.textContent?.trim()).toBe(heading);
     expect(section.querySelector("[data-test=pack-lead]")?.textContent?.trim()).toBe(lead);
     expect(section.querySelector("[data-test=pack-warning]")?.textContent?.trim()).toBe(warning);
   },
@@ -2743,13 +2717,14 @@ it.each(["en", "es"] as const)(
   },
 );
 it.each([
-  ["en", "We've created these invoice series:", "Show the master key"],
-  ["es", "Hemos creado estas series de facturas:", "Mostrar la clave maestra"],
+  ["en", "Recovery pack", "Show the master key"],
+  ["es", "Paquete de recuperación", "Mostrar la clave maestra"],
 ] as const)(
-  "%s: after Proceed the second screen lists the series, explains the pack and offers to show the master key",
+  "%s: after Proceed the second screen hides the series, explains the pack and offers to show the master key",
   async (locale, heading, show) => {
     const el = await pressed({ locale });
     await shows(el, "selected-hour");
+    expect(text(el)).not.toMatch(/series|0CSQW/i);
     expect(el.shadowRoot!.querySelector("[data-test=selected-hour] h2")?.textContent?.trim()).toBe(
       heading,
     );
@@ -2906,11 +2881,11 @@ it("a box that already agrees shows no line and makes the series", async () => {
 it.each([
   [
     "en",
-    "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
+    "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong.",
   ],
   [
     "es",
-    "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal.",
+    "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal.",
   ],
 ] as const)(
   "in %s a later minute after the set says this device's time is probably wrong",

@@ -39,7 +39,8 @@ import {
   detailRow,
   focusNewScreen,
 } from "./check-venue.js";
-import { seriesPurposeLabel, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
+import { emergencyClockWords } from "./recovery-hour-words.js";
+import { seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 interface Draft {
   reviewed: boolean;
@@ -74,6 +75,7 @@ const shippedFirstHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
+    rangeBlocked: "The date is outside the range Waitron supports.",
     place: "Place",
     confirmWhyProceedServer:
       "The box could not check its time over the internet. Check that the box's time below is right before you press Proceed.",
@@ -101,6 +103,7 @@ const shippedFirstHourStrings = {
   es: {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
+    rangeBlocked: "La fecha está fuera del intervalo que admite Waitron.",
     place: "Lugar",
     confirmWhyProceedServer:
       "El servidor no ha podido comprobar su hora por internet. Comprueba que la hora del servidor que aparece abajo es correcta antes de pulsar Continuar.",
@@ -130,6 +133,7 @@ const shippedFirstHourStrings = {
 export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string> = {
   ...clockWaitCa,
   ...checkVenueCa,
+  rangeBlocked: "La data queda fora de l’interval que admet Waitron.",
   place: "Local",
   confirmWhyProceedServer:
     "El servidor no ha pogut comprovar l’hora per internet. Comprova que l’hora del servidor que es mostra és correcta abans de prémer Continua.",
@@ -158,6 +162,7 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
 export const firstHourValencia = {
   ...clockWaitValencia,
   ...checkVenueValencia,
+  rangeBlocked: "La data queda fora de l’interval que admet Waitron.",
   secondClockDo:
     "Deixa que el servidor ajuste el rellotge per internet, o obri esta pàgina en un mòbil o una caixa de la xarxa del local i introduïx la contrasenya de configuració.",
   secondClockEnds:
@@ -168,11 +173,12 @@ export const firstHourValencia = {
   print: "Imprimix",
 } satisfies Partial<typeof firstHourCa>;
 
-export const firstHourStrings = {
+const translations = {
   ...shippedFirstHourStrings,
   "gl-ES": {
     ...clockWaitGl,
     ...checkVenueGl,
+    rangeBlocked: "A data está fóra do intervalo que admite Waitron.",
     place: "Local",
     confirmWhyProceedServer:
       "O servidor non puido comprobar a hora por internet. Comproba que a hora do servidor que se amosa é correcta antes de premer Continúa.",
@@ -199,6 +205,31 @@ export const firstHourStrings = {
   },
   "ca-ES": firstHourCa,
   "ca-ES-valencia": { ...firstHourCa, ...firstHourValencia },
+};
+
+function setupWords(locale: FiscalSetupLocale) {
+  const words = translations[locale];
+  const start = emergencyClockWords[locale];
+  return {
+    ...words,
+    chosen: words.next,
+    whyWait: start.whyWait,
+    whySecondClock: start.whySecondClock,
+    minuteTaken: start.minuteTaken,
+    newCodeIn: words.continuesIn,
+    later: start.later,
+    inUse: start.inUse,
+    deviceLater: start.deviceLater,
+    laterAfterSet: start.laterAfterSet,
+  };
+}
+
+export const firstHourStrings = {
+  en: setupWords("en"),
+  es: setupWords("es"),
+  "ca-ES": setupWords("ca-ES"),
+  "ca-ES-valencia": setupWords("ca-ES-valencia"),
+  "gl-ES": setupWords("gl-ES"),
 };
 
 @customElement("vf-first-setup-hour")
@@ -776,16 +807,10 @@ export class FirstSetupHour extends LitElement {
       }
     </wt-form-actions>`;
     if (result?.status === "selected")
-      return html`<section data-test="selected-hour" role="status">
-          <h2 tabindex="-1">${t.chosen}</h2>
-          <ul>
-            ${result.input.allocation.series.map(
-              (s) => html`<li>${s.code} — ${seriesPurposeLabel(s.purpose, this.locale)}</li>`,
-            )}
-          </ul>
-        </section>
-        <section aria-label=${t.next}>
-          <h3 data-test="pack-heading">${t.next}</h3>
+      return html`<section aria-label=${t.next}>
+          <div data-test="selected-hour" role="status">
+            <h2 data-test="pack-heading" tabindex="-1">${t.chosen}</h2>
+          </div>
           <p data-test="pack-lead">${t.packLead}</p>
           <p class="pack-warning" data-test="pack-warning">${t.packWarning}</p>
           ${
