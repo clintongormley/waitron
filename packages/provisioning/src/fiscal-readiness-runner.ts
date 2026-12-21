@@ -2,7 +2,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { recordSale } from "@waitron/core";
-import { openVenueDatabase, stampDeployment, type Database } from "@waitron/db";
+import { openVenueDatabase, readVenue, stampDeployment, type Database } from "@waitron/db";
 import type { KeyRing } from "@waitron/credentials";
 import { prepareIssueClock, type FiscalContribution, type TrustedClock } from "@waitron/fiscal";
 import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
@@ -45,7 +45,13 @@ async function testVenue(
       ...input,
     });
   }
-  return recoverProvisionedVenue(db, { venue, initialOperations }, modules);
+  // Shop edits do not change the fiscal binding or rename the isolated sample venue.
+  const saved = await readVenue(db);
+  return recoverProvisionedVenue(
+    db,
+    { venue: { ...venue, name: saved.name }, initialOperations },
+    modules,
+  );
 }
 
 export function fiscalReadinessDatabaseKey(input: FiscalReadinessInput): string {

@@ -107,7 +107,7 @@ it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
   await expect(submitFiscalReadiness(args)).resolves.toEqual({ status: "uncertain" });
   expect(sent).toBe(1);
   now.setMinutes(now.getMinutes() + 2);
-  const retry = await submitFiscalReadiness(args);
+  const retry = await submitFiscalReadiness({ ...args, venue: { ...venue, name: "Corrected" } });
   expect(sent).toBe(2);
   expect(retry).toEqual({ status: "accepted" });
 });
