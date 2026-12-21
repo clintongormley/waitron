@@ -364,8 +364,8 @@ describe("Orders routes", () => {
         lines: [
           {
             lineNo: 1,
-            name: "Descuento",
-            descriptions: { [venue.cfg.locale]: "Descuento" },
+            name: "Discount",
+            descriptions: { [venue.cfg.locale]: "Line discount" },
             quantity: "-1",
             unitPrice: "2.73",
             vatRate: "10.00",
