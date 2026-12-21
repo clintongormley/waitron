@@ -370,7 +370,7 @@ export class TillFindBillDialog extends LitElement {
                 <wt-combobox
                   preserve-order
                   name="outcome"
-                  .error=${this.attempted && !this.outcome ? t("bill_pay.outcome_required") : ""}
+                  .invalid=${this.attempted && !this.outcome}
                   required
                   search="never"
                   label=${t("bill_pay.confirm_outcome")}
@@ -383,7 +383,7 @@ export class TillFindBillDialog extends LitElement {
                   required
                   name="note"
                   .value=${this.note}
-                  .error=${this.attempted && !this.note.trim() ? t("bill_pay.note_required") : ""}
+                  .invalid=${this.attempted && !this.note.trim()}
                   label=${t("bill_pay.confirm_note")}
                   @wt-change=${(e: CustomEvent) => (this.note = e.detail.value)}
                 ></wt-input>

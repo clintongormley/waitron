@@ -181,8 +181,6 @@ export const catalanPay = {
   "bill_pay.count_paid": "Dona per pagat",
   "bill_pay.restored": "Compte restaurat",
   "bill_pay.confirm_note": "Nota sobre la confirmació del proveïdor",
-  "bill_pay.outcome_required": "Tria el resultat que ha confirmat el proveïdor.",
-  "bill_pay.note_required": "Escriu què ha confirmat el proveïdor.",
   "bill_pay.confirm_failed_payment_option": "Pagament no cobrat",
   "bill_pay.confirm_received_option": "Pagament rebut",
   "bill_pay.confirm_choose_outcome": "Tria un resultat",

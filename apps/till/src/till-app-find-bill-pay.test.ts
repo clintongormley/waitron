@@ -3593,10 +3593,10 @@ it("requires a note and PIN for the selected restored card and refreshes the amo
   expect(next.disabled).toBe(false);
   next.click();
   await flush(el);
-  expect(panel.querySelector("wt-combobox")!.error).toBe(
-    "Choose the outcome the provider confirmed.",
-  );
-  expect(panel.querySelector("wt-input")!.error).toBe("Enter what the provider confirmed.");
+  for (const field of [panel.querySelector("wt-combobox")!, panel.querySelector("wt-input")!]) {
+    expect(field.error).toBe("");
+    expect(field.invalid).toBe(true);
+  }
   await vi.waitFor(() => expect(panel.activeElement).toBe(panel.querySelector("wt-combobox")));
   emit(panel.querySelector("wt-combobox[name=outcome]")!, "wt-change", { value: "failed" });
   await flush(el);
