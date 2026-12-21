@@ -2206,8 +2206,16 @@ export class SetupApp extends LitElement {
       }
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
+        const retry = await this.#firstSession.canRetryPublication(error);
+        if (!this.isConnected || generation !== this.#rootGeneration) return;
+        const message = this.#describeFirstError(error, "activate");
+        if (retry) {
+          this.provisionMessage = message;
+          this.provisionCanRetry = true;
+          return;
+        }
         this.firstReady = false;
-        this.firstOwnerError = this.#describeFirstError(error, "activate");
+        this.firstOwnerError = message;
         this.screen = "first-owner";
       } else this.#mapProvisionError(error as ApiError, awaitingReply);
     }
