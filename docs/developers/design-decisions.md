@@ -56,7 +56,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 ## How long ago
 
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761, `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`). Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card").
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761, `~/waitron-campaign-shared/desk/done/20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`). Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 9 Dec 2026: "just now" in the first minute after Fired, in the order screen spec the owner approved (`2026-12-09-phone-order-screen-quieter-design.md` §8.3). The watcher, not the owner, confirmed it as an exception to "ago" (21 Dec 2026 03:13) and extended it to the Counter's Sent, under §10 of the same spec, and to Ready (21 Dec 2026 03:26, #6651).
 
 ## Durations
 
