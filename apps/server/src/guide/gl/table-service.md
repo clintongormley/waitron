@@ -2100,10 +2100,12 @@ substitúe o botón **Tarxeta** do lector.
 **Dar por pagado** en **Cobra** ou en **Mostrador**, podes deixar o pagamento con tarxeta pendente
 e contalo como pagado na conta. Se así queda cuberta toda a conta, en **Pagado** verás a tarxeta
 pendente sen marca de verificación. **Comproba de novo** segue consultando o pagamento orixinal.
-Se máis tarde se rexeita a tarxeta, abre a conta e cobra o que quede por pagar.
+Se máis tarde se rexeita a tarxeta, volve abrir a conta en **Busca unha conta ou tícket**.
+O importe da tarxeta inclúe a propina, se a hai. Cobra só o que queda por pagar da conta.
 
-Tamén podes cobrar outro pagamento en substitución do primeiro. Se se cobran os dous, devolve
-o que se pagou de máis.
+Tamén podes cobrar outro pagamento en substitución do primeiro. Se o cliente paga en efectivo
+e aínda non hai resposta da tarxeta, escolle **Comproba de novo** en **Pagado** para consultar
+o pagamento orixinal con tarxeta. Se se cobran os dous, devolve o que se pagou de máis.
 
 Se o cliente cambia de idea mentres o lector agarda pola tarxeta, proba con **Cancela o pagamento**.
 Se o punto de venda che pide que canceles no lector, faino alí. Antes de tentalo de novo, agarda
