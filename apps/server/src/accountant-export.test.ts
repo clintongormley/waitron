@@ -389,6 +389,9 @@ describe("accountant workbook", () => {
     expect(en.slice(19)).toEqual([
       "Sale date, when earlier than the issue date",
       "Advance payment",
+      "Kept as compensation (EUR)",
+      "Refunded to the customer (EUR)",
+      "VAT the customer could ask back (EUR)",
     ]);
     const es = await headings("es");
     const spanish = ACCOUNTANT_EXPORT_WORDS.es;
@@ -397,7 +400,12 @@ describe("accountant workbook", () => {
       spanish.invoiceColumns.voidedAt,
       spanish.invoiceNotesColumn,
       spanish.paymentOnAccountColumn,
-      21,
+      24,
+    ]);
+    expect(es.slice(21)).toEqual([
+      "Retenido como indemnización (EUR)",
+      "Devuelto al cliente (EUR)",
+      "IVA que el cliente podría reclamar (EUR)",
     ]);
   });
 
