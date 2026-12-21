@@ -1353,7 +1353,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Discount and Undo served; the options sheet for a new dish still says "Quantity" / «Cantidad» and moves to it. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
   (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
@@ -1823,7 +1823,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     that cannot be met, with every choice sold out or too few left for its minimum, keeps the button
     greyed from the start, with no sentence. Owner, 17 Dec 2026 10:14, "Follow the 13 Dec rule"
     (A2097, desk `done/20261217-0522-g-required-choice-groups.md`); the group that cannot be met and
-    the wording for several, the watcher, 17 Dec 2026 22:43, not an owner decision (#6396).
+    the wording for several, the watcher, 17 Dec 2026 22:43, not an owner decision (#6396). Change
+    dish, on a dish already sent, follows the same rule, with the same sentences in the same place,
+    once something has changed (the watcher, 21 Dec 2026 20:30, A2216, #6707; not an owner
+    decision).
 - **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
   `sm-ab` 2, with the menu named: a covered dish says "in Menu of the day" («en Menú del día»),
   never a bare "in menu"; a supplement or paid extra says "+€5.00", an à la carte dish its own
