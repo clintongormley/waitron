@@ -664,7 +664,7 @@ also qualifies the historical operation-description references in this section.
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
   A2220 checks individual server tests for Find a Bill, first fiscal document download,
-  first fiscal hour, certificate diagnosis, filing, full comp, invoices, issuance,
+  first fiscal hour, certificate diagnosis, fiscal readiness, filing, full comp, invoices, issuance,
   list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts)
   keep fiscal fields, translated output, accent searches and byte-length inputs.
   A2202 moves the remaining eligible server tests from node entry through working orders to
