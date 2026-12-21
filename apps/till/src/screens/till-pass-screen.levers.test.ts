@@ -185,6 +185,28 @@ afterEach(() => {
 });
 
 describe("A773 pass screen: levers", () => {
+  it("uses the pass text size for Undo", async () => {
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(),
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false, size: "extra" },
+    });
+    await press(el, '[data-group-ready="g-1"]');
+    expect(
+      parseFloat(getComputedStyle(el.shadowRoot!.querySelector("[data-undo]")!).fontSize),
+    ).toBeCloseTo(19 * 1.3);
+  });
+
+  it("keeps Ready Undo when a different card still awaits a Fire reply", async () => {
+    const el = await mountDisplay(
+      fakeApi({ releaseDevicePass: vi.fn().mockRejectedValue(new TypeError()) }),
+    );
+    await press(el, '[data-pass-fire="group:g-2"]');
+    await press(el, '[data-group-ready="g-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo]")).not.toBeNull();
+  });
+
   it.each(surfaces)(
     "undoes the group with the confirmed revision on $where",
     async ({ mountOne, group }) => {

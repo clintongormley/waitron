@@ -364,6 +364,7 @@ After you tap **Ready**, you have five seconds to tap **Undo** on that screen. E
 returns to its previous step, including dishes at hidden stations. Dishes that were already
 ready stay ready. If someone has since served or moved one of the dishes you marked ready,
 the whole card stays as it is.
+A change to the table, such as adding a course, can also prevent you from undoing Ready for a course.
 
 On a till, a card that is not held also offers **Reprint** for each of its bills.
 

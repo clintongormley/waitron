@@ -391,7 +391,6 @@ export class TillPassScreen extends LitElement {
 
   /** A kept ask survives only while the board still offers its card under the same context. */
   #dropAskIfChanged(key: string): void {
-    this.#undo.clear();
     const card = this.board.toFire.find((offered) => offered.key === key);
     if (card?.releaseContext !== this.#asks.get(key)?.expectedContext) this.#asks.delete(key);
   }
@@ -654,6 +653,7 @@ export class TillPassScreen extends LitElement {
     const boardId = this.#boardId();
     return html`<section
         class="screen"
+        style=${`--board-scale:${boardScales[this.deviceHeader?.size ?? "normal"]}`}
         aria-label=${t("expo.title")}
         ?data-device-header=${this.deviceHeader !== undefined}
       >
