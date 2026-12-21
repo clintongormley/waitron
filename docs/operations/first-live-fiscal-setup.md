@@ -70,11 +70,9 @@ each clock step the setup page noted, then deletes the note"); a step whose note
 is lost if setup restarts without saving it. **Edit these details** sends nothing and asks the setup app for the venue step; while
 the attempt is claimed the app shows its page saying the details are frozen, with **Start again**
 (`apps/setup/src/setup-app-first-fiscal.test.ts`, "Edit these details on the series page asks for
-the venue step, which a claimed attempt answers with its frozen-details page"). Once the series are
-made the page shows "We've created these invoice series:", lists each series with what it is for
-(for example "A-0CSQW — Simplified invoices (tickets)"; `first-hour.browser.test.ts`, "%s labels say invoice series, list each code with
-what it is for and never the bare name"), then the **Recovery pack** step, which offers
-**Show the master key**.
+the venue step, which a claimed attempt answers with its frozen-details page"). Once the box selects the series, you see
+**Recovery pack** and **Show the master key**. The codes stay off the screen
+(`first-hour.browser.test.ts`, "%s: after Proceed the second screen hides the series, explains the pack and offers to show the master key").
 
 After **Proceed** the page carries on by itself through its waits. It stops for a press only when it
 shows **Compare the clocks again** (clocks that differ, a box time before this release, a date out of
@@ -128,9 +126,8 @@ recorded"). What the page shows when it cannot go ahead, and what it asks for:
   after Proceed carries on to the series once the clocks agree" and "Compare the clocks again with no
   internet time, once the clocks agree, shows both times with Proceed and sends nothing until
   Proceed").
-- **The minute this box would use is already taken**: the page says "This invoice series code has
-  already been used. Waitron creates a new one by itself when the countdown ends." and "New invoice series in
-  03:00", counting down in minutes and seconds to the next free minute with no button
+- **The minute this box would use is already taken**. You see **Continues in 03:00**,
+  counting down in minutes and seconds to the next free minute with no button
   to press; it checks with the box again by itself and keeps the sentence up through the box's ordinary wait that follows (`first-hour.browser.test.ts`,
   "a minute in use shows one countdown, checks again quietly and keeps saying why"). If one of those
   checks is lost on the network, the countdown carries on and the page checks again about every 15
@@ -146,9 +143,8 @@ recorded"). What the page shows when it cannot go ahead, and what it asks for:
   (`packages/fiscal-verifactu/src/setup/clock-wait.browser.test.ts`, "a minute in use with %j names
   no time and does not count down"; `apps/setup/src/setup-app.test.ts`, "shows a stored series
   pick found taken at activation as a fault in Waitron, without a retry, in both languages").
-- **The box's clock is earlier than a time it has already used** (the page says "The invoice series
-  cannot be created yet: this box's clock is earlier than a time it has already used for invoice
-  series.", with no time given): the box's clock has gone back behind the name this attempt already
+- **The box's clock is earlier than a time it has already used**. The box’s clock has gone
+  back behind the time this attempt already
   chose. It does not retry by itself; once the box's clock reaches the moment this attempt chose its
   name, press **Compare the clocks again**
   (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing

@@ -207,7 +207,7 @@ it.each([
 ] as const)("draws the recovery step and its downloaded pack in %s", async (locale, print) => {
   const { downloads } = captureHandovers();
   const { el } = await mount(locale);
-  expect(text(el, "selected-hour")).toContain("FF-0CSQW — Factures completes");
+  expect(text(el, "selected-hour")).not.toContain("0CSQW");
   expect(text(el, "pack-heading")).toBe("Paquet de recuperació");
   await showKey(el);
   expect(text(el, "print")).toBe(print);
