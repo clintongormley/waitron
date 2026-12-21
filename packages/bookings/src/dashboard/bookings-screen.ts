@@ -50,7 +50,7 @@ import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
-import { t, bookingStatusName } from "./strings.js";
+import { t, bookingStatusName, type BookingsKey } from "./strings.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
@@ -146,6 +146,7 @@ export class BookingsScreen extends LitElement {
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
     this.linkRefusal = null;
     this.errorKey = null;
+    this.closeNotice = null;
   });
   /** Null for a create. */
   @state() private editingBooking: Booking | null = null;
@@ -155,6 +156,8 @@ export class BookingsScreen extends LitElement {
   @state() private seatingId: string | null = null;
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
+  /** A close's corrective the confirmation said is emailed that could not go. */
+  @state() private closeNotice: BookingsKey | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
   @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
@@ -876,7 +879,7 @@ export class BookingsScreen extends LitElement {
 
       ${keptRead(
         this.#readPanel(),
-        html`${this.#listRefusal.render(linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : null), t("action.close"))}
+        html`${this.#listRefusal.render(linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : this.closeNotice && t(this.closeNotice)), t("action.close"))}
           <div class="list">
             ${
               answered
@@ -929,8 +932,9 @@ export class BookingsScreen extends LitElement {
         .closing=${this.closing}
         .bookings=${this.bookings}
         .permissionContinuation=${this.permissionContinuation}
-        @booking-closed=${() => {
+        @booking-closed=${(e: CustomEvent<BookingsKey | null>) => {
           this.closing = null;
+          this.closeNotice = e.detail;
           void this.#reload();
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}

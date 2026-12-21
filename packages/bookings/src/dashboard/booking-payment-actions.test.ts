@@ -12,7 +12,7 @@ import {
 import { formatMoney } from "@waitron/shared";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import type { Booking, BookingApi, BookingPayment } from "./client.js";
+import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
 
@@ -51,12 +51,14 @@ const ACME: Booking = {
   payments: [S4],
 };
 
+const NOTHING_CREDITED: CloseAnswer = { correctives: [] };
+
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
-    markNoShow: vi.fn().mockResolvedValue(undefined),
-    cancelBooking: vi.fn().mockResolvedValue(undefined),
+    markNoShow: vi.fn().mockResolvedValue(NOTHING_CREDITED),
+    cancelBooking: vi.fn().mockResolvedValue(NOTHING_CREDITED),
     ...overrides,
   } as unknown as BookingApi;
 }
@@ -248,11 +250,13 @@ describe("closing a booking that holds a waiting payment", () => {
     setLocale("es");
     const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
     await click(el, "no-show-bk-acme");
+    const sentence = BOOKINGS_STRINGS.es["payment.paid_deposit_left"]
+      .replace("{name}", "Acme SL")
+      .replace("{paid}", formatMoney("40.00", "es"))
+      .replace("{left}", formatMoney("25.00", "es"));
+    expect(sentence).not.toContain("{");
     expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      `Acme SL pagó una señal de ${formatMoney("40.00", "es")}; quedan ${formatMoney("25.00", "es")}.`.replace(
-        /\s+/g,
-        " ",
-      ),
+      sentence.replace(/\s+/g, " "),
     );
   });
 
@@ -378,7 +382,7 @@ describe("closing a booking that holds a waiting payment", () => {
 });
 
 describe("sending a choice", () => {
-  const pending = () => vi.fn().mockReturnValue(new Promise<void>(() => {}));
+  const pending = () => vi.fn().mockReturnValue(new Promise<CloseAnswer>(() => {}));
   const button = (el: BookingsScreen, name: string) =>
     [
       ...openDialog(el)!.querySelectorAll<HTMLElement & { loading: boolean; disabled: boolean }>(
@@ -468,7 +472,10 @@ describe("sending a choice", () => {
     )?.textContent?.trim();
 
   it("after the payments changed, the open dialog names the payments now waiting, keeps the refusal, and the next press sends them", async () => {
-    const cancelBooking = vi.fn().mockRejectedValueOnce(changed).mockResolvedValue(undefined);
+    const cancelBooking = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { cancelBooking });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ACME])
@@ -510,7 +517,7 @@ describe("sending a choice", () => {
   });
 
   it("after the payments changed and no payment waits now, the dialog closes and No-show then asks nothing", async () => {
-    const markNoShow = vi.fn().mockRejectedValueOnce(changed).mockResolvedValue(undefined);
+    const markNoShow = vi.fn().mockRejectedValueOnce(changed).mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { markNoShow });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ACME])
@@ -545,7 +552,9 @@ describe("sending a choice", () => {
     const markNoShow = vi
       .fn()
       .mockRejectedValueOnce(changed)
-      .mockImplementationOnce(() => new Promise<void>((resolve) => (sent = resolve)));
+      .mockImplementationOnce(
+        () => new Promise<CloseAnswer>((resolve) => (sent = () => resolve(NOTHING_CREDITED))),
+      );
     const api = stubApi([ACME], { markNoShow });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ACME])
@@ -609,6 +618,86 @@ describe("sending a choice", () => {
   });
 });
 
+describe("a corrective the confirmation said is emailed", () => {
+  const EMAILED_S4: BookingPayment = { ...S4, correctiveGoes: "email" };
+  const EMAILED_F2: BookingPayment = {
+    ...S4,
+    saleId: "sale-f2",
+    documentSaleId: "sale-f2",
+    invoiceNumber: "F/2",
+    kind: "full",
+    correctiveGoes: "email",
+  };
+
+  async function closeWith(payments: BookingPayment[], answer: CloseAnswer, keep: string) {
+    const api = stubApi([{ ...ACME, payments }], {
+      markNoShow: vi.fn().mockResolvedValue(answer),
+    });
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    await press(el, keep);
+    await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
+    await flush(el);
+    return el;
+  }
+
+  it.each([
+    [[EMAILED_S4], ["sale-s4"], "Corrected receipt: not sent"],
+    [[EMAILED_F2], ["sale-f2"], "Corrected invoice: not sent"],
+    [[EMAILED_S4, EMAILED_F2], ["sale-s4", "sale-f2"], "Corrected receipt and invoice: not sent"],
+    [[EMAILED_S4, EMAILED_F2], ["sale-f2"], "Corrected invoice: not sent"],
+  ])(
+    "that could not go is shown not sent on the list once the close went through (%#)",
+    async (payments, notSent, words) => {
+      const el = await closeWith(
+        payments,
+        {
+          correctives: payments.map(({ saleId }) => ({
+            saleId,
+            emailed: !notSent.includes(saleId),
+          })),
+        },
+        `Keep ${formatMoney(String(40 * payments.length) + ".00", "en")}`,
+      );
+      expect(listRefusal(el)?.message).toBe(words);
+    },
+  );
+
+  it("that went shows nothing on the list", async () => {
+    const el = await closeWith(
+      [EMAILED_S4],
+      { correctives: [{ saleId: "sale-s4", emailed: true }] },
+      "Keep €40.00",
+    );
+    expect(listRefusal(el)).toBeNull();
+  });
+
+  it("is not what a Find a bill corrective was said to be, so one not emailed shows nothing", async () => {
+    const el = await closeWith(
+      [S4],
+      { correctives: [{ saleId: "sale-s4", emailed: false }] },
+      "Keep €40.00",
+    );
+    expect(listRefusal(el)).toBeNull();
+  });
+
+  it("not sent is said in the venue's language", async () => {
+    setLocale("es");
+    const el = await closeWith(
+      [EMAILED_S4, EMAILED_F2],
+      {
+        correctives: [
+          { saleId: "sale-s4", emailed: false },
+          { saleId: "sale-f2", emailed: false },
+        ],
+      },
+      `Quedarse con ${formatMoney("80.00", "es")}`,
+    );
+    expect(listRefusal(el)?.message).toBe(BOOKINGS_STRINGS.es["payment.not_sent_both"]);
+  });
+});
+
 describe("signing in for a permission the choice was refused", () => {
   const refusal = { code: "authorization.not_permitted", params: { permission: "sale.rectify" } };
   // The dashboard app registers this code's words; a module test registers them itself.
@@ -650,7 +739,10 @@ describe("signing in for a permission the choice was refused", () => {
   ] as const)(
     "a refused Cash refund keeps both choices and Back under the refusal; %s then signs in and sends that choice",
     async (name, deposit) => {
-      const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
+      const cancelBooking = vi
+        .fn()
+        .mockRejectedValueOnce(refusal)
+        .mockResolvedValue(NOTHING_CREDITED);
       const api = stubApi([ACME], { cancelBooking });
       const auth = continuation("signed-in");
       const el = await mount(api, auth);
@@ -675,7 +767,7 @@ describe("signing in for a permission the choice was refused", () => {
   );
 
   it("a refused Keep on No-show keeps both choices and Back, and Keep then signs in and sends it", async () => {
-    const markNoShow = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
+    const markNoShow = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { markNoShow });
     const auth = continuation("signed-in");
     const el = await mount(api, auth);
@@ -736,7 +828,10 @@ describe("signing in for a permission the choice was refused", () => {
     ].find((b) => b.textContent!.trim() === name)!;
 
   it("while the sign-in is open, the pressed choice shows as loading, the other choice and Back are held, and no press opens a second sign-in", async () => {
-    const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
+    const cancelBooking = vi
+      .fn()
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { cancelBooking });
     const { auth } = pendingSignIn();
     const el = await mount(api, auth);
@@ -755,7 +850,10 @@ describe("signing in for a permission the choice was refused", () => {
   });
 
   it("while the sign-in is open, Escape and Back leave the dialog open, and signing in then sends the pressed choice once", async () => {
-    const cancelBooking = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(undefined);
+    const cancelBooking = vi
+      .fn()
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { cancelBooking });
     const { auth, finish } = pendingSignIn();
     const el = await mount(api, auth);

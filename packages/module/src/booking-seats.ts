@@ -66,6 +66,14 @@ export interface CreditBookingAdvancesRequest {
   personId: string;
 }
 
+/** A payment `creditBookingAdvances` credited, by the corrective it filed. */
+export interface CreditedAdvance {
+  saleId: string;
+  correctiveSaleId: string;
+  /** An email of the corrective is on its way; false when none was sent or it could not go. */
+  emailed: boolean;
+}
+
 /** Core's verbs for a payment a booking receives before its day. */
 export interface BookingAdvanceServices {
   /** Runs `fn` in a transaction whose issuance refusal is recorded as an incident once it rolls back. */
@@ -88,7 +96,7 @@ export interface BookingAdvanceServices {
   creditBookingAdvances(
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
-  ): Promise<{ saleId: string; correctiveSaleId: string }[]>;
+  ): Promise<CreditedAdvance[]>;
   emailBookingAdvance(
     tx: Transaction,
     saleId: string,

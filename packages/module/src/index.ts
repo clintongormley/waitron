@@ -46,6 +46,7 @@ export type {
   BookingAdvanceServices,
   ConfirmedAdvance,
   CreditBookingAdvancesRequest,
+  CreditedAdvance,
   BookingPayments,
   WaitingBookingPayment,
   DescribedAdvance,

@@ -1060,7 +1060,7 @@ it.each(["zone", "department"] as const)(
     const withBooking = await run(completeSnapshot);
     await expect(remove()).rejects.toMatchObject({ code: "table.booked" });
     expect(await run(completeSnapshot)).toEqual(withBooking);
-    expect((await http.cancel(bookingId)).status).toBe(204);
+    expect((await http.cancel(bookingId)).status).toBe(200);
     await run(async (tx) => {
       const [counterPolicy] = await tx
         .select()
@@ -1300,7 +1300,7 @@ it("rechecks an upcoming booking added after the master editor opened, but allow
     run((tx) => deleteZone(tx, core().floorDeletion, f.zoneId, NOW)),
   ).rejects.toMatchObject({ code: "table.booked" });
   expect(await run(completeSnapshot)).toEqual(before);
-  expect((await http.cancel(bookingId)).status).toBe(204);
+  expect((await http.cancel(bookingId)).status).toBe(200);
   const terminal = (await run((tx) => tx.select().from(bookings)))[0]!;
   await expect(save()).resolves.toEqual({ revision: 2, ids: {} });
   expect(await run((tx) => tx.select().from(floorPlanTables))).toEqual([]);

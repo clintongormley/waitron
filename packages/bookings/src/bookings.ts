@@ -368,6 +368,12 @@ export interface BookingCloser {
   deposit?: "keep" | "give_back";
 }
 
+/** A payment a close credited, and whether an email of its corrective is on its way. */
+export interface ClosedPayment {
+  saleId: string;
+  emailed: boolean;
+}
+
 // Callers move the status first, so a booking in the wrong state is refused before the credit. A
 // booking that never received a payment, closed confirming none, does not ask core.
 async function closeWithPayments(
@@ -375,20 +381,21 @@ async function closeWithPayments(
   id: string,
   by: BookingCloser,
   outcome: "kept" | "given_back",
-): Promise<void> {
+): Promise<ClosedPayment[]> {
   const links = await tx
     .select({ saleId: bookingAdvances.advanceSaleId })
     .from(bookingAdvances)
     .where(eq(bookingAdvances.bookingId, id))
     .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-  if (links.length === 0 && by.payments.length === 0) return;
-  await by.core.creditBookingAdvances(tx, {
+  if (links.length === 0 && by.payments.length === 0) return [];
+  const credited = await by.core.creditBookingAdvances(tx, {
     saleIds: links.map((link) => link.saleId),
     payments: by.payments,
     outcome,
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
   });
+  return credited.map(({ saleId, emailed }) => ({ saleId, emailed }));
 }
 
 /** The choice for the payments `by` names, required when it names any. */
@@ -402,16 +409,24 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
-export async function cancelBooking(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
+export async function cancelBooking(
+  tx: Transaction,
+  id: string,
+  by: BookingCloser,
+): Promise<ClosedPayment[]> {
   const outcome = outcomeOf(by);
   await advanceStatus(tx, id, CANCELLABLE, "cancelled");
-  await closeWithPayments(tx, id, by, outcome);
+  return closeWithPayments(tx, id, by, outcome);
 }
 
-export async function markNoShow(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
+export async function markNoShow(
+  tx: Transaction,
+  id: string,
+  by: BookingCloser,
+): Promise<ClosedPayment[]> {
   const outcome = outcomeOf(by);
   await advanceStatus(tx, id, ["booked"], "no_show");
-  await closeWithPayments(tx, id, by, outcome);
+  return closeWithPayments(tx, id, by, outcome);
 }
 
 export async function completeBooking(tx: Transaction, id: string): Promise<void> {

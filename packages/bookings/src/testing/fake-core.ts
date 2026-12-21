@@ -145,7 +145,11 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         if (!confirmed) throw new AppError("booking.payments_changed", {});
         if (waiting.length === 0) return [];
         credited.push(req);
-        return waiting.map(({ saleId }) => ({ saleId, correctiveSaleId: randomUUID() }));
+        return waiting.map(({ saleId }) => ({
+          saleId,
+          correctiveSaleId: randomUUID(),
+          emailed: false,
+        }));
       },
       async emailBookingAdvance(_tx, saleId, req) {
         emailed.push({ saleId, ...req });

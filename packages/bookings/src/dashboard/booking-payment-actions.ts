@@ -14,7 +14,13 @@ import {
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { t, tf } from "./strings.js";
-import type { Booking, BookingApi, BookingPayment, ConfirmedPayment } from "./client.js";
+import type {
+  Booking,
+  BookingApi,
+  BookingPayment,
+  CloseAnswer,
+  ConfirmedPayment,
+} from "./client.js";
 
 export type CloseAction = "no_show" | "cancel";
 
@@ -41,13 +47,17 @@ function close(
   action: CloseAction,
   id: string,
   req: { payments: ConfirmedPayment[]; deposit?: Choice },
-): Promise<void> {
+): Promise<CloseAnswer> {
   return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
 }
 
 /** No-show or Cancel when nothing was asked, so no payment is named. */
-export function closeBooking(api: BookingApi, action: CloseAction, id: string): Promise<void> {
-  return close(api, action, id, { payments: [] });
+export async function closeBooking(
+  api: BookingApi,
+  action: CloseAction,
+  id: string,
+): Promise<void> {
+  await close(api, action, id, { payments: [] });
 }
 
 /** Each waiting payment the confirmation names, as the server checks it. */
@@ -62,7 +72,7 @@ function sendChoice(
   action: CloseAction,
   choice: Choice,
   booking: Booking,
-): Promise<void> {
+): Promise<CloseAnswer> {
   return close(api, action, booking.id, { payments: namedPayments(booking), deposit: choice });
 }
 
@@ -116,9 +126,21 @@ function quietLine(payments: readonly BookingPayment[]): string {
   return t(`payment.quiet_find_bill_${kind}`);
 }
 
+/** The words for the correctives `answer` says could not be emailed, of those the confirmation
+ * said are; null when none. */
+function notSentKey(
+  payments: readonly BookingPayment[],
+  answer: CloseAnswer,
+): `payment.not_sent_${"ticket" | "full" | "both"}` | null {
+  const notEmailed = new Set(answer.correctives.flatMap((c) => (c.emailed ? [] : [c.saleId])));
+  const notSent = payments.filter((p) => p.correctiveGoes === "email" && notEmailed.has(p.saleId));
+  return notSent.length === 0 ? null : `payment.not_sent_${documentsKind(notSent)}`;
+}
+
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
- * request itself and answers `booking-closed`, or `booking-close-refused` with the error while it
+ * request itself and answers `booking-closed`, with the words for a corrective it said is emailed
+ * that could not go, or null, or `booking-close-refused` with the error while it
  * stays open; `wt-close` when the person stops or it closes itself; before closing itself because no
  * payment is left to confirm, `booking-close-dropped` with the refusal's code.
  */
@@ -209,9 +231,10 @@ export class BookingPaymentActions extends LitElement {
     this.error = "";
     this.refused = null;
     try {
-      await sendChoice(this.api, active.action, choice, this.reread ?? active.booking);
+      const booking = this.reread ?? active.booking;
+      const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
-      this.#emit("booking-closed");
+      this.#emit("booking-closed", notSentKey(booking.payments, answer));
     } catch (error) {
       this.error = codeMessage(codeOf(error));
       this.#paymentsChanged = codeOf(error) === "booking.payments_changed";

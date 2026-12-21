@@ -191,7 +191,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
         managerCookie,
         action === "cancel" || action === "no-show" ? { payments: [] } : {},
       );
-      expect(moved.status).toBe(action === "seat" ? 200 : 204);
+      expect(moved.status).toBe(action === "complete" ? 204 : 200);
       const before = await listOn(app, managerCookie, "2026-08-20");
       const res = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, {
         partySize: 6,
@@ -276,26 +276,28 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(seated?.status).toBe("seated");
   });
 
-  it("cancels a booking (204) and reflects it in the day list", async () => {
+  it("cancels a booking (200) and reflects it in the day list", async () => {
     const { ctx, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
     const id = await createBooking(app, managerCookie);
     const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {
       payments: [],
     });
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [] });
     const row = (await listOn(app, managerCookie, "2026-08-20")).find((r) => r.id === id);
     expect(row?.status).toBe("cancelled");
   });
 
-  it("marks a booking no-show (204)", async () => {
+  it("marks a booking no-show (200)", async () => {
     const { ctx, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
     const id = await createBooking(app, managerCookie);
     const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
       payments: [],
     });
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [] });
     const row = (await listOn(app, managerCookie, "2026-08-20")).find((r) => r.id === id);
     expect(row?.status).toBe("no_show");
   });
@@ -897,7 +899,8 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       payments,
       deposit: "keep",
     });
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
     expect(filings).toEqual(["withIssuance"]);
     expect(core.credited).toEqual([
       {
@@ -938,6 +941,22 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     },
   );
 
+  it.each(["cancel", "no-show"])(
+    "%s answers whether each corrective's email went, as core reports it",
+    async (verb) => {
+      const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
+      const credit = core.bookingAdvances.creditBookingAdvances;
+      core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
+        (await credit(tx, req)).map((each) => ({ ...each, emailed: true }));
+      const res = await send(app, "POST", `/management-api/bookings/${id}/${verb}`, managerCookie, {
+        payments,
+        deposit: "keep",
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: true }] });
+    },
+  );
+
   it("no-show with give_back credits it as given_back", async () => {
     const { app, core, id, saleId, payments, managerCookie, managerId, statusOf } =
       await paidBooking();
@@ -945,7 +964,8 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       payments,
       deposit: "give_back",
     });
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
     expect(core.credited).toEqual([
       {
         saleIds: [saleId],
@@ -965,7 +985,8 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       payments,
       deposit: "give_back",
     });
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
     expect(core.credited).toMatchObject([{ saleIds: [saleId], outcome: "given_back" }]);
     expect(core.credited).toMatchObject([
       { authz: { managementSessionId: sessionOf(managerCookie) }, personId: managerId },

@@ -22,6 +22,7 @@ import {
   seatBooking,
   updateBooking,
   type BookingCloser,
+  type ClosedPayment,
   type CreateBookingInput,
   type UpdateBookingPatch,
 } from "./bookings.js";
@@ -367,7 +368,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
     // filing rolls the status back and records its incident.
     const mountClosingVerb = (
       suffix: string,
-      verb: (tx: Transaction, id: string, by: BookingCloser) => Promise<void>,
+      verb: (tx: Transaction, id: string, by: BookingCloser) => Promise<ClosedPayment[]>,
     ): void => {
       app.post(`/management-api/bookings/:id/${suffix}`, (c) =>
         run(c, log, async () => {
@@ -376,7 +377,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const body = requireBodyObject(await readJsonBody<unknown>(c));
           const payments = requirePayments(body.payments);
           const deposit = requireDeposit(body.deposit, payments.length > 0);
-          await gated(
+          const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>
               verb(tx, id, {
@@ -388,7 +389,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
               }),
             core.bookingAdvances.withIssuance,
           );
-          return c.body(null, 204);
+          return c.json({ correctives });
         }),
       );
     };

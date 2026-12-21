@@ -248,7 +248,7 @@ describe("creditBookingAdvances, from the dashboard", () => {
     const credited = await credit([party.advanceSaleId]);
 
     expect(credited).toEqual([
-      { saleId: party.advanceSaleId, correctiveSaleId: expect.any(String) },
+      { saleId: party.advanceSaleId, correctiveSaleId: expect.any(String), emailed: false },
     ]);
     const correctiveId = credited[0]!.correctiveSaleId;
     const corrective = await correctiveOf(correctiveId);
@@ -495,6 +495,56 @@ describe("creditBookingAdvances, from the dashboard", () => {
     ]);
     expect(written().prints).toBe(before.prints);
     for (const read of devicePrinterReads) expect(read).not.toHaveBeenCalled();
+  });
+
+  describe("the answer says whether each corrective's email went", () => {
+    const goes = async (saleId: string) =>
+      (await inTx(venue(), (tx) => services().describeAdvances(tx, [saleId])))[0]!.correctiveGoes;
+
+    it.each([
+      ["a ticket's", { invoice: "ticket" as const, amount: "40.00" }],
+      ["a company's", {}],
+    ])(
+      "%s corrective the confirmation said is emailed, filed after email stopped, answers not emailed",
+      async (_, booked) => {
+        const party = await bookedParty(at, "Set dinner", booked);
+        await emailPayment(party.advanceSaleId, "billing@acme.example");
+        expect(await goes(party.advanceSaleId)).toBe("email");
+        const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+        const credited = await credit([party.advanceSaleId], { email: false }).finally(() =>
+          warned.mockRestore(),
+        );
+
+        expect(credited).toEqual([
+          {
+            saleId: party.advanceSaleId,
+            correctiveSaleId: expect.any(String),
+            emailed: false,
+          },
+        ]);
+        expect(await deliveriesOf(credited[0]!.correctiveSaleId)).toEqual([
+          { medium: "email", recipient: "billing@acme.example", status: "failed" },
+        ]);
+      },
+    );
+
+    it.each([
+      ["a ticket's", { invoice: "ticket" as const, amount: "40.00" }],
+      ["a company's", {}],
+    ])("%s corrective filed while email works answers emailed", async (_, booked) => {
+      const party = await bookedParty(at, "Set dinner", booked);
+      await emailPayment(party.advanceSaleId, "billing@acme.example");
+
+      const credited = await credit([party.advanceSaleId]);
+
+      expect(credited).toEqual([
+        { saleId: party.advanceSaleId, correctiveSaleId: expect.any(String), emailed: true },
+      ]);
+      expect(await deliveriesOf(credited[0]!.correctiveSaleId)).toEqual([
+        { medium: "email", recipient: "billing@acme.example", status: "queued" },
+      ]);
+    });
   });
 
   describe("a company corrective whose payment was not emailed", () => {
@@ -930,10 +980,10 @@ describe("No-show and Cancel through the bookings routes", () => {
 
     expect(
       await post(`/management-api/bookings/${noShow.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({ status: 200, json: { correctives: [] } });
     expect(
       await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, { payments: [] }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({ status: 200, json: { correctives: [] } });
 
     expect(written()).toEqual(before);
     expect(await statusOf(noShow.bookingId)).toBe("no_show");
@@ -950,10 +1000,10 @@ describe("No-show and Cancel through the bookings routes", () => {
 
     expect(
       await post(`/management-api/bookings/${noShow.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({ status: 200, json: { correctives: [] } });
     expect(
       await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, { payments: [] }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({ status: 200, json: { correctives: [] } });
 
     expect(written()).toEqual(before);
     expect(await statusOf(noShow.bookingId)).toBe("no_show");
@@ -980,7 +1030,7 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(await statusOf(k1.bookingId)).toBe("booked");
     expect(
       await post(`/management-api/bookings/${k7.bookingId}/no-show`, { payments: [] }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({ status: 200, json: { correctives: [] } });
 
     expect(written()).toEqual(before);
     expect(await statusOf(k7.bookingId)).toBe("no_show");
@@ -1022,13 +1072,16 @@ describe("No-show and Cancel through the bookings routes", () => {
           deposit: "keep",
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     expect(
       await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, {
         payments: await shownFor([cancelled.advanceSaleId]),
         deposit: "give_back",
       }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({
+      status: 200,
+      json: { correctives: [{ saleId: cancelled.advanceSaleId, emailed: false }] },
+    });
 
     expect(await outcomesOf(noShow.advanceSaleId)).toMatchObject([
       { outcome: "kept", amount: 4000, recordedBy: venue().adminId },
@@ -1058,7 +1111,10 @@ describe("No-show and Cancel through the bookings routes", () => {
         payments,
         deposit: "give_back",
       }),
-    ).toEqual({ status: 204, json: null });
+    ).toEqual({
+      status: 200,
+      json: { correctives: [{ saleId: party.advanceSaleId, emailed: false }] },
+    });
     expect(await statusOf(party.bookingId)).toBe("no_show");
     expect(await outcomesOf(party.advanceSaleId)).toMatchObject([
       { outcome: "given_back", amount: 4000, recordedBy: venue().adminId },
@@ -1110,7 +1166,7 @@ describe("No-show and Cancel through the bookings routes", () => {
           deposit: "keep",
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     const before = written();
 
     expect(

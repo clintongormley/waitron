@@ -124,6 +124,9 @@ const en = {
     "The corrected receipt and invoice are in Find a bill on the till.",
   "payment.keep": "Keep {amount}",
   "payment.cash_refund": "Cash refund {amount}",
+  "payment.not_sent_ticket": "Corrected receipt: not sent",
+  "payment.not_sent_full": "Corrected invoice: not sent",
+  "payment.not_sent_both": "Corrected receipt and invoice: not sent",
   "payment.state_kept": "Kept by the restaurant",
   "payment.state_given_back": "Refunded in cash · {date}",
   "payment.state_on_table_bill": "Used on {table}'s bill",
@@ -250,6 +253,9 @@ const es: Record<keyof typeof en, string> = {
   "payment.keep": "Quedarse con {amount}",
   "payment.cash_refund": "Devolver {amount} en efectivo",
   "payment.state_kept": "Se queda en el restaurante",
+  "payment.not_sent_ticket": "Ticket corregido: no enviado",
+  "payment.not_sent_full": "Factura corregida: no enviada",
+  "payment.not_sent_both": "Ticket y factura corregidos: no enviados",
   "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_on_table_bill": "Se usó en la cuenta de {table}",
   "payment.state_on_bill": "Se usó en una cuenta",
@@ -373,6 +379,9 @@ const gl: Record<keyof typeof en, string> = {
   "payment.keep": "Quedar con {amount}",
   "payment.cash_refund": "Devolver {amount} en efectivo",
   "payment.state_kept": "Queda no restaurante",
+  "payment.not_sent_ticket": "Tícket corrixido: sen enviar",
+  "payment.not_sent_full": "Factura corrixida: sen enviar",
+  "payment.not_sent_both": "Tícket e factura corrixidos: sen enviar",
   "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_on_table_bill": "Usouse na conta de {table}",
   "payment.state_on_bill": "Usouse nunha conta",
@@ -463,6 +472,9 @@ const ca = {
     "El tiquet i la factura corregits són a «Cerca un compte», al TPV.",
   "payment.keep": "Quedar-se {amount}",
   "payment.cash_refund": "Retornar {amount} en efectiu",
+  "payment.not_sent_ticket": "Tiquet corregit: sense enviar",
+  "payment.not_sent_full": "Factura corregida: sense enviar",
+  "payment.not_sent_both": "Tiquet i factura corregits: sense enviar",
   "payment.state_kept": "Es queda al restaurant",
   "payment.state_given_back": "Devolució en efectiu · {date}",
   "payment.state_on_table_bill": "Es va fer servir al compte de {table}",
@@ -621,7 +633,9 @@ export const BOOKINGS_CODE_MESSAGES: Record<
 registerCatalogue(BOOKINGS_STRINGS);
 registerCodeMessages(BOOKINGS_CODE_MESSAGES);
 
-export const t = makeT<keyof typeof en>();
+export type BookingsKey = keyof typeof en;
+
+export const t = makeT<BookingsKey>();
 
 /** `t` with each `{name}` in the text replaced by its value. */
 export function tf(key: keyof typeof en, values: Record<string, string>, locale?: string): string {

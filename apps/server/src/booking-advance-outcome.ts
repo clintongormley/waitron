@@ -1,7 +1,11 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
 import { advanceOutcomes, type Transaction } from "@waitron/db";
-import type { ConfirmedAdvance, CreditBookingAdvancesRequest } from "@waitron/module";
+import type {
+  ConfirmedAdvance,
+  CreditBookingAdvancesRequest,
+  CreditedAdvance,
+} from "@waitron/module";
 import {
   AppError,
   compareDecimal,
@@ -11,6 +15,7 @@ import {
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { creditToZero } from "./cancel-credit.js";
+import { readInvoiceDeliveriesFor } from "./invoice-delivery-status.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig } from "./trading-context.js";
@@ -46,6 +51,8 @@ async function refuseUnlessConfirmed(
  * their order, and records `outcome` for it with what was left; a payment not waiting is skipped.
  * Refuses `booking.payments_changed` unless those waiting are exactly `payments`, by sale, amount
  * left and current document number; when none waits and none was named it returns at once.
+ * Answers, for each corrective, whether an email of it is on its way: the attempt Find a bill shows
+ * as current is an email that has not failed.
  * Moves no money. Refuses while the box waits for its time, and while a correction is open on the
  * payment or on the invoice a correction of it is filed against; the caller's transaction then
  * writes nothing.
@@ -55,7 +62,7 @@ export async function creditBookingAdvances(
   deps: Parameters<typeof creditToZero>[1] & { admission: TradingAdmission },
   cfg: SaleOriginConfig,
   req: CreditBookingAdvancesRequest,
-): Promise<{ saleId: string; correctiveSaleId: string }[]> {
+): Promise<CreditedAdvance[]> {
   const left = await advancesLeftWaiting(tx, req.saleIds);
   const documents = await refuseUnlessConfirmed(tx, left, req.payments);
   if (left.size === 0) return [];
@@ -86,5 +93,13 @@ export async function creditBookingAdvances(
     });
     credited.push({ saleId, correctiveSaleId });
   }
-  return credited;
+  const deliveries = await readInvoiceDeliveriesFor(
+    tx,
+    credited.map((each) => each.correctiveSaleId),
+    { emailAvailable: false, includeSimplifiedEmail: true },
+  );
+  return credited.map((each) => {
+    const current = deliveries.get(each.correctiveSaleId)?.current;
+    return { ...each, emailed: current?.medium === "email" && current.status !== "failed" };
+  });
 }

@@ -58,6 +58,12 @@ export interface ConfirmedPayment {
   invoiceNumber: string;
 }
 
+/** A No-show's or Cancel's answer: each payment it credited, and whether an email of its corrective
+ * is on its way. */
+export interface CloseAnswer {
+  correctives: { saleId: string; emailed: boolean }[];
+}
+
 export interface BookingPaymentInput {
   /** Two decimals, such as `1000.00`. */
   amount: string;
@@ -140,16 +146,16 @@ export class BookingApi {
   cancelBooking(
     id: string,
     req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
-  ): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/cancel`, "POST", req);
+  ): Promise<CloseAnswer> {
+    return this.#request<CloseAnswer>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
 
   /** As {@link cancelBooking}. */
   markNoShow(
     id: string,
     req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
-  ): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/no-show`, "POST", req);
+  ): Promise<CloseAnswer> {
+    return this.#request<CloseAnswer>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 
   completeBooking(id: string): Promise<void> {
