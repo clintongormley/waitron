@@ -29,6 +29,7 @@ type Panel = LitElement & {
   sentPicks?: ReadonlySet<string>;
   busy: boolean;
   hasDraft: boolean;
+  heldNames: ReadonlyMap<string, string>;
   now: number;
   billLabels: ReadonlyMap<string, string>;
   lines: readonly TabLine[];
@@ -879,6 +880,59 @@ const longFired = () =>
       ),
     ],
   );
+const moreName = (el: Panel, id: string) =>
+  find(el, `[data-group-more=${id}]`)
+    .shadowRoot!.querySelector('[part="trigger"]')!
+    .getAttribute("aria-label");
+
+it("names More after the courses in the held heading", async () => {
+  const el = await laidOut(longHeld(), 390, "en");
+  expect(text(find(el, "[data-group-drag=g]"))).toBe("Sharing plates, Drinks · Held");
+  expect(moreName(el, "g")).toBe("More · Sharing plates, Drinks");
+});
+
+it("keeps duplicate course numbers on More and falls back to the group for an empty name", async () => {
+  const el = await mount(longHeld(), {
+    heldNames: new Map([
+      ["g", "Mains · 1"],
+      ["h", "Mains · 2"],
+    ]),
+  });
+  expect([moreName(el, "g"), moreName(el, "h")]).toEqual(["More · Mains · 1", "More · Mains · 2"]);
+  el.heldNames = new Map([["g", ""]]);
+  await el.updateComplete;
+  expect(moreName(el, "g")).toBe("More · Group 7");
+});
+
+it.each([
+  [0, "Fired just now"],
+  [30000, "Fired just now"],
+  [59999, "Fired just now"],
+  [60000, "Fired 1 min ago"],
+] as const)(
+  "shows the fired age on headings and released dishes at %i ms",
+  async (age, expected) => {
+    const firedAt = new Date(now - age).toISOString();
+    const fired = group("g", [row("beer", { firedAt })], { state: "fired", firedAt });
+    const held = row("held", { released: false, firedAt: null });
+    const early = row("early", { lineNo: 2, firedAt });
+    const el = await mount(current([], [fired, group("h", [held, early], { position: 2 })]));
+    expect(text(find(el, "[data-sent-section=g] [data-section-title]"))).toBe(expected);
+    expect(second(el, "[data-fired-line=early]")).toBe(expected);
+  },
+);
+
+it("uses the Spanish first minute wording for Fired and keeps Counter's Sent age", async () => {
+  const firedAt = new Date(now - 30000).toISOString();
+  const clock = (sent: boolean) =>
+    mountWidget<HTMLElementTagNameMap["till-fired-ago"]>("till-fired-ago", { now, firedAt, sent });
+  expect(text((await clock(true)).el)).toBe("Sent 0 min ago");
+  setLocale("es");
+  expect((await clock(false)).el.textContent).toBe(
+    es["table.group_fired_ago"].replace("{ago}", es["station.just_now"]),
+  );
+});
+
 /** Two held headings of two courses, each with a released dish: More, Fire and Serve all. */
 const longHeld = () => {
   const held = (id: string, position: number) =>

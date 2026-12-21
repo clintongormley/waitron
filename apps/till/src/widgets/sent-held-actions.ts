@@ -17,6 +17,7 @@ export interface HeldOrder {
  * holds more than one course, its More menu moving it earlier or later. */
 export function sentHeldActions(
   group: CurrentOrderGroup,
+  name: string,
   expected: HeldOrder,
   fireInReminder: boolean,
   busy: boolean,
@@ -43,7 +44,7 @@ export function sentHeldActions(
           html`<wt-row-actions
             slot="end"
             data-group-more=${group.id}
-            label=${`${t("shell.more")} · ${groupName(group)}`}
+            label=${`${t("shell.more")} · ${name || groupName(group)}`}
           >
             ${
               index > 0
