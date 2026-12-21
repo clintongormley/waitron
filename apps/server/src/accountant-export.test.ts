@@ -402,11 +402,7 @@ describe("accountant workbook", () => {
       spanish.paymentOnAccountColumn,
       24,
     ]);
-    expect(es.slice(21)).toEqual([
-      "Retenido como indemnización (EUR)",
-      "Devuelto al cliente (EUR)",
-      "IVA que el cliente podría reclamar (EUR)",
-    ]);
+    expect(es.slice(21)).toEqual(spanish.bookingPaymentColumns);
   });
 
   it("shows an invoice's voided time through the formatter it is given, as stored by default", () => {

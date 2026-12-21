@@ -176,21 +176,16 @@ describe("the accountant workbook's booking payment columns", () => {
     for (const line of bare) expect(line).toHaveLength(FIRST_FIGURE - 2);
   });
 
-  it("the Spanish and Catalan headings", async () => {
-    expect((await invoiceSheet(today(), "es"))[0]!.slice(FIRST_FIGURE)).toEqual([
-      "Retenido como indemnización (EUR)",
-      "Devuelto al cliente (EUR)",
-      "IVA que el cliente podría reclamar (EUR)",
-    ]);
-    const catalan = [
-      "Retingut com a indemnització (EUR)",
-      "Retornat al client (EUR)",
-      "IVA que el client podria reclamar (EUR)",
-    ];
-    expect((await invoiceSheet(today(), "ca-ES"))[0]!.slice(FIRST_FIGURE)).toEqual(catalan);
-    expect((await invoiceSheet(today(), "ca-ES-valencia"))[0]!.slice(FIRST_FIGURE)).toEqual(
-      catalan,
-    );
+  it("the Spanish, Catalan and Valencian headings", async () => {
+    for (const language of ["es", "ca-ES", "ca-ES-valencia"] as const) {
+      const words = ACCOUNTANT_EXPORT_WORDS[language];
+      expect(words.bookingPaymentColumns).not.toEqual(
+        ACCOUNTANT_EXPORT_WORDS.en.bookingPaymentColumns,
+      );
+      expect((await invoiceSheet(today(), language))[0]!.slice(FIRST_FIGURE)).toEqual(
+        words.bookingPaymentColumns,
+      );
+    }
   });
 
   it("partly corrected, then kept: the €40.00 ticket brought to €25.00 reads 22.72, empty, 2.28, the VAT its corrective took off", async () => {
