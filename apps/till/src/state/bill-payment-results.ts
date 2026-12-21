@@ -1,3 +1,4 @@
+import { countedPaid } from "../widgets/bill-payments-list.js";
 import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { CounterListRefresh } from "../screens/counter-list-refresh.js";
 import type { TillBoxConnection } from "../till-box-connection.js";
@@ -9,7 +10,7 @@ import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { listedMachineName } from "../widgets/outside-card.js";
 import { readyPayReader, type FixedReader } from "./pay-equipment.js";
-import { settlementForPaidBill } from "./paid-settlement.js";
+import { countedReceipt, settlementForPaidBill } from "./paid-settlement.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -25,7 +26,7 @@ import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.j
 import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
-import { watchPendingCard } from "./pending-card-watch.js";
+import { pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
@@ -185,8 +186,45 @@ export class BillPaymentResults {
     }
     if (current?.() === false) return undefined;
     await this.showBillPayingBalance(id, billId, balance, sentAt, order);
+    if (order) await this.#showCounted(id, balance);
     return balance;
   }
+
+  async #showCounted(id: number, balance: BillBalance) {
+    const open = this.app.billPayingNow(id);
+    if (
+      !balance.saleId ||
+      !countedPaid(balance) ||
+      open?.balance !== balance ||
+      open.refunding ||
+      open.busy
+    )
+      return;
+    const payment = balance.payments.find(
+      (p) => p.state === "pending" && p.readerChoice === "count-paid",
+    )!;
+    const ticket = await readPendingTicket(this.app.api(), open.billId);
+    const current = this.app.billPayingNow(id);
+    if (!ticket || current?.balance !== balance || current.busy) return;
+    const taken = current.taken?.paymentId === payment.id ? current.taken : undefined;
+    const receipt = countedReceipt(payment, {
+      balance,
+      api: this.app.api(),
+      live: this.app.live(),
+    });
+    this.app.closeBillPaying();
+    this.app.placement().setResult(ticket);
+    this.app.placement().showTicket(current.billId, current.printed !== true, {
+      ...receipt,
+      paid: { ...receipt.paid, reader: taken?.reader },
+      surface: current.surface,
+      cashChange: null,
+      slipPaymentId: taken?.slipPaymentId,
+      ...(current.surface === "counter" ? { keepsBasket: true as const } : {}),
+      ...(current.found ? { found: true as const } : {}),
+    });
+  }
+
   async showBillPayingBalance(
     id: number,
     billId: string,
@@ -322,6 +360,8 @@ export class BillPaymentResults {
     const watch = this.#pendingReread;
     const taken = watch?.pending.get(payment.id) ?? open.taken;
     await this.showBillPayingBalance(id, billId, balance, sentAt);
+    if (payment.state === "pending" && payment.readerChoice === "count-paid")
+      return this.#showCounted(id, balance);
     if (
       payment.state === "pending" &&
       payment.readerChoice === "replace" &&
@@ -432,6 +472,7 @@ export class BillPaymentResults {
         dialog()?.paymentAccepted();
         await this.showPaidTicket(now, ticket, payment, {
           ...settledTaken(payment, taken),
+          balance,
           paidOn,
           reader: taken.reader,
         });
@@ -613,6 +654,7 @@ export class BillPaymentResults {
         this.#showCounterPaid(open, result.paidOn !== undefined))
     ) {
       await this.showPaidTicket(open, result.invoice, result.payment, {
+        balance: result.balance,
         slipPaymentId: taken.slipPaymentId,
         paidOn: result.paidOn,
         returnTo: result.sourceBalance?.workingOrderId,
@@ -940,6 +982,9 @@ export class BillPaymentResults {
     this.app.placement().setResult(invoice);
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);
+    const balance = context.balance ?? open.balance;
+    if (balance?.workingOrderId === id && pendingReplacements(balance).length)
+      document.earlierCards = { balance, api: this.app.api(), live: this.app.live() };
     if (split) void this.app.printOwedReceipt(id);
     this.app.placement().showTicket(id, open.printed !== true, document);
     if (atCounter) this.app.counterPaid.open(document, id, invoice.orderNumber, open.visit);

@@ -2783,8 +2783,9 @@ export const en = {
   "bill_pay.uncertain_title": "We don’t know yet whether it was charged",
   "bill_pay.uncertain":
     "The reader has not answered. {amount} stays held on the bill and this screen updates itself.",
-  "bill_pay.late_received": "The earlier card of {amount} was charged.",
-  "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
+  "bill_pay.earlier_pending": "The earlier card payment of {amount} has no answer yet.",
+  "bill_pay.late_received": "The earlier card payment of {amount} was successful.",
+  "bill_pay.late_not_charged": "The earlier card payment of {amount} was declined.",
   "bill_pay.read_failed": "The bill's payments could not be read again.",
   "bill_pay.invoice_unanswered":
     "The box did not answer, so the invoice change could not be confirmed.",
@@ -2797,6 +2798,7 @@ export const en = {
   "bill_pay.last_checked": "Last checked {time}.",
   "bill_pay.count_paid": "Count as paid",
   "bill_pay.no_answer": "No answer",
+  "bill_pay.unanswered_card": "The card of {amount} got no answer and may have gone through.",
   "bill_pay.counted_pending": "Pending: no answer yet",
   "bill_pay.state_pending": "No answer yet",
   "bill_pay.state_failed": "Failed",
@@ -5920,8 +5922,11 @@ export const es: Record<StringKey, string> = {
   "bill_pay.uncertain_title": "Aún no sabemos si se ha cobrado",
   "bill_pay.uncertain":
     "El lector aún no ha respondido. Quedan {amount} reservados en la cuenta y esta pantalla se actualiza sola.",
-  "bill_pay.late_received": "La tarjeta anterior de {amount} se ha cobrado.",
-  "bill_pay.late_not_charged": "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
+  "bill_pay.earlier_pending":
+    "El pago anterior con tarjeta de {amount} aún no ha recibido respuesta.",
+  "bill_pay.late_received":
+    "El pago anterior con tarjeta de {amount} se ha realizado correctamente.",
+  "bill_pay.late_not_charged": "Se ha rechazado el pago anterior con tarjeta de {amount}.",
   "bill_pay.read_failed": "No se pudieron volver a cargar los pagos de la cuenta.",
   "bill_pay.invoice_unanswered":
     "El servidor no respondió, así que no se pudo confirmar el cambio de factura.",
@@ -5934,6 +5939,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.no_answer": "Sin respuesta",
+  "bill_pay.unanswered_card":
+    "La tarjeta de {amount} no ha tenido respuesta y puede que se haya cobrado.",
   "bill_pay.counted_pending": "Pendiente: sin respuesta aún",
   "bill_pay.state_pending": "Sin respuesta aún",
   "bill_pay.state_failed": "Fallido",
@@ -6323,6 +6330,14 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   es,
   "es-ES": es,
+  "eu-ES": {
+    "bill_pay.late_received": "Txartelarekin egindako aurreko ordainketa ({amount}) ondo egin da.",
+    "bill_pay.late_not_charged":
+      "Txartelarekin egindako aurreko ordainketa ({amount}) baztertu da.",
+    "staff_notice.card.shortfall": "{difference} falta dira ordaintzeko.",
+    "bill_pay.earlier_pending":
+      "Txartelarekin egindako aurreko ordainketak ({amount}) ez du erantzunik jaso oraindik.",
+  },
   "ca-ES": {
     ...hoursViewCatalan,
     ...catalanHoursAndDrawer,

@@ -119,10 +119,7 @@ it.each([
   ["invoice.pay_printed_on", "Imprímese en {printer}"],
   ["invoice.pay_printed_a4", "Imprímese en A4"],
   ["invoice.pay_emailed_to", "Envíase por correo a {address}"],
-  [
-    "bill_pay.late_not_charged",
-    "O pagamento anterior de {amount} con tarxeta non se cobrou. O importe segue por pagar.",
-  ],
+  ["bill_pay.late_not_charged", "Rexeitouse o pagamento anterior de {amount} con tarxeta."],
 ] as const)("reads the staged Galician Pay wording for %s", (key, words) => {
   expect(t(key, "gl-ES")).toBe(words);
 });

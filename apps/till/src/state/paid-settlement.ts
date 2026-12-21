@@ -6,9 +6,25 @@ import { billLabel, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import type { readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
+import { moneyPlus } from "./bill-payment.js";
 import { billAfterDocument } from "./reopened-bill.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { PaidTicketContext, SettlementDocument, SettlementNext } from "./till-app-types.js";
+
+export function countedReceipt(
+  payment: BillPaymentView,
+  source: import("./pending-card-watch.js").EarlierCards,
+) {
+  return {
+    paid: {
+      method: payment.method,
+      amount: moneyPlus(payment.applied, payment.tip),
+      tip: payment.tip,
+      change: null,
+    },
+    earlierCards: { ...source, counted: payment.submissionId },
+  };
+}
 
 export function settlementForTicket(
   surface: SettlementDocument["surface"],
@@ -81,6 +97,7 @@ interface SettlementActions {
 type BillsStatus = "loading" | "ready" | "failed";
 
 export interface PaidTable {
+  backLabel?: string;
   table: string;
   bill: string;
   next?: PartyBill;

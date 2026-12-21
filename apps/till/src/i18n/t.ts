@@ -64,6 +64,13 @@ export function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 }
 
+export function earlierCardDeclined(amount: string, difference?: string): string {
+  const decline = fill(t("bill_pay.late_not_charged"), { amount });
+  return difference
+    ? decline + " " + fill(t("staff_notice.card.shortfall"), { difference })
+    : decline;
+}
+
 /** `one` for a count of one, else `many` with its `{n}` filled in: the catalogues keep a singular as
  * a key of its own. */
 export function countText(n: number, many: StringKey, one: StringKey): string {

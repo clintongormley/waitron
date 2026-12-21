@@ -1,3 +1,5 @@
+import type { TillApi } from "../api/client.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import type { ReactiveControllerHost } from "lit";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -68,4 +70,106 @@ export function watchReaderChoice(
     },
     hostDisconnected: stop,
   });
+}
+
+export function pendingReplacements(balance: BillBalance) {
+  return balance.payments.filter((p) => p.state === "pending" && p.readerChoice === "replace");
+}
+
+function waitingCards(source: EarlierCards) {
+  return source.balance.payments.filter(
+    (p) =>
+      p.state === "pending" && (p.readerChoice === "replace" || p.readerChoice === "count-paid"),
+  );
+}
+
+export interface EarlierCards {
+  counted?: string;
+  choices?: Map<string, "replace" | "count-paid">;
+  onBalance?: (balance: BillBalance) => void;
+  balance: BillBalance;
+  api: TillApi;
+  live: TillLiveConnection | undefined;
+}
+
+export function followEarlierCards(host: ReactiveControllerHost & { earlierCards?: EarlierCards }) {
+  let active: EarlierCards | undefined;
+  let stop: (() => void) | undefined;
+  let generation = 0;
+  const state = {
+    checking: null as string | null,
+    failed: null as string | null,
+    check: (id: string) => read(id),
+  };
+  function close() {
+    generation++;
+    stop?.();
+    stop = undefined;
+    active = undefined;
+    state.checking = null;
+    state.failed = null;
+  }
+  async function read(id?: string) {
+    const source = active;
+    if (!source || state.checking) return;
+    const bill = source.balance.workingOrderId;
+    const pending = waitingCards(source);
+    const current = ++generation;
+    if (id) {
+      state.checking = id;
+      state.failed = null;
+      host.requestUpdate();
+    }
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const options = { signal: limit.signal };
+      const next = id
+        ? (await source.api.checkBillReaderPayment(bill, id, options))?.balance
+        : await source.api.getBillBalance(bill, options);
+      if (current !== generation || source !== host.earlierCards) return;
+      if (
+        next?.workingOrderId === bill &&
+        pending.every((p) => next.payments.some((row) => row.submissionId === p.submissionId))
+      ) {
+        // The box sends the choice only while a card is pending.
+        source.choices ??= new Map();
+        for (const card of pending) source.choices.set(card.submissionId, card.readerChoice!);
+        source.balance = next;
+        const remaining = next.payments.find(
+          (p) => p.state === "pending" && p.readerChoice === "count-paid",
+        );
+        if (
+          remaining &&
+          !next.payments.some((p) => p.submissionId === source.counted && p.state === "pending")
+        )
+          source.counted = remaining.submissionId;
+        source.onBalance?.(next);
+        if (state.failed && !waitingCards(source).some((p) => p.submissionId === state.failed))
+          state.failed = null;
+      } else if (id) state.failed = id;
+    } catch {
+      if (current === generation && id) state.failed = id;
+    } finally {
+      limit.done();
+      if (current === generation) {
+        state.checking = null;
+        host.requestUpdate();
+      }
+    }
+  }
+  host.addController({
+    hostUpdated() {
+      const source = host.earlierCards;
+      if (!source || !waitingCards(source).length) {
+        if (active) close();
+        return;
+      }
+      if (source === active) return;
+      close();
+      active = source;
+      stop = watchPendingCard(source.live, { retry: () => true, run: () => read() });
+    },
+    hostDisconnected: close,
+  });
+  return state;
 }

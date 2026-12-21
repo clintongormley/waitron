@@ -859,7 +859,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     });
 
     it.each(["en", "gl-ES"])(
-      "the earlier card declined after the next guest's card says it is still owed in %s, keeping the taken view",
+      "the earlier card's decline is shown in %s after the next guest pays by card, keeping the taken view",
       async (locale) => {
         const getBillBalance = vi.fn(async () => ownIs("pending"));
         const { el } = await pendingShare(getBillBalance);

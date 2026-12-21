@@ -152,9 +152,11 @@ export const galicianPay = {
   "bill_pay.keep_title": "Conserva a diferenza",
   "bill_pay.kind_full": "Factura completa",
   "bill_pay.kind_ticket": "Tícket",
-  "bill_pay.late_not_charged":
-    "O pagamento anterior de {amount} con tarxeta non se cobrou. O importe segue por pagar.",
-  "bill_pay.late_received": "Cobrouse o pagamento anterior de {amount} con tarxeta.",
+  "bill_pay.late_not_charged": "Rexeitouse o pagamento anterior de {amount} con tarxeta.",
+  "bill_pay.earlier_pending":
+    "O pagamento anterior de {amount} con tarxeta aínda non tivo resposta.",
+  "bill_pay.late_received":
+    "O pagamento anterior de {amount} con tarxeta realizouse correctamente.",
   "bill_pay.method": "Pagado con",
   "bill_pay.method_booking": "Pagamento da reserva",
   "bill_pay.method_other_terminal": "Outro datáfono",
@@ -216,6 +218,7 @@ export const galicianPay = {
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.no_answer": "Sen resposta",
+  "bill_pay.unanswered_card": "A tarxeta de {amount} non tivo resposta e pode que se cobrase.",
   "bill_pay.counted_pending": "Pendente: aínda sen resposta",
   "bill_pay.state_pending": "Aínda sen resposta",
   "bill_pay.state_received": "Recibido",

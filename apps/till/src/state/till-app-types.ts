@@ -53,6 +53,7 @@ export type Screen = "lock" | "counter" | "floor" | "station";
 export type SettlementDocument = {
   surface: "counter" | "table";
   cashChange: string | null;
+  earlierCards?: import("./pending-card-watch.js").EarlierCards;
   cashTendered?: string;
   paid?: PaidPayment | null;
   slipPaymentId?: string;
@@ -68,6 +69,7 @@ export type SettlementDocument = {
 export type SettlementNext = string | { way: "items" | "whole" } | null;
 
 export type PaidTicketContext = Pick<SettlementDocument, "slipPaymentId" | "returnTo" | "items"> & {
+  balance?: BillBalance;
   paidOn?: string;
   reader?: string;
 };

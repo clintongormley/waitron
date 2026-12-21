@@ -1,5 +1,9 @@
 # A2092 · A card payment with no answer
 
+**21 December update.** Lane P’s `2026-12-16-card-no-answer/NOTES.md` line 3
+records the owner’s “Yes, build it” on 17 December at 09:39 for A2093 frames
+10–14 and 20–23. This settles the earlier references to waiting for approval.
+
 ## Reuse search
 
 - `git diff 482dde1058f6 7b4f2114ee` (main merge base to #6178). Restart on main.
@@ -193,3 +197,115 @@ files:
 - docs/operations/payments.md
 - docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
 - scripts/staff-notice-codes.test.ts
+
+### 3c · Card results and late answers · 21 December
+
+**Reuse search.** Searched for `pendingRows`, `countedPaid`, `receiptLine`,
+`settlementForPaidBill`, `readFindBill` and `card.not_charged`. Keep the
+[Current drawings](../../../DESIGN.md#current-drawings) for Pay and Paid,
+with Lane P’s `2026-12-16-card-no-answer/` frames 10–14 (owner, 17 December at 09:39, NOTES.md line 3).
+
+**Watcher clearance, 21 December 07:18 and 07:20.** Keep one PR. If no
+draft is open by 09:29, take frame 14 (the Find a bill reply and all reopening
+routes including Counter) into 3c-2 with its own Land-check. Continue 10–13.
+
+- Keep `bill_pay.late_not_charged` for the live decline. On reopening use
+  `staff_notice.card.not_charged` so the tip is separate from the debt.
+- Use `bill_pay.counted_pending` for a counted card awaiting confirmation.
+- Use `bill_pay.last_checked` for the last check time.
+- Use `bill_pay.recheck` for the action on the result.
+- Use `bill_pay.late_received` for a late charge.
+- Use the `paid-screen.ts` result slot instead of the tick.
+- Use `receiptLine` for the receipt status.
+
+Frame 12 adds “The earlier card of {amount} has no answer yet.” Update the
+table service guides for checking after cash and collecting a late decline.
+Put the result check and refresh in `pending-card-watch.ts`.
+
+**Scope.** Include direct
+Counter and the shared Pay row. Count the five local frame 10 edits in the
+estimate. Leave the part choices in 4. Lane P checks 10–14 at 390 and 1024
+in English and Spanish, both themes. The owner lands this payment change.
+
+- Show the red warning with tip above replacement actions unless a newer refusal
+  takes priority. Use the settlement document’s Paid view for first display and
+  reopening. Reuse its receipt status and `pendingRows()`. Keep the pending card
+  separate from received money. Leave Counter handover and release rules unchanged.
+- Give the visible result its own balance and Check again for the original card
+  after Pay closes. Extend the pending watch to reread while that result is open.
+  Stop on close. A counted card becomes confirmed or leaves a balance to collect
+  in Find a bill. After cash, clear the unanswered row on decline or show the
+  existing Overpaid view on a late charge.
+- Watcher, 06:39 on 21 December. Carry one optional failed card amount from
+  `readFindBill` through collection, table Pay and Counter reopening. Share
+  the failed counted-card condition with `box-staff-notices.ts:356`. Show the
+  original amount including tip separately from the remaining debt while the
+  bill still owes money. Keep the list, payment and receipt behaviour unchanged.
+  No second balance read on opening.
+
+**Tests first.** In `bill-payments.card.test.ts` distinguish a failed counted
+card with tip from an ordinary or replaced decline at equal debt. Check partial
+and final collection. Till Find a bill tests cover the warning on collection
+and reopening after €80 paid and €40 failed on table and Counter. Bill payment
+and Counter tests cover warning priority, the pending receipt, a check after
+cash without charging again and late answers including an unprompted refresh.
+
+Design rule change: Paid shows no tick while a card counted as paid awaits an answer.
+
+### 3c-1 · Frames 10–13
+
+The watcher split the work on 21 December at 09:47 and confirmed it at 15:39.
+Keep the replacement warning, receipt and live answers here.
+
+Land-check:
+product: 280-380
+tests: 150-250
+files:
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/state/pending-card-watch.ts
+- apps/till/src/till-app-counter-*.test.ts
+- apps/till/src/widgets/tender-pay-pending.ts
+- docs/superpowers/specs/2026-12-16-a2092-card-no-answer.md
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/pay*.ts
+- apps/till/src/screens/settlement-document-view.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/state/paid-settlement.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/till-app-bill-payments.test.ts
+- apps/till/src/till-app-find-bill-pay.test.ts
+- apps/till/src/widgets/bill-pay*.ts
+- apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/src/widgets/paid-screen.ts
+- apps/till/src/widgets/settlement-document-dialog.ts
+- docs/backlog.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+
+### 3c-2 · Frame 14
+
+Show the declined card and remaining debt when you reopen the bill.
+
+Land-check:
+product: 60-80
+tests: 90-110
+files:
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/box-staff-notices.ts
+- apps/till/src/api/find-bill-api.ts
+- apps/till/src/screens/found-bill-reopen.ts
+- apps/till/src/state/counter-owed.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/till-app-find-bill.test.ts
+- apps/till/src/till-app-counter-*.test.ts
+- apps/till/src/widgets/tender-pay-pending.ts
+- apps/server/src/bill-payments.card.test.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-types.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/till-app-find-bill-pay.test.ts
+- apps/till/src/till-pay-views.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md

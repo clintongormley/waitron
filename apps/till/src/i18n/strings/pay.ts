@@ -111,9 +111,10 @@ export const catalanPay = {
   "bill_pay.keep_title": "Conserva la diferència",
   "bill_pay.kind_full": "Factura completa",
   "bill_pay.kind_ticket": "Tiquet",
-  "bill_pay.late_not_charged":
-    "No s’ha cobrat el pagament anterior de {amount} amb targeta. L’import continua pendent.",
-  "bill_pay.late_received": "S’ha cobrat el pagament anterior de {amount} amb targeta.",
+  "bill_pay.late_not_charged": "S’ha rebutjat el pagament anterior de {amount} amb targeta.",
+  "bill_pay.earlier_pending":
+    "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
+  "bill_pay.late_received": "El pagament anterior de {amount} amb targeta s’ha fet correctament.",
   "bill_pay.manager_finalises": "Demana a un responsable que finalitzi el pagament al tauler.",
   "bill_pay.method": "Forma de pagament",
   "bill_pay.method_booking": "Pagament de la reserva",
@@ -179,6 +180,8 @@ export const catalanPay = {
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "bill_pay.count_paid": "Dona per pagat",
   "bill_pay.no_answer": "Sense resposta",
+  "bill_pay.unanswered_card":
+    "La targeta de {amount} no ha tingut resposta i pot ser que s’hagi cobrat.",
   "bill_pay.counted_pending": "Pendent: encara sense resposta",
   "bill_pay.state_pending": "Encara sense resposta",
   "bill_pay.state_received": "Cobrat",
@@ -563,6 +566,8 @@ export const valencianPay = {
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
+  "bill_pay.unanswered_card":
+    "La targeta de {amount} no ha tingut resposta i pot ser que s’haja cobrat.",
   "bill_pay.unconfirmed": "No s’ha pogut confirmar el pagament. És possible que s’haja fet.",
   "bill_pay.people_invalid": "Introduïx un nombre enter de persones, com a mínim 1.",
   "bill_pay.receipt_for_amount": "Tiquet d’este import",

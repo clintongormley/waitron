@@ -2015,7 +2015,9 @@ Si así cubres el total, **Pagado** muestra el cobro pendiente sin la marca de c
 **Comprobar de nuevo** sigue consultando el cobro original. Si después se rechaza la tarjeta,
 abre la cuenta y cobra lo que quede por pagar.
 
-También puedes aceptar otro pago en su lugar. Si se completan los dos cobros, devuelve el exceso.
+También puedes aceptar otro pago en su lugar. Si el cliente paga en efectivo y la tarjeta sigue
+sin respuesta, pulsa **Comprobar de nuevo** en **Pagado** para consultar el cobro original.
+Si se completan los dos cobros, devuelve el exceso.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se

@@ -169,7 +169,9 @@ type CounterPaymentRequest = WholeBillTender & {
 };
 
 type DirectCounter = { directCounter: true };
-type CounterCollection = TillSaleResult | Pick<BillPaymentResult, "balance" | "payment">;
+type CounterCollection =
+  | (TillSaleResult & { settledBalance?: BillBalance })
+  | Pick<BillPaymentResult, "balance" | "payment">;
 type CollectArgs = [
   id: string,
   tender: Tender,
@@ -512,6 +514,7 @@ export class TillApi extends FindBillApi {
         return {
           ...facts,
           outcome: "captured",
+          ...(options?.directCounter ? { settledBalance: result.balance } : {}),
           ticket: { ...result.invoice, ...slip, ...receivedPayment(result.payment) },
         };
       if (result.outcome === "received")
@@ -652,6 +655,7 @@ export class TillApi extends FindBillApi {
     if (result.outcome === "settled") return result.invoice;
     return {
       ...result.invoice,
+      ...(options?.directCounter ? { settledBalance: result.balance } : {}),
       ...receivedPayment(result.payment),
       ...(result.payment?.state === "received" ? { slipPaymentId: result.payment.id } : {}),
     };

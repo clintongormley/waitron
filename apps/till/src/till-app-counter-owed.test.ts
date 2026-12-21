@@ -482,11 +482,29 @@ it("asks before a second reader payment and stays on the bill after collecting t
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
 });
 
-async function readerAttempt(reply: "pending" | "lost" | "failed", balance = partPaid()) {
+async function readerAttempt(
+  reply: "pending" | "lost" | "failed",
+  balance = partPaid(),
+  replacement = false,
+) {
   const charges: string[] = [];
   const client = new TillClient("", async (_, init) => {
     if (init?.method !== "POST") return Response.json(balance);
     charges.push(JSON.parse(String(init.body)).submissionId);
+    if (replacement && charges.length === 2) {
+      const payment = cardPaymentOf({ id: "second", submissionId: charges[1]!, applied: "60.52" });
+      return Response.json({
+        outcome: "received",
+        payment,
+        balance: {
+          ...balance,
+          outstanding: "0.00",
+          status: "settled",
+          payments: [...balance.payments, payment],
+        },
+        invoice: invoiceOf("80.52"),
+      });
+    }
     if (reply === "lost") throw new TypeError("Failed to fetch");
     return Response.json({ outcome: reply, balance });
   });
@@ -704,6 +722,114 @@ it("names the original automatic reader on Paid without offering a second slip",
   expect(button(".pay, .pay-card, [data-check-pending]")).toBeNull();
 });
 
+it("keeps Check again on the Counter receipt after replacement cash", async () => {
+  const card = cardPaymentOf({
+    state: "pending",
+    applied: "60.52",
+    submissionId: "original",
+    readerChoice: "replace",
+  });
+  const bill = partPaid();
+  bill.payments.push(card);
+  const posted: Record<string, unknown>[] = [];
+  const { el } = await payAtCounter(bill, boxClient(bill, posted), "90");
+  const paid = el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")
+    ?.shadowRoot?.querySelector("till-paid-screen");
+  expect(text(paid ?? null)).toContain("The earlier card payment of €60.52 has no answer yet.");
+  expect(text(paid!.shadowRoot!.querySelector("[data-pay-rest]"))).toBe(t("bill_pay.recheck"));
+  expect(posted).toHaveLength(1);
+});
+
+it.each(["decline", "charged", "unread", "covered"] as const)(
+  "keeps the counted Counter receipt pending until the answer (%s)",
+  async (answer) => {
+    const { el, tender, button, charges } = await readerAttempt("pending");
+    const submissionId = charges[0]!;
+    const waiting = cardPaymentOf({
+      state: "pending",
+      applied: "60.52",
+      submissionId,
+      canChoose: true,
+    });
+    const held = partPaid();
+    held.outstanding = "0.00";
+    held.reserved = "60.52";
+    held.payments.push(waiting);
+    tender.directBalance = held;
+    await tender.updateComplete;
+    const payment = { ...waiting, canChoose: undefined, readerChoice: "count-paid" as const };
+    const balance = { ...held, saleId: "sale", payments: [...partPaid().payments, payment] };
+    const charged = answer === "charged";
+    const settles = charged || answer === "covered";
+    if (charged)
+      balance.payments.push({
+        ...payment,
+        id: "early",
+        submissionId: "early",
+        readerChoice: "replace",
+      });
+    const state = charged ? ("received" as const) : ("declined" as const);
+    const card = { ...payment, state };
+    const final = {
+      ...partPaid(settles ? "0.00" : "60.52"),
+      saleId: "sale",
+      status: settles ? ("settled" as const) : ("placed" as const),
+      payments: balance.payments.map((p) => (p === payment ? card : p)),
+    };
+    el.api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("80.52"));
+    el.api.getBillBalance = vi.fn().mockResolvedValue(balance);
+    el.api.checkBillReaderPayment = vi
+      .fn()
+      .mockResolvedValueOnce({ payment, balance, outcome: "pending" })
+      .mockResolvedValueOnce({ payment: card, balance: final, outcome: state });
+    if (answer === "unread") vi.mocked(el.api.getFiledTicket).mockRejectedValueOnce(new Error());
+    const handOver = vi.spyOn(CounterHandOver.prototype, "afterPayment");
+    try {
+      button("[data-count-paid]")!.click();
+      await flush(el, 10);
+      expect(handOver).not.toHaveBeenCalled();
+      if (answer === "unread") {
+        expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
+        expect(tender.shadowRoot!.textContent).not.toContain(t("bill_pay.ticket_unread"));
+        button("[data-check-pending]")!.click();
+        await flush(el, 10);
+      }
+      const receipt = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+      const result = () => receipt()?.shadowRoot?.querySelector("till-paid-screen") ?? null;
+      const paid = result();
+      expect(text(paid ?? null)).toContain("€60.52 by card");
+      expect(text(paid!)).toContain(t("bill_pay.counted_pending"));
+      if (charged) {
+        setLocale("es");
+        el.requestUpdate();
+        await flush(el, 5);
+        expect(text(paid!.shadowRoot!.querySelector("[data-pay-next]"))).toBe(
+          t("paid.counter_back"),
+        );
+        setLocale("en");
+      }
+      paid!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+      await flush(el, 10);
+      if (settles) {
+        if (charged) expect(text(result())).toContain("The earlier card");
+        expect(handOver).toHaveBeenCalledExactlyOnceWith(id);
+        expect(receipt()?.newSale).toBe(true);
+        expect(charges).toHaveLength(1);
+        return;
+      }
+      expect(paid!.shadowRoot!.textContent).toContain(
+        "The earlier card payment of €60.52 was declined.",
+      );
+      expect(tender.directBalance?.outstanding).toBe("60.52");
+      expect(charges).toHaveLength(1);
+      expect(handOver).not.toHaveBeenCalled();
+    } finally {
+      handOver.mockRestore();
+    }
+  },
+);
+
 it.each(["timeout", "reopened"])(
   "counts a held Counter card from %s and keeps checking it",
   async (view) => {
@@ -820,13 +946,14 @@ it.each(["replace", "count-paid"] as const)(
   },
 );
 
-it("offers the Counter tenders at timeout and replaces the card with a fresh reader request", async () => {
+it.each([false, true])("replaces a Counter card at timeout (settled %s)", async (settled) => {
   const bill = partPaid();
-  const { el, tender, button, charges } = await readerAttempt("pending", bill);
+  const { el, tender, button, charges } = await readerAttempt("pending", bill, settled);
   const submissionId = charges[0]!;
   const waiting = cardPaymentOf({
     state: "pending",
     applied: bill.outstanding,
+    tip: "5.00",
     submissionId,
     canChoose: true,
   });
@@ -840,6 +967,9 @@ it("offers the Counter tenders at timeout and replaces the card with a fresh rea
   await tender.updateComplete;
   expect(button(".pay")).not.toBeNull();
   expect(button(".pay-manual-card")).not.toBeNull();
+  expect(tender.shadowRoot!.textContent).toContain(
+    t("bill_pay.unanswered_card").replace("{amount}", "€65.52"),
+  );
   const payment = { ...waiting, canChoose: undefined, readerChoice: "replace" as const };
   bill.payments.push(payment);
   el.api.checkBillReaderPayment = vi
@@ -853,6 +983,13 @@ it("offers the Counter tenders at timeout and replaces the card with a fresh rea
   expect(charges).toHaveLength(2);
   expect(charges[1]).toBeTruthy();
   expect(charges[1]).not.toBe(submissionId);
+  if (settled) {
+    const paid = el
+      .shadowRoot!.querySelector("till-settlement-document-dialog")
+      ?.shadowRoot?.querySelector("till-paid-screen");
+    expect(text(paid ?? null)).toContain("The earlier card payment of €65.52 has no answer yet.");
+    expect(paid?.payRest).toBe(t("bill_pay.recheck"));
+  }
 });
 
 it("offers the Counter choice when the reader deadline passes without another tap", async () => {

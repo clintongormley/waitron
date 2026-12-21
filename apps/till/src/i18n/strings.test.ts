@@ -1212,3 +1212,12 @@ it.each(
     expect(label).toMatch(/\S\u00a0· \{amount\}$/);
   },
 );
+
+it("warns about the unanswered card in Valencian", () => {
+  expect(t("bill_pay.unanswered_card", "ca-ES-valencia")).toBe(
+    "La targeta de {amount} no ha tingut resposta i pot ser que s’haja cobrat.",
+  );
+  expect(t("bill_pay.earlier_pending", "ca-ES-valencia")).toBe(
+    "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
+  );
+});

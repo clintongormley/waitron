@@ -390,7 +390,15 @@ export class TillPayViews {
       capture: this.options.captureOwner() === document ? this.options.captureWarning() : null,
       document,
       result: this.options.bill.result!,
-      paidTable: this.options.settlement().view(),
+      paidTable: {
+        ...this.options.settlement().view(),
+        ...(document.surface === "counter" && document.earlierCards?.counted
+          ? {
+              table: t(document.found ? "find_bill.title" : "tab.counter"),
+              backLabel: document.found ? undefined : t("paid.counter_back"),
+            }
+          : {}),
+      },
       counterPaid,
       panelInset: this.options.payOrderPanePlacement()(
         document.found
