@@ -979,6 +979,8 @@ export const en = {
   // Held (parked) orders
   "held.discard": "Discard",
   "waiting.hand_over": "Handed over",
+  "waiting.hand_over_title": "Hand over {order}",
+  "waiting.overpaid": "This order is overpaid by {amount}.",
   "waiting.note": "Note",
   "waiting.move_station": "Move…",
   "waiting.hand_over_error": "Could not hand the order over.",
@@ -4128,6 +4130,8 @@ export const es: Record<StringKey, string> = {
   "override.pin_throttled": "Demasiados PIN incorrectos.",
   "held.discard": "Descartar",
   "waiting.hand_over": "Entregado",
+  "waiting.hand_over_title": "Entregar {order}",
+  "waiting.overpaid": "En este pedido se han pagado {amount} de más.",
   "waiting.note": "Nota",
   "waiting.move_station": "Mover…",
   "waiting.hand_over_error": "No se pudo entregar el pedido.",

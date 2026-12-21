@@ -1,3 +1,5 @@
+import { counterHandOverButton } from "./counter-waiting.js";
+import { compareDecimal, decimal } from "@waitron/shared";
 import { parkedDetail, parkedRowStyles } from "./parked-row.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -134,17 +136,23 @@ export class TillHeldOrders extends LitElement {
     const parked = order.sentAt == null;
     const label = heldOrderLabel(order);
     const scope = `#${order.orderNumber}${label ? ` ${label}` : ""}`;
-    const open = (pay?: true) =>
+    const open = (pay?: true, handOver?: true) =>
       this.#emit("retrieve-order", {
         id: order.id,
         ...(this.ready ? { ready: true } : {}),
         ...(pay ? { pay } : {}),
+        ...(handOver ? { handOver } : {}),
       });
     return counterFloorRow(order, this.now, {
       label,
       open: () => open(),
       ...(this.ready
-        ? { action: counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)) }
+        ? {
+            action:
+              compareDecimal(decimal(order.outstanding), decimal("0")) < 0
+                ? counterHandOverButton(scope, "primary", () => open(undefined, true))
+                : counterListPayButton(amountToPay(order.outstanding), scope, () => open(true)),
+          }
         : {
             amount: order.total,
             ...(paidInPart(order)

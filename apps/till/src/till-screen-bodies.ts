@@ -1,11 +1,14 @@
-import { shownRefundOutcome } from "./screens/till-bill-refund.js";
+import { finishOverpaidSheet } from "./widgets/finish-overpaid-sheet.js";
+import { formatMoney } from "@waitron/shared";
+import { orderLabelFor } from "./state/counter-paid-settlement.js";
+import { liveRefundPayments, shownRefundOutcome } from "./screens/till-bill-refund.js";
 import { type BuiltInScreen } from "./built-in-screens.js";
 import type { Draft as PartyDraft } from "./api/drafts-api.js";
-import { counterPaymentWindow } from "./state/bill-state.js";
+import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
 import { billNoticeText } from "./state/reopened-bill.js";
 import { canRequestTransfer } from "./state/department-transfer-monitor.js";
-import { t } from "./i18n/t.js";
+import { t, fill, currentLocale } from "./i18n/t.js";
 import { keyed } from "lit/directives/keyed.js";
 import { type TemplateResult, html, nothing } from "lit";
 import * as deviceZones from "./state/device-zones.js";
@@ -21,6 +24,55 @@ export class TillScreenBodies {
     private readonly options: TillApp["viewOptions"],
     private readonly pay: TillPayViews,
   ) {}
+  #handOverQuestion() {
+    const row = this.options.basketPaidInPart();
+    const handOver = this.options.handOver;
+    if (!row || handOver.question !== row.id) return nothing;
+    const balance = this.options.placement.counterBillBalance.balanceFor(row);
+    if (!balance) return nothing;
+    const excess = overpaidOf(balance);
+    if (
+      !excess ||
+      balance.payments.some((p) => p.refunds.some((r) => r.state === "pending")) ||
+      !liveRefundPayments(balance, false).length
+    )
+      return nothing;
+    const busy = this.options.overpaidBusy();
+    const close = () => {
+      handOver.question = undefined;
+      this.options.app.requestUpdate();
+    };
+    return finishOverpaidSheet({
+      handOverTitle: fill(t("waiting.hand_over_title"), {
+        order: row.label || orderLabelFor(row.orderNumber),
+      }),
+      paid: [],
+      busy,
+      reading: false,
+      error: "",
+      close,
+      blocks: [
+        {
+          billId: row.id,
+          sentence: fill(t("waiting.overpaid"), { amount: formatMoney(excess, currentLocale()) }),
+          excess,
+          busy,
+          waiting: false,
+          status: "",
+          refund: () => {
+            close();
+            this.options.refundCounter(excess);
+          },
+          keep: this.options.bill.permissions.includes("payment.take")
+            ? () => {
+                close();
+                void this.options.keepCounter({ overpaid: excess });
+              }
+            : undefined,
+        },
+      ],
+    });
+  }
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
     const transfers = this.options.transfers().incoming;
     if (tab === "counter") {
@@ -41,7 +93,7 @@ export class TillScreenBodies {
       const balance = this.options.sentBalance.balanceFor(sent, fresh);
       const cancelled =
         fresh?.cancelled && fresh.workingOrderId === this.options.placement.store.id;
-      return html`<till-counter-screen
+      const screen = html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
         .roundNumber=${this.options.placement.canAddCounterRound() ? this.options.counterBillEdit()?.roundNumber : undefined}
@@ -122,6 +174,7 @@ export class TillScreenBodies {
         .discounts=${this.options.counterDiscounts(this.options.placement.billDiscounts.counterFor(this.options.placement.store.id), this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, true)}
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
+      return html`${screen}${this.#handOverQuestion()}`;
     }
     if (tab === "floor") {
       const navigation = this.options.deviceNavigation();

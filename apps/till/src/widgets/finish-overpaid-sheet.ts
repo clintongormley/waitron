@@ -133,21 +133,23 @@ export function finishOverpaidBlocks(
   return { blocks, pending };
 }
 
-interface FinishOverpaidSheet {
-  table: string;
+type FinishOverpaidSheet = (
+  { table: string; canFinish: boolean; finish: () => void } | { handOverTitle: string }
+) & {
   paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
   reading: boolean;
-  canFinish: boolean;
   retry?: () => void;
   error: string;
   close: () => void;
-  finish: () => void;
-}
+};
 
 export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
-  const title = fill(t("table.finish_title"), { table: view.table });
+  const title =
+    "handOverTitle" in view
+      ? view.handOverTitle
+      : fill(t("table.finish_title"), { table: view.table });
   const waiting = view.blocks.find((block) => block.waiting);
   const retry = view.retry
     ? html`<wt-button
@@ -163,6 +165,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     modal
     form-layout
     focus-sheet
+    ?data-hand-over-overpaid=${"handOverTitle" in view}
     data-finish-overpaid
     .open=${true}
     .busy=${view.busy}
@@ -201,13 +204,17 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
         @click=${view.close}
         >${t("action.back")}</wt-button
       >
-      <wt-button
-        data-finish-settled
-        variant=${view.canFinish ? "primary" : "secondary"}
-        .disabled=${!view.canFinish}
-        @click=${view.finish}
-        >${t("table.finish")}</wt-button
-      >
+      ${
+        "handOverTitle" in view
+          ? nothing
+          : html`<wt-button
+              data-finish-settled
+              variant=${view.canFinish ? "primary" : "secondary"}
+              .disabled=${!view.canFinish}
+              @click=${view.finish}
+              >${t("table.finish")}</wt-button
+            >`
+      }
     </wt-form-actions>
   </wt-step-sheet>`;
 }

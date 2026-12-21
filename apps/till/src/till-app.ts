@@ -1564,7 +1564,6 @@ export class TillApp extends LitElement {
   @state() private givingBack: GivingBack | null = null;
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
-  /** The waiting orders whose hand over is out, each pressed once until it answers. */
   readonly #handOver = new CounterHandOver({
     api: () => this.api,
     session: () => this.#operatorSession,
@@ -1572,7 +1571,6 @@ export class TillApp extends LitElement {
     setError: (error) => (this.errorKey = error),
     refresh: (key) => this.#refreshAfterWrite("waiting", key),
   });
-  /** Count a Counter payment or deferral request even when its window never opens. */
   #counterSends = 0;
   #counterBillEdit?: CounterBillEdit;
   #canAddCounterRound(): boolean {
@@ -5933,6 +5931,7 @@ export class TillApp extends LitElement {
 
   /** A settled order is no longer held, so reading it again would only say it is gone. */
   async #newSaleAfterSettled(): Promise<void> {
+    void this.#handOver.afterPayment(this.#store.id);
     this.#replaceBasket(() => this.#onNewSale());
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
@@ -6223,6 +6222,14 @@ export class TillApp extends LitElement {
       allowsDestination: this.#allowsDestination.bind(this),
       basketFlow: this.#basketFlow.bind(this),
       basketPaidInPart: this.#basketPaidInPart.bind(this),
+      keepCounter: this.#onCounterKeepAsTip.bind(this),
+      refundCounter: (excess: string | null) =>
+        void this.#refunds.openRefund(excess, {
+          surface: "counter",
+          billId: this.#store.id,
+          visit: this.#operatorSession,
+        }),
+      handOver: this.#handOver,
       basketStoredLines: this.#basketStoredLines.bind(this),
       billLinesState: this.#billLinesState.bind(this),
       billNavigation: () => this.#billNavigation,
@@ -6868,14 +6875,8 @@ export class TillApp extends LitElement {
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#dining.onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
-        @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) =>
-          void this.#refunds.openRefund(event.detail.excess, {
-            surface: "counter",
-            billId: this.#store.id,
-            visit: this.#operatorSession,
-          })}
-        @counter-keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) =>
-          void this.#onCounterKeepAsTip(event.detail)}
+        @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}
+        @counter-keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onCounterKeepAsTip(event.detail)}
         @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}
         @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
         @open-equipment=${() => void this.#equipmentFlow.open()}

@@ -132,8 +132,9 @@ export class TillCounterOrderLoading {
   }
 
   async onRetrieveOrder(event: Event): Promise<void> {
-    const { id, ready, pay } = (event as CustomEvent<{ id: string; ready?: true; pay?: true }>)
-      .detail;
+    const { id, ready, pay, handOver } = (
+      event as CustomEvent<{ id: string; ready?: true; pay?: true; handOver?: true }>
+    ).detail;
     if (pay && !this.options.paymentSent(id) && this.options.paymentsPaused()) return;
     const session = this.options.operatorSession();
     const generation = this.options.store.loadGeneration;
@@ -153,7 +154,8 @@ export class TillCounterOrderLoading {
       );
       if (!this.#counterRetrievals.has(read) || session !== this.options.operatorSession()) return;
       loaded = retrieved === true;
-      if (retrieved !== undefined) this.options.handOver.opened(id, loaded && ready === true);
+      if (retrieved !== undefined)
+        this.options.handOver.opened(id, loaded && ready === true, handOver);
     } catch (error) {
       if (!this.#counterRetrievals.has(read) || session !== this.options.operatorSession()) return;
       this.options.say(heldOrderLoadRefusal(error));
