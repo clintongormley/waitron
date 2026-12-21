@@ -3,6 +3,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { guardPathParty, refuseClosedBill, type BillCommand } from "./bill-actions.js";
+import { giveAmountSharesBack } from "./bill-discounts-moves.js";
 import { requireBillEditors } from "./bill-editing.js";
 import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -57,6 +58,7 @@ export async function closeEmptyBill(
   if (other === undefined) throw new AppError("bill.last_bill", { workingOrderId: billId });
 
   await bumpRevision(tx, [billId]);
+  await giveAmountSharesBack(tx, billId);
   await deleteDiscountsHeldOn(tx, billId);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);

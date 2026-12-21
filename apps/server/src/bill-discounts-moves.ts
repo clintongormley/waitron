@@ -24,6 +24,7 @@ import {
 import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { refusalOrderName } from "./current-order-label.js";
+import { bumpRevision } from "./working-order-edit-state.js";
 
 // Only while `renamingByOrigin` runs on a transaction: each discount row a move made on it,
 // and the row it stands for. Keyed by the transaction, as the rows are made deep inside the move.
@@ -529,6 +530,7 @@ export async function dropSharesMovedIn(
   const percentages = percentagesHeld(onBill);
   const keep = keepsShares(percentages, answer);
   const gone: string[] = [];
+  const givenBack: AmountGivenBack[] = [];
   for (const row of onBill) {
     if (row.origin !== "bill_share" || row.lineId === null || !moved.has(row.lineId)) continue;
     const amount = await firstSharedFrom(tx, row.id, amounts);
@@ -536,25 +538,46 @@ export async function dropSharesMovedIn(
     else if (!keep || (await firstSharedFrom(tx, row.id, percentages)) !== null) {
       const from = await wholeBillAmountAbove(tx, row.id);
       if (from === null) gone.push(row.id);
-      else await moveShare(tx, row.id, row.amount!, from);
+      else givenBack.push({ row, into: from });
     }
   }
+  await giveBackInto(tx, givenBack);
   await deletePendingDiscounts(tx, gone);
 }
 
-/** Gives each whole-bill share of an amount that `billId`, a bill about to be merged away, still
- * holds back into the nearest whole-bill amount it was shared from that any bill still holds. */
+/** Gives each whole-bill share of an amount that `billId`, a bill about to be merged away, closed
+ * or cancelled, still holds back into the nearest whole-bill amount it was shared from that any bill
+ * still holds. */
 export async function giveAmountSharesBack(tx: Transaction, billId: string): Promise<void> {
+  const givenBack: AmountGivenBack[] = [];
   for (const row of await readPendingDiscounts(tx, [billId])) {
-    if (row.action !== "discount_amount" || row.lineId !== null || row.setMenuId !== null) continue;
+    if (!isWholeBillAmount(row)) continue;
     const from = await wholeBillAmountAbove(tx, row.id);
-    if (from !== null) await moveShare(tx, row.id, row.amount!, from);
+    if (from !== null) givenBack.push({ row, into: from });
   }
+  await giveBackInto(tx, givenBack);
 }
 
-/** The first whole-bill amount, on any bill, up the chain of rows `id` was shared from; null when
- * there is none. */
-async function wholeBillAmountAbove(tx: Transaction, id: string): Promise<string | null> {
+type AmountGivenBack = {
+  row: PendingDiscount;
+  into: { id: string; billId: string };
+};
+
+/** Moves each share into its amount. The amount's bill may be one the action never names: its
+ * total changes, so it is counted as written (`bumpRevision`), which refuses the whole action while
+ * money on it is moving. */
+async function giveBackInto(tx: Transaction, givenBack: readonly AmountGivenBack[]): Promise<void> {
+  if (givenBack.length === 0) return;
+  await bumpRevision(tx, [...new Set(givenBack.map(({ into }) => into.billId))]);
+  for (const { row, into } of givenBack) await moveShare(tx, row.id, row.amount!, into.id);
+}
+
+/** The first whole-bill amount, on any bill, up the chain of rows `id` was shared from, and the
+ * bill holding it; null when there is none. */
+async function wholeBillAmountAbove(
+  tx: Transaction,
+  id: string,
+): Promise<{ id: string; billId: string } | null> {
   let at = await sharedFromOf(tx, id);
   while (at !== null) {
     const [row] = await tx
@@ -563,16 +586,22 @@ async function wholeBillAmountAbove(tx: Transaction, id: string): Promise<string
         lineId: billDiscounts.lineId,
         setMenuId: billDiscounts.setMenuId,
         sharedFrom: billDiscounts.sharedFrom,
+        billId: billDiscounts.workingOrderId,
       })
       .from(billDiscounts)
       .where(eq(billDiscounts.id, at));
-    if (row!.action === "discount_amount" && row!.lineId === null && row!.setMenuId === null) {
-      return at;
-    }
+    if (isWholeBillAmount(row!)) return { id: at, billId: row!.billId! };
     at = row!.sharedFrom;
   }
   return null;
 }
+
+/** Whether `row` is an amount off the whole bill: on no dish and no set menu. */
+const isWholeBillAmount = (row: {
+  action: string;
+  lineId: string | null;
+  setMenuId: string | null;
+}): boolean => row.action === "discount_amount" && row.lineId === null && row.setMenuId === null;
 
 /** The first of `ids` up the chain of rows `id` was shared from, each link read as it is now; null
  * when there is none. */
@@ -596,11 +625,7 @@ async function sharedFromOf(tx: Transaction, id: string): Promise<string | null>
 
 /** The ids of the whole-bill amounts among `rows`. */
 const wholeBillAmounts = (rows: readonly PendingDiscount[]): Set<string> =>
-  new Set(
-    rows.flatMap(({ id, action, lineId, setMenuId }) =>
-      action === "discount_amount" && lineId === null && setMenuId === null ? [id] : [],
-    ),
-  );
+  new Set(rows.filter(isWholeBillAmount).map(({ id }) => id));
 
 /**
  * Moves back into each of `amounts`, the destination's whole-bill amounts, the part of each row of
@@ -658,10 +683,7 @@ export async function giveSharesBack(
   billId: string,
   sourceId: string,
 ): Promise<void> {
-  const held = (await readPendingDiscounts(tx, [billId])).filter(
-    ({ lineId, setMenuId, action }) =>
-      lineId === null && setMenuId === null && action === "discount_amount",
-  );
+  const held = (await readPendingDiscounts(tx, [billId])).filter(isWholeBillAmount);
   const onSource = new Set((await readPendingDiscounts(tx, [sourceId])).map(({ id }) => id));
   for (const row of held) {
     if (row.sharedFrom !== null && onSource.has(row.sharedFrom)) {

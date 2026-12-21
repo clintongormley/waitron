@@ -1,7 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { BILL_CANCELLED_REASON, computeAdjustmentReport } from "@waitron/adjustments";
+import {
+  BILL_CANCELLED_REASON,
+  computeAdjustmentReport,
+  createAdjustmentReason,
+} from "@waitron/adjustments";
 import { adjustments, orderAmendments, printJobs, saleSettlements, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -51,7 +55,10 @@ import {
   specGrouping,
   specRows,
 } from "./testing/set-menu-spec-fixture.js";
+import { moveDishes } from "./testing/bill-action-fixture.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -728,5 +735,44 @@ describe("cancelling it", () => {
     await refuses(bill, request, changed);
     // The window now shows the unpaid ending.
     await refuses(bill, await requestFor(bill), changed);
+  });
+
+  it("gives a cancelled bill's share of 10.00 off back to the bill still holding the 10.00", async () => {
+    const bill = await nothingServed();
+    const giver = await inTx(venue, async (tx) => {
+      const reason = await createAdjustmentReason(tx, {
+        name: "Guest complaint",
+        names: { en: "Guest complaint", es: "Queja" },
+        kind: "comp",
+        actions: ["discount_amount"],
+        maxPercentBp: null,
+        maxAmount: null,
+        noteRequired: false,
+      });
+      return { reasonId: { complaint: reason.id }, staffId: venue.operator.personId };
+    });
+    await inTx(venue, (tx) =>
+      holdDiscount(tx, giver, {
+        workingOrderId: bill.tabId,
+        action: "discount_amount",
+        percentBp: null,
+        amount: 1000,
+      }),
+    );
+    const soup = (await specRows(at.spec, bill.tabId)).find(({ name }) => name === "Soup")!;
+    const command = { ...(await commandFor(venue, bill.partyId)), partyId: bill.partyId };
+    const soupBill = await inTx(venue, (tx) =>
+      moveDishes(tx, venue.cfg, bill.tabId, null, [soup.id], command),
+    );
+    const total = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+    // The Burger 12.00 less its 6.67 of the 10.00.
+    expect(String(await total(bill.tabId))).toBe("5.33");
+
+    const cancelling = { tabId: soupBill.billId, partyId: bill.partyId };
+    const answer = await post(cancelling, await requestFor(cancelling));
+    expect(answer).toEqual({ status: 200, body: { state: "open", departures: [] } });
+
+    expect(await statusOf(venue, soupBill.billId)).toBe("abandoned");
+    expect(String(await total(bill.tabId))).toBe("2.00");
   });
 });
