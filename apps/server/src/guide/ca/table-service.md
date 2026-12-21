@@ -1097,8 +1097,12 @@ números següents del grup que els rep. Per ajuntar dos comptes, obre el que ha
 l’altre i tria **Uneix comptes**. El compte receptor pot tenir un pagament parcial. El compte que hi
 afegeixis no pot tenir cap pagament. Si el compte que hi afegeixes té configurada una factura completa amb un client que no consta
 al compte receptor, la caixa et pregunta abans quin client vols facturar en el compte fusionat.
-També pots triar **No els uneixis**. Si el compte que hi afegeixes té un descompte de tot el compte, o plats que en porten una part, i el compte receptor ja té un percentatge de descompte en tot el compte, la caixa et pregunta abans: **Conserva** manté aquests descomptes i hi aplica el percentatge a sobre, **Descarta** els treu i en el seu lloc s’aplica el percentatge del compte receptor, i **No els uneixis** no canvia res. Un descompte fet en el mateix plat sempre es mou amb el plat. Si mous l’últim compte de la taula, la caixa es queda a la taula amb un
-compte nou buit.
+També pots triar **No els uneixis**. Si el compte que hi afegeixes té un descompte de tot el compte,
+o plats que en porten una part, i el compte receptor ja té un percentatge de descompte en tot el
+compte, la caixa et pot preguntar abans: **Conserva** manté aquests descomptes i hi aplica el
+percentatge a sobre, **Descarta** els treu i en el seu lloc s’aplica el percentatge del compte
+receptor, i **No els uneixis** no canvia res. Un descompte fet en el mateix plat sempre es mou amb
+el plat. Si mous l’últim compte de la taula, la caixa es queda a la taula amb un compte nou buit.
 
 Si les comandes pendents d’enviar impedeixen **Uneix taules**, **Mou a una altra taula**, **Mou aquest compte** o **Uneix comptes**,
 tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna a provar l’acció.
@@ -1331,7 +1335,11 @@ el que queda, el compte queda pagat del tot i s’emet la factura.
 Si un compte està configurat per a una factura completa i mous tots els plats a un compte que no té el mateix
 client, la caixa et pregunta abans a quin client vols facturar els plats. També pots triar **No els moguis**.
 
-Si els plats que mous porten part d’un descompte de tot el seu compte i el compte que has triat ja té un percentatge de descompte en tot el compte, la caixa et pregunta abans: **Conserva** manté aquesta part i hi aplica el percentatge a sobre, **Descarta** la treu i en el seu lloc s’aplica el percentatge d’aquell compte, i **No els moguis** no canvia res. Un descompte fet en el mateix plat sempre es mou amb el plat.
+Si els plats que mous porten part d’un descompte de tot el seu compte i el compte que has triat ja
+té un percentatge de descompte en tot el compte, la caixa et pot preguntar abans: **Conserva** manté
+aquesta part i hi aplica el percentatge a sobre, **Descarta** la treu i en el seu lloc s’aplica el
+percentatge d’aquell compte, i **No els moguis** no canvia res. Un descompte fet en el mateix plat
+sempre es mou amb el plat.
 
 Si es rebutja el moviment per culpa del compte que has triat o d’un altre compte, per exemple perquè
 encara hi ha un pagament amb targeta o una devolució en curs, o perquè el compte que has triat s’ha

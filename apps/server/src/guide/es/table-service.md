@@ -1169,8 +1169,13 @@ siguientes números del grupo que las recibe. Para juntar dos cuentas, abre la c
 recibir la otra y elige **Juntar cuentas**. La cuenta que recibe puede tener un pago parcial;
 la que añades no puede tener pagos. Si la cuenta que añades tiene factura completa a nombre de un
 cliente que no figura en la cuenta que recibe, la caja pregunta antes: elige a qué cliente se
-factura la cuenta juntada, o **No juntar**. Si la cuenta que añades tiene un descuento en toda la cuenta, o platos que llevan parte de uno, y la que recibe ya tiene un porcentaje de descuento en toda la cuenta, la caja pregunta antes: **Mantener** conserva esos descuentos y aplica el porcentaje encima, **Descartar** los quita y en su lugar se aplica el porcentaje de la cuenta que recibe, y **No juntar** no cambia nada. Un descuento hecho en el propio plato siempre se mueve con el plato. Si mueves la última cuenta de la mesa, la caja sigue en
-la mesa con una cuenta nueva y vacía.
+factura la cuenta juntada, o **No juntar**. Si la cuenta que añades tiene un descuento en toda la
+cuenta, o platos que llevan parte de uno, y la que recibe ya tiene un porcentaje de descuento en
+toda la cuenta, la caja puede preguntar antes: **Mantener** conserva esos descuentos y aplica el
+porcentaje encima, **Descartar** los quita y en su lugar se aplica el porcentaje de la cuenta que
+recibe, y **No juntar** no cambia nada. Un descuento hecho en el propio plato siempre se mueve con
+el plato. Si mueves la última cuenta de la mesa, la caja sigue en la mesa con una cuenta nueva y
+vacía.
 
 Si hay pedidos sin enviar que impiden **Unir mesas**, **Mover a otra mesa**, **Mover esta cuenta**
 o **Juntar cuentas**, elige **Tomar el pedido** en las cuentas indicadas y vuelve a intentarlo.
@@ -1410,7 +1415,11 @@ Si una cuenta está a nombre de un cliente para factura completa y mueves todos 
 cuenta que no nombra al mismo cliente, la caja pregunta antes: elige el cliente al que se facturan
 los platos, o **No mover**.
 
-Si los platos que mueves llevan parte de un descuento en toda su cuenta y la cuenta que elegiste ya tiene un porcentaje de descuento en toda la cuenta, la caja pregunta antes: **Mantener** conserva esa parte y aplica el porcentaje encima, **Descartar** la quita y en su lugar se aplica el porcentaje de esa cuenta, y **No mover** no cambia nada. Un descuento hecho en el propio plato siempre se mueve con el plato.
+Si los platos que mueves llevan parte de un descuento en toda su cuenta y la cuenta que elegiste ya
+tiene un porcentaje de descuento en toda la cuenta, la caja puede preguntar antes: **Mantener**
+conserva esa parte y aplica el porcentaje encima, **Descartar** la quita y en su lugar se aplica el
+porcentaje de esa cuenta, y **No mover** no cambia nada. Un descuento hecho en el propio plato
+siempre se mueve con el plato.
 
 Si se rechaza el cambio por la cuenta que elegiste o por otra cuenta, por ejemplo porque tiene un
 cobro o una devolución con tarjeta en curso, o porque la cuenta que elegiste se ha presentado o
