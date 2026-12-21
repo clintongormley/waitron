@@ -1825,20 +1825,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     (A2097, desk `done/20261217-0522-g-required-choice-groups.md`); the group that cannot be met and
     the wording for several, the watcher, 17 Dec 2026 22:43, not an owner decision (#6396).
 - **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
-  `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
-  its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`
-  draw it, with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay
-  opens the bill"). Each set menu is read in Pay's Items list, Items review and Paid's list of
-  dishes still owed as `sm-ab` 3's lines without the course word under each dish: the menu's name in
-  bold with no count of one, its dishes one step in on the page's grey under it, and a supplement as
-  `+€1.50`. The Items list and Paid draw them with `wt-dish-pick-row` through
-  `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them with
-  `till-set-menu-bill-view`, which adds `sm-ac`
-  1's grey "still to order" row and draws the menu's price bold and a dish's price regular, as
-  `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913, #6091; Paid, A2065, #6132). Order
-  shows no count of them (watcher, 14 Dec 2026, A1984, #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a.
-  Approved 27 Nov. Set aside: `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3
-  and `sm-ac`; `sm-ad`.
+  `sm-ab` 2, with the menu named: a covered dish says "in Menu of the day" («en Menú del día»),
+  never a bare "in menu"; a supplement or paid extra says "+€5.00", an à la carte dish its own
+  price, on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6` draw it,
+  with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay opens
+  the bill"). The Counter uses the same words once the box has saved the dish in a menu. A folded
+  row shows the sum of its dishes: €21.50 and +€8.00 read €29.50, two +€5.00 read +€10.00, and
+  dishes included in two menus with nothing extra to pay name both. When every dish in a row is in a
+  menu, its sheet, new or sent, repeats the row's words; otherwise the sheet shows the price of
+  each. The menu's name wraps in a column no wider than 18 characters or 36% of the window,
+  whichever is smaller; money stays on one line. On a dish whose order moved zone, the crossed-out
+  old price sits in that same column, before the name. If a saved Counter dish's count is raised,
+  the name goes until the order is saved again, and no old price is struck out. Split keeps "in
+  menu". Menu named and folded sums: owner, 9 Dec 2026, A1984 spec §8.3; the Counter, §10. The
+  column's cap, the sheet's words, the moved dish and the raised count: the watcher, 21 Dec 2026
+  17:31, 18:14 and 18:50, not owner decisions (#6696). Each set menu is read in Pay's Items list,
+  Items review and Paid's list of dishes still owed as `sm-ab` 3's lines without the course word
+  under each dish: the menu's name in bold with no count of one, its dishes one step in on the
+  page's grey under it, and a supplement as `+€1.50`. The Items list and Paid draw them with
+  `wt-dish-pick-row` through `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them
+  with `till-set-menu-bill-view`, which adds `sm-ac` 1's grey "still to order" row and draws the
+  menu's price bold and a dish's price regular, as `sm-ab` 3 does (watcher, 14 and 15 Dec 2026,
+  A1913, #6091; Paid, A2065, #6132). Order shows no count of them (watcher, 14 Dec 2026, A1984,
+  #5990). Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set aside:
+  `sm-ab` 1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3 and `sm-ac`; `sm-ad`.
 - **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
   `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
