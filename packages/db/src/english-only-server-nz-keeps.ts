@@ -60,8 +60,8 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/server/src/text-order.test.ts": { reason: ACCENTED_INPUTS, findings: 1 },
   "apps/server/src/today-names.test.ts": {
-    reason: "accented group name on kitchen slips and receipts",
-    findings: 18,
+    reason: "accented group name on screens, kitchen slips and receipts",
+    findings: 1,
   },
   "apps/server/src/translation-cloud-fixture.test.ts": {
     reason: "Catalan and French house translations in the Cloud examples",

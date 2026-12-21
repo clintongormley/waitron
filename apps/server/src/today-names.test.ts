@@ -62,6 +62,7 @@ let app: Hono;
 let cookie: string;
 let kitchenPrinter: string;
 
+const GROUP_NAME = "García birthday";
 const NOW = new Date("2026-10-10T12:00:00Z");
 
 useVenueDb({
@@ -229,7 +230,7 @@ async function labelOf(tableId: string): Promise<string> {
 describe("a group renamed for today, as the kitchen sees it", () => {
   it("a rename before anything is sent prints nothing, and a ticket sent after it names the group", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     const jobsBefore = await allJobCount();
     const noticesBefore = await noticeCount();
 
@@ -248,7 +249,7 @@ describe("a group renamed for today, as the kitchen sees it", () => {
 
   it("a free Counter 6 pushed onto the renamed, seated group prints no MOVED slip", async () => {
     const { table, guests } = await seatedGroup();
-    await rename(table.bar!, suffixed("García birthday"));
+    await rename(table.bar!, suffixed(GROUP_NAME));
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
     const printed = await jobsFrom(() => pushOnto(guests.partyId, table.c6!, table.bar!, 16));
@@ -282,7 +283,7 @@ describe("a group renamed for today, as the kitchen sees it", () => {
 
   it("the party moved from the renamed group to Table 9 prints one MOVED slip from the name to Table 9", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.bar!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -302,7 +303,7 @@ describe("a group renamed for today, as the kitchen sees it", () => {
 
   it("the expo board's tableLabel for the order is the group's name", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c4!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -327,7 +328,7 @@ async function finish(partyId: string): Promise<void> {
 describe("a group renamed for today, on its bills and receipts", () => {
   it("the receipt names the group", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c4!, name);
 
     expect(await receiptLabel(guests.tabId)).toBe(name);
@@ -335,7 +336,7 @@ describe("a group renamed for today, on its bills and receipts", () => {
 
   it("the receipt of a party named Ana reads Ana · the group's name", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c4!, name);
     await nameParty(v, guests.partyId, "Ana");
 
@@ -344,7 +345,7 @@ describe("a group renamed for today, on its bills and receipts", () => {
 
   it("a bill paid under the name keeps it on its receipt when the group is renamed again", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     const later = suffixed("Smith party");
     await rename(table.c4!, name);
     await order(v, guests.tabId, "Burger");
@@ -358,7 +359,7 @@ describe("a group renamed for today, on its bills and receipts", () => {
 
   it("the floor names the unnamed party by the group's name", async () => {
     const { table } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c5!, name);
 
     expect((await floorRow(v, table.bar!)).party?.displayName).toBe(name);
@@ -368,7 +369,7 @@ describe("a group renamed for today, on its bills and receipts", () => {
 describe("a group renamed for today, where saved names stay", () => {
   it("the finished party keeps every saved label it held, and the orders list finds its bill by Counter 4", async () => {
     const { table, guests } = await seatedGroup();
-    await rename(table.c3!, suffixed("García birthday"));
+    await rename(table.c3!, suffixed(GROUP_NAME));
     await order(v, guests.tabId, "Burger");
     await pay(v, guests.tabId, "12.00");
 
@@ -398,7 +399,7 @@ describe("a group renamed for today, where saved names stay", () => {
 describe("a group renamed for today, in the copies bills store", () => {
   it("a bill taken to the counter is labelled by the name, and keeps it after Reset to {set} plan", async () => {
     const { zoneId, table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c3!, name);
     await order(v, guests.tabId, "Burger", "Red wine bottle");
     const second = await split(v, guests.partyId, guests.tabId, [2]);
@@ -424,7 +425,7 @@ describe("a group renamed for today, in the copies bills store", () => {
 
   it("a bill split off the party bill stores the name as its label", async () => {
     const { table, guests } = await seatedGroup();
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c4!, name);
     await order(v, guests.tabId, "Burger", "Red wine bottle");
 
@@ -461,7 +462,7 @@ describe("a table split off a group renamed for today, as the kitchen sees it", 
   it("Table 9 split off with no bill prints one MOVED slip from the group's name to Counter 6's own name", async () => {
     const own = suffixed("Window");
     const { table, guests } = await seatedPair({ own, nine: suffixed("Patio") });
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -476,7 +477,7 @@ describe("a table split off a group renamed for today, as the kitchen sees it", 
     const own = suffixed("Window");
     const nine = suffixed("Patio");
     const { table, guests } = await seatedPair({ own, nine });
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await orderForParty(v, guests.partyId, ["Burger", "Burger"], guests.tabId);
     const second = await split(v, guests.partyId, guests.tabId, [2]);
@@ -525,7 +526,7 @@ describe("guests moved onto one table of their group renamed for today, as the k
   it("moved onto Counter 6 they print one MOVED slip from the group's name to Counter 6's own name", async () => {
     const own = suffixed("Window");
     const { table, guests } = await seatedPair({ own, nine: suffixed("Patio") });
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -555,7 +556,7 @@ describe("back to its saved place on a group renamed for today, as the kitchen s
 
   it("Table 9 back to its saved place ends the group of two and prints one MOVED slip from the name to both tables", async () => {
     const { table, guests } = await seatedPair(null);
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -572,7 +573,7 @@ describe("back to its saved place on a group renamed for today, as the kitchen s
     const own = suffixed("Window");
     const nine = suffixed("Patio");
     const { table, guests } = await seatedPair({ own, nine });
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -590,7 +591,7 @@ describe("back to its saved place on a group renamed for today, as the kitchen s
     const savedName = (await floorRow(v, table.c3!)).today!.joinName!;
     const guests = await seat(v, table.c3!, 12);
     await pushOnto(guests.partyId, table.bar!, table.c3!, 14);
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c3!, name);
     await orderForParty(v, guests.partyId, ["Burger"], guests.tabId);
 
@@ -755,7 +756,7 @@ describe("a counter order delivered to a table split off a seated group, as the 
   it("a counter order delivered to Table 9 prints one MOVED slip from the group's name to Table 9's own name when Table 9 is split off", async () => {
     const nine = suffixed("Patio");
     const { table, guests } = await seatedPair({ own: suffixed("Window"), nine });
-    const name = suffixed("García birthday");
+    const name = suffixed(GROUP_NAME);
     await rename(table.c6!, name);
     await deliveredCounterOrder(table.t9!);
 

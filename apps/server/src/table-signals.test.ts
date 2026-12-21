@@ -562,8 +562,8 @@ describe("the floor's attention signals", () => {
     const bar = await withBar(v);
     const kitchen = await kitchenStationId(v);
     const octopusMenuItemId = await inTx(v, async (tx) => {
-      const menu = await createMenu(tx, { name: "Pesados" });
-      const category = await createCategory(tx, { name: "Raciones" });
+      const menu = await createMenu(tx, { name: "Weighed dishes" });
+      const category = await createCategory(tx, { name: "Portions" });
       const product = await createProduct(tx, {
         categoryId: category.id,
         name: "Octopus",

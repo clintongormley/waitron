@@ -2627,7 +2627,7 @@ describe("editing a line the kitchen has and has not started", () => {
         cfg,
         tabId,
         1,
-        { portionLineNos: [], note: "tibio", quantity: "2" },
+        { portionLineNos: [], note: "lukewarm", quantity: "2" },
         await revisionOf(tabId),
         OPERATOR,
       ),
@@ -2642,7 +2642,7 @@ describe("editing a line the kitchen has and has not started", () => {
     ]);
     for (const lineNo of [1, 2]) {
       const item = await ticketRow(tabId, lineNo);
-      expect(item).toMatchObject({ note: "tibio", quantity: 1000 });
+      expect(item).toMatchObject({ note: "lukewarm", quantity: 1000 });
       expect(item!.firedAt).not.toBeNull();
     }
     expect((await ticketRow(tabId, 1))!.id).not.toBe(ticket.id);
@@ -3154,7 +3154,7 @@ describe("new work an edit adds reaches the kitchen as a round's would", () => {
         cfg,
         tabId,
         2,
-        { portionLineNos: [], note: "tibio", quantity: "2" },
+        { portionLineNos: [], note: "lukewarm", quantity: "2" },
         await revisionOf(tabId),
         OPERATOR,
       ),
@@ -3175,7 +3175,12 @@ describe("new work an edit adds reaches the kitchen as a round's would", () => {
       operatorId: OPERATOR,
       lines: [
         { workingOrderLineId: waterLineId, menuItemId: waterOffer, quantity: "1" },
-        { workingOrderLineId: coffeeLineId, menuItemId: coffeeOffer, quantity: "1", note: "tibio" },
+        {
+          workingOrderLineId: coffeeLineId,
+          menuItemId: coffeeOffer,
+          quantity: "1",
+          note: "lukewarm",
+        },
         { menuItemId: coffeeOffer, quantity: "1" },
       ],
       revision: await revisionOf(tabId),
@@ -3494,7 +3499,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
       await dish("Croquette", null, "1.50");
       await dish("Gilda", seededEach!.id, "2.00");
       await dish("Octopus", kg!.id, "40.00");
-      await dish("Almendras", gram!.id, "0.05");
+      await dish("Almonds", gram!.id, "0.05");
       await dish("Bread", lookalike!.id, "1.00");
       return (await offerProducts(tx, { zone: "tables" })).offerFor;
     });
@@ -3509,7 +3514,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
         { menuItemId: offerFor(productIds.get("Croquette")!), quantity: "2" },
         { menuItemId: offerFor(productIds.get("Gilda")!), quantity: "2" },
         { menuItemId: offerFor(productIds.get("Octopus")!), quantity: "0.5" },
-        { menuItemId: offerFor(productIds.get("Almendras")!), quantity: "200" },
+        { menuItemId: offerFor(productIds.get("Almonds")!), quantity: "200" },
         { menuItemId: offerFor(productIds.get("Bread")!), quantity: "2" },
       ]),
     );
@@ -3525,7 +3530,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
       ["Croquette", true],
       ["Gilda", true],
       ["Octopus", false],
-      ["Almendras", false],
+      ["Almonds", false],
       ["Bread", false],
     ]);
   });
@@ -3538,7 +3543,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
       ["Croquette", true],
       ["Gilda", true],
       ["Octopus", false],
-      ["Almendras", false],
+      ["Almonds", false],
       ["Bread", false],
     ]);
   });
@@ -3554,7 +3559,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     const notices = await asApp((tx) => listStationNotices(tx, stationId));
     expect(notices.map((notice) => [notice.kind, notice.lineName, notice.soldInEach])).toEqual([
       ["void", "Bread", false],
-      ["void", "Almendras", false],
+      ["void", "Almonds", false],
       ["void", "Octopus", false],
       ["void", "Gilda", true],
       ["void", "Croquette", true],
