@@ -32,9 +32,11 @@ receipt's credit is printed again for a day but never listed. The dashboard's co
 switched off and delivers nothing; switching it on must also deliver what it files.
 A reopened bill that closes by itself when it can neither email nor print lists its correction as not
 delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
-Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split and
-Pay for items (`apps/server/src/split-after-print.ts`) print a corrected receipt or credit through the same write that
-swallows a failure, and no screen says when it did not print; Close without paying's "A corrected receipt prints." can promise a print the box then drops.
+Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
+(`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
+`split-after-print.ts`) queue a corrected receipt or credit through `deliverPartialCorrective`, whose print write drops a
+failure (`optionalDocument`, `apps/server/src/partial-corrective.ts`), and unlike a refund no screen says when it did not
+print; Close without paying's "A corrected receipt prints." can promise a print the box then drops.
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f and 3l.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
