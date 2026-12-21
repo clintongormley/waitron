@@ -298,12 +298,12 @@ export async function validateDatabaseEntries(
   databasePath: string,
   deps: CopyTargeted<EntryValidationDeps>,
 ): Promise<ValidatedArtifact & { readonly sourceId: string }> {
-  const copy = await validateDatabaseEntriesWithoutWriting(entries, databasePath, deps);
+  const copy = await validateDatabaseEntriesWithoutStagingNode(entries, databasePath, deps);
   await writeStagedNodeCopy(databasePath, copy.nodeDump);
   return copy;
 }
 
-export async function validateDatabaseEntriesWithoutWriting(
+export async function validateDatabaseEntriesWithoutStagingNode(
   entries: readonly ArchiveEntry[],
   databasePath: string,
   deps: CopyTargeted<EntryValidationDeps>,

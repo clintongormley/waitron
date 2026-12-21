@@ -26,6 +26,7 @@ export interface OpenVenueOptions {
    * folder. Default true.
    */
   readonly exclusive?: boolean;
+  /** Restore copies need openStagedCopy or migrateStagedCopy because an ordinary open creates a missing node.db. */
   readonly requireExistingNode?: boolean;
 }
 

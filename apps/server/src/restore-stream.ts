@@ -33,7 +33,7 @@ import type { Logger } from "./logger.js";
 import {
   openStagedCopy,
   validateDatabaseEntries,
-  validateDatabaseEntriesWithoutWriting,
+  validateDatabaseEntriesWithoutStagingNode,
   writeValidated,
   type PlacementDeps,
   type RestoreOperationRunner,
@@ -524,7 +524,7 @@ export async function writeStreamRestore(
   prepareModuleOperations?: (copy: ValidatedArtifact) => Promise<RestoreOperationRunner>,
 ): Promise<void> {
   const { databasePath, entries, stageNode, ...deps } = args;
-  const validate = stageNode ? validateDatabaseEntries : validateDatabaseEntriesWithoutWriting;
+  const validate = stageNode ? validateDatabaseEntries : validateDatabaseEntriesWithoutStagingNode;
   const validated = await validate(entries, databasePath, deps);
   try {
     const withModuleOperations = await prepareModuleOperations?.(validated);
