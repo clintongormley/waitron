@@ -12,7 +12,7 @@ To open it:
 - On a POS device, choose **About Waitron** from **More** (☰). Open **This device** first when
   **More** is in the bottom bar.
 - On a station screen, on a POS device's sign-in screen, on the **Set up this device** and
-  **Waiting for approval** screens, and in the setup wizard, choose **ⓘ**.
+  **Waiting to be paired** screens, and in the setup wizard, choose **ⓘ**.
 - Before the box is set up, or while it is stopped, open `/legal/declaration` on the box's
   address.
 

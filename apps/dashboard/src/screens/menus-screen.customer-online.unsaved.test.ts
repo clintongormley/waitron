@@ -15,6 +15,7 @@ import {
   type CustomerMenuSettings,
   type CustomerMenuStyle,
   type GuestMember,
+  isCustomerMenuAddress,
 } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuReadPart } from "../api/menu-api.js";
@@ -758,6 +759,21 @@ it("focuses the invalid address after Save and lets the manager correct it", asy
   await expect.element(address()).not.toHaveAttribute("aria-invalid", "true");
   await expect.element(saveButton()).toBeEnabled();
 });
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "shows a valid example address in %s",
+  async (locale) => {
+    const english = t("customer_menu.address_example");
+    setLocale(locale);
+    const example = t("customer_menu.address_example");
+    if (locale !== "en") expect(example).not.toBe(english);
+    await open();
+    const field = page.getByRole("textbox", { name: t("customer_menu.address") });
+    await expect.element(field).toHaveAttribute("placeholder", example);
+    const word = example.slice(example.lastIndexOf(" ") + 1);
+    expect(isCustomerMenuAddress(word)).toBe(true);
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])("labels the QR download in %s", async (locale) => {
   setLocale(locale);

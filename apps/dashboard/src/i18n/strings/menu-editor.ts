@@ -168,6 +168,7 @@ export const catalanMenuEditor = {
   "customer_menu.print_loading": "S’estan preparant les pàgines…",
   "customer_menu.settings": "Configuració",
   "customer_menu.address": "Adreça",
+  "customer_menu.address_example": "p. ex., dinar",
   "customer_menu.address_required": "Falta l’adreça de la carta.",
   "customer_menu.photos": "Fotos",
   "customer_menu.photos_none": "Cap",
