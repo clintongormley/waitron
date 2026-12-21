@@ -1,9 +1,7 @@
 # Set up your first Live fiscal identity
 
-Set up boxes for the same taxpayer one at a time, including boxes at other venues. Each fresh
-setup names its series from the box's clock: five symbols for the UTC minute. Two boxes that know
-nothing of each other and take a name in the same minute can choose the same names, so your
-coordination matters even when both clocks are correct.
+Set up boxes for the same taxpayer one at a time, including boxes at other venues. Two boxes set up
+in the same minute can choose the same names, even when both clocks are correct.
 
 ## Review the business and clock
 
@@ -15,193 +13,53 @@ Choose **Start a new restaurant** in the local setup wizard and enter the admini
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
-to this same taxpayer before continuing. If you start empty, test your email settings and review the details. Select **Provision this box**
-to run the test with AEAT. If AEAT refuses it, you can edit the details on Review and try again.
-After a pass, complete the clock and recovery steps below and select **Provision this box** again.
-An imported configuration keeps its separate readiness step.
-The readiness sample uses its own database and grants no production identity.
+to this same taxpayer before continuing.
 
-Review the country, location and time zone together. The box checks its clock by itself: it asks
-its internet time service whether it is synchronised, and compares its clock with the clock of the
-device showing the page; AEAT's time is not read for it, and nobody types
-a time (`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "automatically compares
-clocks and shows combined country, place and zone, with no clock time, before selection"). A page shown on the
-box's own screen runs on the box's clock, so it does not count as the second clock
-(`apps/server/src/request-from-box.test.ts` sorts a request from the box's own address as the box;
-`packages/fiscal-verifactu/src/hour-setup-clock.test.ts`, "a browser on the box itself is never
-the second clock"). While the time service is synchronised it carries on, whatever the device's clock reads
-(`packages/fiscal-verifactu/src/hour-clock.test.ts`, "a synchronised time service carries on past a
-browser five minutes out"). Otherwise the box's clock must be within 30 seconds of the device's,
-ahead or behind (the same file's "a name needs a
-second clock within 30 seconds of the box"). There is no "last hour" question: the page has no such field
-(`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock").
+Test your email settings. On **Review and provision**, check the business details, the time zone
+and the certificate. Choose **Provision this box** and keep the page open.
 
-Tick "These details are correct.", then press **Proceed**; once
-the clocks agree, the page asks the box for the invoice series
-(`first-hour.browser.test.ts`, "with the clocks agreeing, ticking the details and pressing Proceed
-makes the series"). When the box's time service is not synchronised and only this device's clock
-agrees, the page shows the box's time and this device's above **Proceed**, with "The box could
-not check its time over the internet. Check that both times below are right before you press
-Proceed."; check both, because pressing **Proceed** confirms them (the same file's "when only this
-device agrees, the step shows both times above Proceed, and Proceed confirms them"). The tick
-alone asks for nothing (the same file's "with the tick and the clocks agreeing, nothing asks for the
-series until Proceed"), and **Proceed** stays disabled until the tick is given (the same file's
-"Proceed is quiet and disabled until the details are ticked"). A missing second clock found when the page opens is explained at once, as
-in the list below (the same file's "%s found on load is explained, with no failure"); clocks that
-differ are explained only after **Proceed** (the same file's "%s found on load show no clock step
-until Proceed, then explain it with no failure"). Beside **Edit these details** the page has one main button; what it reads in each
-state is the same file's "while %s the page's one button reads %s".
+If the box’s internet time service is out of sync, **Check the time** opens over Review.
+Check both times before choosing **Yes**. If either is wrong, choose **No**. Choose
+**This device** only if its time is right. That choice sets the box’s clock from your device.
+You don’t need to enter your password again. Keep the box running and its clock unchanged
+until setup finishes.
 
-Each detail sits on its own row, its value beside its label (`first-hour.browser.test.ts`, "Check
-this venue puts each detail on a row of its own, label then value"), and the list shows no clock time
-(the same file's "when only the %s agrees, Check this venue shows no clock rows").
-When the box's time service is not synchronised and the clocks differ, after **Proceed** the page says "It is very important that the box's time
-is set correctly. Which time is correct:", then shows a "Box time" row and a "This device" row, each one time to the minute (with seconds on every
-row when another clock reads the box's minute), then **The box**, **This device** and
-**Both times are wrong**. **The box** and **Both times are wrong** send nothing and say to correct
-this device's time and reconnect (the same file's "%s: clocks that differ show one time per clock,
-ask which is correct; The box and Both times are wrong send nothing"). **This device** sets the box's clock
-from the device showing the page, using the browser’s hold on the setup attempt, and the page then makes the series with
-nobody pressing (the same file's "after Proceed on clocks that differ, This device sets the box's
-clock and the series are made with nobody pressing"); a refusal says what happened and what to do
-(the same file's "in %s a refusal for %s says what happened and what to do, compares nothing and
-keeps the choices"). Each step
-becomes an alert, handed to the managers' email duty, at the venue's first full start that is
-neither a mirror nor fenced (`apps/server/src/boot.box-emails.test.ts`, "boot raises and emails
-each clock step the setup page noted, then deletes the note"); a step whose note could not be saved
-is lost if setup restarts without saving it. **Edit these details** sends nothing and asks the setup app for the venue step; while
-the attempt is claimed the app shows its page saying the details are frozen, with **Start again**
-(`apps/setup/src/setup-app-first-fiscal.test.ts`, "Edit these details on the series page asks for
-the venue step, which a claimed attempt answers with its frozen-details page"). Once the box selects the series, you see
-**Recovery pack** and **Show the master key**. The codes stay off the screen
-(`first-hour.browser.test.ts`, "%s: after Proceed the second screen hides the series, explains the pack and offers to show the master key").
+The box sends a sample to AEAT’s test service. If the check fails, Review shows the problem
+above the buttons. You can edit the details and choose **Provision this box** again.
+Once the test passes, setup continues automatically.
 
-After **Proceed** the page carries on by itself through its waits. It stops for a press only when it
-shows **Compare the clocks again** (clocks that differ, a box time before this release, a date out of
-range, or a box clock earlier than a time it already used), **Try again** (a failed request) or both
-times to confirm with **Proceed** (`first-hour.browser.test.ts`, "when %s before Proceed, and only
-this device agrees at Proceed, Proceed shows the times to confirm and sends nothing; the next Proceed
-confirms them" and "a wait after a Proceed with the internet's time that ends with only this device
-agreeing shows both times and stops for Proceed"). The box waits 90 to 150 seconds before it takes the
-name, and the page counts down with no button; keep it open
-(`packages/fiscal-verifactu/src/hour-selection.test.ts`, "setup checked at %s waits until %s";
-`first-hour.browser.test.ts`, "explains a waiting setup with a countdown that goes back to the
-server at zero"). Taking the tick away stops the page's countdown; ticking again asks nothing until
-**Proceed** is pressed again (the same file's "taking the tick away during the box's wait stops the
-page, and ticking again asks nothing until Proceed"). A reload during the wait shows the time the
-box has left (`first-hour.browser.test.ts`, "a reload during a wait shows the box's time left"),
-and at zero the page makes the series by itself, with no tick and no press
-(`first-hour.browser.test.ts`, "a reload during the box's wait makes the series by itself at zero,
-with no press or tick"). If no second clock answers at zero, or the box answers with a new wait, the
-page carries on the same way (the same file's "a reload's wait whose second clock is missing at
-zero makes the series by itself once a clock answers" and "a reload's wait that the box answers at
-zero with a fresh wait makes the series by itself at that wait's zero"). If it stops for anything
-else, such as clocks that differ or only this device's clock agreeing with the box's (both times
-then show above **Proceed**), it needs the tick and **Proceed** (the same file's "a reload's
-wait that stops at zero on clocks that differ needs the tick and Proceed, even after Compare the
-clocks again waits for a second clock" and "a wait the box recorded before the page loaded that ends
-with only this device agreeing shows the times with Proceed and sends nothing; Proceed then confirms
-them"). Changing the tick, or the page being taken off the screen,
-ends that carrying-on for good (the same file's "a reload's wait ends for good once the tick
-changes, so nothing more is asked without Proceed", "a reload's wait ends when the page is taken
-off the screen" and "a recorded wait the load's preview shows only after the tick changed does not
-carry on by itself"). With no wait recorded, a reloaded page shows no countdown and waits for the
-tick and **Proceed** (the same file's "shows no countdown before the tick when no wait is
-recorded"). What the page shows when it cannot go ahead, and what it asks for:
+The clock and retry checks are in
+`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts` and
+`apps/setup/src/setup-app-first-fiscal.test.ts`, including a retry with an imported shop.
 
-- **No second clock** (the box's time service is not synchronised, and the page is on the box
-  itself): let the box keep its time over the internet, or open the page on a phone or till on the venue's network and enter the setup
-  password. It checks again about every 15 seconds from when the page opens, and carries on by
-  itself once a second clock answers and **Proceed** has been pressed; **Proceed** can be pressed
-  while it waits. After a reload during the box's wait, no tick or press is needed (see above)
-  (`first-hour.browser.test.ts`, "with no second clock it explains itself and carries on when the
-  internet arrives" and "with no second clock on load it explains itself before the tick, and makes
-  the series once Proceed is pressed and a clock answers").
-- **The clocks differ by more than 30 seconds** (the box's time service is not synchronised): after
-  **Proceed** the page shows the box's time and this device's, and asks which is correct; **The
-  box** and **Both times are wrong** say to correct this device's time and reconnect to the box,
-  and **This device** sets the box's clock.
-  It does not retry by itself; press **Compare the clocks again**, which after **Proceed** carries on
-  to the series once the clocks agree, except that when the box cannot check its time over the
-  internet it shows both times above **Proceed** and waits for **Proceed** again (`first-hour.browser.test.ts`, "a clock refusal shows each
-  clock's reading and no countdown, and waits for Compare the clocks again", "Compare the clocks again
-  after Proceed carries on to the series once the clocks agree" and "Compare the clocks again with no
-  internet time, once the clocks agree, shows both times with Proceed and sends nothing until
-  Proceed").
-- **The minute this box would use is already taken**. You see **Continues in 03:00**,
-  counting down in minutes and seconds to the next free minute with no button
-  to press. The page checks again automatically and keeps the wait message visible (`first-hour.browser.test.ts`,
-  "a minute in use shows one countdown, checks again quietly and keeps saying why"). If one of those
-  checks is lost on the network, the countdown carries on and the page checks again about every 15
-  seconds; once the countdown reaches 00:00 it stays there until a check gets through
-  (`first-hour.browser.test.ts`, "a lost re-check during a taken minute keeps counting and checks
-  again"; `clock-wait.browser.test.ts`, "a taken minute's figure stays at 00:00 while lost re-checks
-  repeat"). An answer from the box the page cannot read still shows the page's failure message
-  (`first-hour.browser.test.ts`, "an answer it cannot read during a taken minute shows the failure"). If this attempt
-  has already chosen its name and that name then turns up in the box's records, the attempt is refused
-  (`minute_in_use`, with no time; `packages/fiscal-verifactu/src/hour-selection.test.ts`, "a pick is
-  refused when a record naming its own minute appears after it"). The page, and the setup app if
-  it happens when the invoice series are made, say this is a fault in Waitron
-  (`packages/fiscal-verifactu/src/setup/clock-wait.browser.test.ts`, "a minute in use with %j names
-  no time and does not count down"; `apps/setup/src/setup-app.test.ts`, "shows a stored series
-  pick found taken at activation as a fault in Waitron, without a retry, in both languages").
-- **The box's clock is earlier than a time it has already used**. The box’s clock has gone
-  back behind the time this attempt already
-  chose. It does not retry by itself; once the box's clock reaches the moment this attempt chose its
-  name, press **Compare the clocks again**
-  (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing
-  material and retains its spent hour"; `first-hour.browser.test.ts`, "a later minute in use is
-  explained and does not count down", and the "a later minute is already in use" row of "while %s
-  the page's one button reads %s").
+## Keep your recovery pack
 
-For example, a setup whose clocks are compared at 09:00:00 UTC on 24 October 2026 (11:00 Madrid
-summer time) waits until 09:02:00 (`hour-selection.test.ts`, the setup test above), and that
-minute's code is `0D0RY` (`hour-selection.test.ts`, "restore waits until a minute start 90 to 150
-seconds after its check"). Prefixes `A`, `FF`, `R` and `RF` become `A-0D0RY`, `FF-0D0RY`, `R-0D0RY` and `RF-0D0RY`.
-Correct clocks
-and surviving history reduce accidental reuse; they cannot discover another box whose activity
-you did not report.
+On **Setup complete**, save the master key before you leave the page. You’ll need it to
+open a backup. Choose **Download** to save the PDF, **Print** to open the same document
+for printing, or **Copy** to copy the key. After you use one of these controls, choose
+**Continue**.
 
-## Keep recovery pack 1
+Keep the PDF or paper outside the box and its backups. Keep an older pack while you retain
+backups that need its key. Your Cloud login stays separate.
 
-Choose **Show the master key** and enter the setup password. The page makes the master key and pack 1,
-then shows the key, its name above it, with **Download**, **Print** and **Copy**; nothing
-downloads by itself. Download saves `waitron-recovery-pack-1.pdf`, and Print opens the same
-document; Copy copies the key as printed, with its spaces. If Copy does not work, or the browser
-blocks Print, the page says so. **Continue** appears once Download, Print or Copy has worked
-(`first-hour-recovery-pack.browser.test.ts`, "Copy is enough to show Continue, and Continue keeps
-the pack"). Check the key name, then choose **Continue**.
-There is no separate signing key, custodian computer, register or downloadable tool.
-
-If the box restarted after it made the master key, it no longer holds it: the page says so and offers
-**Make a new master key**, which asks for the password again and shows the new key
-(`first-hour-recovery-pack.browser.test.ts`, "%s: a key the box lost when it restarted is replaced
-with a new one, which the step then shows once"; `apps/server/src/first-setup-key-reissue.boot.test.ts`).
-
-Keep the PDF or paper outside the box and its backups. It contains the master key.
-Pack 1 has one page, the master key's, and its attached file holds no bucket copy code
-(`packages/fiscal-verifactu/src/initial-hour-setup.test.ts`, "the command path writes recovery pack
-1 holding the master key and no box key, in %s"). Your Cloud login stays separate. Keep an older pack while you retain backups that need its key.
-The box keeps only the master key's name, check value and sealing public key, never the key itself.
+The English and Spanish browser checks in
+`apps/server/src/first-fiscal-document-download.e2e.test.ts` compare the downloaded and
+printed files and use the key from the PDF to authenticate the matching backup.
 
 During recovery, select the recovery pack that holds this backup's master key, scan its master key
 QR code, or type the master key. The typing check catches mistakes; opening the selected backup still authenticates the
 complete secret.
 See [recovering a box](hour-recovery.md).
 
-When the box's time service is not synchronised, keep the box switched on, Waitron running and the
-box's clock unchanged from **Proceed** until setup finishes: the time confirmed at **Proceed** counts
-only until then (`packages/fiscal-verifactu/src/hour-setup-defaults.test.ts`, "without a time
-service, a confirmed device time counts two minutes later while %s";
-`apps/server/src/module-operation-host.test.ts`, "a device time confirmed through the setup page
-counts at Provision two minutes later without the time service %s").
-
 ## After an interruption
 
-Reconnect to inspect the attempt before starting another setup. A reloaded tab that still holds
-the setup's key carries on with it until activation starts; any other tab, and every attempt past
-that point, is shown **Start again** and **Recover from backup**, which the box refuses in the
-cases below. Preserve the state and
+If setup offers **Try again** after a failed save, use it in the same tab to retry without
+changing your details. If the reply was lost, check the attempt before starting over
+(`apps/setup/src/setup-app-first-fiscal.test.ts`, “keeps recovery after a lost reply even
+when Reconnect sees publication”).
+
+Use **Reconnect** to inspect the attempt. If you see **Start again** and **Recover from backup**,
+check the limits below before choosing either. Preserve the state and
 venue folders when the page reports an uncertain or conflicting outcome. Do not delete records to
 get past a refusal. On the ordinary setup server, either button first asks to stop the setup: the
 stop deletes nothing and restarts the box into the repair page, which alone deletes.
@@ -214,9 +72,7 @@ holds an invoice or another record Waitron never deletes; when it cannot confirm
 deleting is safe, the page says so and does not offer it. If part of the setup database cannot be
 read, the page says "The previous setup process was unsuccessful." without "No invoice was sent to
 AEAT.", because the box may not have been able to check that database for invoices, and Start again
-still deletes it. Start again deletes the attempt and keeps no record of the invoice series names it chose: a later setup's name is the
-box's current minute, after the clock check and the wait, and not a minute a name the box can
-still read already holds (`CLAUDE.md` §5). If a Start again is cut off, for example by a power cut, the next start finishes it, or
+still deletes it. If a Start again is cut off, for example by a power cut, the next start finishes it, or
 refuses with a page that says what to do. If that page lists files Start again did not create,
 such as a venue copied from a backup, it offers **Keep everything and stop** or **Move these files
 aside and finish Start again**, behind the administrator password you chose during setup. If the

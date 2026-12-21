@@ -3,7 +3,6 @@ import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
-import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { firstHourStrings } from "./first-hour.js";
 import { FISCAL_SETUP } from "@waitron/fiscal-verifactu/setup";
 const instant = Date.parse("2026-10-18T12:30:00Z");
@@ -128,9 +127,10 @@ async function mount(
       throw new Error("no enrolment in hour setup");
     },
     async confirm() {
-      throw new Error("no activation before PDF");
+      throw new Error("unexpected activation");
     },
   } satisfies InitialSetupActions & { preparation: typeof preparation };
+  vi.spyOn(api, "importInput");
   const host = document.createElement("main");
   applyTokens(host);
   (options.within ?? document.body).append(host);
@@ -150,13 +150,13 @@ async function mount(
     parent,
     calls,
     host,
-    api: api as InitialSetupActions & {
-      stageNodeKey?: () => Promise<unknown>;
-      registerRecoveryDocument?: (value: unknown) => Promise<void>;
-      confirmRecoveryDocument?: (value: unknown) => Promise<void>;
-    },
+    api: api as InitialSetupActions,
   };
 }
+const imported = (el: LitElement) =>
+  expect(
+    (el as HTMLElementTagNameMap["vf-first-setup-hour"]).api.importInput,
+  ).toHaveBeenCalledOnce();
 function size(el: LitElement, token: string) {
   const probe = document.createElement("span");
   probe.style.fontSize = `var(${token})`;
@@ -167,24 +167,6 @@ function size(el: LitElement, token: string) {
 }
 const button = (el: LitElement, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test="${name}"]`)!;
-/** A part of the step's master key box: its key, name, buttons and what they say. */
-const keyPart = (el: LitElement, name: string) =>
-  el
-    .shadowRoot!.querySelector("wt-master-key-box")
-    ?.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${name}]`) ?? null;
-/** The pack is drawn for real, which can take seconds on a loaded machine. */
-const PACK_DRAWN = { timeout: 10_000 };
-/** Records the files the step hands to the browser to save, and the tabs it opens. */
-function captureDownloads() {
-  const downloads: { href: string; name: string }[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    downloads.push({ href: this.href, name: this.download });
-  });
-  const opened = vi.spyOn(window, "open").mockImplementation(() => ({}) as Window);
-  return { downloads, opened };
-}
 async function ready(el: LitElement) {
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull());
   const input = el.shadowRoot!.querySelector<HTMLInputElement>(
@@ -321,10 +303,7 @@ it("requires the scope confirmation then imports only selected server input", as
   ]);
   for (const code of ["A-0CSQW", "FF-0CSQW", "R-0CSQW", "RF-0CSQW"])
     expect(el.shadowRoot!.textContent).not.toContain(code);
-  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull();
-  const chosen = el.shadowRoot!.querySelector("[data-test=selected-hour] h2");
-  expect(chosen).not.toBeNull();
-  expect(getComputedStyle(chosen!).fontSize).toBe(size(el, "--wt-font-size-lg"));
+  expect(el.shadowRoot!.querySelector("[data-test=prepare-pdf], wt-master-key-box")).toBeNull();
 });
 it("asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock", async () => {
   const { el } = await mount();
@@ -390,9 +369,7 @@ it("explains a waiting setup with a countdown that goes back to the server at ze
       { comparisonId: "comparison-2" },
       { comparisonId: "comparison-3" },
     ]);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
     expect(calls.filter((c) => c.action === "input")).toEqual([
       { action: "input", value: selected.input },
     ]);
@@ -417,7 +394,7 @@ it("a countdown reaching zero imports nothing the server did not select", async 
     vi.advanceTimersByTime(0);
     await el.updateComplete;
     expect(remaining(el)).toBe("0:30");
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=venue-review]")).not.toBeNull();
     expect(calls.filter((c) => c.action === "input")).toEqual([]);
   } finally {
     vi.useRealTimers();
@@ -457,9 +434,7 @@ it("a reload during the box's wait makes the series by itself at zero, with no p
     expect(calls.some((c) => c.action === "candidates")).toBe(false);
     vi.advanceTimersByTime(61_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
     const sent = calls.length;
     vi.advanceTimersByTime(120_000);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -497,9 +472,7 @@ it("a reload's wait whose second clock is missing at zero makes the series by it
     decision = clock;
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
     expect(detailsTick(el)).toBeNull();
     expect(calls.filter((c) => c.action === "input")).toEqual([
       { action: "input", value: selected.input },
@@ -553,9 +526,7 @@ it("a reload's wait that the box answers at zero with a fresh wait makes the ser
     expect(action(el)).toBeUndefined();
     vi.advanceTimersByTime(90_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
     expect(detailsTick(el)).toBeNull();
     expect(calls.filter((c) => c.action === "input")).toEqual([
       { action: "input", value: selected.input },
@@ -660,9 +631,7 @@ it("with the clocks agreeing, ticking the details and pressing Proceed makes the
     const { el, calls } = await mount();
     await ready(el);
     await proceed(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
     expect(calls.filter((c) => c.action === "candidates")).toEqual([
       { action: "candidates", value: { comparisonId: "comparison-2" } },
     ]);
@@ -697,9 +666,7 @@ it("with the tick and the clocks agreeing, nothing asks for the series until Pro
     expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks", "selection"]);
     await proceed(el);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
@@ -764,9 +731,7 @@ it("taking the tick away during the box's wait stops the page, and ticking again
     expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
     await proceed(el);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
@@ -799,9 +764,7 @@ it("with no second clock on load it explains itself before the tick, and makes t
     decision = { ...clock };
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
@@ -839,9 +802,7 @@ it("with no second clock it explains itself and carries on when the internet arr
     decision = { ...clock };
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
@@ -1110,117 +1071,6 @@ it("allows retry after a request refusal", async () => {
   await userEvent.click(button(el, "compare"));
   await vi.waitFor(() => expect(calls.some((c) => c.action === "input")).toBe(true));
 });
-it("keeps one real key-only PDF for download and print, then grants Review only after explicit kept", async () => {
-  const { el, calls, api } = await mount();
-  const deliveries: unknown[] = [],
-    kept: unknown[] = [];
-  api.stageNodeKey = async () => ({
-    stage: { stageId: "stage", nodeId: "node", name: "Olivo key" },
-    masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-    masterKeyName: "2026-11-23 · QZJV",
-  });
-  api.registerRecoveryDocument = async (value) => {
-    deliveries.push(value);
-  };
-  api.confirmRecoveryDocument = async (value) => {
-    kept.push(value);
-  };
-  await ready(el);
-  await proceed(el);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-  );
-  const { downloads, opened } = captureDownloads();
-  await userEvent.click(button(el, "prepare-pdf"));
-  await vi.waitFor(() => expect(keyPart(el, "download")).not.toBeNull(), PACK_DRAWN);
-  expect(downloads).toHaveLength(0);
-  await userEvent.click(keyPart(el, "download")!);
-  expect(downloads).toHaveLength(1);
-  await userEvent.click(keyPart(el, "print")!);
-  expect(opened).toHaveBeenCalledWith(downloads[0]!.href, "_blank");
-  const bytes = new Uint8Array(await (await fetch(downloads[0]!.href)).arrayBuffer());
-  expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe("%PDF-");
-  const file = await readRecoveryPackPdf(bytes);
-  expect(file).not.toHaveProperty("serverKey");
-  expect(file).not.toHaveProperty("serverKeyName");
-  expect([file.masterKey, file.masterKeyName]).toEqual([
-    "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-    "2026-11-23 · QZJV",
-  ]);
-  expect(JSON.stringify(Object.entries(sessionStorage))).not.toContain(
-    "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-  );
-  expect(JSON.stringify(Object.entries(localStorage))).not.toContain(
-    "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-  );
-  expect(JSON.stringify(deliveries)).not.toContain("88DP 74BA YPVB RRM5 XFV2 WPQY B5M5");
-  expect(deliveries).toEqual([
-    {
-      stageId: "stage",
-      inputDigest: "db52d3f458452c6372a9516b6fb2a6bdae1317b71ad1b0c1fc3ad7a5b271445f",
-      bindingDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
-      documentDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
-      statement: {
-        kind: "waitron-recovery-document",
-        version: 1,
-        scope: { taxpayerNif: "B12345674", environment: "production", softwareId: "W1" },
-        taxpayerName: "Olivo SL",
-        venueName: "Olivo",
-        createdAt: expect.any(String),
-        nodeKey: { nodeId: "node", name: "Olivo key" },
-      },
-    },
-  ]);
-  expect(kept).toEqual([]);
-  expect(el.shadowRoot!.querySelector('input[name="setup-pdf-kept"]')).toBeNull();
-  await userEvent.click(button(el, "kept"));
-  await vi.waitFor(() => expect(kept).toHaveLength(1));
-  expect(kept[0]).toEqual({ ...(deliveries[0] as object), statement: undefined });
-  expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
-  expect(el.shadowRoot!.textContent).not.toContain("88DP 74BA YPVB RRM5 XFV2 WPQY B5M5");
-});
-it.each([
-  ["en", "Recovery pack", "Show the master key", "Download", "Recovery pack confirmed."],
-  [
-    "es",
-    "Paquete de recuperación",
-    "Mostrar la clave maestra",
-    "Descargar",
-    "Paquete de recuperación confirmado.",
-  ],
-] as const)(
-  "names the %s step's download a recovery pack and never calls the master key a recovery key",
-  async (locale, next, show, download, complete) => {
-    const { downloads } = captureDownloads();
-    const { el, api } = await mount({ locale });
-    api.stageNodeKey = async () => ({
-      stage: { stageId: "stage", nodeId: "node", name: "Olivo key" },
-      masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-      masterKeyName: "2026-11-23 · QZJV",
-    });
-    api.reissueNodeKey = api.stageNodeKey;
-    api.registerRecoveryDocument = async () => {};
-    api.confirmRecoveryDocument = async () => {};
-    await ready(el);
-    await proceed(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
-    expect(el.shadowRoot!.textContent).toContain(next);
-    expect(button(el, "prepare-pdf").textContent!.trim()).toBe(show);
-    await userEvent.click(button(el, "prepare-pdf"));
-    await vi.waitFor(() => expect(keyPart(el, "download")).not.toBeNull(), PACK_DRAWN);
-    expect(keyPart(el, "download")!.textContent!.trim()).toBe(download);
-    await userEvent.click(keyPart(el, "download")!);
-    expect(downloads.map((d) => d.name)).toEqual(["waitron-recovery-pack-1.pdf"]);
-    expect(el.shadowRoot!.querySelector('input[name="setup-pdf-kept"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=replace-key]")).toBeNull();
-    await userEvent.click(button(el, "kept"));
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(complete));
-    expect(el.shadowRoot!.textContent).not.toMatch(/recovery key|clave de recuperación/i);
-  },
-);
-
 it("continues a frozen hour through its public request without selecting another", async () => {
   const { el, calls, api } = await mount({ request: { ...context, status: "consumption-intent" } });
   api.request = async () => {
@@ -1336,9 +1186,7 @@ it.each([
     ),
   );
   expect(calls.filter((call) => call.action === "input")).toEqual([]);
-  expect(
-    el.shadowRoot!.querySelector("[data-test=selected-hour], [data-test=hour-wait]"),
-  ).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=hour-wait]")).toBeNull();
   expect(action(el)).toBe("Try again");
   expect(button(el, "compare").disabled).toBe(false);
 });
@@ -1442,7 +1290,7 @@ it.each(["Proceed", "Yes"] as const)(
     expect(calls.filter((call) => call.action === "candidates" || call.action === "input")).toEqual(
       [],
     );
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=venue-review]")).not.toBeNull();
   },
 );
 
@@ -1466,115 +1314,8 @@ it("does not publish selected state after its input import finishes on a disconn
   release();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=venue-review]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=prepare-pdf]")).toBeNull();
-});
-
-it.each(["stage", "register", "input digest", "PDF ready"])(
-  "discards a recovery delivery when the screen disconnects during %s",
-  async (phase) => {
-    const { el, host, api } = await mount();
-    let entered!: () => void, release!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const registrations: unknown[] = [];
-    const staged = {
-      stage: { stageId: "stage", nodeId: "node", name: "Olivo key" },
-      masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-      masterKeyName: "2026-11-23 · QZJV",
-    };
-    api.stageNodeKey = async () => {
-      if (phase === "stage") {
-        entered();
-        await gate;
-      }
-      return staged;
-    };
-    api.registerRecoveryDocument = async (value) => {
-      registrations.push(value);
-      if (phase === "register") {
-        entered();
-        await gate;
-      }
-    };
-    api.confirmRecoveryDocument = async () => {
-      throw new Error("kept without a document");
-    };
-    const realCreate = URL.createObjectURL.bind(URL);
-    const urls: string[] = [];
-    const revoked = vi.spyOn(URL, "revokeObjectURL");
-    vi.spyOn(URL, "createObjectURL").mockImplementation((object) => {
-      const url = realCreate(object);
-      urls.push(url);
-      if (phase === "PDF ready") {
-        host.remove();
-        entered();
-      }
-      return url;
-    });
-    if (phase === "input digest") {
-      const digest = crypto.subtle.digest.bind(crypto.subtle);
-      vi.spyOn(crypto.subtle, "digest").mockImplementation(async (...args) => {
-        const data = args[1];
-        const text = new TextDecoder().decode(data as BufferSource);
-        if (text.startsWith('{"allocation":')) {
-          entered();
-          await gate;
-        }
-        return digest(...args);
-      });
-    }
-    await ready(el);
-    await proceed(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
-    await userEvent.click(button(el, "prepare-pdf"));
-    await started;
-    host.remove();
-    release();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-    expect(keyPart(el, "download")).toBeNull();
-    expect(registrations).toHaveLength(phase === "register" ? 1 : 0);
-    for (const url of urls) expect(revoked).toHaveBeenCalledWith(url);
-  },
-);
-
-it("keeps a failed kept confirmation retryable without granting completion", async () => {
-  const { el, api } = await mount();
-  api.stageNodeKey = async () => ({
-    stage: { stageId: "stage", nodeId: "node", name: "Olivo key" },
-    masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-    masterKeyName: "2026-11-23 · QZJV",
-  });
-  api.registerRecoveryDocument = async () => {};
-  let refuse = true;
-  api.confirmRecoveryDocument = async () => {
-    if (refuse) throw new Error("temporary refusal");
-  };
-  await ready(el);
-  await proceed(el);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-  );
-  captureDownloads();
-  await userEvent.click(button(el, "prepare-pdf"));
-  await vi.waitFor(() => expect(keyPart(el, "download")).not.toBeNull(), PACK_DRAWN);
-  await userEvent.click(keyPart(el, "download")!);
-  await userEvent.click(button(el, "kept"));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-form-actions[data-failed=true]")).not.toBeNull(),
-  );
-  expect(button(el, "kept").disabled).toBe(false);
-  expect(el.shadowRoot!.textContent).not.toContain("Recovery pack confirmed.");
-  refuse = false;
-  await userEvent.click(button(el, "kept"));
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Recovery pack confirmed."));
 });
 
 const quiet = (el: LitElement) => {
@@ -1915,9 +1656,7 @@ it("a missing second clock reported by the server starts the 15-second check", a
     expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
@@ -2114,7 +1853,7 @@ it.each<[string, string | undefined, boolean, () => Promise<LitElement>]>([
     false,
     async () => {
       const el = await pressed({});
-      await shows(el, "selected-hour");
+      await vi.waitFor(() => imported(el));
       return el;
     },
   ],
@@ -2207,7 +1946,7 @@ it("while Proceed's request is sent, Proceed stays on screen in its own colour, 
   await el.updateComplete;
   expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
   release(selected);
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
   expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
 });
@@ -2278,7 +2017,7 @@ it("Check again after Proceed carries on to the series once the clocks agree", a
   decision = clock;
   await recheckClocks(el);
   await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1));
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
 });
 it("a taken minute's countdown explains the wait and makes the series at zero with no press", async () => {
   const answers: (() => unknown)[] = [
@@ -2308,36 +2047,11 @@ it("a taken minute's countdown explains the wait and makes the series at zero wi
     expect(action(el)).toBeUndefined();
     vi.advanceTimersByTime(60_000);
     await vi.waitFor(() => expect(calls.filter((c) => c.action === "candidates")).toHaveLength(2));
-    await shows(el, "selected-hour");
+    await vi.waitFor(() => imported(el));
   } finally {
     vi.useRealTimers();
   }
 });
-it.each([
-  [
-    "en",
-    "Recovery pack",
-    "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
-    "This is the only time the master key is shown.",
-  ],
-  [
-    "es",
-    "Paquete de recuperación",
-    "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
-    "Esta es la única vez que se muestra la clave maestra.",
-  ],
-] as const)(
-  "%s says under the Recovery pack heading what to do with the master key, and that it is shown once",
-  async (locale, heading, lead, warning) => {
-    const el = await pressed({ locale });
-    await shows(el, "selected-hour");
-    const section = el.shadowRoot!.querySelector(`section[aria-label="${heading}"]`)!;
-    expect(section.querySelector("h2")?.textContent?.trim()).toBe(heading);
-    expect(section.querySelector("[data-test=pack-lead]")?.textContent?.trim()).toBe(lead);
-    expect(section.querySelector("[data-test=pack-warning]")?.textContent?.trim()).toBe(warning);
-  },
-);
-
 const detailRows = (el: LitElement, list: string) => {
   const shared = list === "clock-times" ? clockRoot(el) : undefined;
   const rows =
@@ -2493,7 +2207,7 @@ it("keeps Yes busy while the box selects a series without asking for the passwor
   expect(clockButton(el, "yes")?.loading).toBe(true);
   expect(clockButton(el, "no")?.disabled).toBe(true);
   release();
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
 });
 
 it("keeps the required clock check open on Escape and gives the correction step only Check again", async () => {
@@ -2514,6 +2228,20 @@ const boxOnly = {
     { source: "internet", result: "unavailable" as const, reason: "offline" },
   ],
 };
+it.each(["same_machine", "challenge"])(
+  "Provision identifies a browser on the box only for %s",
+  async (reason) => {
+    const decision = {
+      ...boxOnly,
+      secondClock: false,
+      unavailable: boxOnly.unavailable.map((r) => (r.source === "browser" ? { ...r, reason } : r)),
+    };
+    const { el } = await mount({ decision, beforeSelection: async () => true });
+    await vi.waitFor(() => expect(text(el)).toContain(WHY_SECOND));
+    expect(text(el).includes(ON_BOX)).toBe(reason === "same_machine");
+    expect(text(el)).not.toContain(SETUP_DO);
+  },
+);
 it.each([
   [
     "en",
@@ -2755,34 +2483,6 @@ it.each(["en", "es"] as const)(
     expect(calls).toHaveLength(before);
   },
 );
-it.each([
-  ["en", "Recovery pack", "Show the master key"],
-  ["es", "Paquete de recuperación", "Mostrar la clave maestra"],
-] as const)(
-  "%s: after Proceed the second screen hides the series, explains the pack and offers to show the master key",
-  async (locale, heading, show) => {
-    const el = await pressed({ locale });
-    await shows(el, "selected-hour");
-    expect(text(el)).not.toMatch(/series|0CSQW/i);
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour] h2")?.textContent?.trim()).toBe(
-      heading,
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=venue-review]")).toBeNull();
-    expect(el.shadowRoot!.querySelector('input[name="setup-details-confirmed"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=pack-lead]")).not.toBeNull();
-    expect(button(el, "prepare-pdf").textContent?.trim()).toBe(show);
-  },
-);
-it("after Proceed focus moves to the second screen's heading, and the screen is announced", async () => {
-  const el = await pressed({});
-  await shows(el, "selected-hour");
-  const result = el.shadowRoot!.querySelector<HTMLElement>("[data-test=selected-hour]")!;
-  const heading = result.querySelector<HTMLElement>("h2")!;
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
-  expect(heading.tabIndex).toBe(-1);
-  expect(result.getAttribute("role")).toBe("status");
-});
 it("series that arrive while the person is in another field leave focus in that field", async () => {
   let answer: ((value: unknown) => void) | undefined;
   const { el } = await mount({ select: () => new Promise((resolve) => (answer = resolve)) });
@@ -2794,7 +2494,7 @@ it("series that arrive while the person is in another field leave focus in that 
   await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
   elsewhere.focus();
   answer!(selected);
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
   await el.updateComplete;
   expect(document.activeElement).toBe(elsewhere);
 });
@@ -2858,7 +2558,7 @@ it("only the pressed clock choice shows a spinner and a double press sets the cl
     expect(control.getAttribute("aria-busy")).toBe(choice === "device" ? "true" : null);
   }
   release();
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
   expect(actionsOf(calls.slice(before))).toEqual([
     "clock-challenge",
     "set-clock",
@@ -2913,7 +2613,7 @@ it("a box that already agrees shows no line and makes the series", async () => {
   await proceed(el);
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   await pressClock(el, "device");
-  await shows(el, "selected-hour");
+  await vi.waitFor(() => imported(el));
   expect(deviceLine(el)).toBeUndefined();
   expect(calls.filter((c) => c.action === "candidates")).toHaveLength(1);
 });

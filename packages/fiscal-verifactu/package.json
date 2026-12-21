@@ -76,7 +76,6 @@
     "./test/*": "./test/*",
     "./package.json": "./package.json",
     "./setup": "./src/setup/hour-setup.ts",
-    "./recovery-document": "./src/recovery-document.ts",
-    "./recovery-delivery": "./src/recovery-delivery.ts"
+    "./recovery-document": "./src/recovery-document.ts"
   }
 }

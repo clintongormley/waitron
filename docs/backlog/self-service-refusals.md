@@ -733,7 +733,7 @@ These cases still refuse `setup.not_ready`:
 _2026-12-17. The owner closed [A1161](setup.md#a1161-start-again-keeps-unexpected-fiscal-evidence).
 The refusal for unexpected fiscal evidence remains in place._
 
-Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer. The approved fix is the A2158 redesign ([spec](../superpowers/specs/2026-12-20-a2158-first-setup-one-review-design.md), owner, 20 Dec 2026), not #6590.
+Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records.
 
 ### setup-readiness
 

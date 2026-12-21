@@ -54,7 +54,7 @@ it("reads every table", () => {
   for (const expected of [
     "checkVenue.en.blocked",
     "clockWait.en.theServer",
-    "firstHour.en.packLead",
+    "firstHour.en.confirmWhyProceedServer",
     "recoveryHour.en.heading",
     "promotion.emergency.en.secondClockDo",
     "restoreWait.es.whyWait",

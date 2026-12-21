@@ -413,8 +413,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/setup/src/screens/connection-screen.test.ts",
   "apps/setup/src/screens/done-screen.test.ts",
   "apps/setup/src/screens/email-screen.test.ts",
-  "apps/setup/src/screens/fiscal-test-screen.a11y.test.ts",
-  "apps/setup/src/screens/fiscal-test-screen.test.ts",
   "apps/setup/src/screens/initial-owner-strings.ts",
   "apps/setup/src/screens/initial-setup-strings.ts",
   "apps/setup/src/screens/live-source-screen.test.ts",
