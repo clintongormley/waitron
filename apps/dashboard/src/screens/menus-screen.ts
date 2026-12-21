@@ -488,15 +488,11 @@ export class MenusScreen extends LitElement {
 
   /** Every menu's publication state, followed while the list is shown; null until read. */
   @state() private statuses: Record<string, MenuStatus> | null = null;
-  @state() private statusesError = false;
-  @state() private statusesResetRequired = false;
-  @state() private statusesErrorCode = "";
-  @state() private statusesUnreachable = false;
+  @state() private statusesError: { error: unknown } | null = null;
   /** The open menu's publication state, followed while its editor is shown: on the Preview tab
    * through the preview, which carries it. Null until read. */
   @state() private status: MenuStatus | null = null;
-  @state() private statusError = false;
-  @state() private statusResetRequired = false;
+  @state() private statusError: { error: unknown } | null = null;
   @state() private preview: MenuPreview | null = null;
   @state() private previewError: { error: unknown } | null = null;
   @state() private previewResetRequired = false;
@@ -603,15 +599,7 @@ export class MenusScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      if (this.menuId === null) {
-        this.statusesError = true;
-        this.statusesResetRequired = codeOf(error) === "menu.reset_required";
-        this.statusesErrorCode = codeOf(error, "");
-        this.statusesUnreachable = isUnreachableReadError(error);
-      } else {
-        this.statusError = true;
-        this.statusResetRequired = codeOf(error) === "menu.reset_required";
-      }
+      this.statusesError = { error };
     },
   );
   /** The menu whose state is followed, null for every menu's, undefined before the first. */
@@ -970,8 +958,7 @@ export class MenusScreen extends LitElement {
         this.previewResetRequired = codeOf(error) === "menu.reset_required";
       }
       if (part === "status" || (part === "preview" && this.status === null)) {
-        this.statusError = true;
-        this.statusResetRequired = codeOf(error) === "menu.reset_required";
+        this.statusError = { error };
       }
     }
   }
@@ -1005,11 +992,7 @@ export class MenusScreen extends LitElement {
         this.structureError = null;
         if (this.structure?.includedBy.length && this.#includedStatusesFor !== menuId) {
           this.#includedStatusesFor = menuId;
-          void this.#statusQueries
-            .watch("getMenuStatuses", [], (value) => {
-              this.statuses = value;
-            })
-            .catch(() => undefined);
+          void this.#watchListStatuses();
         }
       }
       if (part === "home") {
@@ -1024,8 +1007,7 @@ export class MenusScreen extends LitElement {
       }
       if (part === "status") this.status = response.body as MenuReadModels["status"];
       if (part === "status" || part === "preview") {
-        this.statusError = false;
-        this.statusResetRequired = false;
+        this.statusError = null;
       }
     }
   }
@@ -1102,8 +1084,7 @@ export class MenusScreen extends LitElement {
     if (!again && this.#statusFor === null) return Promise.resolve();
     this.#statusFor = null;
     this.statuses = null;
-    this.statusesError = false;
-    this.statusesResetRequired = false;
+    this.statusesError = null;
     return this.#watchListStatuses();
   }
 
@@ -1111,8 +1092,7 @@ export class MenusScreen extends LitElement {
     return this.#statusQueries
       .watch("getMenuStatuses", [], (value) => {
         this.statuses = value;
-        this.statusesError = false;
-        this.statusesResetRequired = false;
+        this.statusesError = null;
       })
       .catch(() => undefined);
   }
@@ -1231,12 +1211,12 @@ export class MenusScreen extends LitElement {
     this.#menuReadGeneration++;
     this.#menuReadKey = "";
     this.#includedStatusesFor = null;
+    this.statusesError = null;
     this.menuId = menuId;
     if (menuId !== null) this.unavailableMenu = null;
     this.#setClashAddress(false);
     this.status = null;
-    this.statusError = false;
-    this.statusResetRequired = false;
+    this.statusError = null;
     this.path = [];
     this.structureSearch = "";
     this.structureSelecting = false;
@@ -2079,12 +2059,12 @@ export class MenusScreen extends LitElement {
       : this.statusesError
         ? {
             message: readFailureText(
-              this.statusesErrorCode,
+              codeOf(this.statusesError.error, ""),
               t("menus.statuses_error"),
-              codeMessage(this.statusesErrorCode),
+              codeMessage(codeOf(this.statusesError.error, "")),
             ),
             retry,
-            unreachable: this.statusesUnreachable,
+            unreachable: isUnreachableReadError(this.statusesError.error),
           }
         : this.periodError
           ? { message: t("menus.period_error"), retry }
@@ -2185,6 +2165,7 @@ export class MenusScreen extends LitElement {
     this.retryingConnection = true;
     return Promise.all([
       this.#load(),
+      this.statusesError && this.#watchListStatuses(),
       this.#watchMenu(true),
       this.view === "preview" &&
         this.renderRoot.querySelector("dashboard-menu-preview")?.retryPublicationConnection(),
@@ -2854,9 +2835,7 @@ export class MenusScreen extends LitElement {
 
   #renderLiveWords() {
     const words = this.statusError
-      ? this.statusResetRequired
-        ? codeMessage("menu.reset_required")
-        : t("menus.status_error")
+      ? t("menus.status_error")
       : this.status === null
         ? this.#headingRead.view === "quiet"
           ? nothing
@@ -3377,12 +3356,25 @@ export class MenusScreen extends LitElement {
     )}`;
   }
 
+  #renderStatusFailure() {
+    const selected = this.#menuReadParts().includes("status") ? this.statusError : null;
+    const included = this.structure?.includedBy.length ? this.statusesError : null;
+    const failure =
+      codeOf(selected?.error) === "menu.reset_required" ? selected : (included ?? selected);
+    if (!failure || this.#editorConnection || (this.view === "structure" && this.structureError))
+      return nothing;
+    return dashboardReadNotice(
+      failure.error,
+      () => Promise.all([selected && this.#watchMenu(true), included && this.#watchListStatuses()]),
+      t("menus.statuses_error"),
+    );
+  }
+
   #renderFullMenuEditor(menuId: string, name: string) {
     const refusal = this.#memberRefusals.render(this.memberError, t("action.close"));
     const previewHref = tabAddress(menuId, "preview");
     const openPreview = (event: MouseEvent) => this.#openTab(event, menuId, "preview");
-    return html`${this.#renderClashes(menuId)}
-      ${this.statusesError && this.statusesResetRequired ? html`<p class="error" role="alert" data-test="status-reset-error">${codeMessage("menu.reset_required")}</p>` : nothing}
+    return html`${this.#renderClashes(menuId)} ${this.#renderStatusFailure()}
       <wt-tabs
         data-test="menu-tabs"
         label=${name || t("menus.title")}
