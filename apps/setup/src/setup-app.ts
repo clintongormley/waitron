@@ -128,7 +128,6 @@ const setupLocale = (): "en" | "es" => (currentLocale().startsWith("es") ? "es" 
 
 const SCREENS = [
   "first-owner",
-  "first-setup",
   "connection",
   "role",
   "connect",
@@ -1497,14 +1496,6 @@ export class SetupApp extends LitElement {
       this.firstOwnerError = this.#frozenDetailsWords();
       destination = "first-owner";
     }
-    if (
-      frozen &&
-      destination === "review" &&
-      !this.firstReady &&
-      !this.#certificateFirst &&
-      !this.developmentMode
-    )
-      destination = "first-setup";
     ++this.#cloudRecoveryAttempt;
     this.cloudRecoveryBusy = false;
     this.venueError = undefined;
@@ -1740,9 +1731,9 @@ export class SetupApp extends LitElement {
     if (!provision) this.screen = "first-owner";
     let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
-      if (provision && this.developmentMode) {
+      if (provision && !this.#editingClaim && this.#firstSession?.state && !this.#firstReplacing) {
         await this.#selectFirstSetup(current);
-        if (!current()) return;
+        if (!current() || this.fiscalResult) return;
         this.firstReady = true;
         this.firstFlow = undefined;
         await this.#provision();
@@ -2129,7 +2120,7 @@ export class SetupApp extends LitElement {
     this.fiscalResult = undefined;
     if (
       (this.#certificateFirst && this.#certificateIdentity) ||
-      (this.developmentMode &&
+      (this.screen === "review" &&
         this.#firstSession &&
         !this.firstReady &&
         !this.#firstSession.recoveryRequired)
@@ -3223,23 +3214,6 @@ export class SetupApp extends LitElement {
     switch (this.screen) {
       case "first-owner":
         return this.#renderFirstOwner();
-      case "first-setup":
-        return html`<setup-initial-setup-screen
-          data-test="screen-first-setup"
-          .session=${this.#firstSession}
-          .offerings=${this.firstOfferings}
-          .contributions=${SETUP_MODULES}
-          .locale=${currentLocale()}
-          @initial-reconnect=${() => void this.#reconnectFirstSetup()}
-          @initial-edit-details=${(event: Event) => {
-            event.stopPropagation();
-            this.#navigateTo("venue");
-          }}
-          @initial-setup-ready=${() => {
-            this.firstReady = true;
-            this.#goto("review");
-          }}
-        ></setup-initial-setup-screen>`;
       case "connection":
         return html`<setup-connection-screen
           data-test="screen-connection"
