@@ -17,6 +17,10 @@ export const SERVER_AM_KEEPS = {
   },
   "apps/server/src/backup-verification.authority.test.ts": { reason: VERIFACTU_NAMES, findings: 2 },
   "apps/server/src/backup-verification.installed.test.ts": { reason: VERIFACTU_NAMES, findings: 2 },
+  "apps/server/src/category-sales-page.test.ts": {
+    reason: "Spanish category sales headings, labels and incomplete total warnings",
+    findings: 17,
+  },
   "apps/server/src/certificate-reminder-mail.test.ts": {
     reason: "Spanish certificate reminder subject and remaining days",
     findings: 2,

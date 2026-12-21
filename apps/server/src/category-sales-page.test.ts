@@ -56,8 +56,8 @@ function sampleReport(overrides: Partial<CategoryReport> = {}): CategoryReport {
         net: "10.00",
         children: [
           node({
-            id: "tapas",
-            name: "Tapas",
+            id: "sides",
+            name: "Sides",
             depth: 1,
             gross: "11.00",
             net: "10.00",
@@ -81,8 +81,8 @@ function sampleReport(overrides: Partial<CategoryReport> = {}): CategoryReport {
         children: [
           node({
             kind: "free_text",
-            id: "Cafés",
-            name: "Cafés",
+            id: "Beers",
+            name: "Beers",
             depth: 1,
             gross: "0.00",
             net: "3.00",
@@ -149,7 +149,7 @@ describe("formatCategorySalesPage", () => {
     const lines = page();
     expect(lineFor(lines, "Drinks")).toMatch(/^Drinks +€5\.50 +€5\.00$/);
     expect(lineFor(lines, "Drinks › Softs")).toMatch(/^ {2}Drinks › Softs +€3\.30 +€3\.00$/);
-    expect(lineFor(lines, "Food › Tapas")).toMatch(/^ {2}Food › Tapas +€11\.00 +€10\.00$/);
+    expect(lineFor(lines, "Food › Sides")).toMatch(/^ {2}Food › Sides +€11\.00 +€10\.00$/);
     expect(lineFor(page({ locale: "es-ES" }), "Drinks")).toMatch(/^Drinks +5,50 € +5,00 €$/);
     expect(lines.find((line) => /Gross +Net$/.test(line))).toBeDefined();
     expect(page({ locale: "es-ES" }).find((line) => /Bruto +Neto$/.test(line))).toBeDefined();
@@ -158,10 +158,10 @@ describe("formatCategorySalesPage", () => {
   it("right-aligns the gross and net columns across rows", () => {
     const lines = page();
     const drinks = lineFor(lines, "Drinks");
-    const tapas = lineFor(lines, "Food › Tapas");
+    const sides = lineFor(lines, "Food › Sides");
     expect(drinks.length).toBe(42);
-    expect(tapas.length).toBe(42);
-    expect(drinks.indexOf("€5.50") + "€5.50".length).toBe(tapas.indexOf("€11.00") + 6);
+    expect(sides.length).toBe(42);
+    expect(drinks.indexOf("€5.50") + "€5.50".length).toBe(sides.indexOf("€11.00") + 6);
   });
 
   it("sizes the columns by the widest figure on the page, the total included", () => {
@@ -315,7 +315,7 @@ describe("formatCategorySalesPage", () => {
     expect(lineFor(lines, "Not recorded")).toMatch(/^Not recorded +€0\.00 +€7\.00$/);
     expect(lineFor(lines, "Category unknown")).toMatch(/^ {2}Category unknown +€0\.00 +€4\.00$/);
     expect(lines.join("\n")).not.toContain("Directly in Not recorded");
-    expect(lineFor(lines, "Cafés")).toMatch(/^ {2}Cafés +€0\.00 +€3\.00$/);
+    expect(lineFor(lines, "Beers")).toMatch(/^ {2}Beers +€0\.00 +€3\.00$/);
     const es = page({ locale: "es-ES" });
     expect(lineFor(es, "Sin categoría")).toMatch(/^Sin categoría +1,21 € +1,00 €$/);
     expect(lineFor(es, "No registrada")).toMatch(/^No registrada +0,00 € +7,00 €$/);

@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 232;
+const STILL_TO_CLEAN_COUNT = 231;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -430,6 +430,7 @@ describe("the lists", () => {
       "apps/server/src/box-host-client.requests.test.ts",
       "apps/server/src/box-host-client.shell.test.ts",
       "apps/server/src/box-host-client.test.ts",
+      "apps/server/src/category-sales-page.test.ts",
       "apps/server/src/certificate-reminder-mail.test.ts",
       "apps/server/src/clock-behind-stop.bills.test.ts",
       "apps/server/src/clock-behind-stop.charged.test.ts",
