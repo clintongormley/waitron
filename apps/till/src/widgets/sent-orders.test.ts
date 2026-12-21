@@ -29,6 +29,7 @@ type Panel = LitElement & {
   sentPicks?: ReadonlySet<string>;
   busy: boolean;
   hasDraft: boolean;
+  heldNames: ReadonlyMap<string, string>;
   now: number;
   billLabels: ReadonlyMap<string, string>;
   lines: readonly TabLine[];
@@ -308,7 +309,7 @@ it("heads each fire group in firing order with its courses and no mark, then the
     ["Mains · Held", "", ["fire"]],
     ["Starters · Fired 20 min ago", "", ["serve all"]],
   ]);
-  expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Group 9");
+  expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Mains");
   expect(find(el, "wt-course-heading").hasAttribute("mark-label")).toBe(false);
 });
 
@@ -538,6 +539,12 @@ it("keeps the recorded option under its sent dish when Courses pricing is remove
   el.coursePrices = undefined;
   await el.updateComplete;
   expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
+});
+
+it("shows Ready just now in the first minute", async () => {
+  const readyAt = new Date(now - 30000).toISOString();
+  const el = await mount(current([row("ready", { readyAt }), row("cooking")]));
+  expect(second(el, "[data-fired-line=ready]")).toBe("Ready just now");
 });
 
 it("draws Ready N min bold in the warning colour", async () => {
@@ -879,6 +886,59 @@ const longFired = () =>
       ),
     ],
   );
+const moreName = (el: Panel, id: string) =>
+  find(el, `[data-group-more=${id}]`)
+    .shadowRoot!.querySelector('[part="trigger"]')!
+    .getAttribute("aria-label");
+
+it("names More after the courses in the held heading", async () => {
+  const el = await laidOut(longHeld(), 390, "en");
+  expect(text(find(el, "[data-group-drag=g]"))).toBe("Sharing plates, Drinks · Held");
+  expect(moreName(el, "g")).toBe("More · Sharing plates, Drinks");
+});
+
+it("keeps duplicate course numbers on More and falls back to the group for an empty name", async () => {
+  const el = await mount(longHeld(), {
+    heldNames: new Map([
+      ["g", "Mains · 1"],
+      ["h", "Mains · 2"],
+    ]),
+  });
+  expect([moreName(el, "g"), moreName(el, "h")]).toEqual(["More · Mains · 1", "More · Mains · 2"]);
+  el.heldNames = new Map([["g", ""]]);
+  await el.updateComplete;
+  expect(moreName(el, "g")).toBe("More · Group 7");
+});
+
+it.each([
+  [0, "Fired just now"],
+  [30000, "Fired just now"],
+  [59999, "Fired just now"],
+  [60000, "Fired 1 min ago"],
+] as const)(
+  "shows the fired age on headings and released dishes at %i ms",
+  async (age, expected) => {
+    const firedAt = new Date(now - age).toISOString();
+    const fired = group("g", [row("beer", { firedAt })], { state: "fired", firedAt });
+    const held = row("held", { released: false, firedAt: null });
+    const early = row("early", { lineNo: 2, firedAt });
+    const el = await mount(current([], [fired, group("h", [held, early], { position: 2 })]));
+    expect(text(find(el, "[data-sent-section=g] [data-section-title]"))).toBe(expected);
+    expect(second(el, "[data-fired-line=early]")).toBe(expected);
+  },
+);
+
+it("uses first minute wording for Counter and Spanish Fired", async () => {
+  const firedAt = new Date(now - 30000).toISOString();
+  const clock = (sent: boolean) =>
+    mountWidget<HTMLElementTagNameMap["till-fired-ago"]>("till-fired-ago", { now, firedAt, sent });
+  expect(text((await clock(true)).el)).toBe("Sent just now");
+  setLocale("es");
+  expect((await clock(false)).el.textContent).toBe(
+    es["table.group_fired_ago"].replace("{ago}", es["station.just_now"]),
+  );
+});
+
 /** Two held headings of two courses, each with a released dish: More, Fire and Serve all. */
 const longHeld = () => {
   const held = (id: string, position: number) =>
@@ -1237,7 +1297,7 @@ it("refuses an old row or All served control after the displayed quantities chan
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
 });
 
-it("names courses in course order while group numbers survive mutable firing positions", async () => {
+it("names the heading and Fire in course order regardless of the group position", async () => {
   const data = current(
     [],
     [
@@ -1257,7 +1317,7 @@ it("names courses in course order while group numbers survive mutable firing pos
   ];
   const el = await mount(data);
   expect(headings(el)).toEqual([["Mains, Desserts · Held", "", ["fire"]]]);
-  expect(find(el, "[data-group-fire=g]").getAttribute("aria-label")).toBe("Fire · Group 7");
+  expect(find(el, "[data-group-fire=g]").getAttribute("aria-label")).toBe("Fire · Mains, Desserts");
 });
 
 it("shows Spanish ready age, information and charged cancellations without a missing translation", async () => {
@@ -1607,6 +1667,7 @@ it("shows the due course once and counts from its due time", async () => {
   data.retainedCourses = [{ id: "main", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }];
   data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00", courseName: "Mains" };
   const el = await mount(data, { now: Date.parse("2026-10-18T12:00:00") });
+  expect(find(el, "[data-reminder-fire]").getAttribute("aria-label")).toBe("Fire · Mains");
   expect(find(el, "[data-group-reminder=due] span").textContent!.replace(/\s+/g, " ").trim()).toBe(
     "Fire the mains · 0 min ago",
   );

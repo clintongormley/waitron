@@ -2385,7 +2385,7 @@ describe("till-table-order-screen", () => {
 
       it("never counts a dish fired after the clock's reading as fired in the future", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(-2) });
-        expect(state(panel, "l-beer")).toBe("Fired\u00a00\u00a0min\u00a0ago");
+        expect(state(panel, "l-beer")).toBe("Fired\u00a0just\u00a0now");
       });
 
       it("runs its clocks only while a fired dish's age is on screen", async () => {

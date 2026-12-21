@@ -65,7 +65,7 @@ export function sentOrderReminder(
               <wt-button
                 variant=${busy ? "secondary" : "primary"}
                 data-reminder-fire
-                aria-label=${`${t("table.group_fire")} · ${label}`}
+                aria-label=${`${t("table.group_fire")} · ${name || label}`}
                 ?disabled=${busy}
                 @click=${() => command("fire-group", group.id)}
                 >${t("table.group_fire")}</wt-button

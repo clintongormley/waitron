@@ -17,12 +17,14 @@ export interface HeldOrder {
  * holds more than one course, its More menu moving it earlier or later. */
 export function sentHeldActions(
   group: CurrentOrderGroup,
+  name: string,
   expected: HeldOrder,
   fireInReminder: boolean,
   busy: boolean,
   fire: (groupId: string) => void,
   reorder: (expected: HeldOrder, groupId: string, to: number) => void,
 ): TemplateResult {
+  const label = name || groupName(group);
   const index = expected.ids.indexOf(group.id);
   const fireAction = fireInReminder
     ? nothing
@@ -31,7 +33,7 @@ export function sentHeldActions(
         variant="secondary"
         data-group-fire=${group.id}
         ?disabled=${busy}
-        aria-label=${`${t("table.group_fire")} · ${groupName(group)}`}
+        aria-label=${`${t("table.group_fire")} · ${label}`}
         @click=${() => fire(group.id)}
         >${t("table.group_fire")}</wt-button
       >`;
@@ -43,7 +45,7 @@ export function sentHeldActions(
           html`<wt-row-actions
             slot="end"
             data-group-more=${group.id}
-            label=${`${t("shell.more")} · ${groupName(group)}`}
+            label=${`${t("shell.more")} · ${label}`}
           >
             ${
               index > 0

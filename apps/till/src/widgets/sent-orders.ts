@@ -85,7 +85,6 @@ export interface SentReorderDetail {
   heldGroupIds: string[];
 }
 const isHeld = (section: SentSection) => section.title.state === "held";
-
 /** The slices a row's information names: what is left of it, or else all of it. */
 const infoMembers = (row: SentRow) => (row.left.length > 0 ? row.left : row.slices);
 const firedLeft = (rows: readonly SentRow[]) =>
@@ -777,12 +776,12 @@ export class TillSentOrders extends LitElement {
       completed === undefined
         ? coursePicked(section, this.sentPicks) || (this.#courseOpen.get(id) ?? !this.hasDraft)
         : undefined;
+    const name = this.#sectionName(section);
     const title =
       completed === undefined
         ? this.#title(section)
-        : html`${this.#sectionName(section) ? `${this.#sectionName(section)} · ` : ""}${completed}`;
-    const box =
-      expanded === false ? nothing : sentCourseBox(this, section, this.#sectionName(section));
+        : html`${name ? `${name} · ` : ""}${completed}`;
+    const box = expanded === false ? nothing : sentCourseBox(this, section, name);
     return html`<section
       class="group"
       data-sent-section=${id}
@@ -808,7 +807,7 @@ export class TillSentOrders extends LitElement {
                   @contextmenu=${preventTouchContextMenu}
                   @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
                   ><span
-                    >${fireInReminder ? headingName(this.#sectionName(section) || groupName(section.group!)) : this.#title(section)}</span
+                    >${fireInReminder ? headingName(name || groupName(section.group!)) : this.#title(section)}</span
                   ></span
                 >`
               : html`<span class="section-title" data-section-title>${title}</span>`
@@ -817,6 +816,7 @@ export class TillSentOrders extends LitElement {
             held && expanded
               ? sentHeldActions(
                   section.group!,
+                  name,
                   expected,
                   fireInReminder,
                   this.busy,
