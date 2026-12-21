@@ -28,6 +28,7 @@ import {
   kitchenDeviceHeader,
   type KitchenHeaderControls,
 } from "../widgets/kitchen-device-header.js";
+import { kitchenUndoPlace } from "../state/kitchen-cards.js";
 import { KitchenUndo, kitchenUndoStyles, dishChanged } from "./kitchen-undo.js";
 import { type PassMode, passOrderPlace, passCourses } from "../state/pass-view.js";
 import {
@@ -213,7 +214,7 @@ export class TillPassScreen extends LitElement {
   @state() private sending: ReadonlySet<string> = new Set();
   /** A Fire out or unanswered, by card key; an unanswered one is resent unchanged (B3 D48). */
   readonly #asks = new Map<string, PassReleaseAsk>();
-  @state() private leverError?: { code: string; card: string };
+  @state() private leverError?: { code: string; card: string; field?: string };
   /** A failed reprint stays until the next reprint press; no read clears it. */
   @state() private reprintErrorCode?: string;
   /** The refresh sentence, with the table a Ready refusal names; Fire's names none. */
@@ -457,7 +458,15 @@ export class TillPassScreen extends LitElement {
     if (target.kind === "group" && !card.party) return;
     const first = card.orders[0];
     const place = (first && passOrderPlace(first)) || cardLabel(card);
-    const label = [place, passCourses(card.items)].filter(Boolean).join(" · ");
+    const places = card.orders.flatMap((order) => {
+      const name = order.counter
+        ? order.billName
+        : passOrderPlace({ ...order, billName: undefined });
+      return name ? [name] : [];
+    });
+    const label = [kitchenUndoPlace(card.orders, places), passCourses(card.items)]
+      .filter(Boolean)
+      .join(" · ");
     const device = this.#onDevice();
     if (kind === "group") {
       this.tableChanged = null;
@@ -518,6 +527,7 @@ export class TillPassScreen extends LitElement {
 
   #leverRefused(card: PassCard | undefined, error: unknown): void {
     this.leverError = {
+      field: (error as { field?: string } | null)?.field,
       code: (error as { code?: string } | null)?.code ?? "server.internal",
       card: card === undefined ? "" : cardLabel(card),
     };
@@ -757,7 +767,9 @@ export class TillPassScreen extends LitElement {
                   said: this.leverError.card
                     ? `${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}`
                     : dishChanged(this.leverError.code) ||
-                        this.leverError.code === "party.out_of_date"
+                        this.leverError.code === "party.out_of_date" ||
+                        (this.leverError.code === "management.request_invalid" &&
+                          this.leverError.field === "undoOf")
                       ? t("station.order_changed")
                       : this.#refusalSentence(this.leverError.code),
                   close: () => {

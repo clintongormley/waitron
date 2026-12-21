@@ -198,6 +198,75 @@ describe("A773 pass screen: levers", () => {
     expect(offer()).toBeNull();
   });
 
+  it.each([
+    [undefined, "#3"],
+    ["Riley", "Riley"],
+  ] as const)("names counter order %s in Undo", async (billName, name) => {
+    const card = passCard({
+      orders: [
+        {
+          orderId: "order-1",
+          orderNumber: 3,
+          counter: true,
+          billName,
+          dining: "eat_in",
+          kitchenNote: null,
+        },
+      ],
+    });
+    const el = await mount({
+      api: fakeApi(),
+      deviceMode: true,
+      initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+    });
+    await press(el, '[data-ready="order-1"]');
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+      name + " · Mains moved to Ready",
+    );
+  });
+
+  it.each(["T4", "T5"])(
+    "names each table once for two named bills including %s",
+    async (second) => {
+      const order = groupCard().orders[0]!;
+      const card = groupCard({
+        orders: [
+          { ...order, tableShortNames: ["T4"], billName: "Ana" },
+          {
+            ...order,
+            orderId: "order-8",
+            orderNumber: 8,
+            tableShortNames: [second],
+            billName: "Luis",
+          },
+        ],
+        items: [...groupCard().items, passItem({ id: "g-b", orderId: "order-8" })],
+      });
+      const el = await mount({
+        api: fakeApi(),
+        deviceMode: true,
+        initialBoard: deviceBoard(passBoard({ inProgress: [card] })),
+      });
+      await press(el, '[data-group-ready="g-1"]');
+      expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+        (second === "T4" ? "T4" : "T4 · T5") + " · Mains moved to Ready",
+      );
+    },
+  );
+
+  it("explains an Undo with no remaining move as a changed order", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await press(el, '[data-ready="order-1"]');
+    api.bumpDeviceBillReady.mockRejectedValueOnce({
+      ...refused("management.request_invalid", 400),
+      field: "undoOf",
+    });
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(text(leverError(el))).toContain(t("station.order_changed"));
+  });
+
   it("uses the pass text size for Undo", async () => {
     const el = await mount({
       api: fakeApi(),

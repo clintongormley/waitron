@@ -1454,6 +1454,14 @@ describe("bumpBillReady — pass card preparation without dispatch", () => {
       withTransaction(db, (tx) => bumpBillReady(tx, orderId, actor, undefined, command));
     await apply({ submissionId: undoOf });
     expect((await read()).map((row) => row.state)).toEqual(["ready", "ready"]);
+    const alreadyReady = randomUUID();
+    await apply({ submissionId: alreadyReady });
+    await expect(apply({ submissionId: randomUUID(), undoOf: alreadyReady })).rejects.toMatchObject(
+      {
+        code: "management.request_invalid",
+        params: { field: "undoOf" },
+      },
+    );
     await apply({ submissionId: randomUUID(), undoOf });
     expect(await read()).toEqual(before.map((row) => ({ ...row, moveCount: row.moveCount + 2 })));
     await expect(apply({ submissionId: randomUUID(), undoOf })).rejects.toMatchObject({

@@ -162,6 +162,12 @@ export function queueOrderPlaces(order: StationQueueGroup): string[] {
   );
 }
 
+export function kitchenUndoPlace(orders: readonly { orderNumber: number }[], places: string[]) {
+  return (
+    [...new Set(places)].join(" · ") || orders.map((order) => "#" + order.orderNumber).join(" · ")
+  );
+}
+
 /** The state a heading tap moves: its least advanced fired dish not Ready; undefined when none (D8). */
 export function headingStage(card: KitchenCard): TicketState | undefined {
   const toMove = card.items.filter((item) => fired(item) && item.state !== "ready");
