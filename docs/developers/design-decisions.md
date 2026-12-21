@@ -143,6 +143,8 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - **Owner decision:** "after first being seated, the menu is the right place. after that it should be the order" (A1981, `~/waitron-campaign-k/archive/queue-archived-2026-12-10.md`); Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 02:24 (#5708).
 - **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (`~/waitron-campaign-shared/desk/done/20261208-1923-b-a1953-paid-foot.md`, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
+- **Owner decision, equal answers one per line:** 20 Dec 2026 19:57, "outlined when 2+. also Stop is the wrong name for the button. It should be Cancel" (`~/waitron-campaign-shared/desk/done/20261220-1835-n-advances-3-main-button.md`); 21:07, "Stack, use Back (Recommended)", which replaces "Cancel" (desk `done/20261220-2026-n-advances-money-buttons.md`); lane P's read 5 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-5.md`); built in #6482.
+
 ## Pop-ups, sheets and dialogs
 
 - **Owner decision, a till sheet's look:** 9 Dec 2026 21:40, "White over frosted (Recommended)" (`~/waitron-campaign-shared/desk/done/20261209-2128-04-b-a1975-menu-look.md`); the drawings, 10 Dec 2026, "Build it as drawn" (A1975, #5841). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026.
@@ -187,6 +189,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - The rule lines of #5888 (A1974 PR 2), read by lane P in three rounds (`~/waitron-campaign-b/receipts/a1974-2/impeccable-finish-review-1.md` to `-3.md`; read 3 at 8d86b946d9, "ready for the owner"), on the drawings `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7`, approved 9 to 12 Dec 2026; "Grey", 9 Dec; "accept, but make the dots bigger", 9 Dec; "It goes", 9 Dec; "Yes, the line goes (Recommended)", 12 Dec 12:07 (desk `done/20261212-0150-b-a1974-pr2-drawings.md`). The owner landed #5888 on 13 Dec 2026.
 - **When:** grey from five minutes, the owner's 26 Nov 2026 till spec floor table; Late at each station's Late after and the Counter's order age from its oldest dish, the watcher, 14 Dec 2026 20:00 and 20:15 (`~/waitron-campaign-i/questions.md`; attribution confirmed 20:24), not an owner decision; lane P's read 1 of A2055 (`~/waitron-campaign-i/receipts/a2055/impeccable-finish-review-1.md`); built in #6068.
+- **Owner decision, words inside round tables, the 4 px ring and the shared dashed outline:** 21 Dec 2026 09:23, "Right: keep both, land (Recommended)" (`~/waitron-campaign-shared/desk/done/20261221-0507-f-a1749-floor-pictures.md`); lane P's read 3 (`~/waitron-campaign-f/receipts/a1749/impeccable-finish-review-final-3.md`); built in #6652. The owner's iPhone check of the smallest tables is still to come.
 - **Owner decision, the dashed edge on a Move the table row:** 16 Dec 2026 09:48, "Dashed amber (Recommended)" (`~/waitron-campaign-shared/desk/done/20261216-0709-b-a1974-move-edge.md`); lane P's read (`~/waitron-campaign-b/receipts/a1974-4/impeccable-finish-review-1.md`); built in #6205.
 
 ## The floor map's Key (till)
@@ -223,6 +226,11 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1, "Readability first" and "Yes, write it up"); the dish rows with the question's name, 12 Dec 2026 12:13, "and the Cooking would come from the extra or option name, agreed" (`~/waitron-campaign-shared/desk/done/20261212-0217-e-a2008-dish-rows.md`, #5809); the card and its late dashes, 12 Dec 2026 12:15, "Approve, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0415-e-a2008-shared-card.md`, #5821); the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026 12:22, "Approve both (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0556-e-a2008-tablet-rows.md`, #5834 and #5846); Overview's starting state, the same spec, §3.8.
 
+## A booking's payments (Dashboard)
+
+- **Owner decision:** 20 Dec 2026, desk `done/`: "Build now, card later (Recommended)" (`20261220-1833-n-advances-1-card-refund.md`), "No default (Recommended)" (`20261220-1834-n-advances-2-default-kind.md`), "Advance payment everywhere (Recommended)" (`20261220-1836-n-advances-4-names.md`); 21 Dec 2026 09:24, "Land it (Recommended)" (`20261221-0604-n-advances-5a-i-land.md`), #6482.
+- The rule text is lane P's reads 4, 5 and 7 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-4.md`, `-5.md`, `-7.md`). What is left, the documents named by kind and the unsent box: the watcher's send-back, 21 Dec 2026 03:20 (`~/waitron-campaign-n/questions.md`).
+
 ## Till
 
 - Every till sheet's surface, how it comes in, and the screen behind it: Approved 10 Dec, built in #5841.
@@ -239,6 +247,7 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - Table and bill menus, the bill switcher, Move dishes: (`menu-guests`, #5895)
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): (owner, 12 Dec 10:47, "Rest: whole-bill screen", desk `done/20261211-2322-o-5788-items-tip.md`, #5788)
+- Payment and the collection window, the choice when the card reader gives up: Approved 17 Dec 2026 09:39, "Yes, build it (Recommended)" (desk `done/20261216-1838-p-a2093-reader-gives-up.md`); no refusal when the receipt cannot be delivered, 21 Dec 2026 09:20, "If we can't print then we add an alert, but we can still use count as paid" (desk `done/20261221-0506-e-a2092-3b-land.md`); lane P's reads 2, 3 and 6 (`~/waitron-campaign-e/receipts/a2092/impeccable-finish-review-3b-2.md`, `-3.md`, `-6.md`); built in #6630.
 - Demo card reader (demo and preparation boxes): Approved 11 Dec 14:18, "Approve, use Cancel payment" (desk `done/20261211-1414-i-a2002-demo-reader-drawing.md`):
 - Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): Approved 8 Dec 20:41 (desk `done/20261208-1923-b-a1953-paid-foot.md`).
 - Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): (the watcher, 9 Dec 07:16 and 10:04, `~/waitron-campaign-o/questions.md`)
