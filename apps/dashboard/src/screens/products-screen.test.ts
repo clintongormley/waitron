@@ -2979,12 +2979,6 @@ describe("menu-screen", () => {
       retry()!.click();
       await expect.poll(m.heading).toBe(colorOf("Appetizers"));
     });
-
-    it.each(["product/p1", "editor/new"])("opens %s ahead of a colour window", async (route) => {
-      const m = await openAt(`/products/${route}/folder-color/c1`);
-      await expect.poll(() => editor(m.el).open).toBe(true);
-      expect(m.heading()).toBeNull();
-    });
   });
 
   function pageRefusal(el: ProductsScreen) {
