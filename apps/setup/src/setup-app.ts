@@ -1595,7 +1595,7 @@ export class SetupApp extends LitElement {
     const { mode, venue, aeatCert } = this.draft;
     if (this.developmentMode) this.screen = "review";
     else if (mode === "live" && venue?.fiscalTerritory === "ES-common")
-      this.screen = aeatCert?.pfxBase64 ? "fiscal-test" : "cert";
+      this.screen = aeatCert?.pfxBase64 ? "email" : "cert";
     else this.screen = mode === "live" || mode === "prepare" ? "email" : "review";
   }
 
@@ -2305,8 +2305,8 @@ export class SetupApp extends LitElement {
         return;
       case "setup.fiscal_test_required":
         this.fiscalTestStatus = undefined;
-        this.fiscalTestError = say("shell.fiscal_test.required");
-        this.screen = "fiscal-test";
+        this.reviewError = say("shell.fiscal_test.required");
+        this.screen = "review";
         return;
       case "setup.already_provisioning":
         this.provisionMessage = say("shell.already_provisioning");
@@ -3368,7 +3368,7 @@ export class SetupApp extends LitElement {
                 }
           }
           .errorMessage=${this.emailError?.()}
-          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode && !this.#certificateIdentity && !this.firstReady ? "fiscal-test" : "venue"}
+          .backScreen=${this.draft.mode === "live" && this.draft.venue?.fiscalTerritory === "ES-common" && !this.developmentMode && !this.#certificateIdentity && !this.firstReady ? "cert" : "venue"}
         ></setup-email-screen>`;
       case "mode":
         return html`<setup-mode-screen

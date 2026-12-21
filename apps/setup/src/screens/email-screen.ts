@@ -78,7 +78,7 @@ export class SetupEmailScreen extends LitElement {
   @property({ type: Boolean }) cloudStaffEmail = false;
   @property() adminEmail = "";
   @property() mode: "live" | "prepare" = "live";
-  @property() backScreen: "venue" | "fiscal-test" = "venue";
+  @property() backScreen: "venue" | "cert" = "venue";
   @property({ attribute: false }) api: Pick<SetupApi, "runEmailTest"> = new SetupApi();
   @state() private values: Values = {
     server: "",

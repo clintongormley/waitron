@@ -356,11 +356,11 @@ it("clears a field refusal when edited and returns to the supplied previous step
   await test(el);
   await change(el, "from", "other@example.com");
   expect(el.shadowRoot!.querySelector("[data-test=from]")!.getAttribute("error")).toBe("");
-  el.backScreen = "fiscal-test";
+  el.backScreen = "cert";
   const goto = vi.fn();
   host.addEventListener("setup-goto", goto);
   button(el, "back").click();
-  expect(goto.mock.calls[0]![0].detail.screen).toBe("fiscal-test");
+  expect(goto.mock.calls[0]![0].detail.screen).toBe("cert");
 });
 
 it("sends the test from the native field with Enter", async () => {
