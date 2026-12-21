@@ -26,7 +26,6 @@ import {
   api,
   drillFormFactor,
   emit,
-  floor,
   flush,
   lock,
   mountApp,
@@ -1965,8 +1964,10 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
   async function moveToBill2(
     move = vi.fn().mockRejectedValueOnce(unanswered).mockResolvedValue({ billId: "bill-1" }),
     overrides: Record<string, unknown> = {},
+    first?: (order: HTMLElement) => void,
   ) {
     const { el, order } = await open({ moveDishes: move, ...overrides });
+    first?.(order);
     const root = order.shadowRoot!;
     const menu = root.querySelector<HTMLElement>("[data-table-menu]")!;
     await openTableMenu(order);
@@ -2030,20 +2031,34 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
 
   it("an answer given after the party changed moves at the revision asked, and says what the box refused", async () => {
     let changed = false;
+    let refuseRequest!: (error: unknown) => void;
     const move = vi
       .fn()
       .mockRejectedValueOnce(unanswered)
-      .mockRejectedValue({ code: "party.out_of_date", partyId: "v1", revision: 4 });
-    const { el } = await moveToBill2(move, {
-      getTablesState: vi.fn(async () => [
-        table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
-        table7,
-      ]),
-    });
+      .mockImplementation(async (...args: unknown[]) => {
+        if ((args[3] as { expectedPartyRevision?: number }).expectedPartyRevision !== 4)
+          throw { code: "party.out_of_date", partyId: "v1", revision: 4 };
+        return { billId: "bill-1" };
+      });
+    // A bill request sent before the question is refused while it is open, so the order is read
+    // again at the other device's revision.
+    const { el } = await moveToBill2(
+      move,
+      {
+        getTablesState: vi.fn(async () => [
+          table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
+          table7,
+        ]),
+        requestBill: vi.fn(() => new Promise((_, reject) => (refuseRequest = reject))),
+      },
+      (order) => emit(order, "request-bill", { requested: true }),
+    );
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
     changed = true;
-    emit(floor(el)!, "floor-refresh", { poll: true });
+    refuseRequest({ code: "party.out_of_date", partyId: "v1", revision: 4 });
     await flush(el, 6);
-    expect(floor(el)!.tables.find((row) => row.id === "t4")?.party?.revision).toBe(4);
+    expect(tableOrder(el)!.party!.revision).toBe(4);
+    expect(question(el)).not.toBeNull();
 
     answerButton(el, "discard").click();
     await flush(el, 6);
@@ -2052,6 +2067,7 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     expect(move).toHaveBeenCalledTimes(2);
     expect(move.mock.calls[1]![3]).toMatchObject({ expectedPartyRevision: 3 });
     expect(move.mock.calls[1]![5]).toBe("discard");
+    await expect(move.mock.results[1]!.value).rejects.toMatchObject({ code: "party.out_of_date" });
     expect(bannerText(el)).toContain(t("party.changed").replace("{table}", "4"));
   });
 
