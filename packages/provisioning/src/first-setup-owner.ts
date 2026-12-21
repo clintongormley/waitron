@@ -22,7 +22,6 @@ import type {
 } from "./first-setup-state.js";
 import type { VenueRequest } from "./venue-plan.js";
 import { createSetupOperationStore } from "./setup-operation.js";
-import { createPasswordThrottle } from "./password-throttle.js";
 import { inTurn } from "./attempt-turns.js";
 
 export interface FirstSetupClaimPayload {
@@ -42,7 +41,7 @@ export interface FirstSetupOwnerAttempt {
   ownerGeneration: number;
   capability: string;
 }
-export type ReconfirmationPurpose = "block-use" | "activation" | "node-key-reissue";
+export type ReconfirmationPurpose = "block-use" | "activation";
 export interface PublicFirstSetupState {
   attemptId: string;
   nodeId: string;
@@ -142,7 +141,6 @@ export function createFirstSetupOwner(options: OwnerOptions) {
   const { store, coordinator } = options;
   const now = options.now ?? (() => performance.now());
   const throttle = {};
-  const passwordThrottle = createPasswordThrottle(now);
   type Grant = FirstSetupOwnerAttempt & {
     purpose: ReconfirmationPurpose;
     bootId: string;
@@ -281,39 +279,29 @@ export function createFirstSetupOwner(options: OwnerOptions) {
     claimPreparedFirstSetup,
     reconfirm(owner: FirstSetupOwnerAttempt, password: string, purpose: ReconfirmationPurpose) {
       return inTurn(throttle, "reconfirm", async () => {
-        if (!["block-use", "activation", "node-key-reissue"].includes(purpose)) refuse();
+        if (!["block-use", "activation"].includes(purpose)) refuse();
         const before = await authorize(owner);
-        const finish =
-          purpose === "node-key-reissue" ? passwordThrottle.begin("first-setup") : undefined;
-        let outcome: "success" | "invalid" | "error" = "error";
-        try {
-          if (
-            typeof password !== "string" ||
-            Buffer.byteLength(password) > 1024 ||
-            !(await verifyPassword(password, before.ownerVerifier))
-          ) {
-            invalidate(owner.attemptId);
-            outcome = "invalid";
-            refuse();
-          }
-          const grant = await coordinator.run(async () => {
-            await authorize(owner);
-            invalidate(owner.attemptId);
-            const nonce = token();
-            grants.set(hash(nonce), {
-              ...owner,
-              capability: "",
-              purpose,
-              bootId: options.bootId,
-              expires: now() + 300000,
-            });
-            return nonce;
-          });
-          outcome = "success";
-          return grant;
-        } finally {
-          finish?.(outcome);
+        if (
+          typeof password !== "string" ||
+          Buffer.byteLength(password) > 1024 ||
+          !(await verifyPassword(password, before.ownerVerifier))
+        ) {
+          invalidate(owner.attemptId);
+          refuse();
         }
+        return coordinator.run(async () => {
+          await authorize(owner);
+          invalidate(owner.attemptId);
+          const nonce = token();
+          grants.set(hash(nonce), {
+            ...owner,
+            capability: "",
+            purpose,
+            bootId: options.bootId,
+            expires: now() + 300000,
+          });
+          return nonce;
+        });
       });
     },
     consumeReconfirmation(

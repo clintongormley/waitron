@@ -394,41 +394,18 @@ it("an empty never-activated setup deletes its recovery document when starting a
   ).resolves.toBeDefined();
 });
 
-it("reissues an unfinished key without another hour selection and requires delivery for the replacement", async () => {
+it("requires fresh delivery when the staged key changes", async () => {
   const f = await documentFixture();
   await f.register();
   const state = await f.host.store.read();
   const fiscalBefore = await allocationRows(suite.db);
-  const replacement = await f.host.keys.reissueInitialNodeKey(
-    f.owner,
-    await f.host.owner.reconfirm(f.owner, PASSWORD, "node-key-reissue"),
-  );
-  expect(await f.host.store.read()).toEqual(state);
-  expect(await allocationRows(suite.db)).toEqual(fiscalBefore);
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
+  const record = JSON.parse(await readFile(f.path, "utf8"));
+  record.nodeKey.stageId = "00000000-0000-4000-8000-000000000000";
+  await writeFile(f.path, JSON.stringify(record));
   await expect(f.host.recoveryDelivery.checkDelivery(f.owner, MODULE)).rejects.toMatchObject({
     code: "setup.not_ready",
   });
-  expect(JSON.parse(await readFile(f.path, "utf8")).recoveryManifests[MODULE].stage).not.toEqual(
-    await f.host.keys.readStage(f.owner),
-  );
-  const statement = {
-    ...f.statement,
-    nodeKey: { nodeId: replacement.stage.nodeId, name: replacement.masterKeyName },
-  };
-  const reference = {
-    ...f.ref,
-    stageId: replacement.stage.stageId,
-    bindingDigest: firstFiscalPublicDigest(statement),
-    documentDigest: "b".repeat(64),
-  };
-  await expect(
-    f.host.recoveryDelivery.registerRecoveryDocumentDelivery(f.owner, {
-      ...reference,
-      statement,
-    }),
-  ).resolves.toBeUndefined();
-  expect(await f.host.keys.readStage(f.owner)).toEqual(replacement.stage);
+  await f.register({ ...f.ref, stageId: record.nodeKey.stageId, statement: f.statement });
   await expect(f.host.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
   expect(await f.host.store.read()).toEqual(state);
   expect(await allocationRows(suite.db)).toEqual(fiscalBefore);

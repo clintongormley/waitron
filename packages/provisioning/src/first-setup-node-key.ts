@@ -147,20 +147,6 @@ export function createFirstSetupNodeKeys(options: Options) {
         return generate(state);
       });
     },
-    reissueInitialNodeKey(
-      owner: FirstSetupOwnerAttempt,
-      reconfirmation: string,
-      hold?: FirstSetupHold,
-    ) {
-      return inside(hold, async (held) => {
-        const state = await options.owner.authorize(owner);
-        await options.owner.consumeReconfirmation(owner, reconfirmation, "node-key-reissue", held);
-        if (!["claimed", "consumption-intent"].includes(state.status))
-          throw new AppError("setup.attempt_conflict", {});
-        if ((await read(state)) === null) invalid();
-        return generate(state);
-      });
-    },
     readStage(owner: FirstSetupOwnerAttempt, hold?: FirstSetupHold) {
       return inside(hold, async () => {
         const state = await options.owner.authorize(owner);
