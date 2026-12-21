@@ -64,10 +64,15 @@ export const tableWarningBandStyles = css`
     padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
   .dismissible-warning > wt-icon-button {
+    --wt-icon-tooltip-end: 1;
     position: absolute;
     inset-inline-end: 0;
     inset-block-start: 50%;
     transform: translateY(-50%);
+  }
+  /* The order pane clips anything above its first warning. */
+  :host(till-floor-screen) .dismissible-warning > wt-icon-button {
+    --wt-icon-tooltip-above: 1;
   }
   .dismissible-warning > wt-icon-button::part(button) {
     border-color: transparent;

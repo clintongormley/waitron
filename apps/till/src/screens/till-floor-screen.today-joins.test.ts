@@ -240,7 +240,14 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
       '.table-warning-bands wt-icon-button[icon="close-thin"]',
     );
     expect(close).toBeTruthy();
+    await userEvent.keyboard("{Tab}");
     close!.focus();
+    await document.fonts.ready;
+    const label = close!.shadowRoot!.querySelector(".icon-tooltip")!.getBoundingClientRect();
+    const button = close!.getBoundingClientRect();
+    expect(label.width).toBeGreaterThan(0);
+    expect(label.right).toBeLessThanOrEqual(button.right);
+    expect(label.bottom).toBeLessThanOrEqual(button.top);
     close!.click();
     await settle(el);
     expect(el.renderRoot.textContent).not.toContain("Garcia");
