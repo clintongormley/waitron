@@ -57,7 +57,7 @@ it("keeps Send quiet until the address changes and when it is cleared again", as
 });
 
 it.each(["ana@", "ana@example", "ana.example.com"])(
-  "marks %j at the field and the footer on the first attempt, then clears both on correction",
+  "marks %j at the field alone on the first attempt, then clears it on correction",
   async (address) => {
     const { form, field, send, sent, fill, actions } = await open();
     await fill(address);
@@ -68,7 +68,8 @@ it.each(["ana@", "ana@example", "ana.example.com"])(
     await send.updateComplete;
     expect(sent).not.toHaveBeenCalled();
     expect(field.error).toBe(labels.invalid);
-    expect((await formMessageOf(actions))?.textContent?.trim()).toBe(labels.fixFields);
+    expect(actions.error).toBe("");
+    expect(await formMessageOf(actions)).toBeNull();
     expect(send.shadowRoot!.querySelector("button")!.disabled).toBe(true);
     await fill("ana@example.com");
     expect(field.error).toBe("");

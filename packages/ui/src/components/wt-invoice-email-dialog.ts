@@ -20,7 +20,6 @@ export interface InvoiceEmailLabels {
   address: string;
   note?: string;
   invalid: string;
-  fixFields: string;
   send: string;
   cancel: string;
 }
@@ -160,7 +159,6 @@ export class WtInvoiceEmailDialog extends LitElement {
     const bottom = this.#feedback.message(
       { recipient: fieldError, delivery: invalid ? undefined : refusal?.message },
       new Set(fieldError ? ["recipient"] : []),
-      labels.fixFields,
     );
     const action = saveActionState(this.#scope);
     return html`<wt-dialog

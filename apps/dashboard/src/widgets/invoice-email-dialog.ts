@@ -84,7 +84,6 @@ export class InvoiceEmailDialog extends LitElement {
         heading: t(this.copy ? "orders.email_copy" : "orders.email"),
         address: t("orders.email.address"),
         invalid: t("receipts.invalid_email"),
-        fixFields: "",
         send: t("orders.email.send"),
         cancel: t("action.cancel"),
       }}
