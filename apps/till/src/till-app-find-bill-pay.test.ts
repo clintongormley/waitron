@@ -3844,7 +3844,7 @@ it.each(
   },
 );
 
-it("Find a bill retries a lost cash share on S/101 with the same submission id", async () => {
+it.each(["refreshed", "offline"])("S/101 retries a lost cash share (%s)", async (refresh) => {
   await pageAt(1280, 800);
   onTestFinished(resetPage);
   let notices: StaffNotice[] = [];
@@ -3875,8 +3875,12 @@ it("Find a bill retries a lost cash share on S/101 with the same submission id",
   await takeBillPaymentFromDialog(el);
   await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
   const original = takeBillPayment.mock.calls[0]![1];
-  expect(original).toMatchObject({ method: "cash", shareOf: 2, submissionId: expect.any(String) });
-  getFindBill.mockResolvedValue({
+  expect(original).toMatchObject({
+    method: "cash",
+    shareOf: 2,
+    submissionId: expect.any(String),
+  });
+  const collection = {
     ...row,
     partyClosed: true,
     close: {
@@ -3886,7 +3890,8 @@ it("Find a bill retries a lost cash share on S/101 with the same submission id",
       recipient: null,
       receiptLanguage: "en",
     },
-  });
+  };
+  getFindBill.mockResolvedValue(collection);
   await closeBillPay(el);
   notices = [unconfirmedClock];
   await vi.advanceTimersByTimeAsync(15_000);
@@ -3913,8 +3918,28 @@ it("Find a bill retries a lost cash share on S/101 with the same submission id",
   windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
   await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
   expect(windowOf(el)?.behindPay).toBe(true);
+  if (refresh === "offline") getFindBill.mockRejectedValue(new TypeError("Failed to fetch"));
+  else
+    getFindBill.mockResolvedValue({
+      ...collection,
+      state: "part-paid",
+      stillOwed: "60.00",
+      paid: "60.00",
+      close: { ...collection.close, revision: 9 },
+    });
   await press(el, "[data-pay-confirm]");
   await expect.poll(() => takeBillPayment.mock.calls[sends]?.[1]).toEqual(original);
+  if (refresh === "offline") {
+    await expect.poll(() => windowOf(el)).toBeNull();
+    expect(dialog(el)?.taken?.change).toBe("0.00");
+    return;
+  }
+  await expect
+    .poll(() => windowOf(el)?.bill?.deferred?.bill)
+    .toMatchObject({
+      outstanding: "60.00",
+      revision: 9,
+    });
   await expect
     .poll(() => windowOf(el)?.shadowRoot?.querySelector("strong")?.textContent)
     .toContain(money("60.00"));

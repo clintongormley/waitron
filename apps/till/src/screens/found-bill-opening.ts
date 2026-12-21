@@ -35,7 +35,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { BillBalance, TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -709,21 +709,8 @@ export class FoundBillOpening {
           h.paymentsPaused()
         )
           return;
-        this.#collectionObservation = {
-          row,
-          billId: row.workingOrderId,
-          api,
-          session,
-          expectedEdit: foundBillEdit(row),
-          shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
-        };
-        const bill = h.foundReopen().collection(row, pending, {
-          fullInvoices: h.placement.fullInvoices(),
-          capabilities: h.capabilities(),
-          permissions: h.permissions(),
-        });
-        if (restored.length) bill.restoredCards = restored;
-        h.setCollectionBill(bill);
+        this.#showCollection(row);
+        if (restored.length) h.collectionBill()!.restoredCards = restored;
         h.setFindBillError(cardMessage(recorded));
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
@@ -915,25 +902,51 @@ export class FoundBillOpening {
       void this.#openBillPay(current.row, current.session, true);
   }
 
-  updateFoundBalance(balance: BillBalance): void {
-    const bill = this.host.collectionBill();
-    if (!this.host.findingBill() || bill?.workingOrderId !== balance.workingOrderId) return;
-    // A reader hold reduces what Pay can take, but the guest still owes it until counted or received.
-    let stillOwed = balance.outstanding;
-    for (const payment of balance.payments) {
-      if (payment.state === "pending" && !payment.readerChoice)
-        stillOwed = moneyPlus(stillOwed, payment.applied);
-    }
-    if (stillOwed === bill.stillOwed || compareDecimal(decimal(stillOwed), decimal("0")) <= 0)
-      return;
-    const deferred = bill.deferred;
-    this.host.setCollectionBill({
-      ...bill,
-      stillOwed,
-      ...(deferred && {
-        deferred: { ...deferred, bill: { ...deferred.bill, outstanding: stillOwed } },
+  #showCollection(row: Awaited<ReturnType<TillApi["getFindBill"]>>) {
+    const h = this.host;
+    const pending = h.unansweredWholePayments.get(row.workingOrderId);
+    this.#collectionObservation = {
+      row,
+      billId: row.workingOrderId,
+      api: h.api(),
+      session: h.operatorSession(),
+      expectedEdit: foundBillEdit(row),
+      shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+    };
+    h.setCollectionBill(
+      h.foundReopen().collection(row, pending, {
+        fullInvoices: h.placement.fullInvoices(),
+        capabilities: h.capabilities(),
+        permissions: h.permissions(),
       }),
-    });
+    );
+    h.setFindBillError(undefined);
+  }
+
+  async refreshCollection(billId: string): Promise<void> {
+    const h = this.host;
+    const before = this.#collectionObservation;
+    if (!h.findingBill() || before?.billId !== billId || before.session !== h.operatorSession())
+      return;
+    const stop = this.startRead().signal;
+    const row = await withinLimit(
+      (signal) => before.api.getFindBill(billId, { signal }),
+      TABLE_REQUEST_LIMIT_MS,
+      stop,
+    ).catch(() => undefined);
+    if (
+      stop.aborted ||
+      !h.findingBill() ||
+      before !== this.#collectionObservation ||
+      before.session !== h.operatorSession() ||
+      before.api !== h.api()
+    )
+      return;
+    if (row?.workingOrderId !== billId || row.collectionStatus === null) {
+      this.wholePaidLate(billId);
+      return;
+    }
+    this.#showCollection(row);
   }
 
   collectionWindow() {

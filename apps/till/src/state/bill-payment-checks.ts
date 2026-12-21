@@ -89,7 +89,7 @@ interface Host {
   flushNote(): Promise<boolean>;
   splitOpen(): boolean;
   scheduleRefresh(): void;
-  updateFoundBalance(balance: BillBalance): void;
+  refreshCollection(billId: string): Promise<void>;
   sayBillPayments(amount: string): void;
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
@@ -497,7 +497,7 @@ export class BillPaymentChecks {
   async rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void> {
     if (open.found) {
       if (balance && open.visit === this.actions.operatorSession)
-        this.host.updateFoundBalance(balance);
+        await this.host.refreshCollection(open.billId);
       return;
     }
     if (open.surface === "counter") {
