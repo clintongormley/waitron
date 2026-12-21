@@ -14,6 +14,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
+import type { CorrectiveGoes } from "@waitron/module";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -129,8 +130,12 @@ function emailPayment(saleId: string, recipient: string) {
   );
 }
 
-async function credit(saleIds: string[], outcome: "kept" | "given_back" = "kept") {
-  const core = services();
+async function credit(
+  saleIds: string[],
+  outcome: "kept" | "given_back" = "kept",
+  opts: { email?: boolean } = {},
+) {
+  const core = services(opts);
   const described = await inTx(venue(), (tx) => core.describeAdvances(tx, saleIds));
   const payments = described.flatMap(({ saleId, left, invoiceNumber }) =>
     left === null ? [] : [{ saleId, amount: left, invoiceNumber }],
@@ -451,4 +456,86 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
       ]);
     },
   );
+});
+
+describe("what the bookings read promises is what Keep then does", () => {
+  type Printer = "receipt" | "receipt_off" | "a4" | null;
+  const cases: [
+    string,
+    { invoice: "ticket" | "full"; emailed?: true; email?: false; printer: Printer },
+  ][] = [
+    [
+      "a receipt emailed, email available",
+      { invoice: "ticket", emailed: true, printer: "receipt" },
+    ],
+    [
+      "a receipt emailed, email unavailable",
+      { invoice: "ticket", emailed: true, email: false, printer: "receipt" },
+    ],
+    ["a receipt not emailed, receipt printer set", { invoice: "ticket", printer: "receipt" }],
+    [
+      "a receipt not emailed, receipt printer switched off",
+      { invoice: "ticket", printer: "receipt_off" },
+    ],
+    ["a receipt not emailed, no printer set", { invoice: "ticket", printer: null }],
+    ["a full invoice emailed", { invoice: "full", emailed: true, printer: "receipt" }],
+    ["a full invoice not emailed, A4 invoice printer", { invoice: "full", printer: "a4" }],
+    [
+      "a full invoice not emailed, receipt-kind invoice printer",
+      { invoice: "full", printer: "receipt" },
+    ],
+    [
+      "a full invoice not emailed, receipt-kind invoice printer switched off",
+      { invoice: "full", printer: "receipt_off" },
+    ],
+    ["a full invoice not emailed, no invoice printer set", { invoice: "full", printer: null }],
+  ];
+
+  const nameOf = (id: string) =>
+    inTx(venue(), async (tx) => {
+      const [row] = await tx
+        .select({ name: printers.name })
+        .from(printers)
+        .where(eq(printers.id, id));
+      return row!.name;
+    });
+
+  /** What Keep did with corrective `saleId`, in the read's terms. */
+  async function done(saleId: string): Promise<CorrectiveGoes> {
+    const [job] = await jobsFor([saleId]);
+    if (job !== undefined) return { kind: "print", printer: await nameOf(job.printerId) };
+    const deliveries = await deliveriesOf(saleId);
+    const a4 = deliveries.find(({ medium, status }) => medium === "a4" && status === "queued");
+    if (a4 !== undefined) return { kind: "print", printer: await nameOf(a4.printerId!) };
+    return deliveries.some(({ medium, status }) => medium === "email" && status === "queued")
+      ? "email"
+      : "none";
+  }
+
+  it.each(cases)("%s", async (_, { invoice, emailed, email, printer }) => {
+    const party = await bookedParty(
+      at,
+      "Set dinner",
+      invoice === "ticket" ? { invoice: "ticket", amount: "40.00" } : undefined,
+    );
+    if (emailed) await emailPayment(party.advanceSaleId, "ana@example.com");
+    let chosen: string | null = null;
+    if (printer === "a4") chosen = await a4Printer();
+    else if (printer !== null) chosen = (await receiptPrinter()).id;
+    await choose({
+      receiptPrinterId: printer === "a4" ? null : chosen,
+      invoicePrinterId: chosen,
+    });
+    if (printer === "receipt_off")
+      await inTx(venue(), (tx) =>
+        tx.update(printers).set({ active: false }).where(eq(printers.id, chosen!)),
+      );
+
+    const [promised] = await inTx(venue(), (tx) =>
+      services({ email }).describeAdvances(tx, [party.advanceSaleId]),
+    );
+    const [credited] = await credit([party.advanceSaleId], "kept", { email });
+
+    expect(promised!.correctiveGoes).toEqual(await done(credited!.correctiveSaleId));
+  });
 });
