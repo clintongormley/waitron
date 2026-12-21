@@ -331,6 +331,7 @@ export async function giveBackRefundOf(
   tx: Transaction,
   request: { way: string; cashInstead?: boolean },
   manual: boolean,
+  includesTip: boolean,
   cashTenderIds: readonly string[],
   now: Date,
 ): Promise<RefundOf> {
@@ -339,6 +340,7 @@ export async function giveBackRefundOf(
     payout: paidBy === "cash" || request.cashInstead === true ? "cash" : "card",
     paidBy,
     manual,
+    includesTip,
     receivedOnEarlierDay:
       paidBy === "cash" && (await anyReceivedOnEarlierDay(tx, cashTenderIds, now)),
   };
@@ -546,6 +548,7 @@ export async function planWithRights(
     tx,
     request,
     way.manual,
+    extra > 0,
     way.way === "cash"
       ? cashDrawnFrom(saleId, tenders, {
           refund,

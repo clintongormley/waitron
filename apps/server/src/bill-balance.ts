@@ -250,7 +250,12 @@ function toView(
     ...((payment.method === "card" || payment.method === "cash") &&
     receivedOnEarlierDay !== undefined
       ? {
-          refundNeeds: refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+          refundNeeds: {
+            ...refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+            ...(payment.method === "cash" && compareDecimal(refundable.tip, ZERO) > 0
+              ? { tipInCash: refundNeedsOf("cash", false, receivedOnEarlierDay, true).inCash }
+              : {}),
+          },
         }
       : {}),
     refunds: own.map((refund) => toRefundView(refund, payment.method)),

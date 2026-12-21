@@ -1,4 +1,4 @@
-import { billRefundFields } from "./testing/bill-payment-fixture.js";
+import { billRefundFields, seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -416,6 +416,34 @@ describe("who may refund a bill payment (one refund window §2.6)", () => {
 
     expect(answer.json).toMatchObject({ refund: { state: "completed" } });
     expect(await onlyRefundOf(cash.id)).toMatchObject({ authorizedBy: venue.operatorId });
+  });
+
+  it("checks the tip and meal separately on the same cash payment today", async () => {
+    const billId = await bill("Octopus", "Croquettes", "Croquettes");
+    const id = await seedCashWithTip(venue.db, billId, venue.operatorId);
+    const tip = { applied: "8.00", tip: "1.00" };
+    const refused = await refund(billId, id, { ...tip, applied: "10.00", withoutPin: true });
+    expect(refused.answer).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+    });
+    expect(await refundRowsOf(id)).toEqual([]);
+    const meal = await refund(billId, id, { applied: "2.00", withoutPin: true });
+    expect(meal.answer.json).toMatchObject({
+      refund: { state: "completed" },
+      balance: {
+        payments: [{ refundNeeds: { inCash: "payment.take", tipInCash: "sale.refund" } }],
+      },
+    });
+    const approved = await refund(billId, id, tip);
+    expect(approved.answer.json).toMatchObject({
+      refund: { state: "completed", tipAmount: "1.00" },
+    });
+    expect(
+      (await refund(billId, id, { ...tip, submissionId: approved.submissionId, withoutPin: true }))
+        .answer.status,
+    ).toBe(200);
+    expect(await refundRowsOf(id)).toHaveLength(2);
   });
 
   it("judges a cash payment's trading day on the box's trusted clock, not the computer's", async () => {
