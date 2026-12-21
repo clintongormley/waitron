@@ -1,6 +1,6 @@
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { DragEdgeScroll } from "@waitron/ui/src/drag-edge-scroll.js";
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
@@ -176,6 +176,12 @@ export class ProductList extends LitElement {
     productRowStyles,
     productListCategoryStyles,
     fullRowProductsMediaStyles,
+    // A category's square is a link and All products' a button; their focus rings match.
+    css`
+      wt-data-table::part(swatch-button):focus-visible {
+        border-radius: 0;
+      }
+    `,
   ];
 
   @property({ attribute: false }) view: ProductsView = "tree";

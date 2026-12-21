@@ -5972,6 +5972,21 @@ describe("a category row's leading slot", () => {
       }),
   );
 
+  it.each([1280, 390])("a category's colour link keeps the square's focus ring at %i px", (width) =>
+    atWidth(width, async () => {
+      const { root } = await mountTree();
+      await userEvent.keyboard("{Tab}");
+      const ring = (id: string) => {
+        const square = root.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!;
+        square.focus();
+        expect(square.matches(":focus-visible")).toBe(true);
+        const { outline, outlineOffset, borderRadius } = getComputedStyle(square);
+        return { outline, outlineOffset, borderRadius };
+      };
+      expect(ring("d")).toEqual(ring("root"));
+    }),
+  );
+
   it("draws the venue default's swatch in All products' leading slot, outlined while there is none, and its click sends root-color without opening anything", async () => {
     const { el, root, table } = await mountTree();
     const sent: unknown[] = [];
