@@ -763,6 +763,36 @@ describe("a corrective the confirmation said is emailed", () => {
     },
   );
 
+  const PRINTED_S4: BookingPayment = {
+    ...EMAILED_S4,
+    correctiveGoes: { kind: "print", printer: "Bar receipts" },
+  };
+  const PRINTED_F2: BookingPayment = {
+    ...EMAILED_F2,
+    correctiveGoes: { kind: "print", printer: "Office" },
+  };
+
+  it.each([
+    [[PRINTED_S4, EMAILED_F2], ["sale-s4", "sale-f2"], "Corrected invoice: not sent"],
+    [[PRINTED_S4, EMAILED_F2], ["sale-s4"], undefined],
+    [[PRINTED_S4, PRINTED_F2], ["sale-s4", "sale-f2"], undefined],
+  ])(
+    "a corrective that prints is never shown not sent, and one the window said is emailed beside it is (%#)",
+    async (payments, notEmailed, words) => {
+      const el = await closeWith(
+        payments,
+        {
+          correctives: payments.map(({ saleId }) => ({
+            saleId,
+            emailed: !notEmailed.includes(saleId),
+          })),
+        },
+        `Keep ${formatMoney(String(40 * payments.length) + ".00", "en")}`,
+      );
+      expect(listRefusal(el)?.message).toBe(words);
+    },
+  );
+
   it("that could not go is not shown on another day's list the browser went Back to before the answer came", async () => {
     let answer!: (value: CloseAnswer) => void;
     const markNoShow = vi.fn(() => new Promise<CloseAnswer>((resolve) => (answer = resolve)));

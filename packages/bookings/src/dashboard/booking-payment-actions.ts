@@ -128,17 +128,29 @@ function promisesEmail(payments: readonly BookingPayment[]): boolean {
   return payments.every((p) => p.correctiveGoes === "email");
 }
 
-/** How the corrected documents reach the guest: one line per venue printer and kind of document
- * printed there, then, for the rest, emailed only when every one of them is. */
-function quietLines(payments: readonly BookingPayment[]): string[] {
-  const printers = new Map<string, Set<BookingPayment["kind"]>>();
+/** The payments whose corrective prints on a venue printer, and the rest. */
+function splitPrinting(payments: readonly BookingPayment[]): {
+  printing: { kind: BookingPayment["kind"]; printer: string }[];
+  rest: BookingPayment[];
+} {
+  const printing: { kind: BookingPayment["kind"]; printer: string }[] = [];
   const rest: BookingPayment[] = [];
   for (const payment of payments) {
     const goes = payment.correctiveGoes;
     if (typeof goes === "object" && goes !== null)
-      printers.set(goes.printer, (printers.get(goes.printer) ?? new Set()).add(payment.kind));
+      printing.push({ kind: payment.kind, printer: goes.printer });
     else rest.push(payment);
   }
+  return { printing, rest };
+}
+
+/** How the corrected documents reach the guest: one line per venue printer and kind of document
+ * printed there, then, for the rest, emailed only when every one of them is. */
+function quietLines(payments: readonly BookingPayment[]): string[] {
+  const { printing, rest } = splitPrinting(payments);
+  const printers = new Map<string, Set<BookingPayment["kind"]>>();
+  for (const { kind, printer } of printing)
+    printers.set(printer, (printers.get(printer) ?? new Set()).add(kind));
   const lines = [...printers].flatMap(([printer, kinds]) =>
     (["ticket", "full"] as const)
       .filter((kind) => kinds.has(kind))
@@ -150,15 +162,16 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
   return [...lines, t(`payment.quiet_find_bill_${kind}`)];
 }
 
-/** The words for the correctives `answer` says could not be emailed, when the confirmation
- * showing `waiting` said they are; null otherwise. */
+/** The words for the correctives `answer` says could not be emailed, among those the confirmation
+ * showing `waiting` said are emailed; null otherwise. */
 function notSentKey(
   waiting: readonly BookingPayment[],
   answer: CloseAnswer,
 ): `payment.not_sent_${"ticket" | "full" | "both"}` | null {
-  if (!promisesEmail(waiting)) return null;
+  const { rest } = splitPrinting(waiting);
+  if (rest.length === 0 || !promisesEmail(rest)) return null;
   const notEmailed = new Set(answer.correctives.flatMap((c) => (c.emailed ? [] : [c.saleId])));
-  const notSent = waiting.filter((p) => notEmailed.has(p.saleId));
+  const notSent = rest.filter((p) => notEmailed.has(p.saleId));
   return notSent.length === 0 ? null : `payment.not_sent_${documentsKind(notSent)}`;
 }
 
