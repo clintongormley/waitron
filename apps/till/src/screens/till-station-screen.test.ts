@@ -6522,12 +6522,73 @@ describe("moving the dishes a card names", () => {
     await flush(el);
   };
 
+  it("keeps Undo above a full disk refusal after a partial card move", async () => {
+    await page.viewport(390, 844);
+    const api = deviceApi({
+      moveStationCardItem: vi
+        .fn()
+        .mockResolvedValueOnce(firstMove)
+        .mockRejectedValueOnce({ code: "storage.disk_full" }),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api,
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false, size: "large" },
+    });
+    await flush(el);
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-dishes", {
+        detail: { itemIds: ids, stationId: "st-1", to: "preparing", card: "D3 · Sharing plates" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+    const refusal = el.shadowRoot!.querySelector("[data-local-refusals]")!;
+    await expect
+      .poll(() => bar.getBoundingClientRect().bottom - refusal.getBoundingClientRect().top)
+      .toBeLessThan(0);
+    expect(parseFloat(getComputedStyle(undoButton(el)!).fontSize)).toBeCloseTo(19 * 1.15);
+  });
+
+  it("lets a cook scroll the last card button above Undo", async () => {
+    await page.viewport(390, 844);
+    const queue = Array.from({ length: 5 }, (_, i) => ({
+      ...kitchenQueue[0]!,
+      orderId: String(i),
+      label: String(i),
+      items: [{ ...kitchenQueue[0]!.items[0]!, id: String(i) }],
+    }));
+    const api = deviceApi({
+      getDeviceStationScreen: async () => ({ stations: [{ ...deviceStation, queue }] }),
+      moveStationCardItem: vi.fn().mockResolvedValue(firstMove),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api,
+      deviceMode: true,
+    });
+    await flush(el);
+    await pressCard(el);
+    const last = [...queueWidget(el)!.shadowRoot!.querySelectorAll("[data-card-step]")].at(-1)!;
+    const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+    expect(last.getBoundingClientRect().bottom).toBeGreaterThan(innerHeight);
+    last.scrollIntoView({ block: "start", behavior: "instant" });
+    expect(last.getBoundingClientRect().bottom).toBeLessThan(bar.getBoundingClientRect().top);
+  });
+
   it("draws the Station Undo bar light on a dark board", async () => {
     const api = stubApi({ moveStationCardItem: vi.fn().mockResolvedValue(firstMove) });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api }, "dark");
     await flush(el);
     await pressCard(el);
     const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+    const message = getComputedStyle(bar.shadowRoot!.querySelector(".message")!);
+    const action = getComputedStyle(undoButton(el)!);
+    expect.soft(message.fontSize).toBe("19px");
+    expect.soft(message.fontWeight).toBe("600");
+    expect.soft(action.fontWeight).toBe("800");
+    expect.soft(action.color).toBe("rgb(0, 115, 146)");
     expect(getComputedStyle(bar.shadowRoot!.querySelector(".toast")!).backgroundColor).toBe(
       getComputedStyle(bar).color,
     );

@@ -86,19 +86,42 @@ export class KitchenUndo {
 }
 export const kitchenUndoStyles = css`
   .screen {
-    --kitchen-undo-action: light-dark(var(--wt-color-toast-bar-action), var(--wt-color-on-primary));
+    --kitchen-undo-height: 60px;
+    --kitchen-undo-gap: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
+    --kitchen-undo-action: light-dark(
+      var(--wt-color-toast-bar-action),
+      var(--wt-color-kitchen-undo-on-light)
+    );
+  }
+  .screen:has(> .undo-bar)::after {
+    content: "";
+    flex: none;
+    height: calc(var(--kitchen-undo-height) + var(--kitchen-undo-gap));
   }
   .undo-bar {
     --wt-color-toast-bar: var(--wt-color-text);
     --wt-color-on-toast-bar: var(--wt-color-bg);
     --wt-color-toast-bar-action: var(--kitchen-undo-action);
     position: fixed;
-    bottom: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
+    bottom: calc(var(--extra-room) + var(--kitchen-undo-gap));
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
-    max-width: calc(100% - var(--wt-space-4));
+    max-width: calc(100% - var(--wt-space-5));
     z-index: 3;
-    --wt-toast-bar-height: 60px;
+    --wt-toast-bar-height: var(--kitchen-undo-height);
+    --wt-toast-bar-border-width: 0px;
+    --wt-toast-bar-font-size: calc(var(--wt-font-size-kitchen-detail) * var(--board-scale));
+    font-weight: var(--wt-font-weight-bold);
+    overflow-wrap: anywhere;
+  }
+  .undo-bar [data-undo] {
+    font-weight: var(--wt-font-weight-kitchen-allergy);
+    white-space: nowrap;
+  }
+  .undo-bar::part(toast) {
+    padding-inline: clamp(var(--wt-space-3), 3vw, calc(var(--wt-space-5) - var(--wt-space-1) / 2))
+      var(--wt-space-4);
+    gap: clamp(var(--wt-space-1), 6vw - var(--wt-space-5), var(--wt-space-6));
   }
 `;
