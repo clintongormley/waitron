@@ -231,7 +231,7 @@ it.each(["en-GB", "es-ES"])(
 it.each(["en-GB", "es-ES"])(
   "says a card reader bill payment was refused by a box handing over in %s",
   async (locale) => {
-    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra" };
+    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Bar" };
     const write = vi.fn().mockRejectedValue({ code: "handover.stepping_down", status: 503 });
     const { el } = await mount(locale, {
       getTill: vi.fn().mockResolvedValue({

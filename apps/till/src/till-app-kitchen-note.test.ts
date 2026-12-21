@@ -61,7 +61,7 @@ const offers: ZoneOffers = {
     serviceMode: "prepay",
   },
   defaultMenuId: null,
-  menus: servedMenus([{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }], []),
+  menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
   offers: [],
 };
 
@@ -99,7 +99,7 @@ const tabLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLi
   ...over,
 });
 
-/** Croquetas the kitchen has, and a caña at `draughtBeerPrice` (given away when not 2.50). */
+/** Croquettes the kitchen has, and a beer at `draughtBeerPrice` (given away when not 2.50). */
 function heldOrder(
   revision: number,
   draughtBeerPrice = "2.50",
@@ -123,13 +123,13 @@ function heldOrder(
         workingOrderLineId: "l-1",
         productId: "croquetas",
         quantity: "1.000",
-        product: product("croquetas", "Croquetas", "6.00"),
+        product: product("croquetas", "Croquettes", "6.00"),
       },
       {
         workingOrderLineId: "l-2",
         productId: "cana",
         quantity: draughtBeerQuantity,
-        product: product("cana", "Caña", draughtBeerPrice),
+        product: product("cana", "Beer", draughtBeerPrice),
       },
     ],
   } as HeldOrder;
@@ -147,7 +147,7 @@ function listing(
       tabLine({
         id: "l-1",
         lineNo: 1,
-        name: "Croquetas",
+        name: "Croquettes",
         productId: "croquetas",
         unitPriceGross: "6.00",
         sentAt: "2026-09-30T09:00:00.000Z",
@@ -157,7 +157,7 @@ function listing(
       tabLine({
         id: "l-2",
         lineNo: 2,
-        name: "Caña",
+        name: "Beer",
         productId: "cana",
         quantity: draughtBeerQuantity,
         unitPriceGross: draughtBeerPrice,
@@ -175,7 +175,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",
@@ -330,7 +330,7 @@ describe("whole-order kitchen notes through the app", () => {
   it.each(["cash", "card", "hold", "place"])("passes a fresh note before %s", async (action) => {
     const el = await mounted({}, false);
     const store = basket(el).store;
-    store.addProduct(product("cana", "Caña", "2.50"), "1");
+    store.addProduct(product("cana", "Beer", "2.50"), "1");
     store.kitchenNote = "Together";
     await flush(el);
     if (action === "cash") emit(counter(el), "confirm-payment", { method: "cash", amount: "5.00" });
@@ -896,7 +896,7 @@ describe("fresh persisted counter notes", () => {
       false,
     );
     const store = basket(el).store;
-    store.addProduct(product("cana", "Caña", "2.50"), "1");
+    store.addProduct(product("cana", "Beer", "2.50"), "1");
     store.kitchenNote = "Initial";
     id = store.id;
     emit(counter(el), action === "card" ? "collect-card" : "place-order", {});
@@ -1172,7 +1172,7 @@ it("waits for a party note before submitting the selected round", async () => {
     setKitchenNote: vi.fn().mockReturnValue(pending.promise),
   });
   const store = tableScreen(el).draftStore!;
-  store.addProduct(product("cana", "Caña", "2.50"), "1");
+  store.addProduct(product("cana", "Beer", "2.50"), "1");
   await flush(el);
   await editTable(el, "Together");
   emit(tableScreen(el), "submit-draft", {
@@ -1294,7 +1294,7 @@ it.each([false, true])(
     const draft = tableScreen(el).draftStore!;
     draft.kitchenNote = "Train";
     if (withLines) {
-      draft.addProduct(product("cana", "Caña", "2.50"), "2", { note: "No salt" });
+      draft.addProduct(product("cana", "Beer", "2.50"), "2", { note: "No salt" });
       draft.setLineCourse(0, "mains");
       draft.setLineMakeAt(0, "s1");
     }
@@ -1395,7 +1395,7 @@ it("recovers persisted note ownership after a fresh card request loses its respo
     false,
   );
   const store = basket(el).store;
-  store.addProduct(product("cana", "Caña", "2.50"), "1");
+  store.addProduct(product("cana", "Beer", "2.50"), "1");
   store.kitchenNote = "Original instruction";
   id = store.id;
   emit(counter(el), "collect-card", {});
@@ -1431,7 +1431,7 @@ it("rereads changed lines before accepting a newer order revision from note reco
     false,
   );
   const store = basket(el).store;
-  store.addProduct(product("cana", "Caña", "2.50"), "1");
+  store.addProduct(product("cana", "Beer", "2.50"), "1");
   id = store.id;
   emit(counter(el), "collect-card", {});
   await flush(el);
@@ -1693,7 +1693,7 @@ describe("note failure recovery and callback boundaries", () => {
       false,
     );
     const store = basket(el).store;
-    store.addProduct(product("cana", "Caña", "2.50"), "1");
+    store.addProduct(product("cana", "Beer", "2.50"), "1");
     store.kitchenNote = "Local instruction";
     const id = store.id;
     const lines = store.lines;
@@ -1724,7 +1724,7 @@ describe("note failure recovery and callback boundaries", () => {
         false,
       );
       const store = basket(el).store;
-      store.addProduct(product("cana", "Caña", "2.50"), "1");
+      store.addProduct(product("cana", "Beer", "2.50"), "1");
       const id = store.id;
       emit(counter(el), "place-order", {});
       await flush(el);
@@ -1877,7 +1877,7 @@ describe("note failure recovery and callback boundaries", () => {
         getBillBalance: vi.fn(),
       });
       const store = tableScreen(el).draftStore!;
-      store.addProduct(product("cana", "Caña", "2.50"), "1");
+      store.addProduct(product("cana", "Beer", "2.50"), "1");
       await flush(el);
       const h = await editTable(el, "Unsent instruction");
       expect(h.refusal).not.toBe("");

@@ -9,7 +9,7 @@ import type { OrderLine } from "./working-order.js";
 
 const beer: TillProduct = {
   id: "cana",
-  name: "Caña",
+  name: "Beer",
   menuItemId: "offer-cana",
   unit: {
     staffName: "Staff unit",
@@ -33,7 +33,7 @@ function stored(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLin
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
+    name: "Beer",
     productId: "cana",
     parentProductId: null,
     parentLineNo: null,

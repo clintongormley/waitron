@@ -244,7 +244,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",
@@ -272,7 +272,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     listZones: vi
       .fn()
       .mockResolvedValue([
-        { id: "z1", name: "Comedor", displayOrder: 0, active: true, serviceMode: "table_tab" },
+        { id: "z1", name: "Dining room", displayOrder: 0, active: true, serviceMode: "table_tab" },
       ]),
     getBillBalance: vi.fn(async (workingOrderId: string) => ({
       workingOrderId,

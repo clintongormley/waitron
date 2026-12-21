@@ -70,16 +70,16 @@ import type { ServiceZoneSummary, TillMenu, TillProduct, ZoneOffers } from "./ap
 
 const coffee: TillProduct = {
   id: "cafe",
-  name: "Café",
+  name: "Coffee",
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
   allergens: null,
   menuId: "cat-default",
-  menuName: "Carta",
+  menuName: "Menu",
 };
 
-const defaultMenu = { id: "cat-default", name: "Carta", isDefault: true };
+const defaultMenu = { id: "cat-default", name: "Menu", isDefault: true };
 
 const saleResult: TillSaleResult = {
   receiptTrim: {},
@@ -91,9 +91,9 @@ const saleResult: TillSaleResult = {
   issuedAt: "2026-08-05T10:00:00.000Z",
   total: "3.00",
   vatBreakdown: [{ rate: "21", base: "2.48", tax: "0.52" }],
-  lines: [{ descriptions: { "es-ES": "Café" }, quantity: "2", gross: "3.00" }],
+  lines: [{ descriptions: { "es-ES": "Coffee" }, quantity: "2", gross: "3.00" }],
   tender: { method: "cash", change: "2.00" },
-  qr: "https://example.test/vf?nif=B1&num=F-0001&fecha=05-08-2026&total=3.00",
+  qr: "https://example.test/vf?nif=B1&num=F-0001&date=05-08-2026&total=3.00",
 };
 
 function kitchenScreen(kind: KitchenScreenKind, available = true): ResolvedKitchenScreen {
@@ -206,7 +206,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getTill: vi.fn().mockResolvedValue(till),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -481,7 +481,7 @@ describe("till-app session activity", () => {
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "pass-device",
-          name: "Pantalla Pase",
+          name: "Pass display",
           formFactor: "kds",
           kitchenScreens: [kitchenScreen("pass")],
         }),
@@ -501,7 +501,7 @@ describe("till-app session activity", () => {
       expect(screen!.deviceMode).toBe(true);
       expect(screen!.initialBoard).toBe(board);
       expect(screen!.runsPass).toBe(runsPass);
-      expect(screen!.deviceName).toBe("Pantalla Pase");
+      expect(screen!.deviceName).toBe("Pass display");
       expect(getDevicePassBoard).toHaveBeenCalledTimes(1);
       expect(getDeviceStationScreen).not.toHaveBeenCalled();
     },
@@ -511,7 +511,7 @@ describe("till-app session activity", () => {
     const getDeviceStationScreen = vi.fn().mockResolvedValue({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -780,7 +780,7 @@ describe("till-app session activity", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -828,7 +828,7 @@ describe("till-app session activity", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -860,14 +860,14 @@ describe("till-app session activity", () => {
     });
     const identity = (kind: KitchenScreenKind) => ({
       deviceId: "kd-1",
-      name: "Pantalla Pase",
+      name: "Pass display",
       formFactor: "kds",
       kitchenScreens: [kitchenScreen(kind)],
     });
     const stationBoard = {
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -1267,13 +1267,13 @@ describe("till-app session activity", () => {
         .fn()
         .mockResolvedValueOnce({
           deviceId: "kd-1",
-          name: "Pantalla Pase",
+          name: "Pass display",
           formFactor: "kds",
           kitchenScreens: [kitchenScreen(kind)],
         })
         .mockResolvedValue({
           deviceId: "kd-1",
-          name: "Pantalla Pase",
+          name: "Pass display",
           formFactor: "kds",
           kitchenScreens: [kitchenScreen(kind, false)],
         });
@@ -1304,7 +1304,7 @@ describe("till-app session activity", () => {
     const board = { board: passBoard(), stations: [], zones: null };
     const passIdentity = (available: boolean) => ({
       deviceId: "kd-1",
-      name: "Pantalla Pase",
+      name: "Pass display",
       formFactor: "kds",
       kitchenScreens: [kitchenScreen("pass", available)],
     });
@@ -1338,7 +1338,7 @@ describe("till-app session activity", () => {
       const kds = { ...till, locale: "en-GB", formFactor: "kds", capabilities: [] };
       const passIdentity = (available: boolean) => ({
         deviceId: "kd-1",
-        name: "Pantalla Pase",
+        name: "Pass display",
         formFactor: "kds",
         kitchenScreens: [kitchenScreen("pass", available)],
       });
@@ -1389,7 +1389,7 @@ describe("till-app session activity", () => {
       const board = { board: passBoard(), stations: [], zones: null };
       const passIdentity = (available: boolean) => ({
         deviceId: "kd-1",
-        name: "Pantalla Pase",
+        name: "Pass display",
         formFactor: "kds",
         kitchenScreens: [kitchenScreen("pass", available)],
       });
@@ -1437,7 +1437,7 @@ describe("till-app session activity", () => {
   describe("a narrowing between the boot's identity read and its screen read", () => {
     const passIdentity = (available = true) => ({
       deviceId: "kd-1",
-      name: "Pantalla Pase",
+      name: "Pass display",
       formFactor: "kds",
       kitchenScreens: [kitchenScreen("pass", available)],
     });
@@ -1485,7 +1485,7 @@ describe("till-app session activity", () => {
       const getDeviceStationScreen = vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -1551,7 +1551,7 @@ describe("till-app session activity", () => {
   describe("a pass monitor", () => {
     const board = {
       board: passBoard(),
-      stations: [{ id: "st-1", name: "Parrilla", available: false }],
+      stations: [{ id: "st-1", name: "Grill", available: false }],
       zones: null,
     };
     const mountMonitor = async (theme?: "light" | "dark") => {
@@ -1566,7 +1566,7 @@ describe("till-app session activity", () => {
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "kd-1",
-          name: "Pared del pase",
+          name: "Pass wall",
           formFactor: "kds",
           kitchenScreens: [kitchenScreen("pass_monitor")],
         }),
@@ -1595,7 +1595,7 @@ describe("till-app session activity", () => {
       expect(screen).not.toBeNull();
       expect(screen!.monitor).toBe(true);
       expect(screen!.deviceMode).toBe(true);
-      expect(screen!.deviceName).toBe("Pared del pase");
+      expect(screen!.deviceName).toBe("Pass wall");
       expect(screen!.initialBoard).toBe(board);
       expect(screen!.shadowRoot!.querySelector("[data-unavailable]")).not.toBeNull();
       const grid = el.shadowRoot!;
@@ -1617,7 +1617,7 @@ describe("till-app session activity", () => {
       vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -2076,10 +2076,10 @@ describe("till-app session activity", () => {
           soldInEach: true,
           optionSnapshots: [
             {
-              listName: { es: "Tamaño" },
+              listName: { es: "Size" },
               listCustomerName: null,
               listKitchenName: null,
-              labelName: { es: "Grande" },
+              labelName: { es: "Large" },
               labelCustomerName: null,
               labelKitchenName: null,
             },
@@ -2095,7 +2095,7 @@ describe("till-app session activity", () => {
       "Lager",
     );
     expect(el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent).toContain(
-      "Tamaño: Grande",
+      "Size: Large",
     );
   });
 
@@ -2517,7 +2517,7 @@ describe("till-app boot interrupted by removal from the page", () => {
     resolveStation({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -2779,8 +2779,8 @@ describe("till-app counter menus and service zones", () => {
   });
 
   const twoMenus = [
-    { id: "menu-food", name: "Comida", isDefault: false },
-    { id: "menu-drinks", name: "Bebidas", isDefault: true },
+    { id: "menu-food", name: "Food", isDefault: false },
+    { id: "menu-drinks", name: "Drinks", isDefault: true },
   ];
 
   it("ignores a menu pick naming a menu the counter's zone does not offer", async () => {
@@ -2902,14 +2902,14 @@ describe("till-app counter menus and service zones", () => {
 
   it("searches the menus of the zone the counter switches to", async () => {
     const lunch = { id: "menu-lunch", name: "Lunch", isDefault: true };
-    const toast = { ...coffee, id: "tostada", name: "Tostada", menuId: "menu-lunch" };
+    const toast = { ...coffee, id: "tostada", name: "Toast", menuId: "menu-lunch" };
     const lunchOffers = { menus: [lunch], products: [toast] };
     const zoneA = zoneOffers(
       {
         menus: [...lunchOffers.menus, { id: "menu-drinks", name: "Drinks", isDefault: false }],
         products: [
           ...lunchOffers.products,
-          { ...coffee, id: "tinto", name: "Tinto", menuId: "menu-drinks" },
+          { ...coffee, id: "tinto", name: "Red wine", menuId: "menu-drinks" },
         ],
       },
       "zone-a",
@@ -3089,7 +3089,7 @@ describe("till-app simplified-invoice limit", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3520,7 +3520,7 @@ describe("till-app counter: what Pay sends", () => {
       invoiceType: "F1" as const,
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES" as const,
       },
@@ -3551,7 +3551,7 @@ describe("till-app counter: what Pay sends", () => {
       invoiceType: "F1" as const,
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "2 Rue du Port, Bâtiment B, Paris",
         countryCode: "FR",
       },
@@ -3603,7 +3603,7 @@ describe("till-app counter: what Pay sends", () => {
               stationId: null,
               changesAfterSending: null,
               movable: true,
-              name: "Café",
+              name: "Coffee",
               productId: "cafe",
               parentProductId: null,
               quantity: "1.000",
@@ -3643,7 +3643,7 @@ describe("till-app counter: what Pay sends", () => {
       await form(opened.el).updateComplete;
       emit(control(opened.el, "countryCode"), "wt-change", { value: "FR" });
       await type(opened.el, "taxId", "12345678Z");
-      await type(opened.el, "legalName", "Ana García");
+      await type(opened.el, "legalName", "Ana Smith");
       await type(opened.el, "address", "2 Rue du Port, Bâtiment B");
       await type(opened.el, "locality", "Paris");
       form(opened.el).shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
@@ -3666,7 +3666,7 @@ describe("till-app counter: what Pay sends", () => {
       ).toEqual({
         identifierType: "tax-number",
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "2 Rue du Port, Bâtiment B",
         postalCode: "",
         locality: "Paris",
@@ -3677,7 +3677,7 @@ describe("till-app counter: what Pay sends", () => {
 
     it("saves the choice with the edit made in the reopened window when Pay is tapped", async () => {
       const { el, c } = await chosenAndReopened();
-      await type(el, "legalName", "Ana García López");
+      await type(el, "legalName", "Ana Smith Jones");
       form(el).shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await flush(el);
       expect(form(el)).toBeNull();
@@ -3689,7 +3689,7 @@ describe("till-app counter: what Pay sends", () => {
           c.store.id,
           expect.objectContaining({
             invoiceType: "F1",
-            recipient: { ...invoice.recipient, legalName: "Ana García López" },
+            recipient: { ...invoice.recipient, legalName: "Ana Smith Jones" },
           }),
         ],
       ]);
@@ -3757,8 +3757,8 @@ describe("till-app retrieving a held order", () => {
       {
         menus: [defaultMenu],
         products: [
-          { ...coffee, id: "first", name: "Primero", unitPrice: "1.00", menuItemId: "mi-dup" },
-          { ...coffee, id: "second", name: "Segundo", unitPrice: "2.00", menuItemId: "mi-dup" },
+          { ...coffee, id: "first", name: "First", unitPrice: "1.00", menuItemId: "mi-dup" },
+          { ...coffee, id: "second", name: "Second", unitPrice: "2.00", menuItemId: "mi-dup" },
         ],
       },
       "zone-counter",
@@ -3786,11 +3786,11 @@ describe("till-app retrieving a held order", () => {
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    expect(c.store.lines.map((line) => line.product.name)).toEqual(["Primero"]);
+    expect(c.store.lines.map((line) => line.product.name)).toEqual(["First"]);
   });
 
   it("keeps a line that names no product or selling id from its stored snapshot", async () => {
-    const snapshot: TillProduct = { ...coffee, id: "retired", name: "Antiguo", unitPrice: "4.00" };
+    const snapshot: TillProduct = { ...coffee, id: "retired", name: "Retired", unitPrice: "4.00" };
     const { el } = await mountApp({
       retrieveWorkingOrder: vi.fn().mockResolvedValue({
         zoneId: null,
@@ -3813,7 +3813,7 @@ describe("till-app retrieving a held order", () => {
     await flush(el);
 
     expect(c.store.lines).toHaveLength(1);
-    expect(c.store.lines[0]!.product).toMatchObject({ id: "retired", name: "Antiguo" });
+    expect(c.store.lines[0]!.product).toMatchObject({ id: "retired", name: "Retired" });
     expect(c.store.lines[0]!.quantity).toBe("1");
     expect(banner(el)).toBeNull();
   });
@@ -4144,7 +4144,7 @@ describe("till-app shell navigation", () => {
     await toCounter(el);
 
     await expect(shell(el)!.loadLocales!()).resolves.toEqual([
-      { code: "es-ES", label: "Español" },
+      { code: "es-ES", label: "Spanish" },
       { code: "en-GB", label: "English" },
     ]);
     expect(api.getLocales).toHaveBeenCalledOnce();
@@ -4197,7 +4197,7 @@ describe("till-app fits the page it is given", () => {
       products: Array.from({ length: 40 }, (_, i) => ({
         ...coffee,
         id: `cafe-${i}`,
-        name: `Café ${i}`,
+        name: `Coffee ${i}`,
       })),
     },
     "zone-counter",
@@ -6193,7 +6193,7 @@ describe("department transfers across operator lifetimes", () => {
                 ),
             });
             host.setAttribute("data-theme", theme);
-            await signIn(el, ["payment.take"], "Ana Isabel García López");
+            await signIn(el, ["payment.take"], "Ana Isabel Smith Jones");
             setLocale(locale);
             await flush(el);
             await vi.waitFor(() => expect(pendingCount(el)).not.toBeNull());
@@ -8212,8 +8212,8 @@ for (const locale of ["en-GB", "es-ES"] as const)
             const kind = "kind" in view ? view.kind : undefined;
             const dish: TillProduct = {
               ...coffee,
-              customerName: { en: "Coffee for the guest", es: "Café de la casa" },
-              kitchenName: "CAFÉ COCINA",
+              customerName: { en: "Coffee for the guest", es: "House coffee" },
+              kitchenName: "COFFEE KITCHEN",
             };
             const api = stubApi({
               getTill: vi.fn().mockResolvedValue({
@@ -8268,7 +8268,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
                 stations: [
                   {
                     id: "st-1",
-                    name: "Cocina",
+                    name: "Kitchen",
                     available: true,
                     today: {
                       open: true,
@@ -8405,7 +8405,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
             if (view.name === "counter-long") {
               for (let index = 0; index < 18; index++)
                 counter(el)!.store.addProduct(
-                  { ...dish, id: `dish-${index}`, name: `Café ${index + 1}` },
+                  { ...dish, id: `dish-${index}`, name: `Coffee ${index + 1}` },
                   "1",
                 );
               await counter(el)!.updateComplete;
@@ -8590,7 +8590,7 @@ describe("Counter kitchen views", () => {
 });
 
 describe("A1208 a retrieved counter order's portions", () => {
-  const toast: TillProduct = { ...coffee, id: "tostada", name: "Tostada", unitPrice: "2.50" };
+  const toast: TillProduct = { ...coffee, id: "tostada", name: "Toast", unitPrice: "2.50" };
   const menu = zoneOffers({ menus: [defaultMenu], products: [coffee, toast] }, "zone-counter");
   const coffeeOffer = "menu-item-cafe-0";
   const ids = ["l1", "l2", "l3"];
@@ -8615,7 +8615,7 @@ describe("A1208 a retrieved counter order's portions", () => {
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Café",
+    name: "Coffee",
     productId: "cafe",
     parentProductId: null,
     parentLineNo: null,
@@ -8693,7 +8693,7 @@ describe("A1208 a retrieved counter order's portions", () => {
   it("shows three identical stored portions as one row of three", async () => {
     const { c } = await retrieved();
     expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-      ["Café", "3"],
+      ["Coffee", "3"],
     ]);
   });
 
@@ -8811,7 +8811,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "3",
           stationId: "bar",
           stationName: "Bar",
@@ -8850,7 +8850,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       deadEnds: [
         {
           key: "1",
-          name: "Tostada",
+          name: "Toast",
           quantity: "1",
           stationId: "grill",
           stationName: "Grill",
@@ -8885,8 +8885,8 @@ describe("A1208 a retrieved counter order's portions", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
     await flush(el);
     expect(c.store.lines.map((line) => [line.product.name, line.quantity, line.makeAt])).toEqual([
-      ["Café", "3", undefined],
-      ["Tostada", "1", "kitchen"],
+      ["Coffee", "3", undefined],
+      ["Toast", "1", "kitchen"],
     ]);
   });
 
@@ -8896,7 +8896,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       deadEnds: [
         {
           key: "1",
-          name: "Tostada",
+          name: "Toast",
           quantity: "1",
           stationId: "grill",
           stationName: "Grill",
@@ -8924,7 +8924,7 @@ describe("A1208 a retrieved counter order's portions", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
     await flush(el);
     expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-      ["Café", "3"],
+      ["Coffee", "3"],
     ]);
   });
 
@@ -8996,7 +8996,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       expect(c.store.id).toBe("wo-2");
       expect(c.store.revision).toBe(1);
       expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-        ["Tostada", "1"],
+        ["Toast", "1"],
       ]);
     }
 
@@ -9022,7 +9022,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       expect(c.store.id).toBe("wo-2");
       expect(c.store.revision).toBe(1);
       expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-        ["Tostada", "1"],
+        ["Toast", "1"],
       ]);
     });
 
@@ -9052,7 +9052,7 @@ describe("A1208 a retrieved counter order's portions", () => {
         expect(c.store.id).toBe("wo-2");
         expect(c.store.revision).toBe(1);
         expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-          ["Tostada", "1"],
+          ["Toast", "1"],
         ]);
         expect(banner(el)?.textContent ?? "").not.toContain(t("held.changed_elsewhere"));
       },
@@ -9091,7 +9091,7 @@ describe("A1208 a retrieved counter order's portions", () => {
         expect(ticket(el)?.result).toEqual(saleResult);
         expect(c.store.id).toBe("wo-2");
         expect(c.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-          ["Tostada", "1"],
+          ["Toast", "1"],
         ]);
       },
     );
@@ -9162,7 +9162,7 @@ describe("A1208 a retrieved counter order's portions", () => {
       expect(updateWorkingOrder).toHaveBeenCalledOnce();
     });
 
-    /** The order parked on the terrace, which alone offers the café; the counter offers only the
+    /** The order parked on the terrace, which alone offers the coffee; the counter offers only the
      * tostada. The terrace's offer cannot be read once `terraceUnreadable` is set. */
     let terraceUnreadable = false;
     const inTerrace = () => {

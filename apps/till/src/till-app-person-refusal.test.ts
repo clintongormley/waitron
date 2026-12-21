@@ -572,7 +572,7 @@ describe("the till through its real client", () => {
     server.serve("GET /api/locales", () => ({
       locales: [
         { code: "en-GB", label: "English" },
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
       ],
       venueDefault: "en-GB",
       loginDefault: "en-GB",

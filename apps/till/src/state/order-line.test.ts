@@ -19,8 +19,8 @@ import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 // A gross-1.50 espresso.
 const coffee: TillProduct = {
   id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  name: "Coffee",
+  customerName: { es: "Coffee for guests" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
@@ -38,8 +38,8 @@ const coffee: TillProduct = {
 // A weight product priced per kg: 10.00/kg gross.
 const ham: TillProduct = {
   id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  name: "Ham",
+  customerName: { es: "Ham for guests" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
@@ -50,14 +50,14 @@ const ham: TillProduct = {
     hardwareUnit: "kg",
   },
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "deli",
   allergens: null,
 };
 
 const shot: SelectedExtra = {
   listId: "list-extras",
   productId: "p-shot",
-  name: "Café extra",
+  name: "Coffee extra",
   price: "0.50",
   quantity: 1,
 };
@@ -190,8 +190,8 @@ describe("order-line pricing", () => {
         quantity: "1",
         extras: [
           shot,
-          { ...shot, productId: "p-syrup", name: "Sirope", price: "0.40", quantity: 2 },
-          { ...shot, listId: "list-milk", productId: "p-oat", name: "Avena", price: "0.30" },
+          { ...shot, productId: "p-syrup", name: "Syrup", price: "0.40", quantity: 2 },
+          { ...shot, listId: "list-milk", productId: "p-oat", name: "Oat", price: "0.30" },
         ],
         options: [{ listId: "list-cooked", labelId: "label-medium" }],
       };
@@ -216,7 +216,7 @@ describe("order-line pricing", () => {
     });
 
     it("sends a not-offered pick under its stored list, and drops one naming no list or product", () => {
-      const notOffered = { name: "Leche", price: "0.75", quantity: 2 };
+      const notOffered = { name: "Milk", price: "0.75", quantity: 2 };
       const line: OrderLine = {
         product: coffee,
         quantity: "1",
@@ -308,7 +308,7 @@ describe("offeredListsOf", () => {
   const extrasList = {
     kind: "extras" as const,
     id: "list-milk",
-    name: "Leches",
+    name: "Milks",
     customerName: null,
     kitchenName: null,
     minPicks: 0,
@@ -318,7 +318,7 @@ describe("offeredListsOf", () => {
   const optionsList = {
     kind: "options" as const,
     id: "list-size",
-    name: "Tamaño",
+    name: "Size",
     customerName: null,
     kitchenName: null,
     defaultLabelId: null,
@@ -348,7 +348,7 @@ describe("offeredListsOf", () => {
     ).toBe(false);
   });
 
-  it("keeps every list on a dish sold in whole portions, a ración or Each", () => {
+  it("keeps every list on a dish sold in whole portions, a portion or Each", () => {
     const portion = { ...coffee, unit: unit(false), offeredModifiers: [extrasList, optionsList] };
     expect(offeredListsOf(portion)).toEqual([extrasList, optionsList]);
     const each: TillProduct = { ...coffee, offeredModifiers: [extrasList, optionsList] };

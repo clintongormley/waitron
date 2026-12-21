@@ -173,7 +173,7 @@ describe("till-app", () => {
         deadEnds: [
           {
             key: "0",
-            name: "Café",
+            name: "Coffee",
             quantity: "1",
             stationId: "bar",
             stationName: "Bar",
@@ -247,7 +247,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "1",
           stationId: "bar",
           stationName: "Bar",
@@ -287,7 +287,7 @@ describe("till-app", () => {
 
   it("a counter routing question that replaces another starts with none of the first question's picks or removals", async () => {
     const row = {
-      name: "Café",
+      name: "Coffee",
       quantity: "1",
       stationId: "bar",
       stationName: "Bar",
@@ -376,7 +376,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "1",
           stationId: "bar",
           stationName: "Bar",
@@ -408,7 +408,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "1",
           stationId: "bar",
           stationName: "Bar",
@@ -497,7 +497,7 @@ describe("till-app", () => {
         deadEnds: [
           {
             key: "0",
-            name: "Café",
+            name: "Coffee",
             quantity: "1",
             stationId: "bar",
             stationName: "Bar",
@@ -530,7 +530,7 @@ describe("till-app", () => {
         deadEnds: [
           {
             key: "0",
-            name: "Café",
+            name: "Coffee",
             quantity: "1",
             stationId: "bar",
             stationName: "Bar",
@@ -561,7 +561,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "1",
           stationId: "bar",
           stationName: "Bar",
@@ -610,7 +610,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "1",
           stationId: "bar",
           stationName: "Bar",
@@ -693,7 +693,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "2",
           stationId: "bar",
           stationName: "Bar",
@@ -838,7 +838,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "2",
           stationId: "bar",
           stationName: "Bar",
@@ -877,7 +877,7 @@ describe("till-app", () => {
       deadEnds: [
         {
           key: "0",
-          name: "Café",
+          name: "Coffee",
           quantity: "2",
           stationId: "bar",
           stationName: "Bar",
@@ -1584,7 +1584,7 @@ describe("till-app", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -1630,7 +1630,7 @@ describe("till-app", () => {
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -1685,7 +1685,7 @@ describe("till-app", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -1963,7 +1963,7 @@ describe("till-app", () => {
       {
         printsOwnSlipAutomatically: false,
         id: "5b1c3a52-0000-4000-8000-000000000001",
-        name: "Barra",
+        name: "Bar",
         provider: "stripe_terminal",
       },
     ];
@@ -2908,7 +2908,7 @@ describe("till-app", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -2954,7 +2954,7 @@ describe("till-app", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -2999,7 +2999,7 @@ describe("till-app", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -3116,7 +3116,7 @@ describe("till-app", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3133,7 +3133,7 @@ describe("till-app", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "12345678Z",
-          legalName: "Ana García",
+          legalName: "Ana Smith",
           address: "1 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3237,7 +3237,7 @@ describe("till-app", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "12345678Z",
-          legalName: "Ana García",
+          legalName: "Ana Smith",
           address: "1 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3301,7 +3301,7 @@ describe("till-app", () => {
     const id = c.store.id;
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ana Smith",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES" as const,
     };
@@ -3350,7 +3350,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: null,
         revision: 3,
-        // Two cafés add up to 3.00; the box's figure is 2.70.
+        // Two coffees add up to 3.00; the box's figure is 2.70.
         total: "2.70",
         discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
@@ -3367,7 +3367,7 @@ describe("till-app", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3403,7 +3403,7 @@ describe("till-app", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3438,7 +3438,7 @@ describe("till-app", () => {
     const id = c.store.id;
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ana Smith",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES" as const,
     };
@@ -3487,7 +3487,7 @@ describe("till-app", () => {
     const id = c.store.id;
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ana Smith",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES" as const,
     };
@@ -3505,7 +3505,7 @@ describe("till-app", () => {
     expect(form.savedDelivery).toEqual({ medium: "a4", pagePrinterId: "pp-office" });
     for (const [name, value] of [
       ["taxId", "12345678Z"],
-      ["legalName", "Ana García López"],
+      ["legalName", "Ana Smith Jones"],
       ["address", "1 Main Street"],
       ["postalCode", "28013"],
       ["locality", "Madrid"],
@@ -3526,7 +3526,7 @@ describe("till-app", () => {
       expectedEdit: null,
       revision: 0,
       invoiceType: "F1",
-      recipient: { ...recipient, legalName: "Ana García López" },
+      recipient: { ...recipient, legalName: "Ana Smith Jones" },
       delivery: { medium: "a4", pagePrinterId: "pp-office" },
     });
   });
@@ -3672,7 +3672,7 @@ describe("till-app", () => {
     const dialog = invoiceScreen(el)!;
     for (const [name, value] of [
       ["taxId", "12345678Z"],
-      ["legalName", "Ana García"],
+      ["legalName", "Ana Smith"],
       ["address", "1 Main Street"],
       ["postalCode", "28013"],
       ["locality", "Madrid"],
@@ -3701,7 +3701,7 @@ describe("till-app", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "12345678Z",
-          legalName: "Ana García",
+          legalName: "Ana Smith",
           address: "1 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -3728,7 +3728,7 @@ describe("till-app", () => {
     const id = c.store.id;
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Ana Smith",
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     };
@@ -3780,7 +3780,7 @@ describe("till-app", () => {
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Smith",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -3819,7 +3819,7 @@ describe("till-app", () => {
         {
           listId: "list-milk",
           productId: "p-oat",
-          name: "Leche de avena",
+          name: "Oat milk",
           price: "0.50",
           quantity: 1,
         },
@@ -3865,14 +3865,14 @@ describe("till-app", () => {
         {
           listId: "list-extras",
           productId: "p-shot",
-          name: "Extra chupito",
+          name: "Extra shot",
           price: "0.50",
           quantity: 2,
         },
         {
           listId: "list-milk",
           productId: "p-oat",
-          name: "Leche de avena",
+          name: "Oat milk",
           price: "0.50",
           quantity: 1,
         },
@@ -3925,7 +3925,7 @@ describe("till-app", () => {
         receiptPreview: [
           {
             kind: "amount",
-            caption: "3 × Agua mineral",
+            caption: "3 × Mineral water",
             amount: "6,00 €",
             indent: { after: "3 × " },
           },
@@ -3944,14 +3944,14 @@ describe("till-app", () => {
     const article = ticket(el)!.shadowRoot!.querySelector("article")!;
     const rows = article.querySelectorAll("p");
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.textContent).toContain("Agua");
+    expect(rows[0]!.textContent).toContain("Mineral water");
     expect(rows[0]!.textContent).toContain("3");
     expect(norm(rows[0]!.textContent!)).toContain("6,00 €");
-    expect(article.textContent).not.toContain("Café");
+    expect(article.textContent).not.toContain("Coffee");
     expect(article.textContent).not.toContain("Raw sale wording");
   });
 
-  // ── Counter receipt/drawer: the ticket screen's Reprint + Abrir cajón buttons ────────────────
+  // ── Counter receipt/drawer: the ticket screen's Reprint + Open drawer buttons ────────────────
   // The view dispatches `reprint`/`open-drawer`; the app owns the API call and (for reprint) the
   // working-order id. `#store.id` is STILL the just-filed sale's id at the ticket stage — nothing clears
   // the store between recordSale and New sale — so reprint replays against the sale the ticket shows.
@@ -4079,8 +4079,8 @@ describe("remembered dietary filters", () => {
     ...coffee,
     id: "salad",
     menuItemId: "menu-item-salad",
-    name: "Ensalada",
-    customerName: { es: "Ensalada para el cliente" },
+    name: "Salad",
+    customerName: { es: "Salad for guests" },
     diet: UNDECLARED_DIET,
     dietaryDeclarations: ["vegan"],
   };
@@ -4088,8 +4088,8 @@ describe("remembered dietary filters", () => {
     ...coffee,
     id: "mixed",
     menuItemId: "menu-item-mixed",
-    name: "Mixto",
-    customerName: { es: "Mixto para el cliente" },
+    name: "Mixed sandwich",
+    customerName: { es: "Mixed sandwich for guests" },
     diet: UNDECLARED_DIET,
     dietaryDeclarations: [],
   };
@@ -4135,7 +4135,7 @@ describe("remembered dietary filters", () => {
       const path = location.href;
       await pick(c, predicate);
       await flush(el);
-      expect(names(el)).toEqual(["Ensalada"]);
+      expect(names(el)).toEqual(["Salad"]);
       expect(push).not.toHaveBeenCalled();
       expect(location.href).toBe(path);
       selectTab(el, "floor");
@@ -4143,7 +4143,7 @@ describe("remembered dietary filters", () => {
       selectTab(el, "counter");
       await flush(el);
       expect(pressed(counter(el)!, predicate)).toBe("true");
-      expect(names(el)).toEqual(["Ensalada"]);
+      expect(names(el)).toEqual(["Salad"]);
       emit(counter(el)!, "retrieve-order", { id });
       await flush(el);
       expect(counter(el)!.store.lines[0]!.product.id).toBe("mixed");
@@ -4152,7 +4152,7 @@ describe("remembered dietary filters", () => {
       await flush(el);
       await toCounter(el);
       expect(pressed(counter(el)!, predicate)).toBe("false");
-      expect(names(el)).toEqual(["Ensalada", "Mixto"]);
+      expect(names(el)).toEqual(["Salad", "Mixed sandwich"]);
       expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
     },
   );
@@ -4176,7 +4176,7 @@ describe("remembered dietary filters", () => {
     selectTab(el, "counter");
     await flush(el);
     expect(pressed(counter(el)!, "vegetarian")).toBe("false");
-    expect(names(el)).toEqual(["Ensalada", "Mixto"]);
+    expect(names(el)).toEqual(["Salad", "Mixed sandwich"]);
     expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
   });
 
@@ -4196,10 +4196,10 @@ describe("remembered dietary filters", () => {
       await flush(el);
       selectTab(el, "counter");
       await flush(el);
-      expect(names(el)).toEqual(["Ensalada"]);
+      expect(names(el)).toEqual(["Salad"]);
       await pick(counter(el)!, "vegan");
       await flush(el);
-      expect(names(el)).toEqual(["Ensalada", "Mixto"]);
+      expect(names(el)).toEqual(["Salad", "Mixed sandwich"]);
     } finally {
       set.mockRestore();
       remove.mockRestore();
@@ -4226,7 +4226,7 @@ describe("remembered dietary filters", () => {
     resolve(fixtureOffers({ menus: [defaultMenu], products: [salad, mixed] }));
     await flush(el);
     expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
-    expect(names(live)).toEqual(["Ensalada"]);
+    expect(names(live)).toEqual(["Salad"]);
   });
 
   it("A738 shares filters across Counter and table Order without changing the basket or the history entry it rests on", async () => {
@@ -4283,7 +4283,7 @@ describe("remembered dietary filters", () => {
       widget.shadowRoot!.querySelector<HTMLElement>('[data-test="kind-walnuts"]')!,
     );
     await flush(el);
-    expect(names(el)).toEqual(["Ensalada"]);
+    expect(names(el)).toEqual(["Salad"]);
     await settledAt(index + 2, `${menuPath}/window/1`);
     expect(pushedPaths(push)).toEqual([menuPath, `${menuPath}/window/1`]);
     expect(replace).not.toHaveBeenCalled();
@@ -4305,7 +4305,7 @@ describe("remembered dietary filters", () => {
     selectTab(el, "counter");
     await flush(el);
     expect(filter(counter(el)!).selected).toEqual(chosen);
-    expect(names(el)).toEqual(["Ensalada"]);
+    expect(names(el)).toEqual(["Salad"]);
     const oldOrder = counter(el)!.store.id;
     emit(counter(el)!, "park-order", { label: "Next" });
     await flush(el);
@@ -4325,7 +4325,7 @@ describe("remembered dietary filters", () => {
     await flush(el);
     await toCounter(el);
     expect(filter(counter(el)!).selected).toEqual({ diets: [], exclude: {} });
-    expect(names(el)).toEqual(["Ensalada", "Walnut salad", "Mixto"]);
+    expect(names(el)).toEqual(["Salad", "Walnut salad", "Mixed sandwich"]);
     expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
   });
 
@@ -4347,7 +4347,7 @@ describe("remembered dietary filters", () => {
     selectTab(el, "counter");
     await flush(el);
     expect(pressed(counter(el)!, "vegan")).toBe("true");
-    expect(names(el)).toEqual(["Ensalada"]);
+    expect(names(el)).toEqual(["Salad"]);
   });
 });
 
@@ -4623,7 +4623,7 @@ describe("persistent till destinations", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,

@@ -64,7 +64,7 @@ const DISH: TabLine = {
   stationId: "bar",
   changesAfterSending: null,
   movable: true,
-  name: "Caña",
+  name: "Beer",
   productId: "cana",
   parentProductId: null,
   parentLineNo: null,

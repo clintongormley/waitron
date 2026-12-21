@@ -36,7 +36,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
+    name: "Beer",
     productId: "cana",
     parentProductId: null,
     parentLineNo: null,
@@ -240,7 +240,7 @@ describe("A803 selection:", () => {
       });
     });
 
-    it("2 of 4 from a whole bill: unticking the Caña row drops all four, and a pick count keeps 4a's first-members rule", () => {
+    it("2 of 4 from a whole bill: unticking the Beer row drops all four, and a pick count keeps 4a's first-members rule", () => {
       const lines = [dish("p", 1, "12.00"), ...fourBeerLines(2)];
       const one = source("b1", 1, lines);
 

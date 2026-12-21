@@ -56,7 +56,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -175,7 +175,7 @@ const counterOffers: ZoneOffers = {
     serviceMode: "prepay",
   },
   defaultMenuId: null,
-  menus: servedMenus([{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }], []),
+  menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
   offers: [],
 };
 
@@ -183,7 +183,7 @@ const coffee: TillProduct = {
   id: "cafe",
   menuItemId: "mi-cafe",
   menuId: "cat-default",
-  name: "Café",
+  name: "Coffee",
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -269,7 +269,7 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   await page.getByRole("button", { name: t("action.back"), exact: true }).click();
   await openTillMore(shell, "you");
   await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
-  const otherLanguage = currentLocale() === "es-ES" ? "English" : "Español";
+  const otherLanguage = currentLocale() === "es-ES" ? "English" : "Spanish";
   await page.getByRole("radio", { name: otherLanguage, exact: true }).click();
   await expect.poll(() => question.open).toBe(true);
   expect(counter.store.lines.map((line) => line.product.id)).toEqual(["cafe"]);

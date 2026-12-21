@@ -591,7 +591,7 @@ describe("A803 portion grouping: a card's rows", () => {
       "a weight of one",
       { quantity: "1.000", unitPrecision: 3, unitName: { "en-GB": "kg" }, soldInEach: false },
     ],
-    ["a shown unit of one", { unitName: { "en-GB": "ración" }, soldInEach: false }],
+    ["a shown unit of one", { unitName: { "en-GB": "portion" }, soldInEach: false }],
     ["two in one line", { quantity: "2.000" }],
     ["no known precision", { unitPrecision: null }],
     [

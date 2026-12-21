@@ -665,6 +665,8 @@ also qualifies the historical operation-description references in this section.
   Keep the language, search and multibyte cases in `KEEPS_NON_ENGLISH`, including Spanish
   screen wording and invoice samples used by the server’s paper and email checks. Preserve
   accented glyphs and column widths when changing receipt samples.
+  In the till, keep the translated refusals, badges and button labels listed in
+  `KEEPS_NON_ENGLISH`. Screens, widgets, table and floor tests still have samples to review.
   Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.
   [Detail](architecture.md#a913s-fix-items-general-code-english-only)
   BillVenue's receipt printer, card readers and cash till use English display names.

@@ -875,7 +875,7 @@ describe("a table's send from the refusal", () => {
         getTill: vi.fn().mockResolvedValue(handheld),
         getDeviceIdentity: vi
           .fn()
-          .mockResolvedValue({ deviceId: "till-dev", name: "Móvil", formFactor: "pos" }),
+          .mockResolvedValue({ deviceId: "till-dev", name: "Mobile", formFactor: "pos" }),
         submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(BREAKFAST_ENDED),
       },
       true,
@@ -1721,7 +1721,7 @@ const saleResult: TillSaleResult = {
   vatBreakdown: [{ rate: "10", base: "5.45", tax: "0.55" }],
   lines: [{ descriptions: { en: "Omelette" }, quantity: "1", gross: "3.00" }],
   tender: { method: "cash", change: "4.00" },
-  qr: "https://example.test/vf?nif=B1&num=F-0001&fecha=12-10-2026&total=6.00",
+  qr: "https://example.test/vf?nif=B1&num=F-0001&date=12-10-2026&total=6.00",
 };
 const CASH = { method: "cash", amount: "10" };
 const BREAKFAST_CONFIRMED = { menuIds: [BREAKFAST_MENU.id] };
@@ -3695,7 +3695,7 @@ describe("extras added to a sent dish after its period", () => {
     expect(approval(el)).toBeNull();
   });
 
-  it("names the dish and its extras in Spanish, with No añadirlos", async () => {
+  it("names the dish and its extras and offers both choices in Spanish", async () => {
     const el = await sentTable(vi.fn().mockRejectedValueOnce(BREAKFAST_ENDED));
     setLocale("es-ES");
     await addBacon(el);

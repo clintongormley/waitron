@@ -7,8 +7,8 @@ function item(productId: string, staff: string, price: string) {
   return {
     presentation: {
       name: staff,
-      customerName: { es: `${staff} para el cliente` },
-      kitchenName: `${staff} cocina`,
+      customerName: { es: `${staff} for guests` },
+      kitchenName: `${staff} kitchen`,
       variantName: null,
       variantCustomerName: null,
       variantKitchenName: null,
@@ -25,8 +25,8 @@ function item(productId: string, staff: string, price: string) {
     },
     productId,
     name: staff,
-    customerName: { es: `${staff} para el cliente` },
-    kitchenName: `${staff} cocina`,
+    customerName: { es: `${staff} for guests` },
+    kitchenName: `${staff} kitchen`,
     price,
     maxQuantity: 3,
     preselected: false,
@@ -39,36 +39,36 @@ const toppings: OfferedModifier = {
   kind: "extras",
   id: "list-toppings",
   name: "Toppings",
-  customerName: { es: "Toppings para el cliente" },
-  kitchenName: "Toppings cocina",
+  customerName: { es: "Toppings for guests" },
+  kitchenName: "Toppings kitchen",
   minPicks: 0,
   maxPicks: null,
-  items: [item("p-bacon", "Bacon", "1.50"), item("p-cheese", "Queso", "1.00")],
+  items: [item("p-bacon", "Bacon", "1.50"), item("p-cheese", "Cheese", "1.00")],
 };
 
 const sauces: OfferedModifier = {
   kind: "extras",
   id: "list-sauces",
-  name: "Salsas",
-  customerName: { es: "Salsas para el cliente" },
-  kitchenName: "Salsas cocina",
+  name: "Sauces",
+  customerName: { es: "Sauces for guests" },
+  kitchenName: "Sauces kitchen",
   minPicks: 1,
   maxPicks: 1,
-  items: [item("p-ali", "Alioli", "0.40")],
+  items: [item("p-ali", "Garlic sauce", "0.40")],
 };
 
 const cooked: OfferedModifier = {
   kind: "options",
   id: "list-cooked",
-  name: "Punto",
-  customerName: { es: "Punto para el cliente" },
-  kitchenName: "Punto cocina",
+  name: "Doneness",
+  customerName: { es: "Doneness for guests" },
+  kitchenName: "Doneness kitchen",
   defaultLabelId: null,
   labels: [
     {
       id: "label-medium",
-      name: "Al punto",
-      customerName: { es: "Al punto para el cliente" },
+      name: "Medium",
+      customerName: { es: "Medium for guests" },
       kitchenName: "AP",
       available: true,
     },
@@ -86,7 +86,7 @@ function held(
   return {
     productId,
     name,
-    descriptions: { es: `${name} cliente` },
+    descriptions: { es: `${name} for guests` },
     kitchenName: null,
     price,
     quantity,
@@ -98,11 +98,17 @@ describe("deriveExtraSelections", () => {
   it("names the list the pick was taken from", () => {
     const result = deriveExtraSelections(
       [toppings, cooked, sauces],
-      [held("list-sauces", "p-ali", "Alioli", "0.40", 1)],
+      [held("list-sauces", "p-ali", "Garlic sauce", "0.40", 1)],
     );
     expect(result).toEqual({
       extras: [
-        { listId: "list-sauces", productId: "p-ali", name: "Alioli", price: "0.40", quantity: 1 },
+        {
+          listId: "list-sauces",
+          productId: "p-ali",
+          name: "Garlic sauce",
+          price: "0.40",
+          quantity: 1,
+        },
       ],
       notOffered: [],
     });
