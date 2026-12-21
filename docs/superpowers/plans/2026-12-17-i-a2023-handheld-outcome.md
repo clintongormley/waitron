@@ -61,9 +61,12 @@ and tills that can confirm. If the reply is lost and the bill is gone, open its
 filed ticket without asserting a card outcome. Acknowledge a confirmed payment
 even if the closed bill has no new invoice.
 
+**21 December, 19:26.** The watcher allowed up to 790 product lines and 700 test lines for Lane P’s fixes.
+**19:45.** The watcher left the two-receipt case in the [restore bundle](../../backlog/box.md). When one confirmation issues both receipts, the handheld shows the advance and Dashboard lists the undelivered final receipt.
+
 Land-check:
-product: 400-690
-tests: 350-600
+product: 400-790
+tests: 350-700
 files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/payments*.ts

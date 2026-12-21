@@ -225,7 +225,7 @@ export const galicianPay = {
   "bill_pay.confirm_received_option": "Recibiuse o pagamento",
   "bill_pay.confirm_choose_outcome": "Escolle un resultado",
   "bill_pay.confirm_outcome": "Resultado confirmado",
-  "bill_pay.record": "Rexistrar resultado confirmado",
+  "bill_pay.record": "Rexistra o resultado confirmado",
   "bill_pay.no_answer": "Sen resposta",
   "bill_pay.unanswered_card": "A tarxeta de {amount} non tivo resposta e pode que se cobrase.",
   "bill_pay.counted_pending": "Pendente: aínda sen resposta",

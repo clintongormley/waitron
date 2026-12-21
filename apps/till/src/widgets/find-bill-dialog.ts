@@ -16,7 +16,7 @@ import type { FoundBillError } from "../state/found-bill-pay.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
-import { baseStyles, formMessageStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, formMessageStyles, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -307,7 +307,12 @@ export class TillFindBillDialog extends LitElement {
     const incomplete = !this.outcome || !this.note.trim();
     const next = async () => {
       this.attempted = true;
-      if (incomplete || this.sending) return;
+      if (this.sending) return;
+      if (incomplete) {
+        await this.updateComplete;
+        await focusFirstInvalid(this.shadowRoot!);
+        return;
+      }
       this.staffError = false;
       this.sending = true;
       try {

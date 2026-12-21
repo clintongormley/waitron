@@ -3502,7 +3502,12 @@ it.each([
           )?.message,
         ).toBe(t("bill_pay.confirm_received_option")),
       );
-    if (result === "acknowledged") await vi.waitFor(() => expect(openBills(el)).toEqual([]));
+    if (result === "acknowledged") {
+      await vi.waitFor(() => expect(openBills(el)).toEqual([]));
+      expect(getComputedStyle(el.shadowRoot!.querySelector("[data-card-received]")!).position).toBe(
+        "fixed",
+      );
+    }
     return;
   }
   confirm();
@@ -3592,6 +3597,7 @@ it("requires a note and PIN for the selected restored card and refreshes the amo
     "Choose the outcome the provider confirmed.",
   );
   expect(panel.querySelector("wt-input")!.error).toBe("Enter what the provider confirmed.");
+  await vi.waitFor(() => expect(panel.activeElement).toBe(panel.querySelector("wt-combobox")));
   emit(panel.querySelector("wt-combobox[name=outcome]")!, "wt-change", { value: "failed" });
   await flush(el);
   expect(next.disabled).toBe(true);
