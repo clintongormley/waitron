@@ -63,7 +63,6 @@ export const venueEn = {
     "Name your demo venue and enter its address. Waitron supplies a made-up business identity and invoice settings; you can review them before setup.",
   "venue.section.business": "Business",
   "venue.section.venue": "Venue",
-  "venue.section.invoicing": "Invoicing",
 
   "venue.label.country": "Country",
   "venue.label.tax_id": "Tax ID",
@@ -98,10 +97,6 @@ export const venueEn = {
   "venue.label.province": "Province",
   "venue.label.province_region": "Province / region",
   "venue.label.day_cutover": "Business day cutover",
-  "venue.label.series_code": "Series code for simplified invoices (tickets)",
-  "venue.label.full_series_code": "Series code for full invoices",
-  "venue.label.corrective_series_code": "Series code for corrective receipts",
-  "venue.label.full_corrective_series_code": "Series code for corrective invoices",
 
   "venue.select_province": "Select province",
   "venue.combobox_search": "Search",
@@ -123,10 +118,6 @@ export const venueEn = {
   "venue.field.city": "city",
   "venue.field.province": "province",
   "venue.field.day_cutover": "business day cutover",
-  "venue.field.series_code": "series code for simplified invoices (tickets)",
-  "venue.field.full_series_code": "series code for full invoices",
-  "venue.field.corrective_series_code": "series code for corrective receipts",
-  "venue.field.full_corrective_series_code": "series code for corrective invoices",
   "venue.enter_field": "Enter the {field}.",
   "venue.check_field": "Check the {field}.",
   "venue.help_with_field": "Help with {field}",
@@ -148,14 +139,12 @@ export const venueEn = {
     "The province must match the postal code. It determines the fiscal territory and time zone.",
   "venue.help.day_cutover":
     "Sales before this time belong to the previous business day. Choose a time when the venue is closed. Table bills still open then get their receipt, without printing.",
-  "venue.help.series_codes": "Leave the defaults unless you have a good reason to change them.",
 
   "venue.error.invoice_locales": "Choose the receipt language.",
   "venue.error.tax_id": "Enter a valid tax ID for the selected country.",
   "venue.error.postal_code": "Enter a valid postal code that matches the province.",
   "venue.error.territory_unsupported": "Setup is not available for this fiscal territory yet.",
   "venue.error.province": "Choose the province that matches the postal code.",
-  "venue.error.series_codes": "Use a different code for each invoice series.",
 
   "venue.locale.es_es": "Spanish (España)",
   "venue.locale.ca_es": "Catalan (Català)",
@@ -336,7 +325,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "Pon nombre a tu local de demostración e introduce su dirección. Waitron aporta una identidad de negocio inventada y los ajustes de factura; puedes revisarlos antes de la configuración.",
   "venue.section.business": "Negocio",
   "venue.section.venue": "Local",
-  "venue.section.invoicing": "Facturación",
 
   "venue.label.country": "País",
   "venue.label.tax_id": "Número de identificación fiscal",
@@ -371,10 +359,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.label.province": "Provincia",
   "venue.label.province_region": "Provincia / región",
   "venue.label.day_cutover": "Cambio de día comercial",
-  "venue.label.series_code": "Código de la serie de facturas simplificadas (tickets)",
-  "venue.label.full_series_code": "Código de la serie de facturas completas",
-  "venue.label.corrective_series_code": "Código de la serie de tickets rectificativos",
-  "venue.label.full_corrective_series_code": "Código de la serie de facturas rectificativas",
 
   "venue.select_province": "Elige la provincia",
   "venue.combobox_search": "Buscar",
@@ -394,10 +378,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "la ciudad",
   "venue.field.province": "la provincia",
   "venue.field.day_cutover": "la hora de cambio de día comercial",
-  "venue.field.series_code": "el código de la serie de facturas simplificadas (tickets)",
-  "venue.field.full_series_code": "el código de la serie de facturas completas",
-  "venue.field.corrective_series_code": "el código de la serie de tickets rectificativos",
-  "venue.field.full_corrective_series_code": "el código de la serie de facturas rectificativas",
   "venue.enter_field": "Introduce {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ayuda sobre {field}",
@@ -419,8 +399,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "La provincia debe corresponder al código postal. Determina el territorio fiscal y la zona horaria.",
   "venue.help.day_cutover":
     "Las ventas anteriores a esta hora pertenecen al día comercial anterior. Elige una hora en que el local esté cerrado. Las cuentas de mesa que sigan abiertas entonces reciben su ticket, sin imprimirlo.",
-  "venue.help.series_codes":
-    "Deja los valores predeterminados salvo que tengas un buen motivo para cambiarlos.",
 
   "venue.error.invoice_locales": "Elige el idioma del recibo.",
   "venue.error.tax_id": "Introduce un número de identificación fiscal válido para el país elegido.",
@@ -428,7 +406,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.error.territory_unsupported":
     "La configuración aún no está disponible para este territorio fiscal.",
   "venue.error.province": "Elige la provincia que corresponde al código postal.",
-  "venue.error.series_codes": "Usa un código distinto para cada serie de facturas.",
 
   "venue.locale.es_es": "Español (España)",
   "venue.locale.ca_es": "Catalán (Català)",
@@ -615,7 +592,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "Posa un nom al local de demostració i indica’n l’adreça. Waitron hi posa unes dades fictícies del negoci i uns paràmetres de facturació. Els pots revisar abans d’acabar la configuració.",
   "venue.section.business": "Negoci",
   "venue.section.venue": "Local",
-  "venue.section.invoicing": "Facturació",
 
   "venue.label.country": "País",
   "venue.label.tax_id": "Número d’identificació fiscal",
@@ -650,10 +626,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.label.province": "Província",
   "venue.label.province_region": "Província / regió",
   "venue.label.day_cutover": "Hora de canvi de dia comercial",
-  "venue.label.series_code": "Sèrie de factures simplificades (tiquets)",
-  "venue.label.full_series_code": "Sèrie de factures completes",
-  "venue.label.corrective_series_code": "Sèrie de tiquets rectificatius",
-  "venue.label.full_corrective_series_code": "Sèrie de factures rectificatives",
 
   "venue.select_province": "Tria la província",
   "venue.combobox_search": "Cerca",
@@ -673,10 +645,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "el municipi",
   "venue.field.province": "la província",
   "venue.field.day_cutover": "l’hora de canvi de dia comercial",
-  "venue.field.series_code": "el codi de la sèrie de factures simplificades (tiquets)",
-  "venue.field.full_series_code": "el codi de la sèrie de factures completes",
-  "venue.field.corrective_series_code": "el codi de la sèrie de tiquets rectificatius",
-  "venue.field.full_corrective_series_code": "el codi de la sèrie de factures rectificatives",
   "venue.enter_field": "Indica {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ajuda sobre {field}",
@@ -698,14 +666,12 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "La província ha de correspondre al codi postal. Determina el territori fiscal i el fus horari.",
   "venue.help.day_cutover":
     "Les vendes fetes abans d’aquesta hora compten per al dia comercial anterior. Tria una hora en què el local estigui tancat. Quan arriba aquesta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
-  "venue.help.series_codes": "Deixa els valors predeterminats si no tens cap motiu per al canvi.",
 
   "venue.error.invoice_locales": "Tria la llengua dels tiquets.",
   "venue.error.tax_id": "Indica un número d’identificació fiscal vàlid per al país triat.",
   "venue.error.postal_code": "Indica un codi postal vàlid que correspongui a la província.",
   "venue.error.territory_unsupported": "El territori fiscal triat encara no admet la configuració.",
   "venue.error.province": "Tria la província que correspon al codi postal.",
-  "venue.error.series_codes": "Fes servir un codi diferent per a cada sèrie de factures.",
 
   "venue.locale.es_es": "Castellà (España)",
   "venue.locale.ca_es": "Català",

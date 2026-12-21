@@ -901,7 +901,7 @@ describe("setup-app", () => {
       await el.updateComplete;
       const venue = await screenHost(el, "venue");
       // The old registered address is dropped: an empty line opens as the venue's address.
-      const fiscal = Object.keys(taxpayerFields).filter((key) => key !== "taxpayerDomicile");
+      const fiscal = ["taxId", "legalName"];
       expect(
         venue.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
           "[data-test=registeredSameAsVenue]",
@@ -939,11 +939,9 @@ describe("setup-app", () => {
       expect(Object.fromEntries(fiscal.map((key) => [key, venueValue(venue, key)]))).toEqual({
         taxId: "",
         legalName: "",
-        seriesCode: "S",
-        fullSeriesCode: "F",
-        correctiveSeriesCode: "SR",
-        fullCorrectiveSeriesCode: "FR",
       });
+      expect(venue.shadowRoot!.querySelector('[data-test$="seriesCode" i]')).toBeNull();
+      expect(readDraft(el).venue).not.toHaveProperty("seriesCode");
       expect(venueValue(venue, "name")).toBe("Prepared");
       patch(el, { venue: typed });
       provisionRequest(el);
@@ -1845,8 +1843,7 @@ describe("setup-app", () => {
   // for would land the operator on a form saying nothing at all.
   it.each([
     ["legalName", "legalName"],
-    ["seriesCode", "seriesCode"],
-    ["correctiveSeriesCode", "correctiveSeriesCode"],
+    ["taxId", "taxId"],
   ])("sends a %s refusal back to the venue form with the field marked", async (field, key) => {
     const provision = vi
       .fn()
@@ -1867,39 +1864,25 @@ describe("setup-app", () => {
     expect(next.disabled).toBe(false);
   });
 
-  it("shows a repeated series code under the field the refusal names, in the form's own words", async () => {
-    try {
-      const provision = vi.fn().mockRejectedValue({
-        code: "provisioning.duplicate_series_code",
-        params: { code: "FS", field: "correctiveSeriesCode" },
-        status: 400,
-      });
+  it.each(["provisioning.duplicate_series_code", "setup.request_invalid"])(
+    "keeps an internal series refusal (%s) on Review without exposing the code",
+    async (code) => {
+      const provision = vi
+        .fn()
+        .mockRejectedValue({
+          code,
+          params: { field: "correctiveSeriesCode", code: "FS" },
+          status: 400,
+        });
       const el = await mountSetupApp(stubApi({ provision }));
-      patch(el, { venue: { seriesCode: "FS", correctiveSeriesCode: "FS" } });
       provisionRequest(el);
       await flush(el);
-      const venue = await screenHost(el, "venue");
-      const input = venue.shadowRoot!.querySelector<
-        HTMLElement & { error: string; updateComplete: Promise<unknown> }
-      >("[data-test=correctiveSeriesCode]")!;
-      await input.updateComplete;
-      expect(input.hasAttribute("invalid")).toBe(true);
-      expect(input.error).toBe("Use a different code for each invoice series.");
-      expect(await bottomOf(venue)).toBe("1 field is not valid.");
-      const next = venue.shadowRoot!.querySelector("[data-test=next]") as HTMLElement & {
-        disabled: boolean;
-      };
-      expect(next.disabled).toBe(false);
-
-      setLocale("es-ES");
-      await flush(el);
-      await (venue as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-      await input.updateComplete;
-      expect(input.error).toBe("Usa un código distinto para cada serie de facturas.");
-    } finally {
-      setLocale("en-GB");
-    }
-  });
+      expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
+      expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
+        "The box rejected the details.",
+      );
+    },
+  );
 
   it("keeps a venue-data refusal naming a field the form does not show above Next", async () => {
     const provision = vi.fn().mockRejectedValue({
@@ -1956,12 +1939,12 @@ describe("setup-app", () => {
   it("drops the server's field mark when the operator navigates away and back", async () => {
     const provision = vi
       .fn()
-      .mockRejectedValue({ code: "setup.request_invalid", params: { field: "seriesCode" } });
+      .mockRejectedValue({ code: "setup.request_invalid", params: { field: "legalName" } });
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
     const marked = await screenHost(el, "venue");
-    expect((marked as unknown as { invalidField?: string }).invalidField).toBe("seriesCode");
+    expect((marked as unknown as { invalidField?: string }).invalidField).toBe("legalName");
     goto(el, "admin");
     await el.updateComplete;
     goto(el, "venue");

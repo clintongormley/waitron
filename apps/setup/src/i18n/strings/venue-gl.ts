@@ -66,7 +66,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "Pon nome ao teu local de demostración e introduce o seu enderezo. Waitron aporta unha identidade de negocio inventada e os axustes de factura; podes revisalos antes da configuración.",
   "venue.section.business": "Negocio",
   "venue.section.venue": "Local",
-  "venue.section.invoicing": "Facturación",
   "venue.label.country": "País",
   "venue.label.tax_id": "Número de identificación fiscal",
   "venue.label.legal_name": "Razón social",
@@ -100,10 +99,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.label.province": "Provincia",
   "venue.label.province_region": "Provincia / rexión",
   "venue.label.day_cutover": "Cambio de día comercial",
-  "venue.label.series_code": "Código da serie de facturas simplificadas",
-  "venue.label.full_series_code": "Código da serie de facturas completas",
-  "venue.label.corrective_series_code": "Código da serie de tíckets rectificativos",
-  "venue.label.full_corrective_series_code": "Código da serie de facturas rectificativas",
   "venue.select_province": "Escolle a provincia",
   "venue.combobox_search": "Busca",
   "venue.combobox_no_results": "Sen resultados",
@@ -121,10 +116,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "a cidade",
   "venue.field.province": "a provincia",
   "venue.field.day_cutover": "a hora de cambio de día comercial",
-  "venue.field.series_code": "o código da serie de facturas simplificadas (tíckets)",
-  "venue.field.full_series_code": "o código da serie de facturas completas",
-  "venue.field.corrective_series_code": "o código da serie de tíckets rectificativos",
-  "venue.field.full_corrective_series_code": "o código da serie de facturas rectificativas",
   "venue.enter_field": "Introduce {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Axuda sobre {field}",
@@ -144,8 +135,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "A provincia debe corresponder ao código postal. Determina o territorio fiscal e o fuso horario.",
   "venue.help.day_cutover":
     "As vendas anteriores a esta hora pertencen ao día comercial anterior. Escolle unha hora en que o local estea pechado. As contas de mesa que sigan abertas entón reciben o seu tícket, sen imprimilo.",
-  "venue.help.series_codes":
-    "Mantén os valores predeterminados salvo que teñas un motivo sólido para cambialos.",
   "venue.error.invoice_locales": "Escolle o idioma do recibo.",
   "venue.error.tax_id":
     "Introduce un número de identificación fiscal válido para o país escollido.",
@@ -153,7 +142,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.error.territory_unsupported":
     "A configuración aínda non está dispoñible para este territorio fiscal.",
   "venue.error.province": "Escolle a provincia que corresponda ao código postal.",
-  "venue.error.series_codes": "Usa un código distinto para cada serie de facturas.",
   "venue.locale.es_es": "Castelán (España)",
   "venue.locale.ca_es": "Catalán (Català)",
   "venue.locale.ca_es_valencia": "Valenciano (Valencià)",
