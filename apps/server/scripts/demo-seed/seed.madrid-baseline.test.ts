@@ -3749,6 +3749,12 @@ for (const locale of ["en", "es"] as const) {
       paymentTable.foreignKeys.sort((a, b) => a.id - b.id);
 
       const ticketTable = expected[phase].tables.ticket_items!;
+      ticketTable.columns.splice(
+        ticketTable.columns.findIndex((column) => column.name === "queued_at"),
+        0,
+        { name: "move_count", type: "INTEGER", notnull: 1, dflt_value: "0", pk: 0 },
+      );
+      for (const row of Object.values(ticketTable.rows)) row.move_count = 0;
       ticketTable.columns.push({
         name: "hold_paper_queued",
         type: "INTEGER",
