@@ -1,0 +1,113 @@
+export const VERIFACTU_NAMES =
+  "names Veri*Factu tables or columns, which packages/fiscal-verifactu's schema spells in Spanish";
+
+export const SERVER_FIXTURE_KEEPS = {
+  "apps/server/scripts/cloud-translation-vectors.ts": {
+    reason: "Catalan and Spanish house style in the shared Cloud translation examples",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/allocation.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
+  "apps/server/scripts/demo-seed/data-set.test.ts": {
+    reason: "translated demo menu, department and counter names",
+    findings: 8,
+  },
+  "apps/server/scripts/demo-seed/seed-floor.test.ts": {
+    reason: "seeded Spanish floor style and department name",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed-menus.test.ts": {
+    reason: "Spanish menu descriptions and serving labels from the demo",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed-names.test.ts": {
+    reason: "regional product and province names in the demo",
+    findings: 4,
+  },
+  "apps/server/scripts/demo-seed/seed-option-lists.test.ts": {
+    reason: "Spanish customer prompt in the option list",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/seed-sales.golden.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 51,
+  },
+  "apps/server/scripts/demo-seed/seed-sales.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 5,
+  },
+  "apps/server/scripts/demo-seed/seed.integration.test.ts": {
+    reason: "Spanish side selection prompt in the demo",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/seed.regional.test.ts": {
+    reason: "regional dish name in the seeded menu",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed.test.ts": {
+    reason: "official holiday and province names",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/testing/madrid-semantics.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/testing/spanish-practice-sales.golden.json": {
+    reason: "Spanish practice sale records compared against the fixed Madrid reference",
+    findings: 1953,
+  },
+  "apps/server/scripts/dev-setup.test.ts": {
+    reason: "Veri*Factu issuer column and regional demo dish",
+    findings: 5,
+  },
+  "apps/server/scripts/fingerprint-refusal.test.ts": {
+    reason: "Veri*Factu record builder, fingerprint and date fields",
+    findings: 9,
+  },
+  "apps/server/scripts/receipt-look.test.ts": {
+    reason: "printed Spanish invoice heading",
+    findings: 1,
+  },
+  "apps/server/scripts/restore-allocation.test.ts": {
+    reason: "Veri*Factu registration and installation fields",
+    findings: 4,
+  },
+  "apps/server/scripts/throwaway-venue.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
+  "apps/server/src/testing/deferred-close-fixture.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 10,
+  },
+  "apps/server/src/testing/dormant-contract.ts": {
+    reason: "Veri*Factu software and installation identifiers",
+    findings: 4,
+  },
+  "apps/server/src/testing/venue-fixtures.ts": {
+    reason: "Spanish default operation description used by the venue fixtures",
+    findings: 1,
+  },
+  "apps/server/src/testing/zone-process-child.ts": {
+    reason: "Veri*Factu row decoding, record fields and fingerprint check",
+    findings: 18,
+  },
+  "apps/server/test/account-email-output.ts": {
+    reason: "exact Spanish account email subjects, plain text and HTML",
+    findings: 9,
+  },
+  "apps/server/test/attendance-export-fixture.ts": {
+    reason: "Spanish attendance report text and multibyte names in exported documents",
+    findings: 12,
+  },
+  "apps/server/test/cloud-translation-vector.json": {
+    reason: "signed translation examples shared with Cloud",
+    findings: 4,
+  },
+  "apps/server/test/hour-recovery-host.ts": {
+    reason: "Veri*Factu records, submission states and fingerprints after recovery",
+    findings: 16,
+  },
+};
