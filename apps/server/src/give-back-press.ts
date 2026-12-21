@@ -41,7 +41,11 @@ import {
   type InvoiceCorrectionDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
-import { splitOf } from "./partial-corrective.js";
+import {
+  readCorrectionReceiptPrint,
+  splitOf,
+  type CorrectionReceiptPrint,
+} from "./partial-corrective.js";
 import { moneyCents } from "./tender-refund-reservation.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
@@ -70,6 +74,9 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed is one Find a bill lists as a cancellation
      * (`cancelsWhatItCorrects`). */
     cancellation?: true;
+    /** How the receipts its filing printed stand, once it is filed; absent when each one has an email
+     * delivery that has not failed or is addressed to a named customer, or reading them failed. */
+    receiptPrint?: CorrectionReceiptPrint;
     /** What this press itself gave back of its correction in cash, when it did: `amount` is the
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;
@@ -307,6 +314,7 @@ export async function outcomeOf(
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
       const back = row.state === "open" ? part.amount : legs.back;
+      const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
       answer.push({
         kind: "correction",
         amount: centsToDecimal(back),
@@ -314,6 +322,7 @@ export async function outcomeOf(
         correctionId: row.id,
         ...(corrective == null ? {} : { corrective }),
         ...(cancellation ? { cancellation: true as const } : {}),
+        ...(receiptPrint === undefined ? {} : { receiptPrint }),
         ...(cash === 0 ? {} : { cashGiven: centsToDecimal(cash) }),
         ...(back < part.amount && { left: centsToDecimal(part.amount - back) }),
       });

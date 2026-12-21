@@ -218,6 +218,21 @@ describe("Give money back on a full invoice", () => {
     });
   });
 
+  it("leaves it out of a full invoice's corrective that prints no receipt", async () => {
+    const { saleId } = await fullInvoice({ cash: "37.00" });
+    const answer = await give(saleId, await giveBody(saleId, ask("goodwill", "10.00")));
+    expect(answer.json).toMatchObject({ parts: [{ corrective: { amount: "10.00" } }] });
+    expect((answer.json as { parts: object[] }).parts[0]).not.toHaveProperty("receiptPrint");
+    const view = await send(
+      venue.app,
+      adminCookie,
+      "GET",
+      `/api/invoice-corrections/${correctionIdOf(answer)}`,
+    );
+    expect(view).toMatchObject({ status: 200, json: { state: "filed" } });
+    expect(view.json).not.toHaveProperty("receiptPrint");
+  });
+
   it("files goodwill refunded on a separate terminal as one R1", async () => {
     const { saleId } = await fullInvoice({ card: "37.00" });
     const card = await tenderOf(saleId, "card");

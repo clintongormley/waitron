@@ -16,6 +16,7 @@ import type {
   GiveBackRight,
   GiveBackView,
   GiveBackWrite,
+  CorrectionReceiptPrint,
   SentCorrective,
 } from "../api/give-back-types.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -2244,13 +2245,34 @@ describe("sending", () => {
     expect(outcomeText(inCash)).not.toContain("Find a bill");
   });
 
-  describe("when this device cannot print the correction's receipt", () => {
+  describe("says when a filed correction's receipt did not print", () => {
     const BAR = equipmentItem("p1", "Bar printer");
     const ASSIGNED = roleOf("receipt", BAR, [BAR]);
-    /** Refunded on `wayId` by a device whose receipt printer read `receiptPrinter` as it pressed. */
-    async function refunded(wayId: string, receiptPrinter: RoleEquipment | undefined) {
+    const NOT_QUEUED_HERE: CorrectionReceiptPrint = { status: "not_queued", thisDevice: true };
+    const PRINT_QUEUED: CorrectionReceiptPrint = { status: "queued", thisDevice: true };
+    /** Its correction parts carry `print`, as the box answers how the filing's receipts stand. */
+    const printing = (
+      outcome: GiveBackOutcome,
+      print: CorrectionReceiptPrint,
+    ): GiveBackOutcome => ({
+      ...outcome,
+      parts: outcome.parts.map((part) =>
+        part.kind === "correction" ? { ...part, receiptPrint: print } : part,
+      ),
+    });
+    /** Refunded on `wayId` by a device whose receipt printer read `receiptPrinter` as it pressed,
+     * the box answering `print` for the correction's receipt (null: the answer carries no receipt print). */
+    async function refunded(
+      wayId: string,
+      receiptPrinter: RoleEquipment | undefined,
+      print: CorrectionReceiptPrint | null = NOT_QUEUED_HERE,
+    ) {
       const api = fakeGiveBackApi();
       answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
+      if (print !== null)
+        api.giveBack.mockImplementation(async (_saleId: string, body: GiveBackWrite) =>
+          printing(completedFor(body), print),
+        );
       const el = await ready(api, wayId);
       el.receiptPrinter = receiptPrinter;
       await el.updateComplete;
@@ -2275,7 +2297,7 @@ describe("sending", () => {
     }
 
     it("keeps saying nothing of a printer when the printer the refund had goes afterwards", async () => {
-      const el = await refunded("card-1", ASSIGNED);
+      const el = await refunded("card-1", ASSIGNED, PRINT_QUEUED);
       await reread(el, roleOf("receipt", null, [BAR]));
       expect(printerSaid(el)).toBe("");
     });
@@ -2288,7 +2310,7 @@ describe("sending", () => {
 
     it("takes the first printer read after the refund when none was read yet, then keeps it", async () => {
       const el = await refunded("card-1", undefined);
-      expect(printerSaid(el)).toBe("");
+      expect(printerSaid(el)).toBe("Receipt could not print");
       await reread(el, roleOf("receipt", null, [BAR]));
       expect(printerSaid(el)).toBe(NOT_ASSIGNED);
       await reread(el, ASSIGNED);
@@ -2303,7 +2325,7 @@ describe("sending", () => {
       api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
         ...completedFor(body),
         parts: [
-          { kind: "correction", amount: "3.00", state: "completed" },
+          { kind: "correction", amount: "3.00", state: "completed", receiptPrint: NOT_QUEUED_HERE },
           { kind: "refund", amount: "2.00", state: "pending", refundId: "refund-1" },
         ],
       }));
@@ -2322,7 +2344,7 @@ describe("sending", () => {
     it.each(["card-1", "cash"])(
       "says nothing of a printer on %s when one is ready",
       async (way) => {
-        const el = await refunded(way, ASSIGNED);
+        const el = await refunded(way, ASSIGNED, PRINT_QUEUED);
         expect(printerSaid(el)).toBe("");
       },
     );
@@ -2353,8 +2375,43 @@ describe("sending", () => {
       },
     );
 
+    const COULD_NOT_PRINT = "Receipt could not print";
+
+    it.each(["card-1", "cash"])(
+      "says the receipt could not print when the box queued nothing though the printer is ready, on %s",
+      async (way) => {
+        const el = await refunded(way, ASSIGNED);
+        expect(printerSaid(el)).toBe(COULD_NOT_PRINT);
+      },
+    );
+
+    it.each(["card-1", "cash"])(
+      "says the receipt could not print when its job failed, on %s",
+      async (way) => {
+        const failed = { ...PRINT_QUEUED, status: "failed" as const };
+        const el = await refunded(way, roleOf("receipt", null, [BAR]), failed);
+        expect(printerSaid(el)).toBe(COULD_NOT_PRINT);
+      },
+    );
+
+    it.each(["card-1", "cash"])(
+      "says nothing of a printer when the box's answer carries no receipt print, on %s",
+      async (way) => {
+        const el = await refunded(way, roleOf("receipt", null, [BAR]), null);
+        expect(printerSaid(el)).toBe("");
+      },
+    );
+
+    it.each(["card-1", "cash"])(
+      "says nothing of a printer when the box queued the receipt although settings show a fault, on %s",
+      async (way) => {
+        const el = await refunded(way, roleOf("receipt", null, [BAR]), PRINT_QUEUED);
+        expect(printerSaid(el)).toBe("");
+      },
+    );
+
     it("says nothing of a receipt printer for a full invoice's invoice correction", async () => {
-      const el = await refunded("card-1", roleOf("receipt", null, [BAR]));
+      const el = await refunded("card-1", roleOf("receipt", null, [BAR]), null);
       el.fullInvoice = true;
       await el.updateComplete;
       expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill or receipt.");

@@ -145,7 +145,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
-  parts 1, 2, 3a, 3f and 3l.
+  parts 1, 2, 3a, 3b, 3f and 3l.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The

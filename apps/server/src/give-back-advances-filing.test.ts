@@ -248,6 +248,79 @@ describe("the deposit's card refund failing, then File now", () => {
     expect(drawerJobs()).toBe(drawersBefore);
   });
 
+  it("answers not_queued when the deposit's credit cannot be queued though the ticket's correction printed", async () => {
+    const { saleId, advanceId, card } = await filedForOwnMoney();
+    await letTheTillPrintReceipts(venue());
+    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+    venue().db.run(
+      sql.raw(`create trigger test_no_credit_print before insert on print_jobs
+               when new.kind = 'document' and new.sale_id in
+                 (select id from sales where corrects_sale_id = '${advanceId}')
+               begin select raise(abort, 'refused'); end`),
+    );
+    try {
+      const given = await press(saleId, body);
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+      const [credit] = await correctivesAgainst(advanceId);
+      const ticket = (await correctivesAgainst(saleId)).at(-1)!;
+      const documentsOf = (id: string) =>
+        venue().db.all(sql`select id from print_jobs where sale_id = ${id} and kind = 'document'`);
+      expect(documentsOf(ticket.id)).toHaveLength(1);
+      expect(documentsOf(credit!.id)).toEqual([]);
+      expect(given.json).toMatchObject({
+        parts: [{ kind: "correction", receiptPrint: { status: "not_queued", thisDevice: true } }],
+      });
+    } finally {
+      venue().db.run(sql`drop trigger test_no_credit_print`);
+    }
+  });
+
+  it("answers how the deposit's newest credit printed, not a credit it had before the ticket's correction", async () => {
+    await letTheTillPrintReceipts(venue());
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await giveBack(advanceId, "5.00");
+    const [older] = await correctivesAgainst(advanceId);
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${older!.id}`);
+    await payRest(billId, "54.50");
+    const saleId = await restId(billId);
+    const body = await pressBody(saleId, "55.00");
+
+    expect((await press(saleId, body)).status).toBe(200);
+    const [, newer] = await correctivesAgainst(advanceId);
+    const ticket = (await correctivesAgainst(saleId)).at(-1)!;
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${ticket.id}`);
+    venue().db.run(sql`update print_jobs set status = 'failed' where sale_id = ${newer!.id}`);
+    expect(
+      venue().db.all(
+        sql`select status from print_jobs where sale_id in (${older!.id}, ${newer!.id}, ${ticket.id})
+            order by status`,
+      ),
+    ).toEqual([{ status: "done" }, { status: "done" }, { status: "failed" }]);
+
+    expect((await press(saleId, body)).json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "failed" } }],
+    });
+  });
+
+  it("answers failed when the deposit's credit failed to print though the ticket's correction is still queued", async () => {
+    const { saleId, advanceId, card } = await filedForOwnMoney();
+    await letTheTillPrintReceipts(venue());
+    const body = { ...(await pressBody(saleId, "5.50", card)), manualConfirmed: true };
+    expect((await press(saleId, body)).status).toBe(200);
+    const [credit] = await correctivesAgainst(advanceId);
+    const ticket = (await correctivesAgainst(saleId)).at(-1)!;
+    venue().db.run(sql`update print_jobs set status = 'failed' where sale_id = ${credit!.id}`);
+    const statuses = venue().db.all(
+      sql`select status from print_jobs where sale_id in (${credit!.id}, ${ticket.id}) order by sale_id = ${credit!.id}`,
+    );
+    expect(statuses).toEqual([{ status: "queued" }, { status: "failed" }]);
+
+    expect((await press(saleId, body)).json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "failed", thisDevice: true } }],
+    });
+  });
+
   describe("the ticket and the deposit's receipt both emailed to a guest, on a box that can send email", () => {
     const printJobsOf = (saleId: string) =>
       venue().db.all(
@@ -372,6 +445,11 @@ describe("the deposit's card refund failing, then File now", () => {
       for (const { id } of [credits[0]!, change!]) {
         expect(printJobsOf(id)).toEqual([{ kind: "document", printerId: second.id, copy: 0 }]);
         expect(deliveriesOf(id)).toEqual([]);
+      }
+      const [, filed] = await correctionsOf(saleId);
+      for (const asking of [venue().cookie, cookie]) {
+        const read = await send(mailApp, asking, "GET", `/api/invoice-corrections/${filed!.id}`);
+        expect(read).toMatchObject({ status: 200, json: { receiptPrint: { status: "queued" } } });
       }
     });
 

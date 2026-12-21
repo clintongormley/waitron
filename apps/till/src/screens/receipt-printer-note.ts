@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
+import type { CorrectionReceiptPrint } from "../api/give-back-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -41,6 +42,22 @@ export function receiptPrinterFault(
   return noOther
     ? { kind: "none", text: t("document.no_printers_note") }
     : { kind: "unchosen", text: t(unchosen) };
+}
+
+/** What a filed correction's red line says of the receipts its filing printed: this device's
+ * printer fault only when the box queued nothing for this device's own filing, and the settings
+ * `role` read at filing explain why. */
+export function filingReceiptNote(
+  print: CorrectionReceiptPrint | undefined,
+  role: RoleEquipment | undefined,
+): string {
+  if (print === undefined || (print.status !== "not_queued" && print.status !== "failed"))
+    return "";
+  const fault =
+    print.status === "not_queued" && print.thisDevice
+      ? receiptPrinterFault(role, "document.no_receipt_printer_assigned")
+      : null;
+  return fault?.text ?? t("paid.receipt_failed");
 }
 
 const FAULT_TEST = {

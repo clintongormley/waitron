@@ -2547,6 +2547,9 @@ describe("POST …/give-back on a separate terminal", () => {
     expect(correction!.correctiveSaleId).not.toBeNull();
     const jobsOfCorrective = () => correctiveJobsOf(correction!.correctiveSaleId!);
     expect(jobsOfCorrective()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(answer.json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
+    });
     expect(await give(saleId, sent)).toEqual(answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);
@@ -2594,6 +2597,93 @@ describe("POST …/give-back on a separate terminal", () => {
     expect(correction!.correctiveSaleId).not.toBeNull();
     expect(correctiveJobsOf(correction!.correctiveSaleId!)).toEqual([]);
     expect(effects()).toMatchObject({ sales: before.sales + 1, drawerJobs: before.drawerJobs });
+    expect((answer.json as { parts: { receiptPrint?: unknown }[] }).parts[0]!.receiptPrint).toEqual(
+      { status: "not_queued", thisDevice: true },
+    );
+  });
+
+  it("answers not_queued when the box cannot write a terminal give-back's corrective print job", async () => {
+    await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "10.00", { way: card }));
+    venue.db.run(
+      sql.raw(`create trigger test_no_document before insert on print_jobs
+               when new.kind = 'document' begin select raise(abort, 'refused'); end`),
+    );
+    try {
+      const answer = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const [correction] = await correctionsOn(saleId);
+      expect(correction).toMatchObject({ state: "filed" });
+      expect(correctiveJobsOf(correction!.correctiveSaleId!)).toEqual([]);
+      expect(answer.json).toMatchObject({
+        parts: [{ kind: "correction", receiptPrint: { status: "not_queued", thisDevice: true } }],
+      });
+    } finally {
+      venue.db.run(sql`drop trigger test_no_document`);
+    }
+  });
+
+  it("leaves it out when a background pass emailed the corrective", async () => {
+    await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = {
+      ...(await giveBody(saleId, ask("goodwill", "10.00", { way: card }))),
+      manualConfirmed: true,
+      override: supervisor(),
+    };
+    await sweepBeforePersonFiling(saleId);
+    automaticFiling.refuse = true;
+    onTestFinished(() => {
+      automaticFiling.refuse = false;
+    });
+    expect((await give(saleId, body)).json).toMatchObject({
+      parts: [{ kind: "correction", state: "pending" }],
+    });
+    automaticFiling.refuse = false;
+    await sweep();
+    const [correction] = await correctionsOn(saleId);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(correctiveDeliveriesOf(correction!.correctiveSaleId!)).toEqual([{ medium: "email" }]);
+    const again = await give(saleId, body);
+    expect(again.json).toMatchObject({ parts: [{ kind: "correction", state: "completed" }] });
+    expect((again.json as { parts: object[] }).parts[0]).not.toHaveProperty("receiptPrint");
+  });
+
+  it("still answers not_queued once an email of the unprinted corrective has failed, and leaves it out once one is sent", async () => {
+    await letTheTillPrintReceipts(venue);
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const card = await tenderOf(saleId, "card");
+    const body = {
+      ...(await giveBody(saleId, ask("goodwill", "10.00", { way: card }))),
+      manualConfirmed: true,
+      override: supervisor(),
+    };
+    venue.db.run(
+      sql.raw(`create trigger test_no_document before insert on print_jobs
+               when new.kind = 'document' begin select raise(abort, 'refused'); end`),
+    );
+    try {
+      expect((await give(saleId, body)).status).toBe(200);
+    } finally {
+      venue.db.run(sql`drop trigger test_no_document`);
+    }
+    const [correction] = await correctionsOn(saleId);
+    const correctiveSaleId = correction!.correctiveSaleId!;
+    expect(correctiveJobsOf(correctiveSaleId)).toEqual([]);
+    const recipient = { medium: "email", recipient: "guest@example.test" } as const;
+
+    await markDelivered(venue, correctiveSaleId, recipient, "failed");
+    expect((await give(saleId, body)).json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "not_queued", thisDevice: true } }],
+    });
+
+    await markDelivered(venue, correctiveSaleId, recipient);
+    expect(((await give(saleId, body)).json as { parts: object[] }).parts[0]).not.toHaveProperty(
+      "receiptPrint",
+    );
   });
 
   it("keeps the terminal's refund completed and the correction under way when filing it after commit is refused (case 11), and the background check files it after", async () => {
@@ -3728,6 +3818,9 @@ describe("POST …/give-back on a card reader", () => {
     expect(correction!.correctiveSaleId).not.toBeNull();
     const jobsOfCorrective = () => correctiveJobsOf(correction!.correctiveSaleId!);
     expect(jobsOfCorrective()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
+    expect(answer.json).toMatchObject({
+      parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
+    });
     expect(await give(saleId, body)).toEqual(answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);

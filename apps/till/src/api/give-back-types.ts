@@ -1,5 +1,5 @@
 import type { InvoiceCorrectionView } from "./invoice-correction-types.js";
-import type { InvoiceDeliveryAttempt } from "./invoice-delivery-api.js";
+import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "./invoice-delivery-api.js";
 
 /** The code (and params) the write would answer for a choice, line or payment that must wait. */
 export interface GiveBackWaitReason {
@@ -173,6 +173,12 @@ export interface SentCorrective {
   cancellation?: true;
 }
 
+export type CorrectionReceiptPrint = {
+  status: OriginalReceiptPrint["status"];
+  /** The corrective was filed under this device. */
+  thisDevice: boolean;
+};
+
 export interface GiveBackOutcome {
   parts: {
     kind: GiveBackPart["kind"];
@@ -184,6 +190,10 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
      * it as a cancellation receipt or invoice. */
     cancellation?: true;
+    /** How the receipts a correction's filing printed stand; absent until it is filed, when each has
+     * an email delivery that has not failed or is addressed to a named customer, or when the box could
+     * not read them. */
+    receiptPrint?: CorrectionReceiptPrint;
     /** What this press itself gave back of its correction in cash, when it did; `amount` is the
      * whole correction, which another press may have finished or ended since. */
     cashGiven?: string;

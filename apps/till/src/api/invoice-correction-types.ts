@@ -1,5 +1,5 @@
 import type { SalePlace } from "./find-bill-types.js";
-import type { SentCorrective } from "./give-back-types.js";
+import type { CorrectionReceiptPrint, SentCorrective } from "./give-back-types.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 
 export interface CorrectionSplitLine {
@@ -33,6 +33,10 @@ export interface InvoiceCorrectionView {
   correctiveSaleId: string | null;
   /** The filed corrective, when it is a full invoice's and the box could read it. */
   corrective?: SentCorrective;
+  /** How the receipts a correction's filing printed stand; absent until it is filed, when each has
+   * an email delivery that has not failed or is addressed to a named customer, or when the box could
+   * not read them. */
+  receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
   fileNow:
     | { gross: string; vatBreakdown: CorrectionSplitLine[] }

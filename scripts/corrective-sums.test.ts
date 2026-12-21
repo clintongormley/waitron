@@ -224,6 +224,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "a link's full invoice lists the refunds filed against its original before it, and the deposits the original backed out before the link; later ones print on its own correctives",
   },
   {
+    file: "apps/server/src/partial-corrective.ts",
+    fragment: ".where(inArray(sales.correctsSaleId, targets))",
+    lines: 1,
+    reason:
+      "finds the newest corrective of each deposit's correction target, the credit a filing printed, to read its print status",
+  },
+  {
     file: "apps/server/src/bill-reopen-change.ts",
     fragment: "ownCorrectivesOf(",
     lines: 1,

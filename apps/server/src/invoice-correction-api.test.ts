@@ -66,6 +66,18 @@ vi.mock("./invoice-correction-cash.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./invoice-correction-cash.js")>();
   return { ...actual, correctionCashPermission: vi.fn(actual.correctionCashPermission) };
 });
+/** While `on`, every read of how a sale's original receipt printed throws. */
+const printReadFault = vi.hoisted(() => ({ on: false }));
+vi.mock("./receipt-print.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./receipt-print.js")>();
+  return {
+    ...real,
+    readOriginalReceiptPrints: (...args: Parameters<typeof real.readOriginalReceiptPrints>) =>
+      printReadFault.on
+        ? Promise.reject(new Error("injected receipt-print fault"))
+        : real.readOriginalReceiptPrints(...args),
+  };
+});
 
 let venue: BillVenue;
 let reasonId: string;
@@ -1436,6 +1448,62 @@ describe("the corrective invoice's paper", () => {
       const filed = await fileNow(id, fileBody());
       const correctiveSaleId = (filed.json as { correctiveSaleId: string }).correctiveSaleId;
       expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
+      expect(filed.json).toMatchObject({ receiptPrint: { status: "queued", thisDevice: true } });
+    }));
+
+  it("answers not_queued when the box cannot write the corrective's print job", () =>
+    printingReceipts(async () => {
+      const id = await threeBack();
+      venue.db.run(
+        sql.raw(`create trigger test_no_document before insert on print_jobs
+                 when new.kind = 'document' begin select raise(abort, 'refused'); end`),
+      );
+      try {
+        const filed = await fileNow(id, fileBody());
+        expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
+        const { correctiveSaleId, receiptPrint } = filed.json as {
+          correctiveSaleId: string;
+          receiptPrint: unknown;
+        };
+        expect(papers(correctiveSaleId)).toEqual([]);
+        expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
+      } finally {
+        venue.db.run(sql`drop trigger test_no_document`);
+      }
+    }));
+
+  it("leaves out how its receipts printed, and still answers the filing, when reading them fails", () =>
+    printingReceipts(async () => {
+      const id = await threeBack();
+      printReadFault.on = true;
+      onTestFinished(() => {
+        printReadFault.on = false;
+      });
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+      const filed = await fileNow(id, fileBody());
+      expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
+      const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
+      expect(papers(correctiveSaleId)).toMatchObject([{ kind: "document", copy: false }]);
+      expect(filed.json).not.toHaveProperty("receiptPrint");
+      expect(warned).toHaveBeenCalledWith(
+        "receipt.optional_document_failed",
+        expect.objectContaining({ operation: "readFilingReceiptPrint" }),
+      );
+    }));
+
+  it("a lost answer read again carries it, thisDevice false for another till", () =>
+    printingReceipts(async () => {
+      const id = await threeBack();
+      expect(await fileNow(id, fileBody())).toMatchObject({ status: 200 });
+      expect(await read(id)).toMatchObject({
+        status: 200,
+        json: { receiptPrint: { status: "queued", thisDevice: true } },
+      });
+      expect(await read(id, zonedTill.cookie)).toMatchObject({
+        status: 200,
+        json: { receiptPrint: { status: "queued", thisDevice: false } },
+      });
     }));
 
   it("files the corrective on the last cash leg but prints nothing on a till that cannot print receipts", async () => {
@@ -1458,6 +1526,9 @@ describe("the corrective invoice's paper", () => {
     const correctiveSaleId = (first.json as { correction: { correctiveSaleId: string } }).correction
       .correctiveSaleId;
     expect(papers(correctiveSaleId)).toEqual([]);
+    expect(
+      (first.json as { correction: { receiptPrint: unknown } }).correction.receiptPrint,
+    ).toEqual({ status: "not_queued", thisDevice: true });
   });
 
   it("File now files the corrective but prints nothing on a till that cannot print receipts", async () => {
@@ -1467,6 +1538,10 @@ describe("the corrective invoice's paper", () => {
     expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
     expect(counts()).toEqual({ ...before, invoices: before.invoices + 1 });
     expect(papers((filed.json as { correctiveSaleId: string }).correctiveSaleId)).toEqual([]);
+    expect((filed.json as { receiptPrint: unknown }).receiptPrint).toEqual({
+      status: "not_queued",
+      thisDevice: true,
+    });
   });
 
   /** Gives the €5.00 of the correction `id` on `saleId` back on its hand-keyed card through
