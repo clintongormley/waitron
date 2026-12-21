@@ -47,6 +47,14 @@ export function codeOf(error: unknown, fallback = "server.internal"): string {
   return typeof code === "string" ? code : fallback;
 }
 
+/** The permission an `authorization.not_permitted` refusal names, if it names one. */
+export function refusedPermission(error: unknown): string | undefined {
+  const named = (error as { params?: { permission?: unknown } } | null)?.params?.permission;
+  return codeOf(error) === "authorization.not_permitted" && typeof named === "string"
+    ? named
+    : undefined;
+}
+
 /** A failed read's words, and whether the box could not be reached at all. */
 export function readFailure(
   error: unknown,

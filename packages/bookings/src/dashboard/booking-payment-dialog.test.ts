@@ -36,7 +36,10 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function open(): Promise<{ el: BookingPaymentDialog; sent: RecordBookingPaymentDetail[] }> {
+/** Opens Record a payment and, unless `purpose` is null, chooses that kind of payment. */
+async function open(
+  purpose: "deposit" | "advance" | null = "deposit",
+): Promise<{ el: BookingPaymentDialog; sent: RecordBookingPaymentDetail[] }> {
   const { el } = await mountWidget<BookingPaymentDialog>("dashboard-booking-payment-dialog", {
     booking: ACME,
     open: true,
@@ -46,7 +49,13 @@ async function open(): Promise<{ el: BookingPaymentDialog; sent: RecordBookingPa
     sent.push((e as CustomEvent<RecordBookingPaymentDetail>).detail),
   );
   await settle(el);
+  if (purpose !== null) await choosePurpose(el, purpose);
   return { el, sent };
+}
+
+async function choosePurpose(el: BookingPaymentDialog, purpose: "deposit" | "advance") {
+  await chooseOption(q(el, "wt-segmented-control[name=purpose]")!, purpose);
+  await settle(el);
 }
 
 async function settle(el: BookingPaymentDialog): Promise<void> {
@@ -82,8 +91,8 @@ async function bottomMessage(el: BookingPaymentDialog): Promise<string | null> {
 }
 
 describe("Record a payment", () => {
-  it("names the booking under its heading and opens on today's date, as a receipt, with Record payment greyed", async () => {
-    const { el } = await open();
+  it("names the booking under its heading and opens on today's date, as a receipt, with no kind of payment chosen and Record payment greyed", async () => {
+    const { el } = await open(null);
     const modal = q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!;
     expect(modal.heading).toBe("Record a payment");
     expect(modal.description).toBe("Acme SL · 14 Dec 2026 · 40 guests");
@@ -91,8 +100,31 @@ describe("Record a payment", () => {
     expect(received.type).toBe("date");
     expect(received.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(
-      q<HTMLElementTagNameMap["wt-segmented-control"]>(el, "wt-segmented-control")!.value,
+      q<HTMLElementTagNameMap["wt-segmented-control"]>(
+        el,
+        "wt-segmented-control[name=invoice-kind]",
+      )!.value,
     ).toBe("ticket");
+    const purpose = q<HTMLElementTagNameMap["wt-segmented-control"]>(
+      el,
+      "wt-segmented-control[name=purpose]",
+    )!;
+    expect(purpose.value).toBe("");
+    expect(purpose.label).toBe("Kind of payment");
+    expect(purpose.hideLabel).toBe(false);
+    expect(purpose.required).toBe(true);
+    expect(purpose.shadowRoot!.querySelector(".label")!.textContent!.replace(/\s+/g, "")).toBe(
+      "Kindofpayment*",
+    );
+    expect(purpose.options.map(({ value, label }) => [value, label])).toEqual([
+      ["deposit", "Deposit"],
+      ["advance", "Advance payment"],
+    ]);
+    // The kind of payment comes first, above Amount.
+    const fields = [...el.shadowRoot!.querySelectorAll("wt-modal > *")].map(
+      (f) => f.getAttribute("name") ?? f.localName,
+    );
+    expect(fields.slice(0, 2)).toEqual(["purpose", "amount"]);
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!.disabled).toBe(
       true,
     );
@@ -104,7 +136,7 @@ describe("Record a payment", () => {
     const dialog = () =>
       q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=dialog]")!;
     const actions = q(el, "wt-form-actions")!;
-    const segmented = q(el, "wt-segmented-control")!;
+    const segmented = q(el, "wt-segmented-control[name=invoice-kind]")!;
     // Receipt: the foot follows the segmented control, with no empty band between them.
     const gap = actions.getBoundingClientRect().top - segmented.getBoundingClientRect().bottom;
     expect(gap).toBeLessThan(120);
@@ -121,6 +153,63 @@ describe("Record a payment", () => {
     const body = q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
   });
+
+  it("refuses Record payment beside the choice while no kind of payment is chosen, then sends the one chosen", async () => {
+    const { el, sent } = await open(null);
+    await typeAmount(el, "40.00");
+    const purpose = q<HTMLElementTagNameMap["wt-segmented-control"]>(
+      el,
+      "wt-segmented-control[name=purpose]",
+    )!;
+    expect(purpose.error).toBe("");
+    await confirm(el);
+    expect(sent).toEqual([]);
+    await purpose.updateComplete;
+    expect(purpose.error).toBe("Choose the kind of payment.");
+    expect(purpose.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+      "Choose the kind of payment.",
+    );
+    const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
+    expect(record.disabled).toBe(true);
+    expect(record.variant).toBe("secondary");
+
+    await choosePurpose(el, "advance");
+    expect(purpose.error).toBe("");
+    expect(record.disabled).toBe(false);
+    expect(record.variant).toBe("primary");
+    await confirm(el);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body.purpose).toBe("advance");
+  });
+
+  it("sends Deposit when the person chose it", async () => {
+    const { el, sent } = await open("deposit");
+    await typeAmount(el, "40.00");
+    await confirm(el);
+    expect(sent.map(({ body }) => body.purpose)).toEqual(["deposit"]);
+  });
+
+  it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+    "names the kinds of payment in %s",
+    async (language) => {
+      const words = { ...BOOKINGS_STRINGS["ca-ES"], ...BOOKINGS_STRINGS[language] };
+      const [deposit, advance, label] = [
+        words["payment.purpose_deposit"],
+        words["payment.purpose_advance"],
+        words["payment.purpose"],
+      ];
+      expect(new Set([deposit, advance, label]).size).toBe(3);
+      expect(deposit).not.toBe(BOOKINGS_STRINGS.en["payment.purpose_deposit"]);
+      setLocale(language);
+      const { el } = await open(null);
+      const purpose = q<HTMLElementTagNameMap["wt-segmented-control"]>(
+        el,
+        "wt-segmented-control[name=purpose]",
+      )!;
+      expect(purpose.label).toBe(label);
+      expect(purpose.options.map((o) => o.label)).toEqual([deposit, advance]);
+    },
+  );
 
   it("shows the company fields only for a full invoice, and requires them there", async () => {
     const { el, sent } = await open();

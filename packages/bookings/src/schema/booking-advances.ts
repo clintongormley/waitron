@@ -1,6 +1,22 @@
-import { foreignKey, index, unique } from "drizzle-orm/sqlite-core";
-import { id, label, newId, nowIso, persons, sales, table, tsString } from "@waitron/db";
+import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
+import {
+  enumCheck,
+  enumType,
+  id,
+  label,
+  newId,
+  nowIso,
+  persons,
+  sales,
+  table,
+  tsString,
+} from "@waitron/db";
 import { bookings } from "./bookings.js";
+
+/** What the guest's payment was for: a deposit holding the booking, or an advance payment towards
+ * the meal. Shown on the dashboard only; the filed sale is the same for both. */
+export const bookingAdvancePurpose = enumType(["deposit", "advance"]);
+export type BookingAdvancePurpose = (typeof bookingAdvancePurpose.enumValues)[number];
 
 /** A payment issued against a booking before its day: one row per advance sale, and one per
  * dashboard submission, so a retried Record a payment answers its first row. `fingerprint` is a
@@ -14,6 +30,7 @@ export const bookingAdvances = table(
     recordedBy: id("recorded_by").notNull(),
     submissionId: id("submission_id").notNull(),
     fingerprint: label("fingerprint").notNull(),
+    purpose: bookingAdvancePurpose("purpose").notNull(),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
@@ -35,5 +52,6 @@ export const bookingAdvances = table(
     unique("booking_advances_advance_sale_key").on(t.advanceSaleId),
     unique("booking_advances_submission_key").on(t.submissionId),
     index("booking_advances_booking_idx").on(t.bookingId),
+    check("booking_advances_purpose_ck", enumCheck(t.purpose)),
   ],
 );

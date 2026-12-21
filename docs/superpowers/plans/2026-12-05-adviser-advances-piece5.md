@@ -32,8 +32,8 @@ read its output. No test was run for this plan.
 
 | PR | What a person can do when it lands | Tasks | Migration | Waits on | Size (product / test) |
 | --- | --- | --- | --- | --- | --- |
-| **5a-i** | No-show and Cancel on a booking with a waiting payment file its corrective by themselves, after a confirmation; Cancel asks Keep the payment or Give it back | 1, 2, 3, 4, 8 (its part) | yes (core's starting migration rebuilt; test venues reset) | Task 4 only: lane P's drawing of the two confirmations and the owner's OK | ~390 / ~830 |
-| **5a-ii** | **Give back** on a waiting payment's ⋮ files a corrective of the whole of it; a booking whose payment a bill took off goes from booked to completed, with a **Complete** button | 5, 8 (its part) | no | its screen step: lane P's drawing and the owner's OK, asked explicitly (below) | ~180 / ~380 |
+| **5a-i** | No-show and Cancel on a booking with a waiting payment file its corrective by themselves, after a confirmation; Cancel asks Keep the payment or Give it back | 1, 2, 3, 4, 8 (its part) | yes (core's starting migration rebuilt; test venues reset) | Task 4's look: lane N's pictures of the two confirmations, lane P's read and the owner's OK, before landing | ~390 / ~830 |
+| **5a-ii** | **Give back** on a waiting payment's ⋮ files a corrective of the whole of it; a booking whose payment a bill took off goes from booked to completed, with a **Complete** button | 5, 8 (its part) | no | its screen step: lane N's pictures, lane P's read and the owner's OK, asked explicitly (below) | ~180 / ~380 |
 | **5b** | **Give back the VAT** records VAT handed back; the accountant workbook shows Kept, Given back and the VAT the customer could ask back | 7, 8 (its part) | no (5a-i's table already admits `vat_given_back`) | 5a-i on main | ~145 / ~330 |
 | **5c** | At the till, **Refund the difference** refunds a booking payment's excess through the one refund window | 6 | no | lane F's OVERPAID 3a, 3b and 3c on main | ~200 / ~320 |
 
@@ -143,7 +143,7 @@ opened on that payment. No new till route, so no new profile-actions or profile-
 
 **Current design:** piece 4's till frames `T1`–`T6-unsent` (owner, 7 Dec) for the refusal; the refund
 spec's frame 4 (owner, 8 Dec) and lane F's two-payment refund drawing (3a-ii; whether the owner has
-approved it yet, not checked). The refusal's third choice is a look change: lane P draws it from the
+approved it yet, not checked). The refusal's third choice is a look change: lane N draws it from the
 `T` refusal frame and the owner approves it before the till part is built. **Pieces used:** the red
 line and `wt-form-actions` of piece 4's refusal; the refund window (`till-bill-refund.ts`,
 `bill-refund-dialog.ts`, `refundResult` in `give-back-result.ts`). No new shared piece.
@@ -167,6 +167,144 @@ guide, `refundTender`, the 3b exclusion lifted). No migration.
 2. Lane N builds 5c, after lane F's 3a, 3b and 3c land.
 3. Refund the difference with another open bill on the party is refused `advance.party_bill_open`,
    as Keep is.
+
+## Rebuild of 5a-i to the owner's answers, 20 December 2026 (lane N)
+
+Sources, all in `~/waitron-campaign-n/questions.md`: the owner's words of 16:57 relayed by the
+watcher ("This is confusing two concepts, one is the deposit on a booking … The other is an advance
+payment on a meal … Also, don't say "you send the money back yourself. Waitron records the refund".
+Just say "refund in cash" or "Cash refund""); the watcher's 17:33 section; the owner's five answers
+relayed at 20:08 ("Build now, card later"; "No default"; "outlined when 2+. also Stop is the wrong
+name for the button. It should be Cancel"; "Advance payment everywhere"; the Spanish wrap goes to
+lane P's A2172). Drawing 2, which lane P passed: `~/waitron-campaign-shared/mockups/2026-12-20-
+bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the old head
+61e344dd0a). This section wins over Tasks 1–4 and §1–§3 where they differ.
+
+### Reuse search
+- `git grep -n "segmented" packages/bookings/src/dashboard/booking-payment-dialog.ts`: Record a
+  payment already has a `wt-segmented-control` (Receipt | Full invoice) with a hidden label; the
+  kind choice is a second one, used the same way.
+- `booking-payment-actions.ts` on the branch: the No-show and Cancel dialogs (`wt-dialog`,
+  `wt-form-actions`, `choicesBesideClose`, `signInInPlace`, `FormFeedback`) are kept; only their
+  words, buttons and one quiet line change.
+- `prototype.diff` (drawing 2): the strings, the quiet-line rule and the row lines, as a start.
+- English "payment on account": `git grep -n -i "payment on account"` over product English
+  strings: till `apps/till/src/i18n/codes.ts` and `strings.ts`, server `apps/server/src/i18n/
+  accountant-export.ts` and `category-sales-page.ts`, `packages/country-es/src/receipt-labels.ts`
+  (English receipt labels), `apps/dashboard/src/i18n/strings.ts` ("Payments on account"),
+  `DESIGN.md`, English guides; and the till tests that pin the English text (`widgets/*.test.ts`,
+  `state/*.test.ts`, `till-app-bill-payments.test.ts`). A filed record's description is written in
+  `es-ES` (`booking-advance.ts:110`, `bill-advances.ts:155-159`), so the English rename changes what
+  screens and English prints say, never a filed record.
+- Corrective delivery: `deliverPartialCorrective` (`apps/server/src/partial-corrective.ts`) and
+  `readShownCorrectiveDelivery` (`corrective-delivery.ts`) decide how Keep's corrective goes; the
+  quiet line reads the same facts, not a rule of its own.
+
+### What changes
+1. **Kind of payment.** `booking_advances.purpose`, text, not null, `in ('deposit', 'advance')`
+   (bookings set's starting migration rebuilt; test venues reset). Record a payment's request
+   requires `purpose` (`management.request_invalid`, field `purpose`), and it enters the request's
+   fingerprint. The dialog's choice, **Deposit | Advance payment** («Señal | Pago a cuenta»), has
+   **no default**: nothing is chosen when it opens, and Save shows the form's usual missing-field
+   refusal until one is (owner, answer 2), with its words in all five bookings languages
+   (`wt-segmented-control` starts with nothing chosen and shows its own error, `:363`, `:429`).
+2. **No-show takes the same money choice as Cancel.** Both verbs take `deposit: "keep" | "give_back"`,
+   required only while a payment waits (`management.request_invalid`, field `deposit`); `keep` files
+   `kept`, `give_back` files `given_back`. This replaces Task 3's "no-show always kept" and its later
+   refusal of a `deposit` field on No-show. Server values are unchanged and never shown.
+3. **The two dialogs.** Titles "Mark {name} as a no-show?" / "Cancel {name}'s booking?". Sentence by
+   kind: "{name} paid a {amount} deposit." / "{name} made a {amount} advance payment."; both kinds
+   on one booking: "{name} paid {amount}.". One quiet line saying how the corrective reaches the
+   guest, true to what the filing does: emailed (receipt or invoice) only when the filing emails it;
+   otherwise what the watcher answers on printing (questions.md, 20:3x; until answered, "The
+   corrected receipt/invoice is in Find a bill on the till."). **This PR does not land until the
+   watcher has answered the printing question**, and the quiet line follows that answer. The quiet
+   line's fact comes from ONE server function that the filing itself uses to choose the way (for a
+   receipt, the address lookup and the "can email now" check of `emailCorrectiveReceipt`,
+   `partial-corrective.ts`; for a full invoice, `readShownCorrectiveDelivery` with the same
+   "can email now" check), returned on each waiting payment of the read as `correctiveGoes:
+   "email" | "none"` (plus `"print"` if the answer adds printing). With several payments, the
+   emailed line shows only when every one is emailed; otherwise the not-emailed line. Buttons: **Cancel** («Cancelar»,
+   dismisses; was Stop) · **Keep {amount}** · **Cash refund {amount}** («Quedarse con …»,
+   «Devolver … en efectivo»). Both money answers are outlined, none teal (owner, answer 3: teal only
+   when there is one). Cancel stays in the main group so `choicesBesideClose` keeps it first. No
+   Refund to card (owner, answer 1: later item, with taking a booking's payment on the reader).
+   Gone everywhere: "You send the money back yourself. Waitron records the refund.", "If you refund
+   it, …", "paid in advance", "Mark no-show", "Keep the payment", "Give it back", "Stop".
+   _Changed 21 Dec 2026 (watcher, questions.md 03:20; the answer change accepted 04:35): after a
+   partial correction the sentence adds "; {left} of it is left."; a booking holding a receipt and
+   a full invoice names both: "The guest is emailed a corrected receipt and a corrected invoice." /
+   "The corrected receipt and invoice are in Find a bill on the till."; when the dialog said emailed
+   and one could not go, the list's floating red box, on the list of the day the close was sent
+   from only, says "Corrected receipt|invoice|receipt and invoice: not sent"; and No-show and
+   Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
+4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
+   "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
+   {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES
+   "Decisions" 5). The server's payment read gains `purpose`, `outcome` (`kept` | `given_back` with
+   its date, or null) and what the quiet line needs. `bookings-screen.ts` is at 986 of 1,000 lines:
+   the row's text goes in a helper file beside it.
+5. **"Advance payment" everywhere in English** (owner, answer 4): every product English string that
+   says "payment on account" says "advance payment"; Spanish keeps «pago a cuenta»; identifiers
+   unchanged.
+6. **Guides** EN/ES: the No-show and Cancel steps and Record a payment's choice.
+
+Not in this PR: Refund to card; the per-payment Refund… dialog (5a-ii); the Spanish layout of four
+buttons (lane P's A2172; with three buttons both languages fit at 1280, NOTES "Four buttons").
+
+### Tasks
+- **R0:** rebase onto main and rebuild the core and bookings starting migrations and
+  `scripts/migration-baseline-epoch.json` (done for core on 0e62ef4146; bookings is rebuilt by R1).
+- **R1 (server):** items 1, 2 and 4's read, and the quiet line's `correctiveGoes`. Failing tests first: Record a payment without
+  `purpose` refused, field purpose; purpose stored and read back; a retry with another purpose
+  refused as another request; No-show with `give_back` files `given_back`, without a choice while
+  waiting refused field deposit; the read gives `outcome` kept/given_back with its date; two
+  payments that differ only in `purpose` file identical records (lines, descriptions, totals);
+  `correctiveGoes` matches what the filing then does (an emailed receipt is emailed; one never
+  emailed is not; email unavailable now reads `none`).
+- **R2 (screen):** items 1, 3, 4 on the Dashboard, in English, Spanish, Galician, Catalan and
+  Valencian (`strings.ts:520`; Catalan must carry every English key). Pictures 390/1280, light/dark,
+  EN/ES of R1 (nothing chosen, and the missing-choice refusal), P1, P2, P5, P6, P7, P8, P10, P11,
+  P14, P15 (drawing 2's frame names), compared with the drawing.
+- **R3 (words):** item 5 and item 6; `docs/backlog` gains one entry for the owner's "card later"
+  item (take a booking's payment on Waitron's card reader, then add Refund to card), and the
+  `fiscal.md` advances entry says what the printing answer decided.
+
+### Decisions not the owner's
+- «Se queda en el restaurante» for kept, and a deposit returned by bank transfer shown as "Refunded
+  in cash", are lane N's choices from drawing 2 (NOTES questions 5 and 6, not answered by the owner).
+- The dismiss button is "Cancel" in a dialog titled "Cancel {name}'s booking?" opened from the row's
+  Cancel: the owner's explicit word (answer 3), built as said.
+- **Landing waits for two answers:** the printing question, and lane P's A2172 on the Spanish button
+  layout (the owner's "maybe the buttons should be stacked vertically" may apply to three buttons);
+  if A2172 changes the layout, it is applied here before landing.
+
+**Later answers, 20 December 2026 (lane N):** the owner's 21:07 answer ("Stack, use Back
+(Recommended)") replaced the three-button row above: the dialogs are `wt-modal` at 480 px, Keep and
+Cash refund each an outlined full-width line, and **Back** («Volver») alone in the foot. The watcher
+answered both landing waits: printing a Dashboard filing is its own pull request after this one
+(piece 5a-p, 22:53), and with the answers stacked #6482 no longer waits for A2172 (22:52). Sources:
+`~/waitron-campaign-n/questions.md`. As built, the read gives `correctiveGoes` only for waiting
+payments on Booked or Seated bookings, the ones No-show and Cancel can still close; on others it is
+null.
+
+Land-check:
+product: 1000-1600
+tests: 2700-3800
+files:
+- DESIGN.md
+- apps/dashboard/src/*
+- apps/server/scripts/*
+- apps/server/src/*
+- apps/till/src/*
+- docs/*
+- packages/country-es/*
+- packages/bookings/*
+- packages/dashboard-kit/src/*
+- packages/db/*
+- packages/migrations/*
+- packages/module/src/*
+- scripts/*
 
 ## 1. What a person can do once it lands
 
@@ -424,6 +562,10 @@ is never printed. Existing device callers behave exactly as before.
 **Files:** `packages/bookings/src/bookings.ts` (397 lines), `routes.ts`, `testing/fake-core.ts`,
 tests beside them; `apps/server/src/booking-advance-outcome.test.ts` for the end-to-end cases.
 
+- As built (2026-12-19, after finish-branch's review): No-show and Cancel send the payments their
+  dialog named (`[]` when it asked nothing); core's `creditBookingAdvances` works out what waits and
+  refuses `booking.payments_changed` when it differs, and Cancel's `deposit` is required when the
+  request names a payment. The two bullets below are the plan as first written.
 - `markNoShow` changes the status first (`advanceStatus`, `bookings.ts:318`), then calls
   `core.creditBookingAdvances({ outcome: "kept" })` over the booking's payments when
   `describeAdvances` shows one waiting; the verb skips any a bill took off. With none waiting it
@@ -446,8 +588,8 @@ tests beside them; `apps/server/src/booking-advance-outcome.test.ts` for the end
 
 ### Task 4 (5a-i): the No-show and Cancel confirmations (screen)
 
-**Waits for** lane P's drawing of the two confirmations, from the booking-payment frames `B1`–
-`B4-menu` (owner, 7 Dec; DESIGN.md "Booking payments"), and the owner's OK (lane rule 5). Tasks 1–3
+**Its look waits for** the owner's OK on lane N's pictures of the two confirmations (read by lane P), drawn from the booking-payment frames `B1`–
+`B4-menu` (owner, 7 Dec; DESIGN.md "Booking payments"; lane rule 5). Tasks 1–3
 do not wait.
 
 **Files:** a new `packages/bookings/src/dashboard/booking-payment-actions.ts` (the screen file,
@@ -457,11 +599,12 @@ do not wait.
 - No-show and Cancel (`bookings-screen.ts:593`, `:653`, no confirmation today) open `wt-dialog` only
   when a payment is waiting. No-show: "The payment of 40,00 € (S/4) is kept, and S/4 is corrected to
   zero." with **Mark no-show** and **Stop**. Cancel: **Keep the payment**, **Give it back** and
-  **Stop**. Refusals show in the shared red line above the buttons (`FormFeedback`); words for the
-  codes Task 3 can return go in `BOOKINGS_CODE_MESSAGES` (`strings.ts:312`), each saying what failed
-  only (`invoice_correction.already_open`, `sale.correction_not_admitted`, `clock.unconfirmed` and any
-  others Task 3 adds).
-- **Pieces used:** `wt-dialog`, `wt-form-actions`, `FormFeedback`. No new shared piece.
+  **Stop**. Refusals show in `wt-form-actions`' red line above the buttons; the words for the core
+  codes Task 3 can return are in the dashboard's `apps/dashboard/src/i18n/codes.ts`, each saying what
+  failed only (as built, 2026-12-19).
+- **Pieces used:** `wt-dialog`, `wt-form-actions` (stacked on an upright phone through
+  `MediaQueryController`), `choicesBesideClose`, `signInInPlace`; the list's floating red box for a
+  payments-changed refusal once the dialog has closed. No new shared piece (as built, 2026-12-20).
 - [ ] **Failing tests:** "no-show with no waiting payment asks nothing"; "no-show with one names it and
   offers Mark no-show and Stop"; "cancel offers Keep the payment, Give it back and Stop, and sends the
   choice"; "a refusal shows one bottom message and the booking keeps its controls"; the a11y test.
@@ -471,7 +614,7 @@ do not wait.
 
 ### Task 5 (5a-ii): whole Give back, and Complete on a booked booking
 
-**Waits for** 5a-i on main. Its screen step waits for lane P's drawing and the owner's OK; that
+**Waits for** 5a-i on main. Its screen step's look waits for lane P's read of lane N's pictures and the owner's OK; that
 question says the three additions below came from the watcher's 6 Dec clearance, not the owner's
 words, and asks the owner for each.
 
@@ -512,8 +655,8 @@ lane F's 3a–3c have landed, before building.
   refused `advance.nothing_kept` ("This booking's payment was not kept.") and
   `advance.vat_already_given_back` ("This VAT was already given back."). `POST
   /management-api/bookings/:id/vat-given-back` through `gatedIssuance`; **Give back the VAT (3,64 €)**
-  on a kept booking, in `booking-payment-actions.ts`, with its look drawn by lane P and approved by
-  the owner first.
+  on a kept booking, in `booking-payment-actions.ts`, with its look drawn by lane N, read by lane P
+  and approved by the owner first.
 - **Workbook.** `AccountantInvoice` (`accountant-export.ts:62-92`, READ) gains `outcome?: { kept:
   Decimal | null; givenBack: Decimal | null; vatOpen: Decimal | null }`, filled from
   `advance_outcomes` by `readAccountantInvoices` on a booking payment's corrective; three columns
@@ -541,8 +684,8 @@ lane F's 3a–3c have landed, before building.
 1. **Need.** The ask: "Waitron issues the corrective for a no-show's kept deposit by itself, at every
    venue" (the adviser sheet, quoted above). Once landed, a manager's No-show or Cancel files it with
    nothing else to do, at every venue (no setting). Still unavailable: giving back a booking payment
-   a bill already took off (Q4). The simplest thing that meets the ask is Tasks 1, 2, 4 and 5's two
-   dialogs, with Task 3's delivery: whole credits at No-show or Cancel. The extras, each owner-asked:
+   a bill already took off (Q4). The simplest thing that meets the ask is Tasks 1, 2 (with its delivery), 3 and 4's two
+   dialogs: whole credits at No-show or Cancel. The extras, each owner-asked:
    **Give back** (D7's "Give it back", and piece 4's Q9 hole), the till's difference (D4), the
    workbook (D8), the VAT record (D8, rarely used by the owner's own account: "quite possibly we won't
    even know who the customer is"). One extra table every later reader of corrections may have to
@@ -578,7 +721,7 @@ the largest, each touch three product files).
    close of day marks it a no-show and keeps the payment. **Recommended: (a)**: only a person knows
    whether the party moved the date.
 6. **A company corrective that was not emailed.** (a) staff email it from the till's Find a bill
-   (no new code; Task 3 tests it); (b) also an **Email** on the booking's payment in the dashboard, a
+   (no new code; Task 2 tests it); (b) also an **Email** on the booking's payment in the dashboard, a
    new management route by sale id (~50 product lines, ~100 test lines), which piece 4's Q6 left out.
    **Recommended: (a)**: a payment recorded with an address is emailed by itself, so this is rare.
 7. **Money given back in the takings report.** The payment's `other` tender counts on the day it was

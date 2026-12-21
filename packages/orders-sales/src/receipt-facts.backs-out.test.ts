@@ -27,7 +27,7 @@ describe("backsOutText", () => {
       `(${rebaja} -55,00; ${advance("S/90")} +22,00)`,
     );
     expect(backsOutText(oneAdvance, english, "en-GB")).toBe(
-      "(reduction -55.00; payment on account S/90 no longer taken off +22.00)",
+      "(reduction -55.00; advance payment S/90 no longer taken off +22.00)",
     );
   });
 
@@ -36,7 +36,7 @@ describe("backsOutText", () => {
       `(${rebaja} -1234,50; ${advance("S/90")} +11,00; ${advance("F/3")} +1000,00)`,
     );
     expect(backsOutText(twoAdvances, english, "en-GB")).toBe(
-      "(reduction -1,234.50; payment on account S/90 no longer taken off +11.00; payment on account F/3 no longer taken off +1,000.00)",
+      "(reduction -1,234.50; advance payment S/90 no longer taken off +11.00; advance payment F/3 no longer taken off +1,000.00)",
     );
   });
 

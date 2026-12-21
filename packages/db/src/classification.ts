@@ -83,6 +83,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "ledger",
     "which advance invoice was issued against which bill; never corrected",
   ),
+  appendOnly(
+    "advance_outcomes",
+    "ledger",
+    "what became of a booking's advance payment, and the corrective that settled it; never corrected",
+  ),
   classify(
     "bill_reopenings",
     "ledger",

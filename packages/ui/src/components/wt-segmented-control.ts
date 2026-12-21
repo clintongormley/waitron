@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -20,6 +21,7 @@ export class WtSegmentedControl extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       /* Without min-width: 0, whole words hold a parent grid's column at their width, so the row
          never changes size when that parent narrows and is never measured again. */
@@ -42,6 +44,7 @@ export class WtSegmentedControl extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
       [data-error] {
+        display: block;
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
       }
@@ -201,6 +204,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ type: Boolean }) required = false;
   @property() error = "";
   @property() hint = "";
   readonly #hintId = uniqueId("wt-segmented-hint");
@@ -373,13 +377,20 @@ export class WtSegmentedControl extends LitElement {
       .filter(Boolean)
       .join(" ");
     return html`
-      ${this.hideLabel ? nothing : html`<span class="label" part="label">${this.label}</span>`}
+      ${
+        this.hideLabel
+          ? nothing
+          : html`<span class="label" part="label"
+              >${this.label}${requiredMarker(this.required)}</span
+            >`
+      }
       <div
         role="radiogroup"
         part="choices"
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}
+        aria-required=${this.required ? "true" : nothing}
         @scroll=${this.scrollOverflow ? () => this.#showScrollCue(this.#group()) : nothing}
       >
         ${repeat(

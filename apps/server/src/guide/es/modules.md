@@ -60,8 +60,10 @@ reservas**, que los encargados tienen por defecto.
 
 En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
 móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
-en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Ticket**, o **Factura completa**
-con el nombre, el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
+en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Señal** para el dinero
+que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
+ninguno está elegido hasta que eliges uno. Elige **Ticket**, o **Factura completa** con el nombre,
+el NIF, la dirección y el país de la empresa, y después **Registrar pago**.
 
 El ticket o la factura lleva la fecha del día en que lo registras y una sola línea con la fecha de
 la reserva y el número de comensales, al tipo de IVA de consumo en el local del día en que llegó el
@@ -71,12 +73,31 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva muestra cada pago con su número de factura, su importe y su fecha. Si tienes acceso a
+La reserva muestra cada pago con su tipo, su número de factura, su importe y su fecha y, cuando ya
+no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió en efectivo o se usó en
+una cuenta. Si tienes acceso a
 **Facturas**, pulsa el número para ver el documento sobre la lista de su fecha de emisión. Puedes
 abrirlo en otra pestaña para seguir en **Reservas**.
 
 Elige **Enviar por correo** para enviar el ticket o la factura a la dirección que indiques. En el
 móvil, elige el documento por su número en el menú de la fila.
+
+Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** y
+**Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente y cómo le llega el ticket o la
+factura corregidos. Elige **Quedarse con** el importe para conservar el dinero, o **Devolver** el
+importe **en efectivo** para registrarlo como devuelto en efectivo. En los dos casos, Waitron
+rectifica a cero el ticket o la factura del pago en ese momento. **Volver** en el diálogo lo
+cierra y deja la reserva como estaba.
+
+En esa reserva, **No presentada** y **Cancelar** necesitan el permiso **Emitir tickets y facturas
+rectificativos** además de **Gestionar reservas**. Sin ellos, el diálogo lo indica y mantiene sus
+opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Waitron aplica esa
+opción.
+
+El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
+original, cuando el servidor puede enviar correo. Si no, no se envían, y están en **Buscar cuenta o
+ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
+([Buscar cuenta o ticket](table-service.md#find-a-bill)).
 
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 

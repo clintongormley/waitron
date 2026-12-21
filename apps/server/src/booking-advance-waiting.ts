@@ -1,10 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { billAdvances, partyTables, type Transaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { partyTables, type Transaction } from "@waitron/db";
 import type { BookingPayments, WaitingBookingPayment } from "@waitron/module";
-import { compareDecimal, type Decimal } from "@waitron/shared";
-import { advanceOwnGroups } from "./advance-own-groups.js";
-import { money, ZERO } from "./bill-allocation.js";
-import { currentDocuments } from "./booking-advance.js";
+import type { Decimal } from "@waitron/shared";
+import { money } from "./bill-allocation.js";
+import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 
 export interface WaitingBookingAdvance {
   payment: WaitingBookingPayment;
@@ -38,29 +37,13 @@ async function stillWaiting(
   tx: Transaction,
   listed: readonly WaitingBookingPayment[],
 ): Promise<WaitingBookingAdvance[]> {
-  if (listed.length === 0) return [];
-  const taken = new Set(
-    (
-      await tx
-        .select({ saleId: billAdvances.advanceSaleId })
-        .from(billAdvances)
-        .where(
-          inArray(
-            billAdvances.advanceSaleId,
-            listed.map(({ saleId }) => saleId),
-          ),
-        )
-    ).map(({ saleId }) => saleId),
-  );
-  const open = listed.filter(({ saleId }) => !taken.has(saleId));
-  if (open.length === 0) return [];
-  const own = await advanceOwnGroups(
+  const left = await advancesLeftWaiting(
     tx,
-    open.map(({ saleId }) => saleId),
+    listed.map(({ saleId }) => saleId),
   );
-  return open.flatMap((payment) => {
-    const left = own.get(payment.saleId)?.gross;
-    return left === undefined || compareDecimal(left, ZERO) <= 0 ? [] : [{ payment, left }];
+  return listed.flatMap((payment) => {
+    const amount = left.get(payment.saleId);
+    return amount === undefined ? [] : [{ payment, left: amount }];
   });
 }
 

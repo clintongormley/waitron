@@ -42,6 +42,7 @@ export * from "./device-profiles.js";
 export * from "./custom-themes.js";
 export * from "./bill-payments.js";
 export * from "./bill-advances.js";
+export * from "./advance-outcomes.js";
 export * from "./bill-reopenings.js";
 export * from "./copied-bill-answers.js";
 export * from "./returned-sale-bills.js";

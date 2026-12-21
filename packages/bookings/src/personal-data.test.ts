@@ -4,6 +4,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { jsonFile } from "@waitron/module";
 import { expect, it } from "vitest";
 import { cancelBooking } from "./bookings.js";
+import { UNPAID_CLOSER } from "./testing/fake-core.js";
 import { BOOKINGS_MIGRATIONS } from "./migrations.js";
 import { BOOKINGS_PERSONAL_DATA } from "./personal-data.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
@@ -60,7 +61,7 @@ it("lists only the subject’s booking IDs and creation times, including cancell
         createdAt: firstAt,
       },
     ]);
-    await cancelBooking(tx, "z-cancelled");
+    await cancelBooking(tx, "z-cancelled", UNPAID_CLOSER);
   });
 
   const file = "bookings-created.json";
@@ -100,6 +101,7 @@ it("lists the booking payments the subject recorded, with the booking and when",
       recordedBy: recorder,
       submissionId: "11111111-1111-4111-8111-111111111111",
       fingerprint: "seeded",
+      purpose: "deposit",
       createdAt: laterAt,
     });
   });

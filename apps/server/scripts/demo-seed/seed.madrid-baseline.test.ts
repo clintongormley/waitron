@@ -489,6 +489,7 @@ const ADDED_TABLES = [
   "bill_reopenings",
   "booking_advances",
   "password_reset_attempts",
+  "advance_outcomes",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [

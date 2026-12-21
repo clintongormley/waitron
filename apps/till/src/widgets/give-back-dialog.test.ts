@@ -266,7 +266,7 @@ describe("the choice", () => {
     );
   });
 
-  it("says on a dish with nothing left that the payment on account paid for it, in English and Spanish", async () => {
+  it("says on a dish with nothing left that the advance payment paid for it, in English and Spanish", async () => {
     const paid = { code: "give_back.paid_by_advance", params: { invoiceNumbers: ["S/90"] } };
     const view = withView({
       lines: VIEW.lines.map((line) =>
@@ -284,7 +284,7 @@ describe("the choice", () => {
       cleanupWidgets();
     }
     expect(codeMessage(paid.code, "en", paid.params)).toBe(
-      "The payment on account S/90 paid for this.",
+      "The advance payment S/90 paid for this.",
     );
     setLocale("en");
   });

@@ -27,6 +27,7 @@
     "packages/provisioning/src/venue-apply.ts"
   ],
   "invoice_correction_refunds": ["apps/server/src/invoice-correction-legs.ts"],
+  "advance_outcomes": ["apps/server/src/booking-advance-outcome.ts"],
   "bill_advances": ["apps/server/src/bill-advances.ts"],
   "booking_advances": ["packages/bookings/src/bookings.ts"],
   "bill_discounts": ["packages/adjustments/src/pending-discounts.ts"],

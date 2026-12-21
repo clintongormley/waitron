@@ -388,7 +388,7 @@ describe("accountant workbook", () => {
     expect(en[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(en.slice(19)).toEqual([
       "Sale date, when earlier than the issue date",
-      "Payment on account",
+      "Advance payment",
     ]);
     const es = await headings("es");
     const spanish = ACCOUNTANT_EXPORT_WORDS.es;
@@ -501,7 +501,7 @@ describe("accountant workbook", () => {
   it.each([
     [
       "en",
-      "Payment on account",
+      "Advance payment",
       ["Cash; taken off by A/45", "Card; taken off by A/45", "Card", "Takes off A/12, A/13"],
     ],
     [

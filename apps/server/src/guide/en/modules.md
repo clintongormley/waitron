@@ -59,8 +59,10 @@ which managers have by default.
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
 You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
-on**, the day the transfer arrived, which cannot be after today. Choose **Receipt**, or **Full
-invoice** and the company's name, tax number, address and country, then **Record payment**.
+on**, the day the transfer arrived, which cannot be after today. Choose **Deposit** for money that
+holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
+you pick one. Choose **Receipt**, or **Full invoice** and the company's name, tax number, address
+and country, then **Record payment**.
 
 The receipt or invoice is dated the day you record it and has one line naming the booking's date
 and number of guests, at the dine-in VAT rate of the day the money arrived. When the money arrived
@@ -69,12 +71,28 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its invoice number, amount and date. If you have access to
+The booking lists each payment with its kind, invoice number, amount and date and, once it is no
+longer waiting, what became of it: kept by the restaurant, refunded in cash, or used on a bill. If you have access to
 **Invoices**, open the number to see the document over the list for its issue date. You can open
 it in a new tab to keep your place in **Bookings**.
 
 Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
 document by number in the booking's row menu.
+
+When a booking holds a payment no bill has taken off yet, **No-show** and **Cancel** each open a
+dialog that says what the guest paid and how the corrected receipt or invoice reaches them. Choose
+**Keep** to keep the money, or **Cash refund** to record it as refunded in cash. Either way, Waitron
+corrects the payment's receipt or invoice to zero straight away. **Back** in the dialog closes it
+and leaves the booking as it was.
+
+On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
+permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
+choose one again to sign in as someone who has them, and Waitron then makes that choice.
+
+The corrected receipt or invoice is emailed to the address the original was emailed to, when the
+box can send email. Otherwise it is not sent, and it is in **Find a bill or receipt** on the till,
+where you can print it or email an invoice correction
+([Find a bill or receipt](table-service.md#find-a-bill)).
 
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 

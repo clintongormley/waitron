@@ -45,6 +45,7 @@ test("the field label points at its control, holds its text in the part an ellip
   const star = label.querySelector(".required[data-required]");
   expect(star?.textContent).toBe("*");
   expect(star?.getAttribute("aria-hidden")).toBe("true");
+  expect(star?.getAttribute("part")).toBe("required-marker");
   expect(label.textContent).toBe("Price*");
 
   render(fieldLabel("price", "Price", false), box);

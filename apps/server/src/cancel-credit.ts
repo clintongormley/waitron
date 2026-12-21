@@ -9,10 +9,11 @@ import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
   earlierCorrectionsOf,
-  readCorrectionAdmission,
+  readTargetAdmission,
   recordCorrection,
   settleSale,
   standingCredit,
+  targetNamesACustomer,
 } from "@waitron/core";
 import type { RecordCorrectionInput, RecordSaleLine } from "@waitron/core";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
@@ -25,10 +26,10 @@ import {
 } from "@waitron/shared";
 import { AppError, type DeviceOrigin, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
-import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import { deliverPartialCorrective } from "./partial-corrective.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import { correctiveReceiptEmail, deliverPartialCorrective } from "./partial-corrective.js";
+import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 
 /** The invoice a working order issued, as {@link creditWholeInvoice} credits it. */
 export interface IssuedInvoice {
@@ -99,7 +100,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * Credit the invoice a correction of `invoice` is filed against (`correctionTargetFor`): what is
  * left of it (`standingCredit`), or each of its own lines reversed whole while no correction
  * changes what it owes (`earlierCorrectionsOf`), a line taking an advance off included. Filed
- * under the request's device; settles nothing. Delivered by `deliverPartialCorrective`: a
+ * under the request's origin; settles nothing. Delivered by `deliverPartialCorrective`: a
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
@@ -111,7 +112,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
 export async function creditToZero(
   tx: Transaction,
   deps: CreditDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   invoice: IssuedInvoice,
   authz: RecordCorrectionInput["authz"],
   credit: {
@@ -122,14 +123,10 @@ export async function creditToZero(
   },
 ): Promise<SaleId> {
   const target = await correctionTargetFor(tx, invoice.id);
-  let fullInvoice = false;
-  if (await correctionTargetNamesACustomer(tx, invoice.id)) {
-    const admission = await readCorrectionAdmission(tx, deps.backend, invoice.id, cfg.nodeId);
-    if (!admission.eligible)
-      throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
-    fullInvoice = admission.fullInvoice === true;
-  }
-  const way = fullInvoice ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id) : null;
+  const fullInvoice = await correctiveIsFullInvoice(tx, deps, cfg, target);
+  const way = fullInvoice
+    ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id, target)
+    : null;
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
@@ -190,6 +187,50 @@ export async function wholeCreditOf(
             .orderBy(saleLines.lineNo),
         ),
       };
+}
+
+/** Whether a corrective filed against `target`, an invoice's `correctionTargetFor`, goes in the
+ * full invoices' corrective series; refuses `sale.correction_not_admitted` when the regime admits
+ * no corrective of it. */
+async function correctiveIsFullInvoice(
+  tx: Transaction,
+  deps: Pick<CreditDeps, "backend">,
+  cfg: SaleOriginConfig,
+  target: SaleId,
+): Promise<boolean> {
+  if (!(await targetNamesACustomer(tx, target))) return false;
+  const admission = await readTargetAdmission(tx, deps.backend, target, cfg.nodeId);
+  if (!admission.eligible)
+    throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
+  return admission.fullInvoice === true;
+}
+
+/**
+ * Whether the corrective {@link creditToZero} would file now for `invoiceId`, with no person
+ * asking at a device, is queued by email: a full invoice's when the way it is sent by default
+ * (`readShownCorrectiveDelivery`) is email and this box can email it now, a receipt's when
+ * `correctiveReceiptEmail` finds an address and this box can email it now. False when the regime
+ * admits no corrective of it. `target` is `invoiceId`'s `correctionTargetFor`.
+ */
+export async function wholeCreditEmails(
+  tx: Transaction,
+  deps: CreditDeps,
+  cfg: SaleOriginConfig,
+  invoiceId: SaleId,
+  target: SaleId,
+): Promise<boolean> {
+  let fullInvoice: boolean;
+  try {
+    fullInvoice = await correctiveIsFullInvoice(tx, deps, cfg, target);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "sale.correction_not_admitted") return false;
+    throw error;
+  }
+  if (fullInvoice) {
+    const way = await readShownCorrectiveDelivery(tx, deps, cfg, invoiceId, target);
+    return way?.medium === "email" && (await readEmailNow(tx, deps, invoiceId)).emailAvailable;
+  }
+  return (await correctiveReceiptEmail(tx, deps, target, invoiceId))?.emailAvailable === true;
 }
 
 async function totalOf(tx: Transaction, saleId: SaleId, known: IssuedInvoice): Promise<number> {

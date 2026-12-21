@@ -42,8 +42,11 @@ export interface PaymentRefusal {
 }
 
 type InvoiceKind = "ticket" | "full";
+type Purpose = BookingPaymentInput["purpose"];
 
 interface PaymentDraft {
+  /** Empty until the person chooses; there is no default. */
+  purpose: Purpose | "";
   amount: string;
   receivedOn: string;
   kind: InvoiceKind;
@@ -96,6 +99,7 @@ export class BookingPaymentDialog extends LitElement {
   /** Offered when the person may use the venue's address search. */
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
 
+  @state() private purpose: Purpose | "" = "";
   @state() private amount = "";
   @state() private receivedOn = "";
   @state() private kind: InvoiceKind = "ticket";
@@ -125,10 +129,16 @@ export class BookingPaymentDialog extends LitElement {
   }
 
   #value(): PaymentDraft {
-    return { amount: this.amount, receivedOn: this.receivedOn, kind: this.kind };
+    return {
+      purpose: this.purpose,
+      amount: this.amount,
+      receivedOn: this.receivedOn,
+      kind: this.kind,
+    };
   }
 
   #restore(value: PaymentDraft): void {
+    this.purpose = value.purpose;
     this.amount = value.amount;
     this.receivedOn = value.receivedOn;
     this.kind = value.kind;
@@ -183,7 +193,7 @@ export class BookingPaymentDialog extends LitElement {
       this.#submissionId = crypto.randomUUID();
       this.#submitted = undefined;
       this.#baseline = undefined;
-      this.#restore({ amount: "", receivedOn: localToday(), kind: "ticket" });
+      this.#restore({ purpose: "", amount: "", receivedOn: localToday(), kind: "ticket" });
       this.#feedback.reset();
     } else if (changed.has("refusal")) {
       this.#feedback.newRefusal("refusal");
@@ -196,6 +206,7 @@ export class BookingPaymentDialog extends LitElement {
         current: () => this.#value(),
         snapshot: (value) => ({ ...value }),
         equal: (a, b) =>
+          a.purpose === b.purpose &&
           a.kind === b.kind &&
           a.receivedOn === b.receivedOn &&
           (wireAmount(a.amount) ?? a.amount) === (wireAmount(b.amount) ?? b.amount),
@@ -214,6 +225,14 @@ export class BookingPaymentDialog extends LitElement {
     if (this.#refusedField() === field || this.#refusalIsTheLimit())
       this.#feedback.dismiss("refusal");
     this[field] = event.detail.value;
+    this.#scope?.changed();
+  }
+
+  #choosePurpose(event: CustomEvent<{ value: string }>, opening: object): void {
+    event.stopPropagation();
+    if (!this.isConnected || !this.open || opening !== this.#opening) return;
+    const value = event.detail.value;
+    this.purpose = value === "advance" || value === "deposit" ? value : "";
     this.#scope?.changed();
   }
 
@@ -293,7 +312,8 @@ export class BookingPaymentDialog extends LitElement {
       return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
-    if (Object.keys(this.#ownErrors()).length > 0) {
+    const purpose = this.purpose;
+    if (Object.keys(this.#ownErrors()).length > 0 || purpose === "") {
       void this.updateComplete.then(() => {
         if (this.isConnected && this.open && opening === this.#opening)
           focusFirstInvalid(this.shadowRoot!);
@@ -317,6 +337,7 @@ export class BookingPaymentDialog extends LitElement {
             amount: wireAmount(this.amount)!,
             receivedOn: this.receivedOn,
             invoice,
+            purpose,
             submissionId: this.#submissionId,
           },
         },
@@ -368,10 +389,12 @@ export class BookingPaymentDialog extends LitElement {
     const own = this.#ownErrors();
     const shown = { ...this.#feedback.validation(own), ...this.#refusalErrors() };
     const ownValid = Object.keys(own).length === 0;
-    const failed = this.#fields()?.failed === true;
+    const purposeError =
+      this.#feedback.attempted && this.purpose === "" ? t("payment.purpose_required") : "";
+    const failed = this.#fields()?.failed === true || purposeError !== "";
     const fieldKeys = new Set<string>(Object.keys(shown));
     const companyInvalid = this.kind === "full" ? this.#invalidRecipientFields() : 0;
-    const counted = fieldKeys.size + companyInvalid;
+    const counted = fieldKeys.size + companyInvalid + (purposeError === "" ? 0 : 1);
     const message = [
       this.#requestMessage(),
       this.kind === "full" && counted > 0
@@ -400,6 +423,19 @@ export class BookingPaymentDialog extends LitElement {
           }}
           @wt-close=${(e: Event) => this.#onClose(e, opening)}
         >
+          <wt-segmented-control
+            class="field"
+            name="purpose"
+            label=${t("payment.purpose")}
+            required
+            .options=${[
+              { value: "deposit", label: t("payment.purpose_deposit") },
+              { value: "advance", label: t("payment.purpose_advance") },
+            ]}
+            .value=${this.purpose}
+            .error=${purposeError}
+            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#choosePurpose(e, opening)}
+          ></wt-segmented-control>
           <wt-price-input
             class="field"
             name="amount"

@@ -34,3 +34,8 @@ export interface DeviceRequestConfig extends TradingContext {
 export interface SaleOriginConfig extends TradingContext {
   origin: SaleOrigin;
 }
+
+/** Whether `cfg`'s origin is a device. */
+export function isDeviceConfig(cfg: SaleOriginConfig): cfg is DeviceRequestConfig {
+  return cfg.origin.deviceId !== null;
+}

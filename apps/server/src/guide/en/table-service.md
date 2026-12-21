@@ -330,6 +330,10 @@ If the list fails to load, choose **Try again**. Your search and date choice sta
 In a receipt or refund acknowledgment, choose **Find a bill** or use browser Back to return to
 your search.
 
+The correction Waitron files when a manager marks a booking with a payment a no-show, or cancels
+it, is listed here too ([Record a booking's payment](modules.md#booking-payment-record)). Open an
+invoice correction that was not emailed and choose **Send by email**.
+
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill or receipt** to check its receipt in the 80 mm paper layout. The receipt uses

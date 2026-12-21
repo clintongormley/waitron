@@ -479,8 +479,8 @@ it("calendar filtering stays exempt from the leave question", async () => {
 
 it.each([
   ["seat", "booked", {}],
-  ["no-show", "booked", undefined],
-  ["cancel", "booked", undefined],
+  ["no-show", "booked", { payments: [] }],
+  ["cancel", "booked", { payments: [] }],
   ["complete", "seated", undefined],
 ] as const)(
   "immediate %s remains exempt and sends its existing command",

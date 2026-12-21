@@ -499,7 +499,7 @@ describe("dashboard-sales-screen — category report", () => {
     );
   });
 
-  it("names Payments on account in Spanish and English, with no path", async () => {
+  it("names Advance payments in Spanish and English, with no path", async () => {
     const withAdvances: CategorySalesDto = {
       ...report,
       tree: [
@@ -525,7 +525,7 @@ describe("dashboard-sales-screen — category report", () => {
     cleanupWidgets();
     setLocale("en");
     expect(rows(await mount(api))).toEqual([
-      ["Payments on account", 0, "payments_on_account", "−\u2060€10.00", "−\u2060€9.09"],
+      ["Advance payments", 0, "payments_on_account", "−\u2060€10.00", "−\u2060€9.09"],
     ]);
   });
 

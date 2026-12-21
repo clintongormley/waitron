@@ -35,6 +35,7 @@ const EXPECTED = [
   "adjustment_lines",
   "adjustment_refunds",
   "adjustments",
+  "advance_outcomes",
   "attendance_answers",
   "bill_advances",
   "booking_advances",

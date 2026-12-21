@@ -6,6 +6,7 @@ import {
   readFailure,
   panelReadFailure,
   readFailureText,
+  refusedPermission,
   registerCodeMessages,
 } from "./codes.js";
 import { setLocale } from "./i18n.js";
@@ -140,4 +141,26 @@ it("one panel gives a lost connection priority, otherwise names the first failed
   expect(panelReadFailure(reasons, offline)).toBe(offline);
   expect(panelReadFailure(undefined, limit)).toBe(limit);
   expect(panelReadFailure(undefined, undefined)).toBeUndefined();
+});
+
+describe("refusedPermission", () => {
+  it("names the permission a not-permitted refusal names", () => {
+    expect(
+      refusedPermission({
+        code: "authorization.not_permitted",
+        params: { permission: "sale.refund" },
+      }),
+    ).toBe("sale.refund");
+  });
+
+  it("names none for another refusal, or a not-permitted one naming none", () => {
+    expect(refusedPermission({ code: "bill.refund_not_stuck", params: { permission: "x" } })).toBe(
+      undefined,
+    );
+    expect(refusedPermission({ code: "authorization.not_permitted" })).toBe(undefined);
+    expect(
+      refusedPermission({ code: "authorization.not_permitted", params: { permission: 7 } }),
+    ).toBe(undefined);
+    expect(refusedPermission(null)).toBe(undefined);
+  });
 });

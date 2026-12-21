@@ -28,10 +28,12 @@ CREATE TABLE `booking_advances` (
 	`recorded_by` text NOT NULL,
 	`submission_id` text NOT NULL,
 	`fingerprint` text NOT NULL,
+	`purpose` text NOT NULL,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`advance_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict
+	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "booking_advances_purpose_ck" CHECK("booking_advances"."purpose" in ('deposit', 'advance'))
 );
 --> statement-breakpoint
 CREATE INDEX `booking_advances_booking_idx` ON `booking_advances` (`booking_id`);--> statement-breakpoint

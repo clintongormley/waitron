@@ -346,6 +346,11 @@ Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fe
 Desde un recibo o justificante de devolución, pulsa **Buscar cuenta** o el botón Atrás del
 navegador para volver a tu búsqueda.
 
+La corrección que Waitron registra cuando un encargado marca como no presentada, o cancela, una
+reserva con un pago también aparece aquí
+([Registrar el pago de una reserva](modules.md#booking-payment-record)). Abre una corrección de
+factura que no se haya enviado por correo y elige **Enviar por correo electrónico**.
+
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta o ticket** para revisar su ticket con el formato de papel de 80 mm.

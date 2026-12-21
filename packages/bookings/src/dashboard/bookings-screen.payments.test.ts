@@ -2,11 +2,11 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
-import { BOOKINGS_STRINGS } from "./strings.js";
 
 const ACME: Booking = {
   id: "bk-acme",
@@ -33,7 +33,30 @@ const F3 = {
   issuedOn: "2026-12-07",
   total: "1000.00",
   kind: "full" as const,
+  waiting: true,
+  left: "1000.00",
+  purpose: "deposit" as const,
+  outcome: null,
+  correctiveGoes: "none" as const,
+  usedOn: null,
 };
+
+const es = BOOKINGS_STRINGS.es;
+
+/** A Spanish payment line as the strings file words it, paid on 7 Dec 2026. */
+function esLine(
+  purpose: keyof typeof es,
+  kind: keyof typeof es,
+  number: string,
+  amount: string,
+): string {
+  return es["payment.line"]
+    .replace("{purpose}", es[purpose])
+    .replace("{kind}", es[kind])
+    .replace("{number}", number)
+    .replace("{amount}", amount)
+    .replace("{date}", "7 dic 2026");
+}
 
 const PAYMENT_LINK_COLOUR = "rgb(17, 93, 201)";
 
@@ -82,15 +105,8 @@ const paymentDialog = (el: BookingsScreen) =>
 
 describe("a booking's payments", () => {
   it.each([
-    ["en", "Paid before the day: Full invoice F/3 · €1,000.00 · 7 Dec 2026"],
-    [
-      "es",
-      BOOKINGS_STRINGS.es["payment.line"]
-        .replace("{kind}", BOOKINGS_STRINGS.es["payment.full_invoice"])
-        .replace("{number}", "F/3")
-        .replace("{amount}", "1000,00 €")
-        .replace("{date}", "7 dic 2026"),
-    ],
+    ["en", "Deposit: Full invoice F/3 · €1,000.00 · 7 Dec 2026"],
+    ["es", esLine("payment.purpose_deposit", "payment.full_invoice", "F/3", "1000,00 €")],
   ])("lists each payment on its booking (%s)", async (language, expected) => {
     setLocale(language);
     const el = await mount(
@@ -106,6 +122,112 @@ describe("a booking's payments", () => {
     );
     expect(lines[0]).toBe(expected);
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
+  });
+
+  const KEPT = {
+    ...S118,
+    saleId: "sale-s2",
+    invoiceNumber: "S/2",
+    waiting: false,
+    left: null,
+    correctiveGoes: null,
+    outcome: { kind: "kept" as const, on: "2026-12-14" },
+  };
+  const CASH = {
+    ...KEPT,
+    saleId: "sale-s7",
+    invoiceNumber: "S/7",
+    total: "150.00",
+    purpose: "advance" as const,
+    outcome: { kind: "given_back" as const, on: "2026-12-14" },
+  };
+  const ON_TABLE = {
+    ...F3,
+    waiting: false,
+    left: null,
+    correctiveGoes: null,
+    purpose: "advance" as const,
+    usedOn: { table: "Terrace 3" },
+  };
+  const ON_BILL = {
+    ...S118,
+    saleId: "sale-s9",
+    invoiceNumber: "S/9",
+    waiting: false,
+    left: null,
+    correctiveGoes: null,
+    usedOn: { table: null },
+  };
+  const ROWS = [KEPT, CASH, ON_TABLE, ON_BILL, S118];
+
+  const wideRows = (el: BookingsScreen) =>
+    [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
+      [...row.querySelectorAll("[data-test=payment-line], [data-test=payment-state]")].map((line) =>
+        line.textContent!.replace(/\s+/g, " ").trim(),
+      ),
+    );
+
+  it.each([
+    [
+      "en",
+      [
+        ["Deposit: Receipt S/2 · €1,000.00 · 7 Dec 2026", "Kept by the restaurant"],
+        ["Advance payment: Receipt S/7 · €150.00 · 7 Dec 2026", "Refunded in cash · 14 Dec 2026"],
+        ["Advance payment: Full invoice F/3 · €1,000.00 · 7 Dec 2026", "Used on Terrace 3's bill"],
+        ["Deposit: Receipt S/9 · €1,000.00 · 7 Dec 2026", "Used on a bill"],
+        ["Deposit: Receipt S/118 · €1,000.00 · 7 Dec 2026"],
+      ],
+    ],
+    [
+      "es",
+      [
+        [
+          esLine("payment.purpose_deposit", "payment.receipt", "S/2", "1000,00 €"),
+          es["payment.state_kept"],
+        ],
+        [
+          esLine("payment.purpose_advance", "payment.receipt", "S/7", "150,00 €"),
+          es["payment.state_given_back"].replace("{date}", "14 dic 2026"),
+        ],
+        [
+          esLine("payment.purpose_advance", "payment.full_invoice", "F/3", "1000,00 €"),
+          es["payment.state_on_table_bill"].replace("{table}", "Terrace 3"),
+        ],
+        [
+          esLine("payment.purpose_deposit", "payment.receipt", "S/9", "1000,00 €"),
+          es["payment.state_on_bill"],
+        ],
+        [esLine("payment.purpose_deposit", "payment.receipt", "S/118", "1000,00 €")],
+      ],
+    ],
+  ])(
+    "names each payment's kind, and under it what became of it, on a wide row (%s)",
+    async (language, expected) => {
+      setLocale(language);
+      const el = await mount(stubApi([{ ...ACME, payments: ROWS }]));
+      expect(wideRows(el)).toEqual(expected);
+    },
+  );
+
+  it("names what became of each payment on a phone row too, and nothing under one still waiting", async () => {
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi([{ ...ACME, payments: [KEPT, S118] }]),
+    });
+    host.style.inlineSize = "390px";
+    const tableOf = () => el.shadowRoot!.querySelector("wt-data-table");
+    await expect.poll(() => tableOf()?.hasAttribute("phone-rows")).toBe(true);
+    const table = tableOf()!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelectorAll("[part=booking-payment-line]").length)
+      .toBe(3);
+    const lines = [...table.shadowRoot!.querySelectorAll("[part=booking-payment-line]")].map(
+      (line) => line.textContent!.replace(/\s+/g, " ").trim(),
+    );
+    expect(lines).toEqual([
+      "Deposit: Receipt S/2 · €1,000.00 · 7 Dec 2026",
+      "Kept by the restaurant",
+      "Deposit: Receipt S/118 · €1,000.00 · 7 Dec 2026",
+    ]);
   });
 
   it("links the invoice number on a wide payment line", async () => {
@@ -257,6 +379,10 @@ describe("a booking's payments", () => {
         .shadowRoot!.querySelector("input")!;
       input.value = "1000.00";
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await chooseOption(
+        dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
+        "deposit",
+      );
       await dialog.updateComplete;
       return () => dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!;
     };
@@ -303,7 +429,14 @@ describe("a booking's payments", () => {
     input.value = "3500.00";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await dialog.updateComplete;
-    await chooseOption(dialog.shadowRoot!.querySelector("wt-segmented-control")!, "ticket");
+    await chooseOption(
+      dialog.shadowRoot!.querySelector("wt-segmented-control[name=purpose]")!,
+      "deposit",
+    );
+    await chooseOption(
+      dialog.shadowRoot!.querySelector("wt-segmented-control[name=invoice-kind]")!,
+      "ticket",
+    );
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment]")!.click();
     await flush(el);
     await dialog.updateComplete;

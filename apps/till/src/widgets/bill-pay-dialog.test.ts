@@ -915,7 +915,7 @@ it("keeps Cash for the chosen items when only the card reader's payment is refus
 });
 
 it.each([
-  ["en", "Charge is not available while a refund on the payment on account A/12 is under way."],
+  ["en", "Charge is not available while a refund on the advance payment A/12 is under way."],
   ["es", "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12."],
 ] as const)(
   "says in %s that only Charge waits for the advance's refund when Cash takes the chosen items",

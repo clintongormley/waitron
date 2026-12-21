@@ -28,6 +28,7 @@ import {
   makeFullInvoice,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { filedDescriptions } from "./testing/department-description.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -127,7 +128,7 @@ async function booking(tableId: string | null): Promise<string> {
 }
 
 function payment(invoice: unknown, amount = "1000.00", submissionId: string = randomUUID()) {
-  return { amount, receivedOn: "2026-12-05", invoice, submissionId };
+  return { amount, receivedOn: "2026-12-05", invoice, purpose: "deposit", submissionId };
 }
 
 async function record(bookingId: string, body: unknown) {
@@ -215,6 +216,52 @@ describe("a booking payment (E1)", () => {
         .from(bookingAdvances)
         .where(eq(bookingAdvances.bookingId, bookingId)),
     ).toEqual([{ advanceSaleId: saleId, by: venue.adminId }]);
+  });
+
+  it("files a deposit and an advance payment that differ only in purpose as the same sale: lines, operation description and totals", async () => {
+    const bookingId = await booking(await tableIn());
+    const filedFor = async (purpose: "deposit" | "advance") => {
+      const res = await record(bookingId, { ...payment({ kind: "ticket" }), purpose });
+      expect(res.status).toBe(201);
+      const { saleId } = res.json as { saleId: string };
+      const [sale] = await venue.db
+        .select({
+          total: sales.total,
+          vatBreakdown: sales.vatBreakdown,
+          supplyDay: sales.supplyDay,
+          source: sales.source,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      const lines = await venue.db
+        .select({
+          name: saleLines.name,
+          descriptions: saleLines.descriptions,
+          quantity: saleLines.quantity,
+          unitPrice: saleLines.unitPrice,
+          vatRate: saleLines.vatRate,
+          lineTotal: saleLines.lineTotal,
+          lineGross: saleLines.lineGross,
+          advanceRole: saleLines.advanceRole,
+        })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, saleId));
+      const invoice = { ...filedInvoiceOf(venue.db, saleId), number: null };
+      return {
+        sale,
+        lines,
+        invoice,
+        descriptions: filedDescriptions(venue, saleId),
+      };
+    };
+
+    const deposit = await filedFor("deposit");
+    const advance = await filedFor("advance");
+
+    expect(deposit.lines).toHaveLength(1);
+    expect(deposit.descriptions).toHaveLength(1);
+    expect(typeof deposit.descriptions[0]).toBe("string");
+    expect(advance).toEqual(deposit);
   });
 
   it("issues a ticket with the same figures and no customer", async () => {
@@ -325,6 +372,12 @@ describe("a booking payment (E1)", () => {
         issuedOn: "2026-12-07",
         total: "1000.00",
         kind: "full",
+        waiting: true,
+        left: "1000.00",
+        purpose: "deposit",
+        outcome: null,
+        correctiveGoes: "none",
+        usedOn: null,
       },
     ]);
   });
@@ -390,6 +443,12 @@ describe("emailing a booking's receipt made a full invoice", () => {
         issuedOn: "2026-12-08",
         total: "1000.00",
         kind: "full",
+        waiting: true,
+        left: "1000.00",
+        purpose: "deposit",
+        outcome: null,
+        correctiveGoes: "none",
+        usedOn: null,
       },
     ]);
 

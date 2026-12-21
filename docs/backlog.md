@@ -211,6 +211,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A447. A part payment whose payer wants a receipt is an advance.** Fiscal: the owner lands it.
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
+- **A2178. Take a booking's deposit or advance payment on Waitron's card reader, then offer Refund to card on No-show, Cancel and Refund** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
+
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
   [Detail](backlog/fiscal.md#decisions-and-deliberate-limits) _2026-10-12: the product no longer asks for consent at all — A231q's tasks C1a and C1b
   removed it on the owner's 2026-10-09 answer. Until 2026-10-12 this entry asked

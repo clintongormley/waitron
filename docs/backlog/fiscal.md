@@ -21,7 +21,10 @@ adds it, and a receipt's replacement must then try it before the issuing till's 
 Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
 (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
 (`apps/server/src/bill-advances.ts`). Nor is the receipt of a booking payment recorded on the
-dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). Nor is a paid or
+dashboard, unless staff email it from the booking (`apps/server/src/booking-advance.ts`). The
+correction No-show or Cancel files for it is listed in Find a bill but never printed, and emailed only
+when that payment's receipt or invoice went by email and the box can send email then
+(`apps/server/src/booking-advance-outcome.ts`). Nor is a paid or
 0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
 printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
 or cancellation receipt listed or printed again when its print gave up, while a
@@ -182,8 +185,14 @@ it in `booking_advances`. On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
 moves no money); a take-off is final, and a refund of it is refused `bill.refund_of_advance`. When
 the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
-€0.00 and the difference stays declared on the payment's own invoice. Piece 5 owns giving the
-difference back (`correctAdvance`, `advance_outcomes`) and a no-show's payment; D4's tip choice is
+€0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
+booking whose payment is still waiting file the corrective that takes it to zero, recorded in
+`advance_outcomes` as kept or given back. Printing a Dashboard booking filing (Keep's corrected
+receipt, Record a payment's receipt) on a venue receipt printer is piece 5a-p (owner, 2026-12-20:
+"Main printer, automatic. but we should have a setting for a receipt printer and an invoice printer
+for the venue"). Piece 5 still owes giving the difference back
+(`correctAdvance`), a whole Give back on a waiting payment, Complete for a booked booking whose
+payment a bill took off, and recording the VAT given back with the workbook's columns; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
@@ -192,7 +201,7 @@ arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with ever
 already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is piece 5, giving back the part of a booking's payment the meal did not use. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back the part of a booking's payment the meal did not use, or the whole of a waiting one, and the VAT given back. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 

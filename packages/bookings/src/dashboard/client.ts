@@ -37,6 +37,31 @@ export interface BookingPayment {
   issuedOn: string;
   total: string;
   kind: "ticket" | "full";
+  /** No bill holds it and its correctives leave something. */
+  waiting: boolean;
+  /** What its correctives leave, while it is waiting. */
+  left: string | null;
+  purpose: "deposit" | "advance";
+  /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
+  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  /** While it is waiting on a booking No-show or Cancel can still close, whether that corrective
+   * would be emailed to the guest; null otherwise. */
+  correctiveGoes: "email" | "none" | null;
+  /** The bill that took it off, by its table's name (null when it names none). */
+  usedOn: { table: string | null } | null;
+}
+
+/** A waiting payment as a No-show or Cancel confirmation named it. */
+export interface ConfirmedPayment {
+  saleId: string;
+  amount: string;
+  invoiceNumber: string;
+}
+
+/** A No-show's or Cancel's answer: each payment it credited, and whether an email of its corrective
+ * is on its way. */
+export interface CloseAnswer {
+  correctives: { saleId: string; emailed: boolean }[];
 }
 
 export interface BookingPaymentInput {
@@ -45,6 +70,7 @@ export interface BookingPaymentInput {
   /** `YYYY-MM-DD`. */
   receivedOn: string;
   invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipient };
+  purpose: "deposit" | "advance";
   /** One per opening of Record a payment, so a retry records the payment once. */
   submissionId: string;
 }
@@ -115,12 +141,21 @@ export class BookingApi {
     return this.#request<{ tabId: string }>(`/management-api/bookings/${id}/seat`, "POST", req);
   }
 
-  cancelBooking(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/cancel`, "POST");
+  /** `payments` are those the confirmation named, `[]` when it asked nothing; `deposit` goes with
+   * any it named. */
+  cancelBooking(
+    id: string,
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+  ): Promise<CloseAnswer> {
+    return this.#request<CloseAnswer>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
 
-  markNoShow(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/no-show`, "POST");
+  /** As {@link cancelBooking}. */
+  markNoShow(
+    id: string,
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+  ): Promise<CloseAnswer> {
+    return this.#request<CloseAnswer>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 
   completeBooking(id: string): Promise<void> {

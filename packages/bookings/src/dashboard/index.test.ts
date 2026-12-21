@@ -85,6 +85,7 @@ describe("BOOKINGS_DASHBOARD contribution", () => {
       render(handle.render(), container);
       const screen = container.querySelector<BookingsScreen>("dashboard-bookings-screen")!;
       await screen.updateComplete;
+      expect(screen.permissionContinuation?.snapshot().permissions).toBe(permissions);
       expect(screen.lookupAddress !== undefined).toBe(offered);
       if (offered) {
         await screen.lookupAddress!({ kind: "available" }, new AbortController().signal);

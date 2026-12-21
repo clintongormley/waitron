@@ -84,6 +84,22 @@ test("names the followed choice alongside the hint and error until a choice is f
   expect(await focusFirstInvalid(host)).toBe(buttons(el)[1]);
 });
 
+test.each([false, true])(
+  "draws the error on its own line below the choices, hint=%s",
+  async (hint) => {
+    host.style.width = "900px";
+    const el = await setup();
+    el.value = "";
+    el.hint = hint ? "Controls ordering." : "";
+    el.error = "Choose the kind of payment.";
+    await el.updateComplete;
+    const error = el.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+    const choices = group(el).getBoundingClientRect();
+    expect(error.top).toBeGreaterThanOrEqual(choices.bottom);
+    expect(error.left).toBe(choices.left);
+  },
+);
+
 test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) => {
   const el = await (inherits ? setupInheritance() : setup());
   host.style.padding = "10px";
@@ -721,6 +737,23 @@ test("hides a repeated visible label while keeping the group named and keyboard-
 test("draws its label by default", async () => {
   const el = await setup();
   expect(el.shadowRoot!.querySelector(".label")?.textContent).toBe("Ordered on its own by");
+});
+
+test("a required group draws the shared red star 4 px after its label and says it is required", async () => {
+  const el = await setup();
+  host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  const group = el.shadowRoot!.querySelector('[role="radiogroup"]')!;
+  expect(el.shadowRoot!.querySelector("[data-required]")).toBeNull();
+  expect(group.hasAttribute("aria-required")).toBe(false);
+  el.required = true;
+  await el.updateComplete;
+  const mark = el.shadowRoot!.querySelector(".label [data-required]")!;
+  expect(mark.textContent).toBe("*");
+  expect(mark.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(mark).color).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(mark).marginInlineStart).toBe("4px");
+  expect(group.getAttribute("aria-required")).toBe("true");
+  expect(group.getAttribute("aria-label")).toBe("Ordered on its own by");
 });
 
 test("turning equal segments off measures the row again, so the choices stay inside the control", async () => {

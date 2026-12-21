@@ -325,7 +325,7 @@ describe("formatCategorySalesPage", () => {
     expect(es.join("\n")).not.toContain("Directamente en No registrada");
   });
 
-  it("names Payments on account, in English and in Spanish", () => {
+  it("names Advance payments, in English and in Spanish", () => {
     const report = sampleReport({
       tree: [
         node({
@@ -337,8 +337,8 @@ describe("formatCategorySalesPage", () => {
         }),
       ],
     });
-    expect(lineFor(page({ report }), "Payments on account")).toMatch(
-      /^Payments on account +-€10\.00 +-€9\.09$/,
+    expect(lineFor(page({ report }), "Advance payments")).toMatch(
+      /^Advance payments +-€10\.00 +-€9\.09$/,
     );
     expect(lineFor(page({ report, locale: "es-ES" }), "Pagos a cuenta")).toMatch(
       /^Pagos a cuenta +-10,00 € +-9,09 €$/,

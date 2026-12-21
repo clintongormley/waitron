@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1c6ef453-630b-439b-a19a-77a69ac36023",
+  "id": "f36aa3f3-7164-4b3b-beae-1a9cb953b2b8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "bookings": {
@@ -218,6 +218,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -292,7 +299,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "booking_advances_purpose_ck": {
+          "name": "booking_advances_purpose_ck",
+          "value": "\"booking_advances\".\"purpose\" in ('deposit', 'advance')"
+        }
+      }
     }
   },
   "views": {},

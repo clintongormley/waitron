@@ -886,7 +886,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
   party shows its name, otherwise each of its tables' saved names in full, joined by a comma:
   `Table 4, Table 5` (`partyDisplayName`); paper adds both, `Ana · Table 4, Table 5`. A bill
-  advance's line names nothing: "Payment on account" / «Pago a cuenta», the same Spanish words
+  advance's line names nothing: "Advance payment" / «Pago a cuenta», the same Spanish words
   being its filing description, and its receipt's header names no table or order, on paper and on
   its A4 copy; a booking payment keeps its date and guests. Everywhere else a single table is
   its long name exactly as the venue saved it, with no word for table added in any language: the

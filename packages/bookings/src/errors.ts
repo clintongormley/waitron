@@ -9,6 +9,8 @@ declare module "@waitron/shared" {
     "booking.invalid": { partySize: number } | { field: "contactName" };
     /** A lifecycle move the reservation's status does not allow. */
     "booking.invalid_transition": { bookingId: string };
+    /** The booking's waiting payments are not the ones a No-show or Cancel confirmation named. */
+    "booking.payments_changed": Record<string, never>;
     /** Seating named no table and the booking has none assigned. */
     "booking.table_required": Record<string, never>;
     "booking.table_off_layout": { field: "tableId"; layoutName: string };

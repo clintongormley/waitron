@@ -13,6 +13,7 @@ import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ResourceChange } from "@waitron/shared";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { createBooking, updateBooking, cancelBooking } from "./bookings.js";
+import { UNPAID_CLOSER } from "./testing/fake-core.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { readFileSync, readdirSync } from "node:fs";
@@ -116,7 +117,7 @@ describe("booking change interests", () => {
         },
       ]);
       events.length = 0;
-      await withTransaction(suite.db, (tx) => cancelBooking(tx, id));
+      await withTransaction(suite.db, (tx) => cancelBooking(tx, id, UNPAID_CLOSER));
       expect(events).toEqual([
         {
           resources: [
@@ -166,6 +167,7 @@ describe("booking change interests", () => {
             recordedBy: personId,
             submissionId: randomUUID(),
             fingerprint: "seeded",
+            purpose: "deposit",
           })
           .returning({ id: bookingAdvances.id }),
       );

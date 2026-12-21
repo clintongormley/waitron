@@ -106,25 +106,47 @@ describe("BookingApi — bookings", () => {
     });
   });
 
-  it("cancelBooking POSTs .../cancel and resolves undefined on a 204", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
+  const named = [{ saleId: "s-1", amount: "40.00", invoiceNumber: "F/1" }];
+
+  it("cancelBooking POSTs .../cancel with the payments it names and resolves each corrective's email", async () => {
+    const answer = { correctives: [{ saleId: "s-1", emailed: false }] };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     await expect(
-      api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1"),
-    ).resolves.toBeUndefined();
+      api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", { payments: [] }),
+    ).resolves.toEqual(answer);
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/cancel", {
       method: "POST",
       credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: [] }),
     });
   });
 
-  it("markNoShow POSTs .../no-show and resolves undefined on a 204", async () => {
+  it("cancelBooking sends the deposit choice with the payments", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
+    await api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", {
+      payments: named,
+      deposit: "give_back",
+    });
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/cancel", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: named, deposit: "give_back" }),
+    });
+  });
+
+  it("markNoShow POSTs .../no-show with the payments it names and resolves each corrective's email", async () => {
+    const answer = { correctives: [{ saleId: "s-1", emailed: true }] };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     await expect(
-      api(fetchImpl as unknown as typeof fetch).markNoShow("bk-1"),
-    ).resolves.toBeUndefined();
+      api(fetchImpl as unknown as typeof fetch).markNoShow("bk-1", { payments: named }),
+    ).resolves.toEqual(answer);
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/no-show", {
       method: "POST",
       credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: named }),
     });
   });
 
@@ -229,6 +251,7 @@ describe("BookingApi — a booking's payments", () => {
       amount: "1000.00",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" as const },
+      purpose: "deposit" as const,
       submissionId: "11111111-1111-4111-8111-111111111111",
     };
     expect(

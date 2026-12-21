@@ -3560,7 +3560,7 @@ describe("a deposit's cash the ticket took off", () => {
     ],
     [
       refused("invoice_correction.advance_money_left", { money: "22.00", invoiceNumber: "A/90" }),
-      `The payment on account A/90, taken off first, still holds ${formatMoney("22.00", "en")}.`,
+      `The advance payment A/90, taken off first, still holds ${formatMoney("22.00", "en")}.`,
     ],
   ])("says what money the box says the cash waits for (%o)", async (refusal, said) => {
     const api = fakeApi();

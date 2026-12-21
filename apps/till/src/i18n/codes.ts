@@ -904,7 +904,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Aínda quedan {money} por devolver dos pagamentos da conta.",
   },
   "invoice_correction.advance_money_left": {
-    en: "The payment on account {invoiceNumber}, taken off first, still holds {money}.",
+    en: "The advance payment {invoiceNumber}, taken off first, still holds {money}.",
     es: "El pago a cuenta {invoiceNumber}, descontado antes, aún tiene {money}.",
     "ca-ES":
       "Del pagament a compte {invoiceNumber}, que s’ha descomptat primer, encara queden {money} per retornar.",
@@ -1017,7 +1017,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O provedor da tarxeta non fixo a devolución. Non se devolveu ese importe.",
   },
   "give_back.paid_by_advance": {
-    en: "The payment on account {invoiceNumber} paid for this.",
+    en: "The advance payment {invoiceNumber} paid for this.",
     es: "El pago a cuenta {invoiceNumber} pagó esto.",
     "ca-ES": "El plat es va pagar a compte ({invoiceNumber}).",
     "gl-ES": "Este prato pagouse co pagamento á conta {invoiceNumber}.",
@@ -1390,7 +1390,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A devolución ten que quedar rexistrada no tícket ou na factura cando se faga.",
   },
   "tender.refund_of_advance": {
-    en: "This ticket or invoice{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
+    en: "This ticket or invoice{invoiceNumber} is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
       "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
@@ -1398,7 +1398,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Este tícket ou factura{invoiceNumber} corresponde a un pagamento á conta. Agora non se poden devolver desde el cartos por pratos ou por cortesía. O importe pagado de máis, se o hai, pódese devolver.",
   },
   "bill.refund_of_advance": {
-    en: "This payment was taken on account and has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
+    en: "This advance payment has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
     "ca-ES":
       "El pagament es va cobrar a compte i té el seu propi tiquet o factura{invoiceNumber}. No es pot retornar des del compte.",
@@ -1406,7 +1406,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Este pagamento cobrouse á conta e ten o seu propio tícket ou factura{invoiceNumber}. Non se pode devolver desde a conta.",
   },
   "advance.taken_off_final_invoice": {
-    en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    en: "This advance payment was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
       "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
@@ -1438,7 +1438,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Hai outra conta aberta nesta mesa.",
   },
   "advance.correction_open": {
-    en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
+    en: "The receipt cannot be issued while a refund on the advance payment{invoiceNumber} is under way.",
     es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
       "No es pot emetre el tiquet mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
@@ -2074,7 +2074,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
 const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText> = {
   "advance.correction_open": {
-    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way.",
+    en: "Charge is not available while a refund on the advance payment{invoiceNumber} is under way.",
     es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
       "No es pot cobrar amb el lector mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
@@ -2201,7 +2201,7 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string } & Regio
 /** `sale.correction_scope_invalid`'s words by its `reason` where it is not about the dishes chosen. */
 const CORRECTION_SCOPE_INVALID: Record<string, { en: string; es: string } & RegionalStaffText> = {
   nothing_to_reverse: {
-    en: "This receipt or invoice takes off no payment on account.",
+    en: "This receipt or invoice takes off no advance payment.",
     es: "Este ticket o factura no descuenta ningún pago a cuenta.",
     "ca-ES": "Al tiquet o a la factura no s’hi ha descomptat cap pagament a compte.",
     "ca-ES-valencia": "En el tiquet o en la factura no s’ha descomptat cap pagament a compte.",
@@ -2288,7 +2288,7 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
     "gl-ES": "Unha devolución con tarxeta deste tícket segue á espera do provedor de pagamentos.",
   },
   advance_taken_off: {
-    en: "This payment on account was already taken off the table's bill, so it cannot become a full invoice.",
+    en: "This advance payment was already taken off the table's bill, so it cannot become a full invoice.",
     es: "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
     "ca-ES":
       "El pagament a compte ja s’ha descomptat del compte de la taula i no es pot convertir en factura completa.",
@@ -2365,7 +2365,7 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+  en: "This advance payment was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
     "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
@@ -2432,7 +2432,7 @@ export function codeHasWords(code: string): boolean {
 }
 
 const PAID_BY_ADVANCES = {
-  en: "The payments on account {invoiceNumbers} paid for this.",
+  en: "The advance payments {invoiceNumbers} paid for this.",
   es: "Los pagos a cuenta {invoiceNumbers} pagaron esto.",
   "ca-ES": "El plat es va pagar amb els pagaments a compte {invoiceNumbers}.",
   "gl-ES": "Este prato pagouse cos pagamentos á conta {invoiceNumbers}.",

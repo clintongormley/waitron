@@ -68,8 +68,9 @@ export interface BookedParty {
 }
 
 /** A party of 40 at a fresh table booked for `daysAgo` days before the venue's day, `dinner` ×
- * `quantity` sent, and the booking's €1,000.00 payment issued as a full invoice to Acme SL (or a
- * ticket) and linked to it, as the bookings module's `recordBookingAdvance` does. */
+ * `quantity` sent, and the booking's payment of `amount` (€1,000.00 unless given) issued as a full
+ * invoice to Acme SL (or a ticket) and linked to it, as the bookings module's
+ * `recordBookingAdvance` does. */
 export async function bookedParty(
   at: AdvanceVenue,
   dinner: GroupDinner,
@@ -78,6 +79,7 @@ export async function bookedParty(
     daysAgo?: number;
     invoice?: "full" | "ticket";
     contactName?: string;
+    amount?: string;
   } = {},
 ): Promise<BookedParty> {
   const { venue } = at;
@@ -105,6 +107,19 @@ export async function bookedParty(
     await fireAll(tx, venue.cfg, tabId);
     return { tableId: table.id, bookingId: booking!.id, billId: tabId };
   });
+  const saleId = await issueBookingPayment(at, { bookingId, tableId, day }, opts);
+  return { billId, tableId, bookingId, advanceSaleId: saleId };
+}
+
+/** Another payment of `amount` (€1,000.00 unless given) on the booking, issued and linked as
+ * {@link bookedParty} issues its first; the payment's sale id. */
+export async function issueBookingPayment(
+  at: AdvanceVenue,
+  booking: { bookingId: string; tableId: string; day: string },
+  opts: { invoice?: "full" | "ticket"; amount?: string } = {},
+): Promise<string> {
+  const { venue } = at;
+  const { bookingId, tableId, day } = booking;
   const services = bookingAdvanceServices(venue.cfg, {
     admission: testTradingAdmission(),
     backend: venue.backend,
@@ -114,7 +129,7 @@ export async function bookedParty(
     const issued = await services.issueBookingAdvance(tx, {
       bookingId,
       tableId,
-      amount: decimal("1000.00"),
+      amount: decimal(opts.amount ?? "1000.00"),
       receivedOn: day,
       bookingDate: day,
       partySize: 40,
@@ -130,8 +145,9 @@ export async function bookedParty(
       recordedBy: venue.adminId,
       submissionId: randomUUID(),
       fingerprint: "seeded",
+      purpose: "deposit",
     });
     return issued;
   });
-  return { billId, tableId, bookingId, advanceSaleId: saleId };
+  return saleId;
 }

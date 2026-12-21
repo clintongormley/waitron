@@ -8,6 +8,7 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
+import { AppError } from "@waitron/shared";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import type { ModuleRouteContext } from "@waitron/module";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
@@ -188,9 +189,9 @@ describe("Bookings API (routes, gates and request screens)", () => {
         "POST",
         `/management-api/bookings/${id}/${action}`,
         managerCookie,
-        {},
+        action === "cancel" || action === "no-show" ? { payments: [] } : {},
       );
-      expect(moved.status).toBe(action === "seat" ? 200 : 204);
+      expect(moved.status).toBe(action === "complete" ? 204 : 200);
       const before = await listOn(app, managerCookie, "2026-08-20");
       const res = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, {
         partySize: 6,
@@ -275,28 +276,28 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(seated?.status).toBe("seated");
   });
 
-  it("cancels a booking (204) and reflects it in the day list", async () => {
+  it("cancels a booking (200) and reflects it in the day list", async () => {
     const { ctx, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
     const id = await createBooking(app, managerCookie);
-    const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {});
-    expect(res.status).toBe(204);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {
+      payments: [],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [] });
     const row = (await listOn(app, managerCookie, "2026-08-20")).find((r) => r.id === id);
     expect(row?.status).toBe("cancelled");
   });
 
-  it("marks a booking no-show (204)", async () => {
+  it("marks a booking no-show (200)", async () => {
     const { ctx, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
     const id = await createBooking(app, managerCookie);
-    const res = await send(
-      app,
-      "POST",
-      `/management-api/bookings/${id}/no-show`,
-      managerCookie,
-      {},
-    );
-    expect(res.status).toBe(204);
+    const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
+      payments: [],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [] });
     const row = (await listOn(app, managerCookie, "2026-08-20")).find((r) => r.id === id);
     expect(row?.status).toBe("no_show");
   });
@@ -345,10 +346,14 @@ describe("Bookings API (routes, gates and request screens)", () => {
       await send(app, "POST", `/management-api/bookings/${id}/seat`, staffCookie, {}),
     );
     await expect403(
-      await send(app, "POST", `/management-api/bookings/${id}/cancel`, staffCookie, {}),
+      await send(app, "POST", `/management-api/bookings/${id}/cancel`, staffCookie, {
+        payments: [],
+      }),
     );
     await expect403(
-      await send(app, "POST", `/management-api/bookings/${id}/no-show`, staffCookie, {}),
+      await send(app, "POST", `/management-api/bookings/${id}/no-show`, staffCookie, {
+        payments: [],
+      }),
     );
     await expect403(
       await send(app, "POST", `/management-api/bookings/${id}/complete`, staffCookie, {}),
@@ -435,7 +440,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
       "POST",
       `/management-api/bookings/${absent}/cancel`,
       managerCookie,
-      {},
+      { payments: [] },
     );
     expect(res.status).toBe(404);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({
@@ -596,6 +601,7 @@ describe("Bookings API: a booking's payments", () => {
     amount: "1000.00",
     receivedOn: "2026-12-05",
     invoice: { kind: "full", recipient: ACME },
+    purpose: "deposit",
   };
   const e1 = () => ({ ...E1, submissionId: randomUUID() });
 
@@ -641,8 +647,46 @@ describe("Bookings API: a booking's payments", () => {
         issuedOn: "2026-12-07",
         total: "1000.00",
         kind: "full",
+        waiting: true,
+        left: "1000.00",
+        purpose: "deposit",
+        outcome: null,
+        correctiveGoes: "none",
+        usedOn: null,
       },
     ]);
+  });
+
+  it("records an advance payment's purpose and lists it, asking core for the same sale as a deposit", async () => {
+    const { ctx, core, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const deposit = await acmeBooking(app, managerCookie);
+    const advance = await acmeBooking(app, managerCookie);
+    for (const [id, purpose] of [
+      [deposit, "deposit"],
+      [advance, "advance"],
+    ] as const) {
+      const res = await send(
+        app,
+        "POST",
+        `/management-api/bookings/${id}/payments`,
+        managerCookie,
+        { ...e1(), purpose },
+      );
+      expect(res.status).toBe(201);
+    }
+    const listed = (await (
+      await send(app, "GET", "/management-api/bookings?date=2026-12-14", managerCookie)
+    ).json()) as { id: string; payments: { purpose: string }[] }[];
+    expect(listed.find((b) => b.id === deposit)!.payments.map((p) => p.purpose)).toEqual([
+      "deposit",
+    ]);
+    expect(listed.find((b) => b.id === advance)!.payments.map((p) => p.purpose)).toEqual([
+      "advance",
+    ]);
+    const [first, second] = core.issued;
+    expect(second).toEqual({ ...first, bookingId: advance });
+    expect(first).not.toHaveProperty("purpose");
   });
 
   it("refuses a person without booking.manage and issues nothing", async () => {
@@ -669,6 +713,10 @@ describe("Bookings API: a booking's payments", () => {
     ["invoice", { invoice: { kind: "receipt" } }],
     ["invoice.recipient", { invoice: { kind: "full" } }],
     ["submissionId", { submissionId: "1" }],
+    ["purpose", { purpose: undefined }],
+    ["purpose", { purpose: null }],
+    ["purpose", { purpose: "tip" }],
+    ["purpose", { purpose: "Deposit" }],
   ] as const)("refuses a bad %s and issues nothing", async (field, change) => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
@@ -801,5 +849,220 @@ describe("Bookings API: a booking's payments", () => {
       error: { code: "management.request_invalid", params: { field: "recipient" } },
     });
     expect(core.emailed).toEqual([]);
+  });
+});
+
+describe("Bookings API: no-show and cancel with a waiting payment", () => {
+  const ticket = () => ({
+    amount: "40.00",
+    receivedOn: "2026-08-10",
+    invoice: { kind: "ticket" },
+    purpose: "deposit",
+    submissionId: randomUUID(),
+  });
+
+  async function paidBooking() {
+    const venue = await setupVenue();
+    const filings: string[] = [];
+    const withIssuance = venue.core.bookingAdvances.withIssuance;
+    venue.core.bookingAdvances.withIssuance = (db, fn) => {
+      filings.push("withIssuance");
+      return withIssuance(db, fn);
+    };
+    const app = mountApp(venue.ctx);
+    const id = await createBooking(app, venue.managerCookie);
+    const paid = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/payments`,
+      venue.managerCookie,
+      ticket(),
+    );
+    expect(paid.status).toBe(201);
+    const { saleId } = (await paid.json()) as { saleId: string };
+    filings.length = 0;
+    const listed = (await listOn(app, venue.managerCookie, "2026-08-20")).find((r) => r.id === id)!;
+    const payments = (
+      listed as unknown as { payments: { saleId: string; left: string; invoiceNumber: string }[] }
+    ).payments.map(({ saleId, left, invoiceNumber }) => ({ saleId, amount: left, invoiceNumber }));
+    const statusOf = async () =>
+      (await listOn(app, venue.managerCookie, "2026-08-20")).find((r) => r.id === id)!.status;
+    return { ...venue, app, id, saleId, payments, filings, statusOf };
+  }
+
+  const sessionOf = (cookie: string) => cookie.split("=")[1]!;
+
+  it("no-show with keep credits the waiting payment as kept, for the signed-in manager, inside the seat's withIssuance", async () => {
+    const { app, core, id, saleId, payments, filings, managerCookie, managerId, statusOf } =
+      await paidBooking();
+    const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
+      payments,
+      deposit: "keep",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(filings).toEqual(["withIssuance"]);
+    expect(core.credited).toEqual([
+      {
+        saleIds: [saleId],
+        payments,
+        outcome: "kept",
+        authz: { managementSessionId: sessionOf(managerCookie) },
+        personId: managerId,
+      },
+    ]);
+    expect(await statusOf()).toBe("no_show");
+  });
+
+  it.each(["cancel", "no-show"])(
+    "%s naming payments with no choice, or one it does not know, is refused field deposit and stays booked",
+    async (verb) => {
+      const { app, core, id, payments, managerCookie, statusOf, filings } = await paidBooking();
+      for (const body of [
+        { payments },
+        { payments, deposit: null },
+        { payments, deposit: "maybe" },
+      ]) {
+        const res = await send(
+          app,
+          "POST",
+          `/management-api/bookings/${id}/${verb}`,
+          managerCookie,
+          body,
+        );
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({
+          error: { code: "management.request_invalid", params: { field: "deposit" } },
+        });
+      }
+      expect(filings).toEqual([]);
+      expect(core.credited).toEqual([]);
+      expect(await statusOf()).toBe("booked");
+    },
+  );
+
+  it.each(["cancel", "no-show"])(
+    "%s answers whether each corrective's email went, as core reports it",
+    async (verb) => {
+      const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
+      const credit = core.bookingAdvances.creditBookingAdvances;
+      core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
+        (await credit(tx, req)).map((each) => ({ ...each, emailed: true }));
+      const res = await send(app, "POST", `/management-api/bookings/${id}/${verb}`, managerCookie, {
+        payments,
+        deposit: "keep",
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: true }] });
+    },
+  );
+
+  it("no-show with give_back credits it as given_back", async () => {
+    const { app, core, id, saleId, payments, managerCookie, managerId, statusOf } =
+      await paidBooking();
+    const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
+      payments,
+      deposit: "give_back",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(core.credited).toEqual([
+      {
+        saleIds: [saleId],
+        payments,
+        outcome: "given_back",
+        authz: { managementSessionId: sessionOf(managerCookie) },
+        personId: managerId,
+      },
+    ]);
+    expect(await statusOf()).toBe("no_show");
+  });
+
+  it("cancel with give_back credits it as given_back", async () => {
+    const { app, core, id, saleId, payments, managerCookie, managerId, statusOf } =
+      await paidBooking();
+    const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {
+      payments,
+      deposit: "give_back",
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(core.credited).toMatchObject([{ saleIds: [saleId], outcome: "given_back" }]);
+    expect(core.credited).toMatchObject([
+      { authz: { managementSessionId: sessionOf(managerCookie) }, personId: managerId },
+    ]);
+    expect(await statusOf()).toBe("cancelled");
+  });
+
+  it.each([
+    "sale.correction_not_admitted",
+    "sale.correction_history_unusable",
+    "invoice_correction.already_open",
+    "fiscal.fingerprint_mismatch",
+    "fiscal.chain_handed_over",
+  ])("a filing refused %s answers 409 and leaves it booked", async (code) => {
+    const { app, core, id, payments, managerCookie, statusOf } = await paidBooking();
+    core.bookingAdvances.creditBookingAdvances = () =>
+      Promise.reject(new AppError(code as never, {} as never));
+    const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
+      payments,
+      deposit: "keep",
+    });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(code);
+    expect(await statusOf()).toBe("booked");
+  });
+  it("a close naming payments other than those waiting answers 409 booking.payments_changed and stays booked", async () => {
+    const { app, core, id, payments, managerCookie, statusOf } = await paidBooking();
+    for (const [verb, body] of [
+      ["no-show", { payments: [] }],
+      ["no-show", { payments: [{ ...payments[0]!, amount: "30.00" }], deposit: "keep" }],
+      ["cancel", { payments: [{ ...payments[0]!, invoiceNumber: "F/9" }], deposit: "keep" }],
+    ] as const) {
+      const res = await send(
+        app,
+        "POST",
+        `/management-api/bookings/${id}/${verb}`,
+        managerCookie,
+        body,
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: { code: "booking.payments_changed", params: {} } });
+    }
+    expect(core.credited).toEqual([]);
+    expect(await statusOf()).toBe("booked");
+  });
+
+  it.each([
+    ["no-show", "unexpected", "body"],
+    ["no-show", 7, "body"],
+    ["cancel", [], "body"],
+    ["no-show", undefined, "payments"],
+    ["no-show", {}, "payments"],
+    ["cancel", { payments: {} }, "payments"],
+    ["cancel", { payments: [null] }, "payments"],
+    ["cancel", { payments: [{ saleId: "s", amount: "40", invoiceNumber: "F/1" }] }, "payments"],
+    ["cancel", { payments: [{ saleId: "s", amount: "40.00" }] }, "payments"],
+    ["cancel", { payments: [{ amount: "40.00", invoiceNumber: "F/1" }] }, "payments"],
+    ["cancel", { payments: [], deposit: "keep" }, "deposit"],
+    ["cancel", { payments: [], deposit: null }, "deposit"],
+    ["no-show", { payments: [], deposit: "keep" }, "deposit"],
+    ["no-show", { payments: [], deposit: null }, "deposit"],
+  ])("%s with the body %j is refused field %s and stays booked", async (verb, body, field) => {
+    const { app, core, id, managerCookie, statusOf, filings } = await paidBooking();
+    const res = await send(
+      app,
+      "POST",
+      `/management-api/bookings/${id}/${verb}`,
+      managerCookie,
+      body,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+    expect(filings).toEqual([]);
+    expect(core.credited).toEqual([]);
+    expect(await statusOf()).toBe("booked");
   });
 });

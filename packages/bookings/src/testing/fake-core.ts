@@ -6,7 +6,9 @@
 //
 // Its booking-payment verbs (apps/server/src/booking-advance.ts) record what they are asked; an
 // issue writes a bare `sales` row in series "F" with no fiscal record, so `booking_advances` can
-// name it, and a description reads that row as left untouched.
+// name it, a description reads that row as left untouched until a credit names it (its corrective
+// then dated 2026-12-07, and never emailed nor taken off by a bill), and a credit refuses as core
+// does unless the waiting payments are exactly those confirmed.
 //
 // `table.inactive`/`tab.already_open` are apps/server's codes, declared here so the package's
 // production errors.ts does not claim them.
@@ -25,7 +27,12 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import type { CoreServices, IssueBookingAdvanceRequest } from "@waitron/module";
+import type {
+  CoreServices,
+  CreditBookingAdvancesRequest,
+  IssueBookingAdvanceRequest,
+} from "@waitron/module";
+import type { BookingCloser } from "../bookings.js";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
@@ -43,15 +50,49 @@ let nextOrderNumber = 0;
 export interface FakeCore extends CoreServices {
   issued: IssueBookingAdvanceRequest[];
   emailed: { saleId: string; requestKey: string; personId: string; recipient: string }[];
+  credited: CreditBookingAdvancesRequest[];
 }
 
 export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const issued: IssueBookingAdvanceRequest[] = [];
   const emailed: FakeCore["emailed"] = [];
+  const credited: CreditBookingAdvancesRequest[] = [];
+  const creditOf = (saleId: string) => credited.find((req) => req.saleIds.includes(saleId));
+  const isCredited = (saleId: string) => creditOf(saleId) !== undefined;
   const kinds = new Map<string, "ticket" | "full">();
+  const describe = async (
+    tx: Transaction,
+    saleIds: readonly string[],
+    correctiveFor?: ReadonlySet<string>,
+  ) => {
+    const rows = await tx
+      .select({ id: sales.id, number: sales.invoiceNumber, total: sales.total })
+      .from(sales)
+      .where(inArray(sales.id, [...saleIds]));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return saleIds.map((saleId) => {
+      const row = byId.get(saleId)!;
+      const total = centsToDecimal(row.total);
+      return {
+        saleId,
+        documentSaleId: saleId,
+        invoiceNumber: `F/${row.number}`,
+        issuedOn: "2026-12-07",
+        total,
+        kind: kinds.get(saleId) ?? ("ticket" as const),
+        waiting: !isCredited(saleId),
+        left: isCredited(saleId) ? null : total,
+        outcome: isCredited(saleId) ? { kind: creditOf(saleId)!.outcome, on: "2026-12-07" } : null,
+        correctiveGoes:
+          isCredited(saleId) || correctiveFor?.has(saleId) === false ? null : ("none" as const),
+        usedOn: null,
+      };
+    });
+  };
   return {
     issued,
     emailed,
+    credited,
     bookingAdvances: {
       withIssuance: (db, fn) => withTransaction(db, fn),
       async issueBookingAdvance(tx, req) {
@@ -90,23 +131,25 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         kinds.set(sale!.id, req.invoice.kind);
         return { saleId: sale!.id };
       },
-      async describeAdvances(tx, saleIds) {
-        const rows = await tx
-          .select({ id: sales.id, number: sales.invoiceNumber, total: sales.total })
-          .from(sales)
-          .where(inArray(sales.id, [...saleIds]));
-        const byId = new Map(rows.map((row) => [row.id, row]));
-        return saleIds.map((saleId) => {
-          const row = byId.get(saleId)!;
-          return {
-            saleId,
-            documentSaleId: saleId,
-            invoiceNumber: `F/${row.number}`,
-            issuedOn: "2026-12-07",
-            total: centsToDecimal(row.total),
-            kind: kinds.get(saleId) ?? "ticket",
-          };
-        });
+      describeAdvances: describe,
+      async creditBookingAdvances(tx, req) {
+        const waiting = (await describe(tx, req.saleIds)).filter((payment) => payment.waiting);
+        const named = new Map(req.payments.map((payment) => [payment.saleId, payment]));
+        const confirmed =
+          named.size === req.payments.length &&
+          named.size === waiting.length &&
+          waiting.every((payment) => {
+            const shown = named.get(payment.saleId);
+            return shown?.amount === payment.left && shown.invoiceNumber === payment.invoiceNumber;
+          });
+        if (!confirmed) throw new AppError("booking.payments_changed", {});
+        if (waiting.length === 0) return [];
+        credited.push(req);
+        return waiting.map(({ saleId }) => ({
+          saleId,
+          correctiveSaleId: randomUUID(),
+          emailed: false,
+        }));
       },
       async emailBookingAdvance(_tx, saleId, req) {
         emailed.push({ saleId, ...req });
@@ -160,3 +203,13 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     },
   };
 }
+
+const unasked = () => Promise.reject(new Error("core asked about a booking with no payments"));
+
+/** Closes a booking that has no payments, confirming none, so core is never asked. */
+export const UNPAID_CLOSER: BookingCloser = {
+  core: { creditBookingAdvances: unasked },
+  payments: [],
+  managementSessionId: "unused",
+  personId: "unused",
+};

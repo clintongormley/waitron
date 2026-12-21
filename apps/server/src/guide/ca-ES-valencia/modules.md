@@ -63,8 +63,10 @@ Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentres la reserva estiga **Reservada**.
-Introduïx l’**Import** i, a **Rebut el**, la data en què va arribar la transferència.
-No pot ser posterior a hui. Tria **Tiquet** o bé **Factura completa** i indica el nom,
+Introduïx l’**Import** i, a **Data de cobrament**, la data en què va arribar la transferència.
+No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la reserva, o
+**Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
+en tries un. Tria **Tiquet** o bé **Factura completa** i indica el nom,
 el número d’identificació fiscal, l’adreça i el país de l’empresa. Tria **Registra el pagament**.
 
 El tiquet o la factura porta la data del registre del pagament i una línia amb la data de la
@@ -74,12 +76,31 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirme l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el número de factura, l’import i la data. Si tens accés a
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja
+no està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat en efectiu o s’ha fet
+servir en un compte. Si tens accés a
 **Factures**, obri el número per veure el document sobre la llista del dia d’emissió.
 Pots obrir-lo en una pestanya nova per no perdre el lloc a **Reserves**.
 
 Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que indiques.
 Al mòbil, tria el número del document al menú de la fila de la reserva.
+
+Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
+**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client i com li arriba el tiquet o
+la factura corregits. Tria **Quedar-se** l’import per a conservar els diners, o **Retornar** l’import
+**en efectiu** per a registrar-lo com a retornat en efectiu. En tots dos casos, Waitron rectifica a
+zero el tiquet o la factura del pagament al moment. **Arrere** al diàleg el tanca i deixa la
+reserva com estava.
+
+En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i
+factures rectificatius** a més de **Gestiona les reserves**. Sense estos permisos, el diàleg ho
+indica i manté les opcions: torna a triar-ne una perquè inicie la sessió algú que els tingui, i
+Waitron aplica eixa opció.
+
+El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original, quan el
+servidor pot enviar correu. Si no, no s’envien, i són a **Busca un compte o tiquet** a la caixa, on
+pots imprimir-los o enviar per correu una correcció de factura
+([Busca un compte o tiquet](table-service.md#find-a-bill)).
 
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 
