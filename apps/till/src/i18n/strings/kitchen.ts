@@ -1,6 +1,13 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanKitchen = {
+  "make_now.title": "Prepara ara",
+  "make_now.dismiss": "Fet",
+  "counter_check.closed": "Cuina tancada",
+  "counter_check.anyway": "Envia igualment",
+  "counter_check.remove": "Treu aquests {n}",
+  "counter_check.dining": "Per menjar aquí o per emportar?",
+  "counter_check.slip": "S’imprimeix un número per al client.",
   "counter_check.one": "Envia 1 plat",
   "counter_check.many": "Envia {n} plats",
   "counter_check.name": "Nom per recollir",
@@ -199,6 +206,9 @@ export const catalanKitchen = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianKitchen = {
+  "counter_check.remove": "Lleva estos {n}",
+  "counter_check.dining": "Per a menjar ací o per a emportar?",
+  "counter_check.slip": "S’imprimix un número per al client.",
   "counter.held_move_draft_conflict": "Algú altre té plats sense enviar en esta comanda aparcada.",
   "expo.watcher_empty": "Res pendent ací",
   "expo.zone_not_allowed": "El perfil d’este dispositiu no permet treballar en esta zona.",
