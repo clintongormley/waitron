@@ -26,10 +26,16 @@
 - [ ] Rerun `src/guide-content.test.ts` for section order and links, `src/guide-pages.test.ts` for English and Spanish kitchen pages and `src/guide-box-word.test.ts` for storage terminology in the regional pages. Run `scripts/guide-links.test.ts` at the root for English and Spanish guide links. Require passing counts.
 - [ ] Preview both via `renderGuide` and `renderBoxPage` in `mktemp -d`. Check wrapping, language and highlights (`#corrections`, `#kitchen-screen`, `#pass-screen`) in Chromium at 390/1280 px, light/dark. Verify English links and regional 404s. Update both backlogs. Keep choices hidden until parity including the till. After `finish-branch`, request watcher landing with Lane P’s picture review on that commit.
 
+The watcher cleared the field names and «Trau» on 21 December at 20:04 and three Valencian Dashboard labels at 20:36 (lane K questions.md).
+
 Land-check:
-product: 0-0
-tests: 1-1
+product: 0-6
+tests: 1-2
 files:
+- apps/server/src/guide/ca/table-service.md
+- apps/till/src/i18n/strings/kitchen.ts
+- apps/till/src/widgets/station-queue.test.ts
+- packages/venue-service/src/dashboard/strings.ts
 - apps/server/src/guide/ca/kitchen-service.md
 - apps/server/src/guide/ca-ES-valencia/kitchen-service.md
 - apps/server/src/guide/ca/printers.md
