@@ -46,12 +46,16 @@ async function readReprintParts(
     );
   const onHold = await readOnHoldTickets(tx, orderIds);
   const onPaper = await onHeldPaper(tx, onHold);
-  const held = [...onHold.filter(onPaper), ...(await readWaitingOnHoldPaper(tx, orderIds))].map(
-    ({ holdPrintedAt, ...item }) => ({
+  const held = [
+    ...onHold.filter(onPaper),
+    ...(await readWaitingOnHoldPaper(tx, orderIds)).map((item) => ({
       ...item,
-      sentAt: holdPrintedAt,
-    }),
-  );
+      holdPrintedAt: item.holdPrintedAt ?? item.queuedAt,
+    })),
+  ].map(({ holdPrintedAt, ...item }) => ({
+    ...item,
+    sentAt: holdPrintedAt,
+  }));
   const counterHold = await tx
     .select({
       workingOrderId: workingOrderLines.workingOrderId,

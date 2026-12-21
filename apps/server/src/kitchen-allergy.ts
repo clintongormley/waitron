@@ -408,6 +408,8 @@ async function enqueueKitchenAllergyUpdates(
       partyState: parties.state,
       counterAnswer: workingOrders.allergyAnswer,
       group: orderGroups.displayNumber,
+      requestedAt: ticketItems.requestedAt,
+      holdPaperQueued: ticketItems.holdPaperQueued,
       groupState: orderGroups.state,
       holdPrintedAt: orderGroups.holdPrintedAt,
     })
@@ -482,7 +484,9 @@ async function enqueueKitchenAllergyUpdates(
     );
     // Copy presence identifies the exact HOLD recipient; the group's stamp alone does not.
     const exposed =
-      row.firedAt !== null || (row.groupState === "held" && row.holdPrintedAt !== null);
+      row.firedAt !== null ||
+      (row.requestedAt !== null && row.holdPaperQueued) ||
+      (row.groupState === "held" && row.holdPrintedAt !== null);
     if (
       remaining <= 0 ||
       !exposed ||

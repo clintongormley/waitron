@@ -165,6 +165,7 @@ export async function readWaitingOnHoldPaper(tx: Transaction, orderIds: readonly
       workingOrderLineId: ticketItems.workingOrderLineId,
       stationId: ticketItems.stationId,
       quantity: ticketItems.quantity,
+      queuedAt: ticketItems.queuedAt,
       holdPrintedAt: orderGroups.holdPrintedAt,
     })
     .from(ticketItems)

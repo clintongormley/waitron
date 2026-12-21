@@ -216,6 +216,16 @@ describe("A773 pass screen: Fire", () => {
     expect(fireButton(el)?.disabled).toBe(false);
   });
 
+  it("explains a Fire Undo refused after the cook starts", async () => {
+    const api = fakeApi();
+    const el = await mountDisplay(api);
+    await pressFire(el);
+    api.releaseDevicePass.mockRejectedValueOnce(refused("ticket.pass_context_changed"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
+    await flush(el);
+    expect(leverError(el)!.textContent).toContain(t("station.order_changed"));
+  });
+
   it("sends one ask for two presses before the answer", async () => {
     const answer = deferred<PassReleaseResult>();
     const api = fakeApi({ releaseDevicePass: vi.fn(() => answer.promise) });

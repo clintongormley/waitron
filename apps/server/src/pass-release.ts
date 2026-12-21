@@ -124,13 +124,7 @@ export async function releasePassItems(
       );
       const original = move.before.map((dish) => {
         const row = rows.get(dish.id);
-        if (
-          !row ||
-          row.item.state !== "queued" ||
-          row.firedAt !== move.at ||
-          row.moveCount !== dish.moveCount
-        )
-          throw stale();
+        if (!row || row.item.state !== "queued" || row.firedAt !== move.at) throw stale();
         return { ...row, firedAt: null };
       });
       if (passCardRelease(ask.target, original, passScope).context !== ask.expectedContext)
@@ -142,6 +136,13 @@ export async function releasePassItems(
           .where(eq(ticketItems.id, dish.id));
       }
       await enqueueFireCorrections(tx, cfg, move.jobIds, original);
+      await captureKitchenActivity(
+        tx,
+        attendance,
+        by.personId,
+        original.map((row) => row.orderId),
+        ask.submissionId,
+      );
       return { releasedTicketItemIds: [] };
     },
   );

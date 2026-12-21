@@ -684,7 +684,10 @@ export async function enqueueFireCorrections(
     .innerJoin(kitchenPrintJobLines, eq(kitchenPrintJobLines.printJobId, printJobs.id))
     .where(inArray(printJobs.id, jobIds));
 
-  for (const job of groupBy(links, (link) => link.jobId).values()) {
+  const byJob = groupBy(links, (link) => link.jobId);
+  for (const id of jobIds) {
+    const job = byJob.get(id);
+    if (!job) continue;
     const printer = job[0]!;
     const items = dishes
       .filter((dish) =>

@@ -16,8 +16,7 @@ export interface PrinterMapping {
 }
 /**
  * The station→printer mappings for `stationIds`, ACTIVE printers only unless `switchedOffToo`, which
- * adds switched-off printers but never a deleted one. The fire and correction paths both resolve
- * printers here without it, so the header's never-block argument covers both.
+ * adds switched-off printers but never a deleted one. Fire Undo uses the original printers instead.
  */
 export async function printerMappings(
   tx: Transaction,
