@@ -3,6 +3,11 @@ import { customElement, property } from "lit/decorators.js";
 import { TickingClock } from "@waitron/ui";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 
+export function orderAge(at: string, now: number): string {
+  const since = Date.parse(at);
+  return now - since < 60_000 ? t("station.just_now") : elapsedAgo(since, now);
+}
+
 @customElement("till-fired-ago")
 export class TillFiredAgo extends LitElement {
   @property() firedAt = "";
@@ -19,10 +24,7 @@ export class TillFiredAgo extends LitElement {
 
   protected override render(): string {
     const now = this.now ?? this.#clock.now;
-    const firedAt = Date.parse(this.firedAt);
-    const age =
-      !this.sent && now - firedAt < 60_000 ? t("station.just_now") : elapsedAgo(firedAt, now);
-    const ago = age.replaceAll(" ", "\u00a0");
+    const ago = orderAge(this.firedAt, now).replaceAll(" ", "\u00a0");
     return fill(t(this.sent ? "counter.round_sent_ago" : "table.group_fired_ago"), { ago });
   }
 }

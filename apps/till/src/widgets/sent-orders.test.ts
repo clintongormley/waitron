@@ -309,7 +309,7 @@ it("heads each fire group in firing order with its courses and no mark, then the
     ["Mains · Held", "", ["fire"]],
     ["Starters · Fired 20 min ago", "", ["serve all"]],
   ]);
-  expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Group 9");
+  expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Mains");
   expect(find(el, "wt-course-heading").hasAttribute("mark-label")).toBe(false);
 });
 
@@ -539,6 +539,12 @@ it("keeps the recorded option under its sent dish when Courses pricing is remove
   el.coursePrices = undefined;
   await el.updateComplete;
   expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
+});
+
+it("shows Ready just now in the first minute", async () => {
+  const readyAt = new Date(now - 30000).toISOString();
+  const el = await mount(current([row("ready", { readyAt }), row("cooking")]));
+  expect(second(el, "[data-fired-line=ready]")).toBe("Ready just now");
 });
 
 it("draws Ready N min bold in the warning colour", async () => {
@@ -922,11 +928,11 @@ it.each([
   },
 );
 
-it("uses the Spanish first minute wording for Fired and keeps Counter's Sent age", async () => {
+it("uses first minute wording for Counter and Spanish Fired", async () => {
   const firedAt = new Date(now - 30000).toISOString();
   const clock = (sent: boolean) =>
     mountWidget<HTMLElementTagNameMap["till-fired-ago"]>("till-fired-ago", { now, firedAt, sent });
-  expect(text((await clock(true)).el)).toBe("Sent 0 min ago");
+  expect(text((await clock(true)).el)).toBe("Sent just now");
   setLocale("es");
   expect((await clock(false)).el.textContent).toBe(
     es["table.group_fired_ago"].replace("{ago}", es["station.just_now"]),
@@ -1291,7 +1297,7 @@ it("refuses an old row or All served control after the displayed quantities chan
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
 });
 
-it("names courses in course order while group numbers survive mutable firing positions", async () => {
+it("names the heading and Fire in course order regardless of the group position", async () => {
   const data = current(
     [],
     [
@@ -1311,7 +1317,7 @@ it("names courses in course order while group numbers survive mutable firing pos
   ];
   const el = await mount(data);
   expect(headings(el)).toEqual([["Mains, Desserts · Held", "", ["fire"]]]);
-  expect(find(el, "[data-group-fire=g]").getAttribute("aria-label")).toBe("Fire · Group 7");
+  expect(find(el, "[data-group-fire=g]").getAttribute("aria-label")).toBe("Fire · Mains, Desserts");
 });
 
 it("shows Spanish ready age, information and charged cancellations without a missing translation", async () => {

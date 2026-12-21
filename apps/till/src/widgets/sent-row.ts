@@ -4,7 +4,7 @@ import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
-import { elapsedAgo, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
@@ -19,7 +19,7 @@ import {
   rowNote,
   rowTextStyles,
 } from "./row-text.js";
-import "./fired-ago.js";
+import { orderAge } from "./fired-ago.js";
 
 export interface SentRowView {
   selection?: Pick<TillSentOrders, "sentPicks" | "toggleSent" | "busy">;
@@ -93,7 +93,7 @@ export function sentRowStateWords(
 ): TemplateResult | string {
   const dish = row.lead.row;
   if (row.state !== "ready") return sentStateWords(row.state, dish.firedAt, heldNow);
-  const ago = elapsedAgo(Date.parse(dish.readyAt!), now);
+  const ago = orderAge(dish.readyAt!, now);
   return html`<span class="row-ready">${fill(t("table.row_ready_ago"), { ago })}</span>`;
 }
 
