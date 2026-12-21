@@ -1445,10 +1445,14 @@ describe("till-app: the three ways to pay part of a bill", () => {
       }
       await expect.poll(check).toBeNull();
       expect(result()!.shadowRoot!.textContent).not.toContain(t("first_read.failed"));
-      if (state === "received")
+      if (state === "received") {
+        expect(getComputedStyle(result()!.querySelector('[role="status"]')!).textAlign).toBe(
+          "center",
+        );
         expect(text(result()!.querySelector('[role="status"]'))).toContain(
           "The earlier card of €125.00 was charged.",
         );
+      }
       const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
       await flush(el);
       getBillBalance.mockClear();
@@ -1493,7 +1497,14 @@ describe("till-app: the three ways to pay part of a bill", () => {
       const settlement = el.shadowRoot!.querySelector("till-settlement-document-dialog");
       expect(settlement?.shadowRoot?.querySelector("till-paid-screen")).not.toBeNull();
       expect(tableOrder(el).bills[0]!.status).toBe("settled");
+      await document.fonts.ready;
+      setLocale("es");
+      el.requestUpdate();
+      await flush(el, 5);
+      await expect.poll(() => tableOrder(el).orderPaneInset).toBeGreaterThan(0);
+      await expect.poll(() => settlement!.panelInset).toBe(tableOrder(el).orderPaneInset);
     } finally {
+      setLocale("en");
       await resetPage();
     }
   });
@@ -8463,7 +8474,8 @@ describe("till-app: a bill payment on the card reader", () => {
   it.each(["declined", "received", "short", "covered", "tip", "two", "two-charged"] as const)(
     "follows a counted card on its receipt until the reader answers %s",
     async (state) => {
-      const { el, held, update, getBillBalance, stream } = await lateContribution();
+      const { el, held, update, getBillBalance, stream, printPaymentSlip } =
+        await lateContribution();
       const waiting: BillPaymentView = { ...held.payment, canChoose: true };
       const full = {
         ...held.balance,
@@ -8509,6 +8521,7 @@ describe("till-app: a bill payment on the card reader", () => {
       const tick = () =>
         screen.shadowRoot!.querySelector(".large-success-mark")!.getClientRects().length;
       expect(tick()).toBe(0);
+      expect(screen.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
       const amountSize = (root: ParentNode) =>
         getComputedStyle(
           root.querySelector("wt-amount-block")!.shadowRoot!.querySelector('[part="amount"]')!,
@@ -8579,8 +8592,14 @@ describe("till-app: a bill payment on the card reader", () => {
           .soft(getComputedStyle(screen.querySelector("[data-pay-outstanding] dd")!).marginLeft)
           .toBe("0px");
       expect(tick()).toBe(charged ? 1 : 0);
-      if (charged) expect(screen.shadowRoot!.textContent).toContain("€40.00 by card");
-      else if (state === "short") {
+      const slip = screen.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]");
+      if (charged) {
+        expect(screen.shadowRoot!.textContent).toContain("€40.00 by card");
+        expect.soft(text(screen.querySelector(".paid-facts"))).toContain("Paid by");
+        expect(slip).toBeTruthy();
+        slip!.click();
+        await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledWith("wo-4", payment.id));
+      } else if (state === "short") {
         expect(text(screen)).toContain("€30.00");
         expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€10.00");
       } else if (state === "covered") expect(text(screen)).not.toContain("still owed");

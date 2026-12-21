@@ -3215,7 +3215,10 @@ it.each([
     const checkBillReaderPayment = vi.fn().mockResolvedValue({
       outcome: "pending",
       payment,
-      balance: { ...(choice === "replace" ? owing : held), payments: [payment] },
+      balance: {
+        ...(choice === "replace" ? owing : { ...held, saleId: "s-101" }),
+        payments: [payment],
+      },
     });
     const options = { smallScreen, boxBalance: held, checkBillReaderPayment };
     const { el, api } = await findBill([], {}, options);
@@ -3239,16 +3242,52 @@ it.each([
       waiting.submissionId,
       expect.objectContaining({ choice }),
     );
-    expect(button(choice === "replace" ? "[data-cash-pay]" : "till-paid-screen")).toBeTruthy();
+    if (choice === "replace") expect(button("[data-cash-pay]")).toBeTruthy();
     if (choice === "count-paid") {
+      const paid = () => ticket(el)?.shadowRoot?.querySelector("till-paid-screen");
+      await expect.poll(paid).toBeTruthy();
+      expect(paid()!.textContent).toContain(t("bill_pay.counted_pending"));
+      expect(paid()!.next).toBe("Back to Find a bill");
+      expect(paid()!.payRest).toBe("Check again");
       await pageAt(390, 844);
       setLocale("es");
       el.requestUpdate();
       await flush(el, 5);
       await document.fonts.ready;
-      const bar = button("till-paid-screen")!.shadowRoot!.querySelector("wt-top-bar")!;
+      const bar = paid()!.shadowRoot!.querySelector("wt-top-bar")!;
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      paid()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await vi.waitFor(() => expect(ticket(el)).toBeNull());
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeTruthy();
     }
   },
 );
+
+it("opens the receipt for a card already counted on another till without checking the reader", async () => {
+  const payment = cardPaymentOf({ state: "pending", applied: "52.00", readerChoice: "count-paid" });
+  const checkBillReaderPayment = vi.fn();
+  const { el, api } = await findBill(
+    [],
+    {},
+    {
+      boxBalance: {
+        ...owing,
+        saleId: "s-101",
+        reserved: "52.00",
+        outstanding: "0.00",
+        payments: [payment],
+      },
+      checkBillReaderPayment,
+    },
+  );
+  emit(windowOf(el)!, "find-bill-close");
+  await vi.waitFor(() => expect(windowOf(el)).toBeNull());
+  const row = { ...found, collectionStatus: null, pendingReader: true as const };
+  vi.mocked(api.getFindBill).mockResolvedValue(row);
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await expect
+    .poll(() => ticket(el)?.shadowRoot?.querySelector("till-paid-screen")?.payRest)
+    .toBe("Check again");
+  expect(checkBillReaderPayment).not.toHaveBeenCalled();
+});

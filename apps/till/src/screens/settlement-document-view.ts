@@ -51,6 +51,7 @@ export function settlementDocumentView({
     .paidTable=${paidTable}
     .panelInset=${panelInset}
     .newSale=${document.surface === "counter" && !document.keepsBasket}
+    .countedSlipId=${document.slipPaymentId}
     .paymentSlip=${paymentSlip}
     .canOpenDrawer=${canOpenDrawer}
     .invoiceLocale=${invoiceLocale}

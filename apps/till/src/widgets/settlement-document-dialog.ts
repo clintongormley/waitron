@@ -57,12 +57,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             ${checkAtFoot ? nothing : pendingCheck(() => this.#earlier.check(p.submissionId), !!this.#earlier.checking && this.#earlier.checking !== p.submissionId)}
           </div>`,
       )}
-      <div slot="receipt" role="status">
+      <div slot="receipt" class="paid-receipt" role="status">
         ${balance.payments
           .filter((p) => p.state === "received" && cards.choices?.get(p.submissionId) === "replace")
           .map(
             (p) =>
-              html`<p>
+              html`<p class="receipt-status">
                 ${fill(t("bill_pay.late_received"), { amount: formatMoney(moneyPlus(p.applied, p.tip), currentLocale()) })}
               </p>`,
           )}
@@ -232,6 +232,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return this.printDocument === "invoice" && !this.useDeviceInvoicePrinter;
   }
 
+  @property() countedSlipId?: string;
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
 
   @property({ attribute: false }) cashChange: string | null = null;
@@ -480,6 +481,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const cards = this.earlierCards;
     const counted = cards?.balance.payments.find((p) => p.submissionId === cards.counted);
     const pending = counted?.state === "pending";
+    const received = counted?.state === "received";
     const failed = counted?.state === "declined" || counted?.state === "failed";
     const owed = cards?.balance.outstanding;
     const short = counted && owed !== "0.00" && overpaidOf(cards!.balance) === null;
@@ -563,6 +565,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           </div>`;
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen
+      ?data-counted-paid=${!!counted}
       ?data-counter-paid=${counter !== undefined}
       ?data-counter-docked=${inline}
       ?data-items-paid=${itemView !== undefined}
@@ -577,7 +580,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .checkingCard=${!!check && this.#earlier.checking === check.submissionId}
       .payRest=${check ? t("bill_pay.recheck") : billsUnconfirmed ? null : (itemView?.rest ?? null)}
       .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
-      .slip=${this.paymentSlip ?? null}
+      .slip=${counted && (!received || counted.id !== this.countedSlipId) ? null : (this.paymentSlip ?? null)}
       @paid-next=${() => (counter !== undefined && !continuingItems ? backToCounter() : this.#close(continuingItems ? { way: "items" } : next?.workingOrderId))}
       @paid-rest=${() => (check ? this.#earlier.check(check.submissionId) : this.#close({ way: "whole" }))}
       @paid-back=${close}
@@ -616,9 +619,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
       ${itemView?.content}
       ${
-        counted && (counted.tip === "0.00" || failed) && tableBalance === nothing
+        counted && !received && (counted.tip === "0.00" || failed) && tableBalance === nothing
           ? nothing
-          : counted
+          : counted && !received
             ? html`<dl class="paid-facts">
                 ${
                   counted.tip !== "0.00" && !failed

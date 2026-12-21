@@ -6763,7 +6763,7 @@ export class TillApp extends LitElement {
             this.cancellingItem !== null ||
             this.#stationChoices.moveOpen ||
             this.#paySheetKey() !== undefined ||
-            this.settlementDocument?.surface === "counter" ||
+            this.settlementDocument !== null ||
             this.#deferredClose.isOpen
           )
             this.requestUpdate();

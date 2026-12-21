@@ -554,7 +554,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
   **Find a bill** for the same choices. Pay warns you before you replace
   an unanswered card. After a cash replacement, **Check again** on **Paid** checks
-  the original card. On table Pay and the direct Counter, the receipt shows the last
+  the original card. On table Pay, at the Counter and in **Find a bill**, the receipt shows the last
   check when available and updates when the reader answers. Reopening a bill after
   a decline remains in 3c-2.
   Selected dishes and guest shares remain in slice 4.

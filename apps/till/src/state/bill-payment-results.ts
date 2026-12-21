@@ -186,8 +186,45 @@ export class BillPaymentResults {
     }
     if (current?.() === false) return undefined;
     await this.showBillPayingBalance(id, billId, balance, sentAt, order);
+    if (order) await this.#showCounted(id, balance);
     return balance;
   }
+
+  async #showCounted(id: number, balance: BillBalance) {
+    const open = this.app.billPayingNow(id);
+    if (
+      !balance.saleId ||
+      !countedPaid(balance) ||
+      open?.balance !== balance ||
+      open.refunding ||
+      open.busy
+    )
+      return;
+    const payment = balance.payments.find(
+      (p) => p.state === "pending" && p.readerChoice === "count-paid",
+    )!;
+    const ticket = await readPendingTicket(this.app.api(), open.billId);
+    const current = this.app.billPayingNow(id);
+    if (!ticket || current?.balance !== balance || current.busy) return;
+    const taken = current.taken?.paymentId === payment.id ? current.taken : undefined;
+    const receipt = countedReceipt(payment, {
+      balance,
+      api: this.app.api(),
+      live: this.app.live(),
+    });
+    this.app.closeBillPaying();
+    this.app.placement().setResult(ticket);
+    this.app.placement().showTicket(current.billId, current.printed !== true, {
+      ...receipt,
+      paid: { ...receipt.paid, reader: taken?.reader },
+      surface: current.surface,
+      cashChange: null,
+      slipPaymentId: taken?.slipPaymentId,
+      ...(current.surface === "counter" ? { keepsBasket: true as const } : {}),
+      ...(current.found ? { found: true as const } : {}),
+    });
+  }
+
   async showBillPayingBalance(
     id: number,
     billId: string,
@@ -323,20 +360,8 @@ export class BillPaymentResults {
     const watch = this.#pendingReread;
     const taken = watch?.pending.get(payment.id) ?? open.taken;
     await this.showBillPayingBalance(id, billId, balance, sentAt);
-    if (
-      open.surface === "table" &&
-      payment.state === "pending" &&
-      payment.readerChoice === "count-paid" &&
-      balance.saleId &&
-      countedPaid(balance) &&
-      this.app.billPayingNow(id)?.balance === balance
-    ) {
-      const ticket = await readPendingTicket(this.app.api(), billId);
-      const current = this.app.billPayingNow(id);
-      if (ticket && current?.balance === balance)
-        await this.showPaidTicket(current, ticket, payment, { balance });
-      return;
-    }
+    if (payment.state === "pending" && payment.readerChoice === "count-paid")
+      return this.#showCounted(id, balance);
     if (
       payment.state === "pending" &&
       payment.readerChoice === "replace" &&
@@ -958,12 +983,7 @@ export class BillPaymentResults {
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);
     const balance = context.balance ?? open.balance;
-    if (balance && payment?.state === "pending" && payment.readerChoice === "count-paid") {
-      Object.assign(
-        document,
-        countedReceipt(payment, { balance, api: this.app.api(), live: this.app.live() }),
-      );
-    } else if (balance?.workingOrderId === id && pendingReplacements(balance).length)
+    if (balance?.workingOrderId === id && pendingReplacements(balance).length)
       document.earlierCards = { balance, api: this.app.api(), live: this.app.live() };
     if (split) void this.app.printOwedReceipt(id);
     this.app.placement().showTicket(id, open.printed !== true, document);
