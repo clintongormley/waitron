@@ -40,6 +40,7 @@ export interface PassRow {
     /** The earliest `createdAt` of every group the party has stored, live or not (D64). */
     partyFirstCreatedAt: string;
   } | null;
+  moveCount: number;
   requestedAt: string | null;
   firedAt: string | null;
   readyAt: string | null;
@@ -165,6 +166,7 @@ export function passCardRelease(
     groupId: row.group?.id ?? null,
     stationId: row.stationId,
     zoneId: row.zoneId,
+    moveCount: row.moveCount,
     requestedAt: row.requestedAt,
     firedAt: row.firedAt,
     passControlled: row.passControlled,

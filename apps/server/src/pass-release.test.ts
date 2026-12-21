@@ -273,6 +273,58 @@ describe("A773 pass release: set and stamps", () => {
     });
   });
 
+  it("refuses a second display's delayed Fire after Undo restores the card", async () => {
+    const f = await hotAndCold();
+    const card = (await toFire(f.hot))[0]!;
+    const other = await passOn(f.venue, "Other pass", [f.venue.stations.grill]);
+    const late = askOf((await toFire(other))[0]!);
+    const [before] = await rows([f.burger]);
+    vi.setSystemTime(new Date(LATER));
+    const fire = askOf(card);
+    const undo = { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId };
+    await release(f.venue, f.hot, fire);
+    await expect(release(f.venue, other, undo)).rejects.toMatchObject({
+      code: "ticket.pass_context_changed",
+    });
+    await release(f.venue, f.hot, undo);
+    expect(await rows([f.burger])).toMatchObject([{ firedAt: null, queuedAt: before!.queuedAt }]);
+    expect((await toFire(f.hot))[0]!.requestedAt).toBe(AT);
+    const fresh = askOf((await toFire(other))[0]!);
+
+    await expect(release(f.venue, other, late)).rejects.toMatchObject({
+      code: "ticket.pass_context_changed",
+    });
+    await expect(release(f.venue, other, fresh)).resolves.toEqual({
+      releasedTicketItemIds: [f.burger],
+    });
+    const jobs = await jobCount();
+    await release(f.venue, f.hot, undo);
+    expect(await jobCount()).toBe(jobs);
+    expect(await toFire(f.hot)).toHaveLength(0);
+    await expect(
+      release(f.venue, f.hot, { ...undo, submissionId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "ticket.pass_context_changed" });
+  });
+
+  it("refuses Undo once the kitchen starts one of the dishes", async () => {
+    const f = await hotAndCold();
+    const every = await passOn(f.venue, "Both", [f.venue.stations.grill, f.cold]);
+    const fire = askOf((await toFire(every))[0]!);
+    expect(fire.ticketItemIds.sort()).toEqual([f.burger, f.salad].sort());
+    await release(f.venue, every, fire);
+    await withTransaction(db, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ state: "preparing", preparingAt: AT })
+        .where(eq(ticketItems.id, f.salad)),
+    );
+    const before = await rows([f.burger, f.salad]);
+    await expect(
+      release(f.venue, every, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId }),
+    ).rejects.toMatchObject({ code: "ticket.pass_context_changed" });
+    expect(await rows([f.burger, f.salad])).toEqual(before);
+  });
+
   it("releases disjoint sets from a hot and a cold pass on one zone", async () => {
     const f = await hotAndCold();
     const [hotCard] = await toFire(f.hot);
@@ -433,6 +485,7 @@ describe("A773 pass release: set and stamps", () => {
       [{ ...good, target: { kind: "bill", workingOrderId: "x" } }, "target"],
       [{ ...good, expectedContext: "a".repeat(63) }, "expectedContext"],
       [{ ...good, expectedContext: "A".repeat(64) }, "expectedContext"],
+      [{ ...good, undoOf: null }, "undoOf"],
       [{ ...good, submissionId: undefined }, "submissionId"],
       [{ ...good, submissionId: "x" }, "submissionId"],
     ] as const)

@@ -75,6 +75,7 @@ function row(ask: RowAsk): PassRow {
     partyRevision: 7,
     course: null,
     group: groupG,
+    moveCount: 0,
     requestedAt: at("12:00"),
     firedAt,
     readyAt: null,
@@ -657,6 +658,7 @@ describe("A773 pass board: release set", () => {
     const base = [row({ id: "grill-1", lineNo: 1 }), row({ id: "grill-2", lineNo: 2 })];
     const digest = contextOf(base, EVERY);
     expect(digest).toEqual(expect.stringMatching(DIGEST));
+    expect(contextOf(changed(base, "grill-1", { moveCount: 1 }), EVERY)).not.toBe(digest);
     expect(contextOf(changed(base, "grill-1", { remaining: 500 }), EVERY)).not.toBe(digest);
     expect(contextOf(changed(base, "grill-1", { stationId: cold }), EVERY)).not.toBe(digest);
     expect(contextOf(changed(base, "grill-1", { zoneId: "zone-terrace" }), EVERY)).not.toBe(digest);
