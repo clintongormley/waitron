@@ -222,7 +222,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
     });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua mineral",
+      name: "Mineral water",
       pricingUnit: "each",
       unitPrice: "1.50",
       kitchenName: "COLD BAR",
@@ -241,12 +241,12 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
       const variants = await setProductVariants(
         tx,
         water.id,
-        // "Doble" carries all three names and "Fuera" only its staff name, so a frozen line shows the
+        // "Large" carries all three names and "Single" only its staff name, so a frozen line shows the
         // variant's customer text and kitchen name each falling back on its own. The product itself
-        // has no customer name, so its own customer text falls back to "Agua mineral".
+        // has no customer name, so its own customer text falls back to "Mineral water".
         [
           {
-            name: "Doble",
+            name: "Large",
             customerName: { es: "Double serving" },
             kitchenName: "DBL",
             image: null,
@@ -254,7 +254,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
             available: true,
           },
           {
-            name: "Fuera",
+            name: "Single",
             customerName: null,
             kitchenName: null,
             image: null,
@@ -480,11 +480,11 @@ describe("counter basket payment", () => {
       order by unit_price_gross nulls last`,
     );
     const names = {
-      name: "Agua mineral",
-      variant_name: "Doble",
+      name: "Mineral water",
+      variant_name: "Large",
       kitchen_name: "COLD BAR",
       variant_kitchen_name: "DBL",
-      descriptions: { [LOCALE]: "Agua mineral" },
+      descriptions: { [LOCALE]: "Mineral water" },
       variant_descriptions: { [LOCALE]: "Double serving" },
     };
     expect(snapshots.rows.map(decodeNames)).toEqual([
@@ -579,9 +579,9 @@ describe("counter basket payment", () => {
         },
       }),
     ).join("\n");
-    expect(result.lines[0]!.descriptions).toEqual({ [LOCALE]: "Agua mineral (Double serving)" });
+    expect(result.lines[0]!.descriptions).toEqual({ [LOCALE]: "Mineral water (Double serving)" });
     expect(paper).toContain("Double serving");
-    expect(paper).toContain("Agua mineral");
+    expect(paper).toContain("Mineral water");
   });
 
   it("keeps distinct variants and their parked facts after live menu edits", async () => {
@@ -607,7 +607,7 @@ describe("counter basket payment", () => {
         { zoneId },
       );
       await updateProduct(tx, waterProductId, {
-        name: "Agua renombrada",
+        name: "Water renamed",
         kitchenName: "NEW BAR",
         unitPrice: "99.00",
       });
@@ -617,7 +617,7 @@ describe("counter basket payment", () => {
         [
           {
             id: variantIds!.double,
-            name: "Doble nuevo",
+            name: "Large renamed",
             customerName: null,
             kitchenName: null,
             image: null,
@@ -626,7 +626,7 @@ describe("counter basket payment", () => {
           },
           {
             id: variantIds!.unavailable,
-            name: "Fuera nuevo",
+            name: "Single renamed",
             customerName: null,
             kitchenName: null,
             image: null,
@@ -651,20 +651,20 @@ describe("counter basket payment", () => {
       order by line_no`);
     expect(stored.rows.map(decodeNames)).toEqual([
       {
-        name: "Agua mineral",
-        variant_name: "Doble",
+        name: "Mineral water",
+        variant_name: "Large",
         kitchen_name: "COLD BAR",
         variant_kitchen_name: "DBL",
-        descriptions: { [LOCALE]: "Agua mineral" },
+        descriptions: { [LOCALE]: "Mineral water" },
         variant_descriptions: { [LOCALE]: "Double serving" },
       },
       {
-        name: "Agua mineral",
-        variant_name: "Fuera",
+        name: "Mineral water",
+        variant_name: "Single",
         kitchen_name: "COLD BAR",
         variant_kitchen_name: null,
-        descriptions: { [LOCALE]: "Agua mineral" },
-        variant_descriptions: { [LOCALE]: "Fuera" },
+        descriptions: { [LOCALE]: "Mineral water" },
+        variant_descriptions: { [LOCALE]: "Single" },
       },
     ]);
   });
@@ -1090,7 +1090,7 @@ describe("ordering extras and options — parent + child lines", () => {
     baconId: string;
     cheeseId: string;
     potatoesId: string;
-    /** "Extras": Bacon 0.50 at 10%, Queso 0.75 at 21%; at most three picks. */
+    /** "Extras": Bacon 0.50 at 10%, Cheese 0.75 at 21%; at most three picks. */
     extrasListId: string;
     /** "Sides": at least two picks, at most three. */
     sideDishListId: string;
@@ -1100,20 +1100,20 @@ describe("ordering extras and options — parent + child lines", () => {
     largeSizeLabelId: string;
     /** The venue's default content language, the key every frozen staff-name map is stored under. */
     defaultLanguage: string;
-    /** "Salsa": active, with "Alioli" WITHDRAWN and one label still available. */
+    /** "Sauce": active, with "Aioli" WITHDRAWN and one label still available. */
     sauceListId: string;
-    /** "Alioli" — a label the list still carries and no longer offers. */
+    /** "Aioli" — a label the list still carries and no longer offers. */
     sauceLabelId: string;
   }
 
   /**
    * A fresh venue with these dishes and the extras and options lists they attach:
-   *  - "Hamburguesa" (each, 9.00) + extras "Extras" (min 0, max 3): Bacon 0.50, Queso 0.75.
+   *  - "Burger" (each, 9.00) + extras "Extras" (min 0, max 3): Bacon 0.50, Cheese 0.75.
    *  - "Set menu" (each, 12.00) + options "Size" (Small / Large staff), which must be answered.
    *  - "Ham" (weight, 24.90), carrying "Extras" too — a pick on a weighed dish is what
    *    `extras.unsupported_product` refuses, so the list has to be genuinely offered there.
-   *  - "Combo" (each, 8.00) + options "Salsa", whose "Alioli" label is withdrawn.
-   *  - "Plato" (each, 10.00) + extras "Sides" (min 2, max 3): Patatas 1.00, Ensalada 1.50.
+   *  - "Combo" (each, 8.00) + options "Sauce", whose "Aioli" label is withdrawn.
+   *  - "Main course" (each, 10.00) + extras "Sides" (min 2, max 3): Chips 1.00, Salad 1.50.
    *
    * An extra's price is the LIST ITEM's, never the product's own — so every extra product is priced
    * 3.00 of itself, and a child line reading 3.00 would mean the offer was never read.
@@ -1174,11 +1174,11 @@ describe("ordering extras and options — parent + child lines", () => {
           unitPrice: "3.00",
         });
 
-      const burger = await dish("Hamburguesa", "9.00");
+      const burger = await dish("Burger", "9.00");
       const menu = await dish("Set menu", "12.00");
       const ham = await dish("Ham", "24.90", "weight");
       const combo = await dish("Combo", "8.00");
-      const platedDish = await dish("Plato", "10.00");
+      const platedDish = await dish("Main course", "10.00");
       const bacon = await extraProduct("Bacon");
       if (storedEachExtra) {
         const [each] = await tx
@@ -1195,7 +1195,7 @@ describe("ordering extras and options — parent + child lines", () => {
           .returning({ id: units.id });
         await assignProductUnit(tx, bacon.id, each!.id);
       }
-      const cheese = await extraProduct("Queso");
+      const cheese = await extraProduct("Cheese");
       if (storedEachExtra) {
         const [millilitres] = await tx
           .insert(units)
@@ -1211,8 +1211,8 @@ describe("ordering extras and options — parent + child lines", () => {
           .returning({ id: units.id });
         await assignProductUnit(tx, cheese.id, millilitres!.id);
       }
-      const potatoes = await extraProduct("Patatas");
-      const salad = await extraProduct("Ensalada");
+      const potatoes = await extraProduct("Chips");
+      const salad = await extraProduct("Salad");
 
       const extrasList = await createExtraList(
         tx,
@@ -1266,26 +1266,26 @@ describe("ordering extras and options — parent + child lines", () => {
             { name: "Small", customerName: null, kitchenName: null, available: true },
             {
               name: "Large staff",
-              customerName: { [defaultLanguage]: "Grande customer" },
-              kitchenName: "Grande kitchen",
+              customerName: { [defaultLanguage]: "Large customer" },
+              kitchenName: "Large kitchen",
               available: true,
             },
           ],
         },
         cfg.locale,
       );
-      // "Alioli" is WITHDRAWN while the list stays active — what a till with a stale menu can send.
+      // "Aioli" is WITHDRAWN while the list stays active — what a till with a stale menu can send.
       const sauceList = await createOptionList(
         tx,
         {
-          name: "Salsa",
+          name: "Sauce",
           customerName: null,
           kitchenName: null,
           defaultLabelId: null,
           active: true,
           labels: [
-            { name: "Alioli", customerName: null, kitchenName: null, available: false },
-            { name: "Sin salsa", customerName: null, kitchenName: null, available: true },
+            { name: "Aioli", customerName: null, kitchenName: null, available: false },
+            { name: "No sauce", customerName: null, kitchenName: null, available: true },
           ],
         },
         cfg.locale,
@@ -1313,7 +1313,7 @@ describe("ordering extras and options — parent + child lines", () => {
         largeSizeLabelId: sizeList.labels.find((label) => label.name === "Large staff")!.id,
         defaultLanguage,
         sauceListId: sauceList.id,
-        sauceLabelId: sauceList.labels.find((label) => label.name === "Alioli")!.id,
+        sauceLabelId: sauceList.labels.find((label) => label.name === "Aioli")!.id,
       };
     });
     const { counter, tables } = await withTransaction(suite.db, async (tx) => ({
@@ -1410,8 +1410,8 @@ describe("ordering extras and options — parent + child lines", () => {
 
     expect(result.lines[1]).toMatchObject({ quantity: "150" });
     expect(result.lines[1]?.soldInEach).toBeUndefined();
-    expect(paper).toContain("Queso customer 150 ml");
-    expect(paper).not.toContain("Queso customer x150");
+    expect(paper).toContain("Cheese customer 150 ml");
+    expect(paper).not.toContain("Cheese customer x150");
   });
 
   it("counter sale of a dish with two extras files THREE sale_lines with parent/child links", async () => {
@@ -1443,9 +1443,9 @@ describe("ordering extras and options — parent + child lines", () => {
     // Each child shows the picked product's CUSTOMER-facing text.
     expect(result.lines).toHaveLength(3);
     expect(result.lines.map((l) => l.descriptions["es-ES"])).toEqual([
-      "Hamburguesa",
+      "Burger",
       "Bacon customer",
-      "Queso customer",
+      "Cheese customer",
     ]);
 
     const { wol, sl } = await withTransaction(suite.db, async (tx) => {
@@ -1563,8 +1563,8 @@ describe("ordering extras and options — parent + child lines", () => {
     listCustomerName: { [defaultLanguage]: "Size customer" },
     listKitchenName: "Size kitchen",
     labelName: { [defaultLanguage]: "Large staff" },
-    labelCustomerName: { [defaultLanguage]: "Grande customer" },
-    labelKitchenName: "Grande kitchen",
+    labelCustomerName: { [defaultLanguage]: "Large customer" },
+    labelKitchenName: "Large kitchen",
   });
 
   /** The filed lines of the one sale this working order produced, in `line_no` order. */
@@ -1594,7 +1594,7 @@ describe("ordering extras and options — parent + child lines", () => {
   }
 
   /**
-   * Sells, taken away, a Tostada (4.00, takeaway 4%) with one extra: a variant of Bacon (3.00, at
+   * Sells, taken away, a Toast (4.00, takeaway 4%) with one extra: a variant of Bacon (3.00, at
    * takeaway rate `baconRate`) holding the given price and takeaway rate of its own, or blanks.
    * Callers pick rates so the dish's, the parent's and the variant's own each read differently. The
    * variant carries three names of its own — `<stem> staff`, `<stem> customer`, `<stem> kitchen` —
@@ -1624,7 +1624,7 @@ describe("ordering extras and options — parent + child lines", () => {
         .returning({ id: products.id });
       const dish = await createProduct(tx, {
         categoryId: null,
-        name: "Tostada",
+        name: "Toast",
         pricingUnit: "each",
         unitPrice: "4.00",
       });
@@ -1637,7 +1637,7 @@ describe("ordering extras and options — parent + child lines", () => {
       const list = await createExtraList(
         tx,
         {
-          name: "Encima",
+          name: "Topping",
           customerName: null,
           kitchenName: null,
           minPicks: 0,
@@ -1679,7 +1679,7 @@ describe("ordering extras and options — parent + child lines", () => {
 
   it("a variant picked as an extra files its parent's VAT and price under paired audience names", async () => {
     const { total, child } = await sellVariantAsExtra({
-      stem: "Bacon doble",
+      stem: "Double bacon",
       unitPrice: null,
       baconRate: "21.00",
     });
@@ -1687,9 +1687,9 @@ describe("ordering extras and options — parent + child lines", () => {
     expect(total).toBe("7.00");
     // 3.00 gross at 21% is 2.48 net (3.00 / 1.21 = 2.479): 248 in cents, the rate 2100.
     expect(child).toMatchObject({
-      name: "Bacon staff (Bacon doble staff)",
-      descriptions: { [LOCALE]: "Bacon customer (Bacon doble customer)" },
-      kitchenName: "Bacon kitchen (Bacon doble kitchen)",
+      name: "Bacon staff (Double bacon staff)",
+      descriptions: { [LOCALE]: "Bacon customer (Double bacon customer)" },
+      kitchenName: "Bacon kitchen (Double bacon kitchen)",
       unitPrice: 248,
       vatRate: 2100,
     });
@@ -1905,7 +1905,7 @@ describe("ordering extras and options — parent + child lines", () => {
       productId,
       [
         {
-          name: "Bacon ahumado",
+          name: "Smoked bacon",
           customerName: null,
           kitchenName: null,
           image: null,
@@ -1969,7 +1969,7 @@ describe("ordering extras and options — parent + child lines", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, edited));
     expect(stored).toEqual([{ productId: v.burgerId }, { productId: v.burgerId }]);
-    // Two Hamburguesas at 9.00, and no Bacon.
+    // Two Burgers at 9.00, and no Bacon.
     expect((await pay(edited)).total).toBe("18.00");
   });
 
@@ -2022,7 +2022,7 @@ describe("ordering extras and options — parent + child lines", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
     expect(stored.map((line) => line.productId).sort()).toEqual([v.burgerId, v.hamId].sort());
-    // Hamburguesa 9.00 + 0.2 kg of Ham at 24.90, and no Bacon.
+    // Burger 9.00 + 0.2 kg of Ham at 24.90, and no Bacon.
     const result = await paySavedCash(v.cfg, id, "50.00");
     expect(result.total).toBe("13.98");
     expect((await filedLinesOf(id)).filter((line) => line.parentLineId !== null)).toEqual([]);
@@ -2302,7 +2302,7 @@ describe("ordering extras and options — parent + child lines", () => {
         {
           staffName: "Staff unit",
           staffAbbreviation: "su",
-          name: { [v.defaultLanguage]: "Litro" },
+          name: { [v.defaultLanguage]: "Litre" },
           abbreviation: { [v.defaultLanguage]: "l" },
           precision: 3,
         },
@@ -2335,14 +2335,14 @@ describe("ordering extras and options — parent + child lines", () => {
     }
   });
 
-  /** Gives the burger a second extras list, "Pan", that needs one pick, and a unit of `precision`
+  /** Gives the burger a second extras list, "Bread", that needs one pick, and a unit of `precision`
    * decimal places with no scale, a measure when `measure` is set. Answers the list's id. */
   const requireBread = (v: ModifierVenue, unitName: string, precision: number, measure = false) =>
     withTransaction(suite.db, async (tx) => {
       const bread = await createExtraList(
         tx,
         {
-          name: "Pan",
+          name: "Bread",
           customerName: null,
           kitchenName: null,
           minPicks: 1,
@@ -2392,7 +2392,7 @@ describe("ordering extras and options — parent + child lines", () => {
   // the dish unsellable.
   it("sells a dish in a unit with decimal places with no extras picks, whatever its extras lists require", async () => {
     const v = await setupModifierVenue();
-    const breadListId = await requireBread(v, "Jarra", 2);
+    const breadListId = await requireBread(v, "Jug", 2);
     const tender = { method: "cash" as const, amount: "50.00" };
     const burger = v.offerFor(v.burgerId);
 
@@ -2494,7 +2494,7 @@ describe("ordering extras and options — parent + child lines", () => {
 
   it("sells a dish in a measure unit with no extras picks, whatever its extras lists require", async () => {
     const v = await setupModifierVenue();
-    const breadListId = await requireBread(v, "Mililitro", 0, true);
+    const breadListId = await requireBread(v, "Millilitre", 0, true);
     const burger = v.offerFor(v.burgerId);
     const tender = { method: "cash" as const, amount: "3000.00" };
     const breadExtras = [
@@ -2573,7 +2573,7 @@ describe("ordering extras and options — parent + child lines", () => {
     const v = await setupModifierVenue();
     const breadListId = await requireBread(v, "Portion", 0);
 
-    // 2 × 9.00 dish + 2 × 1.00 Pan.
+    // 2 × 9.00 dish + 2 × 1.00 Bread.
     const sale = await payCounterCash(
       v.cfg,
       {
@@ -2719,7 +2719,7 @@ describe("ordering extras and options — parent + child lines", () => {
       ],
     });
     const result = await paySavedCash(v.cfg, id, "50.00");
-    // What each stored line was added at — Set menu 12.00, Hamburguesa 9.00 + Bacon 0.50, Bacon 3.00 —
+    // What each stored line was added at — Set menu 12.00, Burger 9.00 + Bacon 0.50, Bacon 3.00 —
     // and the new 0.1 kg of Ham at 24.90.
     expect(result.total).toBe("26.99");
     const filed = await filedLinesOf(id);
@@ -3093,7 +3093,7 @@ describe("receipt presentation sources", () => {
           {
             lineNo: 1,
             name: "Stored water",
-            descriptions: { "es-ES": "Agua guardada" },
+            descriptions: { "es-ES": "Stored water customer" },
             quantity: "1",
             unitPrice: "1.24",
             vatRate: "21",

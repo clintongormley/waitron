@@ -46,7 +46,7 @@ const EVERYTHING = new Set(["fiscal.view", "hardware.manage", "system.manage"]);
 
 async function seedVenueWithTill(): Promise<{ deviceId: DeviceId }> {
   await seedVenue(db, {
-    name: "Sala",
+    name: "Main room",
     invoiceLocales: ["es-ES"],
   });
   const { deviceId } = await seedDevice(db, { label: "Till 1" });

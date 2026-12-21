@@ -51,7 +51,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     await seedVenue(db, {
-      name: "Sala",
+      name: "Main room",
       invoiceLocales: ["es-ES"],
     });
     const nodeId = await seedNode(db);

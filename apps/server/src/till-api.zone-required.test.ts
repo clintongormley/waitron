@@ -104,7 +104,7 @@ async function seedVenueWithMenuAndTill(db: Database): Promise<Venue> {
       ],
       "es",
     );
-    const water = await product("Agua", "1.50");
+    const water = await product("Water", "1.50");
     const list = await createExtraList(
       tx,
       {

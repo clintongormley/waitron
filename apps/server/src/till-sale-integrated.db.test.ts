@@ -410,8 +410,8 @@ async function correctToZero(cfg: DeviceRequestConfig, saleId: string): Promise<
       lines: [
         {
           lineNo: 1,
-          name: "Descuento",
-          descriptions: { [LOCALE]: "Descuento" },
+          name: "Discount",
+          descriptions: { [LOCALE]: "Discount customer" },
           quantity: "-1",
           unitPrice: "1.24",
           vatRate: "21.00",

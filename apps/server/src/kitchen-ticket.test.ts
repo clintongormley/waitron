@@ -233,8 +233,8 @@ describe("formatKitchenTicket", () => {
     });
 
     it.each([
-      ["es-ES", "Pescado", "0,35 kg Pescado", "0,25 kg Pulpo"],
-      ["en-GB", "Fish", "0.35 kg Fish", "0.25 kg Pulpo"],
+      ["es-ES", "Hake", "0,35 kg Hake", "0,25 kg Octopus"],
+      ["en-GB", "Fish", "0.35 kg Fish", "0.25 kg Octopus"],
     ])(
       "writes a weighed dish and the other-station list with the %s decimal mark",
       (locale, dish, dishLine, otherLine) => {
@@ -254,7 +254,7 @@ describe("formatKitchenTicket", () => {
               alsoOnOrder: {
                 locale,
                 items: [
-                  { qty: "0.250", unit: "kg", name: "Pulpo", stationName: "Grill", held: false },
+                  { qty: "0.250", unit: "kg", name: "Octopus", stationName: "Grill", held: false },
                 ],
               },
             },
@@ -783,12 +783,12 @@ describe("formatMovedSlip", () => {
   });
 
   it.each([
-    ["en-GB", ["From: Birthday for grandma", "      Robertson", "To:   Table 6, Table 9"]],
-    ["es-ES", ["De: Birthday for grandma", "    Robertson", "A:  Table 6, Table 9"]],
+    ["en-GB", ["From: Cumpleaños de la abuela", "      García", "To:   Table 6, Table 9"]],
+    ["es-ES", ["De: Cumpleaños de la abuela", "    García", "A:  Table 6, Table 9"]],
   ])("wraps a long From name under itself at 58 mm for %s", (locale, expected) => {
     const lines = printedLines(
       formatMovedSlip(
-        { ...slip, locale, fromText: "Birthday for grandma Robertson", toText: "Table 6, Table 9" },
+        { ...slip, locale, fromText: "Cumpleaños de la abuela García", toText: "Table 6, Table 9" },
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -802,7 +802,7 @@ describe("formatMovedSlip", () => {
         {
           ...sameNumberNoName,
           fromNumber: "7",
-          partyName: "Birthday for the grandmother",
+          partyName: "Cumpleaños de la abuela",
           locale: "es-ES",
         },
         KITCHEN_58,
@@ -810,8 +810,8 @@ describe("formatMovedSlip", () => {
       ),
     );
     expect(lines.slice(2, 5)).toEqual([
-      "Pedido 7 · Birthday for the",
-      "           grandmother",
+      "Pedido 7 · Cumpleaños de la",
+      "           abuela",
       "De: Table 91",
     ]);
   });
@@ -1566,7 +1566,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
         ...slip,
         kind: "EXTRA CANCELLED",
         held: false,
-        cancelledExtra: "Pickled peppers with fresh dill",
+        cancelledExtra: "Jalapeños en vinagre con eneldo",
         locale: "es-ES",
         item: { qty: "1.000", name: "BURG" },
       },
@@ -1575,7 +1575,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
     );
     const lines = printedLines(bytes);
     for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(30);
-    expect(lines.slice(-3)).toEqual(["  QUITAR: Pickled peppers with", "          fresh dill", ""]);
+    expect(lines.slice(-3)).toEqual(["  QUITAR: Jalapeños en vinagre", "          con eneldo", ""]);
   });
 });
 
@@ -1644,13 +1644,13 @@ describe("a kitchen ticket for a named party", () => {
   });
 
   it("wraps a long name under the text after the order number at 58 mm, as a MOVED slip does", () => {
-    const party = { name: "Birthday for the grandmother", locale: "es-ES" };
+    const party = { name: "Cumpleaños de la abuela", locale: "es-ES" };
     const ticket = printedLines(
       formatKitchenTicket({ ...unnamed, orderNumber: "7", party }, KITCHEN_58, TEST_TIME_ZONE),
     );
     expect(ticket.slice(2, 5)).toEqual([
-      "Pedido 7 · Birthday for the",
-      "           grandmother",
+      "Pedido 7 · Cumpleaños de la",
+      "           abuela",
       "13:24",
     ]);
     const slip = printedLines(
@@ -2460,37 +2460,37 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
       const printed = onPaper(ticket([{ ...moscatel, goesWith: stations }], locale), paper);
       return printed.slice(5, printed.indexOf("2 × Moscatel"));
     };
-    const five = ["Grill", "Fryer", "Pastry", "Wok", "Plancha"];
+    const five = ["Grill", "Fryer", "Pastry", "Wok", "Griddle"];
     expect(cueLines(five, "en", KITCHEN_80)).toEqual([
       "Goes with Grill, Fryer, Pastry, Wok,",
-      "and Plancha",
+      "and Griddle",
     ]);
     expect(cueLines(five, "es", KITCHEN_80)).toEqual([
       "Sale con Grill, Fryer, Pastry, Wok",
-      "y Plancha",
+      "y Griddle",
     ]);
     expect(cueLines(["Grill", "Fryer", "Pastry", "Cold Kitchen"], "en", KITCHEN_80)).toEqual([
       "Goes with Grill, Fryer, Pastry,",
       "and Cold Kitchen",
     ]);
-    expect(cueLines(["Grill", "Fryer", "Plancha"], "en", KITCHEN_58)).toEqual([
+    expect(cueLines(["Grill", "Fryer", "Griddle"], "en", KITCHEN_58)).toEqual([
       "Goes with Grill, Fryer,",
-      "and Plancha",
+      "and Griddle",
     ]);
-    expect(cueLines(["Grill", "Fryer", "Plancha"], "es", KITCHEN_58)).toEqual([
+    expect(cueLines(["Grill", "Fryer", "Griddle"], "es", KITCHEN_58)).toEqual([
       "Sale con Grill, Fryer",
-      "y Plancha",
+      "y Griddle",
     ]);
-    expect(cueLines(["Grill", "Fryer", "Pastry", "Wok", "Plancha,"], "en", KITCHEN_80)).toEqual([
+    expect(cueLines(["Grill", "Fryer", "Pastry", "Wok", "Griddle,"], "en", KITCHEN_80)).toEqual([
       "Goes with Grill, Fryer, Pastry, Wok,",
-      "and Plancha,",
+      "and Griddle,",
     ]);
     expect(
       cueLines(["Grill", "Fryer", "Kitchen Pass Corner", "Rotisserie", "Bar"], "en", KITCHEN_58),
     ).toEqual(["Goes with Grill,", "Fryer, Kitchen Pass Corner,", "Rotisserie, and Bar"]);
     expect(
       onPaper(
-        grillAndBar([{ ...moscatel, goesWith: ["Grill", "Fryer", "Plancha"] }], "en"),
+        grillAndBar([{ ...moscatel, goesWith: ["Grill", "Fryer", "Griddle"] }], "en"),
         KITCHEN_58,
       ),
     ).toEqual([
@@ -2503,7 +2503,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
       "1 × Burger",
       "Bar",
       "Goes with Grill, Fryer,",
-      "and Plancha",
+      "and Griddle",
       "2 × Moscatel",
       "",
     ]);

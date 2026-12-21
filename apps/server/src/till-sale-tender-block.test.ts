@@ -110,7 +110,7 @@ beforeAll(async () => {
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Tender SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -139,11 +139,11 @@ beforeAll(async () => {
   cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   ({ menuItemId, zoneId } = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     // Every case asserts against this 1.00 gross.
     const product = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "1.00",
     });

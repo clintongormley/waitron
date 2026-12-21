@@ -48,6 +48,8 @@ const ACCENTED_INPUTS =
   "accented or Spanish-ordered sample input that the test exists to sort, search or keep through cleaning";
 const REAL_HOLIDAY_NAMES =
   "real Spanish holiday or place names that the holiday data and its display are checked against";
+const FISCAL_ERROR_CODE =
+  "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish";
 
 /**
  * Files outside the homes whose job needs non-English text, with why. Each is held to its number of
@@ -616,13 +618,11 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 18,
   },
   "apps/server/src/alerts-api.full-disk.test.ts": {
-    reason:
-      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    reason: FISCAL_ERROR_CODE,
     findings: 4,
   },
   "apps/server/src/alerts-api.test.ts": {
-    reason:
-      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    reason: FISCAL_ERROR_CODE,
     findings: 5,
   },
   "apps/server/src/alerts.brake-probe.test.ts": {
@@ -631,8 +631,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 8,
   },
   "apps/server/src/alerts.test.ts": {
-    reason:
-      "the fiscal error code `fiscal.registro_rechazado`, which spells its Veri*Factu term in Spanish",
+    reason: FISCAL_ERROR_CODE,
     findings: 7,
   },
   "apps/server/src/device-after-offline-restore.test.ts": { reason: VERIFACTU_NAMES, findings: 4 },
@@ -643,8 +642,8 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/server/src/kitchen-ticket.test.ts": {
     reason:
-      "the kitchen ticket's Spanish wording, and an accented dish printed to show the ticket is drawn as an image with no character table",
-    findings: 13,
+      "the kitchen ticket's Spanish wording, an accented dish printed to show the ticket is drawn as an image with no character table, and accented names in its wrap cases, one of which fails if a line's width is counted in bytes",
+    findings: 22,
   },
   "apps/server/src/kitchen.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
   "apps/server/src/station-outputs-down.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },

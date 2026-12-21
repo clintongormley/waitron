@@ -2384,7 +2384,7 @@ describe("a party holding a bill reopened in place", () => {
         label: `Table ${randomUUID().slice(0, 8)}`,
         zoneId: (
           await createServiceZone(tx, {
-            name: `Terraza ${randomUUID().slice(0, 8)}`,
+            name: `Terrace ${randomUUID().slice(0, 8)}`,
             departmentId: venue.db.all<{ id: string }>(
               sql`select department_id as id from floor_zones where id = ${venue.zoneId}`,
             )[0]!.id,

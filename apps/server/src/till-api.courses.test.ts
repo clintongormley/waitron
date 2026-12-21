@@ -51,9 +51,9 @@ let tablesZoneId: string;
 
 // Distinct staff names: the queue serialises the resolved kitchen name, not `productId`, and none of
 // these carries a kitchen name of its own, so each falls back to its staff name.
-const SOUP = "Sopa"; // Entrantes (earliest) → auto-fires
-const STEAK = "Filete"; // Principales (later) → held
-const BREAD = "Pan"; // no course → fires immediately
+const SOUP = "Soup"; // Starters (earliest) → auto-fires
+const STEAK = "Steak"; // Mains (later) → held
+const BREAD = "Bread"; // no course → fires immediately
 
 const suite = useVenueDb({
   resetPerTest: false,
@@ -83,12 +83,12 @@ const suite = useVenueDb({
     // Through the verbs rather than direct inserts, so the course FK and the active/assignment
     // filters are real.
     await withTransaction(db, async (tx) => {
-      const starterCourse = await createCourse(tx, { name: "Entrantes", displayOrder: 0 });
-      const mainCourse = await createCourse(tx, { name: "Principales", displayOrder: 1 });
+      const starterCourse = await createCourse(tx, { name: "Starters", displayOrder: 0 });
+      const mainCourse = await createCourse(tx, { name: "Mains", displayOrder: 1 });
       starterCourseId = starterCourse.id;
       mainCourseId = mainCourse.id;
-      const menu = await createMenu(tx, { name: "Carta" });
-      const category = await createCategory(tx, { name: "Comida" });
+      const menu = await createMenu(tx, { name: "Menu" });
+      const category = await createCategory(tx, { name: "Food" });
       const mk = async (description: string): Promise<string> => {
         const p = await createProduct(tx, {
           categoryId: category.id,
@@ -249,7 +249,7 @@ async function placeOrder(names: string[]): Promise<string> {
   return id;
 }
 
-/** Seat a fresh table and send SOUP (Entrantes) as a fired group and STEAK (Principales) as a held
+/** Seat a fresh table and send SOUP (Starters) as a fired group and STEAK (Mains) as a held
  *  group in one submission; returns the tab id. SOUP is line 1, fired and not started (so
  *  recallable); STEAK is line 2, held. */
 async function tabWithSoupAndSteak(): Promise<string> {
@@ -307,17 +307,17 @@ describe("fire route + station-queue course/firedAt serialisation", () => {
     expect(items.get(BREAD)!.course).toBeNull();
     expect(items.get(BREAD)!.firedAt).not.toBeNull();
 
-    // The earliest course (Entrantes) auto-fires; its item carries the course object + a firedAt.
+    // The earliest course (Starters) auto-fires; its item carries the course object + a firedAt.
     expect(items.get(SOUP)!.course).toEqual({
       id: starterCourseId,
-      name: "Entrantes",
+      name: "Starters",
       displayOrder: 0,
     });
     expect(items.get(SOUP)!.firedAt).not.toBeNull();
 
     expect(items.get(STEAK)!.course).toEqual({
       id: mainCourseId,
-      name: "Principales",
+      name: "Mains",
       displayOrder: 1,
     });
     expect(items.get(STEAK)!.firedAt).not.toBeNull();
@@ -415,10 +415,10 @@ describe("PATCH /api/working-orders/:id/lines/:lineNo/course (A1 re-course a hel
   it("moves the held line to another course (200), then clears it to null, the queue reflecting each", async () => {
     const tabId = await tabWithSoupAndSteak();
     const station = await kitchenStationId();
-    // The held Principales line (line 2) carries a Principales course snapshot in the queue.
+    // The held Mains line (line 2) carries a Mains course snapshot in the queue.
     expect((await queueItemsByName(tabId, station)).get(STEAK)!.course!.id).toBe(mainCourseId);
 
-    // Move it onto Entrantes.
+    // Move it onto Starters.
     const move = await app.request(`/api/working-orders/${tabId}/lines/2/course`, {
       method: "PATCH",
       headers: { "content-type": "application/json", cookie },

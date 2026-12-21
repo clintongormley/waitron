@@ -93,7 +93,7 @@ async function food(
         workingOrderId: order.id,
         lineNo: 1,
         name: "Flan",
-        descriptions: { "es-ES": "Flan de huevo" },
+        descriptions: { "es-ES": "Egg custard" },
         quantity: 1000,
         unitPriceGross: 500,
         lineTotal: 500,
