@@ -6413,3 +6413,27 @@ it.each([
     expect(el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
   },
 );
+
+it("after Pay without a saved counter Menu starts a blank order in the starting zone", async () => {
+  cleanUpOrderStart();
+  const chosen = selection(["bar", "shop", "room"], "room");
+  const first = await mount(chosen);
+  const menu = await openTillMore(shell(first.el), "phone");
+  await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+  cleanupWidgets();
+  const { el } = await mount(chosen);
+  await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
+  shell(el).dispatchEvent(new CustomEvent("screen-select", { detail: { screen: "floor" } }));
+  await vi.waitFor(() => expect(counter(el)).toBeNull());
+  const overview = await allZones(el);
+  await userEvent.click(
+    overview.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!,
+  );
+  await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+  shell(el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+  await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
+  await vi.waitFor(() =>
+    expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+  );
+  expect(counter(el)?.store.lines).toHaveLength(0);
+});

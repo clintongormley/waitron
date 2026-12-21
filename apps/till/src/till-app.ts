@@ -4222,7 +4222,7 @@ export class TillApp extends LitElement {
     if (returnToCounter !== undefined) return returnToCounter();
     const { start, counter } = this.#deviceSettings.orderStart();
     if (this.activeTabKey === "counter" && start === "menu") {
-      return this.startNewOrder(counter ?? this.counterServiceZoneId);
+      return this.startNewOrder(counter);
     }
     const deviceHome = this.#homeScreen();
     const stayAtCounter =
