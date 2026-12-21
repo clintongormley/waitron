@@ -438,7 +438,7 @@ also qualifies the historical operation-description references in this section.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
   made-here and till-table supervisor display samples use English names.
-  Location and dish samples remain in the served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
+  Location and dish samples remain in the served-at-fiscal-hash and split-bill fiscal suites.
   Remaining local venue seeds, including email and sale suites, should use `Main room`, as
   `setupVenue` does.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room

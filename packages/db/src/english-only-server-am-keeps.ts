@@ -92,7 +92,7 @@ export const SERVER_AM_KEEPS = {
   "apps/server/src/equipment-label-api.test.ts": { reason: LABEL, findings: 3 },
   "apps/server/src/equipment-label.test.ts": { reason: LABEL, findings: 1 },
   "apps/server/src/first-fiscal-hour-configured.test.ts": {
-    reason: INSTALLATION + " and " + VERIFACTU_NAMES,
+    reason: VERIFACTU_NAMES,
     findings: 2,
   },
   "apps/server/src/first-fiscal-hour-readiness.test.ts": { reason: VERIFACTU_NAMES, findings: 2 },
