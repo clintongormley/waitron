@@ -226,10 +226,34 @@ describe("closing a booking that holds a waiting payment", () => {
   it("counts what a partly corrected payment still holds, not what it first took", async () => {
     const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
     await click(el, "no-show-bk-acme");
-    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Acme SL paid a €25.00 deposit.",
-    );
+    const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Acme SL paid a €40.00 deposit; €25.00 of it is left.");
+    expect(text).not.toContain("paid a €25.00");
     expect(buttonNames(el)).toEqual(["Keep €25.00", "Cash refund €25.00", "Back"]);
+  });
+
+  it.each([
+    [
+      [{ ...S4, purpose: "advance" as const, left: "25.00" }],
+      "Acme SL made a €40.00 advance payment; €25.00 of it is left.",
+    ],
+    [[{ ...S4, left: "25.00" }, ADVANCE], "Acme SL paid €60.00; €45.00 of it is left."],
+  ])("names what a partly corrected payment leaves by its kind (%#)", async (payments, line) => {
+    const el = await mount(stubApi([{ ...ACME, payments }]));
+    await click(el, "no-show-bk-acme");
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(line);
+  });
+
+  it("names a partly corrected payment's two amounts in the venue's language", async () => {
+    setLocale("es");
+    const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, left: "25.00" }] }]));
+    await click(el, "no-show-bk-acme");
+    expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      `Acme SL pagó una señal de ${formatMoney("40.00", "es")}; quedan ${formatMoney("25.00", "es")}.`.replace(
+        /\s+/g,
+        " ",
+      ),
+    );
   });
 
   const quiet = (el: BookingsScreen) =>

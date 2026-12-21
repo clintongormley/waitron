@@ -4,7 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, sumDecimals, type Decimal } from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -74,21 +74,32 @@ interface CarriedChoice {
   choice: Choice;
 }
 
-/** What the waiting payments still hold together, in the venue's money format. */
-function heldMoney(payments: readonly BookingPayment[]): string {
-  return formatMoney(sumDecimals(payments.map((p) => decimal(p.left!))), currentLocale());
+function sumOf(amounts: readonly string[]): Decimal {
+  return sumDecimals(amounts.map((a) => decimal(a)));
 }
 
-/** What the guest paid, named once by its kind; both kinds together name none. */
-function paidLine(payments: readonly BookingPayment[], name: string, amount: string): string {
+/** What the waiting payments still hold together, in the venue's money format. */
+function heldMoney(payments: readonly BookingPayment[]): string {
+  return formatMoney(sumOf(payments.map((p) => p.left!)), currentLocale());
+}
+
+/**
+ * What the guest paid, named once by its kind; both kinds together name none. After a partial
+ * correction it names what the documents read and what is left of it.
+ */
+function paidLine(payments: readonly BookingPayment[], name: string): string {
   const kinds = new Set(payments.map((p) => p.purpose));
-  const key =
-    kinds.size > 1
-      ? "payment.paid_mixed"
-      : kinds.has("advance")
-        ? "payment.paid_advance"
-        : "payment.paid_deposit";
-  return tf(key, { name, amount });
+  const kind = kinds.size > 1 ? "mixed" : kinds.has("advance") ? "advance" : "deposit";
+  const left = sumOf(payments.map((p) => p.left!));
+  const paid = sumOf(payments.map((p) => p.total));
+  const locale = currentLocale();
+  if (compareDecimal(left, paid) < 0)
+    return tf(`payment.paid_${kind}_left`, {
+      name,
+      paid: formatMoney(paid, locale),
+      left: formatMoney(left, locale),
+    });
+  return tf(`payment.paid_${kind}`, { name, amount: formatMoney(left, locale) });
 }
 
 /** Which corrected documents the payments make: receipts, invoices, or both. */
@@ -274,7 +285,7 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>${paidLine(waiting, name, amount)}</p>
+      <p>${paidLine(waiting, name)}</p>
       <p class="quiet">${quietLine(waiting)}</p>
       <div class="answers">
         ${this.#choice("keep", tf("payment.keep", { amount }))}
