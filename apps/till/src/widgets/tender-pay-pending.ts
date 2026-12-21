@@ -175,10 +175,14 @@ export class TenderPayPending {
             const answer = next.payments.find((p) => p.submissionId === submissionId);
             if (answer && answer.state !== "pending") readerApi.dropWholeBill(id, submissionId);
             this.host.onBalance?.(next);
-            if (answer?.state === "received" && next.status === "settled")
+            if (next.status === "settled")
               this.host.directPayment?.settled(
-                { ...ticket, payment: answer, slipPaymentId: answer.id },
-                reader,
+                answer?.state === "received"
+                  ? { ...ticket, payment: answer, slipPaymentId: answer.id }
+                  : ticket,
+                answer?.state === "received" ? reader : undefined,
+                undefined,
+                next,
               );
           },
         });
@@ -186,6 +190,8 @@ export class TenderPayPending {
         this.host.directPayment?.settled(
           received ? { ...ticket, payment, slipPaymentId: payment.id } : ticket,
           received ? reader : undefined,
+          undefined,
+          balance,
         );
     };
     try {

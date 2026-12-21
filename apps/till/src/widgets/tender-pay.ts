@@ -217,6 +217,7 @@ export class TillTenderPay extends LitElement {
         balance: BillBalance;
         update(balance: BillBalance): void;
       },
+      settledBalance?: BillBalance,
     ) => void;
   };
   readonly pending = new TenderPayPending(this);

@@ -8429,7 +8429,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()).toHaveLength(1);
   });
 
-  it.each(["declined", "received", "short", "covered", "tip", "two"] as const)(
+  it.each(["declined", "received", "short", "covered", "tip", "two", "two-charged"] as const)(
     "follows a counted card on its receipt until the reader answers %s",
     async (state) => {
       const { el, held, update, getBillBalance, stream } = await lateContribution();
@@ -8452,10 +8452,10 @@ describe("till-app: a bill payment on the card reader", () => {
       const other = { ...payment, id: "second", submissionId: "second-send", applied: "80.00" };
       const balance = {
         ...full,
-        ...(state === "two" ? { received: "0.00", reserved: "120.00" } : {}),
+        ...(state.startsWith("two") ? { received: "0.00", reserved: "120.00" } : {}),
         revision: 3,
         saleId: "sale",
-        payments: state === "two" ? [payment, other] : [payment],
+        payments: state.startsWith("two") ? [payment, other] : [payment],
       };
       getBillBalance.mockResolvedValue(balance);
       api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00"));
@@ -8478,46 +8478,42 @@ describe("till-app: a bill payment on the card reader", () => {
       const tick = () =>
         screen.shadowRoot!.querySelector(".large-success-mark")!.getClientRects().length;
       expect(tick()).toBe(0);
-      const amount = screen.querySelector('wt-amount-block[slot="result"]')!;
-      expect(getComputedStyle(amount.shadowRoot!.querySelector('[part="amount"]')!).fontSize).toBe(
+      const amountSize = (root: ParentNode) =>
         getComputedStyle(
-          screen
-            .shadowRoot!.querySelector("wt-amount-block")!
-            .shadowRoot!.querySelector('[part="amount"]')!,
-        ).fontSize,
-      );
-      const answer = {
+          root.querySelector("wt-amount-block")!.shadowRoot!.querySelector('[part="amount"]')!,
+        ).fontSize;
+      expect(amountSize(screen)).toBe(amountSize(screen.shadowRoot!));
+      if (state === "tip") expect(text(screen.querySelector(".paid-facts"))).toContain("€5.00");
+      const two = state.startsWith("two");
+      const charged = state === "received" || state === "two-charged";
+      const settled = !two && (charged || state === "covered");
+      const applied = state === "short" ? "30.00" : payment.applied;
+      const answer: BillPaymentView = {
         ...payment,
-        applied: state === "short" ? "30.00" : payment.applied,
-        state:
-          state === "short" || state === "received" ? ("received" as const) : ("declined" as const),
+        applied,
+        state: charged || state === "short" ? "received" : "declined",
       };
-      const charged = state === "received";
-      const final = {
+      const received = state === "short" ? "110.00" : settled ? "120.00" : "80.00";
+      const final: BillBalance = {
         ...balance,
-        reserved: "0.00",
-        payments: [answer],
-        received:
-          state === "short" ? "110.00" : charged || state === "covered" ? "120.00" : "80.00",
-        outstanding:
-          state === "short" ? "10.00" : charged || state === "covered" ? "0.00" : "40.00",
-        status: charged || state === "covered" ? ("settled" as const) : ("placed" as const),
+        reserved: two ? "80.00" : "0.00",
+        payments: two ? [answer, other] : [answer],
+        received: two ? (charged ? "40.00" : "0.00") : received,
+        outstanding: charged || settled ? "0.00" : state === "short" ? "10.00" : "40.00",
+        status: settled ? "settled" : "placed",
       };
       getBillBalance.mockResolvedValue(final);
       const again = screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!;
       expect(text(again)).toBe(t("bill_pay.recheck"));
-      if (state === "two") {
-        check.mockResolvedValueOnce({
-          payment: answer,
-          balance: {
-            ...balance,
-            received: "40.00",
-            reserved: "80.00",
-            payments: [{ ...payment, state: "received" }, other],
-          },
-        });
+      if (two) {
+        check.mockResolvedValueOnce({ payment: answer, balance: final });
         again.click();
         await flush(el, 6);
+        if (!charged) {
+          expect(screen.heading).toBe(t("bill_pay.balance"));
+          expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€40.00");
+          expect(text(screen)).toContain("was not charged");
+        }
         expect(tick()).toBe(0);
         expect(text(screen)).toContain("€80.00 by card");
         expect(screen.payRest).toBe(t("bill_pay.recheck"));

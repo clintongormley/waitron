@@ -13,6 +13,7 @@ import { type ReaderAnswer } from "../state/presented-reader.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterHandOver } from "../state/counter-hand-over.js";
 import { counterSaleLines } from "../state/counter-round.js";
+import { overpaidOf } from "../state/bill-state.js";
 import { pendingReplacements } from "../state/pending-card-watch.js";
 import { countedReceipt, settlementForTicket } from "../state/paid-settlement.js";
 import type { TillReceiptLanguage } from "./till-receipt-language.js";
@@ -373,10 +374,20 @@ export class TillCounterTender {
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.host.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
+  #showResult(
+    id: string,
+    document: ReturnType<typeof settlementForTicket>,
+    balance?: import("../api/payments-api.js").BillBalance,
+  ) {
+    if (balance && (pendingReplacements(balance).length || overpaidOf(balance)))
+      document.earlierCards = { balance, api: this.placement.api(), live: undefined };
+    this.placement.showTicket(id, true, document);
+  }
   readonly checked: NonNullable<TillTenderPay["directPayment"]>["settled"] = (
     ticket,
     reader,
     counted,
+    settledBalance,
   ) => {
     const { id } = this.placement.store;
     this.placement.setResult(ticket);
@@ -395,13 +406,13 @@ export class TillCounterTender {
       return;
     }
     void this.host.handOver.afterPayment(id);
-    this.placement.showTicket(
+    this.#showResult(
       id,
-      true,
       settlementForTicket("counter", ticket, {
         name: reader?.name,
         printsSlip: reader?.printsOwnSlipAutomatically ?? false,
       }),
+      settledBalance,
     );
     void this.placement.refreshListsAfterWrite(this.placement.operatorSession(), AFTER_SALE_READS);
   };
@@ -581,10 +592,7 @@ export class TillCounterTender {
           name: readerName,
           printsSlip: readerMakesSlip,
         });
-        const balance = out.settledBalance;
-        if (balance && pendingReplacements(balance).length)
-          document.earlierCards = { balance, api: this.placement.api(), live: undefined };
-        this.placement.showTicket(id, true, document);
+        this.#showResult(id, document, out.settledBalance);
         paid = true;
       } else {
         if (
@@ -907,10 +915,7 @@ export class TillCounterTender {
       this.placement.setResult(result);
       void this.host.handOver.afterPayment(id);
       const document = settlementForTicket("counter", result);
-      const balance = result.settledBalance;
-      if (balance && pendingReplacements(balance).length)
-        document.earlierCards = { balance, api: this.placement.api(), live: undefined };
-      this.placement.showTicket(id, true, document);
+      this.#showResult(id, document, result.settledBalance);
       collected = true;
     } catch (error) {
       // No preliminary save, so any network failure may have filed. Collect carries a tender, so a

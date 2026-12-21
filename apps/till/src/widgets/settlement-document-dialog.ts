@@ -461,8 +461,25 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const pending = counted?.state === "pending";
     const failed = counted?.state === "declined" || counted?.state === "failed";
     const owed = cards?.balance.outstanding;
-    const short =
-      counted?.state === "received" && owed !== "0.00" && overpaidOf(cards!.balance) === null;
+    const short = counted && owed !== "0.00" && overpaidOf(cards!.balance) === null;
+    const decline = failed
+      ? counted
+      : short
+        ? cards?.balance.payments.find(
+            (p) =>
+              p.readerChoice === "count-paid" && (p.state === "declined" || p.state === "failed"),
+          )
+        : undefined;
+    const refusal =
+      decline &&
+      (owed === "0.00"
+        ? t("bill_pay.payment_failed")
+        : owed === decline.applied && decline.tip === "0.00"
+          ? fill(t("bill_pay.late_not_charged"), { amount: money(decline.applied) })
+          : fill(t("staff_notice.card.not_charged"), {
+              amount: money(moneyPlus(decline.applied, decline.tip)),
+              difference: money(owed!),
+            }));
     const amount = money(counted ? moneyPlus(counted.applied, counted.tip) : payment.amount);
     const heading = failed || short ? t("bill_pay.balance") : t("paid.title");
     const counter = this.counterPaid;
@@ -535,7 +552,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount })}
       .extraLine=${counter === undefined && itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
       .next=${billsUnconfirmed ? null : nextLabel}
-      .checkingCard=${this.#earlier.busy}
+      .checkingCard=${!!check && this.#earlier.busy}
       .payRest=${check ? t("bill_pay.recheck") : billsUnconfirmed ? null : (itemView?.rest ?? null)}
       .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
       .slip=${this.paymentSlip ?? null}
@@ -561,24 +578,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </wt-amount-block>`
           : failed || short
             ? html`<div slot="result">
-                <p class="form-message">
-                  ${
-                    short
-                      ? fill(t("bill_pay.late_received"), { amount })
-                      : owed === "0.00"
-                        ? t("bill_pay.payment_failed")
-                        : owed === counted.applied && counted.tip === "0.00"
-                          ? fill(t("bill_pay.late_not_charged"), { amount })
-                          : fill(t("staff_notice.card.not_charged"), {
-                              amount,
-                              difference: money(owed!),
-                            })
-                  }
-                </p>
-                ${billPayBalance(cards!.balance)}
+                ${!failed ? fill(t("bill_pay.late_received"), { amount }) : nothing}
               </div>`
             : nothing
       }
+      ${refusal ? formMessage(refusal) : nothing}
+      ${failed || short ? billPayBalance(cards!.balance) : nothing}
       ${this.#cardAnswer(!pending && !!check)} ${this.#paidReceipt()}
       ${
         counter !== undefined &&
