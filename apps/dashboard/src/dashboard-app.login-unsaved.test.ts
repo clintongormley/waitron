@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { navigationGuardFor, UrlStateController } from "@waitron/ui";
@@ -38,7 +39,7 @@ async function mount(path = "/", overrides: Partial<DashboardApi> = {}) {
       getLocales: async () => ({
         locales: [
           { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Español" },
+          { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         ],
         venueDefault: "en-GB",
         loginDefault: "en-GB",

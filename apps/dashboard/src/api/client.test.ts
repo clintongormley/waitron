@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchLike } from "@waitron/dashboard-kit";
 import { DashboardApi } from "./client.js";
 import { type ClockSetView } from "./servers-api.js";
-import type { DepartmentReceiptWrite } from "@waitron/shared";
+import { SUPPORTED_LOCALES, type DepartmentReceiptWrite } from "@waitron/shared";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body, text: async () => JSON.stringify(body) } as Response;
@@ -667,7 +667,7 @@ describe("DashboardApi", () => {
       menuId: "menu1",
       categoryId: "cat1",
       name: "Croquettes",
-      customerName: { es: "Croquetas caseras" },
+      customerName: { es: "Homemade croquettes" },
       pricingUnit: "each",
       unitPrice: "8.00",
       active: true,
@@ -919,7 +919,7 @@ describe("DashboardApi", () => {
         menuId: "c1",
         categoryId: null,
         name: "Black coffee",
-        customerName: { es: "Café solo de la casa" },
+        customerName: { es: "House black coffee" },
         pricingUnit: "each",
         unitPrice: "1.50",
         active: true,
@@ -2228,7 +2228,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
   it("getLocales GETs the public locale menu and venue identity", async () => {
     const body = {
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",

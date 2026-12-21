@@ -227,7 +227,7 @@ describe("dashboard-overview-screen", () => {
       await page.viewport(width, 900);
       try {
         setLocale("es-ES");
-        const name = "Terraza del jardín de invierno junto al restaurante".repeat(
+        const name = "Winter garden terrace beside the restaurant entrance".repeat(
           width === 390 ? 1 : 4,
         );
         const api = stubApi({
@@ -1012,7 +1012,7 @@ it.each([1280, 985, 390])(
             ...overview,
             topSellers: [
               { name: "Octopus", quantity: "12.000", total: "240.00", variants: [] },
-              { name: "Croquetas", quantity: "36.000", total: "108.00", variants: [] },
+              { name: "Croquettes", quantity: "36.000", total: "108.00", variants: [] },
             ],
           }),
         }),
@@ -1021,7 +1021,7 @@ it.each([1280, 985, 390])(
       await document.fonts.ready;
       const sellers = el.shadowRoot!.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
       const words = [...sellers.querySelectorAll<HTMLElement>('[part="seller-word"]')];
-      expect(words.map((word) => word.textContent)).toEqual(["Octopus", "Croquetas"]);
+      expect(words.map((word) => word.textContent)).toEqual(["Octopus", "Croquettes"]);
       for (const word of words)
         expect(word.scrollWidth, word.textContent!).toBeLessThanOrEqual(word.clientWidth);
     } finally {

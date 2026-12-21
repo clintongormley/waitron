@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   chooseTheme,
@@ -40,7 +41,7 @@ function stubApi(locale: Locale = "es-ES", onboardingIntent = "prepare"): Dashbo
     forgetLocales: () => {},
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: locale,

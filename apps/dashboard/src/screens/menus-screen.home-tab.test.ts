@@ -37,7 +37,7 @@ function product(id: string, name: string, overrides: Partial<Product> = {}): Pr
     modifiers: [],
     categoryId: null,
     name,
-    customerName: { es: `${name} para clientes`, en: `${name} for guests` },
+    customerName: { es: `${name} for customers`, en: `${name} for guests` },
     unitId: "unit-each",
     unit: {
       staffName: "Staff unit",
@@ -104,7 +104,7 @@ function lunchNodes(): MenuStructureNode[] {
       memberId: "m-drinks",
       ref: { kind: "section", sectionId: "s-drinks" },
       internalName: "Drinks",
-      names: { en: "Something to drink", es: "Bebidas frías" },
+      names: { en: "Something to drink", es: "Cold drinks" },
       image: null,
       color: null,
       ownerMenuId: "menu-lunch",

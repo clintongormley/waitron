@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 717;
+const STILL_TO_CLEAN_COUNT = 655;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -281,6 +281,51 @@ describe("configuration", () => {
 describe("the lists", () => {
   it("keeps exactly the files whose job needs non-English text, each with a reason", () => {
     expect(Object.keys(KEEPS_NON_ENGLISH).sort()).toEqual([
+      "apps/dashboard/src/api/client.test.ts",
+      "apps/dashboard/src/api/department-receipts.test.ts",
+      "apps/dashboard/src/dashboard-app.a11y.test.ts",
+      "apps/dashboard/src/dashboard-app.help.test.ts",
+      "apps/dashboard/src/dashboard-app.test.ts",
+      "apps/dashboard/src/dashboard-app.theme.test.ts",
+      "apps/dashboard/src/nav-search.test.ts",
+      "apps/dashboard/src/public-module-page.test.ts",
+      "apps/dashboard/src/screens/alerts-screen.a11y.test.ts",
+      "apps/dashboard/src/screens/alerts-screen.test.ts",
+      "apps/dashboard/src/screens/approvals-screen.test.ts",
+      "apps/dashboard/src/screens/attendance-corrections-screen.test.ts",
+      "apps/dashboard/src/screens/box-status-screen.test.ts",
+      "apps/dashboard/src/screens/business-day-start-editor.test.ts",
+      "apps/dashboard/src/screens/cloud-services-screen.billing.test.ts",
+      "apps/dashboard/src/screens/cloud-services-screen.test.ts",
+      "apps/dashboard/src/screens/cloud-services-screen.tunnel.test.ts",
+      "apps/dashboard/src/screens/content-languages-screen.test.ts",
+      "apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts",
+      "apps/dashboard/src/screens/dashboard-overview-screen.test.ts",
+      "apps/dashboard/src/screens/department-receipt-editor.retained.test.ts",
+      "apps/dashboard/src/screens/device-profiles-screen.test.ts",
+      "apps/dashboard/src/screens/devices-screen.test.ts",
+      "apps/dashboard/src/screens/email-settings-panel.test.ts",
+      "apps/dashboard/src/screens/look-card.test.ts",
+      "apps/dashboard/src/screens/menus-screen.heading.test.ts",
+      "apps/dashboard/src/screens/menus-screen.home-tab.test.ts",
+      "apps/dashboard/src/screens/modifiers-screen.test.ts",
+      "apps/dashboard/src/screens/my-schedule-screen.test.ts",
+      "apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts",
+      "apps/dashboard/src/screens/payments-screen.delete.test.ts",
+      "apps/dashboard/src/screens/payments-screen.held.test.ts",
+      "apps/dashboard/src/screens/payments-screen.test.ts",
+      "apps/dashboard/src/screens/planned-actual-screen.test.ts",
+      "apps/dashboard/src/screens/printers-screen.test.ts",
+      "apps/dashboard/src/screens/products-screen.test.ts",
+      "apps/dashboard/src/screens/profile-screen.test.ts",
+      "apps/dashboard/src/screens/recovery-pack-card.test.ts",
+      "apps/dashboard/src/screens/servers-screen.test.ts",
+      "apps/dashboard/src/screens/stream-settings-panel.test.ts",
+      "apps/dashboard/src/screens/units-screen.test.ts",
+      "apps/dashboard/src/screens/venue-defaults-panel.test.ts",
+      "apps/dashboard/src/screens/venue-details-form.test.ts",
+      "apps/dashboard/src/screens/venue-details-panel.address-lookup.test.ts",
+      "apps/dashboard/src/screens/venue-details-panel.test.ts",
       "apps/server/scripts/bench/grow-fiscal.test.ts",
       "apps/server/scripts/bench/grow-fiscal.ts",
       "apps/server/scripts/bench/measure.ts",
@@ -873,7 +918,7 @@ describe("per-file English rules", () => {
   });
 
   it("asks for both list changes after cleaning a still-listed file", () => {
-    const path = "apps/dashboard/src/api/client.test.ts";
+    const path = "apps/example/src/sample.test.ts";
     const problems = englishFileProblems(path, "const table = 1;", FORBIDDEN, true).join("\n");
     expect(problems).toContain(path);
     expect(problems).toContain("scripts/english-only-still-to-clean.ts");

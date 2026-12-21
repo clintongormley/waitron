@@ -129,7 +129,7 @@ it("keeps the chosen preview language and width through typed text and passive l
   await expect.poll(() => receiptRoot(el).querySelector("[name=previewWidth]")).toBeTruthy();
   await chooseOption(receiptRoot(el).querySelector("wt-combobox[name=previewLanguage]")!, "ca-ES");
   await chooseOption(receiptRoot(el).querySelector("wt-combobox[name=previewWidth]")!, "58mm");
-  await editReceipt(el, "headerSubtitle-ca-ES", "Cafè");
+  await editReceipt(el, "headerSubtitle-ca-ES", "Coffee shop");
   api.getDepartmentReceipt.mockResolvedValue({ ...receiptModel, venueAddress: ["New Street"] });
   api.liveData.invalidate([{ type: "settings.business_day" }]);
   await expect.poll(() => api.getDepartmentReceipt.mock.calls.length).toBe(2);
@@ -139,7 +139,7 @@ it("keeps the chosen preview language and width through typed text and passive l
       departmentId: "bar",
       language: "ca-ES",
       paperWidth: "58mm",
-      receipt: { headerSubtitle: { "ca-ES": "Cafè" } },
+      receipt: { headerSubtitle: { "ca-ES": "Coffee shop" } },
     });
   expect(api.previewReceiptDraft.mock.lastCall?.[1]).toEqual({ passive: true });
   expect(app.leave.coordinator.isDirty()).toBe(true);

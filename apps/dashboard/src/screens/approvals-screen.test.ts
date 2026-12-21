@@ -24,7 +24,7 @@ const staff: PersonSummary[] = [
   },
   {
     personId: "p2",
-    displayName: "Beto García",
+    displayName: "Ben Carter",
     roleIds: ["staff"],
     status: "active",
     hasPassword: false,
@@ -135,7 +135,7 @@ describe("approvals-screen", () => {
       "2–4\u00a0mar\u00a02026",
     );
     const row = el.shadowRoot!.querySelector("[data-test=swap-sw1]")!;
-    expect(row.textContent).toContain("Ana Ruiz → Beto García");
+    expect(row.textContent).toContain("Ana Ruiz → Ben Carter");
     expect(row.textContent).not.toContain("Turno a cambio");
     const parts = [...row.querySelectorAll(".shift-part")];
     expect(parts.map((part) => part.textContent)).toEqual(["lun 7 dic", "22:00–02:00 (+1)"]);

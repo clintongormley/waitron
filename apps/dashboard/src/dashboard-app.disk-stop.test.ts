@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -46,7 +47,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     forgetLocales: () => {},
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",

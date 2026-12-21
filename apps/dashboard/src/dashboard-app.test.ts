@@ -5734,7 +5734,7 @@ describe("dashboard-app", () => {
         getMe: vi.fn().mockResolvedValue({
           ...meResponse,
           permissions: ["venue.view"],
-          venueName: "BAR LUCÍA S.L.",
+          venueName: "SUNSET BAR S.L.",
         }),
         listStaff: vi.fn().mockResolvedValue([]),
         listThemes: themesStub(),
@@ -5744,7 +5744,7 @@ describe("dashboard-app", () => {
     const face = el.shadowRoot!.querySelector<HTMLElement & { legalName?: string }>(
       "dashboard-appearance-screen",
     );
-    expect(face!.legalName).toBe("BAR LUCÍA S.L.");
+    expect(face!.legalName).toBe("SUNSET BAR S.L.");
   });
 
   it.each([
@@ -12816,7 +12816,7 @@ describe("the Users screen's administrator sign-in, pressed for real", () => {
     personId: "p2",
     displayName: "Marta",
     firstNames: "Marta",
-    lastNames: "López",
+    lastNames: "Lewis",
     telephone: null,
     roleIds: ["staff"],
     status: "active",

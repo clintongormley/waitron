@@ -1,5 +1,6 @@
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
@@ -81,7 +82,7 @@ async function mount(overrides: Partial<DashboardApi> = {}, request?: DashboardA
       getLocales: async () => ({
         locales: [
           { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Español" },
+          { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         ],
         venueDefault: "en-GB",
         loginDefault: "en-GB",

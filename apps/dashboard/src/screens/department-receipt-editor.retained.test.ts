@@ -27,7 +27,7 @@ it("clears one authored map entry without losing other visible or hidden transla
     ...receiptModel,
     receipt: {
       ...receiptModel.receipt,
-      footerMessage: { "es-ES": "Thanks", "ca-ES": "Gràcies", "eu-ES": "Agur" },
+      footerMessage: { "es-ES": "Thanks", "ca-ES": "Thank you", "eu-ES": "Goodbye" },
     },
   });
   const { el } = await mountReceiptEditor(api);
@@ -35,7 +35,7 @@ it("clears one authored map entry without losing other visible or hidden transla
   await clickReceiptSave(el);
   expect(api.putDepartmentReceipt.mock.lastCall?.[1].receipt).toEqual({
     ...receiptModel.receipt,
-    footerMessage: { "es-ES": "Thanks", "ca-ES": "", "eu-ES": "Agur" },
+    footerMessage: { "es-ES": "Thanks", "ca-ES": "", "eu-ES": "Goodbye" },
   });
 });
 it("typing then clearing an absent translation returns to a clean draft", async () => {
@@ -304,14 +304,14 @@ it("adopts untouched receipt fields and translations while retaining typed value
       phone: "933333333",
       logo: LOGO,
       printAddress: true,
-      headerSubtitle: { "es-ES": "Remote subtitle", "ca-ES": "Cafè", "eu-ES": "New hidden" },
+      headerSubtitle: { "es-ES": "Remote subtitle", "ca-ES": "Coffee shop", "eu-ES": "New hidden" },
       footerMessage: { "ca-ES": "Remote footer" },
     },
   });
   api.liveData.invalidate([{ type: "departments" }]);
   await expect.poll(() => receiptField(el, "phone").value).toBe("933333333");
   expect(receiptField(el, "headerSubtitle-es-ES").value).toBe("Typed");
-  expect(receiptField(el, "headerSubtitle-ca-ES").value).toBe("Cafè");
+  expect(receiptField(el, "headerSubtitle-ca-ES").value).toBe("Coffee shop");
   expect(receiptField(el, "footerMessage-ca-ES").value).toBe("Remote footer");
   expect(receiptRoot(el).querySelector("dashboard-image-upload")!.image).toBe(LOGO);
   expect(
@@ -329,7 +329,7 @@ it("adopts untouched receipt fields and translations while retaining typed value
       phone: "933333333",
       logo: LOGO,
       printAddress: true,
-      headerSubtitle: { "es-ES": "Typed again", "ca-ES": "Cafè", "eu-ES": "New hidden" },
+      headerSubtitle: { "es-ES": "Typed again", "ca-ES": "Coffee shop", "eu-ES": "New hidden" },
       footerMessage: { "ca-ES": "Remote footer" },
     },
   });
@@ -412,7 +412,7 @@ it("marks exactly the offered languages missing authored translations, including
       expect(receiptField(el, `${field}-${language}`).name).toBe(`${field}-${language}`);
   await editReceipt(el, "footerMessage-eu-ES", "   ");
   expect(missing()).toEqual([]);
-  await editReceipt(el, "headerSubtitle-ca-ES", "Cafè");
+  await editReceipt(el, "headerSubtitle-ca-ES", "Coffee shop");
   expect(missing()).toEqual(["es-ES", "gl-ES", "eu-ES"]);
 });
 

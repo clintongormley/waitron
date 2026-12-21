@@ -26,7 +26,7 @@ const products: Product[] = [
     modifiers: [],
     categoryId: "c1",
     name: "Ham croquettes",
-    customerName: { es: "Croquetas caseras de jamón ibérico" },
+    customerName: { es: "Homemade Iberian ham croquettes" },
     unitId: "u1",
     unit: {
       staffName: "Staff unit",
@@ -105,7 +105,7 @@ const sections: SectionDetails[] = [
   {
     id: "s-drinks",
     internalName: "Drinks list",
-    names: { es: "Bebidas frías" },
+    names: { es: "Cold drinks" },
     image: null,
     color: null,
     members: [],

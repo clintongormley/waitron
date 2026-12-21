@@ -49,7 +49,7 @@ const people: PersonSummary[] = [
     personId: "p2",
     displayName: "Mar$&ta",
     firstNames: "Marta",
-    lastNames: "López",
+    lastNames: "Lewis",
     telephone: null,
     roleIds: ["staff"],
     status: "active",

@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { vi, type Mock } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
@@ -21,7 +22,7 @@ export function stubShellApi(signedIn: boolean, locale: ShellLocale = "es-ES"): 
     forgetLocales: () => {},
     getLocales: async () => ({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: locale,

@@ -85,7 +85,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u3",
-      name: { es: "caja" },
+      name: { es: "box" },
       abbreviation: { es: "cj" },
       precision: 0,
     }),
@@ -305,7 +305,7 @@ describe("units-screen", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u3",
-      name: { es: "caja" },
+      name: { es: "box" },
       abbreviation: { es: "cj" },
       precision: 0,
     };
@@ -318,7 +318,7 @@ describe("units-screen", () => {
     await el.updateComplete;
     el.shadowRoot!.querySelector("dashboard-unit-form")!.dispatchEvent(
       new CustomEvent("wt-submit", {
-        detail: { value: { name: { es: "caja" }, precision: 0 } },
+        detail: { value: { name: { es: "box" }, precision: 0 } },
         bubbles: true,
         composed: true,
       }),
@@ -421,7 +421,7 @@ describe("units-screen", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u3",
-      name: { es: "caja" },
+      name: { es: "box" },
       abbreviation: { es: "cj" },
       precision: 2,
     };
@@ -547,7 +547,7 @@ describe("units-screen", () => {
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
     const submit = new CustomEvent("wt-submit", {
-      detail: { value: { name: { es: "caja" }, precision: 0 } },
+      detail: { value: { name: { es: "box" }, precision: 0 } },
       bubbles: true,
       composed: true,
     });
@@ -558,7 +558,7 @@ describe("units-screen", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "u3",
-      name: { es: "caja" },
+      name: { es: "box" },
       abbreviation: { es: "cj" },
       precision: 0,
     });
@@ -577,7 +577,7 @@ describe("units-screen", () => {
     for (const [testId, value] of [
       ["staffName", "Staff unit"],
       ["staffAbbreviation", "su"],
-      ["name-es", "caja"],
+      ["name-es", "box"],
       ["abbreviation-es", "cj"],
     ])
       form
@@ -590,7 +590,7 @@ describe("units-screen", () => {
     expect(createUnit).toHaveBeenCalledWith({
       staffName: "Staff unit",
       staffAbbreviation: "su",
-      name: { es: "caja" },
+      name: { es: "box" },
       abbreviation: { es: "cj" },
       precision: 2,
       measure: false,
@@ -657,7 +657,7 @@ describe("units-screen", () => {
     const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
     form.dispatchEvent(
       new CustomEvent("wt-submit", {
-        detail: { value: { name: { es: "caja" }, precision: 0 } },
+        detail: { value: { name: { es: "box" }, precision: 0 } },
         bubbles: true,
         composed: true,
       }),

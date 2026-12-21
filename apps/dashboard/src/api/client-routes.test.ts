@@ -1,4 +1,4 @@
-import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
 import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { cloudOwnerRecoveryRequest } from "../testing/cloud-owner-recovery-request.js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -1304,7 +1304,7 @@ describe("DashboardApi routes", () => {
 
   it("retries the locale list after a failed read, and shares it once one succeeds", async () => {
     const locales = {
-      locales: [{ code: "es", label: "Español" }],
+      locales: [{ code: "es", label: SUPPORTED_LOCALES[0].label }],
       venueDefault: "es",
       loginDefault: "es",
       venueName: "Parker Bar SL",
@@ -1385,7 +1385,7 @@ describe("DashboardApi routes", () => {
     const section = {
       id: "s1",
       internalName: "Drinks",
-      names: { es: "Bebidas" },
+      names: { es: "Drinks" },
       image: null,
       color: null,
       members: [],
