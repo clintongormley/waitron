@@ -214,7 +214,7 @@ export const paymentRowStyles = css`
   }
 
   .payment:has([data-count-paid]) > wt-button {
-    --wt-button-padding-inline: var(--wt-space-2);
+    --wt-button-padding-inline: var(--wt-space-1);
     display: grid;
     min-inline-size: 0;
   }
