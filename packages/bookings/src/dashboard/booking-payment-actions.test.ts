@@ -5,6 +5,7 @@ import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
 import {
   currentLocale,
+  LiveData,
   registerCodeMessages,
   setLocale,
   type DashboardPermissionContinuation,
@@ -391,6 +392,44 @@ describe("closing a booking that holds a waiting payment", () => {
     } finally {
       setLocale("en");
     }
+  });
+
+  async function openThenRead(after: Booking): Promise<{ el: BookingsScreen; api: BookingApi }> {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: BAR }] }]), {
+      liveData,
+    });
+    const el = await mount(api);
+    await click(el, "no-show-bk-acme");
+    expect(quietLines(el)).toEqual(["The corrected receipt prints on Bar receipts."]);
+    vi.mocked(api.listBookings).mockResolvedValue([after]);
+    liveData.invalidate([{ type: "settings.venue_printers" }]);
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
+    await flush(el);
+    return { el, api };
+  }
+
+  it("an open dialog names the printer the venue now chooses once the list is read again", async () => {
+    const { el } = await openThenRead({
+      ...ACME,
+      payments: [{ ...S4, correctiveGoes: { kind: "print", printer: "Counter" } }],
+    });
+    expect(openDialog(el)).not.toBeNull();
+    expect(quietLines(el)).toEqual(["The corrected receipt prints on Counter."]);
+  });
+
+  it("an open dialog keeps the amounts the person was shown when the list read again changes them, and sends those", async () => {
+    const { el, api } = await openThenRead({
+      ...ACME,
+      payments: [{ ...S4, left: "25.00", correctiveGoes: { kind: "print", printer: "Counter" } }],
+    });
+    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(openDialog(el)!.textContent!).not.toContain("€25.00");
+    await press(el, "Keep €40.00");
+    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", {
+      payments: [S4_NAMED],
+      deposit: "keep",
+    });
   });
 
   it.each(["no-show-bk-acme", "cancel-bk-acme"])(

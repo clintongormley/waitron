@@ -255,6 +255,20 @@ export class BookingPaymentActions extends LitElement {
       });
   }
 
+  /**
+   * The waiting payments of `booking` with the amounts the person confirmed, each saying where
+   * its corrective goes as the latest list read says, since the venue's printers can change while
+   * the dialog is open.
+   */
+  #waiting(booking: Booking): BookingPayment[] {
+    const latest = this.bookings.find((b) => b.id === booking.id)?.payments;
+    return booking.payments.flatMap((payment) => {
+      if (!payment.waiting) return [];
+      const now = latest?.find((p) => p.saleId === payment.saleId);
+      return [now ? { ...payment, correctiveGoes: now.correctiveGoes } : payment];
+    });
+  }
+
   #emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
@@ -267,13 +281,11 @@ export class BookingPaymentActions extends LitElement {
     this.refused = null;
     try {
       const booking = this.reread ?? active.booking;
+      const waiting = this.#waiting(booking);
       const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
-        notice: notSentKey(
-          booking.payments.filter((p) => p.waiting),
-          answer,
-        ),
+        notice: notSentKey(waiting, answer),
         date: this.#from,
       };
       this.#emit("booking-closed", closed);
@@ -336,7 +348,7 @@ export class BookingPaymentActions extends LitElement {
     const shown = this.#shown;
     if (shown === null) return nothing;
     const name = shown.booking.contactName;
-    const waiting = (this.reread ?? shown.booking).payments.filter((payment) => payment.waiting);
+    const waiting = this.#waiting(this.reread ?? shown.booking);
     const amount = heldMoney(waiting);
     return html`<wt-modal
       size="compact"
