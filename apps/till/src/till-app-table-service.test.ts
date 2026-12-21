@@ -3827,9 +3827,14 @@ describe("A803 action results: the bill on screen after a table action", () => {
   });
 
   it("Join a seated table keeps the bill on screen, and the next draft names it", async () => {
+    const getSeatBooking = vi.fn().mockResolvedValue({
+      booking: null,
+      warnings: [{ guestName: "Garcia", tableLabel: "9", time: "21:30" }],
+    });
     let floorAfter = false;
     const t9 = { id: "t9", label: "9" };
     const { el } = await mountApp({
+      getSeatBooking,
       getTablesState: vi.fn(async () =>
         floorAfter
           ? [
@@ -3859,6 +3864,12 @@ describe("A803 action results: the bill on screen after a table action", () => {
     await flush(el);
 
     expect(api.joinTables).toHaveBeenCalledOnce();
+    expect(getSeatBooking).toHaveBeenCalledWith("t9", ["t2"], "warningsOnly");
+    await vi.waitFor(() =>
+      expect(tableOrder(el)!.renderRoot.textContent).toContain(
+        fill(t("seat.booking_warning"), { guestName: "Garcia", tableLabel: "9", time: "21:30" }),
+      ),
+    );
     expect(tableOrder(el)!.orderId).toBe("wo-7");
     expect(banner(el)).toBeNull();
     expect(await nextSavedBill(el)).toBe("wo-7");

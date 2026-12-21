@@ -584,7 +584,6 @@ export class FloorLayoutEdits {
   }
 
   clearJoin(): void {
-    this.warnings.clear();
     if (this.#joinWork === null) return;
     this.#joinWork.read.abort();
     this.#forgetDrop(this.#joinWork.drop);
@@ -747,8 +746,7 @@ export class FloorLayoutEdits {
         }) === true,
     });
     if (drop.answeredAt !== undefined && this.#inContext(asked)) {
-      const ids = [...party.tableIds, ...(other?.tableIds ?? [])].filter((id) => id !== tableId);
-      this.warnings.show(api, tableId, ids, () => this.#inContext(asked));
+      this.warnings.joined(api, tableId, party, other, () => this.#inContext(asked));
     }
   }
 
@@ -770,6 +768,9 @@ export class FloorLayoutEdits {
       ),
       { drop },
     );
+    const current = () => this.#inContext(drop.context);
+    if (drop.answeredAt !== undefined && current())
+      this.warnings.show(api, action.tableId, [action.targetId], current);
   }
 
   #joinSeats(movingId: string, targetId: string): number | null {

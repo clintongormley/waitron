@@ -534,6 +534,42 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(drawnAt(el, "F2")).toBe(20);
   });
 
+  it.each(["move", "operator"])(
+    "handles a pending Join warning across a table move or staff change (%s)",
+    async (change) => {
+      const api = stubApi();
+      let answer!: () => void;
+      api.getSeatBooking.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              booking: null,
+              warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+            });
+        }),
+      );
+      const el = await mount(
+        [planned("t1", 2, {}, "1", P), planned("t2", 20, { fixed: true }), planned("t3", 30)],
+        api,
+      );
+      await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
+      expect(api.getSeatBooking).toHaveBeenCalledOnce();
+      if (change === "move") {
+        await drop(el, { tableId: "t3", x: 26, y: 3, targetId: null });
+        expect(api.moveToday).toHaveBeenCalledOnce();
+      } else el.operatorSession++;
+      await el.updateComplete;
+      answer();
+      await settle(el);
+      if (change === "move") {
+        expect(el.renderRoot.textContent).toContain("Garcia");
+        el.renderRoot.querySelector<HTMLElement>('[role="status"] wt-button')!.click();
+        await el.updateComplete;
+      }
+      expect(el.renderRoot.textContent).not.toContain("Garcia");
+    },
+  );
+
   it("retries a failed booking read without joining the seated guests twice", async () => {
     const api = stubApi();
     api.getSeatBooking.mockRejectedValueOnce(new TypeError());
@@ -563,6 +599,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
     expect(refusal(el)).toBe("The number of seats for the joined tables is missing.");
+    expect(api.getSeatBooking).not.toHaveBeenCalled();
   });
 
   it("without an api a join sends nothing and draws nothing new", async () => {
@@ -796,6 +833,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     it("two free unfixed tables still merge", async () => {
       const api = stubApi();
+      api.getSeatBooking.mockResolvedValue({
+        booking: null,
+        warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+      });
       const el = await mount([planned("t1", 2), planned("t2", 20)], api, prepay);
       await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
       expect(api.mergeToday).not.toHaveBeenCalled();
@@ -805,6 +846,8 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
       await settle(el);
 
       expect(api.mergeToday).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(el.renderRoot.textContent).toContain("Garcia"));
+      expect(api.getSeatBooking).toHaveBeenCalledWith("t1", ["t2"], "warningsOnly");
       expect(refusal(el)).toBeNull();
     });
   });

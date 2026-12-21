@@ -22,6 +22,7 @@ import type {
   MoveBillDetail,
   MoveDishesDetail,
   TableRelocationOpenDetail,
+  TillTableOrderScreen,
 } from "./till-table-order-screen.js";
 import { billLabel, billToShow } from "../state/bill-state.js";
 import { carryRevisions, type CarriedRevision } from "../state/floor-today.js";
@@ -305,6 +306,12 @@ export class TableBillActions {
   }
 
   async onJoinTables(event: Event): Promise<void> {
+    const screen = event
+      .composedPath()
+      .find(
+        (node): node is TillTableOrderScreen =>
+          node instanceof HTMLElement && node.localName === "till-table-order-screen",
+      );
     const { tableId, prompt } = (event as CustomEvent<{ tableId: string; prompt?: object }>).detail;
     const party = this.host.orderParty;
     if (party === null) return;
@@ -336,6 +343,14 @@ export class TableBillActions {
       return;
     }
     if (!live()) return;
+    const target = this.host.tables.find((t) => t.id === tableId)?.party;
+    screen?.joinWarnings.joined(
+      asked.source.api,
+      tableId,
+      party,
+      target,
+      () => screen.isConnected && live(),
+    );
     await this.host.refreshBillDraft();
     if (!live()) return;
     await this.host.reloadTables();

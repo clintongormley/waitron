@@ -1607,7 +1607,7 @@ En una pantalla táctil, mantén pulsada la mesa un momento antes de arrastrarla
 el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**. Usa **−** y **+**
 si se te pregunta cuántas plazas tiene el grupo.
 
-Al unir mesas con clientes sentados, el punto de venta te avisa de las próximas reservas.
+Al unir mesas en el plano o desde un pedido, el punto de venta te avisa de las próximas reservas.
 Cada aviso muestra la mesa asignada y la hora de inicio. Al unir las mesas no cambian las asignaciones en **Reservas**.
 
 Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Si se te pregunta en qué mesa se

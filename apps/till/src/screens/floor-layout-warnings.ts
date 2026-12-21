@@ -5,7 +5,7 @@ import { t } from "../i18n/t.js";
 import { floorLayoutBanner } from "./till-floor-map-panel.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
-import type { SeatBookings } from "../api/floor-api.js";
+import type { SeatBookings, TableParty } from "../api/floor-api.js";
 
 export class LayoutWarnings {
   rows: SeatBookings["warnings"] | null = [];
@@ -61,6 +61,17 @@ export class JoinWarnings {
     if (this.#current && !this.#current()) this.clear();
   }
 
+  joined(
+    api: TillApi,
+    id: string,
+    party: TableParty,
+    other: TableParty | null | undefined,
+    current: () => boolean,
+  ) {
+    const ids = [...party.tableIds, ...(other?.tableIds ?? [])].filter((key) => key !== id);
+    this.show(api, id, ids, current);
+  }
+
   show(api: TillApi, id: string, others: string[], current: () => boolean) {
     this.#current = current;
     const read = async () => {
@@ -73,7 +84,7 @@ export class JoinWarnings {
       if (this.#current !== current || !current()) return;
       if (result !== undefined && !result?.warnings.length) return this.clear();
       this.#notice = () =>
-        html`<div class="table-warning-bands" role="status">
+        html`<div class="table-warning-bands" role=${result ? "status" : nothing}>
           ${result ? result.warnings.map(bookingWarning) : firstReadNotice({ failed: "seat.bookings_failed" }, read, true)}
           <div>
             <wt-button variant="secondary" @click=${() => this.clear()}
