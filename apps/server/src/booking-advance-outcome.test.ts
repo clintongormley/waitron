@@ -1385,8 +1385,25 @@ describe("No-show and Cancel through the bookings routes", () => {
 
   it("cancel with nothing waiting refuses a null deposit, field deposit", async () => {
     const post = bookingRoutes();
-    const party = await bookedParty(at, "Set dinner");
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
     await takenOffAtTheTill(party);
+    const [secondShown] = await shownFor([second]);
+    const core = services();
+    await core.withIssuance(venue().db, (tx) =>
+      core.giveBackBookingAdvance(tx, {
+        saleId: second,
+        payment: secondShown!,
+        authz: { managementSessionId: adminSession },
+        personId: venue().adminId,
+      }),
+    );
+    expect(await statusOf(party.bookingId)).toBe("booked");
+    expect(await shownFor([party.advanceSaleId, second])).toEqual([]);
 
     expect(
       await post(`/management-api/bookings/${party.bookingId}/cancel`, {
