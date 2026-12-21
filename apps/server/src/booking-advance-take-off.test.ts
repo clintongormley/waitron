@@ -11,6 +11,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
+import { bookings } from "@waitron/bookings";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -18,6 +19,7 @@ import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt, saleId as brandSaleId } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -26,7 +28,9 @@ import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   bookedParty as bookedPartyAt,
+  issueBookingPayment,
   provisionBookingVenue,
+  venueToday,
   type GroupDinner,
 } from "./testing/booked-party.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -489,5 +493,108 @@ describe("Refund from the receipt of a bill that took off a booking's payment", 
       (select count(*) from refunds where sale_id = ${advanceSaleId}) as refunds,
       (select count(*) from sales where corrects_sale_id = ${advanceSaleId}) as correctives`);
     expect(onAdvance).toEqual({ refunds: 0, correctives: 0 });
+  });
+});
+
+describe("Taking a booking's payment off a bill completes the booking", () => {
+  /** K1's payment: Ana Lopez's €40.00 ticket, against a meal of 4 × Set dinner (€140.00). */
+  function anaLopez() {
+    return bookedPartyAt(at, "Set dinner", {
+      quantity: "4",
+      invoice: "ticket",
+      contactName: "Ana Lopez",
+      amount: "40.00",
+    });
+  }
+
+  async function bookingStatus(bookingId: string) {
+    const [row] = await inTx(venue, (tx) =>
+      tx.select({ status: bookings.status }).from(bookings).where(eq(bookings.id, bookingId)),
+    );
+    return row!.status;
+  }
+
+  it("K7: taking €40.00 off the bill moves the booked booking to completed, and files nothing beyond today's take-off", async () => {
+    const { billId, bookingId, advanceSaleId } = await anaLopez();
+    expect(await bookingStatus(bookingId)).toBe("booked");
+    const before = written();
+
+    const taken = await takeOff(billId, advanceSaleId);
+
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+    expect(taken.json).toMatchObject({ status: "open", outstanding: "100.00" });
+    expect(await bookingStatus(bookingId)).toBe("completed");
+    expect(written()).toEqual({
+      ...before,
+      payments: before.payments! + 1,
+      advances: before.advances! + 1,
+    });
+  });
+
+  it("a seated booking (seated through the till's Seat) completes the same way", async () => {
+    const { billId, tableId, bookingId, advanceSaleId } = await anaLopez();
+    const seating = enabledFloorAnnotators(ALL_MODULES).find((each) => each.seating)!.seating!;
+    await inTx(venue, (tx) =>
+      seating.open(tx, new Date(), tableId, bookingId, () => Promise.resolve({ tabId: billId })),
+    );
+    expect(await bookingStatus(bookingId)).toBe("seated");
+
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+
+    expect(await bookingStatus(bookingId)).toBe("completed");
+  });
+
+  it("Keep the difference completes it too", async () => {
+    const { billId, bookingId, advanceSaleId } = await bookedParty("Group menu", "32");
+
+    const kept = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/booking-payments`,
+      {
+        submissionId: randomUUID(),
+        advanceSaleId,
+        keepDifference: true,
+        expectedKept: "200.00",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(await bookingStatus(bookingId)).toBe("completed");
+  });
+
+  it("a second waiting payment on the booking keeps it booked", async () => {
+    const { billId, tableId, bookingId, advanceSaleId } = await anaLopez();
+    await issueBookingPayment(
+      at,
+      { bookingId, tableId, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
+
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+
+    expect(await bookingStatus(bookingId)).toBe("booked");
+  });
+
+  it("a take-off whose bill issue is refused rolls the booking back to booked", async () => {
+    // Without the refusal, the same take-off (a meal of exactly the payment) issues the bill and
+    // completes the booking.
+    const issued = await bookedParty("Group menu");
+    expect((await takeOff(issued.billId, issued.advanceSaleId)).status).toBe(200);
+    expect(await statusOf(issued.billId)).toBe("settled");
+    expect(await bookingStatus(issued.bookingId)).toBe("completed");
+
+    const { billId, bookingId, advanceSaleId } = await bookedParty("Group menu");
+    const before = written();
+    vi.spyOn(venue.backend, "recordSale").mockRejectedValue(new AppError("clock.unconfirmed", {}));
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+    expect(venue.backend.recordSale).toHaveBeenCalled();
+    expect(written()).toEqual(before);
+    expect(await bookingStatus(bookingId)).toBe("booked");
   });
 });

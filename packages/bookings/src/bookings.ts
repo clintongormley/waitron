@@ -458,6 +458,11 @@ export async function completeBooking(tx: Transaction, id: string): Promise<void
   await advanceStatus(tx, id, ["seated"], "completed");
 }
 
+/** Completes the booking `id` once a bill has used its payments; refuses unless booked or seated. */
+export async function completeAfterUse(tx: Transaction, id: string): Promise<void> {
+  await advanceStatus(tx, id, ["booked", "seated"], "completed");
+}
+
 /**
  * Seats the party at the requested table, or the booking's own, for the booking's size, and links
  * the party's tab to the booking. `seatedBy` is the person seating it.

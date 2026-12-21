@@ -137,4 +137,14 @@ export interface WaitingBookingPayment {
  */
 export interface BookingPayments {
   waiting(tx: Transaction, now: Date): Promise<WaitingBookingPayment[]>;
+  /**
+   * A bill has just taken `advanceSaleId` off: the booked or seated booking holding it is completed
+   * once `stillWaiting` of its other payments' sale ids is false. Never refuses, since a refusal
+   * would refuse the whole take-off.
+   */
+  usedOnBill(
+    tx: Transaction,
+    advanceSaleId: string,
+    stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
+  ): Promise<void>;
 }

@@ -14,6 +14,7 @@ import {
 import { linkBookingAdvance, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { money, ZERO } from "./bill-allocation.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
+import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
@@ -172,6 +173,10 @@ export async function takeOffBookingAdvance(
     })
     .returning({ id: billPayments.id });
   await linkBookingAdvance(tx, { workingOrderId, billPaymentId: payment!.id }, advanceSaleId);
+  for (const seat of deps.bookingPayments)
+    await seat.usedOnBill(tx, advanceSaleId, (ids) =>
+      advancesLeftWaiting(tx, ids).then((left) => left.size > 0),
+    );
   if (approvedBy !== undefined)
     await recordActivity(tx, {
       kind: "bill.booking_payment_difference_kept",
