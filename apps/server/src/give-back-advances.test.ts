@@ -16,7 +16,6 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
-import { asLaterRead } from "./testing/later-read.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import {
@@ -270,11 +269,8 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     const first = await press(saleId, body);
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(first.json).toMatchObject({
-      underWay: null,
-      parts: [{ kind: "correction", receiptPrint: { thisDevice: true } }],
-    });
-    expect(await press(saleId, body)).toEqual(asLaterRead(first));
+    expect(first.json).toMatchObject({ underWay: null });
+    expect(await press(saleId, body)).toEqual(first);
     expect(
       await inTx(venue(), (tx) =>
         tx

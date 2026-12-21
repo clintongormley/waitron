@@ -448,7 +448,7 @@ describe("a correction's connected card legs", () => {
       reason: "Goodwill",
       invoiceCorrection: { id: correction.id, requestId: submissionId },
     };
-    const { filedCorrection, receiptPrint, ...leg } = await refundSettledTender(
+    const { filedCorrection, ...leg } = await refundSettledTender(
       v.deps,
       v.cfg,
       t.saleId,
@@ -457,12 +457,11 @@ describe("a correction's connected card legs", () => {
     );
     expect(leg).toMatchObject({ state: "completed" });
     expect(filedCorrection).toBe(true);
-    expect(receiptPrint).toEqual({ status: "not_queued", thisDevice: true });
     expect(await read(correction.id)).toMatchObject({ state: "filed" });
     const refundsBefore = await v.db.select().from(refunds);
     const salesBefore = salesCount();
 
-    // The repeat files nothing, so it does not say it filed the correction or how its receipts stand.
+    // The repeat files nothing, so it does not say it filed the correction.
     await expect(
       refundSettledTender(v.deps, v.cfg, t.saleId, request, v.operator),
     ).resolves.toEqual(leg);

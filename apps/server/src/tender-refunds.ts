@@ -8,7 +8,7 @@ import { payments, type PaymentProvider } from "@waitron/payments";
 import { AppError, centsToDecimal } from "@waitron/shared";
 import type { BillRefundDeps } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
-import { fileCorrectionAutomatically, filedByThisRequest } from "./invoice-correction-alerts.js";
+import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
@@ -203,7 +203,7 @@ export async function refundSettledTender(
         return false;
       },
     );
-    return filed ? { ...refund, ...(await filedByThisRequest(deps.db, correctionId)) } : refund;
+    return filed ? { ...refund, filedCorrection: true } : refund;
   } finally {
     release?.();
   }

@@ -677,8 +677,7 @@ export async function giveBack(
     }
   }
   return {
-    // A correction filed now was opened by this request, so this request filed it.
-    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, null, false, true),
+    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask),
     fileAfter,
   };
 }

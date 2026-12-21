@@ -71,7 +71,6 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { asLaterRead } from "./testing/later-read.js";
 import { REASONS, takeawayRates } from "./testing/adjustment-venue.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
@@ -1254,7 +1253,7 @@ describe("planGiveBack: counted dishes", () => {
         lineIds: [snack, burger],
         portionCounts: { [snack]: 1, [burger]: 1 },
       }),
-    ).toEqual(asLaterRead(filed));
+    ).toEqual(filed);
     expectRefusedUnwritten(
       await give(saleId, { ...body, portionCounts: { [burger]: 2, [snack]: 1 } }),
       "submission.id_reused",
@@ -2289,7 +2288,7 @@ describe("POST …/give-back in cash", () => {
       ],
     });
     const after = effects();
-    expect(await give(saleId, body)).toEqual(asLaterRead(first));
+    expect(await give(saleId, body)).toEqual(first);
     expect(effects()).toEqual(after);
     expectRefusedUnwritten(
       await give(saleId, { ...body, amount: "20.00" }),
@@ -2441,9 +2440,8 @@ function correctiveJobsOf(correctiveSaleId: string) {
   );
 }
 
-/** The background check's pass over every correction, on a box that can email unless `canEmail`
- * is false. */
-function sweep(canEmail = true) {
+/** The background check's pass over every correction, on a box that can email. */
+function sweep() {
   return sweepInvoiceCorrections(
     {
       db: venue.db,
@@ -2452,7 +2450,7 @@ function sweep(canEmail = true) {
       admission: testTradingAdmission(),
       cfg: venue.cfg,
       refundProviderFor: refundProvidersOf({ pool: venue.pool }),
-      invoiceEmailAvailable: () => Promise.resolve(canEmail),
+      invoiceEmailAvailable: () => Promise.resolve(true),
     },
     venue.clock.now().instant,
   );
@@ -2552,7 +2550,7 @@ describe("POST …/give-back on a separate terminal", () => {
     expect(answer.json).toMatchObject({
       parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
     });
-    expect(await give(saleId, sent)).toEqual(asLaterRead(answer));
+    expect(await give(saleId, sent)).toEqual(answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);
     expect(effects().drawerOpens).toBe(before.drawerOpens);
@@ -2679,7 +2677,7 @@ describe("POST …/give-back on a separate terminal", () => {
 
     await markDelivered(venue, correctiveSaleId, recipient, "failed");
     expect((await give(saleId, body)).json).toMatchObject({
-      parts: [{ kind: "correction", receiptPrint: { status: "not_queued", thisDevice: false } }],
+      parts: [{ kind: "correction", receiptPrint: { status: "not_queued", thisDevice: true } }],
     });
 
     await markDelivered(venue, correctiveSaleId, recipient);
@@ -3547,7 +3545,7 @@ describe("Give money back in cash for a card", () => {
         drawerCents: before.drawerCents - 1300,
       });
       const after = effects();
-      expect(await give(saleId, approved, venue.cookie)).toEqual(asLaterRead(answer));
+      expect(await give(saleId, approved, venue.cookie)).toEqual(answer);
       expectRefusedUnwritten(
         await give(saleId, { ...approved, cashInstead: false }, venue.cookie),
         "submission.id_reused",
@@ -3823,7 +3821,7 @@ describe("POST …/give-back on a card reader", () => {
     expect(answer.json).toMatchObject({
       parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
     });
-    expect(await give(saleId, body)).toEqual(asLaterRead(answer));
+    expect(await give(saleId, body)).toEqual(answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);
     expect(effects().drawerOpens).toBe(before.drawerOpens);
@@ -4465,7 +4463,7 @@ describe("POST …/give-back: a resend after the reason is renamed", () => {
       };
       const first = await give(saleId, body);
       expect(first.status, JSON.stringify(first.json)).toBe(200);
-      expect(await give(saleId, body)).toEqual(asLaterRead(first));
+      expect(await give(saleId, body)).toEqual(first);
       const after = effects();
       expectRefusedUnwritten(
         await give(saleId, { ...body, reasonId: other.id }),
@@ -4473,7 +4471,7 @@ describe("POST …/give-back: a resend after the reason is renamed", () => {
         after,
       );
       await rename(reason.id, `${reason.name} renamed`);
-      expect(await give(saleId, body)).toEqual(asLaterRead(first));
+      expect(await give(saleId, body)).toEqual(first);
       expect(effects()).toEqual(after);
       expectRefusedUnwritten(
         await give(saleId, { ...body, note: "Too salty" }),

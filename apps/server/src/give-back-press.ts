@@ -284,8 +284,7 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
 /** The answer for the press `ask` whose rows are `stored` and whose correction's refunds are `legs`,
  * the same on its first send and any resend; `refusal` is what refused a part after an earlier one
  * moved money, which only the first send knows. A card refund that was not made refuses by itself.
- * `running`: the press's first send is still giving parts back in this process. `filedHere`: the
- * request answered filed the press's correction. */
+ * `running`: the press's first send is still giving parts back in this process. */
 export async function outcomeOf(
   tx: Transaction,
   deps: GiveBackWriteDeps,
@@ -295,7 +294,6 @@ export async function outcomeOf(
   legs: PressLegs,
   refusal: WaitReason | null = null,
   running = false,
-  filedHere = false,
 ): Promise<GiveBackOutcome> {
   const answer: GiveBackOutcome["parts"] = [];
   for (const part of ask.expected) {
@@ -316,7 +314,7 @@ export async function outcomeOf(
         .filter((leg) => leg.method === "cash" && leg.state === "completed")
         .reduce((total, leg) => total + leg.appliedAmount, 0);
       const back = row.state === "open" ? part.amount : legs.back;
-      const receiptPrint = await readCorrectionReceiptPrint(tx, row, filedHere);
+      const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
       answer.push({
         kind: "correction",
         amount: centsToDecimal(back),
@@ -442,26 +440,22 @@ export async function readGiveBackOutcomeOf(
   ask: GiveBackWrite,
   refusal: WaitReason | null = null,
   running = false,
-  filedHere = false,
 ): Promise<GiveBackOutcome> {
   const stored = (await readStoredGiveBack(tx, saleId, ask.ids)) ?? {
     refund: [],
     extra: [],
     correction: undefined,
   };
-  const legs = await legsOf(tx, stored, ask);
-  return outcomeOf(tx, deps, cfg, stored, ask, legs, refusal, running, filedHere);
+  return outcomeOf(tx, deps, cfg, stored, ask, await legsOf(tx, stored, ask), refusal, running);
 }
 
-/** What the press `body` wrote on `saleId` answers now, as its write answered it, `filedHere` when
- * the request answered filed its correction. Writes nothing. */
+/** What the press `body` wrote on `saleId` answers now, as its write answered it. Writes nothing. */
 export function readGiveBackOutcome(
   tx: Transaction,
   deps: GiveBackWriteDeps,
   cfg: DeviceRequestConfig,
   saleId: SaleId,
   body: object,
-  filedHere = false,
 ): Promise<GiveBackOutcome> {
   return readGiveBackOutcomeOf(
     tx,
@@ -469,8 +463,5 @@ export function readGiveBackOutcome(
     cfg,
     saleId,
     parseGiveBackWrite(body as Record<string, unknown>),
-    null,
-    false,
-    filedHere,
   );
 }

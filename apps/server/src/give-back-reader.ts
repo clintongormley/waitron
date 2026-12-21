@@ -113,7 +113,6 @@ async function runReaderParts(
 ): Promise<GiveBackOutcome> {
   let refusal: WaitReason | null = null;
   let refusalReason: RefundRefusalReason | undefined;
-  let filed = false;
   for (const [index, step] of sequence.parts.entries()) {
     let settled: SettledPart | null;
     try {
@@ -125,21 +124,16 @@ async function runReaderParts(
     }
     if (settled === null) break;
     refusalReason = settled.refusalReason;
-    if (settled.correctionId !== undefined && settled.state === "completed") {
-      const filedNow = await fileCorrectionAutomatically(
-        deps,
-        settled.correctionId,
-        cfg.origin,
-      ).catch((error: unknown) => {
-        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-          correctionId: settled.correctionId,
-          refundId: settled.id,
-          errorCode: codeOf(error),
-        });
-        return false;
-      });
-      filed ||= filedNow;
-    }
+    if (settled.correctionId !== undefined && settled.state === "completed")
+      await fileCorrectionAutomatically(deps, settled.correctionId, cfg.origin).catch(
+        (error: unknown) => {
+          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+            correctionId: settled.correctionId,
+            refundId: settled.id,
+            errorCode: codeOf(error),
+          });
+        },
+      );
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
@@ -160,7 +154,7 @@ async function runReaderParts(
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>
-    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, refusal, false, filed),
+    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, refusal),
   );
   return refusalReason === undefined ? outcome : { ...outcome, refusalReason };
 }

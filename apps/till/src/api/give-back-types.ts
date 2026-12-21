@@ -175,8 +175,7 @@ export interface SentCorrective {
 
 export type CorrectionReceiptPrint = {
   status: OriginalReceiptPrint["status"];
-  /** True only on the answer to the request that filed the correction, its receipts going through
-   * this device. */
+  /** The corrective was filed under this device. */
   thisDevice: boolean;
 };
 

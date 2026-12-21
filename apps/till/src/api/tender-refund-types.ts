@@ -1,6 +1,6 @@
 import type { TillSaleResult } from "./payments-api.js";
 import type { TenderMethod } from "./find-bill-types.js";
-import type { CorrectionReceiptPrint, GiveBackWaitReason } from "./give-back-types.js";
+import type { GiveBackWaitReason } from "./give-back-types.js";
 
 export interface TenderRefundRequest {
   submissionId: string;
@@ -42,9 +42,6 @@ export interface TenderRefundView {
   /** Only on the answer to the request that sent or retried it: that request filed the correction
    * the refund is part of. */
   filedCorrection?: true;
-  /** Only with `filedCorrection`: how the receipts that filing printed stand; absent when it printed
-   * none, or the box could not read them. */
-  receiptPrint?: CorrectionReceiptPrint;
 }
 
 type RefundAcknowledgmentParent =

@@ -98,8 +98,7 @@ export async function correctiveReceiptPrints(
 
 export type CorrectionReceiptPrint = {
   status: OriginalReceiptPrint["status"];
-  /** True only on the answer to the request that filed the corrective: nothing records the device
-   * a filing delivered its receipts through. */
+  /** The corrective sale was filed under the device asking. */
   thisDevice: boolean;
 };
 
@@ -115,12 +114,14 @@ const PRINT_ORDER: readonly OriginalReceiptPrint["status"][] = [
  * How the receipts a filing printed stand: of the corrective `correctiveSaleId` and, for each
  * deposit whose deduction line it reverses, the newest corrective of that deposit's correction
  * target, leaving out each sale with a counterparty and each with an email delivery that has not
- * failed. Answers the status furthest from printed; undefined when no sale is left.
+ * failed. Answers the status furthest from printed, and whether `deviceId` is the corrective
+ * sale's device; undefined when no sale is left.
  */
 export async function readFilingReceiptPrint(
   tx: Transaction,
   correctiveSaleId: SaleId,
-): Promise<OriginalReceiptPrint["status"] | undefined> {
+  deviceId: string | null,
+): Promise<CorrectionReceiptPrint | undefined> {
   const reversed = alias(saleLines, "reversed");
   const deposits = await tx
     .selectDistinct({ id: reversed.deductsSaleId })
@@ -168,24 +169,27 @@ export async function readFilingReceiptPrint(
     tx,
     printed.map(({ id }) => id),
   );
-  return [...statuses.values()]
-    .map(({ status }) => status)
+  const status = [...statuses.values()]
+    .map((print) => print.status)
     .reduce((a, b) => (PRINT_ORDER.indexOf(b) < PRINT_ORDER.indexOf(a) ? b : a));
+  const [corrective] = await tx
+    .select({ deviceId: sales.deviceId })
+    .from(sales)
+    .where(eq(sales.id, correctiveSaleId));
+  return { status, thisDevice: deviceId !== null && corrective?.deviceId === deviceId };
 }
 
-/** {@link readFilingReceiptPrint} of the corrective a correction filed, `filedHere` when the
- * request answered filed it; undefined when it filed none or the read failed, which never undoes
- * the request. */
+/** {@link readFilingReceiptPrint} of the corrective a correction filed, for `cfg`'s device;
+ * undefined when it filed none or the read failed, which never undoes the request. */
 export async function readCorrectionReceiptPrint(
   tx: Transaction,
+  cfg: DeviceRequestConfig,
   { correctiveSaleId }: { correctiveSaleId: string | null },
-  filedHere: boolean,
 ): Promise<CorrectionReceiptPrint | undefined> {
   if (correctiveSaleId === null) return undefined;
-  const status = await optionalDocument(tx, "readFilingReceiptPrint", correctiveSaleId, () =>
-    readFilingReceiptPrint(tx, brandSaleId(correctiveSaleId)),
+  return optionalDocument(tx, "readFilingReceiptPrint", correctiveSaleId, () =>
+    readFilingReceiptPrint(tx, brandSaleId(correctiveSaleId), cfg.origin.deviceId),
   );
-  return status === undefined ? undefined : { status, thisDevice: filedHere };
 }
 
 /**

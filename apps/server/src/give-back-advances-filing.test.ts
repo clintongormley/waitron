@@ -9,7 +9,6 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
-import { asLaterRead } from "./testing/later-read.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
@@ -244,7 +243,7 @@ describe("the deposit's card refund failing, then File now", () => {
         sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${credit!.id}`,
       );
     expect(creditJobs()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
-    expect(await press(saleId, body)).toEqual(asLaterRead(given));
+    expect(await press(saleId, body)).toEqual(given);
     expect(creditJobs()).toHaveLength(1);
     expect(drawerJobs()).toBe(drawersBefore);
   });
@@ -290,7 +289,7 @@ describe("the deposit's card refund failing, then File now", () => {
     expect(statuses).toEqual([{ status: "queued" }, { status: "failed" }]);
 
     expect((await press(saleId, body)).json).toMatchObject({
-      parts: [{ kind: "correction", receiptPrint: { status: "failed", thisDevice: false } }],
+      parts: [{ kind: "correction", receiptPrint: { status: "failed", thisDevice: true } }],
     });
   });
 
@@ -409,10 +408,7 @@ describe("the deposit's card refund failing, then File now", () => {
         `/api/tender-refunds/${leg!.id}/retry`,
         {},
       );
-      expect(retried).toMatchObject({
-        status: 200,
-        json: { filedCorrection: true, receiptPrint: { status: "queued", thisDevice: true } },
-      });
+      expect(retried).toMatchObject({ status: 200, json: { filedCorrection: true } });
 
       const credits = await correctivesAgainst(advanceId);
       expect(credits).toHaveLength(1);
@@ -422,60 +418,12 @@ describe("the deposit's card refund failing, then File now", () => {
         expect(printJobsOf(id)).toEqual([{ kind: "document", printerId: second.id, copy: 0 }]);
         expect(deliveriesOf(id)).toEqual([]);
       }
-      await expectLaterReadsNotThisDevice(saleId, cookie, "queued");
-    });
-
-    it("answers not_queued, at this device, only to the Check again whose filing the box could not print", async () => {
-      const { saleId } = await emailedThenPressed(leaveRefundUncertain);
-      await giveTheSecondTillAPrinter(venue());
-      const [leg] = venue().db.all<{ id: string }>(
-        sql`select id from refunds where state = 'pending'`,
-      );
-      venue().card.scriptLookups({
-        kind: "match",
-        providerRefundRef: `confirmed-${leg!.id}`,
-        outcome: "completed",
-        providerStatus: "succeeded",
-      });
-      const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue(), true));
-      venue().db.run(
-        sql.raw(`create trigger test_no_document before insert on print_jobs
-                 when new.kind = 'document' begin select raise(abort, 'refused'); end`),
-      );
-      try {
-        const retried = await send(
-          mailApp,
-          cookie,
-          "POST",
-          `/api/tender-refunds/${leg!.id}/retry`,
-          {},
-        );
-        expect(retried).toMatchObject({
-          status: 200,
-          json: {
-            filedCorrection: true,
-            receiptPrint: { status: "not_queued", thisDevice: true },
-          },
-        });
-      } finally {
-        venue().db.run(sql`drop trigger test_no_document`);
-      }
-      await expectLaterReadsNotThisDevice(saleId, cookie, "not_queued");
-    });
-
-    /** The box records no device the corrective's receipt went through, so a read after the
-     * filing's own answer names neither the till that opened the correction nor the one that
-     * filed it. */
-    async function expectLaterReadsNotThisDevice(saleId: string, filer: string, status: string) {
       const [, filed] = await correctionsOf(saleId);
-      for (const asking of [venue().cookie, filer]) {
+      for (const asking of [venue().cookie, cookie]) {
         const read = await send(mailApp, asking, "GET", `/api/invoice-corrections/${filed!.id}`);
-        expect(read).toMatchObject({
-          status: 200,
-          json: { state: "filed", receiptPrint: { status, thisDevice: false } },
-        });
+        expect(read).toMatchObject({ status: 200, json: { receiptPrint: { status: "queued" } } });
       }
-    }
+    });
 
     it("emails the credit of the deposit's replacement, itself never sent, to where the deposit's receipt went, printing nothing, when the background check files it", async () => {
       let replacementId = "";

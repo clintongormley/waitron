@@ -452,18 +452,16 @@ export async function readFiledCorrective(
   return corrective ?? null;
 }
 
-/** The correction `correctionId`, its refunds and what filing it would file now; `filedHere` when
- * the request answered filed it. */
+/** The correction `correctionId`, its refunds and what filing it would file now. */
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   cfg: DeviceRequestConfig,
   correctionId: string,
-  filedHere = false,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
   const corrective = await readFiledCorrective(tx, cfg, row);
-  const receiptPrint = await readCorrectionReceiptPrint(tx, row, filedHere);
+  const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
   return {
     ...view,
     ...(corrective == null ? {} : { corrective }),
@@ -715,7 +713,7 @@ export async function fileInvoiceCorrectionNow(
     cfg.origin,
     request.expectedSplit,
   );
-  return readInvoiceCorrection(tx, deps.backend, cfg, correctionId, true);
+  return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 
 /**

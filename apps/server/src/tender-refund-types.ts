@@ -1,7 +1,6 @@
 import type { TillSaleResult } from "./till-sale.js";
 import type { TenderMethod } from "./find-bill-types.js";
 import type { Override } from "@waitron/identity";
-import type { CorrectionReceiptPrint } from "./partial-corrective.js";
 
 export interface TenderRefundRequest {
   submissionId: string;
@@ -48,9 +47,6 @@ export interface TenderRefundView {
 export type TenderRefundAnswer = TenderRefundView & {
   /** This request filed the correction the refund is part of. */
   filedCorrection?: true;
-  /** How the receipts that filing printed stand, when it printed any and reading them did not
-   * fail. */
-  receiptPrint?: CorrectionReceiptPrint;
 };
 
 type RefundAcknowledgmentParent =

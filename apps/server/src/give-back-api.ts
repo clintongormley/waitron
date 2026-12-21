@@ -168,25 +168,17 @@ export function mountGiveBackApi(
         if ("onReader" in result) return c.json(await result.onReader(filingDeps));
         const { outcome, fileAfter } = result;
         if (fileAfter === null) return c.json(outcome);
-        const filed = await fileCorrectionAutomatically(filingDeps, fileAfter, cfg.origin).catch(
+        await fileCorrectionAutomatically(filingDeps, fileAfter, cfg.origin).catch(
           (error: unknown) => {
             log("error", "invoice_correction.automatic_filing_failed", {
               correctionId: fileAfter,
               errorCode: codeOf(error),
             });
-            return false;
           },
         );
         return c.json(
           await withTransaction(deps.db, async (tx) =>
-            readGiveBackOutcome(
-              tx,
-              giveBackDeps,
-              cfg,
-              await correctionSaleOf(tx, opened),
-              body,
-              filed,
-            ),
+            readGiveBackOutcome(tx, giveBackDeps, cfg, await correctionSaleOf(tx, opened), body),
           ),
         );
       } finally {

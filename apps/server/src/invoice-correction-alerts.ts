@@ -25,10 +25,8 @@ import {
 } from "./invoice-correction-legs.js";
 import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
-import { readCorrectionReceiptPrint } from "./partial-corrective.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
-import type { TenderRefundAnswer } from "./tender-refund-types.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import "./errors.js";
 
@@ -159,17 +157,6 @@ export function raiseCorrectionUnfinished(
     severity: "warning",
     detectedAt: now,
   });
-}
-
-/** What a card refund's answer adds when its request filed the correction `correctionId`. */
-export async function filedByThisRequest(
-  db: TenderRefundDeps["db"],
-  correctionId: string,
-): Promise<Pick<TenderRefundAnswer, "filedCorrection" | "receiptPrint">> {
-  const receiptPrint = await withTransaction(db, async (tx) =>
-    readCorrectionReceiptPrint(tx, await readCorrectionRow(tx, correctionId), true),
-  );
-  return { filedCorrection: true, ...(receiptPrint === undefined ? {} : { receiptPrint }) };
 }
 
 /**
