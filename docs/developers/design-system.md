@@ -300,7 +300,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
 `--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it),
-`--wt-step-sheet-veil-line` and `--wt-step-sheet-veil-foot` (0px; the till sets them), `--wt-step-sheet-shadow-clip` (none; the till sets it), `--wt-form-max-width`,
+`--wt-step-sheet-veil-line` (0px; the till sets it), `--wt-step-sheet-veil-foot` (0px; nothing sets it), `--wt-step-sheet-shadow-clip` (none; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
 `--wt-slider-thumb-size` (`wt-slider`'s thumb; its marks are inset by half of it),
@@ -711,7 +711,7 @@ place of the scrim, put `sheetBackdropStyles` from `menu-sheet-styles.ts` on the
 
 `wt-top-bar`: set `back-label` to the previous screen's name and handle `wt-back` to navigate. Set
 `close-label` instead on a full-screen panel that closes rather than goes back; it sends the same
-`wt-back`. Set `back-icon="home"` for the order’s 24 px Home icon and use `back-label` to name it.
+`wt-back`. Set `back-icon` to an icon's name to draw that icon alone, and use `back-label` to name it.
 Set `back-disabled` while the editor is saving. The `action` slot holds a named icon button. Set
 `wrap-heading` when a long title should wrap onto more lines rather than be cut short; the title
 then leaves the same width clear on each side for the Back button and a short label, and its words
@@ -1280,7 +1280,7 @@ The sheets' shared styles are in `packages/ui/src/components/menu-sheet-styles.t
 panel not joined to a bar, or a centred or wide form `modal`. The page behind it has the veil.
 `--wt-row-actions-sheet-inline-inset` keeps the sheet and its veil inside a part of the window, such
 as the till's order column. The till's `orderSheetPlacement` sets it, and stops the veil short of the
-column's own line and of a bar under the screen, so both stay sharp. It also stops the shadow of a
+column's own line, so the line stays sharp. It also stops the shadow of a
 sheet inside the column at both ends of the column; a panel beside its row, over the menu, keeps its
 shadow. The discounts check, the changed-dish question and an approver's PIN window over either take
 their place from `OrderColumnPlace` in `apps/till/src/screens/table-action-panel-placement.ts`, which
