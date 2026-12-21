@@ -235,7 +235,7 @@ export const valencianKitchen = {
   "station.empty": "Res en l’estació",
   "station.goes_with": "Ix amb {stations}",
   "station.notice.allergy_removed": "S’ha llevat l’al·lèrgia",
-  "station.notice.cancelled_extra": "Lleva: {extra}",
+  "station.notice.cancelled_extra": "Trau: {extra}",
   "station.notices": "Canvis en les comandes",
   "station.printer_down":
     "La impressora {name} no ha imprés res des que s’hi ha encallat una faena enviada a les {time}. Els tiquets continuen apareixent ací.",

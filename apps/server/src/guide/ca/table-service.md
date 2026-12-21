@@ -612,7 +612,7 @@ Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recoll
 taulell**. L’opció apareix quan almenys un dels plats té una comanda al punt de preparació. No es
 cancel·la ni es retorna res. Els plats en espera s’envien ara al punt de preparació, cada compte amb plats pendents que
 té una comanda al punt de preparació passa a ser una comanda pagada pendent de recollir al taulell i la taula es tanca. Obre el
-primer taulell actiu del departament de la venda. Cerca **Taulell** al passaplats. Al **Taulell**,
+primer taulell actiu del departament de la venda. Cerca **Taulell** al passe. Al **Taulell**,
 cerca la comanda a **En preparació** mentre la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està feta. Tria **Lliurada** quan els clients la recullin. Des de la caixa de
 taula encara pots trobar-ne el tiquet a **Cerca un compte o tiquet**. Si el departament no té cap taulell actiu, fes servir
@@ -1014,8 +1014,8 @@ a **Aparcades**. Un cop desada una comanda amb un menú valorat, no pots canviar
 ## Dona un nom curt a una taula {#short-names}
 
 Un mòbil o una tauleta mostra el nom curt de la taula a la barra de plats a punt, on hi ha poc
-espai. Les fitxes de la [pantalla d’estació](kitchen-service.md#kitchen-screen) i del
-[passaplats](kitchen-service.md#pass-screen) també identifiquen la taula pel nom curt. Al plànol de la caixa, una zona mostra totes
+espai. Les targetes de la [pantalla d’estació](kitchen-service.md#kitchen-screen) i del
+[passe](kitchen-service.md#pass-screen) també identifiquen la taula pel nom curt. Al plànol de la caixa, una zona mostra totes
 les taules amb el nom curt si alguna és massa petita per al nom sencer. El mateix passa al
 **Plànol de sala** del tauler. Allà, cada taula té un **Nom curt** sota **Nom**, emplenat a partir
 del nom. Per exemple, «T1» per a «Terrace 1», «Win» per a «Window» i el mateix nom si té quatre caràcters o menys. Segueix el nom fins que
@@ -1398,7 +1398,7 @@ a punt. Toca la sala per obrir-la.
 
 Per veure els plats a punt de diverses sales, obre **Totes les zones** i tria una estació a **Cuina**.
 Si veus dues opcions, toca **Per recollir**. Cada fila indica la taula i quant de temps fa que els plats
-esperen. El temps es posa ambre quan arriba al [temps de l’Avís de plats a punt](kitchen-service.md#service-lifetime)
+esperen. El temps es posa ambre quan arriba al temps d’[**A punt sense recollir**](kitchen-service.md#service-lifetime)
 de l’estació. Toca la fila per obrir la taula.
 
 ## Configura els seients de barra i la recollida {#bar-seating}

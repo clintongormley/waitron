@@ -44,9 +44,9 @@ Bluetooth. Després afig la impressora i torna a triar **Elimina**.
 
 A **Estacions de preparació**, tria la impressora de cada estació per imprimir-hi les
 comandes. La impressora que assignes a totes les estacions imprimirà tota la comanda
-per al passi. Per assignar-la a totes alhora, tria **Assigna a totes les estacions…**
+per al passe. Per assignar-la a totes alhora, tria **Assigna a totes les estacions…**
 al menú de la fila. A **Afig una estació** ja estan marcades les impressores comunes
-a totes les estacions. Deixa marcada la del passi i desmarca les que no necessites.
+a totes les estacions. Deixa marcada la del passe i desmarca les que no necessites.
 
 ## Calibra una impressora de tiquets {#calibrate}
 

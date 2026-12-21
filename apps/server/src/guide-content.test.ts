@@ -162,6 +162,7 @@ describe("the user guides", () => {
     "backups",
     "backup-recovery",
     "printers",
+    "kitchen-service",
     "devices",
     "card-readers",
     "modules",
