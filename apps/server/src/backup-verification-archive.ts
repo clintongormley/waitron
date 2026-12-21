@@ -11,7 +11,7 @@ import { unpackArchiveFile } from "./backup-archive-file.js";
 import { BackupManifestReadError, readBackupManifest } from "./backup-manifest-reader.js";
 import {
   readArtifactIdentity,
-  validateDatabaseEntries,
+  validateDatabaseEntriesWithoutStagingNode,
   type ValidationFileDeps,
   type ValidatedArtifact,
 } from "./restore.js";
@@ -72,7 +72,7 @@ export async function validateBackupArtifactFile(
     const database = unpacked.find((entry) => entry.kind === "file");
     if (database === undefined)
       throw new AppError("restore.archive_incomplete", { missing: "db.dump" });
-    const validated = await validateDatabaseEntries(entries, database.path, {
+    const validated = await validateDatabaseEntriesWithoutStagingNode(entries, database.path, {
       stateDir: input.stateDir,
       stagingDir: input.stagingDir,
       migrationsRoot: input.migrationsRoot,
