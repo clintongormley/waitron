@@ -1181,8 +1181,8 @@ is not a package-wide one. The db mutation run leaves out `src/english-only*.ts`
 `scripts/english-only.test.ts` runs in the root Vitest project. See the `mutate` list in
 `packages/db/stryker.config.json`.
 `scripts/mutation-shard.mjs` reads each sharded package's `mutate` list from that config rather than
-keeping its own copy, and `scripts/mutation-shard.test.mjs` names exactly the files db's selection
-leaves out. UI and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
+keeping its own copy, and `scripts/mutation-shard.test.mjs` checks that db leaves out exactly the
+non-test files matching `src/english-only*.ts`. UI and Shared use line ranges. A mutant spanning a `HEAVY_FILES` boundary belongs to no shard.
 The 2026-10-12 comparison counted 26 such ui mutants and two db mutants. Since 13 November,
 db mutates whole files, including `sales.ts`, instead of ranges. And `scripts/mutation-break-thresholds.test.mjs`, which pins which
 package holds which bar, is weaker than its name: it reads the local reusable workflow as TEXT for its literal floor and upload path,
