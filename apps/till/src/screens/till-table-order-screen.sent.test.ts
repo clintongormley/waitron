@@ -224,7 +224,7 @@ it("opens a sent dish sheet at the bottom of the order on a wide till and a phon
     const wide = (await openSheet()).getBoundingClientRect();
     expect(wide.left).toBeCloseTo(column.left, 0);
     expect(wide.right).toBeCloseTo(column.right, 0);
-    expect(wide.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
+    expect(wide.bottom).toBeCloseTo(innerHeight, 0);
     await userEvent.keyboard("{Escape}");
     await page.viewport(390, 844);
     await resized(el);

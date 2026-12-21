@@ -9,7 +9,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi as RealTillApi } from "./api/client.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
@@ -729,6 +729,14 @@ describe("a presented bill on a handheld", () => {
       await expect.poll(() => order.wide).toBe(true);
       const edge = inOrder(order, "[data-draft-pane]")!.getBoundingClientRect().left;
       expect(edge).toBeGreaterThan(0);
+      const bar = el
+        .shadowRoot!.querySelector("till-shell")!
+        .shadowRoot!.querySelector("[data-floor-bar]")!;
+      expect(bar.getBoundingClientRect().left).toBeCloseTo(edge, 0);
+      expect(bar.getBoundingClientRect().right).toBe(innerWidth);
+      await expect
+        .poll(() => inOrder(order, ".browsing")!.getBoundingClientRect().bottom)
+        .toBe(innerHeight);
       const panel = presented(el)!.shadowRoot!.querySelector("wt-dialog")!;
       expect(panel.fullScreen).toBe(true);
       expect(panel.panelInset).toBeCloseTo(edge, 0);
@@ -739,6 +747,9 @@ describe("a presented bill on a handheld", () => {
         money("120.00"),
       );
       expect(panel.panelInset).toBeCloseTo(edge, 0);
+      await expect
+        .poll(() => panel.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().bottom)
+        .toBeCloseTo(innerHeight, 0);
     } finally {
       await page.viewport(viewport.width, viewport.height);
     }
@@ -1806,7 +1817,11 @@ describe("a presented bill on a handheld", () => {
     try {
       expect(window.innerWidth).toBe(width);
       setLocale("es-ES");
-      setApi(stubApi(onPhone({ getPartyBills: vi.fn().mockResolvedValue([placedBill]) })));
+      setApi(
+        stubApi(
+          onPhone({ getPartyBills: vi.fn().mockResolvedValue([placedBill]) }, { locale: "es-ES" }),
+        ),
+      );
       const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
       const order = await openPhoneTable(el);
       await pressPaySheet(el, order);
@@ -1814,6 +1829,8 @@ describe("a presented bill on a handheld", () => {
       const panel = presented(el)!
         .shadowRoot!.querySelector("wt-dialog")!
         .shadowRoot!.querySelector<HTMLElement>("dialog")!;
+      await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+      expect(currentLocale()).toBe("es-ES");
       const background = getComputedStyle(panel).backgroundColor;
       lookBackgrounds.set(`${theme}-${width}`, background);
       if (theme === "dark") expect(background).not.toBe(lookBackgrounds.get(`light-${width}`));

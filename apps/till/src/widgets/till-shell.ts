@@ -463,7 +463,11 @@ export class TillShell extends LitElement {
         </div>
         ${
           orderBar || drillFooter
-            ? html`<div class="floor-controls" ?data-drill-controls=${hasDrill}>
+            ? html`<div
+                class="floor-controls"
+                part=${orderBar ? "order-controls" : nothing}
+                ?data-drill-controls=${hasDrill}
+              >
                 ${navigationBar(this, orderBar, floorMenu(menus), menus.emit)}
               </div>`
             : bottomFloor || counterFooter || fallbackFooter

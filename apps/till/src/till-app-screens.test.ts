@@ -1953,7 +1953,7 @@ describe("till-app", () => {
       const c = counter(el)!;
       expect(c.shadowRoot!.querySelector("till-card-grid")).toBeNull();
       expect(c.shadowRoot!.querySelector("till-basket")).not.toBeNull();
-      expect(tenderPay(el).shadowRoot!.querySelector('[data-foot="menu"]')).not.toBeNull();
+      expect(tenderPay(el).shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
       expect(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
     });
   });

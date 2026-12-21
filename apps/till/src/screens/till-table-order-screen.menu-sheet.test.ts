@@ -185,9 +185,9 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       ]);
       expect(sheet(el)!.checkVisibility()).toBe(true);
       expect(el.shadowRoot!.activeElement).toBe(heading);
-      const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
-      const { left, top, width, height } = menuButton.getBoundingClientRect();
-      expect(covers(menuButton, hitAtPoint(left + width / 2, top + height / 2))).toBe(true);
+      const sendButton = el.shadowRoot!.querySelector('[data-foot="send"]')!;
+      const { left, top, width, height } = sendButton.getBoundingClientRect();
+      expect(covers(sendButton, hitAtPoint(left + width / 2, top + height / 2))).toBe(true);
       await ended(el);
       expect(sheet(el)!.checkVisibility()).toBe(false);
       expect(veil().checkVisibility()).toBe(false);
@@ -497,7 +497,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
   );
 
   it("Menu focuses the sheet, not Search, and Order returns focus to the order's heading", async () => {
-    const { el } = await inShell();
+    const { el, shell } = await inShell();
     await tap(el, "Beer");
     await showView(el, "order");
     const heading = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
@@ -511,8 +511,9 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(el.shadowRoot!.activeElement).toBe(heading);
 
     await userEvent.tab();
-    const menuButton = el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')!;
-    menuButton.shadowRoot!.querySelector("button")!.focus();
+    shell
+      .shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] button:nth-child(2)")!
+      .focus();
     pastEarlyPress();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;

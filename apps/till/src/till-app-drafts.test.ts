@@ -1,3 +1,4 @@
+import { chooseRoom } from "../test/floor-navigation.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceOf } from "../test/bill-pay-app.js";
 import { describe, expect, it, vi } from "vitest";
@@ -357,6 +358,7 @@ describe("W69 unassigned table draft", () => {
             await tap(el, "Beer");
             const original = draft(el);
             await back(el);
+            await chooseRoom(el, "z1");
             const target = await revealTable4(el, width === 390);
             await userEvent.click(target);
             const q = await question(el);
@@ -1030,6 +1032,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await tap(el, "Steak");
 
     await back(el);
+    await chooseRoom(el, "z1");
     await settle(el);
 
     expect(await unsentMark(el, "t4")).toBe("Not sent: Bill 1 · Your unsent order: 2 items");
@@ -1061,6 +1064,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await flush(el);
     await tap(el, "Beer");
     await back(el);
+    await chooseRoom(el, "z1");
     await settle(el);
     expect(server.drafts.map(({ billId, lines }) => [billId, lines.length])).toEqual([
       ["wo-check", 1],
@@ -1085,6 +1089,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await flush(el);
     await tap(el, "Beer");
     await back(el);
+    await chooseRoom(el, "z1");
     await settle(el);
     const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-job-table="t4"]')!;
     expect(row.dataset["job"]).toBe("overdue");
@@ -1132,6 +1137,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await flush(el);
     await tap(el, "Beer");
     await back(el);
+    await chooseRoom(el, "z1");
     await settle(el);
     expect(floor(el)!.wideFloor).toBe(true);
     return el;

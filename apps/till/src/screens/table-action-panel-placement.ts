@@ -21,30 +21,21 @@ export interface OrderSheetInsets {
   end: number;
   /** The order column's top, which a step's wide panel beside it stays below. */
   top?: number;
-  /** From the screen's foot to the window's, such as the bar under the Counter. */
-  bottom?: number;
 }
 
 export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
   if (pane === null) return { start: 0, end: 0 };
   const { left, right, top } = pane.getBoundingClientRect();
-  // The column's pane ends at the controls under it, which are the column's too.
-  const { bottom } = (pane.getRootNode() as ShadowRoot).host.getBoundingClientRect();
   return {
     start: Math.max(0, left),
     end: Math.max(0, document.documentElement.clientWidth - right),
     top: Math.max(0, top),
-    bottom: Math.max(0, document.documentElement.clientHeight - bottom),
   };
 }
 
-/** The inline style that puts a bottom sheet under the order column, keeps its frost inside
- * the column's own line and above what is under the screen and its shadow off what is beside the
- * column, and keeps a step's wide panel below the column's top. */
-export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetInsets) => ({
+export const orderSheetPlacement = ({ start, end, top }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
   "--wt-step-sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
-  "--wt-step-sheet-veil-foot": `${bottom}px`,
   // A sheet narrower than the column is centred in it, with half the difference on each side.
   "--wt-step-sheet-shadow-clip":
     start > 0
@@ -57,10 +48,6 @@ export function placeOrderSheet(sheet: HTMLElement | null, insets: OrderSheetIns
   if (sheet === null) return;
   for (const [name, value] of Object.entries(orderSheetPlacement(insets)))
     sheet.style.setProperty(name, value);
-  if (sheet.hasAttribute("bottom-only")) {
-    sheet.style.setProperty("--wt-menu-sheet-bottom-offset", `${insets.bottom ?? 0}px`);
-    sheet.style.setProperty("--wt-step-sheet-veil-foot", "0px");
-  }
 }
 
 export function placeOrderPanels(

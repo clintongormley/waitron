@@ -1,6 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
-import { ORDER_COLUMN_WIDTH } from "../screens/order-column-styles.js";
+import { ORDER_COLUMN_WIDTH, orderColumnWidth } from "../screens/order-column-styles.js";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
@@ -61,10 +61,30 @@ export const floorZoneMarkStyles = css`
   }
 `;
 
+const wideOrder = "till-shell:has(> :is(till-table-order-screen, till-counter-screen)[wide])";
+
 export const floorShellStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
     --wt-order-dock-height: 0px;
+    --order-bar-end: var(--wt-page-padding, 0px);
+    --order-bar-reach: calc(var(--wt-floor-controls-height) + var(--order-bar-end));
+  }
+  @media (orientation: landscape) {
+    :host {
+      --order-bar-end: min(var(--wt-page-padding, 0px), var(--wt-space-2));
+    }
+  }
+  ${orderColumnWidth(wideOrder)}
+  ${unsafeCSS(wideOrder)} {
+    --wide-order-overflow: visible;
+    --wide-order-extension: var(--order-bar-reach);
+  }
+  ${unsafeCSS(wideOrder)}::part(order-controls) {
+    align-self: flex-end;
+    inline-size: var(--order-column-width);
+    margin-inline-end: calc(-1 * var(--wt-page-padding, 0px));
+    --order-bar-bleed: 0px;
   }
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
@@ -123,6 +143,10 @@ export const floorScreenLayoutStyles = css`
 `;
 
 export const floorBarStyles = css`
+  .region:has(+ [part="order-controls"]) > :is(.body:not([inert]), .drill:not([hidden])) {
+    overflow: var(--wide-order-overflow, auto);
+    --order-bar-height: var(--wide-order-extension, 0px);
+  }
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
@@ -187,7 +211,8 @@ export const floorBarStyles = css`
       isolation: isolate;
     }
     .floor-bar::after {
-      inset: calc(-1 * var(--wt-field-line-width)) calc(-1 * var(--wt-page-padding, 0px))
+      inset: calc(-1 * var(--wt-field-line-width))
+        var(--order-bar-bleed, calc(-1 * var(--wt-page-padding, 0px)))
         calc(-1 * min(var(--wt-page-padding, 0px), var(--wt-space-2)));
       z-index: -1;
       border-block-start: inherit;
@@ -263,6 +288,7 @@ export const floorBarStyles = css`
   @media ${unsafeCSS(POS_WIDE)} {
     .floor-controls > .floor-bar.navigation {
       padding-left: max(
+        var(--wt-space-4),
         calc(100% - ${ORDER_COLUMN_WIDTH.sideways}px + var(--wt-space-4)),
         env(safe-area-inset-left)
       );

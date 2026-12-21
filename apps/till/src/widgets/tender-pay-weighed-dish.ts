@@ -42,7 +42,7 @@ export function selectWeighedDish(options: WeighedDishOptions, product: TillProd
   const { host } = options;
   const canOpen = () =>
     host.isConnected &&
-    host.counterFoot?.openMenu === undefined &&
+    !host.counterFoot?.menuInSheet &&
     !quantityBlocked(options) &&
     options.getView() !== "card_outcome" &&
     options.getView() !== "collecting";

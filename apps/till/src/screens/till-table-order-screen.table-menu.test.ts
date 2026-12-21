@@ -201,9 +201,9 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
   const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
   expect(bar.querySelector("[data-bill-switcher]")).toBeNull();
   expect(textOf(bar.querySelector('[slot="title"]')!)).toBe("4");
-  const home = bar.shadowRoot!.querySelector('wt-button[aria-label="Tables"] wt-icon')!;
-  expect(home.getAttribute("name")).toBe("home");
-  expect.soft(home.getBoundingClientRect().width).toBe(24);
+  expect(
+    bar.shadowRoot!.querySelector('wt-button[aria-label="Tables"], wt-icon[name="home"]'),
+  ).toBeNull();
   const bill = bar.querySelector<HTMLElement>("[data-table-menu]")!;
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
   const billHeading = actionSheetPart(bill.shadowRoot!, "sheet").querySelector("h2")!;

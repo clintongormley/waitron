@@ -43,7 +43,6 @@ import {
   resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import {
-  orderBackButton,
   draftRow,
   draftRowLabel,
   draftRows,
@@ -818,14 +817,13 @@ describe("till-table-order-screen", () => {
     expect(popup.matches(":popover-open")).toBe(true);
   });
 
-  it("emits a composed, bubbling back-to-floor event from the back control", async () => {
+  it("leaves navigation to the bar", async () => {
     const { el } = await mount();
-    let captured: CustomEvent | undefined;
-    el.addEventListener("back-to-floor", (e) => (captured = e as CustomEvent));
-    orderBackButton(el).click();
-    expect(captured).toBeInstanceOf(CustomEvent);
-    expect(captured!.composed).toBe(true);
-    expect(captured!.bubbles).toBe(true);
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-order-top-bar]")!
+        .shadowRoot!.querySelector(".back wt-button"),
+    ).toBeNull();
   });
 
   it("handles an empty tab: no Sent counts or pending-dishes card, zero total", async () => {
@@ -3689,8 +3687,10 @@ describe("till-table-order-screen", () => {
         const back = bar.shadowRoot!.querySelector('[part="back"] wt-button')!;
         const menu = bar.querySelector('[slot="action"]')!;
         expect(linesOf(title)).toBe(1);
-        expect(back.querySelector('wt-icon[name="home"]')).not.toBeNull();
-        expect(back.getBoundingClientRect().top).toBeCloseTo(menu.getBoundingClientRect().top, 0);
+        expect(back).toBeNull();
+        expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(
+          bar.getBoundingClientRect().right,
+        );
         expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(bandBox.top);
       } finally {
         setLocale(locale);
@@ -5914,7 +5914,7 @@ describe("closed department ordering", () => {
       switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
     ).toBe("Closed no period on");
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
-    expect(el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')).toBeNull();
     expect(el.lines.map((line) => line.id)).toEqual(["line-1"]);
   });
 });

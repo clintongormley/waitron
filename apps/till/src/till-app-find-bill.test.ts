@@ -1794,9 +1794,7 @@ describe("A767 sign-in and held-order recovery", () => {
     const c = await toCounter(el);
     const id = c.store.id;
     listWorkingOrders.mockResolvedValue([heldRow(id), heldRow("wo-2")]);
-    await page
-      .getByRole("button", { name: c.zoneName || t("counter.floor_back"), exact: true })
-      .click();
+    c.backToCounter();
     await flush(el);
     const parkedIds = () => {
       const sections = counterFloor(el)!.querySelector("till-counter-sections")!;

@@ -1,3 +1,4 @@
+import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { decimal } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -45,7 +46,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
-import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { FOOT_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { pageEntry, pushedPaths, settledAt } from "../test/window-back.js";
 
@@ -959,7 +960,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
     await expect.element(cake.getByText("× 2", { exact: true })).toBeVisible();
     expect(dish()!.querySelector(".row-name")?.textContent?.trim()).toBe("Cake\u00a0×\u00a02");
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    const returnToBar = async () => {
+      const overview = await allZones(el);
+      await userEvent.click(
+        overview.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+      );
+    };
+    await returnToBar();
     expect(page.getByText("Other counter pie").query()).toBeNull();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
@@ -1003,13 +1010,13 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await vi.waitFor(() =>
       expect(counter(el)?.counterWaiting.map(({ id }) => id)).toEqual(["sent"]),
     );
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    await returnToBar();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();
 
     await page.getByRole("button", { name: "Pay €4.00 #42 Sent soup", exact: true }).click();
     await vi.waitFor(() => expect(counter(el)?.stage).toBe("collect"));
     expect(counter(el)?.store.id).toBe("sent");
-    await page.getByRole("button", { name: "Bar", exact: true }).click();
+    await returnToBar();
     await page.getByRole("button", { name: "New order" }).click();
     await vi.waitFor(() =>
       expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).not.toBeNull(),
@@ -1019,8 +1026,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     basket.store.addProduct(basket.products[0]!, "1");
     await el.updateComplete;
     expect(page.getByRole("button", { name: "Send", exact: true }).query()).toBeNull();
-    const back = page.getByRole("button", { name: "Bar", exact: true });
-    await back.click();
+    await returnToBar();
     await expect.element(page.getByRole("button", { name: "New order" })).toBeVisible();
     expect(parkOrder).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBeFalsy();
@@ -1152,8 +1158,12 @@ it.each([
   },
 );
 
-it("starts New order from Floor with Room’s menu even with a sole counter", async () => {
-  await pageAt(390, 844);
+it.each([390, 667])(
+  "starts New order from Floor with Room’s menu even with a sole counter at %i",
+  checkOrderMenu,
+);
+async function checkOrderMenu(width: number) {
+  await pageAt(width, width === 390 ? 844 : 375);
   try {
     const room = zoneOffers("room");
     const lunch = { id: "soup-offer", menuId: "lunch", productId: "soup" };
@@ -1168,6 +1178,25 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
     const { el, api } = await mount(selection(["room", "shop"], "room"), {
       listZoneOffers: vi.fn(async (id: string) => (id === "room" ? room : zoneOffers(id))),
     });
+    asPage(el.parentElement!, el);
+    const bar = () =>
+      shell(el).shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
+    const aboveBar = async (sheet: Element) => {
+      await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(bar().top, 0);
+    };
+    const checkStep = async (host: string) => {
+      const root = el
+        .shadowRoot!.querySelector(host)!
+        .shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
+      const sheet = root.querySelector('[part="sheet"]')!;
+      await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+      const { x, y, width, height } = bar();
+      expect(el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2)).toBe(
+        el.shadowRoot!.querySelector(host),
+      );
+      const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      expect(getComputedStyle(dialog, "::backdrop").borderBottomWidth).toBe("0px");
+    };
     expect(counter(el)).toBeNull();
     await navigate(el, "Menu");
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
@@ -1181,6 +1210,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
       )
       .toBeTruthy();
     const screen = counter(el)!;
+    await aboveBar(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
     screen.store.addProduct(screen.products[0]!, "1");
     Object.assign(api, {
       askSaleDeadEnds: vi
@@ -1189,8 +1219,11 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
     });
     await sendNewOrder(screen);
     await expect.element(page.getByRole("button", { name: /A name.*Shop/ })).toBeVisible();
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    await checkStep("till-order-destination");
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+    await checkStep("till-late-send-dialog");
     const title = document.createRange();
     title.selectNodeContents(page.getByRole("heading", { name: "Send 1 dish" }).element());
     const text = title.getBoundingClientRect();
@@ -1206,7 +1239,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
   } finally {
     await resetPage();
   }
-});
+}
 
 it("Menu starts an unplaced basket with two counters and no saved choice", async () => {
   const { el } = await mount(selection(["bar", "shop"], null));
@@ -2620,7 +2653,7 @@ describe("a handheld's zones", () => {
     const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
     pastEarlyPress();
     await showView(order, "order", { ifShown: true });
-    await userEvent.click(orderBackButton(order));
+    order.dispatchEvent(new CustomEvent("back-to-floor", { bubbles: true, composed: true }));
     await waitForTableExit(el);
     await vi.waitFor(() => expect(floor(el)).not.toBeNull());
   }
@@ -3505,7 +3538,10 @@ describe("a handheld's zones", () => {
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
         await page.getByRole("button", { name: "New order", exact: true }).click();
-        await page.getByRole("button", { name: "Bar", exact: true }).click();
+        const overview = await allZones(el);
+        await userEvent.click(
+          overview.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+        );
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();

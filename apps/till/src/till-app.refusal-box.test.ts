@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { reportMissingSection } from "./widgets/refusal-box.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
@@ -240,6 +241,14 @@ describe("A2037 a refusal on the table's order is the red line in its foot", () 
       await expectIn(el, inOrder(order, ".order-dock"));
     },
   );
+
+  it("keeps the refusal when Menu is already beside the order", async () => {
+    const { el } = await atOrder(WIDE);
+    await refuse(el, STAYS);
+    await navigate(el, "Menu");
+    await flush(el);
+    expect(lines(el).map(words)).toEqual([t(STAYS)]);
+  });
 
   it("shows in the phone menu's foot once the menu has risen, Last added included", async () => {
     const { el, order } = await atOrder(PHONE);

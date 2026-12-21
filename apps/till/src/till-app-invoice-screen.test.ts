@@ -85,6 +85,12 @@ describe("the till opens the full invoice as a full screen", () => {
       const { el, order } = await openTableWith();
       const screen = await openFrom(el, order, from);
 
+      if (from === "menu") {
+        const panel = screen
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        await expect.poll(() => panel.getBoundingClientRect().bottom).toBe(innerHeight);
+      }
       expect(screen.backLabel).toBe(from === "pay" ? t("action.pay") : order.tableHeading);
       expect(screen.backLabel).not.toBe("");
       expect(screen.billName).toBe(billLabel(billOf({ revision: 7 })));

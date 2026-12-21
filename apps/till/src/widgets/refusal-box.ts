@@ -559,6 +559,11 @@ export class RefusalFoot implements ReactiveController {
     this.#end(pressed.lines.filter((line) => this.#lines.some((now) => now.value === line.value)));
   };
 
+  clearForMenu(): void {
+    this.#clearMissing();
+    this.#end(this.#lines);
+  }
+
   #end(lines: readonly Refusal[]): void {
     for (const close of new Set(lines.map((line) => line.close))) close?.();
   }

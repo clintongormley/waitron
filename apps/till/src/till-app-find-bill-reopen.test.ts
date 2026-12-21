@@ -725,12 +725,6 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
     const payLabel = (el: TillApp) =>
       text(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]"));
     const notice = (el: TillApp) => text(root(el).querySelector<HTMLElement>('[role="alert"]'));
-    const topBar = (el: TillApp) =>
-      counter(el)!
-        .shadowRoot!.querySelector("till-basket")!
-        .shadowRoot!.querySelector<HTMLElement & { backLabel: string | null }>("wt-top-bar")!;
-    const backLabel = (el: TillApp) => topBar(el).backLabel;
-
     async function expectAsFromList(el: TillApp) {
       await vi.waitFor(() => expect(counter(el)?.store.id).toBe("wo-10"));
       await vi.waitFor(() => expect(payLabel(el)).toContain(formatMoney("52.00", currentLocale())));
@@ -749,9 +743,12 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
       expect(text(totals()!.querySelector<HTMLElement>("[data-bill-received]"))).toContain(
         formatMoney("20.00", currentLocale()),
       );
-      expect(backLabel(el)).toBe("z1");
+      const order = counter(el)!;
+      expect(order.shadowRoot!.querySelector("section.sale-grid")?.getAttribute("aria-label")).toBe(
+        "z1",
+      );
 
-      topBar(el).shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+      order.backToCounter();
 
       await vi.waitFor(() =>
         expect(counter(el)!.shadowRoot!.querySelector("till-counter-floor")).toBeTruthy(),

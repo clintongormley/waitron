@@ -2108,22 +2108,22 @@ describe("native app phone order view with mixed dish families", () => {
             for (let index = 0; index < originalRows.length; index++)
               expect(draft(el).lines[index]).toBe(originalRows[index]);
             expect(draft(el).lines).toEqual(before);
-            // While selecting nothing on the order offers Menu; Cancel brings it back.
-            const menuButtons = () =>
-              page
-                .elementLocator(order)
-                .getByRole("button", { name: t("table.view_menu"), exact: true })
-                .elements();
+            const menuButton = page
+              .elementLocator(shell(el))
+              .getByRole("button", { name: t("table.view_menu"), exact: true });
             expect(order.shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
-            expect(menuButtons()).toHaveLength(0);
+            pastEarlyPress();
+            await menuButton.click();
+            await flush(el);
+            expect(shownView(order)).toBe("order");
+            expect(q('[data-draft-select="0"]').getAttribute("aria-checked")).toBe("true");
             await expectNoA11yViolations(host);
             await page.screenshot({
               path: `__screenshots__/a773-app-order-view-${locale}-${theme}-${width}.png`,
             });
             await cancelSelecting(order);
-            expect(menuButtons()).toHaveLength(1);
             pastEarlyPress();
-            await showView(order, "menu");
+            await menuButton.click();
             await expect.poll(() => q("[data-browsing]").checkVisibility()).toBe(true);
             expect(q("[data-draft-pane]").checkVisibility()).toBe(false);
             expect(draft(el).lines).toEqual(before);

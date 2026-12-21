@@ -4203,10 +4203,10 @@ export class TillApp extends LitElement {
     return this.cardProvider === "simulator" ? { name: t("card.instant_simulator") } : null;
   }
 
-  #onNewSale(returnToCounter?: () => void, collected = false): void {
+  #onNewSale(returnToCounter?: () => void, skipBack = false): void {
     if (!this.#inShell()) return;
     this.errorKey = undefined;
-    if (returnToCounter && !collected)
+    if (returnToCounter && !skipBack)
       return void this.#navigation.backFromCounterCollect(() =>
         this.#onNewSale(returnToCounter, true),
       );
@@ -4265,6 +4265,30 @@ export class TillApp extends LitElement {
     );
   }
 
+  #tablesRequested = false;
+  readonly #selectScreen = ({ detail }: CustomEvent<tabs.ScreenSelection>) => {
+    const { screen, counterFloor, bills } = detail;
+    if (!this.#hasScreen(screen)) return;
+    if (bills === undefined && screen === this.activeTabKey && !this.drill) {
+      if (!counterFloor || this.showCounterFloor) return;
+    }
+    const open = () => {
+      if (screen === "floor" && bills !== undefined) {
+        this.billsMode = bills;
+        if (!bills && this.#tableMenuActive() && tabs.orderOnFloor(this.#navigation)) {
+          this.#tablesRequested = true;
+          return this.#returnToFloor(true);
+        }
+        tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
+        if (this.activeTabKey === "floor" && this.drill === undefined) return;
+      }
+      this.#onTabSelect(screen, false, false, counterFloor);
+    };
+    this.#requestLeave(
+      screen === "floor" ? tabs.beforeFloor(this, this.#itemCancellation, open) : open,
+    );
+  };
+
   #onTabSelect(
     key: string,
     fromHistory = false,
@@ -4275,7 +4299,9 @@ export class TillApp extends LitElement {
     const tab = this.#resolveScreen(key);
     if (tab === undefined) return;
     key = tab;
-    if (fromHistory && tab === "floor") this.floorAllZones = tabs.allZonesEntry();
+    if (fromHistory && tab === "floor")
+      this.floorAllZones = this.#tablesRequested || tabs.allZonesEntry();
+    this.#tablesRequested = false;
     this.showCounterFloor = key === "counter" && counterFloor && this.#canOpenCounterFloor();
     this.#stationChoices.dismiss();
     const wasShowingOrder = this.#tableMenuActive();
@@ -6692,9 +6718,12 @@ export class TillApp extends LitElement {
         @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
-        @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) =>
+        @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void; toFloor?: boolean }>) =>
           void saveCounterAdditions(this.#placementOptions).then((ok) => {
-            if (ok) this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter));
+            if (ok)
+              this.#replaceBasket(() =>
+                this.#onNewSale(event.detail?.returnToCounter, event.detail?.toFloor),
+              );
           })}
         @reprint=${() => void this.#documentDelivery.onReprint()}
         @print-receipt=${() => void this.#documentDelivery.onPrintReceipt()}
@@ -7101,36 +7130,7 @@ export class TillApp extends LitElement {
                           @open-transfers=${this.#transfers.open}
                           .transferCount=${this.#transfers.incoming?.length}
                           .loadLocales=${this.#languages.loadLocales}
-                          @screen-select=${({ detail }: CustomEvent<tabs.ScreenSelection>) => {
-                            const { screen, counterFloor, bills } = detail;
-                            if (!this.#hasScreen(screen)) return;
-                            if (
-                              bills === undefined &&
-                              screen === this.activeTabKey &&
-                              this.drill === undefined &&
-                              (!counterFloor || this.showCounterFloor)
-                            )
-                              return;
-                            const open = () => {
-                              if (screen === "floor" && bills !== undefined) {
-                                this.billsMode = bills;
-                                const floor = this.renderRoot.querySelector("till-floor-screen");
-                                if (floor) floor.openAllZones();
-                                else {
-                                  this.#floorZoneChosen();
-                                  this.floorAllZones = true;
-                                }
-                                if (this.activeTabKey === "floor" && this.drill === undefined)
-                                  return;
-                              }
-                              this.#onTabSelect(screen, false, false, counterFloor);
-                            };
-                            this.#requestLeave(
-                              screen === "floor"
-                                ? tabs.beforeFloor(this, this.#itemCancellation, open)
-                                : open,
-                            );
-                          }}
+                          @screen-select=${this.#selectScreen}
                         >
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}

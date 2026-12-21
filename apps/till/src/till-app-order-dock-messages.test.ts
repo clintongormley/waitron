@@ -201,7 +201,7 @@ describe("the table order top bar", () => {
     [1280, "till", "Tables"],
     [1280, "till", "Counter"],
   ] as const)(
-    "on %i (%s), fits the order and returns to %s",
+    "on %i (%s), fits the order opened from %s and returns to Tables",
     async (width, formFactor, destination) => {
       const before = [innerWidth, innerHeight] as const;
       await page.viewport(width, width === 390 ? 844 : 800);
@@ -234,15 +234,13 @@ describe("the table order top bar", () => {
         expect(header.left).toBeCloseTo(width === 390 ? 0 : pane.left, 0);
         expect(header.right).toBeCloseTo(width, 0);
 
-        const back = bar.shadowRoot!.querySelector("wt-button")!;
-        await expect.element(page.elementLocator(back)).toHaveAccessibleName(destination);
-        expect(back.querySelector('wt-icon[name="home"]')).not.toBeNull();
+        const back = orderBackButton(order);
+        await expect.element(page.elementLocator(back)).toHaveAccessibleName("Tables");
+        expect(bar.shadowRoot!.querySelector('wt-icon[name="home"]')).toBeNull();
         expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         await userEvent.click(back);
         await expect.poll(() => tableOrder(el)).toBeNull();
-        expect(
-          fromCounter ? el.shadowRoot!.querySelector("till-counter-screen") : floor(el),
-        ).not.toBeNull();
+        expect(floor(el)).not.toBeNull();
       } finally {
         await page.viewport(...before);
       }
@@ -498,7 +496,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
    * place and the column's head is not drawn, so the pane runs from that header to the dock. */
   function expectWholeRowAboveDock(el: TillApp, root: ShadowRoot, dock: HTMLElement): void {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-    expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
+    body.scrollTop = body.scrollHeight;
+    expect(body.scrollTop).toBe(0);
     const paneElement = root.querySelector<HTMLElement>("[data-draft-pane]")!;
     const pane = paneElement.getBoundingClientRect();
     expect(paneElement.scrollTop).toBe(0);
@@ -598,7 +597,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
 
 const threeDishes: TillProduct = { ...dish, unitPrice: "15.00" };
 
-describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row", () => {
+describe("on a phone held upright, the foot keeps Pay and Send on one row", () => {
   let font: FontFace | undefined;
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
@@ -634,12 +633,12 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
       .not.toBeNull();
     await resized(tableOrder(el)!);
     const root = tableOrder(el)!.shadowRoot!;
-    const buttons = (["menu", "pay", "send"] as const).map((kind) =>
+    const buttons = (["pay", "send"] as const).map((kind) =>
       root.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`)!,
     );
     const words = buttons.map((button) => button.textContent!.replace(/\s+/g, " ").trim());
     expect(words).toEqual(
-      locale === "en" ? ["Menu", "Pay €59.00", "Send 3"] : ["Carta", "Cobrar 59,00 €", "Enviar 3"],
+      locale === "en" ? ["Pay €59.00", "Send 3"] : ["Cobrar 59,00 €", "Enviar 3"],
     );
     const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
     return { root, buttons, tops, order: tableOrder(el)! };
@@ -664,7 +663,7 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
     "in %s, Pay's word and its amount stand 8 px apart, as the frames draw them",
     async (locale) => {
       const { buttons } = await upright(locale);
-      const pay = buttons[1]!;
+      const pay = buttons[0]!;
       const amount = pay.querySelector<HTMLElement>(".foot-amount")!;
       const word = t("action.pay");
       const walker = document.createTreeWalker(pay, NodeFilter.SHOW_TEXT);
@@ -839,7 +838,14 @@ describe("the order's dock reaches the window's edges", () => {
         .shadowRoot!.querySelector("wt-course-heading")!;
       await expandSentCourse(course);
       expect(scroller === outer).toBe(width < 800);
-      if (width >= 800) expect(outer.scrollHeight).toBeLessThanOrEqual(outer.clientHeight + 1);
+      if (width >= 800) {
+        const menu = order.shadowRoot!.querySelector(".browsing")!;
+        const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+        expect(parseFloat(getComputedStyle(bar).paddingLeft)).toBe(16);
+        expect(menu.getBoundingClientRect().bottom).toBeCloseTo(height, 0);
+        outer.scrollTop = outer.scrollHeight;
+        expect(outer.scrollTop).toBe(0);
+      }
       for (const top of [0, scroller.scrollHeight]) {
         scroller.scrollTop = top;
         await resized(order);
@@ -906,7 +912,7 @@ describe("the order's dock reaches the window's edges", () => {
 function orderBackIsReachable(order: NonNullable<ReturnType<typeof tableOrder>>): boolean {
   const back = orderBackButton(order);
   const box = back.getBoundingClientRect();
-  const control = (back.getRootNode() as ShadowRoot).host;
+  const control = back;
   return within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control);
 }
 

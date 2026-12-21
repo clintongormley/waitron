@@ -6,8 +6,6 @@ import { currentLocale, t } from "../i18n/t.js";
 import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
-  /** Draws Menu; the screen leaves it out while the menu is beside the order. */
-  readonly menu: boolean;
   /** The amount Pay shows unless `payAmountPending`, as a decimal string; `null` draws no Pay. */
   readonly payAmount: string | null;
   /** Draws Pay's word without its amount, keeping the amount's room; Send stays put while the box's
@@ -34,7 +32,6 @@ export interface OrderFoot {
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
   readonly help?: TemplateResult;
   readonly busy?: boolean;
-  readonly onMenu: () => void;
   readonly onPay?: () => void;
   readonly onSend: () => void;
   readonly onFinish?: () => void;
@@ -46,17 +43,16 @@ export interface CounterFoot {
   readonly amount: string | null;
   readonly sendCount: number | null;
   readonly round?: boolean;
+  readonly menuInSheet?: boolean;
   readonly sendLoading?: boolean;
   readonly busy: boolean;
-  readonly openMenu?: (() => void) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
   readonly message?: TemplateResult | typeof nothing;
 }
 
 /** Whether `foot` draws a foot bar. */
 export const drawsCounterFoot = (foot: CounterFoot | undefined, payOffered: boolean): boolean =>
-  foot !== undefined &&
-  ((payOffered && foot.amount !== null) || foot.openMenu !== undefined || foot.sendCount !== null);
+  foot !== undefined && ((payOffered && foot.amount !== null) || foot.sendCount !== null);
 
 /** For a shadow root that draws the app's refusals as lines: the red line, and a refusal's own
  * button under its sentence. */
@@ -122,10 +118,6 @@ export const orderFootStyles = css`
     min-block-size: var(--wt-tap-min);
   }
 
-  .foot-bar [data-foot="menu"] {
-    --wt-button-padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
-  }
-
   /* The frames' 8 px between Pay's word and its amount; a label too wide for its button puts the
      amount under the word. */
   .foot-bar .pay-label {
@@ -142,10 +134,11 @@ export const orderFootStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
-  [data-counter-choice] :is([data-foot="pay"], [data-foot="send"]) {
+  :is([data-table-choice], [data-counter-choice]) :is([data-foot="pay"], [data-foot="send"]) {
     flex: 1 1 0;
     --wt-action-padding: 0 var(--wt-space-2);
   }
+  [data-table-choice] [data-foot][variant="primary"],
   [data-counter-choice] [data-foot]:last-of-type {
     flex-grow: 1.3;
   }
@@ -159,9 +152,6 @@ export const orderFootStyles = css`
   }
   [data-counter-round-foot] wt-button {
     --wt-action-padding: 0 var(--wt-space-3);
-  }
-  [data-counter-round-foot] [data-foot="menu"] {
-    flex-basis: min(29%, calc(2 * var(--wt-tap-min) + var(--wt-space-4)));
   }
   [data-counter-round-foot]:not([data-counter-choice]) [data-foot="pay"] {
     min-inline-size: min(36%, calc(3 * var(--wt-tap-min) - var(--wt-space-2)));
@@ -187,7 +177,7 @@ export const orderFootStyles = css`
   }
 `;
 
-/** The order's foot: Menu, Pay with the bill's amount, and Send with the dishes it will send. The
+/** The order's foot: Pay with the bill's amount, and Send with the dishes it will send. The
  * screen decides what each does and whether each is drawn. */
 export function renderOrderFoot(foot: OrderFoot): TemplateResult {
   const busy = foot.busy === true;
@@ -257,22 +247,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
+    ?data-table-choice=${!foot.counter && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-choice=${foot.counter && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
     ${foot.message ?? nothing}${foot.extraAction ?? nothing}
-    ${
-      foot.menu
-        ? html`<wt-button
-            data-foot="menu"
-            variant="secondary"
-            icon="chevron-up"
-            .disabled=${busy}
-            @click=${run(foot.onMenu)}
-            >${t("table.view_menu")}</wt-button
-          >`
-        : nothing
-    }${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}${foot.help ?? nothing}
+    ${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }

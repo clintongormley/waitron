@@ -2045,12 +2045,12 @@ it("keeps a note-only round across narrow POS Floor, Order and Back/Forward whil
   vi.mocked(api.getTablesState).mockReturnValueOnce(late.promise);
   await userEvent.click(orderBackButton(tableScreen(el)));
   await flush(el);
-  await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/zone-counter");
+  await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
   history.forward();
   await expect.poll(() => location.pathname).toContain("/table/");
   await expect.poll(() => tableScreen(el)?.party?.id).toBe("party-table");
   history.back();
-  await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/zone-counter");
+  await expect.poll(() => location.pathname).toBe("/app/tabs/floor");
   history.forward();
   await expect.poll(() => location.pathname).toContain("/table/");
   await expect.poll(() => tableScreen(el)?.party?.id).toBe("party-table");

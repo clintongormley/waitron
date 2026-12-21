@@ -668,7 +668,7 @@ describe("till-app: Back on a phone's floor under a window that cannot be dismis
   });
 });
 
-it.each(["house", "Back"])(
+it.each(["Counter return", "Back"])(
   "parks once on %s and returns to the same Counter list",
   async (exit) => {
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
@@ -694,10 +694,7 @@ it.each(["house", "Back"])(
     await flush(el);
     expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
     if (exit === "Back") await pressBack(el);
-    else
-      await page
-        .getByRole("button", { name: screen.zoneName || t("counter.floor_back"), exact: true })
-        .click();
+    else screen.backToCounter();
     expect(openDialogs()).toEqual([]);
     await expect.poll(() => parkOrder.mock.calls.length).toBe(1);
     await settledAt(here.index, here.pathname);

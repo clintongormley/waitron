@@ -494,7 +494,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   With several counters, an order started in a room asks which counter will handle
   collection. A changed counter price also needs a second Send. A table or counter can take
   a dish from another menu when one offer matches the product and variant and the published
-  allergens agree. Still to come are the order bar, adding to an open bill,
+  allergens agree. On an order, use Tables and Menu in the bar. Pay and bottom dialogs cover the bar.
+  The phone menu and More stop above it.
+  Still to come are adding to an open bill,
   moving dishes picked from a set menu and custom items before choosing a place.
   The open bill picker still needs to handle pay-first tables with earlier unsent dishes
   and confirmation after a counter dish’s menu period ends.

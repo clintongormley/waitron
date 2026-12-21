@@ -52,7 +52,6 @@ export const catalanOrderEntry = {
   "bill.refund_excess": "Retorna {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} ja no és en aquesta taula o ja s’ha pagat. Aquí no hi ha cap import per retornar.",
-  "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
   "counter.floor_not_sent": "sense enviar",

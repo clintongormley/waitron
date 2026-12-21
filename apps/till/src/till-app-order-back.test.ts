@@ -1595,8 +1595,8 @@ describe("till-app: every window over a phone's order takes one history step", (
       () =>
         userEvent.click(
           order
-            .shadowRoot!.querySelector("[data-order-top-bar]")!
-            .shadowRoot!.querySelector<HTMLElement>(".back wt-button")!,
+            .closest("till-shell")!
+            .shadowRoot!.querySelector<HTMLElement>("[data-floor-bar] > button")!,
         ),
     );
 

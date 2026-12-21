@@ -41,6 +41,7 @@ export const shellEdgeStyles = css`
   }
 
   :host([data-order-edge="drill"]) .drill {
+    z-index: 1;
     padding: 0;
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }

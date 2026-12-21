@@ -211,6 +211,7 @@ describe("Pay placement", () => {
           .poll(() => details.getBoundingClientRect().left)
           .toBeCloseTo(order.getBoundingClientRect().left, 0);
         for (const modal of [pay, details]) {
+          expect(modal.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
           const body = modal.querySelector('[part="body"]')!;
           expect.soft(getComputedStyle(body).borderInlineStartWidth).toBe("1px");
           expect.soft(getComputedStyle(body).borderInlineStartColor).not.toBe("rgba(0, 0, 0, 0)");
@@ -228,6 +229,7 @@ describe("Pay placement", () => {
           await page.viewport(width, height);
           await expect.poll(() => pay.getBoundingClientRect().left).toBe(0);
           expect(pay.getBoundingClientRect().right).toBe(width);
+          await expect.poll(() => pay.getBoundingClientRect().bottom).toBeCloseTo(height, 0);
         }
         await page.viewport(1180, 820);
         await expect

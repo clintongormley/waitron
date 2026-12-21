@@ -39,7 +39,6 @@ export interface TopBarOptions extends TableOrderActionWindowOptions {
   partyAllergy(): PartyAllergyRead | null;
   returnToOrder(): void;
   placeOrderPanels(): void;
-  back(): void;
   selecting(): boolean;
   selected(): OrderSelection;
   draftDishes(): TableOrderDraftDishes;
@@ -216,8 +215,6 @@ export class TableOrderTopBar {
     const picker = this.#billPicker();
     return orderTopBar({
       inert,
-      backLabel: t(this.options.host.backLabelKey),
-      back: this.options.back,
       title:
         picker === nothing
           ? html`<span slot="title" class="order-table-title"

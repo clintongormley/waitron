@@ -795,7 +795,6 @@ export class TillTenderPay extends LitElement {
     return renderOrderFoot({
       counter: true,
       message: foot.message,
-      menu: foot.openMenu !== undefined,
       payAmount: pay,
       payAmountPending: foot.payAmountPending,
       payPrimary: (this.mode === "prepay" || !foot.sendCount) && !this.held,
@@ -810,7 +809,6 @@ export class TillTenderPay extends LitElement {
       busy: foot.busy,
       onPay: () => this.#openPaymentWindow(),
       onSend: () => this.#place(),
-      onMenu: () => foot.openMenu?.(),
     });
   }
 

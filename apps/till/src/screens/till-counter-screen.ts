@@ -407,14 +407,7 @@ export class TillCounterScreen extends LitElement {
   async #focusShown(focused: Element | null): Promise<void> {
     await this.updateComplete;
     await this.renderRoot.querySelector("till-tender-pay")?.updateComplete;
-    if (focused !== null && !focused.checkVisibility())
-      this.#menuButton()?.focus({ preventScroll: true });
-  }
-
-  #menuButton(): HTMLElement | null | undefined {
-    return this.renderRoot
-      .querySelector("till-tender-pay")
-      ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]');
+    if (focused !== null && !focused.checkVisibility()) await this.#focusOrderTitle();
   }
 
   override disconnectedCallback(): void {
@@ -550,8 +543,9 @@ export class TillCounterScreen extends LitElement {
   }
 
   openOrderMenu(): void {
-    if (!this.#editsDraft || this.busy || this.orderInFlight) return;
-    if (!this.wide) void this.#showMenu(true);
+    if (!this.#editsDraft || this.busy || this.orderInFlight || this.wide) return;
+    if (!this.menuOpen) this.#refusals.clearForMenu();
+    void this.#showMenu(true);
   }
 
   async #showMenu(open: boolean, restoring = false): Promise<void> {
@@ -560,7 +554,7 @@ export class TillCounterScreen extends LitElement {
     this.menuOpen = open;
     await this.updateComplete;
     if (open) this.renderRoot.querySelector<HTMLElement>("[data-menu-sheet]")?.focus();
-    else this.#menuButton()?.focus();
+    else if (!this.wide) await this.#focusOrderTitle();
   }
 
   readonly #undo = new DraftUndo(this);
@@ -585,17 +579,17 @@ export class TillCounterScreen extends LitElement {
   async #removeFromBasket(lines: readonly OrderLine[]): Promise<void> {
     this.#undoInMenu = false;
     this.#undo.remove(this.store, lines);
-    await this.#focusAfterRemoval();
+    await this.#focusOrderTitle();
   }
 
   async #undoRemoval(): Promise<void> {
     if (!this.#undoAllowed()) return;
     this.#undo.undo();
     if (this.#undoInMenu) await this.#showMenu(true);
-    else await this.#focusAfterRemoval();
+    else await this.#focusOrderTitle();
   }
 
-  async #focusAfterRemoval(): Promise<void> {
+  async #focusOrderTitle(): Promise<void> {
     await this.updateComplete;
     await this.renderRoot.querySelector("till-basket")?.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
@@ -814,8 +808,6 @@ export class TillCounterScreen extends LitElement {
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
             .canTransfer=${this.canTransfer}
-            .counterName=${this.zoneName}
-            .counterBack=${this.counterFloor ? this.backToCounter : undefined}
             .counterInvoice=${
               offerInvoice
                 ? { disabled: this.busy || this.payHeld || this.weigher !== null }
@@ -909,7 +901,7 @@ export class TillCounterScreen extends LitElement {
                 round,
                 busy: this.busy || this.orderInFlight,
                 sendLoading: this.placing,
-                openMenu: narrow && this.#editsDraft ? () => this.openOrderMenu() : undefined,
+                menuInSheet: narrow && this.#editsDraft,
                 message: this.#refusals.lines,
               }}
               .store=${this.store}

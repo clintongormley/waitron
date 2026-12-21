@@ -810,7 +810,7 @@ describe("A797 slice 11: the switcher marks another bill holding this person's u
   });
 });
 
-describe("the title picker shares one line with Tables and the bill menu", () => {
+describe("the title picker shares one line with the bill menu", () => {
   registerIcons({
     kebab:
       "M6.7 3a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M6.7 8a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M6.7 13a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0",
@@ -822,7 +822,7 @@ describe("the title picker shares one line with Tables and the bill menu", () =>
     [844, 390],
     [1280, 800],
   ] as const) {
-    it(`${width} × ${height}: Tables, title and ⋮ fit across one row`, async () => {
+    it(`${width} × ${height}: title and ⋮ fit across one row`, async () => {
       await pageAt(width, height);
       const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
         products: [],
@@ -841,15 +841,13 @@ describe("the title picker shares one line with Tables and the bill menu", () =>
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(root.querySelector("[data-table-menu]")!);
       const bar = root.querySelector("[data-order-top-bar]")!;
-      const back = box(bar.shadowRoot!.querySelector('[part="back"] wt-button')!);
+      expect(bar.shadowRoot!.querySelector('[part="back"] wt-button')).toBeNull();
       const row = box(bar.shadowRoot!.querySelector("header")!);
       const chevron = box(picker.querySelector('[slot="trigger"] .dropdown-box-chevron')!);
       const centre = (bounds: DOMRect) => bounds.top + bounds.height / 2;
-      expect(back.left).toBeGreaterThanOrEqual(row.left);
-      expect(back.right).toBeLessThanOrEqual(chip.left);
+      expect(chip.left).toBeGreaterThanOrEqual(row.left);
       expect(chip.right).toBeLessThanOrEqual(menu.left);
       expect(menu.right).toBeLessThanOrEqual(row.right);
-      expect(centre(back)).toBeCloseTo(centre(chip), 0);
       expect(centre(menu)).toBeCloseTo(centre(chip), 0);
       expect(chevron.right).toBeLessThan(chip.right);
       expect(picker.querySelector(".bill-switcher-name")!.textContent).toBe("Bill 1");

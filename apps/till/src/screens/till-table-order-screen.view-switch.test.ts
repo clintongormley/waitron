@@ -53,7 +53,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
       ?.textContent?.replace(/\s+/g, " ")
       .trim() ?? null;
 
-  it("below the width, the menu sheet's Order foot and the order foot's Menu switch the views, with no Menu/Order switch on either, the sheet's foot counting the New order", async () => {
+  it("below the width, the menu sheet's Order foot and the bar's Menu switch the views, with no Menu/Order switch on either, the sheet's foot counting the New order", async () => {
     const { el, host } = await mount();
     await resizeTestWindow(390);
     host.style.width = "390px";
@@ -72,10 +72,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(viewToggles()).toEqual([]);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
     await expect.poll(() => shown(browsing(el))).toBe(false);
-    expect(footMenu(el)!.checkVisibility()).toBe(true);
-    await expect
-      .element(page.getByRole("button", { name: t("table.view_menu"), exact: true }))
-      .toBeInTheDocument();
+    expect(footMenu(el)).toBeNull();
 
     // Where focus goes on Menu, the sheet, is checked in the menu-sheet file.
     await showView(el, "menu");
@@ -146,7 +143,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
     expect(viewToggles()).toEqual([]);
   });
 
-  it("Spanish: Carta at the foot of Pedido, and Pedido 3 nuevos at the foot of the menu", async () => {
+  it("Spanish: Pedido 3 nuevos at the foot of the menu", async () => {
     setLocale("es");
     try {
       expect(t("table.view_menu")).not.toBe("Menu");
@@ -164,7 +161,7 @@ describe("till-table-order-screen: browsing and the order by the window's width"
         new RegExp(`^${t("table.view_order")} 3 nuevos · `),
       );
       await showView(el, "order");
-      expect(footMenu(el)!.textContent!.trim()).toBe(t("table.view_menu"));
+      expect(footMenu(el)).toBeNull();
       expect(viewToggles()).toEqual([]);
     } finally {
       setLocale("en");

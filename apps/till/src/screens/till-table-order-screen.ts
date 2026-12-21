@@ -258,7 +258,6 @@ export interface BillPayDetail {
 export interface ChangeLineDetail {
   expectedEdit: BillEditExpected | null;
   lineNo: number;
-  /** The line's staff name, for a message about the change. */
   lineName: string;
   patch: OrderLinePatch;
   revision: number;
@@ -803,7 +802,6 @@ export class TillTableOrderScreen extends LitElement {
       partyAllergy: () => screen.#allergy(),
       returnToOrder: () => screen.#viewScroll.returnToOrder(),
       placeOrderPanels: () => screen.#placeOrderPanels(),
-      back: () => screen.#back(),
       selecting: () => screen.#controls.selecting.active,
       selected: () => screen.#controls.selected,
       draftDishes: () => screen.#draftDishes,
@@ -1478,7 +1476,9 @@ export class TillTableOrderScreen extends LitElement {
 
   openOrderMenu(): void {
     const draft = this.#draftStore;
-    if (draft && !this.loading && !this.wide && this.view === "order") this.#dock.openMenu(draft);
+    if (!draft || this.loading || this.wide || this.view !== "order") return;
+    this.#refusals.clearForMenu();
+    this.#dock.openMenu(draft);
   }
 
   showHistoryPane(pane: "order" | "menu"): Promise<void> {

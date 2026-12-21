@@ -128,12 +128,8 @@ export const orderLayoutStyles = css`
     margin-inline: calc(-1 * var(--order-end-reach));
   }
 
-  [data-order-top-bar][back-icon="home"] > [slot="action"] {
+  [data-order-top-bar] > [slot="action"] {
     margin-inline-end: calc(var(--order-title-end) - var(--wt-space-1));
-  }
-
-  [data-order-top-bar][back-icon="home"]::part(back) {
-    margin-inline-start: calc(var(--order-title-end) - var(--wt-space-1));
   }
 
   .loading-screen [data-beside] {

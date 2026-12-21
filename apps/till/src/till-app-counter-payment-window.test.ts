@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { TillNavigation } from "./till-navigation.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
@@ -1802,7 +1803,7 @@ it("goes Back from Counter Pay to collect, then to the waiting order list", asyn
   expect(counter().stage).toBe("order");
 });
 
-it("goes Back from the sent order when staff press Counter", async () => {
+it("goes Back from the sent order to the Counter list", async () => {
   const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
   const { el, api } = await sentWaitingOrder(
     () => "no",
@@ -1824,10 +1825,7 @@ it("goes Back from the sent order when staff press Counter", async () => {
   emit(counter, "pay-waiting-order", { id: "another-order" });
   const notice = () => appRefusal(el)?.textContent ?? "";
   await expect.poll(notice).toContain(t("waiting.pay_error"));
-  const bar = counter
-    .shadowRoot!.querySelector("till-basket")!
-    .shadowRoot!.querySelector("wt-top-bar")!;
-  emit(bar, "wt-back");
+  counter.backToCounter();
   await expect.poll(() => counter.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
   expect(notice()).not.toContain(t("waiting.pay_error"));
   expect(location.pathname).toBe("/app/tabs/counter/zone/bar-de-abajo");
@@ -2571,9 +2569,7 @@ it.each(counterItemsPaidScenarios)(
           ?.shadowRoot?.querySelector<HTMLElement>(`[data-foot="${action}"]`);
       if (phone) {
         await userEvent.click(paidScreen()!.shadowRoot!.querySelector("[data-pay-close]")!);
-        await expect.poll(() => foot("menu")).toBeTruthy();
-        pastEarlyPress();
-        await userEvent.click(foot("menu")!);
+        await navigate(el, "Menu");
       }
       const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
       await expect.poll(() => browser.locked).toBe(false);
@@ -2606,7 +2602,7 @@ it.each(counterItemsPaidScenarios)(
       const sendRect = foot("send")!.getBoundingClientRect();
       expect(sendRect.width / payRect.width).toBeCloseTo(1.3, 2);
       expect(sendRect.left - payRect.right).toBeCloseTo(8, 1);
-      if (phone) expect(foot("menu")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
+      if (phone) expect(foot("menu")).toBeNull();
       expect(screen.shadowRoot!.textContent).not.toContain("was paid as No. 8");
       if (!phone) {
         const readWaiting = vi.mocked(api.listCounterWaiting).getMockImplementation()!;
@@ -4323,6 +4319,19 @@ it.each([false, true])(
       phone ? "ready" : undefined,
       phone,
     );
+    const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    const basket = screen.querySelector("[data-draft-pane]")!;
+    expect(bar.getBoundingClientRect().left).toBeCloseTo(
+      phone ? 0 : basket.getBoundingClientRect().left,
+      0,
+    );
+    expect(bar.getBoundingClientRect().right).toBe(window.innerWidth);
+    if (!phone) {
+      await expect
+        .poll(() => screen.querySelector(".menu-cell")!.getBoundingClientRect().bottom)
+        .toBe(window.innerHeight);
+    }
     await payOneDishByCard(el);
     const parent = await pageEntry(/\/payment\/receipt$/);
     expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(!phone);
