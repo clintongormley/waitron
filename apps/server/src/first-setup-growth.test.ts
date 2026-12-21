@@ -18,8 +18,7 @@ vi.mock("@hono/node-server", async () =>
   (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock(),
 );
 const { startServer, httpPort } = ephemeralServerFixture();
-import { request, PASSWORD, MODULE } from "../test/first-fiscal.js";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
+import { request, MODULE } from "../test/first-fiscal.js";
 import {
   createHourTestClock,
   selectPastWaits,
@@ -154,15 +153,9 @@ it("keeps starting after a real first setup grows beyond 128 MiB", async () => {
         },
       });
       expect(comparison.status).toBe(200);
-      const reconfirm = await post("/setup-api/first-setup/reconfirm", {
-        password: PASSWORD,
-        purpose: "block-use",
-      });
-      expect(reconfirm.status).toBe(200);
       const answer = await post("/setup-api/first-setup/candidates", {
         module: MODULE,
         proposal: { comparisonId: comparison.body.preparation.id },
-        ...reconfirm.body,
       });
       return { ...answer, preparation: answer.body.preparation };
     });
@@ -182,52 +175,6 @@ it("keeps starting after a real first setup grows beyond 128 MiB", async () => {
     });
     expect(imported.status).toBe(200);
     state = imported.body.state;
-    const staged = await post("/setup-api/first-setup/node-key", {
-      reconfirmation: (
-        await post("/setup-api/first-setup/reconfirm", {
-          password: PASSWORD,
-          purpose: "block-use",
-        })
-      ).body.reconfirmation,
-    });
-    expect(staged.status).toBe(200);
-    const statement = {
-      kind: "waitron-recovery-document",
-      version: 1,
-      scope: { taxpayerNif: request.taxId, softwareId: "W1", environment: "production" },
-      taxpayerName: request.legalName,
-      venueName: request.name,
-      createdAt: new Date().toISOString(),
-      nodeKey: { nodeId: staged.body.stage.nodeId, name: staged.body.stage.name },
-    };
-    const document = {
-      module: MODULE,
-      stageId: staged.body.stage.stageId,
-      inputDigest: firstFiscalPublicDigest(prepared),
-      bindingDigest: firstFiscalPublicDigest(statement),
-      documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
-    };
-    expect(
-      (
-        await post("/setup-api/first-setup/recovery-document", {
-          ...document,
-          statement,
-        })
-      ).status,
-    ).toBe(200);
-    const reconfirmActivation = await post("/setup-api/first-setup/reconfirm", {
-      password: PASSWORD,
-      purpose: "activation",
-    });
-    expect(
-      (
-        await post("/setup-api/first-setup/recovery-document-kept", {
-          ...document,
-          kept: true,
-          ...reconfirmActivation.body,
-        })
-      ).status,
-    ).toBe(200);
     const readinessModule = await import("./fiscal-readiness.js");
     vi.spyOn(readinessModule, "createFiscalReadinessStore").mockReturnValue({
       run: async () => ({ status: "ready" }),

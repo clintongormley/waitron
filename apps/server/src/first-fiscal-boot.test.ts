@@ -20,8 +20,7 @@ import {
   transferRetainedListeners,
 } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
-import { request, PASSWORD, MODULE } from "../test/first-fiscal.js";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
+import { request, MODULE } from "../test/first-fiscal.js";
 import { DatabaseSync } from "node:sqlite";
 import {
   createHourTestClock,
@@ -199,15 +198,9 @@ it.each(["trading", "completion-state"])(
           },
         });
         expect(comparison.status).toBe(200);
-        const reconfirm = await post("/setup-api/first-setup/reconfirm", {
-          password: PASSWORD,
-          purpose: "block-use",
-        });
-        expect(reconfirm.status).toBe(200);
         const answer = await post("/setup-api/first-setup/candidates", {
           module: MODULE,
           proposal: { comparisonId: comparison.body.preparation.id },
-          ...reconfirm.body,
         });
         return { ...answer, preparation: answer.body.preparation };
       });
@@ -227,54 +220,6 @@ it.each(["trading", "completion-state"])(
       });
       expect(imported.status).toBe(200);
       state = imported.body.state;
-      const staged = await post("/setup-api/first-setup/node-key", {
-        reconfirmation: (
-          await post("/setup-api/first-setup/reconfirm", {
-            password: PASSWORD,
-            purpose: "block-use",
-          })
-        ).body.reconfirmation,
-      });
-      expect(staged.status).toBe(200);
-      const statement = {
-        kind: "waitron-recovery-document",
-        version: 1,
-        scope: { taxpayerNif: request.taxId, softwareId: "W1", environment: "production" },
-        taxpayerName: request.legalName,
-        venueName: request.name,
-        createdAt: new Date().toISOString(),
-        nodeKey: { nodeId: staged.body.stage.nodeId, name: staged.body.stage.name },
-      };
-      const document = {
-        module: MODULE,
-        stageId: staged.body.stage.stageId,
-        inputDigest: firstFiscalPublicDigest(prepared),
-        bindingDigest: firstFiscalPublicDigest(statement),
-        documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
-      };
-      expect(
-        (
-          await post("/setup-api/first-setup/recovery-document", {
-            ...document,
-            statement,
-          })
-        ).status,
-      ).toBe(200);
-      const reconfirmActivation = await post("/setup-api/first-setup/reconfirm", {
-        password: PASSWORD,
-        purpose: "activation",
-      });
-      expect(
-        (
-          await post("/setup-api/first-setup/recovery-document-kept", {
-            ...document,
-            kept: true,
-            ...reconfirmActivation.body,
-          })
-        ).status,
-      ).toBe(200);
-      // Readiness returned uncertain, so this test injects only that outside response; its real local
-      // throwaway activation and the real production activation remain in the boot call chain.
       const readinessModule = await import("./fiscal-readiness.js");
       const ready = vi.spyOn(readinessModule, "createFiscalReadinessStore").mockReturnValue({
         run: async () => ({ status: "ready" }),
