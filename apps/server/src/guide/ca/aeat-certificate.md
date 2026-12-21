@@ -6,7 +6,6 @@ contrasenya que vas fer servir en exportar-lo. Ni Demostració ni Preparació et
 ## Revisa les dades del local {#venue-details}
 
 Si comences de zero en mode real a Espanya, tria el certificat abans d’introduir les dades del
-Si has importat una configuració, prem **Enrere** a la prova fiscal per canviar el certificat i repeteix la prova.
 local. Revisa el NIF que apareix al certificat i corregeix el nom legal si cal. Aquest nom surt
 als tiquets. Per canviar el NIF del certificat, torna enrere i tria el certificat del negoci
 que estàs configurant.
@@ -27,6 +26,7 @@ Si encara es rebutja el fitxer exportat des d’un Mac i també tens el certific
 Firefox, exporta’l des del Firefox.
 
 Si comences de zero, la prova fiscal es fa en configurar el servidor. Si l’AEAT rebutja el certificat, prem **Edita** al costat del certificat a la pàgina de revisió i tria un altre fitxer.
+Si has importat una configuració, prem **Enrere** a la prova fiscal per canviar el certificat i repeteix la prova.
 
 Si el fitxer correspon a un altre NIF, tria el certificat del local. Si el NIF del local és incorrecte,
 prem **Enrere** i corregeix-lo. Si l’assistent indica que ja no pots canviar les dades, tria
