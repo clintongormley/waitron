@@ -2804,6 +2804,45 @@ describe("TillApi", () => {
     ]);
   });
 
+  it.each([false, true])(
+    "returns the confirmed card move and sends it back for Undo (device %s)",
+    async (device) => {
+      const move = {
+        itemId: "ti-1",
+        stationId: "st-1",
+        from: "queued",
+        state: "preparing",
+        moveCount: 7,
+        previousReadyAt: null,
+        preparingAt: "2026-12-20T12:00:00Z",
+        readyAt: null,
+      } as const;
+      const fetchStub = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json(move))
+        .mockResolvedValueOnce(new Response(null, { status: device ? 204 : 200 }));
+      const api = new TillApi("", fetchStub);
+      const confirmed = await api.moveStationCardItem(device, "ti-1", "st-1", "preparing");
+      expect(confirmed).toEqual(move);
+      await api.undoStationCardItem(device, confirmed);
+      const station = device ? {} : { stationId: "st-1" };
+      expect(
+        fetchStub.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)]),
+      ).toEqual([
+        [
+          device ? "/api/device/ticket-items/ti-1/advance" : "/api/ticket-items/ti-1/advance",
+          "POST",
+          { ...station, to: "preparing", card: true },
+        ],
+        [
+          device ? "/api/device/ticket-items/ti-1/advance" : "/api/ticket-items/ti-1/advance",
+          "POST",
+          { ...station, to: "queued", undo: move },
+        ],
+      ]);
+    },
+  );
+
   it("advanceTicketItem POSTs { to, stationId } to the ticket item's advance route (empty 200 body)", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
 
