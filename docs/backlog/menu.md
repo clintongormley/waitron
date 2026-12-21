@@ -157,20 +157,6 @@ Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-
 Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-till-design.md) (owner, 2026-10-14); kept so older links resolve.
 
 
-## Translate all: shared collect-page test vectors
-
-- The fake Cloud's paging
-  (`apps/server/test/translation-cloud-fixture.ts`) follows Cloud's
-  `packages/translation/src/collect-page.ts`, but nothing in either repository compares them; the
-  shared translation vector (`apps/server/test/cloud-translation-vector.json`) covers submit
-  signing only. Vectors Cloud generates from fixed items, outcomes and
-  a byte budget, checked by both Cloud's `collectPage` and Waitron's fake, would catch drift in CI
-  on both sides. One drift they would catch: the fake reads a signed body's job id with a stricter
-  key-order check (`jobIdIn`) than Cloud, which sorts the keys (Cloud's
-  `packages/translation/src/machine.ts`). A contract change for Cloud's side (plan
-  `docs/superpowers/plans/2026-10-19-translate-all-collect-pages.md`, "2b and what can be
-  automated").
-
 ## Translate all: open points from the review of A689's second PR
 
 - **Translate all: open points from the review of A689's second PR.** (3) A variant whose

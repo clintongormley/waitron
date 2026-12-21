@@ -237,6 +237,11 @@ The submit signature covers a fingerprint of the job (`jobSha256`, `jobBytes`), 
 itself. The signing vectors are `apps/server/test/cloud-translation-vector.json` and the
 contract's "Shared test vectors" section.
 
+The exchange test checks the translation client’s page boundaries against Cloud’s examples in
+`apps/server/src/cloud-translation.exchange.test.ts`. When the examples change, copy Cloud’s
+`packages/translation/test/collect-vectors.json` byte for byte to
+`apps/server/test/cloud-collect-vectors.json` and run the exchange test.
+
 ## Plan and prices
 
 The Cloud services screen's **Plan and prices** section shows the venue's level, its billing

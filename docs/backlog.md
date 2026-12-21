@@ -378,11 +378,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Translate all: review followups** (bundle of 1, size M). [Detail](backlog/menu.md#bundle-translate-all-followups)
 
-- **Translate all: shared collect-page test vectors.** Nothing compares the fake Cloud's paging
-  (`apps/server/test/translation-cloud-fixture.ts`) with Cloud's own; vectors Cloud generates and
-  both sides check would catch drift in CI. A contract change for Cloud's side.
-  [Detail](backlog/menu.md#translate-all-shared-collect-page-test-vectors)
-
 - **Product folders, menus that include menus, and prep station routing: partly built (design
   approved 2026-09-30).**
   [Detail](backlog/menu.md#product-folders-menus-that-include-menus-and-prep-station-routing-partly-built-design-approved-2026-09-30)
