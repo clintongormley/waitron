@@ -214,6 +214,10 @@ Once they’re cooking, **All ready** marks the remaining dishes ready.
 If you finish a dish by mistake, tap **Undo** beside it to return that row to **Preparing**.
 In the **Ready** column, **Back to Preparing** returns every dish on the card.
 
+After you press a card’s button, you have five seconds to tap **Undo** at the bottom of
+that screen. Only the dishes you just moved go back. If another cook has since moved
+a dish, it stays at its new step.
+
 Watch the whole border and the minutes label. They turn amber
 and then red as dishes wait. Green marks Ready while the card is within its late limit. A
 forgotten card’s border pulses when the device allows motion.

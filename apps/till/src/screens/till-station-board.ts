@@ -531,7 +531,20 @@ export function renderStationStatus(view: {
     </div>
     ${localRefusals(
       view.chipError ? box("chipError", codeMessage(view.chipError)) : nothing,
-      view.bumpErrorCode ? box("bumpErrorCode", codeMessage(view.bumpErrorCode)) : nothing,
+      view.bumpErrorCode
+        ? box(
+            "bumpErrorCode",
+            view.bumpErrorCode === "storage.disk_full"
+              ? codeMessage(view.bumpErrorCode)
+              : [
+                    "ticket.invalid_transition",
+                    "ticket_item.not_found",
+                    "device.forbidden_station",
+                  ].includes(view.bumpErrorCode)
+                ? t("station.order_changed")
+                : t("first_read.failed"),
+          )
+        : nothing,
       view.reprintErrorCode ? box("reprintErrorCode", codeMessage(view.reprintErrorCode)) : nothing,
       view.moveErrorCode ? box("moveErrorCode", codeMessage(view.moveErrorCode)) : nothing,
       view.acknowledgeError

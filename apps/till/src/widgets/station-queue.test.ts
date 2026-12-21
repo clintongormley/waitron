@@ -984,6 +984,7 @@ describe("till-station-queue", () => {
     expect(ready.getAttribute("aria-label")).toMatch(/^Back to Preparing .*#6$/);
     ready.click();
     expect(spy).toHaveBeenCalledExactlyOnceWith({
+      card: "#6",
       itemId: "ti-3",
       stationId: "st-1",
       to: "preparing",
@@ -1007,6 +1008,7 @@ describe("till-station-queue", () => {
 
     card.querySelector<HTMLElement>("[data-card-step]")!.click();
     expect(dishes).toHaveBeenCalledExactlyOnceWith({
+      card: "#6",
       itemIds: ["ti-3", "ti-3b"],
       stationId: "st-1",
       to: "preparing",
@@ -1027,7 +1029,12 @@ describe("till-station-queue", () => {
       '[data-card]:has([data-item="ti-1"]) [data-card-step]',
     )!.click();
     expect(item).not.toHaveBeenCalled();
-    expect(dishes).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
+    expect(dishes).toHaveBeenCalledWith({
+      card: "Table 4",
+      itemIds: ["ti-1"],
+      stationId: "st-1",
+      to: "preparing",
+    });
   });
 
   it("Start all without a station cannot send a request", async () => {
@@ -1079,7 +1086,7 @@ describe("till-station-queue", () => {
     el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-4"]')!.click();
     expect(spy.mock.calls.map(([detail]) => detail as unknown)).toEqual([
       { itemId: "ti-1", stationId: "st-1", to: "preparing" },
-      { itemId: "ti-4", stationId: "st-2", to: "preparing" },
+      { card: "#6", itemId: "ti-4", stationId: "st-2", to: "preparing" },
     ]);
   });
 
@@ -2349,7 +2356,12 @@ describe("till-station-queue — a merged queue's station labels", () => {
     el.shadowRoot!.querySelector<HTMLElement>(
       '[data-card]:has([data-item="ti-1"]) [data-card-step]',
     )!.click();
-    expect(dishes).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
+    expect(dishes).toHaveBeenCalledWith({
+      card: "Table 4",
+      itemIds: ["ti-1"],
+      stationId: "st-1",
+      to: "preparing",
+    });
   });
 
   it("a merged queue sends card and dish actions to their own stations", async () => {
@@ -2379,11 +2391,21 @@ describe("till-station-queue — a merged queue's station labels", () => {
       '[data-card]:has([data-item="ti-1"]) [data-card-step]',
     )!.click();
     expect(ticket).toHaveBeenCalledOnce();
-    expect(ticket).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
+    expect(ticket).toHaveBeenCalledWith({
+      card: "Table 4",
+      itemIds: ["ti-1"],
+      stationId: "st-1",
+      to: "preparing",
+    });
     expect(item).not.toHaveBeenCalled();
     el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-4"]')!.click();
     expect(item).toHaveBeenCalledOnce();
-    expect(item).toHaveBeenCalledWith({ itemId: "ti-4", stationId: "st-2", to: "preparing" });
+    expect(item).toHaveBeenCalledWith({
+      card: "#6",
+      itemId: "ti-4",
+      stationId: "st-2",
+      to: "preparing",
+    });
     expect(ticket).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector("[data-whole-ticket]")).toBeNull();
   });
@@ -3659,7 +3681,7 @@ describe("till-station-queue: dish and card buttons", () => {
     expect(start!.getBoundingClientRect().height).toBeGreaterThanOrEqual(64);
     start!.click();
     expect(taps.details()).toEqual([
-      { itemIds: ["ti-waiting"], stationId: "st-1", to: "preparing" },
+      { card: "Table 7", itemIds: ["ti-waiting"], stationId: "st-1", to: "preparing" },
     ]);
     expect(taps.dishes.every((e) => e.bubbles && e.composed)).toBe(true);
     expect(taps.item).not.toHaveBeenCalled();
@@ -3680,7 +3702,9 @@ describe("till-station-queue: dish and card buttons", () => {
     const button = cardOf(el, 7).querySelector<HTMLElement>("[data-card-step]");
     expect(button?.textContent?.trim()).toBe("All ready");
     button!.click();
-    expect(taps.details()).toEqual([{ itemIds: ["a", "c"], stationId: "st-1", to: "ready" }]);
+    expect(taps.details()).toEqual([
+      { card: "Table 7", itemIds: ["a", "c"], stationId: "st-1", to: "ready" },
+    ]);
   });
 
   it("Ready moves only the selected dish even with the stored ticket setting", async () => {
@@ -3734,7 +3758,12 @@ describe("till-station-queue: dish and card buttons", () => {
       '[data-card]:has([data-item="ti-first-a"]) [data-card-step]',
     )!.click();
     expect(taps.details()).toEqual([
-      { itemIds: ["ti-first-a", "ti-first-b"], stationId: "st-1", to: "preparing" },
+      {
+        card: "Table 7",
+        itemIds: ["ti-first-a", "ti-first-b"],
+        stationId: "st-1",
+        to: "preparing",
+      },
     ]);
   });
 
@@ -3790,6 +3819,7 @@ describe("till-station-queue: dish and card buttons", () => {
     head(el, 7)!.click();
     expect(taps.item).toHaveBeenCalledOnce();
     expect((taps.item.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      card: "Table 7",
       itemId: "ti-waiting",
       stationId: "st-2",
       to: "preparing",
@@ -3822,7 +3852,7 @@ describe("till-station-queue: dish and card buttons", () => {
       const taps = listen(el);
       head(el, 7)!.click();
       expect(taps.details()).toEqual([
-        { itemIds: inCardOrder, stationId: "st-1", to: "preparing" },
+        { card: "Table 7", itemIds: inCardOrder, stationId: "st-1", to: "preparing" },
       ]);
     });
   });
@@ -5398,7 +5428,7 @@ describe("A803 portion grouping: the station queue", () => {
     el.addEventListener("advance-dishes", (e) => dishes((e as CustomEvent).detail));
     el.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     expect(dishes.mock.calls).toEqual([
-      [{ itemIds: ["p1", "p2", "f1"], stationId: "st-1", to: "preparing" }],
+      [{ itemIds: ["p1", "p2", "f1"], card: "Table 4", stationId: "st-1", to: "preparing" }],
     ]);
   });
 

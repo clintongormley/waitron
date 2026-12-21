@@ -956,6 +956,7 @@ describe("till-station-screen device mode", () => {
     return {
       getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [boundStation] }),
       deviceAdvance: vi.fn().mockResolvedValue(undefined),
+      moveStationCardItem: vi.fn(),
       listStations: vi.fn().mockResolvedValue(stations),
       getStationQueue: vi
         .fn()
@@ -1321,7 +1322,7 @@ describe("till-station-screen device mode", () => {
     }
   });
 
-  it("Start all on a kitchen display advances each of its dishes through deviceAdvance", async () => {
+  it("Start all on a kitchen display advances each of its dishes through moveStationCardItem", async () => {
     const twoLine: StationQueueGroup[] = [
       {
         dining: "eat_in",
@@ -1397,9 +1398,9 @@ describe("till-station-screen device mode", () => {
     await queue.updateComplete;
     queue.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(api.deviceAdvance).mock.calls).toEqual([
-      ["ti-a", "preparing"],
-      ["ti-b", "preparing"],
+    expect(vi.mocked(api.moveStationCardItem).mock.calls).toEqual([
+      [true, "ti-a", "st-dev", "preparing"],
+      [true, "ti-b", "st-dev", "preparing"],
     ]);
     expect(api.advanceTicketItem).not.toHaveBeenCalled();
   });
@@ -1527,6 +1528,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     const api = {
       getDeviceStationScreen: vi.fn().mockResolvedValue(screen),
       deviceAdvance: vi.fn().mockResolvedValue(undefined),
+      moveStationCardItem: vi.fn(),
       advanceTicketItem: vi.fn().mockResolvedValue(undefined),
       ...overrides,
     } as unknown as TillApi;
@@ -1981,8 +1983,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     await barBoard.updateComplete;
     barBoard.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
     await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
-    expect(api.deviceAdvance).toHaveBeenCalledTimes(1);
-    expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "preparing");
+    expect(api.moveStationCardItem).toHaveBeenCalledTimes(1);
+    expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-2", "st-2", "preparing");
   });
 
   it("a station no longer available keeps its warning above the work", async () => {
@@ -2294,6 +2296,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const api = {
         getDeviceStationScreen: vi.fn().mockResolvedValue(screen),
         deviceAdvance: vi.fn().mockResolvedValue(undefined),
+        moveStationCardItem: vi.fn(),
         advanceTicketItem: vi.fn().mockResolvedValue(undefined),
       } as unknown as TillApi;
       const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
@@ -2801,8 +2804,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
       queue.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
-      expect(api.deviceAdvance).toHaveBeenCalledTimes(1);
-      expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "preparing");
+      expect(api.moveStationCardItem).toHaveBeenCalledTimes(1);
+      expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-2", "st-2", "preparing");
     });
 
     it("a merged device screen bumps a whole order at one station and a single dish at another", async () => {
@@ -2837,31 +2840,37 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       holder("ti-1").querySelector<HTMLElement>("[data-card-step]")!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
       expect(ticket).toHaveBeenCalledWith({
+        card: "Table 4",
         itemIds: ["ti-1", "ti-1b"],
         stationId: "st-1",
         to: "preparing",
       });
       expect(item).not.toHaveBeenCalled();
-      expect(api.deviceAdvance).toHaveBeenCalledTimes(2);
-      expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1", "preparing");
-      expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1b", "preparing");
+      expect(api.moveStationCardItem).toHaveBeenCalledTimes(2);
+      expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-1", "st-1", "preparing");
+      expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-1b", "st-1", "preparing");
       await el.updateComplete;
       await queue.updateComplete;
       queue.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(3));
-      expect(item).toHaveBeenCalledWith({ itemId: "ti-2", stationId: "st-2", to: "ready" });
+      expect(item).toHaveBeenCalledWith({
+        card: "#6",
+        itemId: "ti-2",
+        stationId: "st-2",
+        to: "ready",
+      });
       expect(ticket).toHaveBeenCalledOnce();
-      expect(api.deviceAdvance).toHaveBeenCalledTimes(3);
-      expect(api.deviceAdvance).toHaveBeenLastCalledWith("ti-2", "ready");
+      expect(api.moveStationCardItem).toHaveBeenCalledTimes(3);
+      expect(api.moveStationCardItem).toHaveBeenLastCalledWith(true, "ti-2", "st-2", "ready");
     });
 
-    it("a line bump in merged advances that item", async () => {
+    it("a single-dish card press in merged advances that item", async () => {
       const { el, api } = await mountMerged();
       el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!
         .shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!
         .click();
       await flush(el);
-      expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "ready");
+      expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-2", "st-2", "ready");
     });
 
     it("remembers Merged on its device and leaves another device on Tabs", async () => {
@@ -3995,6 +4004,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce(screen("line"))
         .mockResolvedValue(screen("ticket")),
       deviceAdvance: vi.fn().mockResolvedValue(undefined),
+      moveStationCardItem: vi.fn(),
       advanceTicketItem: vi.fn().mockResolvedValue(undefined),
     } as unknown as TillApi;
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
@@ -4014,14 +4024,15 @@ describe("till-station-screen 15-second refresh", () => {
     queue.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     await flush(el);
     expect(ticket).toHaveBeenCalledWith({
+      card: "Table 4",
       itemIds: ["ti-1", "ti-1b"],
       stationId: "st-dev",
       to: "preparing",
     });
     expect(item).not.toHaveBeenCalled();
-    expect(api.deviceAdvance).toHaveBeenCalledTimes(2);
-    expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1", "preparing");
-    expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1b", "preparing");
+    expect(api.moveStationCardItem).toHaveBeenCalledTimes(2);
+    expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-1", "st-dev", "preparing");
+    expect(api.moveStationCardItem).toHaveBeenCalledWith(true, "ti-1b", "st-dev", "preparing");
   });
 
   it("device mode: a read that never answers does not stop the next tick's read", async () => {
@@ -6493,6 +6504,134 @@ describe("moving the dishes a card names", () => {
     [...el.shadowRoot!.querySelectorAll('[role="alert"]')]
       .map((node) => node.textContent!.trim())
       .filter(Boolean);
+
+  const firstMove = {
+    itemId: "ti-1",
+    stationId: "st-1",
+    from: "queued",
+    state: "preparing",
+    moveCount: 1,
+    preparingAt: "2026-08-17T10:01:00Z",
+    previousReadyAt: null,
+    readyAt: null,
+  };
+  const undoButton = (el: TillStationScreen) =>
+    el.shadowRoot!.querySelector<HTMLButtonElement>("[data-undo]");
+  const pressCard = async (el: TillStationScreen) => {
+    queueWidget(el)!.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
+    await flush(el);
+  };
+
+  it("draws the Station Undo bar light on a dark board", async () => {
+    const api = stubApi({ moveStationCardItem: vi.fn().mockResolvedValue(firstMove) });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api }, "dark");
+    await flush(el);
+    await pressCard(el);
+    const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+    expect(getComputedStyle(bar.shadowRoot!.querySelector(".toast")!).backgroundColor).toBe(
+      getComputedStyle(bar).color,
+    );
+  });
+
+  it("offers five seconds to undo a single-dish card and replaces the previous move", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = stubApi({ moveStationCardItem: vi.fn().mockResolvedValue(firstMove) });
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+      await flush(el);
+      await pressCard(el);
+      expect(api.moveStationCardItem).toHaveBeenCalledWith(false, "ti-1", "st-1", "preparing");
+      const bar = el.shadowRoot!.querySelector("[data-undo-bar]")!;
+      expect(bar.getAttribute("message")).toBe("Table 4 moved to Preparing");
+      expect(getComputedStyle(bar).position).toBe("fixed");
+      vi.advanceTimersByTime(4000);
+      await pressCard(el);
+      vi.advanceTimersByTime(4999);
+      await flush(el);
+      expect(undoButton(el)).not.toBeNull();
+      vi.advanceTimersByTime(1);
+      await flush(el);
+      expect(undoButton(el)).toBeNull();
+      await pressCard(el);
+      pick(el, "st-2")!.click();
+      await flush(el);
+      expect(undoButton(el)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("waits for the last dish before offering Undo, even when the board redraws", async () => {
+    let finish!: () => void;
+    const second = { ...firstMove, itemId: "ti-2" };
+    const api = stubApi({
+      moveStationCardItem: vi
+        .fn()
+        .mockResolvedValueOnce(firstMove)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = () => resolve(second);
+            }),
+        ),
+      undoStationCardItem: vi.fn(),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+    await flush(el);
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-dishes", {
+        detail: { itemIds: ["ti-1", "ti-2"], stationId: "st-1", to: "preparing", card: "D3" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    el.requestUpdate();
+    await flush(el);
+    expect(undoButton(el)).toBeNull();
+    finish();
+    await flush(el);
+    undoButton(el)!.click();
+    await flush(el);
+    expect(vi.mocked(api.undoStationCardItem).mock.calls).toEqual([
+      [false, firstMove],
+      [false, second],
+    ]);
+    expect(undoButton(el)).toBeNull();
+  });
+
+  it("undoes only confirmed dishes when the next bill refuses, then reloads on a stale Undo", async () => {
+    const api = deviceApi({
+      moveStationCardItem: vi
+        .fn()
+        .mockResolvedValueOnce(firstMove)
+        .mockRejectedValueOnce({ code: "ticket.invalid_transition" }),
+      undoStationCardItem: vi.fn().mockRejectedValue({ code: "ticket.invalid_transition" }),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api,
+      deviceMode: true,
+    });
+    await flush(el);
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-dishes", {
+        detail: { itemIds: ids, stationId: "st-1", to: "preparing", card: "D3 · Sharing plates" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    expect(api.moveStationCardItem).toHaveBeenCalledTimes(2);
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")?.getAttribute("message")).toBe(
+      "D3 · Sharing plates moved to Preparing",
+    );
+    undoButton(el)!.click();
+    await flush(el);
+    expect(api.undoStationCardItem).toHaveBeenCalledExactlyOnceWith(true, firstMove);
+    expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(3);
+    expect(undoButton(el)).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain("This order changed.");
+  });
 
   it("on a till, advances each named dish in turn, then reloads the queue", async () => {
     let releaseFirst!: () => void;

@@ -239,6 +239,10 @@ siguen en cola. Cuando ya se estén preparando, **Todos listos** marca como list
 Si marcas un plato como listo por error, toca **Deshacer** a su lado para devolver esa fila a
 **Preparando**. En la columna **Listo**, **Devolver a Preparando** devuelve todos los platos de la tarjeta.
 
+Cuando pulsas el botón de una tarjeta, tienes cinco segundos para tocar **Deshacer** al pie
+de esa pantalla. Solo vuelven al estado anterior los platos que acabas de mover. Si otra
+persona ya ha cambiado el estado de un plato, ese plato se queda como está.
+
 Fíjate en todo el borde y en la etiqueta de
 minutos. Pasan de ámbar a rojo mientras esperan los platos. El verde indica **Listo** mientras
 la tarjeta esté dentro de su límite de demora. El borde de una tarjeta olvidada late si el dispositivo
