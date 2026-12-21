@@ -14,6 +14,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
@@ -250,6 +251,14 @@ async function moveBillOnce(
     if (placement.targetBillId !== undefined) {
       await refusePendingPartPayment(tx, [billId], "any");
       await refuseBillWithPayments(tx, billId);
+      if (destination.kind === "party") {
+        const ids = await readPartyBillIds(tx, [destination.partyId]);
+        if (!ids.includes(placement.targetBillId))
+          throw new AppError("management.request_invalid", { field: "placement" });
+        const zone = await partyZone(tx, destination.partyId);
+        if (zone !== null && (await VENUE_SERVICE.resolveZoneContext(tx, zone)).tablePayFirst)
+          await assertBillHasNoUnsent(tx, placement.targetBillId);
+      }
     }
     if (
       path.partyId !== null ||
