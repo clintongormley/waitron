@@ -1190,3 +1190,16 @@ it("reads each dish's own state on an opened held or served row of several dishe
   // A folded row under a Held heading still leaves its state to the heading.
   expect(rowButton(el, "held").querySelector(".row-more")).toBeNull();
 });
+
+it.each(["a", "z"])("keeps dishes fired together in bill order with first ID %s", async (first) => {
+  const el = await mount(
+    sentCurrent([
+      sentDish(first, { lineNo: 1, name: "Soup" }),
+      sentDish("m", { lineNo: 2, name: "Bread" }),
+    ]),
+  );
+  expect([...root(el).querySelectorAll("[data-sent-row] .row-name")].map(text)).toEqual([
+    "Soup",
+    "Bread",
+  ]);
+});

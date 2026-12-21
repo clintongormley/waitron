@@ -148,7 +148,7 @@ describe("sentSections (till redesign PR 8a)", () => {
     ]);
   });
 
-  it("orders ready rows by readiness and same-time rows by line id, whatever order they come in", () => {
+  it("orders ready rows by readiness and dishes fired together by bill line number", () => {
     const [section] = sentSections(
       current([
         group("g1", "fired", [
@@ -158,15 +158,21 @@ describe("sentSections (till redesign PR 8a)", () => {
           row("a-same", { lineNo: 4, firedAt: at(2) }),
           row("ready-late", { lineNo: 5, readyAt: at(7) }),
           row("ready-early", { lineNo: 6, readyAt: at(3) }),
+          row("ready-also", { lineNo: 7, readyAt: at(3) }),
+          row("z-unscheduled", { lineNo: 8, firedAt: null }),
+          row("a-unscheduled", { lineNo: 9, firedAt: null }),
         ]),
       ]),
       "bill-1",
     );
     expect(ids(section!.rows).flat()).toEqual([
+      "ready-also",
       "ready-early",
       "ready-late",
-      "a-same",
       "b-same",
+      "a-same",
+      "a-unscheduled",
+      "z-unscheduled",
       "z-done",
       "y-done",
     ]);
