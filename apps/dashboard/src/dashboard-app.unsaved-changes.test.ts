@@ -2150,6 +2150,41 @@ describe("Products browser history", () => {
       expect(m.asked()).toBe(0);
     });
 
+    it.each(["saved", "refused"])(
+      "holds Back during Save until the write finishes, and asks nothing: %s",
+      async (outcome) => {
+        const save = deferred<CategorySummary>();
+        const updateCategory = vi.fn().mockReturnValue(save.promise);
+        const m = await changedColour("/products", { updateCategory });
+        m.form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+        await expect.poll(() => updateCategory.mock.calls.length).toBe(1);
+        const popped = new Promise<void>((resolve) =>
+          window.addEventListener("popstate", () => resolve(), { once: true }),
+        );
+        history.back();
+        await popped;
+        await expect.poll(() => location.pathname).toBe("/products/folder-color/drinks");
+        await m.question.updateComplete;
+        expect(m.form.open).toBe(true);
+        expect(m.asked()).toBe(0);
+
+        if (outcome === "saved") {
+          save.resolve({ ...drinks, color: "blue" });
+          await expect.poll(() => m.form.open).toBe(false);
+          await expect.poll(() => location.pathname).toBe("/products");
+        } else {
+          save.reject({ code: "category.not_found", status: 404 });
+          await expect
+            .poll(() => m.form.shadowRoot!.querySelector("wt-form-actions")!.error)
+            .toBe(codeMessage("category.not_found"));
+          expect(m.form.open).toBe(true);
+          expect(m.form.heading).toBe("Colour of Drinks");
+          expect(location.pathname).toBe("/products/folder-color/drinks");
+        }
+        expect(m.asked()).toBe(0);
+      },
+    );
+
     it("a category deleted elsewhere leaves an open colour window as it is, and asks nothing", async () => {
       const liveData = new LiveData();
       const listCategories = vi.fn().mockResolvedValue([drinks]);

@@ -2910,18 +2910,21 @@ describe("menu-screen", () => {
     }
     const colorOf = (name: string) => t("folders.color_heading").replace("{name}", name);
 
-    it("a fresh colour address opens Tree with that category's window", async () => {
-      const m = await openAt("/products/folder-color/child/category/c1?dev=1#here", {}, "list");
-      await expect.poll(m.heading).toBe(colorOf("Soup"));
-      expect(m.form.color).toBe("red");
-      expect(m.square("c1")).not.toBeNull();
-      expect(localStorage.getItem("waitron.products.view")).toBe("list");
-      m.press("cancel");
-      await expect
-        .poll(() => location.pathname + location.search + location.hash)
-        .toBe("/products/category/c1?dev=1#here");
-      expect(m.heading()).toBeNull();
-    });
+    it.each(["", "/category/c1"])(
+      "a fresh colour address ending '%s' opens Tree with that category's window",
+      async (folder) => {
+        const m = await openAt(`/products/folder-color/child${folder}?dev=1#here`, {}, "list");
+        await expect.poll(m.heading).toBe(colorOf("Soup"));
+        expect(m.form.color).toBe("red");
+        await expect.poll(() => m.square("c1")).not.toBeNull();
+        expect(localStorage.getItem("waitron.products.view")).toBe("list");
+        m.press("cancel");
+        await expect
+          .poll(() => location.pathname + location.search + location.hash)
+          .toBe(`/products${folder}?dev=1#here`);
+        expect(m.heading()).toBeNull();
+      },
+    );
 
     it.each(["Save", "Cancel", "Back"])(
       "a click adds one history entry, and %s closes the window",

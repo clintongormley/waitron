@@ -608,6 +608,10 @@ export class ProductsScreen extends LitElement {
     else this.#closePlacement();
   }
 
+  blocksNavigation(): true | undefined {
+    return this.#browser()?.colorBusy || undefined;
+  }
+
   #browser() {
     return this.shadowRoot?.querySelector("dashboard-product-browser") ?? null;
   }

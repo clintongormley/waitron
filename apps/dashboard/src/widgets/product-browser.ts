@@ -154,7 +154,7 @@ export class ProductBrowser extends LitElement {
   /** The colour chosen in the open name box; undefined until one is. */
   @state() private nameColor: CalendarColour | null | undefined = undefined;
   @state() private colorTarget: ColorTarget | null = null;
-  @state() private colorBusy = false;
+  @state() colorBusy = false;
   @state() private colorErrors: Record<string, string> = {};
 
   @state() private selecting = false;
