@@ -93,10 +93,15 @@ export async function hourFirstFiscalFixture(options: {
   }
 }
 
-export async function secureSetupPost(app: Hono, path: string, init: RequestInit) {
+export async function secureSetupPost(
+  app: Hono,
+  path: string,
+  init: RequestInit,
+  outgoing?: import("node:http").ServerResponse,
+) {
   const socket = new TLSSocket(new Socket());
   try {
-    return await app.request(path, init, { incoming: { socket } });
+    return await app.request(path, init, { incoming: { socket }, outgoing });
   } finally {
     socket.destroy();
   }

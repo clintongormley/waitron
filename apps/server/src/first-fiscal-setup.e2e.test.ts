@@ -1,4 +1,4 @@
-import { CLOUD_ERROR_REPORTS_FILE, STATE_LAYOUT } from "@waitron/store";
+import { BACKUP_ENV_FILE, CLOUD_ERROR_REPORTS_FILE, STATE_LAYOUT } from "@waitron/store";
 import { dirname, join } from "node:path";
 import { mkdtemp, readFile, rm, writeFile, mkdir, readdir, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,7 +29,10 @@ import { loadBoxEnv } from "./box-env.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
+import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
+import { backupKey } from "@waitron/credentials";
+import { decodeMasterKeyCode } from "@waitron/shared";
+import { parseEnvFile } from "./env-file.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import {
   buildConfigurationBundle,
@@ -465,36 +468,6 @@ it.each([
       });
       expect(imported.status).toBe(200);
       state = imported.body.state;
-      const keyStage = await post("/setup-api/first-setup/node-key", await reconfirm("block-use"));
-      expect(keyStage.status).toBe(200);
-      const statement = {
-        kind: "waitron-recovery-document",
-        version: 1,
-        scope: { taxpayerNif: venue.taxId, softwareId: "W1", environment: "production" },
-        taxpayerName: venue.legalName,
-        venueName: venue.name,
-        createdAt: new Date().toISOString(),
-        nodeKey: { nodeId: keyStage.body.stage.nodeId, name: keyStage.body.stage.name },
-      };
-      const delivery = {
-        module: MODULE,
-        stageId: keyStage.body.stage.stageId,
-        inputDigest: firstFiscalPublicDigest(prepared.input),
-        bindingDigest: firstFiscalPublicDigest(statement),
-        documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
-      };
-      expect(
-        (await post("/setup-api/first-setup/recovery-document", { ...delivery, statement })).status,
-      ).toBe(200);
-      expect(
-        (
-          await post("/setup-api/first-setup/recovery-document-kept", {
-            ...delivery,
-            kept: true,
-            ...(await reconfirm("activation")),
-          })
-        ).status,
-      ).toBe(200);
       if (readinessAfterImport) {
         expect(await post("/setup-api/fiscal-test", live)).toEqual({
           status: 200,
@@ -563,6 +536,15 @@ it.each([
         return;
       }
       expect(activated).toMatchObject({ status: 200, body: { provisioned: true } });
+      const { masterKey, recoveryPackPdf } = activated.body;
+      const held = parseEnvFile(await readFile(join(stateDir, BACKUP_ENV_FILE), "utf8"));
+      expect(held.WAITRON_BACKUP_RECOVERY_KEY).toBe(
+        backupKey(decodeMasterKeyCode(masterKey), 1).toString("base64url"),
+      );
+      expect(await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"))).toMatchObject({
+        masterKey,
+        masterKeyName: activated.body.masterKeyName,
+      });
       if (optedIn) {
         const localChoice = JSON.parse(
           await readFile(join(stateDir, CLOUD_ERROR_REPORTS_FILE), "utf8"),

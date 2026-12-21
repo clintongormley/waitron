@@ -1,5 +1,5 @@
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
-import { readSetupFlowRecord, updateSetupFlowSection } from "@waitron/provisioning";
+import { readSetupFlowRecord } from "@waitron/provisioning";
 import { mkdtemp, rm, readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { readCurrentMasterKey } from "@waitron/db";
 import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import { firstSetupModuleContext } from "./first-fiscal-evidence.js";
-import { activateFirstFiscal } from "./first-fiscal-activation.js";
+import { activateFirstFiscal, type FirstSetupOutput } from "./first-fiscal-activation.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -58,34 +58,12 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function fixture(publicDocumentSeat = true) {
+async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "recovery-delivery-"));
   roots.push(root);
   const modules = ALL_MODULES.filter((module) =>
     ["core", MODULE, "fiscal-none"].includes(module.name),
-  ).map((module) => {
-    const initial = module.provisioning?.initialSetup;
-    if (initial === undefined || !publicDocumentSeat) return module;
-    return {
-      ...module,
-      provisioning: {
-        ...module.provisioning,
-        initialSetup: {
-          ...initial,
-          configure(host: Parameters<NonNullable<typeof initial.configure>>[0]) {
-            return {
-              ...initial.configure!(host),
-              recoveryDocument: (
-                _context: unknown,
-                _input: unknown,
-                document: { statement: unknown },
-              ) => structuredClone(document.statement),
-            };
-          },
-        },
-      },
-    };
-  });
+  );
   const stateDir = join(root, "state"),
     venueDir = join(root, "venue");
   const host = createFirstSetupModuleHost({
@@ -154,7 +132,9 @@ async function fixture(publicDocumentSeat = true) {
       publications++;
     },
   };
+  const output: FirstSetupOutput = { log: vi.fn() };
   return {
+    output,
     root,
     stateDir,
     venueDir,
@@ -165,28 +145,14 @@ async function fixture(publicDocumentSeat = true) {
     deps,
     activate: () =>
       host.coordinator.run((hold) =>
-        activateFirstFiscal(host, deps, owner, { mode: "live" }, hold),
+        activateFirstFiscal(host, deps, owner, { mode: "live" }, hold, output),
       ),
     counts: () => ({ activations, publications }),
   };
 }
 
-it("requires an explicit kept recovery document before the first fiscal activation", async () => {
-  const f = await fixture();
-  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  expect(await allocationRows(suite.db)).toEqual([]);
-});
-
-it("the real hour contribution requires a kept recovery document before activation", async () => {
-  const f = await fixture(false);
-  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  expect(await allocationRows(suite.db)).toEqual([]);
-});
-
 async function documentFixture() {
-  const f = await fixture(false);
+  const f = await fixture();
   const staged = await f.host.keys.stageInitialNodeKey(
     f.owner,
     await f.host.owner.reconfirm(f.owner, PASSWORD, "block-use"),
@@ -226,13 +192,6 @@ async function documentFixture() {
   };
 }
 
-it("saving public delivery metadata alone never grants activation", async () => {
-  const f = await documentFixture();
-  await f.register();
-  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-});
-
 it.each(["scope", "node", "key-name", "taxpayer-name", "venue-name", "secret"])(
   "even a rehashed %s mismatch refuses before public metadata is saved",
   async (field) => {
@@ -255,13 +214,14 @@ it.each(["scope", "node", "key-name", "taxpayer-name", "venue-name", "secret"])(
   },
 );
 
-it("kept confirmation installs the staged master key, with only public metadata persisted", async () => {
+it("browser publication persists only public key metadata", async () => {
   const f = await documentFixture();
   await f.register();
-  await f.kept();
   await f.activate();
   expect(f.counts()).toEqual({ activations: 1, publications: 1 });
-  expect(await readCurrentMasterKey(suite.db)).toMatchObject({ name: f.staged.masterKeyName });
+  expect(await readCurrentMasterKey(suite.db)).toMatchObject({
+    name: f.output.pack!.masterKeyName,
+  });
   const database = join(f.venueDir, "venue.db");
   await suite.db.archiveTo(database);
   const snapshot = await f.host.resolution.captureFirstSetupOriginals();
@@ -277,6 +237,7 @@ it("kept confirmation installs the staged master key, with only public metadata 
   for (const bytes of contents) {
     const text = bytes.toString();
     expect(text).not.toContain(f.staged.masterKey);
+    expect(text).not.toContain(f.output.pack!.masterKey);
     expect(text).not.toContain(PASSWORD);
     expect(text).not.toContain("%PDF-");
   }
@@ -357,7 +318,6 @@ it.each(["stageId", "inputDigest", "bindingDigest", "documentDigest"] as const)(
         kept: true,
       }),
     ).rejects.toMatchObject({ code: "setup.not_ready" });
-    await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
     expect(f.counts()).toEqual({ activations: 0, publications: 0 });
   },
 );
@@ -406,39 +366,7 @@ it("an expired kept grant refuses and a fresh explicit kept confirmation restore
   expect(f.counts()).toEqual({ activations: 0, publications: 0 });
 });
 
-it("a reconstructed host cannot reuse an earlier process's kept grant", async () => {
-  const f = await documentFixture();
-  await f.register();
-  await f.kept();
-  const host = createFirstSetupModuleHost({
-    stateDir: f.stateDir,
-    venueDir: f.venueDir,
-    environment: {},
-    modules: f.modules,
-    database: () => suite.db,
-  });
-  await expect(
-    host.coordinator.run((hold) =>
-      activateFirstFiscal(host, f.deps, f.owner, { mode: "live" }, hold),
-    ),
-  ).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-});
-
-it("a replaced manifest invalidates the kept grant before any fiscal write", async () => {
-  const f = await documentFixture();
-  await f.register();
-  await f.kept();
-  await updateSetupFlowSection(f.stateDir, "recoveryManifests", (current) => ({
-    ...current,
-    [MODULE]: { ...(current![MODULE] as object), documentDigest: "b".repeat(64) },
-  }));
-  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.counts()).toEqual({ activations: 0, publications: 0 });
-  expect(await allocationRows(suite.db)).toEqual([]);
-});
-
-it("the owned API saves public recovery bindings and requires explicit kept confirmation", async () => {
+it("the owned API saves public recovery bindings", async () => {
   const f = await documentFixture();
   const app = new Hono();
   mountSetup(app, { ...f.deps, firstFiscal: f.host }, () => {});
@@ -461,7 +389,6 @@ it("the owned API saves public recovery bindings and requires explicit kept conf
     status: 200,
     body: { accepted: true },
   });
-  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
   const confirmation = await f.host.owner.reconfirm(f.owner, PASSWORD, "activation");
   const kept = await post("recovery-document-kept", {
     ...f.ref,
