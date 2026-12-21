@@ -740,6 +740,34 @@ describe("dashboard-alerts-screen", () => {
     }
   });
 
+  it.each([
+    { width: 390, allowed: true, id: "a/b" },
+    { width: 1280, allowed: true, id: null },
+    { width: 390, allowed: false, id: "a/b" },
+  ])(
+    "links delivery alerts only to an available order at $width px (allowed $allowed)",
+    async ({ width, allowed, id }) => {
+      await pageAt(width);
+      const alert: AlertView = {
+        ...ongoing,
+        code: "invoice_delivery.uncertain",
+        area: "invoice_delivery",
+        screen: "orders",
+        params: { invoice: "FF-16", ...(id && { orderId: id }) },
+      };
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({ listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [alert] }) }),
+        canOpen: () => allowed,
+      });
+      await flush(el);
+      await expectLayout(el, width);
+      const button = inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-go-to]");
+      if (!allowed) expect(button).toBeNull();
+      else if (!id) expect(button!.shadowRoot!.querySelector("button")).not.toBeNull();
+      else expect(button!.shadowRoot!.querySelector("a")?.pathname).toBe("/orders/order/a%2Fb");
+    },
+  );
+
   it("offers the wide table the same buttons as the row, Go to Diagnostics included", async () => {
     const stopped: AlertView = {
       ...ongoing,

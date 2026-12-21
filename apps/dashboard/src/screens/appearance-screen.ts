@@ -270,6 +270,7 @@ export class AppearanceScreen extends LitElement {
                 t("action.close"),
               )}
               <dashboard-look-card
+                .editTheme=${(id: string) => this.#edit({ id })}
                 .api=${this.api}
                 .list=${this.list}
                 .canEdit=${this.canEdit}

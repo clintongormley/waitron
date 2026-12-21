@@ -183,6 +183,13 @@ it("names a missing department description and asks for it without activating th
   el.addEventListener("open-department", edit);
   const action = row.querySelector<HTMLElement>("[data-test=description-setup-d1]");
   expect(action, "missing-description setup offers its description field").not.toBeNull();
+  expect(action!.shadowRoot!.querySelector("a")?.pathname).toBe("/venue-operations/department/d1");
+  expect(
+    action!.dispatchEvent(
+      new MouseEvent("click", { ctrlKey: true, cancelable: true, bubbles: true, composed: true }),
+    ),
+  ).toBe(true);
+  expect(description).not.toHaveBeenCalled();
   await userEvent.click(action!);
   expect(description.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { departmentId: "d1" },

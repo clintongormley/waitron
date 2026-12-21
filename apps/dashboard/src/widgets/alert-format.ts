@@ -1,3 +1,4 @@
+import { encodePathSegment, leftToBrowser } from "@waitron/ui";
 import { formatRecentMinute, type IncidentSource } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
@@ -159,6 +160,10 @@ export function alertButtonTemplates(
   { incidentId, screen, diagnostics }: AlertButtons,
   busy: boolean,
 ): TemplateResult {
+  const destination = screen === null ? null : alertDestination(alert, screen);
+  const href = destination?.orderId
+    ? `/orders/order/${encodePathSegment(destination.orderId)}`
+    : undefined;
   return html`${
     incidentId === null
       ? nothing
@@ -172,14 +177,22 @@ export function alertButtonTemplates(
           >${t("alerts.mark_handled")}</wt-button
         >`
   }${
-    screen === null
+    destination === null
       ? nothing
       : html`<wt-button
           size="sm"
           variant="secondary"
           data-test="alert-go-to"
-          @click=${(e: MouseEvent) => emitFrom(e, "wt-alert-go-to", alertDestination(alert, screen))}
-          >${goToLabel(screen)}</wt-button
+          .href=${href}
+          data-own-click
+          @click=${(e: MouseEvent) => {
+            if (href) {
+              if (leftToBrowser(e)) return e.stopPropagation();
+              e.preventDefault();
+            }
+            emitFrom(e, "wt-alert-go-to", destination);
+          }}
+          >${goToLabel(destination.screen)}</wt-button
         >`
   }${
     diagnostics

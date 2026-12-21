@@ -9721,7 +9721,25 @@ describe("alerts in the shell", () => {
       el
         .shadowRoot!.querySelector("dashboard-orders-screen")
         ?.shadowRoot!.querySelector("dashboard-order-detail-dialog");
-    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
+    (bell(el) as AlertsBell).open();
+    await flush(el);
+    const button = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
+    const link = button.shadowRoot!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe(`/orders/order/${orderId}`);
+    for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        ...modifier,
+      });
+      expect(button.dispatchEvent(click)).toBe(true);
+      await flush(el);
+      expect(panel(el).matches(":popover-open")).toBe(true);
+      expect(location.pathname).toBe("/orders/status/open");
+      expect(getOrder).not.toHaveBeenCalled();
+    }
+    await userEvent.click(link!);
     await vi.waitFor(() => expect(getOrder).toHaveBeenCalledExactlyOnceWith(orderId));
     expect(orderDialog()!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     expect(location.pathname).toBe(`/orders/order/${orderId}/status/open`);
@@ -9740,7 +9758,9 @@ describe("alerts in the shell", () => {
       return table ? firstInAlertRows(table, "[data-test=alert-go-to]") : null;
     };
     await vi.waitFor(() => expect(goTo()).not.toBeNull());
-    goTo()!.click();
+    const pageLink = goTo()!.shadowRoot!.querySelector("a");
+    expect(pageLink?.getAttribute("href")).toBe(`/orders/order/${orderId}`);
+    await userEvent.click(pageLink!);
     await vi.waitFor(() =>
       expect(orderDialog()?.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true),
     );

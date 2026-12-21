@@ -72,6 +72,7 @@ function outcome(item: BatchPhoto, actions: Actions) {
         "{dimensions}",
         `${image.width} × ${image.height}`,
       ),
+      href: photoHref(image.id, true),
       label: t("image.replace_photo"),
       run: () => actions.edit(image),
       disabled: actions.editDisabled,

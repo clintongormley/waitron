@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -661,11 +661,18 @@ it.each([
     expect(button?.getAttribute("aria-label")).toBe(`${result.action} Bread`);
     return button!;
   });
-  if (result.action === "Edit photo")
+  if (!result.framing) {
     expect(action.shadowRoot?.querySelector("a")?.getAttribute("href")).toBe(
       "/images/photo/bread/view/edit",
     );
-  action.click();
+    expect(action.dispatchEvent(new MouseEvent("click", { ctrlKey: true, cancelable: true }))).toBe(
+      true,
+    );
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull();
+    expect(location.pathname).toBe("/images");
+  }
+  await userEvent.click(action);
   await el.updateComplete;
   const editor = el.shadowRoot!.querySelector(".photo-editor");
   expect(editor?.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")?.value).toBe(

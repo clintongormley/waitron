@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   itemEditLink,
+  leftToBrowser,
   rowActionTail,
   baseStyles,
   encodePathSegment,
@@ -334,8 +335,12 @@ export class DepartmentsList extends LitElement {
                 part="setup-button"
                 variant="link"
                 data-test=${`description-setup-${row.id}`}
-                @click=${(event: Event) => {
+                .href=${rowHref(row)}
+                data-own-click
+                @click=${(event: MouseEvent) => {
                   event.stopPropagation();
+                  if (leftToBrowser(event)) return;
+                  event.preventDefault();
                   this.#emit("edit-description", { departmentId: row.id });
                 }}
                 >${t("venue.readiness.department_description")}</wt-button

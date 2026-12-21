@@ -15,66 +15,18 @@ A2037's first part restyled the shared line these move onto.
 
 ## A1844. Every item the dashboard opens is a real link
 
-Owner, 2026-12-04, "i agree". Ctrl-, Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
-that item's window open. Each table row becomes one link; item windows without an address get
-one, and Back closes them. In Modules, card provider rows and Configure open from a link.
-In Print queue, **View printout** links to the preview. New deliveries can move a finished job off the linked page.
-In Products, **Rename** links to the category name in Tree without changing the saved view.
-Rota links to staffing for seasons and special days from Month, Week and setup.
-In Calendar, **Set hours** and the read-only season name link to the standard week.
-**Edit name, colour and dates** opens the saved season over the same Calendar view.
-In a date’s details, **Edit** links to the saved special day.
-In Translations, the language row links to All names and its missing count links to Missing names.
-In Appearance, saved themes open in the Look card from their row or Edit link.
-In Floor plans, Rename opens the saved set over the list.
-In Menus, Rename links to the saved menu’s details over the list.
-Saved shifts in draft Rota weeks have links in both Everyone and area views.
-Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
-Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
-Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles, card readers, periods, departments and zones.
-A unit’s Edit and Products windows each have an address. Card readers links directly to Card
-providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
-In Menu Structure you can drag a variant’s Edit product link to another tab. Inside an included
-menu you can also drag Edit product and set menu links. Rows with a grip keep their move controls.
-Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
-links open the editor over the same menu. Saved variant rows and Edit link to the small form from
-Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
-and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
-saved option over its list. Courses rows link to Rename. In **Edit courses…**, click the row or
-Rename to edit in place. Open either link in a new tab to edit on Courses.
-In a week or special day, the pencil edits the period over Calendar. Its link opens the saved period on Periods.
-Customer-facing names on Courses has its own address. Saved cancel and discount reasons,
-Staff roles, Users and Access roles open from their
-rows or Edit links. In the Adjustment report, person and Guests links open their entries with
-the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
-Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
-printer links to step one. Extras and Options link to their editors from the row menu and Used by.
-Ctrl-click or Cmd-click the count to open Used by over the library in a new tab.
-You can open a product from a unit’s Products window and, with Products access, from Used by in Extras and Options.
-In Purchases, the phone row and both Edit links open the received invoice over its list.
-In Bookings, the phone row and both Edit links open the reservation over its selected day.
-Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
-Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Departments, Users,
-Access roles, Prep stations, Print agents, Menus, Set menus and the dishes in a set menu support
-dragging their row links to another browser tab. In Products you can also drag product and variant
-links to another tab. In Tree with Select on, dragging a product moves it within the tree instead.
-Other tables and item mentions are still open. In Image library, each photo has a link to
-its preview and another to its editor.
-A saved invoice address opens its preview over the dated Invoices
-list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
-numbers in Order details and invoice rows in customer search open the preview for their issue
-day. Filing case rows, the shared › chevron and invoice links in the conflict notice open the
-case over Fiscal filing. Other rows that only open a record, including Invoices, show the same
-chevron. The single-case summary and individual incidents for listed open cases in Alerts
-and its bell open the case over Fiscal filing. Box status also links its one-case summary and
-refusal reasons that point to one listed open case. The alert pop-up links an eligible refusal
-or a single-case summary to its open case.
-Finished days rows and the worker and date picker link to the worker’s day over To approve.
-The Hours picker and worked-days list link to the inline day on Hours.
-Details on Hours and Edit on To approve open correction requests from their cards.
-Edit inside the inline Hours day opens its editor in another tab.
-In the account menu, Account settings links to your details over your usual landing page in a new tab.
-Printer names in the wide Print queue link to printer details over the queue.
+Owner, 2026-12-04, "i agree". You can open a saved item over its list in a new tab.
+Back closes an item you opened in the same tab.
+
+The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) lists the remaining controls.
+
+- **My hours** day rows in Week and Month, and **Fix my hours** from a day or question.
+- **Themes** → **Rename** and category colour swatches in the Products tree.
+- Dish variants in a set menu, from the row menu and inclusion warning.
+- **Adjust framing** in the photo menu and upload warnings.
+- Live menu changes from the menu, tree and variant, and **Change** and **Rename** for saved customer styles.
+- Prep station routing cells, including the default.
+
 [spec](../superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 ## Every login failure is one answer (C95, #930, owner decision 2026-09-30)
