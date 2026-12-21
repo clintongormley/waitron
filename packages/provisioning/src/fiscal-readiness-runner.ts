@@ -1,4 +1,8 @@
 import { withIssuanceTransaction } from "@waitron/core";
+import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+import { errnoOf } from "./errno.js";
+import { writeFileDurable } from "./fs-atomic.js";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { recordSale } from "@waitron/core";
@@ -68,6 +72,7 @@ export async function submitFiscalReadiness(args: {
   secret: unknown;
   ring: KeyRing;
   captureReply?: boolean;
+  wait?: (ms: number) => Promise<void>;
   readinessInput: FiscalReadinessInput;
   initialOperations?: InitialVenueInput;
   now?: () => Date;
@@ -104,14 +109,30 @@ export async function submitFiscalReadiness(args: {
   const store = await openVenueDatabase(directory);
   const db = store.venue;
   try {
+    const existing = await db.execute<{ count: number }>(sql`
+      select count(*) as count from sales
+    `);
+    // Different legal details have separate databases but can share a sample number in one minute.
+    const gate = join(args.stateDir, "fiscal-readiness-db-next-send");
+    let nextSend = 0;
+    if (args.captureReply) {
+      try {
+        nextSend = Number(await readFile(gate, "utf8"));
+      } catch (error) {
+        if (errnoOf(error) !== "ENOENT") throw error;
+      }
+    }
+    const waitForSample = async () => {
+      const remaining = nextSend - Date.now();
+      if (remaining > 0) await (args.wait ?? delay)(remaining);
+    };
+    // A new venue takes its installation name from the current minute.
+    if (existing.rows[0]!.count === 0) await waitForSample();
     const venue = await testVenue(db, request, modules, initial);
     const secret = args.contribution.provisioningSecret;
     if (secret !== undefined && (args.secret !== undefined || secret.required("preproduction")))
       await secret.seal({ db, ring: args.ring, nodeId: venue.nodeId }, args.secret);
 
-    const existing = await db.execute<{ count: number }>(sql`
-      select count(*) as count from sales
-    `);
     const sample =
       args.captureReply && existing.rows[0]!.count > 0
         ? await args.contribution.readinessSampleState?.(db, venue.nodeId)
@@ -124,6 +145,7 @@ export async function submitFiscalReadiness(args: {
       );
       return { status: "rejected", rejections };
     }
+    if (sample === "fresh") await waitForSample();
     if (existing.rows[0]!.count === 0 || sample === "fresh") {
       const now = (args.now ?? (() => new Date()))();
       await withIssuanceTransaction(db, async (tx) => {
@@ -159,6 +181,10 @@ export async function submitFiscalReadiness(args: {
           },
         );
       });
+      if (args.captureReply) {
+        nextSend = (Math.floor(Date.now() / 60000) + 1) * 60000;
+        await writeFileDurable(gate, String(nextSend), 0o600);
+      }
     }
     let refusal: FiscalTestResult | undefined;
     let reply: FiscalTestResult["reply"];
@@ -174,6 +200,9 @@ export async function submitFiscalReadiness(args: {
           skipRetryMs: 0,
           setupSample: args.captureReply
             ? {
+                nextSend(at) {
+                  nextSend = Math.max(nextSend, at.getTime());
+                },
                 unavailable() {
                   reply = undefined;
                 },
@@ -193,6 +222,7 @@ export async function submitFiscalReadiness(args: {
     } catch {
       return uncertain();
     }
+    if (args.captureReply) await writeFileDurable(gate, String(nextSend), 0o600);
     if (result.recordsAccepted > 0) return { status: "accepted" };
     if (refusal) return refusal;
     const rejections = await args.contribution.readinessRejections?.(

@@ -2281,6 +2281,11 @@ describe("startServer, against a migrated venue directory", () => {
           });
           expect(tested.status).toBe(200);
           expect(await tested.json()).toMatchObject({ status: "accepted" });
+          expect(drain.mock.calls[0]![0]).toMatchObject({
+            environment: "preproduction",
+            setupSample: expect.any(Object),
+            observeTestReply: expect.any(Function),
+          });
           const response = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/provision`, {
             ...via,
             method: "POST",

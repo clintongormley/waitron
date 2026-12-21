@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -17,6 +17,7 @@ import { submitFiscalReadiness } from "./fiscal-readiness-runner.js";
 
 const dirs: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
@@ -47,15 +48,13 @@ async function sampleRunner(refusals = 0) {
   dirs.push(stateDir);
   const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
   const modules = enabledModules(ALL_MODULES, selected.config);
-  // The sale and its submission take the wall clock; a minute later the submission is due.
-  const now = new Date(Date.now() + 60_000);
+  const now = new Date();
   const aeat = createFakeAeat({ serverNow: now });
   const real = aeat.client();
   let sent = 0;
   const keys: string[] = [];
   const refusesFirst: VerifactuClient = {
     submit: async (header, records) => {
-      if (refusals && sent > 0) expect(waits).toEqual([17_000]);
       sent += records.length;
       for (const entry of records) {
         const record: RegistroAlta | RegistroAnulacion =
@@ -71,6 +70,12 @@ async function sampleRunner(refusals = 0) {
   const waits: number[] = [];
   const args: Parameters<typeof submitFiscalReadiness>[0] = {
     captureReply: true,
+    wait: async (ms: number) => {
+      waits.push(ms);
+      vi.setSystemTime(Date.now() + ms);
+      now.setTime(Date.now());
+      aeat.setServerNow(now);
+    },
     stateDir,
     modules,
     venue,
@@ -127,6 +132,47 @@ function renamed(args: Parameters<typeof submitFiscalReadiness>[0]) {
   };
 }
 
+it("uses a different sample number after changing legal name within a minute", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-20T12:00:02Z"));
+    const { args, keys, waits } = await sampleRunner();
+    expect(await submitFiscalReadiness(args)).toEqual({ status: "accepted" });
+    const result = await submitFiscalReadiness(renamed(args));
+    expect(new Set(keys).size).toBe(2);
+    expect(waits).toEqual([58000]);
+    expect(result).toEqual({ status: "accepted" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the longer authority interval across a restart and a change of legal name", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T12:00:58Z"));
+  const first = await sampleRunner(1);
+  expect(await submitFiscalReadiness(first.args)).toMatchObject({ status: "rejected" });
+  vi.setSystemTime(Date.now() + 3000);
+  const restarted = await sampleRunner();
+  await cp(first.args.stateDir, restarted.args.stateDir, { recursive: true });
+  expect(await submitFiscalReadiness(renamed(restarted.args))).toEqual({ status: "accepted" });
+  expect(restarted.waits).toEqual([14000]);
+});
+
+it("keeps the command refusal on immediate and later retries without another send", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const { args, now, sent } = await sampleRunner(1);
+  const command = { ...args, captureReply: false };
+  for (const elapsed of [0, 0, 60000]) {
+    now.setTime(now.getTime() + elapsed);
+    expect(await submitFiscalReadiness(command)).toMatchObject({
+      status: "rejected",
+      rejections: [{ code: "1161" }],
+    });
+    expect(sent()).toBe(1);
+  }
+});
+
 it("sends a fresh sample when returning to an accepted legal name", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
@@ -164,7 +210,9 @@ it("returns the original duplicate refusal without another send after a conflict
 });
 
 it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refusals) => {
-  const { args, waits, now, sent } = await sampleRunner(refusals);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T12:00:43Z"));
+  const { args, waits, sent } = await sampleRunner(refusals);
   const result = await submitFiscalReadiness(args);
   expect(sent()).toBe(1);
   expect(result).toEqual({
@@ -174,12 +222,11 @@ it.each([1, 5])("waits and sends a fresh sample after %i refusals", async (refus
   for (let attempt = 2; attempt <= refusals; attempt++) {
     expect(await submitFiscalReadiness(args)).toEqual(result);
     expect(sent()).toBe(attempt);
-    expect(waits).toEqual([17_000]);
+    expect(waits).toEqual([attempt === 2 ? 17000 : 60000]);
     waits.length = 0;
-    now.setSeconds(now.getSeconds() + 17);
   }
   const retry = await submitFiscalReadiness({ ...args, venue: { ...venue, name: "Corrected" } });
-  expect(waits).toEqual([17_000]);
+  expect(waits).toEqual([refusals === 1 ? 17000 : 60000]);
   expect(sent()).toBe(refusals + 1);
   expect(retry).toEqual({ status: "accepted" });
 });
