@@ -8,7 +8,7 @@
 ## Current design
 
 - [C125 stage 4](../specs/2026-11-30-c125-regional-languages.md#staged-implementation-plan), [PR 35](2026-12-19-k-c125-4a-remaining.md). Keep [main’s Help layout](../../../DESIGN.md#screens-with-no-approved-drawing) (no drawing, 7 Dec) and plain-page frame `pB-recovery-390/1280` (round 13, 2 Dec).
-- [Current drawings](../../../DESIGN.md#current-drawings), [A2008 §3](../specs/2026-12-11-a2008-kitchen-boards-design.md) k1–9, k12–19 and §3.14 k11 (11 Dec, ☰ 13 Dec). Follow #6684 for Fire Undo (`till-pass-screen.ts:434`). DESIGN.md:1010 still says Fire clears the bar.
+- [Current drawings](../../../DESIGN.md#current-drawings), [A2008 §3](../specs/2026-12-11-a2008-kitchen-boards-design.md) k1–9, k12–19 and §3.14 k11 (11 Dec, ☰ 13 Dec). Follow #6684 for Fire Undo (`till-pass-screen.ts:434`). See DESIGN.md:1010, updated by #6698.
 
 ## Pieces used
 
@@ -16,14 +16,14 @@
 
 ## One hidden preview PR · three hours · about 1,200–1,280 translated lines, six wording fixes, one test line
 
-- [ ] Wait for the separate English and Spanish corrections to land and rebase. Keep the guide’s move or reopen instructions separate from the closed-station refusal. Wait for Lane H’s regional `make_now.{title,dismiss}` and `counter_check.{closed,anyway,remove,dining,slip}` labels before quoting them.
+- [ ] Wait for A2213 (#6701) to land, then rebase. Keep the guide’s move or reopen instructions separate from the closed-station refusal. Check A2213’s regional `make_now.{title,dismiss}` and `counter_check.{closed,anyway,remove,dining,slip}` labels before quoting them.
 - [ ] Check bold labels against till `i18n/strings/{kitchen,floor,order,corrections,sign-in,table-allergies}.ts`, Dashboard devices and `packages/venue-service/src/dashboard/strings.ts`. Match `i18n/kitchen-ticket.ts` on paper («PREPAREU ARA», «ESPERA MODIFICADA»). Align «passe» in both regional Printers guides and the Pass switch in both Staff guides.
 - [ ] After Claude review and watcher clearance, add `"kitchen-service"` beside `"printers"`. Run `pnpm --filter @waitron/server exec vitest run src/guide-content.test.ts`. Expect two missing-page failures in “keeps every English link”.
 - [ ] Translate both corrected sources using till `i18n/strings/kitchen.ts`. Held dishes use normal text without step buttons. Off disappears for the last visible station (`station-queue.ts:947`, `kitchen-station-settings.ts:105`). Keep row Undo, Start/Ready, Start all/All ready, Back to Preparing and one Move before cooking.
 - [ ] In `#pass-screen` and `#station-waits`, quote Dashboard `i18n/strings/devices.ts` key `pass_actions` alone on dedicated Passe. Tills also need `marks_ready` (`device-profile-kitchen.ts:32`, `device-profiles-screen.ts:1570,2406`). View-only has no Fire or Ready. Match `pass.station_closed_dish`. A closed station blocks Fire for a dish but allows a separately routed extra (server `pass-card.ts:159`).
 - [ ] Distinguish waiter holds from Pass requests. Fully held cards show current guests and allergens without notes (`kitchen-allergy.ts:645`). Preserve assigned versus shared warnings, advance HOLD copies, original reprints and separate changes/removals.
 - [ ] Keep five-second card Undo on Station and Pass. Ready includes hidden stations. Undoing «Envia ara» returns dishes to «Per enviar». Original printers receive «ORDRE DE PREPARACIÓ ANUL·LADA · EN ESPERA» with current warnings (`kitchen-ticket-corrections.ts:780`, `i18n/kitchen-ticket.ts`). Retain «Avisa un responsable» for full disk.
-- [ ] Rerun with `src/{guide-pages,guide-box-word,till-api.allergy-kitchen}.test.ts`, then Dashboard `src/screens/device-profiles-screen.test.ts` and root `scripts/{guide-links,kitchen-allergy-words}.test.ts`. Require passing counts.
+- [ ] Rerun `src/guide-content.test.ts` for section order and links, `src/guide-pages.test.ts` for page rendering and `src/guide-box-word.test.ts` for the “box” wording rule. Run `scripts/guide-links.test.ts` at the root for guide links. Require passing counts.
 - [ ] Preview both via `renderGuide` and `renderBoxPage` in `mktemp -d`. Check wrapping, language and highlights (`#corrections`, `#kitchen-screen`, `#pass-screen`) in Chromium at 390/1280 px, light/dark. Verify English links and regional 404s. Update both backlogs. Keep choices hidden until parity including the till. After `finish-branch`, request watcher landing with Lane P’s picture review on that commit.
 
 Land-check:
