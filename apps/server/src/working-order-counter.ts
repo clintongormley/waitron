@@ -1,3 +1,4 @@
+import { carryMergeInvoice, type MergeInvoices } from "./merge-invoice.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
@@ -147,6 +148,7 @@ export async function placeOrder(
 
 interface CounterRoundRequest extends OrderEditAuthority {
   appendOnly?: true;
+  invoices?: MergeInvoices;
   allergy?: AllergyPatch;
   label?: string;
   operatorId: string;
@@ -225,6 +227,7 @@ export function sendCounterRound(
         async () => {
           const current = await requireEditableOrder(tx, id, revision);
           await requireOrderBillEditor(tx, id, request);
+          if (request.invoices) await carryMergeInvoice(tx, id, request.invoices);
           const name = normalisePartyName(request.label);
           if (name !== null && !current.billName) {
             await tx

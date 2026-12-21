@@ -1,3 +1,9 @@
+import {
+  ACME,
+  fullInvoice,
+  setReceiptLanguage,
+  invoiceOf,
+} from "./testing/bill-invoice-fixture.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { addOptionList, addExtraList } from "./testing/working-order.test-support.js";
@@ -573,6 +579,11 @@ it.each(["invoice", "dining", "current"])(
     const { partyId, tabId } = f.destination!;
     await order(v, tabId, "Paella", "Tarta");
     const target = await split(v, partyId, tabId, [2]);
+    if (choice === "current") {
+      await fullInvoice(v, target, ACME);
+      await fullInvoice(v, f.billId, ACME, { medium: "receipt" });
+      await setReceiptLanguage(v, f.billId, "en-GB");
+    }
     await cashContribution(v, target, "1.00");
     const payments = await paymentsOf(v, target);
     expect(payments).toHaveLength(1);
@@ -584,7 +595,7 @@ it.each(["invoice", "dining", "current"])(
         .where(eq(workingOrders.id, tabId));
       await tx
         .update(workingOrders)
-        .set({ editorId: OPERATOR })
+        .set({ editorId: choice === "current" ? OPERATOR : colleague })
         .where(eq(workingOrders.id, target));
     });
     const first = await billRow(v, tabId);
@@ -648,6 +659,10 @@ it.each(["invoice", "dining", "current"])(
       { guestId: allergy.guests[0]!.id, draftLineId: drafts[0]!.lines[0]!.id },
     ]);
     expect(drafts).toMatchObject([{ billId: target, lines: [{ menuItemId: v.item("Burger") }] }]);
+    expect(await invoiceOf(v, target)).toMatchObject({
+      language: "en-GB",
+      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
+    });
     expect(await paymentsOf(v, target)).toEqual(payments);
     expect(await billRow(v, tabId)).toEqual(first);
     expect((await billRow(v, f.billId)).status).toBe("abandoned");

@@ -623,6 +623,11 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
       allergy: await read(orderId),
       edit: await withTransaction(venue.db, (tx) => readBillEditState(tx, orderId)),
     });
+    if (choice === "unanswered")
+      await venue.db
+        .update(workingOrders)
+        .set({ receiptLocale: "en-GB" })
+        .where(eq(workingOrders.id, park));
     const source = await snapshot(park);
     const destination = await snapshot(id);
     if (answered) expect(destination.edit.editorId).not.toBe(venue.operatorId);
@@ -665,6 +670,7 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
     if (choice === "unanswered") {
       expect(result).toMatchObject({ status: 200, json: { billId: id, partyId: null } });
       expect((await snapshot(park)).order.status).toBe("abandoned");
+      expect((await snapshot(id)).order.receiptLocale).toBe("en-GB");
       const added = (await orderLines(venue, id)).slice(2);
       expect(added).toMatchObject([{ name: "Croquettes", sentAt: expect.any(String) }]);
       expect(await read(id)).toMatchObject({

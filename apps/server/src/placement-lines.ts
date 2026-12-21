@@ -30,6 +30,18 @@ import { soldProduct } from "./stored-order-lines.js";
 import type { EditableParent } from "./working-order-edit-state.js";
 import { offerModifiers } from "./working-order-pricing.js";
 
+export interface ParkPlacement {
+  revision: number;
+  guestCount: number | null;
+  lines: unknown;
+  targetBillId?: string;
+  targetRevision?: number;
+  counter?: {
+    fiscal: import("./working-order-context.js").TillSaleDeps;
+    cfg: import("./trading-context.js").DeviceRequestConfig;
+  };
+}
+
 export async function placementLines(
   tx: Transaction,
   locale: string,
@@ -166,13 +178,14 @@ export async function requireParkEditors(
 }
 
 export async function checkParkMerge(tx: Transaction, fromOrderId: string, toOrderId: string) {
-  await checkMergeInvoice(tx, toOrderId, fromOrderId, undefined);
+  const invoices = await checkMergeInvoice(tx, toOrderId, fromOrderId, undefined);
   const bills = await tx
     .select({ dining: workingOrders.dining })
     .from(workingOrders)
     .where(inArray(workingOrders.id, [fromOrderId, toOrderId]));
   if (bills[0]!.dining !== bills[1]!.dining)
     throw new AppError("order.dining_differs", { fromOrderId, toOrderId });
+  return invoices;
 }
 
 async function checkCounterTarget(
@@ -206,11 +219,7 @@ async function checkCounterTarget(
   return source;
 }
 
-export async function readPark(
-  tx: Transaction,
-  billId: string,
-  placement: NonNullable<MoveBillOptions["placement"]>,
-) {
+export async function readPark(tx: Transaction, billId: string, placement: ParkPlacement) {
   if (await hasInvoice(tx, billId))
     throw new AppError("meal_end.already_issued", { workingOrderId: billId });
   await requireEditableOrder(tx, billId, placement.revision);
@@ -251,7 +260,7 @@ export async function appendParkToCounter(
   if (!placement.counter) throw new AppError("management.request_invalid", { field: "placement" });
   const { cfg, fiscal } = placement.counter;
   const source = await checkCounterTarget(tx, parkId, target, zoneId, placement.targetRevision);
-  await checkParkMerge(tx, parkId, target);
+  const invoices = await checkParkMerge(tx, parkId, target);
   await requireParkEditors(tx, parkId, target, options);
   await refusePaymentInFlight(tx, [parkId, target]);
   const { draftLines, assignments } = await placementLines(
@@ -285,6 +294,7 @@ export async function appendParkToCounter(
       expectedEdit: null,
       lines,
       appendOnly: true,
+      invoices,
       saveOnly: false,
       zoneConfirmation,
       customItemConfirmation: { confirm: async () => null },

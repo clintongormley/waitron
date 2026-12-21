@@ -1,3 +1,4 @@
+import { carryMergeInvoice } from "./merge-invoice.js";
 import { expandPortionRows } from "./order-portions.js";
 import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
@@ -30,6 +31,7 @@ import {
   refusePendingPartPayment,
 } from "./working-order-edit-state.js";
 import {
+  type ParkPlacement,
   checkParkMerge,
   requireParkEditors,
   readPark,
@@ -98,17 +100,7 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
-  placement?: {
-    revision: number;
-    guestCount: number | null;
-    lines: unknown;
-    targetBillId?: string;
-    targetRevision?: number;
-    counter?: {
-      fiscal: import("./working-order-context.js").TillSaleDeps;
-      cfg: import("./trading-context.js").DeviceRequestConfig;
-    };
-  };
+  placement?: ParkPlacement;
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
   allergy?: AllergyPatch;
@@ -192,7 +184,7 @@ export async function previewBillMoveAllergy(
   };
 }
 
-/** A placement onto an existing bill consumes the park and returns the receiving bill's id. */
+/** Check both party revisions first so a second till sees party.out_of_date. */
 export async function moveBill(
   tx: Transaction,
   cfg: OriginConfig,
@@ -262,7 +254,8 @@ async function moveBillOnce(
         const ids = await readPartyBillIds(tx, [destination.partyId]);
         if (!ids.includes(placement.targetBillId))
           throw new AppError("management.request_invalid", { field: "placement" });
-        await checkParkMerge(tx, billId, placement.targetBillId);
+        const invoices = await checkParkMerge(tx, billId, placement.targetBillId);
+        await carryMergeInvoice(tx, placement.targetBillId, invoices);
         const zone = await partyZone(tx, destination.partyId);
         if (zone !== null && (await VENUE_SERVICE.resolveZoneContext(tx, zone)).tablePayFirst)
           await assertBillHasNoUnsent(tx, placement.targetBillId);
