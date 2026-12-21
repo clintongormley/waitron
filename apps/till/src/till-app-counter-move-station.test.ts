@@ -869,6 +869,7 @@ describe("till-app: moving a paid counter order to another station", () => {
           .poll(() => counter(el).shadowRoot!.querySelector("till-counter-floor"))
           .not.toBeNull();
         expect(waitingList(el)).toBeUndefined();
+        await expect.poll(() => dialog(el)).toBeNull();
       } else await choose(el);
 
       expect(api.moveDishStation).not.toHaveBeenCalled();
