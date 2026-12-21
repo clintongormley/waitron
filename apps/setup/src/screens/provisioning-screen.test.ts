@@ -164,7 +164,7 @@ describe("setup-provisioning-screen", () => {
   it("shows the failure state's help and actions in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupProvisioningScreen>("setup-provisioning-screen", {
-      message: "La configuración ha fallado.",
+      message: "Setup failed.",
       canRetry: true,
     });
     expect(q(el, "h1")!.textContent!.trim()).toBe("Configuración");
@@ -177,7 +177,7 @@ describe("setup-provisioning-screen", () => {
   it("names the reset action in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupProvisioningScreen>("setup-provisioning-screen", {
-      message: "Un intento anterior se detuvo a medias.",
+      message: "A previous attempt stopped partway.",
       canReset: true,
     });
     expect(q(el, "[data-test=reset]")!.textContent!.trim()).toBe("Restablecer este servidor");

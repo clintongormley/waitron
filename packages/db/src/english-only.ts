@@ -9,6 +9,7 @@ import { DASHBOARD_KEEPS, DASHBOARD_WORDING } from "./english-only-dashboard-kee
 import { DASHBOARD_WIDGET_KEEPS } from "./english-only-dashboard-widgets-keeps.js";
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
+import { SETUP_KEEPS } from "./english-only-setup-keeps.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
   "fiscal-verifactu",
@@ -194,6 +195,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   ...DASHBOARD_KEEPS,
   ...DASHBOARD_WIDGET_KEEPS,
   ...SERVER_BOOT_KEEPS,
+  ...SETUP_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",
     findings: 3,

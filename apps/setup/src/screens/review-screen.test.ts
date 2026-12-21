@@ -22,9 +22,9 @@ function fullDraft(): DeepPartial<ProvisionBody> {
     venue: {
       country: "ES",
       taxId: "B12345678",
-      legalName: "Deli del Sol SL",
-      taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
-      name: "Calle Mayor",
+      legalName: "Sunny Deli SL",
+      taxpayerDomicile: "Tax Road 8, 28013 Madrid",
+      name: "Main Street",
       fiscalTerritory: "ES-common",
       invoiceLocales: ["es-ES"],
       timeZone: "Europe/Madrid",
@@ -125,7 +125,7 @@ function everyRowDraft(mode: "demo" | "live"): DeepPartial<ProvisionBody> {
   draft.mode = mode;
   Object.assign(draft.venue!, {
     dayCutover: "04:00",
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "Main Street 1",
     postalCode: "28013",
     city: "Madrid",
     province: "Madrid",
@@ -416,9 +416,9 @@ describe("setup-review-screen", () => {
     expect(text(el, "[data-test=mode-badge]")).toBe("Live");
     expect(text(el, "[data-test=summary-country]")).toBe("Spain");
     expect(text(el, "[data-test=summary-taxId]")).toBe("B12345678");
-    expect(text(el, "[data-test=summary-legalName]")).toBe("Deli del Sol SL");
-    expect(text(el, "[data-test=summary-taxpayerDomicile]")).toBe("Calle Fiscal 8, 28013 Madrid");
-    expect(text(el, "[data-test=summary-name]")).toBe("Calle Mayor");
+    expect(text(el, "[data-test=summary-legalName]")).toBe("Sunny Deli SL");
+    expect(text(el, "[data-test=summary-taxpayerDomicile]")).toBe("Tax Road 8, 28013 Madrid");
+    expect(text(el, "[data-test=summary-name]")).toBe("Main Street");
     expect(text(el, "[data-test=summary-seriesCode]")).toBe("FA");
     expect(text(el, "[data-test=summary-fullSeriesCode]")).toBe("FF");
     expect(text(el, "[data-test=summary-correctiveSeriesCode]")).toBe("RF");
@@ -526,7 +526,7 @@ it("shows the fixed demo identity's note and full venue details for review", asy
   draft.mode = "demo";
   Object.assign(draft.venue!, {
     dayCutover: "04:00",
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "Main Street 1",
     postalCode: "28013",
     city: "Madrid",
     province: "Madrid",
@@ -538,20 +538,20 @@ it("shows the fixed demo identity's note and full venue details for review", asy
   expect(q(el, "[data-test=summary-operationDescription]")).toBeNull();
   expect(q(el, "[data-test=summary-tillName]")).toBeNull();
   expect(el.shadowRoot!.textContent).not.toMatch(/\btill\b/i);
-  expect(text(el, "[data-test=summary-address]")).toBe("Calle Mayor 1, 28013 Madrid");
+  expect(text(el, "[data-test=summary-address]")).toBe("Main Street 1, 28013 Madrid");
   expect(text(el, "[data-test=summary-dayCutover]")).toBe("04:00");
 });
 
 it("shows the venue's address without a province the city is one of the names of", async () => {
   const draft = fullDraft();
   Object.assign(draft.venue!, {
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "Main Street 1",
     postalCode: "03001",
     city: "Alicante",
     province: "Alicante/Alacant",
   });
   const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
-  expect(text(el, "[data-test=summary-address]")).toBe("Calle Mayor 1, 03001 Alicante");
+  expect(text(el, "[data-test=summary-address]")).toBe("Main Street 1, 03001 Alicante");
 });
 
 describe("setup-review-screen in Spanish", () => {

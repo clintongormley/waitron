@@ -118,14 +118,14 @@ describe("SetupFiscalTestScreen in Spanish", () => {
 it("shows the saved rejection as text and keeps the retry available", async () => {
   const { el } = await mountWidget<SetupFiscalTestScreen>("setup-fiscal-test-screen", {
     status: "rejected",
-    rejections: [{ code: "1161", message: "Importe <total> incorrecto" }],
+    rejections: [{ code: "1161", message: "Incorrect <total> amount" }],
   });
   const alert = el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)");
   expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-    "AEAT rejected the test submission. 1161: Importe <total> incorrecto",
+    "AEAT rejected the test submission. 1161: Incorrect <total> amount",
   );
   expect(alert?.textContent).toContain("1161");
-  expect(alert?.textContent).toContain("Importe <total> incorrecto");
+  expect(alert?.textContent).toContain("Incorrect <total> amount");
   expect(alert?.querySelector("total")).toBeNull();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-test=run]")!.disabled,

@@ -197,7 +197,7 @@ describe("setup-reset-screen", () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupResetScreen>("setup-reset-screen", { busy: true });
     expect(q(el, "[data-test=reset]")!.textContent!.trim()).toBe("Restableciendo…");
-    el.outcome = { kind: "resetting", message: "El servidor se está restableciendo." };
+    el.outcome = { kind: "resetting", message: "The box is resetting." };
     await el.updateComplete;
     expect(q(el, "h1")!.textContent!.trim()).toBe("Restableciendo este servidor");
     expect(q(el, "[data-test=reload]")!.textContent!.trim()).toBe("Recargar");

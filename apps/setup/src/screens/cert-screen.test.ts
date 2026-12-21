@@ -157,9 +157,9 @@ describe("setup-cert-screen", () => {
 
   it("shows the chosen file name in the loaded status (never the bytes)", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
-    await chooseFile(el, PFX_SOURCE, "empresa.pfx");
+    await chooseFile(el, PFX_SOURCE, "company.pfx");
     const status = q(el, "[data-test=file-status]")!;
-    expect(status.textContent).toContain("empresa.pfx");
+    expect(status.textContent).toContain("company.pfx");
     expect(status.textContent).not.toContain(EXPECTED_BASE64);
   });
 
