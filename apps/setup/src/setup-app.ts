@@ -1689,7 +1689,7 @@ export class SetupApp extends LitElement {
   }
   @state()
   private firstFlow?: import("./screens/initial-setup-screen.js").InitialSetupScreen["flow"];
-  async #selectFirstSetup(current: () => boolean): Promise<void> {
+  async #selectFirstSetup(session: FirstSetupSession, current: () => boolean): Promise<void> {
     await new Promise<void>((ready, selectionFailed) => {
       this.firstFlow = {
         beforeSelection: async () => {
@@ -1697,7 +1697,11 @@ export class SetupApp extends LitElement {
           await this.updateComplete;
           if (!current()) return false;
           if (this.developmentMode) return true;
-          const test = await this.#runFiscalTest();
+          const test = await session.runFiscalTest({
+            mode: "live",
+            aeatCert: assembleBody(this.draft).aeatCert,
+            email: this.draft.email as ProvisionBody["email"],
+          });
           if (!current()) return false;
           if (test.status !== "rejected" && test.status !== "uncertain") return true;
           this.fiscalResult = test;
@@ -1724,7 +1728,7 @@ export class SetupApp extends LitElement {
     let noReply: FirstSetupNoReply = "carryOnFailed";
     try {
       if (provision && !this.#editingClaim && this.#firstSession?.state && !this.#firstReplacing) {
-        await this.#selectFirstSetup(current);
+        await this.#selectFirstSetup(this.#firstSession, current);
         if (!current() || this.fiscalResult) return;
         this.firstReady = true;
         this.firstFlow = undefined;
@@ -1769,7 +1773,7 @@ export class SetupApp extends LitElement {
       if (provision) {
         this.#firstReplacing = false;
         session.reviewing = true;
-        await this.#selectFirstSetup(current);
+        await this.#selectFirstSetup(session, current);
         if (!current() || this.fiscalResult) return;
         session.reviewing = false;
         this.#acceptFirstIdentity();
@@ -2761,16 +2765,6 @@ export class SetupApp extends LitElement {
     this.draft = draft;
     this.#rootScope?.changed();
     this.#goto("admin");
-  }
-
-  #runFiscalTest() {
-    return this.#firstSession
-      ? this.#firstSession.runFiscalTest({
-          mode: "live",
-          aeatCert: assembleBody(this.draft).aeatCert,
-          email: this.draft.email as ProvisionBody["email"],
-        })
-      : this.api.runFiscalTest(assembleBody(this.draft));
   }
 
   #mapCertificateError(error: unknown): boolean {

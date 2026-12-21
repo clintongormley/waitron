@@ -173,10 +173,10 @@ const sameTaxIdRefusal = () =>
     { error: { code: "setup.request_invalid", params: { field: "taxId" } } },
     { status: 400 },
   );
-async function importAsNewTaxpayer(app: SetupApp) {
+async function importShop(app: SetupApp, newTaxpayer = true) {
   await screen(app, "mode");
   emit(app, "setup-patch", {
-    patch: { mode: "live", venue, configurationImport: true, newTaxpayer: true },
+    patch: { mode: "live", venue, configurationImport: true, newTaxpayer },
   });
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
@@ -203,7 +203,7 @@ it.each([
   try {
     await screen(app, "mode");
     setLocale(locale);
-    await importAsNewTaxpayer(app);
+    await importShop(app);
     const owner = await screen(app, "first-owner");
     await expect.poll(() => ownerWords(owner)).toBe(words);
     expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(
@@ -251,7 +251,7 @@ it("sends a venue detail the claim refuses back under the field it names, and Ne
       if (path.endsWith("/claim") && refusals++ === 0) return sameTaxIdRefusal();
     },
   });
-  await importAsNewTaxpayer(app);
+  await importShop(app);
   await expect.poll(() => claims(requests)).toHaveLength(1);
   const form = await screen(app, "venue");
   const input = form.shadowRoot!.querySelector<
@@ -286,7 +286,7 @@ it.each([
         if (claimed && path.endsWith("/first-setup/status")) return status();
       },
     });
-    await importAsNewTaxpayer(app);
+    await importShop(app);
     const owner = await screen(app, "first-owner");
     await expect.poll(() => ownerWords(owner)).toBe("Request unsuccessful, please try again.");
     expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
@@ -2259,7 +2259,7 @@ it("retries an imported shop on the same attempt with its taxpayer choice after 
         });
     },
   });
-  await importAsNewTaxpayer(app);
+  await importShop(app);
   const cert = await screen(app, "cert");
   await selectCertificate(cert, "import");
   clickStep(cert, "next");
@@ -2294,13 +2294,7 @@ it("protects the kept taxpayer from a different certificate before and after rel
     return ownerStatus(state)(path, body, headers);
   };
   const { app } = await mount({ intercept });
-  await screen(app, "mode");
-  emit(app, "setup-patch", {
-    patch: { mode: "live", venue, configurationImport: true, newTaxpayer: false },
-  });
-  emit(app, "setup-goto", { screen: "venue" });
-  await screen(app, "venue");
-  emit(app, "setup-advance");
+  await importShop(app, false);
   async function mismatch(host: SetupApp) {
     const cert = await screen(host, "cert");
     await selectCertificate(cert, "wrong");

@@ -71,7 +71,7 @@ export class InitialSetupScreen extends LitElement {
             candidates: (proposal, proof) =>
               run(async () => {
                 if (proof !== "browser-owner") throw { code: "setup.attempt_conflict" };
-                const pending = await this.session.candidates(module, proposal, proof);
+                const pending = await this.session.candidates(module, proposal);
                 current();
                 return pending === undefined ? request() : pending;
               }),

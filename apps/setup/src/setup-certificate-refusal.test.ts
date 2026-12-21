@@ -101,16 +101,17 @@ for (const theme of ["light", "dark"] as const) {
   );
 }
 
-it("marks an expired certificate at Provision and returns to Email after Next", async () => {
+async function refuseFirstProvision(field: string, reason: string) {
+  let attempts = 0;
   const fixture = wizardApi({
     offering: false,
     intercept(path) {
-      if (path.endsWith("/provision"))
+      if (path.endsWith("/provision") && ++attempts === 1)
         return Response.json(
           {
             error: {
               code: "setup.certificate_refused",
-              params: { field: "pfxBase64", reason: "expired" },
+              params: { field, reason },
             },
           },
           { status: 422 },
@@ -125,6 +126,11 @@ it("marks an expired certificate at Provision and returns to Email after Next", 
   app.api = fixture.api;
   host.append(app);
   await screen(app, "mode");
+  return { app, requests: fixture.requests };
+}
+
+it("marks an expired certificate at Provision and returns to Email after Next", async () => {
+  const { app } = await refuseFirstProvision("pfxBase64", "expired");
   emit(app, "setup-patch", {
     patch: {
       mode: "live",
@@ -155,30 +161,7 @@ async function screen(app: SetupApp, name: string) {
 }
 
 it("returns a local certificate refusal to the passphrase and sends the correction on the next Provision", async () => {
-  let attempts = 0;
-  const fixture = wizardApi({
-    offering: false,
-    intercept(path) {
-      if (path.endsWith("/provision") && ++attempts === 1)
-        return Response.json(
-          {
-            error: {
-              code: "setup.certificate_refused",
-              params: { field: "passphrase", reason: "passphrase_wrong" },
-            },
-          },
-          { status: 422 },
-        );
-    },
-  });
-  const host = document.createElement("div");
-  document.body.append(host);
-  applyTokens(host);
-  mounted.push(host);
-  const app = new SetupApp();
-  app.api = fixture.api;
-  host.append(app);
-  await screen(app, "mode");
+  const { app, requests } = await refuseFirstProvision("passphrase", "passphrase_wrong");
   emit(app, "setup-patch", { patch: { mode: "live", venue } });
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
@@ -223,8 +206,9 @@ it("returns a local certificate refusal to the passphrase and sends the correcti
   await screen(app, "email");
   await provision(app);
   await screen(app, "done");
-  expect(attempts).toBe(2);
-  const request = fixture.requests.filter((r) => r.path.endsWith("/provision")).at(-1)!;
+  const provisions = requests.filter((r) => r.path.endsWith("/provision"));
+  expect(provisions).toHaveLength(2);
+  const request = provisions[1]!;
   expect((request.body as { aeatCert: { passphrase: string } }).aeatCert.passphrase).toBe(
     "SYNTHETIC-correct",
   );

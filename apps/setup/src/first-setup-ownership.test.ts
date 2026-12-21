@@ -76,7 +76,6 @@ it("rejects a malformed public ownership read without authorizing clock preparat
 it("requires a fresh ownership read before clock preparation after a lost candidate reply", async () => {
   const { session, requests } = fixture((path) => {
     if (path.endsWith("/claim")) return claimed();
-    if (path.endsWith("/reconfirm")) return Response.json({ reconfirmation: "proof" });
     if (path.endsWith("/candidates")) throw new TypeError("lost candidate reply");
     if (path.endsWith("/status")) return Response.json({ claimed: true, state: initial });
     throw new Error("No preparation before reconciliation");
@@ -84,11 +83,7 @@ it("requires a fresh ownership read before clock preparation after a lost candid
   await session.open();
   await session.claim(venue);
   await expect(
-    session.candidates(
-      "fiscal-verifactu",
-      { comparisonId: "comparison" },
-      async () => venue.admin.password,
-    ),
+    session.candidates("fiscal-verifactu", { comparisonId: "comparison" }),
   ).rejects.toThrow("lost candidate reply");
   expect(session.recoveryRequired).toBe(true);
   await expect(
