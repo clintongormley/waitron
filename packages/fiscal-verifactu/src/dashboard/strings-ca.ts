@@ -232,7 +232,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.not_issued": "Factures que té l’AEAT i que aquest servidor no ha emès",
   "fiscal_filing.history.not_issued.line":
     "L’AEAT té la factura {number} ({date}), però aquest servidor no l’ha emesa.",
-  "fiscal_filing.history.not_issued.series": "Sèrie {series}",
   "fiscal_filing.history.not_issued.system": "Sistema de facturació segons l’AEAT",
   "fiscal_filing.history.not_issued.none": "No se n’ha trobat cap.",
   "fiscal_filing.history.identity": "Canvis d’identitat sense traspàs",
@@ -365,9 +364,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venda d’aquest registre ja en rectifica una altra i només es pot tornar a rectificar una substitució. No s’ha enviat res i aquí no s’hi pot fer res més. El cas continua obert.",
   "fiscal_filing.refused.no_corrective_series":
-    "Aquest servidor no té cap sèrie de tiquets rectificatius. No s’ha enviat res. Waitron crea la sèrie quan configura, restaura o passa a principal un servidor. És un error de Waitron i el cas continua obert.",
+    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. És un error de Waitron. El cas continua obert.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Aquest servidor no té cap sèrie de factures rectificatives. No s’ha enviat res. Waitron crea la sèrie quan configura, restaura o passa a principal un servidor. És un error de Waitron i el cas continua obert.",
+    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. És un error de Waitron. El cas continua obert.",
   "fiscal_filing.refused.correction_breakdown":
     "La suma de les bases i l’IVA de cada tipus no coincideix amb el total del tiquet rectificatiu. No s’ha enviat res.",
   "fiscal_filing.refused.taxpayer_domicile":
@@ -571,9 +570,9 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venda d’este registre ja en rectifica una altra i només es pot tornar a rectificar una substitució. No s’ha enviat res i ací no s’hi pot fer res més. El cas continua obert.",
   "fiscal_filing.refused.no_corrective_series":
-    "Este servidor no té cap sèrie de tiquets rectificatius. No s’ha enviat res. Waitron crea la sèrie quan configura, restaura o passa a principal un servidor. És un error de Waitron i el cas continua obert.",
+    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. És un error de Waitron. El cas continua obert.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Este servidor no té cap sèrie de factures rectificatives. No s’ha enviat res. Waitron crea la sèrie quan configura, restaura o passa a principal un servidor. És un error de Waitron i el cas continua obert.",
+    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. És un error de Waitron. El cas continua obert.",
   "fiscal_filing.refused.correction_breakdown":
     "La suma de les bases i l’IVA de cada tipus no coincidix amb el total del tiquet rectificatiu. No s’ha enviat res.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":

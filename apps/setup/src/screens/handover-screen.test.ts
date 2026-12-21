@@ -373,6 +373,8 @@ describe("This device on the handover's clock step", () => {
     const { el, entry, posts } = await mount({ status: "set" });
     const next = () => entry.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]");
     await vi.waitFor(() => expect(next()).not.toBeNull());
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).not.toContain("Times below are in the venue’s time zone.");
     expect(actions(posts)).not.toContain("activate");
     next()!.click();
     await vi.waitFor(() =>

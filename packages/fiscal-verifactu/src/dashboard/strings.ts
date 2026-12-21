@@ -229,7 +229,6 @@ const en = {
   "fiscal_filing.history.not_issued": "Invoices AEAT holds that this box did not issue",
   "fiscal_filing.history.not_issued.line":
     "AEAT holds invoice {number} ({date}); this box did not issue it.",
-  "fiscal_filing.history.not_issued.series": "Series {series}",
   "fiscal_filing.history.not_issued.system": "Invoicing system (as AEAT holds it)",
   "fiscal_filing.history.not_issued.none": "None found.",
   "fiscal_filing.history.identity": "Identity changes without a handover",
@@ -360,9 +359,9 @@ const en = {
   "fiscal_filing.refused.corrects_a_correction":
     "This record's sale already corrects another, and only a replacement can be corrected again, so nothing was sent and nothing can be done here; the case stays open.",
   "fiscal_filing.refused.no_corrective_series":
-    "This box has no series for corrective receipts, so nothing was sent. Waitron makes one when it sets up, restores or promotes a box, so this is a fault in Waitron; the case stays open.",
+    "Waitron could not issue the corrective receipt. Nothing was sent. This is a fault in Waitron. The case stays open.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "This box has no series for corrective invoices, so nothing was sent. Waitron makes one when it sets up, restores or promotes a box, so this is a fault in Waitron; the case stays open.",
+    "Waitron could not issue the corrective invoice. Nothing was sent. This is a fault in Waitron. The case stays open.",
   "fiscal_filing.refused.correction_breakdown":
     "The corrective receipt's bases and VAT, rate by rate, do not add up to its total, so nothing was sent.",
   "fiscal_filing.refused.taxpayer_domicile":
@@ -659,7 +658,6 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.not_issued": "Facturas que la AEAT tiene y este servidor no emitió",
   "fiscal_filing.history.not_issued.line":
     "La AEAT tiene la factura {number} ({date}); este servidor no la emitió.",
-  "fiscal_filing.history.not_issued.series": "Serie {series}",
   "fiscal_filing.history.not_issued.system": "Sistema informático según la AEAT",
   "fiscal_filing.history.not_issued.none": "No se ha encontrado ninguna.",
   "fiscal_filing.history.identity": "Cambios de identidad sin traspaso",
@@ -796,9 +794,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venta de este registro ya rectifica otra, y solo se puede volver a rectificar una sustitución, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.no_corrective_series":
-    "Este servidor no tiene una serie para tickets rectificativos, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
+    "Waitron no ha podido emitir el ticket rectificativo. No se ha enviado nada. Es un fallo de Waitron. El caso sigue abierto.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Este servidor no tiene una serie para facturas rectificativas, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
+    "Waitron no ha podido emitir la factura rectificativa. No se ha enviado nada. Es un fallo de Waitron. El caso sigue abierto.",
   "fiscal_filing.refused.correction_breakdown":
     "Las bases y el IVA del ticket rectificativo, tipo por tipo, no suman su total, así que no se ha enviado nada.",
   "fiscal_filing.refused.taxpayer_domicile":

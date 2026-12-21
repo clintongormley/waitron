@@ -47,10 +47,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "O servidor volve estar dispoñible, pero aínda non pode cobrar. Esta páxina segue comprobándoo e amosará Panel e Punto de venda cando sexa posible.",
   "done.ready": "O servidor está listo. Ábreo desde aquí:",
   "done.start_failed": "O servidor non arrancou.",
-  "done.clock_needed":
-    "Antes de crear as series de facturas novas, o servidor necesita que volvas confirmar a súa hora.",
+  "done.clock_needed": "O servidor necesita que volvas confirmar a súa hora.",
   "done.waiting_for_clock":
-    "Antes de crear as series de facturas novas, o servidor necesita que volvas confirmar a súa hora. Comproba que as dúas horas de abaixo son correctas e preme Confirma a hora. Se a hora do servidor está mal, preme Este dispositivo para poñela coa hora deste dispositivo.",
+    "O servidor necesita que volvas confirmar a súa hora. Comproba que as dúas horas de abaixo son correctas e preme Confirma a hora. Se a hora do servidor está mal, preme Este dispositivo para poñela coa hora deste dispositivo.",
   "done.clock_confirmed": "Hora confirmada. Esta páxina avísache cando o servidor estea listo.",
   "done.clock.server_time": "Hora do servidor:",
   "done.clock.device_time": "Hora deste dispositivo:",

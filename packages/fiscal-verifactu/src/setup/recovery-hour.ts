@@ -37,12 +37,7 @@ import {
   recoveryHourStrings,
   restoreWaitWords,
 } from "./recovery-hour-words.js";
-import {
-  fiscalSetupLocale,
-  seriesPurposeLabel,
-  seriesPurposes,
-  type FiscalSetupLocale,
-} from "./strings.js";
+import { fiscalSetupLocale, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 type RecoveryContext = Parameters<NonNullable<SetupContribution["createRecovery"]>>[0];
 type PromotionContext = Parameters<NonNullable<SetupContribution["createPromotion"]>>[0] & {
@@ -150,7 +145,7 @@ export class RecoveryHourEntry extends LitElement {
   #generation = 0;
   #scope?: DraftScope<Draft>;
   #wait = new ClockWait<Selected>(this, () => void this.#run(true));
-  #seriesShown = false;
+  #selectionShown = false;
   #clockAsked = false;
   #clockAnswered = false;
   /** The automatic step's problem and answer as last drawn, and whether focus was last inside it. */
@@ -223,13 +218,9 @@ export class RecoveryHourEntry extends LitElement {
   }
   override updated(): void {
     const shown = this.#wait.result?.status === "selected" && !isAutomatic(this.context);
-    if (shown && !this.#seriesShown)
-      focusNewScreen(
-        this.shadowRoot!,
-        this.shadowRoot!.querySelector<HTMLElement>("[data-test=selected-hour] h4"),
-      );
-    this.#seriesShown = shown;
     const root = this.shadowRoot!;
+    if (shown && !this.#selectionShown) focusNewScreen(root, root.querySelector("h3"));
+    this.#selectionShown = shown;
     const heading = root.querySelector<HTMLElement>("[data-test=clock-heading]");
     const compare = root.querySelector<HTMLElement>("[data-test=compare]");
     const answered = isAutomatic(this.context) && this.#wait.answered;
@@ -654,7 +645,7 @@ export class RecoveryHourEntry extends LitElement {
     )
       return nothing;
     const title = promote ? words.promotionHeading : words.heading;
-    return html`${quiet ? nothing : html`<h3>${title}</h3>`}
+    return html`${quiet ? nothing : selectedHour ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
         ${
           promote || isAutomaticRestore(context)
@@ -778,18 +769,6 @@ export class RecoveryHourEntry extends LitElement {
         )}
         ${this.#wait.counting ? this.#wait.renderWait(words) : nothing}
       </div>
-      ${
-        selectedHour && !emergency
-          ? html`<section data-test="selected-hour" role="status">
-              <h4 tabindex="-1">${words.chosen}</h4>
-              <ul>
-                ${selectedHour.input.allocation.series.map(
-                  (s) => html`<li>${s.code} — ${seriesPurposeLabel(s.purpose, locale)}</li>`,
-                )}
-              </ul>
-            </section>`
-          : nothing
-      }
       <wt-form-actions
         .error=${this.keyError && this.ownKeyAsked ? "" : this.error && !(this.keyError && this.#pageKey !== undefined) ? (promote ? this.#refusal(this.#failure) : words.failed) : !this.refusalDismissed && this.errorMessage ? (this.refusedField === "nodeRecoverySecret" ? words.failed : this.errorMessage) : !promote && this.attempted && this.#invalidCount === 0 && !this.#credentials() ? words.timeCheckIncomplete : ""}
       >

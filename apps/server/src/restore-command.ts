@@ -558,7 +558,7 @@ function sharedRefusal(err: unknown): string {
   // The series check could not confirm the box's time (`clockRefusal` in fiscal-verifactu's `hour-clock.ts`, and `hour-selection.ts`'s own refusals).
   const reason = (err.params as { reason?: unknown }).reason;
   if (err.code === "sif.allocation_invalid" && CLOCK_REFUSALS.has(reason))
-    return `restore failed: sif.allocation_invalid (${String(reason)}) — the box's time is not confirmed, so no invoice series was made; check that timedatectl shows "System clock synchronized: yes", then run this command again`;
+    return `restore failed: sif.allocation_invalid (${String(reason)}) — the box's time is not confirmed.`;
   if (err.code === "promotion.break_glass_invalid") {
     const keyName = (err.params as { keyName?: unknown }).keyName;
     return typeof keyName === "string"

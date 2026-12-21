@@ -259,11 +259,32 @@ export const emergencyClockWords = {
   "ca-ES": emergencyClockCa,
   "ca-ES-valencia": { ...emergencyClockCa, ...emergencyClockValencia },
 } satisfies Record<FiscalSetupLocale, EmergencyClockWords>;
+function recoveryClock({
+  whySecondClock,
+  later,
+  deviceLater,
+  laterAfterSet,
+  inUse,
+}: EmergencyClockWords) {
+  return { whySecondClock, later, deviceLater, laterAfterSet, inUse };
+}
+
+function recoveryVenue<T extends { chosen: string }>({ chosen, ...words }: T) {
+  void chosen;
+  return words;
+}
+
 const recoveryHourCa = {
   ...clockWaitCa,
-  ...checkVenueCa,
+  ...recoveryVenue(checkVenueCa),
+  ...recoveryClock(emergencyClockWords["ca-ES"]),
+  whyWait: "Esperem que es confirmi l’hora del servidor.",
+  minuteTaken:
+    "Aquest minut ja s’ha fet servir. Waitron ho tornarà a provar quan s’acabi el compte enrere.",
+  newCodeIn: "Nou intent d’aquí a",
+  rangeBlocked: "Aquesta data queda fora de l’interval que admet Waitron.",
+  restoreInUse: "Waitron no ha pogut restaurar aquest servidor. És un error de Waitron.",
   timeCheckIncomplete: "La comprovació de l’hora de recuperació no s’ha completat.",
-  restoreInUse: `${clockWaitCa.inUse} Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
   promotionCredentials: "El correu electrònic, la contrasenya o el codi són incorrectes.",
@@ -286,7 +307,14 @@ const recoveryHourCa = {
 };
 export const recoveryHourValencia = {
   ...clockWaitValencia,
-  ...checkVenueValencia,
+  ...recoveryVenue(checkVenueValencia),
+  ...recoveryClock(emergencyClockWords["ca-ES-valencia"]),
+  whyWait: "Esperem que es confirme l’hora del servidor.",
+  minuteTaken:
+    "Este minut ja s’ha fet servir. Waitron ho tornarà a provar quan s’acabe el compte arrere.",
+  newCodeIn: "Nou intent d’ací a",
+  rangeBlocked: "Esta data queda fora de l’interval que admet Waitron.",
+  restoreInUse: "Waitron no ha pogut restaurar este servidor. És un error de Waitron.",
   key: "Completa este camp.",
   heading: "Recupera este servidor",
   promotionHeading: "Obri el local en este servidor",
@@ -304,9 +332,15 @@ export const recoveryHourValencia = {
 export const recoveryHourStrings = {
   en: {
     ...clockWaitStrings.en,
-    ...checkVenueStrings.en,
+    ...recoveryVenue(checkVenueStrings.en),
+    ...recoveryClock(emergencyClockWords["en"]),
+    whyWait: "Waiting to confirm the box's time.",
+    minuteTaken:
+      "This minute has already been used. Waitron will try again when the countdown ends.",
+    newCodeIn: "Trying again in",
+    rangeBlocked: "This date is outside the range Waitron supports.",
+    restoreInUse: "Waitron could not restore this box. This is a fault in Waitron.",
     timeCheckIncomplete: "The recovery time check is incomplete.",
-    restoreInUse: `${clockWaitStrings.en.inUse} A new restore creates new invoice series.`,
     heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
     promotionCredentials: "The email, password or code is incorrect.",
@@ -328,9 +362,15 @@ export const recoveryHourStrings = {
   },
   es: {
     ...clockWaitStrings.es,
-    ...checkVenueStrings.es,
+    ...recoveryVenue(checkVenueStrings.es),
+    ...recoveryClock(emergencyClockWords["es"]),
+    whyWait: "Esperando a confirmar la hora del servidor.",
+    minuteTaken:
+      "Ya se ha usado este minuto. Waitron volverá a intentarlo cuando termine la cuenta atrás.",
+    newCodeIn: "Nuevo intento en",
+    rangeBlocked: "Esta fecha está fuera del intervalo que admite Waitron.",
+    restoreInUse: "Waitron no ha podido restaurar este servidor. Es un fallo de Waitron.",
     timeCheckIncomplete: "La comprobación de la hora de recuperación está incompleta.",
-    restoreInUse: `${clockWaitStrings.es.inUse} Una restauración nueva crea series de facturas nuevas.`,
     heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",
     promotionCredentials: "El correo, la contraseña o el código son incorrectos.",
@@ -353,9 +393,14 @@ export const recoveryHourStrings = {
   },
   "gl-ES": {
     ...clockWaitGl,
-    ...checkVenueGl,
+    ...recoveryVenue(checkVenueGl),
+    ...recoveryClock(emergencyClockWords["gl-ES"]),
+    whyWait: "Agardando a confirmar a hora do servidor.",
+    minuteTaken: "Este minuto xa se usou. Waitron volverá tentalo cando remate a conta atrás.",
+    newCodeIn: "Novo intento dentro de",
+    rangeBlocked: "Esta data está fóra do intervalo que admite Waitron.",
+    restoreInUse: "Waitron non puido restaurar este servidor. É un erro de Waitron.",
     timeCheckIncomplete: "Non se completou a comprobación da hora de recuperación.",
-    restoreInUse: `${clockWaitGl.inUse} Cada restauración crea series de facturas novas.`,
     heading: "Recupera este servidor",
     promotionHeading: "Abre o local neste servidor",
     promotionCredentials: "O correo electrónico, o contrasinal ou o código son incorrectos.",

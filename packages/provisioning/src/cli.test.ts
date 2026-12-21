@@ -205,12 +205,12 @@ describe("runCli", () => {
     expect(h.lines.join("\n")).toContain("--recovery-pdf <absolute path of a new file,");
   });
 
-  it("the usage names the full series codes' defaults", async () => {
+  it("keeps series options out of the usage text", async () => {
     const h = harness();
     await runCli([], h.deps);
     const usage = h.lines.join("\n");
-    expect(usage).toContain("--full-series-code (default F)");
-    expect(usage).toContain("--full-corrective-series-code (default FR)");
+    expect(usage).toContain("--day-cutover <HH:MM>");
+    expect(usage).not.toMatch(/series/i);
     expect(usage).not.toContain("defaults to FF");
   });
 
@@ -331,6 +331,10 @@ describe("runCli venue", () => {
     expect(printed).toContain("ensure taxpayer ES/B12345678");
     expect(printed).toContain("seed admin Owner");
     expect(printed).toContain("create venue Centro in ES-common");
+    expect(printed).not.toMatch(/series/i);
+    expect(
+      actions.filter((action) => action.kind === "create-series").map((action) => action.code),
+    ).toEqual(["A", "F", "R", "FR"]);
     expect(printed).toContain(`node:     ${VENUE_RESULT.nodeId}`);
     expect(printed).toContain(
       "seeded:   fiscal-verifactu — SIF 55555555-5555-5555-5555-555555555555 (installation 1)",
@@ -409,6 +413,28 @@ describe("runCli venue", () => {
     expect(code).toBe(1);
     expect(h.lines.join("\n")).toContain('setup.request_invalid {"field":"correctiveSeriesCode"}');
     expect(h.applyVenue).not.toHaveBeenCalled();
+  });
+
+  it("refuses a single override that duplicates the default corrective code", async () => {
+    const h = harness({ env: VENUE_ENV, modules: verifactuModules });
+    const args = VENUE_ARGS.filter((arg) => arg !== "--corrective-series-code" && arg !== "R").map(
+      (arg) => (arg === "A" ? "SR" : arg),
+    );
+    expect(await runCli([...args, "--yes"], h.deps)).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(h.lines.join("\n")).toContain("provisioning.duplicate_series_code");
+    expect(h.applyVenue).not.toHaveBeenCalled();
+  });
+
+  it("uses the defaults for blank standard and corrective flags without prompting", async () => {
+    const h = harness({ env: VENUE_ENV });
+    const args = VENUE_ARGS.map((arg) => (arg === "A" || arg === "R" ? "  " : arg));
+    expect(await runCli([...args, "--yes"], h.deps)).toBe(0);
+    expect(h.asked).toEqual([]);
+    const [actions] = h.applyVenue.mock.calls[0] as [VenueAction[]];
+    expect(
+      actions.filter((action) => action.kind === "create-series").map((action) => action.code),
+    ).toEqual(["S", "F", "SR", "FR"]);
   });
 
   it("passes a chosen full invoice series to the venue plan", async () => {
@@ -1043,7 +1069,7 @@ describe("runCli venue", () => {
     expect(h.applyVenue).not.toHaveBeenCalled();
   });
 
-  it("prompts for every omitted option, in order", async () => {
+  it("prompts for venue details in order and chooses all four codes", async () => {
     const h = harness({
       answers: [
         VENUE_DIR,
@@ -1060,8 +1086,6 @@ describe("runCli venue", () => {
         "Madrid",
         "Madrid",
         "06:00",
-        "A",
-        "R",
         "Owner", // admin name
         "owner@example.test", // admin email
       ],
@@ -1087,8 +1111,6 @@ describe("runCli venue", () => {
       "city: ",
       "province: ",
       "day cutover (HH:MM): ",
-      "series code for simplified invoices (tickets): ",
-      "series code for corrective receipts: ",
       "admin name: ",
       "admin email: ",
     ]);
@@ -1098,6 +1120,9 @@ describe("runCli venue", () => {
     const venueDoc = actions.find((action) => action.kind === "create-venue");
     expect(venueDoc?.kind === "create-venue" && venueDoc.invoiceLocales).toEqual(["es-ES"]);
     expect(venueDoc?.kind === "create-venue" && venueDoc.addressLine2).toBeNull();
+    expect(
+      actions.filter((action) => action.kind === "create-series").map((action) => action.code),
+    ).toEqual(["S", "F", "SR", "FR"]);
     expect(venueDoc?.kind === "create-venue" && venueDoc.timeZone).toBe("Europe/Madrid");
   });
 });

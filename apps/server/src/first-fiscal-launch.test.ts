@@ -438,7 +438,7 @@ Object.defineProperty(performance, "now", { value: () => 0 });
     stderr: "",
   });
   expect(waited.stdout).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.\nWaiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.\n",
+    "Waiting to confirm the time.\nWaiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.\n",
   );
   expect(waited.stdout).not.toContain("[no/yes/unknown]");
   const stored = await openVenueDatabase(f.base.WAITRON_VENUE_DIR);

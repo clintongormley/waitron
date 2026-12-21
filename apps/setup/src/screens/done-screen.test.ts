@@ -71,7 +71,7 @@ async function afterATimerTurn(el: SetupDoneScreen): Promise<void> {
 }
 
 const WAITING_EN =
-  "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.";
+  "The box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.";
 const CONFIRMED_EN = "Time confirmed. This page shows when the box is ready.";
 const WAITING = { code: "server.waiting_for_clock", status: 503, params: { confirmed: false } };
 const WAITING_CONFIRMED = { ...WAITING, params: { confirmed: true } };
@@ -730,8 +730,8 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(clockRefusal(el)?.textContent?.trim()).toBe(line));
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
         locale === "en-GB"
-          ? "Before it creates the new invoice series, the box needs you to confirm its time again."
-          : "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora.",
+          ? "The box needs you to confirm its time again."
+          : "El servidor necesita que vuelvas a confirmar su hora.",
       );
       expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
       expect(q(el, "[data-test=clock-confirm]")!.checkVisibility()).toBe(true);
@@ -743,7 +743,7 @@ describe("setup-done-screen", () => {
     ["en-GB", WAITING_EN, "Confirm the time", "This device"],
     [
       "es-ES",
-      "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
+      "El servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
       "Confirmar la hora",
       "Este dispositivo",
     ],

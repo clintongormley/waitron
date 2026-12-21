@@ -50,9 +50,7 @@ describe("first setup module seeds", () => {
       "fiscal-verifactu",
       "adjustments",
     ]);
-    expect(seeded[3]!.report).toMatch(
-      /^SIF .* \(installation S000001\); series A-S000001, F-S000001, FR-S000001, R-S000001$/,
-    );
+    expect(seeded[3]!.report).toMatch(/^SIF .* \(installation S000001\)$/);
 
     const live = await suite.db.execute<{
       nif: string;

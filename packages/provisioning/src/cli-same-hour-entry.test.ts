@@ -170,7 +170,7 @@ it("the built command waits and takes its name in the same run, and completes th
     result.output,
   ).toEqual({ code: 0, errors: "", childError: undefined });
   expect(result.output).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.\nWaiting until 2026-10-18T11:40:00.000Z; it carries on by itself, so keep the command running.\n",
+    "Waiting to confirm the time.\nWaiting until 2026-10-18T11:40:00.000Z; it carries on by itself, so keep the command running.\n",
   );
   expect(result.output).not.toContain("SYNTHETIC-owner-password");
   const after = JSON.parse(
@@ -210,7 +210,7 @@ it("the built command waits and takes its name in the same run, and a run after 
     first.output,
   ).toEqual({ code: 1, errors: "setup.not_ready {}\n", childError: undefined });
   expect(first.output).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.\nWaiting until 2026-10-18T11:40:00.000Z; it carries on by itself, so keep the command running.\n",
+    "Waiting to confirm the time.\nWaiting until 2026-10-18T11:40:00.000Z; it carries on by itself, so keep the command running.\n",
   );
   expect(first.output).not.toContain("[no/yes/unknown]");
   // The time check takes its one password before the wait and asks nothing after it; the two

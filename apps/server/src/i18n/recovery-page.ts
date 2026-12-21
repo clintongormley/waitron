@@ -526,16 +526,16 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // discard choice is drawn only when the restore holds administrator verifiers, over HTTPS
     // (`renderRestoreDiscard`).
     ...regional(
-      "El servidor no ha pogut crear la nova sèrie de factures.",
-      "Sense una nova sèrie de factures, el servidor no pot acabar d’iniciar-se.",
+      "El servidor no ha pogut configurar la facturació.",
+      "El servidor no pot acabar d’iniciar-se.",
     ),
     "en-GB": {
-      title: "The box could not make its new invoice series.",
-      action: "This box cannot finish starting without a new invoice series.",
+      title: "The box could not set up invoicing.",
+      action: "The box cannot finish starting.",
     },
     "es-ES": {
-      title: "El servidor no pudo crear sus nuevas series de facturas.",
-      action: "Este servidor no puede terminar de arrancar sin una nueva serie de facturas.",
+      title: "El servidor no pudo configurar la facturación.",
+      action: "El servidor no puede terminar de arrancar.",
     },
   },
   "server.config_missing": {

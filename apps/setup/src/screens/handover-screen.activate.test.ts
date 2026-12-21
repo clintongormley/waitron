@@ -145,7 +145,7 @@ async function mount(
     },
   };
 }
-async function select(el: SetupHandoverScreen, proceed = "Proceed") {
+async function readyToProceed(el: SetupHandoverScreen, proceed = "Proceed") {
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await clockEntry.updateComplete;
   const tick = q<HTMLInputElement>(clockEntry, '[name="recovery-details-confirmed"]');
@@ -157,32 +157,26 @@ async function select(el: SetupHandoverScreen, proceed = "Proceed") {
     ),
   );
   expect(q(clockEntry, "[data-test=compare]").textContent!.trim()).toBe(proceed);
-  q(clockEntry, "[data-test=compare]").click();
+  return q<LitElement>(clockEntry, "[data-test=compare]");
+}
+async function select(el: SetupHandoverScreen, proceed = "Proceed") {
+  (await readyToProceed(el, proceed)).click();
 }
 const activations = (requests: { path: string }[]) =>
   requests.filter((row) => row.path.endsWith("/activate"));
-/** Presses Continue under the new series, the step that lets the venue start. */
+/** Presses Continue, the step that lets the venue start. */
 async function continueOn(el: SetupHandoverScreen) {
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await vi.waitFor(() => expect(q(clockEntry, "[data-test=continue]")).not.toBeNull());
   q(clockEntry, "[data-test=continue]").click();
   await el.updateComplete;
 }
-it("starts the venue only after Continue is pressed under the new series", async () => {
+it("starts the venue only after Continue is pressed", async () => {
   const { el, requests } = await mount();
   await select(el);
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await vi.waitFor(() => expect(q(clockEntry, "[data-test=continue]")).not.toBeNull());
-  expect(
-    [...clockEntry.shadowRoot!.querySelectorAll("[data-test=selected-hour] li")].map((li) =>
-      li.textContent!.trim(),
-    ),
-  ).toEqual([
-    "A-0CSQW — Simplified invoices (tickets)",
-    "FF-0CSQW — Full invoices",
-    "R-0CSQW — Corrective receipts",
-    "FR-0CSQW — Corrective invoices",
-  ]);
+  expect(clockEntry.shadowRoot!.textContent).not.toMatch(/0CSQW|invoice series/i);
   await new Promise((resolve) => setTimeout(resolve, 50));
   await el.updateComplete;
   expect(activations(requests)).toHaveLength(0);
@@ -652,6 +646,27 @@ async function continueWithKeyboard(el: SetupHandoverScreen) {
   await pressWithKeyboard(button);
   return { clockEntry, button };
 }
+it.each(["held", "pressed again"] as const)(
+  "does not start the venue when Enter is %s across a slow Proceed answer",
+  async (kind) => {
+    const { el, requests, release } = await mount({ holdSelection: true });
+    const proceed = await readyToProceed(el);
+    proceed.focus();
+    await userEvent.keyboard(kind === "held" ? "{Enter>}" : "{Enter}");
+    await vi.waitFor(() =>
+      expect(
+        requests.some(({ body }) => (body.proposal as { action?: string })?.action === "select"),
+      ).toBe(true),
+    );
+    if (kind === "pressed again") await userEvent.keyboard("{Enter}");
+    release();
+    const step = q<LitElement>(el, "vf-recovery-hour");
+    await vi.waitFor(() => expect(q(step, "[data-test=continue]")).not.toBeNull());
+    await userEvent.keyboard(kind === "held" ? "{Enter>2/}" : "{Enter}");
+    expect(activations(requests)).toHaveLength(0);
+    expect(focused()).toBe(q(step, "[role=status] h3"));
+  },
+);
 it("keeps keyboard focus on Continue while the venue starts, and a second press sends nothing", async () => {
   const { el, requests, release } = await mount({ holdActivation: true });
   await select(el);

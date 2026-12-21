@@ -208,7 +208,7 @@ for (const theme of ["light", "dark"] as const)
                   later: "[data-test=minute-not-later]",
                   "in-use": "[data-test=minute-taken]",
                   "in-use-no-time": "[data-test=minute-in-use]",
-                  selected: "[data-test=selected-hour]",
+                  selected: "[data-test=check-venue][hidden]",
                 }[state]!;
                 await vi.waitFor(() => expect(el.shadowRoot!.querySelector(shown)).not.toBeNull());
               }

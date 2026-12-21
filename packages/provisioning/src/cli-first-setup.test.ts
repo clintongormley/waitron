@@ -192,9 +192,7 @@ it("the venue command claims ownership, waits out its settle wait saying why and
     { kind: "wait", targetMs: Date.parse("2026-10-16T11:42:00Z") },
   ]);
   expect(journalAtWait!.prepared.at(-1)!.value.entries[0]).not.toHaveProperty("answer");
-  expect(outputAtWait).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.",
-  );
+  expect(outputAtWait).toContain("Waiting to confirm the time.");
   expect(outputAtWait).toContain(
     "Waiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.",
   );
@@ -668,6 +666,7 @@ it("the venue command activates its kept hour and completes checked publication"
   ]);
   expect(series.map((row) => row.nextNumber)).toEqual([1, 1, 1, 1]);
   expect(f.output).toContain(`node:     ${state.frozen.nodeId}`);
+  expect(f.output.join("\n")).not.toMatch(/series|(?:A|FF|FR|R)-0CNNY/i);
   expect(await readDeploymentEnvironment(venue.db)).toBe("preproduction");
 });
 
@@ -756,7 +755,7 @@ it("a command whose internet time is gone by activation stops before activating"
   expect(await runCliPastWait(f.args, f.deps)).toBe(1);
   expect(f.output.slice(-3)).toEqual([
     "internet: unavailable",
-    "No series is made without a confirmed time, so none is ever repeated.",
+    "The box could not confirm the time.",
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   ]);
   expect(f.calls).toEqual([]);
@@ -1567,7 +1566,7 @@ it("stops production setup with an explicit Start again choice when its post-pro
     expect(before).toHaveLength(4);
     expect(before.map((row) => row.nextNumber)).toEqual([1, 1, 1, 1]);
     expect(f.output).toContain(
-      "Setup stopped after the invoice series were made. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
+      "Setup stopped because the box could not open the certificate. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
     );
     expect(await venue.db.select().from(sales)).toEqual([]);
     expect(await runCliPastWait(f.args, f.deps), JSON.stringify(f.output)).toBe(1);

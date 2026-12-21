@@ -229,7 +229,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.not_issued": "Facturas que ten a AEAT e que non emitiu este servidor",
   "fiscal_filing.history.not_issued.line":
     "A AEAT ten a factura {number} ({date}), que non emitiu este servidor.",
-  "fiscal_filing.history.not_issued.series": "Serie {series}",
   "fiscal_filing.history.not_issued.system": "Sistema de facturación segundo a AEAT",
   "fiscal_filing.history.not_issued.none": "Non se atopou ningunha.",
   "fiscal_filing.history.identity": "Cambios de identidade sen traspaso",
@@ -362,9 +361,9 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.corrects_a_correction":
     "A venda deste rexistro xa corrixe outra e só se pode volver corrixir unha substitución. Non se enviou nada. Non hai accións dispoñibles aquí e o caso segue aberto.",
   "fiscal_filing.refused.no_corrective_series":
-    "Este servidor non ten serie de tíckets rectificativos. Non se enviou nada. Waitron crea a serie ao configurar ou restaurar un servidor ou ao convertelo en principal. É un fallo de Waitron e o caso segue aberto.",
+    "Waitron non puido emitir o tícket rectificativo. Non se enviou nada. É un fallo de Waitron. O caso segue aberto.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Este servidor non ten serie de facturas rectificativas. Non se enviou nada. Waitron crea a serie ao configurar ou restaurar un servidor ou ao convertelo en principal. É un fallo de Waitron e o caso segue aberto.",
+    "Waitron non puido emitir a factura rectificativa. Non se enviou nada. É un fallo de Waitron. O caso segue aberto.",
   "fiscal_filing.refused.correction_breakdown":
     "A suma das bases e do IVE de cada tipo non coincide co total do tícket rectificativo. Non se enviou nada.",
   "fiscal_filing.refused.taxpayer_domicile":

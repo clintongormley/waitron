@@ -244,8 +244,7 @@ function notIssuedLine(found: NotIssuedHereView): TemplateResult {
       })}</span
     >
     <span class="muted"
-      >${t("fiscal_filing.history.not_issued.series", { series: found.seriesCode })} ·
-      ${t("fiscal_filing.conflict.seen", { time: minute(found.recordedAt) })}</span
+      >${t("fiscal_filing.conflict.seen", { time: minute(found.recordedAt) })}</span
     >
     <wt-disclosure data-test="technical" heading=${t("fiscal_filing.technical")}>
       <dl>

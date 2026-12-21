@@ -699,7 +699,7 @@ export class OfflineCustodyApp extends LitElement {
                                 this.#reserved && this.#input === null,
                               )}
                               <p>
-                                ${a.series.map((s) => `${s.code} / ${custodyValueLabel(s.purpose, this.locale)}`).join(" · ")}
+                                ${a.series.map((s) => custodyValueLabel(s.purpose, this.locale)).join(" · ")}
                               </p>
                               ${this.#selected === a.allocationId ? html`<span>${t.selected}</span>` : nothing}
                             </div>`,

@@ -94,7 +94,7 @@ export class ConflictRecovery extends LitElement {
   @state() private isolationAttempted = false;
   @state() private selection: Extract<ConflictPreparationResult, { status: "selected" }> | null =
     null;
-  @state() private completed: ActivationResult | null = null;
+  @state() private completed = false;
   @state() private uncertain = false;
   @state() private restart = false;
   @state() private activating = false;
@@ -417,7 +417,7 @@ export class ConflictRecovery extends LitElement {
     this.forget();
     this.uncertain = false;
     this.restart = false;
-    this.completed = result;
+    this.completed = true;
   }
   private again(): void {
     this.stop();
@@ -436,10 +436,9 @@ export class ConflictRecovery extends LitElement {
         <h1>${this.t("conflict_recovery.title")}</h1>
         <p>${this.t("conflict_recovery.preserved")}</p>
         ${
-          this.completed !== null
+          this.completed
             ? html`<section data-complete>
                 <h2>${this.t("conflict_recovery.complete")}</h2>
-                ${this.completed.series.map((series) => html`<p>${series.code}</p>`)}
               </section>`
             : html` <wt-master-key-input
                   required

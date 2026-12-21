@@ -343,7 +343,7 @@ describe("vf-fiscal-filing-screen", () => {
     const notIssued = [...screen.shadowRoot!.querySelectorAll("[data-test=not-issued-here] li")];
     expect(notIssued).toHaveLength(2);
     expect(unfolded(notIssued[0]!)).toBe(
-      `AEAT holds invoice T0/12 (2026-10-28); this box did not issue it. Series T0 · Found ${minute("2026-11-04T10:15:00.000Z")}`,
+      `AEAT holds invoice T0/12 (2026-10-28); this box did not issue it. Found ${minute("2026-11-04T10:15:00.000Z")}`,
     );
     const evidence = flat(notIssued[0]!.querySelector("wt-disclosure[data-test=technical]"));
     for (const shown of ["Correcto", THEIRS, "B87654321", "XX", "ELSEWHERE-7"])
@@ -2239,8 +2239,14 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
       "AEAT holds, or may still receive, another record of this invoice, so a replacement could count the sale twice. Nothing was sent, and nothing can be done here; the case stays open.",
     ],
     ["bill.reopened", "This invoice's bill is reopened, so nothing was sent. The case stays open."],
-    ["series.no_corrective_for_node", "This box has no series for corrective receipts"],
-    ["series.no_full_corrective_for_node", "This box has no series for corrective invoices"],
+    [
+      "series.no_corrective_for_node",
+      "Waitron could not issue the corrective receipt. Nothing was sent. This is a fault in Waitron. The case stays open.",
+    ],
+    [
+      "series.no_full_corrective_for_node",
+      "Waitron could not issue the corrective invoice. Nothing was sent. This is a fault in Waitron. The case stays open.",
+    ],
   ] as const)("says what %s means under the actions, keeping Send", async (code, words) => {
     const request = replacementServer(futureCase("2026-11-03"), async () => {
       throw refusal(code);

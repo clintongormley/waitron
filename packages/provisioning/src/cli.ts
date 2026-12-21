@@ -100,14 +100,12 @@ const USAGE = [
   "           [--venue-name <name>] [--territory <t>] [--locale <l>]",
   "           [--address-line1 <text>] [--address-line2 <text>]",
   "           [--postal-code <code>] [--city <name>] [--province <name>]",
-  "           [--day-cutover <HH:MM>] [--series-code <code>] [--full-series-code <code>]",
-  "           [--corrective-series-code <code>] [--full-corrective-series-code <code>]",
+  "           [--day-cutover <HH:MM>]",
   "           [--admin-name <name>] [--admin-email <email>]",
   "           [--admin-first-names <names>] [--admin-last-names <names>] [--yes] [--test-fiscal]",
   "           [--recovery-pdf <absolute path of a new file, outside box state and venue directories>]",
   "",
-  "Missing venue details are prompted for, except",
-  `--full-series-code (default ${DEFAULT_SERIES_CODES.fullSeriesCode}) and --full-corrective-series-code (default ${DEFAULT_SERIES_CODES.fullCorrectiveSeriesCode}).`,
+  "The command prompts for missing required venue details.",
   "The admin's real name is left unset when --admin-first-names and --admin-last-names",
   "are omitted. Select --recovery-pdf explicitly; --yes never confirms that you kept it.",
   "Production reads certificate and email settings from WAITRON_SETUP_SETTINGS_FILE (JSON).",
@@ -237,18 +235,13 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
     const city = await resolveOption(values.city, "city: ", deps);
     const province = await resolveOption(values.province, "province: ", deps);
     const dayCutover = await resolveOption(values["day-cutover"], "day cutover (HH:MM): ", deps);
-    const seriesCode = await resolveOption(
-      values["series-code"],
-      "series code for simplified invoices (tickets): ",
-      deps,
-    );
+    const seriesCode =
+      resolveWithoutPrompt(values["series-code"]) ?? DEFAULT_SERIES_CODES.seriesCode;
     const fullSeriesCode =
       resolveWithoutPrompt(values["full-series-code"]) ?? DEFAULT_SERIES_CODES.fullSeriesCode;
-    const correctiveSeriesCode = await resolveOption(
-      values["corrective-series-code"],
-      "series code for corrective receipts: ",
-      deps,
-    );
+    const correctiveSeriesCode =
+      resolveWithoutPrompt(values["corrective-series-code"]) ??
+      DEFAULT_SERIES_CODES.correctiveSeriesCode;
     const fullCorrectiveSeriesCode =
       resolveWithoutPrompt(values["full-corrective-series-code"]) ??
       DEFAULT_SERIES_CODES.fullCorrectiveSeriesCode;
@@ -532,7 +525,9 @@ async function confirmVenuePlan(
   deps.io.stdout("");
   if (environment === null)
     deps.io.stdout(`  stamp this venue directory ${requested} — permanent, from WAITRON_ENV`);
-  for (const action of actions) deps.io.stdout(`  ${describeVenueAction(action)}`);
+  for (const action of actions) {
+    if (action.kind !== "create-series") deps.io.stdout(`  ${describeVenueAction(action)}`);
+  }
   deps.io.stdout("");
   if (yes === true) return true;
   const answer = (await deps.io.prompt("Apply this plan? [y/N] ")).trim().toLowerCase();
@@ -675,7 +670,7 @@ function reportFailure(error: unknown, deps: CliDeps): number {
       error.params.reason === "setup_stopped"
     )
       deps.io.stderr(
-        "Setup stopped after the invoice series were made. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
+        "Setup stopped because the box could not open the certificate. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
       );
     deps.io.stderr(formatAppError(error));
     return 1;

@@ -563,9 +563,7 @@ it.each([{}, { WAITRON_ENV: "dev" }])(
     expect(await f.seat.command!(context, t.actions)).toEqual({ status: "cancelled" });
     expect(t.output.join("\n")).toContain("box: 2026-10-16T11:40:00.000Z");
     expect(t.output.join("\n")).toContain("internet: unavailable");
-    expect(t.output).toContain(
-      "No series is made without a confirmed time, so none is ever repeated.",
-    );
+    expect(t.output).toContain("The box could not confirm the time.");
     expect(t.output).toContain(
       "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
     );
@@ -591,9 +589,7 @@ it("the terminal explains and cancels when the internet's clock disagrees", asyn
   });
   const t = terminal(f, []);
   expect(await f.seat.command!(context, t.actions)).toEqual({ status: "cancelled" });
-  expect(t.output).toContain(
-    "No series is made without a confirmed time, so none is ever repeated.",
-  );
+  expect(t.output).toContain("The box could not confirm the time.");
   expect(t.output).not.toContain(
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   );
@@ -606,7 +602,7 @@ it("the terminal asks nothing, prints why it waits and until when, and keeps the
   internetAgrees();
   const t = terminal(f, []);
   await expect(f.seat.command!(context, t.actions)).rejects.toBe(STOPPED);
-  expect(t.output).toContain("Waiting to confirm the time, so no invoice series is ever repeated.");
+  expect(t.output).toContain("Waiting to confirm the time.");
   expect(t.output).toContain(
     "Waiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.",
   );
@@ -714,7 +710,7 @@ it("a terminal that can wait waits until its target and takes that minute's name
       approval: { ...input.approval, confirmedAt: "2026-10-16T11:40:01.000Z" },
     },
   });
-  expect(t.output).toContain("Waiting to confirm the time, so no invoice series is ever repeated.");
+  expect(t.output).toContain("Waiting to confirm the time.");
   expect(t.output).toContain(
     "Waiting until 2026-10-16T11:40:00.000Z; it carries on by itself, so keep the command running.",
   );
@@ -736,13 +732,13 @@ it("a terminal still told to wait after its wait is refused rather than waiting 
   });
   expect(sleep).toHaveBeenCalledTimes(1);
   expect(t.output).toContain(
-    "The time could not be confirmed after the wait (it ran over, or the clock moved back), so no invoice series was made.",
+    "The time could not be confirmed after the wait (it ran over, or the clock moved back).",
   );
   expect(f.history).toHaveLength(1);
 });
 
 const STALE_WORDS = [
-  "The time reading went out of date before a series could be chosen, even after a fresh one was taken (a reading is used for 30 seconds), so no invoice series was made.",
+  "Neither time reading is still valid. Readings expire after 30 seconds.",
   "Choose Start again on the box's setup page, then run the command again.",
 ];
 
@@ -803,7 +799,7 @@ it("a terminal whose first selection is stale and whose fresh reading finds no i
   expect(selections).toBe(1);
   expect(t.output.slice(-3)).toEqual([
     "internet: unavailable",
-    "No series is made without a confirmed time, so none is ever repeated.",
+    "The box could not confirm the time.",
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   ]);
   expect(t.output.join("\n")).not.toContain("out of date");
@@ -846,7 +842,7 @@ it("a terminal's selection after its wait prints no stale words, since no passwo
     params: { reason: "clock_stale" },
   });
   expect(selections).toBe(2);
-  expect(t.output).toContain("Waiting to confirm the time, so no invoice series is ever repeated.");
+  expect(t.output).toContain("Waiting to confirm the time.");
   expect(t.output.join("\n")).not.toContain("out of date");
 });
 
@@ -1020,9 +1016,7 @@ it.each([1.5, 8_640_000_000_060_000, -8_640_000_000_060_000])(
             : t.actions.prepare(proposal),
       }),
     ).rejects.toMatchObject(refusal);
-    expect(t.output).not.toContain(
-      "Waiting to confirm the time, so no invoice series is ever repeated.",
-    );
+    expect(t.output).not.toContain("Waiting to confirm the time.");
     expect(f.history).toEqual([]);
   },
 );
@@ -1043,9 +1037,7 @@ it.each([1.5, 8_640_000_000_060_000, -8_640_000_000_060_000])(
         select: async () => ({ status: "waiting", targetMs }),
       }),
     ).rejects.toMatchObject(refusal);
-    expect(t.output).not.toContain(
-      "Waiting to confirm the time, so no invoice series is ever repeated.",
-    );
+    expect(t.output).not.toContain("Waiting to confirm the time.");
     expect(f.history).toEqual([]);
   },
 );

@@ -465,7 +465,9 @@ it("requires both isolation answers, compares clocks and switches only on explic
   ).toEqual(["clock-challenge", "compare-clocks", "select"]);
   await click(screen, "switch");
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("[data-complete]")?.textContent).toContain("A-0CNQR"),
+    expect(screen.shadowRoot!.querySelector("[data-complete]")?.textContent?.trim()).toBe(
+      "Identity switched.",
+    ),
   );
   const activation = calls.find((c) => c.command.kind === "activate")!;
   expect(activation.conflict).toEqual({ registroId: "record-1", sifId: "sif-1" });
@@ -1237,7 +1239,9 @@ it.each(["en", "es"] as const)(
     );
     await click(screen, "switch");
     await vi.waitFor(() =>
-      expect(screen.shadowRoot!.querySelector("[data-complete]")?.textContent).toContain("A-0CNQR"),
+      expect(screen.shadowRoot!.querySelector("[data-complete]")?.textContent?.trim()).toBe(
+        locale === "en" ? "Identity switched." : "Identidad cambiada.",
+      ),
     );
     expect(calls.find((body) => body.command.kind === "activate")?.conflict).toEqual({
       lookupId: "lookup-1",
