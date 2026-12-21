@@ -49,7 +49,7 @@ const pragma = (db: { get: (query: ReturnType<typeof sql>) => unknown }, name: s
   Object.values(db.get(sql.raw(`pragma ${name}`)) as Record<string, unknown>)[0];
 
 describe("openVenueStore", () => {
-  it("refuses a missing required node before creating either file and releases the lock", async () => {
+  it("refuses a missing required node before creating either file", async () => {
     const directory = mkdtempSync(join(tmpdir(), "waitron-required-node-"));
     onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
     const config = { directory, venueSchema, nodeSchema };
