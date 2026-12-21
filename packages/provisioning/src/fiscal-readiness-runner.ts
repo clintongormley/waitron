@@ -112,22 +112,32 @@ export async function submitFiscalReadiness(args: {
     const existing = await db.execute<{ count: number }>(sql`
       select count(*) as count from sales
     `);
-    // Different legal details have separate databases but can share a sample number in one minute.
     const gate = join(args.stateDir, "fiscal-readiness-db-next-send");
-    let nextSend = 0;
-    if (args.captureReply) {
+    const now = args.now ?? (() => new Date());
+    const waitForSample = async (fresh: boolean) => {
+      if (!args.captureReply) return;
+      let previous: { sentAt: number; intervalMs: number };
       try {
-        nextSend = Number(await readFile(gate, "utf8"));
+        previous = JSON.parse(await readFile(gate, "utf8"));
       } catch (error) {
-        if (errnoOf(error) !== "ENOENT") throw error;
+        if (errnoOf(error) === "ENOENT") return;
+        throw error;
       }
-    }
-    const waitForSample = async () => {
-      const remaining = nextSend - Date.now();
-      if (remaining > 0) await (args.wait ?? delay)(remaining);
+      for (;;) {
+        const current = now().getTime();
+        if (previous.sentAt > current) {
+          previous.sentAt = current;
+          await writeFileDurable(gate, JSON.stringify(previous), 0o600);
+        }
+        // Different legal details can share a sample number in the same installation minute.
+        const minute = fresh ? (Math.floor(previous.sentAt / 60_000) + 1) * 60_000 : 0;
+        const remaining = Math.max(minute, previous.sentAt + previous.intervalMs) - current;
+        if (remaining <= 0) return;
+        await (args.wait ?? delay)(remaining);
+      }
     };
     // A new venue takes its installation name from the current minute.
-    if (existing.rows[0]!.count === 0) await waitForSample();
+    if (existing.rows[0]!.count === 0) await waitForSample(true);
     const venue = await testVenue(db, request, modules, initial);
     const secret = args.contribution.provisioningSecret;
     if (secret !== undefined && (args.secret !== undefined || secret.required("preproduction")))
@@ -145,9 +155,9 @@ export async function submitFiscalReadiness(args: {
       );
       return { status: "rejected", rejections };
     }
-    if (sample === "fresh") await waitForSample();
+    if (sample) await waitForSample(sample === "fresh");
     if (existing.rows[0]!.count === 0 || sample === "fresh") {
-      const now = (args.now ?? (() => new Date()))();
+      const settledAt = now();
       await withIssuanceTransaction(db, async (tx) => {
         const clock = await prepareIssueClock(tx, { nodeId: venue.nodeId }, args.clock());
         return recordSale(
@@ -176,16 +186,20 @@ export async function submitFiscalReadiness(args: {
             clock,
             settlement: {
               kind: "immediate",
-              tenders: [{ method: "cash", amount: "1.00", tipAmount: "0.00", settledAt: now }],
+              tenders: [{ method: "cash", amount: "1.00", tipAmount: "0.00", settledAt }],
             },
           },
         );
       });
       if (args.captureReply) {
-        nextSend = (Math.floor(Date.now() / 60000) + 1) * 60000;
-        await writeFileDurable(gate, String(nextSend), 0o600);
+        await writeFileDurable(
+          gate,
+          JSON.stringify({ sentAt: now().getTime(), intervalMs: 0 }),
+          0o600,
+        );
       }
     }
+    let lastSend: { sentAt: number; intervalMs: number } | undefined;
     let refusal: FiscalTestResult | undefined;
     let reply: FiscalTestResult["reply"];
     const uncertain = (): FiscalTestResult =>
@@ -200,8 +214,8 @@ export async function submitFiscalReadiness(args: {
           skipRetryMs: 0,
           setupSample: args.captureReply
             ? {
-                nextSend(at) {
-                  nextSend = Math.max(nextSend, at.getTime());
+                nextSend(sentAt, intervalMs) {
+                  lastSend = { sentAt: sentAt.getTime(), intervalMs };
                 },
                 unavailable() {
                   reply = undefined;
@@ -217,12 +231,12 @@ export async function submitFiscalReadiness(args: {
               }
             : undefined,
         },
-        (args.now ?? (() => new Date()))(),
+        now(),
       );
     } catch {
       return uncertain();
     }
-    if (args.captureReply) await writeFileDurable(gate, String(nextSend), 0o600);
+    if (lastSend) await writeFileDurable(gate, JSON.stringify(lastSend), 0o600);
     if (result.recordsAccepted > 0) return { status: "accepted" };
     if (refusal) return refusal;
     const rejections = await args.contribution.readinessRejections?.(

@@ -28,7 +28,7 @@ export interface FiscalDutyDeps {
   readonly skipRetryMs: number;
   /** Only the isolated, explicitly requested setup submission can bypass local retry delays. */
   readonly setupSample?: {
-    nextSend: (at: Date) => void;
+    nextSend: (sentAt: Date, intervalMs: number) => void;
     unavailable: () => void;
     refused: (code: string, message: string | null) => void;
   };

@@ -451,7 +451,7 @@ async function drainDue(
 
   const proximoEnvioEn = new Date(now.getTime() + t * 1000);
   await withTransaction(db, (tx) => upsertFlujo(tx, proximoEnvioEn, t));
-  sample?.nextSend(proximoEnvioEn);
+  sample?.nextSend(now, t * 1000);
   if (dueCount > 0) bumpNextDue(result, proximoEnvioEn);
 }
 

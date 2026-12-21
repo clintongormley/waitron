@@ -545,11 +545,11 @@ it.each([
       } finally {
         db.close();
       }
-      const readinessDirs = (await readdir(stateDir)).filter((name) =>
-        name.startsWith("fiscal-readiness-db-"),
+      const readinessDirs = (await readdir(stateDir, { withFileTypes: true })).filter(
+        (entry) => entry.isDirectory() && entry.name.startsWith("fiscal-readiness-db-"),
       );
       expect(readinessDirs).toHaveLength(1);
-      const isolated = new DatabaseSync(join(stateDir, readinessDirs[0]!, "venue.db"), {
+      const isolated = new DatabaseSync(join(stateDir, readinessDirs[0]!.name, "venue.db"), {
         readOnly: true,
       });
       try {

@@ -258,7 +258,7 @@ export function reportSampleFault(
   if (!(error instanceof VerifactuTransportError) || error.kind !== "soap" || error.cause) return;
   const reason = error.faultReason;
   if (!reason || !error.faultCode) return;
-  if (/(?:^|:)(Server|Receiver)$/.test(error.faultCode)) return sample.unavailable();
+  if (/(?:^|:)(Server|Receiver)(?:[.]|$)/.test(error.faultCode)) return sample.unavailable();
   const match = /^Codigo\[(\d+)\]\.(.*)$/s.exec(reason);
   sample.refused(match?.[1] ?? error.faultCode, match?.[2] ?? reason);
 }

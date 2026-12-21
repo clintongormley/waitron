@@ -43,7 +43,7 @@ const venue: VenueRequest = {
   admin: { displayName: "Admin", email: "admin@example.test", pinHash: "pin", passwordHash: "pw" },
 };
 
-async function sampleRunner(refusals = 0) {
+async function sampleRunner(refusals = 0, timeoutFirst = false) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-verifactu-"));
   dirs.push(stateDir);
   const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
@@ -62,6 +62,7 @@ async function sampleRunner(refusals = 0) {
         keys.push(keyOf(record));
         if (sent <= refusals) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
       }
+      if (timeoutFirst && sent === 1) throw new Error("timeout");
       return { ...(await real.submit(header, records)), TiempoEsperaEnvio: 17 };
     },
     consultar: (...args) => real.consultar(...args),
@@ -159,6 +160,34 @@ it("keeps the longer authority interval across a restart and a change of legal n
   expect(restarted.waits).toEqual([14000]);
 });
 
+it("waits one authority interval after a two-hour clock correction", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T12:00:58Z"));
+  const { args, waits, now, aeat } = await sampleRunner(1);
+  expect(await submitFiscalReadiness(args)).toMatchObject({ status: "rejected" });
+  vi.setSystemTime(Date.now() - 7200000);
+  now.setTime(Date.now());
+  aeat.setServerNow(now);
+  const retry = await submitFiscalReadiness(renamed(args));
+  expect(waits).toEqual([17000]);
+  expect(retry).toEqual({ status: "accepted" });
+});
+
+it("rechecks an early wake and respects the last send when retrying a pending sample", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T12:00:02Z"));
+  const { args, waits, keys } = await sampleRunner(0, true);
+  expect(await submitFiscalReadiness(args)).toEqual({ status: "uncertain" });
+  const changed = renamed(args);
+  changed.wait = async (ms) => args.wait!(waits.length === 0 ? ms - 500 : ms);
+  expect(await submitFiscalReadiness(changed)).toEqual({ status: "accepted" });
+  expect(await submitFiscalReadiness(args)).toEqual({ status: "accepted" });
+  expect(waits).toEqual([59500, 500, 17000]);
+  expect(keys).toHaveLength(3);
+  expect(keys[2]).toBe(keys[0]);
+  expect(keys[1]).not.toBe(keys[0]);
+});
+
 it("keeps the command refusal on immediate and later retries without another send", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const { args, now, sent } = await sampleRunner(1);
@@ -235,6 +264,7 @@ const replyCases = [
   "certificate",
   "soap",
   "server fault",
+  "nested server fault",
   "empty fault",
   "timeout",
   "unreadable",
@@ -255,13 +285,18 @@ it.each(replyCases)(
     const certificate = makeAuthority().issue();
 
     const fault =
-      scenario === "server fault"
-        ? "<faultcode>env:Server</faultcode><faultstring>Codigo[103].Internal error</faultstring>"
-        : "";
+      scenario === "nested server fault"
+        ? "<faultcode>env:Server.Internal</faultcode><faultstring>Internal error</faultstring>"
+        : scenario === "server fault"
+          ? "<faultcode>env:Server</faultcode><faultstring>Codigo[103].Internal error</faultstring>"
+          : "";
     const envelope = `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault>${fault}</env:Fault></env:Body></env:Envelope>`;
     let sends = 0;
     const args: Parameters<typeof submitFiscalReadiness>[0] = {
       captureReply: scenario !== "without capture",
+      wait: async (ms) => {
+        now.setTime(now.getTime() + ms);
+      },
       stateDir,
       modules,
       venue,
