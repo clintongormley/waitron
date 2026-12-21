@@ -6,7 +6,13 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type { RoutingModel } from "@waitron/venue-service/routing";
-import { baseStyles, pageTitleStyles, setContentLanguages, UrlStateController } from "@waitron/ui";
+import {
+  baseStyles,
+  navigationGuardFor,
+  pageTitleStyles,
+  setContentLanguages,
+  UrlStateController,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi, ExtraList, OptionList, Product } from "../api/client.js";
@@ -696,7 +702,11 @@ export class ProductsScreen extends LitElement {
         }}
         .colorId=${this.#readyId(this.#color)}
         .changeColor=${(id: string, open: boolean) => {
-          if (!open) return void this.#color.close(id);
+          if (!open) {
+            // A Back the guard is holding leaves this address itself; closing it asks for a second Back.
+            if (!navigationGuardFor(window)?.hasPendingNavigation) void this.#color.close(id);
+            return;
+          }
           this.#clearRename();
           void this.#color.open(id);
         }}

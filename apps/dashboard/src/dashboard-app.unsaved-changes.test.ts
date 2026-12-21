@@ -2164,6 +2164,7 @@ describe("Products browser history", () => {
         history.back();
         await popped;
         await expect.poll(() => location.pathname).toBe("/products/folder-color/drinks");
+        await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
         await m.question.updateComplete;
         expect(m.form.open).toBe(true);
         expect(m.asked()).toBe(0);
@@ -2184,6 +2185,30 @@ describe("Products browser history", () => {
         expect(m.asked()).toBe(0);
       },
     );
+
+    it("leaves the step back to a held Back when the save finishes before the address is restored", async () => {
+      const save = deferred<CategorySummary>();
+      const updateCategory = vi.fn().mockReturnValue(save.promise);
+      const m = await changedColour("/products", { updateCategory });
+      const guard = navigationGuardFor(window)!;
+      const opened = guard.position;
+      m.form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+      await expect.poll(() => updateCategory.mock.calls.length).toBe(1);
+      const back = vi.spyOn(history, "back");
+      window.addEventListener("popstate", () => save.resolve({ ...drinks, color: "blue" }), {
+        once: true,
+      });
+      history.back();
+      await expect.poll(() => m.form.open).toBe(false);
+      await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+      // Time for any second step back to land.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(back).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe("/products");
+      expect(guard.position).toEqual({ ...opened, index: opened.index - 1 });
+      expect(m.form.open).toBe(false);
+      expect(m.asked()).toBe(0);
+    });
 
     it("a category deleted elsewhere leaves an open colour window as it is, and asks nothing", async () => {
       const liveData = new LiveData();
