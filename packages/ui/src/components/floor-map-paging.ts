@@ -57,7 +57,7 @@ interface PreviewRoom {
 export function renderSwipePreview(
   direction: number,
   rooms: { previous?: PreviewRoom; next?: PreviewRoom } | null,
-  look: { copy: unknown; compact: boolean; corner: HTMLElement | null },
+  look: { copy: unknown; compact: boolean; fitRoundCaptions: boolean; corner: HTMLElement | null },
 ): TemplateResult | typeof nothing {
   const room = direction < 0 ? rooms?.previous : direction > 0 ? rooms?.next : undefined;
   if (!room) return nothing;
@@ -74,6 +74,7 @@ export function renderSwipePreview(
             .tables=${room.tables}
             .copy=${look.copy}
             .compact=${look.compact}
+            .fitRoundCaptions=${look.fitRoundCaptions}
             .reducedMotion=${true}
             .corner=${look.corner}
             exportparts="name,name-probe,job"
