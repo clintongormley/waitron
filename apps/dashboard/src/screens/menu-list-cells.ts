@@ -31,12 +31,18 @@ export interface MenuListContext {
   /** `null` when their read failed, `undefined` until it answers. */
   periodUses: ReadonlyMap<string, PeriodUses> | null | undefined;
   showsPeriods: boolean;
+  showShape: boolean;
   previewAddress: (menuId: string) => string;
   openPreview: (event: MouseEvent, menuId: string) => void;
   openClashes: (event: MouseEvent, menuId: string) => void;
 }
 
 export const menuListCellStyles = css`
+  wt-data-table::part(menu-cell-loading) {
+    display: inline-block;
+    block-size: var(--wt-font-size-sm);
+    inline-size: calc(2 * var(--wt-space-6));
+  }
   wt-data-table::part(online-link) {
     color: var(--wt-color-primary-text);
     overflow-wrap: anywhere;
@@ -138,16 +144,25 @@ function changesLink(menu: MenuRow, context: MenuListContext) {
   >`;
 }
 
+function loadingCell(context: MenuListContext) {
+  return context.showShape ? html`<wt-placeholder part="menu-cell-loading"></wt-placeholder>` : "";
+}
+
 /** What is live and when it was published; a changed menu adds a marked link to its changes,
  * and a menu with clashing prices a link to them. */
 function statusPieces(
   menu: MenuRow,
   context: MenuListContext,
-): { state: string; muted: boolean; time?: TemplateResult; problems: TemplateResult[] } {
+): {
+  state: string | TemplateResult;
+  muted: boolean;
+  time?: TemplateResult;
+  problems: TemplateResult[];
+} {
   const { status } = menu;
   if (typeof status === "string")
     return {
-      state: t(status === "loading" ? "menus.status_loading" : "menus.status_error"),
+      state: status === "loading" ? loadingCell(context) : t("menus.status_error"),
       muted: true,
       problems: [],
     };
@@ -184,11 +199,9 @@ function periodPieces(menu: MenuRow, role: PeriodUse, context: MenuListContext) 
     return { names, words: "" };
   const words =
     context.periodUses === undefined
-      ? "menus.period_loading"
-      : context.periodUses === null
-        ? "menus.period_error"
-        : "menus.period_unused";
-  return { names, words: t(words) };
+      ? loadingCell(context)
+      : t(context.periodUses === null ? "menus.period_error" : "menus.period_unused");
+  return { names, words };
 }
 
 export function menuPeriodCell(menu: MenuRow, role: PeriodUse, context: MenuListContext) {

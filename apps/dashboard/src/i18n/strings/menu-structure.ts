@@ -192,7 +192,6 @@ export const catalanMenuStructure = {
   "menus.period_starts": "Carta principal",
   "menus.period_staff": "Cartes del personal",
   "menus.period_unused": "Cap període la fa servir",
-  "menus.period_loading": "S’estan comprovant els períodes…",
   "menus.period_error": "No s’han pogut comprovar els períodes",
   "menus.status_loading": "S’està comprovant…",
   "menus.status_error": "No s’ha pogut comprovar",

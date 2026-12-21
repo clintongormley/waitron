@@ -191,7 +191,6 @@ export const galicianMenuStructure = {
   "menus.period_starts": "Carta principal",
   "menus.period_staff": "Cartas do persoal",
   "menus.period_unused": "Ningún período a usa",
-  "menus.period_loading": "Comprobando os períodos…",
   "menus.period_error": "Non se puideron comprobar os períodos",
   "menus.status_loading": "Comprobando…",
   "menus.status_error": "Non se puido comprobar",

@@ -3,6 +3,8 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   firstUnusedCalendarColour,
@@ -441,6 +443,16 @@ export class MenusScreen extends LitElement {
   readonly #moveId = {};
   @state() private memberError: string | null = null;
   @state() private view: Tab = TABS[0];
+  readonly #cellRead = new FirstListRead(
+    this,
+    () =>
+      this.menuId === null &&
+      !this.loading &&
+      !this.loadError &&
+      this.#rows.length > 0 &&
+      ((!this.statusFiltered && this.statuses === null && !this.statusesError) ||
+        (this.menuPeriodUsage !== undefined && this.periodUses === undefined)),
+  );
   readonly #structureRead = new FirstListRead(
     this,
     () =>
@@ -1779,6 +1791,7 @@ export class MenusScreen extends LitElement {
   get #listContext(): MenuListContext {
     return {
       now: this.now,
+      showShape: this.#cellRead.view !== "quiet",
       periodUses: this.periodUses,
       showsPeriods: this.menuPeriodUsage !== undefined,
       previewAddress: (menuId) => tabAddress(menuId, "preview"),
@@ -2099,6 +2112,7 @@ export class MenusScreen extends LitElement {
           >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
+      ${readingStatuses || readError ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}

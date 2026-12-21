@@ -1900,11 +1900,15 @@ describe("the menus list's Status column and its changes link", () => {
       const loading = await mount(api({ getMenuStatuses: vi.fn().mockReturnValue(held.promise) }));
       await vi.waitFor(async () => {
         await table(loading).updateComplete;
-        expect(statusOf(loading, "menu-lunch")).toBe("Checking…");
+        expect(
+          statusColumnCell(loading, "menu-lunch")
+            .querySelector("wt-placeholder")
+            ?.getBoundingClientRect().height,
+        ).toBeGreaterThan(0);
       });
       expect(link(loading, "menu-lunch")).toBeNull();
       expect(mark(loading, "menu-lunch")).toBeNull();
-      expect(text(statusColumnCell(loading, "menu-lunch"))).toBe("Checking…");
+      expect(text(statusColumnCell(loading, "menu-lunch"))).toBe("");
       cleanupWidgets();
 
       const failed = await mount(
@@ -2807,7 +2811,7 @@ describe("the menus list's Status column and its changes link", () => {
       });
     });
 
-    it("says Checking… and then Could not be checked at the end of the name's line, muted", async () => {
+    it("shows a shape and then Could not be checked at the end of the name's line, muted", async () => {
       await at([390, 844], "en-GB", async () => {
         let fail!: (error: Error) => void;
         const el = await mount(
@@ -2820,14 +2824,19 @@ describe("the menus list's Status column and its changes link", () => {
           }),
         );
         const muted = computedColour(el.shadowRoot!, "var(--wt-color-text-muted)");
-        for (const words of ["Checking…", "Could not be checked"]) {
-          if (words !== "Checking…") fail(new Error("offline"));
-          await expect.poll(() => text(phoneRowPiece(el, "menu-lunch", "end"))).toBe(words);
-          const inner = phoneRowPiece(el, "menu-lunch", "end")!.querySelector('[part~="muted"]')!;
-          expect(text(inner)).toBe(words);
-          expect(getComputedStyle(inner).color).toBe(muted);
-          expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
-        }
+        const end = () => phoneRowPiece(el, "menu-lunch", "end");
+        await expect
+          .poll(() => end()?.querySelector("wt-placeholder")?.getBoundingClientRect().width)
+          .toBeGreaterThan(0);
+        expect(text(end())).toBe("");
+        expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
+        fail(new Error("offline"));
+        await expect.poll(() => text(end())).toBe("Could not be checked");
+        expect(end()!.querySelector("wt-placeholder")).toBeNull();
+        const inner = end()!.querySelector('[part~="muted"]')!;
+        expect(text(inner)).toBe("Could not be checked");
+        expect(getComputedStyle(inner).color).toBe(muted);
+        expect(phoneRowPiece(el, "menu-lunch", "detail")).toBeNull();
       });
     });
 
@@ -8350,10 +8359,16 @@ describe("publishing", () => {
     });
     const lunch = () =>
       text(table(el)?.shadowRoot.querySelector('tr[data-row-key="menu-lunch"]') ?? null);
-    await expect.poll(lunch).toContain("Checking periods…");
+    const shapes = () =>
+      table(el)?.shadowRoot.querySelectorAll(
+        'tr[data-row-key="menu-lunch"] [part~="period-status"] wt-placeholder',
+      );
+    await expect.poll(() => shapes()?.length).toBe(1);
+    expect(shapes()[0]!.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(lunch()).not.toContain("Not used by any period");
     publish(null);
     await expect.poll(lunch).toContain("Could not check periods");
+    expect(shapes()).toHaveLength(0);
     expect(lunch()).not.toContain("Not used by any period");
     publish([]);
     await expect.poll(lunch).toContain("Not used by any period");
