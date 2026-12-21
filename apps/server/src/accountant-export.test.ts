@@ -389,6 +389,9 @@ describe("accountant workbook", () => {
     expect(en.slice(19)).toEqual([
       "Sale date, when earlier than the issue date",
       "Advance payment",
+      "Kept as compensation (EUR)",
+      "Refunded to the customer (EUR)",
+      "VAT the customer could ask back (EUR)",
     ]);
     const es = await headings("es");
     const spanish = ACCOUNTANT_EXPORT_WORDS.es;
@@ -397,8 +400,9 @@ describe("accountant workbook", () => {
       spanish.invoiceColumns.voidedAt,
       spanish.invoiceNotesColumn,
       spanish.paymentOnAccountColumn,
-      21,
+      24,
     ]);
+    expect(es.slice(21)).toEqual(spanish.bookingPaymentColumns);
   });
 
   it("shows an invoice's voided time through the formatter it is given, as stored by default", () => {
@@ -496,6 +500,37 @@ describe("accountant workbook", () => {
     expect(row(xml, 1)[17]).toBe("Voided at (UTC)");
     expect(row(xml, 1)[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(strFromU8(files["xl/styles.xml"]!)).toContain('numFmtId="2"');
+  });
+
+  it("puts a corrective's booking payment figures on its first VAT line only", async () => {
+    const files = unzipSync(
+      await renderAccountantWorkbook(
+        {
+          invoices: [
+            {
+              ...invoice,
+              id: "correction-2",
+              invoiceType: "corrective",
+              voidedAt: null,
+              bookingPayment: {
+                kept: decimal("36.36"),
+                refunded: null,
+                vatOwed: decimal("3.64"),
+              },
+            },
+          ],
+          purchases: [],
+          outsidePayments: [],
+          deferredPayments: [],
+          refundsWithoutCorrective: [],
+        },
+        "en",
+      ),
+    );
+    const xml = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    expect(row(xml, 2).slice(21)).toEqual(["36.36", "", "3.64"]);
+    expect(row(xml, 3)[11]).toBe("21.00");
+    expect(row(xml, 3)).toHaveLength(19);
   });
 
   it.each([

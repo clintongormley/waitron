@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  advanceOutcomes,
   billAdvances,
   billPayments,
   invoiceCorrectionRefunds,
@@ -90,6 +91,9 @@ export interface AccountantInvoice {
   /** On a table's ticket, or the full invoice it was since made (never a corrective or a credit):
    * the part payments it took off. */
   takesOff?: string[];
+  /** On a booking payment's corrective: what the venue kept less the VAT the corrective took off,
+   * what it refunded, and that VAT, which the customer could ask back. */
+  bookingPayment?: { kept: Decimal | null; refunded: Decimal | null; vatOwed: Decimal | null };
 }
 
 type PaymentMethod = (typeof billPayments.$inferSelect)["method"];
@@ -302,6 +306,31 @@ async function readPaymentsOnAccount(
   );
 }
 
+/** What became of the booking payments the correctives among `saleIds` credited, by corrective. */
+async function readBookingPaymentOutcomes(
+  tx: Transaction,
+  saleIds: readonly string[],
+): Promise<Map<string, { outcome: "kept" | "given_back"; amount: Decimal }>> {
+  const outcomes = new Map<string, { outcome: "kept" | "given_back"; amount: Decimal }>();
+  for (let start = 0; start < saleIds.length; start += SQL_VARIABLE_LIMIT)
+    for (const row of await tx
+      .select({
+        correctiveSaleId: advanceOutcomes.correctiveSaleId,
+        outcome: advanceOutcomes.outcome,
+        amount: advanceOutcomes.amount,
+      })
+      .from(advanceOutcomes)
+      .where(
+        inArray(advanceOutcomes.correctiveSaleId, saleIds.slice(start, start + SQL_VARIABLE_LIMIT)),
+      ))
+      if (row.outcome !== "vat_given_back")
+        outcomes.set(row.correctiveSaleId!, {
+          outcome: row.outcome,
+          amount: centsToDecimal(row.amount),
+        });
+  return outcomes;
+}
+
 /** The accountant's invoice columns from the id to the void, in order; each names its heading. */
 export const INVOICE_LINE_KEYS = [
   "id",
@@ -377,15 +406,27 @@ export async function renderAccountantWorkbook(
   const invoiceRows: Cell[][] = [];
   for (const [position, invoice] of data.invoices.entries()) {
     if (position % 250 === 0) await nextTurn();
-    const trailing: Cell[] = [invoice.saleDate ?? null, paymentOnAccount(invoice, words)];
-    // Empty trailing cells are left off rather than written blank: a missing one reads as empty.
-    while (trailing.at(-1) === null) trailing.pop();
+    const paid = invoice.bookingPayment;
+    const figures =
+      paid === undefined
+        ? []
+        : [paid.kept, paid.refunded, paid.vatOwed].map((value) =>
+            value === null ? null : numeric(value),
+          );
     const note =
       invoice.listedDay === undefined
         ? null
         : words.listedUnder.replace("{day}", invoice.listedDay);
-    for (const cells of invoiceLineCells(invoice, words))
+    for (const [index, cells] of invoiceLineCells(invoice, words).entries()) {
+      const trailing: Cell[] = [
+        invoice.saleDate ?? null,
+        paymentOnAccount(invoice, words),
+        ...(index === 0 ? figures : []),
+      ];
+      // Empty trailing cells are left off rather than written blank: a missing one reads as empty.
+      while (trailing.at(-1) === null) trailing.pop();
       invoiceRows.push([...cells, note, ...trailing]);
+    }
   }
   const purchaseRows: Cell[][] = [];
   for (const [position, purchase] of data.purchases.entries()) {
@@ -461,6 +502,7 @@ export async function renderAccountantWorkbook(
           words.invoiceNotesColumn,
           words.saleDateColumn,
           words.paymentOnAccountColumn,
+          ...words.bookingPaymentColumns,
         ],
         ...invoiceRows,
       ],
@@ -660,6 +702,19 @@ export async function listAccountantExport(
   range: { from: string; to: string },
 ): Promise<AccountantExport> {
   const invoices = await readAccountantInvoices(tx, { range });
+  const outcomes = await readBookingPaymentOutcomes(
+    tx,
+    invoices.flatMap((invoice) => (invoice.invoiceType === "void" ? [] : [invoice.id])),
+  );
+  for (const invoice of invoices) {
+    const outcome = invoice.invoiceType === "void" ? undefined : outcomes.get(invoice.id);
+    if (outcome === undefined) continue;
+    const vatOwed = negateDecimal(sumDecimals(invoice.vatBreakdown.map(({ tax }) => decimal(tax))));
+    invoice.bookingPayment =
+      outcome.outcome === "kept"
+        ? { kept: subtractDecimal(outcome.amount, vatOwed), refunded: null, vatOwed }
+        : { kept: null, refunded: outcome.amount, vatOwed: null };
+  }
   const nextDay = new Date(`${range.to}T00:00:00.000Z`);
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   const purchases = await listPurchaseInvoices(tx, {

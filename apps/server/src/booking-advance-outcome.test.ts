@@ -18,15 +18,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type {
-  ConfirmedAdvance,
-  CreditBookingAdvancesRequest,
-  ModuleRouteContext,
-} from "@waitron/module";
+import type { ConfirmedAdvance, ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
-import { bookingAdvanceServices } from "./booking-advance.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { readDeviceProfileId } from "./document-printer-offers.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
@@ -39,6 +34,7 @@ import {
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import {
   bookedParty,
   issueBookingPayment,
@@ -51,7 +47,6 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { sessionHolding } from "./testing/session-holding.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import { TradingAdmission } from "./trading-admission.js";
 import "./errors.js";
 
@@ -93,50 +88,7 @@ useVenueDb({
 
 const venue = () => at.venue;
 
-function services(
-  opts: { backend?: FiscalBackend; email?: boolean; admission?: TradingAdmission } = {},
-) {
-  return bookingAdvanceServices(venue().cfg, {
-    admission: opts.admission ?? testTradingAdmission(),
-    backend: opts.backend ?? venue().backend,
-    clock: venue().clock,
-    invoiceEmailAvailable: () => Promise.resolve(opts.email ?? true),
-  });
-}
-
-/** What the dashboard's confirmation names for `saleIds`: each payment waiting now. */
-async function shownFor(saleIds: string[]): Promise<ConfirmedAdvance[]> {
-  const described = await inTx(venue(), (tx) => services().describeAdvances(tx, saleIds));
-  return described.flatMap(({ saleId, left, invoiceNumber }) =>
-    left === null ? [] : [{ saleId, amount: left, invoiceNumber }],
-  );
-}
-
-/**
- * Credits `saleIds` from the dashboard under the administrator's session, unless given others,
- * confirming what waits now unless given `payments`.
- */
-async function credit(
-  saleIds: string[],
-  opts: Partial<Pick<CreditBookingAdvancesRequest, "outcome" | "personId" | "payments">> & {
-    session?: string;
-    backend?: FiscalBackend;
-    email?: boolean;
-    admission?: TradingAdmission;
-  } = {},
-) {
-  const core = services(opts);
-  const payments = opts.payments ?? (await shownFor(saleIds));
-  return core.withIssuance(venue().db, (tx) =>
-    core.creditBookingAdvances(tx, {
-      saleIds,
-      payments,
-      outcome: opts.outcome ?? "kept",
-      authz: { managementSessionId: opts.session ?? adminSession },
-      personId: opts.personId ?? venue().adminId,
-    }),
-  );
-}
+const { services, shownFor, credit } = bookingPaymentCredit(venue, () => adminSession);
 
 function emailPayment(saleId: string, recipient: string) {
   const core = services();
