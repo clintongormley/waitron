@@ -1481,6 +1481,7 @@ describe("A669 table orchestration", () => {
       );
     await send();
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await endSlideOf(dialog(el)!);
     await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
     await vi.waitFor(() => expect(store.sending).toBe(false));
     await flush(el);
@@ -1712,6 +1713,7 @@ describe("A669 table orchestration", () => {
       { kind: "draft" }
     >;
     expect(preview.lineIds).toEqual([flanLine.draftLineId]);
+    await endSlideOf(dialog(el)!);
     await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
     await vi.waitFor(() => expect(draft(el).sending).toBe(false));
     await flush(el);
