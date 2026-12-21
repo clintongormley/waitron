@@ -3,7 +3,7 @@ import { Socket } from "node:net";
 import * as invoiceFont from "./invoice-font.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
-import { checkTypedMasterKey } from "./master-key-record.js";
+import * as keys from "./master-key-record.js";
 import { readModuleConfig } from "./module-config.js";
 import { dirname, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -209,10 +209,12 @@ async function fixture(
   };
 }
 it("retries publication after a busy disk host without activating again", async () => {
+  const writes: boolean[] = [];
   let busy = true;
   const f = await fixture(undefined, undefined, {
-    writeDiskMasterKey: async () => {
+    writeDiskMasterKey: async (_, __, retire) => {
       if (busy) throw new AppError("box_host.busy", {});
+      writes.push(retire);
     },
   });
   const response = await f.activate();
@@ -222,6 +224,7 @@ it("retries publication after a busy disk host without activating again", async 
   await f.refresh();
   const retry = await f.activate();
   expect(retry.status).toBe(200);
+  expect(writes).toEqual([false, true]);
   expect(f.counts().applied).toBe(1);
 });
 
@@ -523,11 +526,18 @@ it("an ordinary retry from the publication step finishes without another activat
   );
   expect(other.status).toBe(403);
   expect(await readCurrentMasterKey(f.db)).toEqual(first);
+  const backup = join(f.stateDir, BACKUP_ENV_FILE);
+  const original = await readFile(backup, "utf8");
+  vi.spyOn(keys, "saveNewMasterKey").mockRejectedValueOnce(new Error("save failed"));
+  expect((await f.activate()).status).toBe(500);
+  expect(await readFile(backup, "utf8")).not.toBe(original);
+  expect(await readCurrentMasterKey(f.db)).toEqual(first);
+  await f.refresh();
   const retry = await f.activate();
   expect(retry.status).toBe(200);
   const { masterKey } = await retry.json();
-  const { current } = await checkTypedMasterKey(f.db, masterKey);
-  const held = parseEnvFile(await readFile(join(f.stateDir, BACKUP_ENV_FILE), "utf8"));
+  const { current } = await keys.checkTypedMasterKey(f.db, masterKey);
+  const held = parseEnvFile(await readFile(backup, "utf8"));
   expect(held.WAITRON_BACKUP_RECOVERY_KEY).toBe(
     backupKey(decodeMasterKeyCode(masterKey), 1).toString("base64url"),
   );

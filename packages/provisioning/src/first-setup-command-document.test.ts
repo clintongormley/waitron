@@ -132,7 +132,12 @@ async function fixture() {
 it("saves the real module PDF privately with its exact public reference", async () => {
   const f = await fixture();
   const before = await f.runtime.store.read();
+  const proofs = vi.spyOn(f.runtime.owner, "reconfirm");
   const result = await f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "es");
+  const proof = await proofs.mock.results.at(-1)!.value;
+  await expect(
+    f.runtime.owner.consumeReconfirmation(f.owner, proof, "activation"),
+  ).rejects.toMatchObject({ code: "setup.owner_required" });
   expect(result.status).toBe("ready");
   const pdf = await readFile(f.path);
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");

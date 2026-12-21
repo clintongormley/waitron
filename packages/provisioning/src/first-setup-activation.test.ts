@@ -147,14 +147,8 @@ async function fixture(kept = true) {
       return checked.venue;
     },
   );
-  const deps = {
-    delivery: "command" as const,
-    provision,
-    check,
-    assertReady,
-    confirmCommitted,
-    publish,
-  };
+  const delivery = "command" as const;
+  const deps = { delivery, provision, check, assertReady, confirmCommitted, publish };
   const owner = prepared.owner;
   const digest = "a".repeat(64);
   const activate = (publicationDigest = digest) =>
@@ -658,35 +652,6 @@ it("a missing retained key stops publication before selection or identity work",
   expect(await f.runtime.store.read()).toEqual(f.state);
 });
 
-it("retains the caller's legacy key adapter for a module without the recovery-document seat", async () => {
-  const f = await publicationFixture();
-  const modules = f.runtime.modules.map((module) => {
-    const seat = module.provisioning?.initialSetup;
-    if (seat === undefined) return module;
-    const { recoveryDocument: _, ...legacy } = seat;
-    void _;
-    return { ...module, provisioning: { ...module.provisioning, initialSetup: legacy } };
-  });
-  const installLegacyKey = vi.fn(async () => {});
-  await f.runtime.coordinator.run((hold) =>
-    publishCheckedFirstSetup(
-      { ...f.runtime, modules },
-      { ...f.publication, installLegacyKey },
-      f.state,
-      f.checked,
-      f.owner,
-      f.digest,
-      hold,
-    ),
-  );
-  expect(installLegacyKey.mock.calls).toHaveLength(f.state.frozen.modules.length);
-  expect((installLegacyKey.mock.calls as unknown[][]).map((call) => call[2])).toEqual(
-    f.state.frozen.modules.map((entry) => entry.module),
-  );
-  expect(f.steps).toEqual(["selection", "identity", "settings", "trading", "clear"]);
-  expect((await f.runtime.store.read())!.status).toBe("complete");
-});
-
 it("publication records recovery pack 1 as the venue's latest, showing the master key", async () => {
   const f = await publicationFixture();
   await f.publish(f.state, f.checked);
@@ -727,7 +692,7 @@ it("a module without the recovery-document seat records no recovery pack", async
   await f.runtime.coordinator.run((hold) =>
     publishCheckedFirstSetup(
       { ...f.runtime, modules },
-      { ...f.publication, installLegacyKey: async () => {} },
+      f.publication,
       f.state,
       f.checked,
       f.owner,
@@ -736,5 +701,6 @@ it("a module without the recovery-document seat records no recovery pack", async
     ),
   );
   expect((await f.runtime.store.read())!.status).toBe("complete");
+  expect(f.steps).toEqual(["selection", "identity", "settings", "trading", "clear"]);
   expect(await readPackRecord(venue.db)).toBeNull();
 });

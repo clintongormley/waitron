@@ -238,7 +238,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
  * in a second short transaction (T2), or, if `client.submit` or T2 throws, the batch is backed off
  * in one instead.
  *
- * AEAT's flow control: send when `TiempoEsperaEnvio` has elapsed since the last envío OR a full
+ * Outside the isolated setup sample, send when `TiempoEsperaEnvio` has elapsed since the last envío OR a full
  * envío has accumulated, whichever comes first.
  *
  *   - Gate (`verifactu_sending_state.proximo_envio_en`) not yet elapsed AND fewer than `maxPorEnvio` rows due:

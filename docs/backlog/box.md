@@ -1356,8 +1356,8 @@ The first sign-in/account slice uses a shared `steadyNow` for process-local elap
 `pinThrottleIdle`, `pinThrottleUnlockAt` and `pinThrottleRetryAfterSeconds` retain their wall-clock
 meaning: `handover-emergency-api.ts` uses them with failure timestamps stored in `node.db` across
 restarts. Do not convert those persisted values to process-relative time.
-`first-setup-owner.ts` keeps its existing single steady-clock injection for node-key reissue
-throttling and its five-minute grants. [Plan and changed checks](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-signin-steady-clock.md).
+`first-setup-owner.ts` uses its steady clock for
+five-minute password proofs. [Plan and changed checks](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-signin-steady-clock.md).
 
 
 - **Only the bucket copy's Test and Save on the Backups screen delete their test file the way the
