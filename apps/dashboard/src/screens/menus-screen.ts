@@ -379,6 +379,7 @@ export class MenusScreen extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) menuPeriodUsage?: MenuPeriodUsageProvider;
   @state() private periodUses?: ReadonlyMap<string, PeriodUses> | null;
+  @state() private periodError = false;
   #followedUsage?: MenuPeriodUsageProvider;
   #stopUsage?: () => void;
   /** Replaced by a test, so how long ago a menu was published reads the same on any day. */
@@ -688,7 +689,7 @@ export class MenusScreen extends LitElement {
     super.connectedCallback();
     void this.#load();
     this.#watchMenuCloud();
-    this.#followUsage();
+    void this.#followUsage();
   }
 
   protected override updated(): void {
@@ -719,7 +720,7 @@ export class MenusScreen extends LitElement {
   protected override willUpdate(changed: PropertyValues): void {
     this.#onlineSave.show(this.view === "customer-menu" ? this.menuId : null);
     this.#structureSave.watchIncludes(this.view === "structure");
-    this.#followUsage();
+    void this.#followUsage();
     if (this.busy || changed.has("structureSelecting")) this.#productEditor.cancelRead();
     if (
       !this.canEditProducts ||
@@ -1815,28 +1816,40 @@ export class MenusScreen extends LitElement {
     this.#open(menuId, tab, priceFilter);
   }
 
-  #followUsage(): void {
+  #followUsage(retry = false): Promise<void> | undefined {
     const provider = this.isConnected && this.menuId === null ? this.menuPeriodUsage : undefined;
-    if (provider === this.#followedUsage) return;
+    if (!retry && provider === this.#followedUsage) return;
     this.#stopUsage?.();
     this.#followedUsage = provider;
-    this.periodUses = undefined;
-    this.#stopUsage = provider?.watch((rows) => {
-      if (rows === null) {
-        this.periodUses = null;
-        return;
-      }
-      const grouped = new Map<string, PeriodUses>();
-      const add = (id: string, role: PeriodUse, row: MenuPeriodUsage) => {
-        const uses = grouped.get(id) ?? { starts: [], staff: [] };
-        uses[role].push(row);
-        grouped.set(id, uses);
+    if (!retry) {
+      this.periodUses = undefined;
+      this.periodError = false;
+    }
+    if (!provider) return;
+    return new Promise<void>((resolve) => {
+      const stop = provider.watch((rows) => {
+        resolve();
+        this.periodError = rows === null;
+        if (rows === null) {
+          this.periodUses ??= null;
+          return;
+        }
+        const grouped = new Map<string, PeriodUses>();
+        const add = (id: string, role: PeriodUse, row: MenuPeriodUsage) => {
+          const uses = grouped.get(id) ?? { starts: [], staff: [] };
+          uses[role].push(row);
+          grouped.set(id, uses);
+        };
+        for (const row of rows) {
+          add(row.menuId, "starts", row);
+          for (const id of row.staffMenuIds) add(id, "staff", row);
+        }
+        this.periodUses = grouped;
+      });
+      this.#stopUsage = () => {
+        stop();
+        resolve();
       };
-      for (const row of rows) {
-        add(row.menuId, "starts", row);
-        for (const id of row.staffMenuIds) add(id, "staff", row);
-      }
-      this.periodUses = grouped;
     });
   }
 
@@ -2052,11 +2065,16 @@ export class MenusScreen extends LitElement {
     const loaded = !this.loading && !this.loadError;
     const readingStatuses =
       loaded && this.statusFiltered && this.statuses === null && !this.statusesError;
+    const retry = () =>
+      Promise.all([
+        this.periodError && this.#followUsage(true),
+        this.loadError ? this.#retryLoad() : this.statusesError && this.#followStatus(true),
+      ]);
     const readError = this.loadError
       ? {
           message: readFailureText(codeOf(this.loadError.error), t("menus.load_error"), ""),
           unreachable: isUnreachableReadError(this.loadError.error),
-          retry: () => this.#retryLoad(),
+          retry,
         }
       : this.statusesError
         ? {
@@ -2065,10 +2083,12 @@ export class MenusScreen extends LitElement {
               t("menus.statuses_error"),
               codeMessage(this.statusesErrorCode),
             ),
-            retry: () => this.#followStatus(true),
+            retry,
             unreachable: this.statusesUnreachable,
           }
-        : undefined;
+        : this.periodError
+          ? { message: t("menus.period_error"), retry }
+          : undefined;
     return html`<div class="header">
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}

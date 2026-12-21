@@ -8375,6 +8375,44 @@ describe("publishing", () => {
     expect(lunch()).not.toContain("Could not check periods");
   });
 
+  it.each([false, true])("retries failed periods with kept rows, status also failed: %s", (both) =>
+    at([1280, 900], "en-GB", async () => {
+      const client = api();
+      if (both) client.getMenuStatuses.mockRejectedValueOnce(new Error("offline"));
+      let publish!: (rows: readonly MenuPeriodUsage[] | null) => void;
+      const stop = vi.fn();
+      const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+        api: client,
+        menuPeriodUsage: {
+          watch(accept) {
+            publish = accept;
+            return stop;
+          },
+        } satisfies MenuPeriodUsageProvider,
+      });
+      publish([{ periodId: "lunch", label: "Midday", menuId: "menu-lunch", staffMenuIds: [] }]);
+      const root = table(el).shadowRoot;
+      await expect.poll(() => text(root.querySelector("tbody"))).toContain("Midday");
+      const first = publish;
+      publish(null);
+      const retry = page.getByRole("button", { name: "Try again", exact: true });
+      await expect.poll(() => retry.elements()).toHaveLength(1);
+      if (!both)
+        expect(text(root.querySelector('[role="alert"]'))).toContain("Could not check periods");
+      await retry.click();
+      await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+      expect(publish).not.toBe(first);
+      expect(text(root.querySelector("tbody"))).toContain("Midday");
+      publish([]);
+      await expect.poll(() => retry.elements()).toHaveLength(0);
+      await expect
+        .poll(() => text(root.querySelector("tbody")))
+        .toContain("Not used by any period");
+      expect(client.getMenuStatuses).toHaveBeenCalledTimes(both ? 2 : 1);
+      expect(client.listMenus).toHaveBeenCalledOnce();
+    }),
+  );
+
   it("keeps a list sorted by status in that order when it turns phone-width and back", async () => {
     const client = api({
       listMenus: vi
