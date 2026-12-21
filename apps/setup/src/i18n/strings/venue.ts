@@ -187,6 +187,10 @@ export const venueEn = {
   "review.cert_attached": "attached",
   "review.cert_not_attached": "not attached",
   "review.back": "Back",
+  "review.aeat_refused": "AEAT refused the test.",
+  "review.aeat_unreachable": "The box could not reach AEAT.",
+  "review.aeat_unreadable": "AEAT's answer could not be read.",
+  "review.aeat_reply": "AEAT's reply",
   "review.provision": "Provision this box",
 
   "cert.heading": "AEAT certificate",
@@ -450,6 +454,10 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "adjunto",
   "review.cert_not_attached": "no adjunto",
   "review.back": "Volver",
+  "review.aeat_refused": "La AEAT ha rechazado la prueba.",
+  "review.aeat_unreachable": "El servidor no pudo conectar con la AEAT.",
+  "review.aeat_unreadable": "No se pudo leer la respuesta de la AEAT.",
+  "review.aeat_reply": "Respuesta de la AEAT",
   "review.provision": "Configurar este servidor",
 
   "cert.heading": "Certificado de la AEAT",
@@ -714,6 +722,10 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "adjunt",
   "review.cert_not_attached": "sense adjuntar",
   "review.back": "Enrere",
+  "review.aeat_refused": "L’AEAT ha rebutjat la prova.",
+  "review.aeat_unreachable": "El servidor no ha pogut connectar amb l’AEAT.",
+  "review.aeat_unreadable": "No s’ha pogut llegir la resposta de l’AEAT.",
+  "review.aeat_reply": "Resposta de l’AEAT",
   "review.provision": "Activa aquest servidor",
 
   "cert.heading": "Certificat de l’AEAT",
