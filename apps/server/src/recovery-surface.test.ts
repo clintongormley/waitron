@@ -779,19 +779,13 @@ describe("curated operator text", () => {
     );
   });
 
-  it("names a refused series in both languages", async () => {
+  it("names the invoicing setup failure in both languages", async () => {
     const english = await pageFor("sif.allocation_invalid");
-    expect(english).toContain(escapeHtml("The box could not make its new invoice series."));
-    expect(english).toContain(
-      escapeHtml("This box cannot finish starting without a new invoice series."),
-    );
+    expect(english).toContain(escapeHtml("The box could not set up invoicing."));
+    expect(english).toContain(escapeHtml("The box cannot finish starting."));
     const spanish = await pageFor("sif.allocation_invalid", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml("El servidor no pudo crear sus nuevas series de facturas."),
-    );
-    expect(spanish).toContain(
-      escapeHtml("Este servidor no puede terminar de arrancar sin una nueva serie de facturas."),
-    );
+    expect(spanish).toContain(escapeHtml("El servidor no pudo configurar la facturación."));
+    expect(spanish).toContain(escapeHtml("El servidor no puede terminar de arrancar."));
   });
 
   it("names a test build refused in production, in both languages", async () => {

@@ -10,8 +10,7 @@ const catalan = {
   onBox: "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
   setRefused: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   setReasons: {
-    later:
-      "L’hora d’aquest dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
+    later: "L’hora d’aquest dispositiu és anterior a l’hora triada per a la restauració.",
     refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu.",
     challenge: "El servidor no ha pogut comparar la seva hora amb la d’aquest dispositiu.",
     differs: "L’hora del servidor i la d’aquest dispositiu no coincideixen.",
@@ -69,8 +68,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     onBox: "This screen is on the box itself, so its time does not count.",
     setRefused: "Request unsuccessful, please try again.",
     setReasons: {
-      later:
-        "This device's time is earlier than the time this restore chose for the new invoice series.",
+      later: "This device's time is earlier than the time chosen for this restore.",
       refused: "The box could not set its clock from this device.",
       challenge: "The box could not compare its time with this device's time.",
       differs: "The box's time and this device's time do not match.",
@@ -93,8 +91,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     onBox: "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
     setRefused: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     setReasons: {
-      later:
-        "La hora de este dispositivo es anterior a la hora que eligió esta restauración para la nueva serie de facturas.",
+      later: "La hora de este dispositivo es anterior a la hora elegida para esta restauración.",
       refused: "El servidor no ha podido ponerse en hora con este dispositivo.",
       challenge: "El servidor no ha podido comparar su hora con la de este dispositivo.",
       differs: "La hora del servidor y la de este dispositivo no coinciden.",
@@ -115,8 +112,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     onBox: "Esta pantalla està en el mateix servidor i la seua hora no compta.",
     setReasons: {
       ...catalan.setReasons,
-      later:
-        "L’hora d’este dispositiu és anterior a l’hora que la restauració ha triat per a la nova sèrie de facturació.",
+      later: "L’hora d’este dispositiu és anterior a l’hora triada per a la restauració.",
       refused: "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
       challenge: "El servidor no ha pogut comparar la seua hora amb la d’este dispositiu.",
       differs: "L’hora del servidor i la d’este dispositiu no coincidixen.",

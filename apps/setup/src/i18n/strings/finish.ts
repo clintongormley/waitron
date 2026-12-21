@@ -48,10 +48,9 @@ export const finishEn = {
     "The box is back but cannot take sales yet. This page keeps checking and will show Dashboard and Point of Sale once it can.",
   "done.ready": "The box is ready. Open it here:",
   "done.start_failed": "The box did not start.",
-  "done.clock_needed":
-    "Before it creates the new invoice series, the box needs you to confirm its time again.",
+  "done.clock_needed": "The box needs you to confirm its time again.",
   "done.waiting_for_clock":
-    "Before it creates the new invoice series, the box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
+    "The box needs you to confirm its time again. Check that both times below are right, then press Confirm the time. If the box's time is wrong, press This device to set it from this device's time.",
   "done.clock_confirmed": "Time confirmed. This page shows when the box is ready.",
   "done.clock.server_time": "The box's time:",
   "done.clock.device_time": "This device's time:",
@@ -172,10 +171,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
   "done.start_failed": "El servidor no ha arrancado.",
-  "done.clock_needed":
-    "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora.",
+  "done.clock_needed": "El servidor necesita que vuelvas a confirmar su hora.",
   "done.waiting_for_clock":
-    "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
+    "El servidor necesita que vuelvas a confirmar su hora. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora. Si la hora del servidor está mal, pulsa Este dispositivo para ponerla con la hora de este dispositivo.",
   "done.clock_confirmed": "Hora confirmada. Esta página te avisa cuando el servidor esté listo.",
   "done.clock.server_time": "Hora del servidor:",
   "done.clock.device_time": "Hora de este dispositivo:",
@@ -300,10 +298,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "El servidor torna a estar disponible, però encara no pot cobrar. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
   "done.start_failed": "El servidor no s’ha iniciat.",
-  "done.clock_needed":
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora.",
+  "done.clock_needed": "El servidor necessita que tornis a confirmar l’hora.",
   "done.waiting_for_clock":
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
+    "El servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
   "done.clock_confirmed":
     "Hora confirmada. Aquesta pàgina t’indicarà quan el servidor estigui a punt.",
   "done.clock.server_time": "Hora del servidor:",
@@ -412,10 +409,9 @@ export const finishValencia = {
     "El servidor torna a estar disponible, però encara no pot cobrar. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
   "done.start_failed": "El servidor no s’ha iniciat.",
-  "done.clock_needed":
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora.",
+  "done.clock_needed": "El servidor necessita que tornes a confirmar l’hora.",
   "done.waiting_for_clock":
-    "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
+    "El servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
   "done.clock_confirmed": "Hora confirmada. Esta pàgina t’indicarà quan el servidor estiga a punt.",
   "done.clock.device_time": "Hora d’este dispositiu:",
   "done.clock.this_device": "Este dispositiu",
