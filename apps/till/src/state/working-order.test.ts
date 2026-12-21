@@ -106,6 +106,39 @@ describe("WorkingOrderStore", () => {
     },
   );
 
+  it("keeps a locked draft unchanged on Add portion and Undo", () => {
+    const store = new WorkingOrderStore();
+    const empty = store.snapshotForUndo();
+    store.addProduct(coffee, "1");
+    const release = store.lockEdits();
+    store.addPortionOf(store.lines[0]!);
+    expect(store.total).toBe("1.50");
+    store.restoreLines(empty);
+    expect(store.total).toBe("1.50");
+    release();
+    store.restoreLines(empty);
+    expect(store.lines).toHaveLength(0);
+  });
+
+  it("adds a single portion beside its dish without reusing the saved draft ID", () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [
+      { product: coffee, quantity: "2", draftLineId: "saved", note: "Decaf" },
+      { product: coffee, quantity: "1", note: "Regular" },
+    ]);
+    store.markPersisted();
+    store.addPortionOf(store.lines[0]!);
+    expect(
+      store.lines.map(({ quantity, draftLineId, note }) => [quantity, draftLineId, note]),
+    ).toEqual([
+      ["2", "saved", "Decaf"],
+      ["1", undefined, "Decaf"],
+      ["1", undefined, "Regular"],
+    ]);
+    expect(store.dirty).toBe(true);
+    expect(store.total).toBe("6.00");
+  });
+
   it("folds matching saved portions and keeps a second matching pair available", () => {
     const store = new WorkingOrderStore();
     const product = { ...coffee, menuItemId: "offer-cafe" };

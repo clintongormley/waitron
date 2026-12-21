@@ -3383,6 +3383,23 @@ it.each(["docked", "separate"])(
   },
 );
 
+it("returns to Counter Pay without taking money when the till reconnects during amount review", async () => {
+  const { el, api, payPath } = await counterPayLayout("docked");
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "10.25");
+  await press(el, "[data-amount-continue]");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "amount-review"));
+  const parent = el.parentElement!;
+  el.remove();
+  parent.append(el);
+  await flush(el);
+  expect(location.pathname).toBe(payPath);
+  expect(inDialog(el, "[data-amount-pay]")).toBeNull();
+  expect(api.takeBillPayment).not.toHaveBeenCalled();
+  await choosePayWay(el, "contribution");
+  expect(inDialog(el, "[data-amount-continue]")?.disabled).toBe(false);
+});
+
 const counterRefundLink = '[data-payment-refund-ack="refund-1"]';
 
 it("docked Counter Refund goes Back to Pay and closes in place after reattaching Pay", async () => {

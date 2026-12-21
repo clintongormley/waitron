@@ -2894,6 +2894,86 @@ describe("a handheld's zones", () => {
     },
   );
 
+  it("keeps a new order through a failed table read, search, Back and a refused move", async () => {
+    const { el, api } = await mount(selection(["room", "garden"], null));
+    await navigate(el, "Menu");
+    await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    const id = screen.store.id;
+    api.getTablesState.mockRejectedValueOnce(new TypeError("Offline")).mockResolvedValue([
+      {
+        ...tableIn("T1", "room"),
+        party: null,
+        condition: "free",
+        state: "free",
+        hasOpenTab: false,
+      },
+    ]);
+    await sendNewOrder(screen);
+    await expect
+      .element(
+        page
+          .elementLocator(screen)
+          .getByRole("alert")
+          .getByText("Request unsuccessful, please try again."),
+      )
+      .toBeVisible();
+    await sendNewOrder(screen);
+    const destination = page.elementLocator(
+      el.shadowRoot!.querySelector("till-order-destination")!,
+    );
+    const table = destination.getByText("A table", { exact: true });
+    await table.click();
+    const search = destination.getByRole("searchbox");
+    await search.fill("99");
+    await expect.element(destination.getByText("There are no free tables.")).toBeVisible();
+    await search.fill("T1");
+    const moveBill = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "meal_end.already_issued" })
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    Object.assign(api, {
+      getSeatBooking: vi.fn().mockResolvedValue({ booking: null, warnings: [] }),
+      parkOrder: vi.fn().mockResolvedValue({ id, orderNumber: 1 }),
+      getFindBill: vi.fn().mockResolvedValue({
+        workingOrderId: id,
+        partyId: null,
+        edit: { billId: id, editorVersion: 0, draftId: null, draftRevision: null },
+      }),
+      moveBill,
+    });
+    const pick = destination.getByText("T1", { exact: true });
+    await pick.click();
+    const back = destination.getByRole("button", { name: "Back", exact: true });
+    await back.click();
+    await expect.element(search).toHaveValue("T1");
+    await back.click();
+    await table.click();
+    await expect.element(search).toHaveValue("");
+    api.listZoneOffers.mockRejectedValueOnce(new TypeError("Offline"));
+    await pick.click();
+    await expect
+      .element(destination.getByRole("button", { name: "Seat", exact: true }))
+      .toBeVisible();
+    const skip = destination.getByRole("button", { name: "No guests" });
+    await skip.click();
+    await expect.element(destination.getByText("This bill already has its receipt.")).toBeVisible();
+    await skip.click();
+    await expect.element(skip).not.toBeInTheDocument();
+    await expect
+      .element(
+        page
+          .elementLocator(screen)
+          .getByRole("alert")
+          .getByText("Request unsuccessful, please try again."),
+      )
+      .toBeVisible();
+    expect(moveBill).toHaveBeenCalledTimes(2);
+    expect(screen.store.unplaced).toBe(true);
+    expect(screen.store.lines).toHaveLength(1);
+  });
+
   const placementCases = [
     "phone-portrait",
     "till",
@@ -6130,6 +6210,26 @@ function cleanUpOrderStart() {
       if (key.startsWith("waitron.orderStart.") && !keys.has(key)) localStorage.removeItem(key);
   });
 }
+
+it("reports a start choice that the browser could not save", async () => {
+  const { el } = await mount(selection(["room", "shop"], "room"));
+  const menu = await openTillMore(shell(el), "phone");
+  const save = Storage.prototype.setItem;
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+    this: Storage,
+    key,
+    value,
+  ) {
+    if (key.startsWith("waitron.orderStart.")) throw new DOMException("Full", "QuotaExceededError");
+    save.call(this, key, value);
+  });
+  try {
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+    await expect.poll(() => el.shadowRoot!.textContent).toContain("The zones could not be saved.");
+  } finally {
+    blocked.mockRestore();
+  }
+});
 
 it("the device start choice opens the saved counter menu at sign-in within the selected zones", async () => {
   cleanUpOrderStart();

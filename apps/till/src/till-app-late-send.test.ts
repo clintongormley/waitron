@@ -553,6 +553,21 @@ describe("a table's send from the marks", () => {
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
+  it("refuses to send and asks for a recount if the draft locks during confirmation", async () => {
+    const el = await lateTable();
+    await act(el, "send-all");
+    const release = store.lockEdits();
+    try {
+      await agreeAndSend(el);
+      expect(appRefusal(el)?.textContent?.trim()).toBe(t("table.draft_recount"));
+      expect(windowOf(el)).toBeNull();
+      expect(api.submitDraft).not.toHaveBeenCalled();
+      expect(names()).toEqual(["Omelette", "Coffee"]);
+    } finally {
+      release();
+    }
+  });
+
   it("keeps the dish when the draft can no longer be edited, and closes the window", async () => {
     const el = await lateTable();
     await act(el, "send-all");
