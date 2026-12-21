@@ -81,7 +81,6 @@ export interface InvoiceLookupRow {
 }
 
 export interface BillLookupRow {
-  cardNotice?: string;
   restoredCards?: { payment: import("./payments-api.js").BillPaymentView; number: number }[];
   workingOrderId: string;
   orderNumber: number | null;

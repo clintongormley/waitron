@@ -30,7 +30,9 @@ import {
 import type { BillPaying } from "./table-pay-quote.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
 
-export type FoundBillError =
+export type FoundBillError = FoundBillRefusal | { cardNotice: string };
+
+type FoundBillRefusal =
   | StringKey
   | { overLimit: string }
   | { code: string }
@@ -242,7 +244,7 @@ export class FoundBillPay {
     const host = this.host;
     if (host.submitting()) return;
     const { payId } = way;
-    const refuse = (error: FoundBillError) =>
+    const refuse = (error: FoundBillRefusal) =>
       payId === undefined ? host.setWindowError(error) : host.payRefused(payId, error);
     const held = host.holdRefusal(workingOrderId);
     if (held !== null) return refuse(held);

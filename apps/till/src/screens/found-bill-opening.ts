@@ -704,24 +704,24 @@ export class FoundBillOpening {
           capabilities: h.capabilities(),
           permissions: h.permissions(),
         });
-        if (recorded && recorded.refusal === undefined)
-          bill.cardNotice = t(
-            recorded.answer.outcome === "received"
-              ? "bill_pay.late_received"
-              : "bill_pay.late_not_charged",
-          ).replace("{amount}", recorded.amount);
         if (restored.length) bill.restoredCards = restored;
         h.setCollectionBill(bill);
-        const code = recorded?.refusal;
-        h.setFindBillError(
-          code === "bill.payment_not_stuck"
-            ? "bill_pay.cash_bill_changed"
-            : code === "server.internal"
-              ? "sale.error"
-              : code
-                ? { code }
-                : undefined,
-        );
+        let message: FoundBillError | undefined;
+        if (recorded && recorded.refusal === undefined)
+          message = {
+            cardNotice: t(
+              recorded.answer.outcome === "received"
+                ? "bill_pay.late_received"
+                : "bill_pay.late_not_charged",
+            ).replace("{amount}", recorded.amount),
+          };
+        else if (recorded) {
+          const code = recorded.refusal;
+          if (code === "authorization.not_permitted") message = "override.not_permitted";
+          else if (code === "bill.payment_not_stuck") message = "bill_pay.cash_bill_changed";
+          else message = code === "server.internal" ? "sale.error" : { code };
+        }
+        h.setFindBillError(message);
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }

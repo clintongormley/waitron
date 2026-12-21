@@ -531,6 +531,8 @@ export class TillFindBillDialog extends LitElement {
 
   #errorText(bill: BillLookupRow): string {
     if (this.refusedPay) return t("copied_bill.refused_payment_in_flight");
+    if (this.error && typeof this.error !== "string" && "cardNotice" in this.error)
+      return this.error.cardNotice;
     return typeof this.error === "string"
       ? t(this.error)
       : this.error
@@ -544,7 +546,7 @@ export class TillFindBillDialog extends LitElement {
                   this.error.clockUnusable.offsetMinutes,
                 )
               : overLimitText(this.error.overLimit)
-        : (bill.cardNotice ?? "");
+        : "";
   }
 }
 
