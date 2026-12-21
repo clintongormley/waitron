@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { tabbables } from "@waitron/ui/src/tabbable.js";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
 import { productUnit } from "./widgets/product-name.js";
 import {
@@ -5469,6 +5469,9 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
       selector === '[data-comp-line="1"]'
         ? (inBasket(el, '[data-draft-row="1"]') ?? choice!)
         : choice!;
+
+    const dish = inBasket(el, "[data-draft-dish-sheet][data-open]");
+    if (dish) await endSlideOf(dish);
     await userEvent.click(page.elementLocator(choice!));
     await flush(el);
     await expect.poll(() => sheet(el)).not.toBeNull();
