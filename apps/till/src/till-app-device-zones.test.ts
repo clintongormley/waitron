@@ -1826,15 +1826,15 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       });
       emit(screen, "place-order", {});
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+      await slidIn(slideOf(el.shadowRoot!.querySelector("till-order-destination")!).sheet);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(page.getByText("Which counter?").query()).toBeTruthy());
+      const dialog = el.shadowRoot!.querySelector("till-late-send-dialog")!;
+      await slidIn(slideOf(dialog).sheet);
       const button = (name: string) =>
-        page
-          .elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!)
-          .getByRole("button", { name, exact: true });
+        page.elementLocator(dialog).getByRole("button", { name, exact: true });
       if (start === "room") {
         for (const name of ["Bar", "Shop"]) expect(button(name).query()).toBeTruthy();
-        await slidIn(slideOf(el.shadowRoot!.querySelector("till-late-send-dialog")!).sheet);
         await button("Back").click();
         await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
         await browserBack(el);
