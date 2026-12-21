@@ -38,6 +38,7 @@ import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
 import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import { assertSubjectZones } from "./zone-access.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { moneyCents } from "./tender-refund-reservation.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
@@ -141,11 +142,13 @@ async function tenderRefundOf(
   tx: Transaction,
   { kind, id }: { kind: TenderKind; id: string },
   now: Date,
+  tipAmount: string,
 ): Promise<RefundOf> {
   return {
     payout: kind === "cash" ? "cash" : "card",
     paidBy: kind === "cash" ? "cash" : "card",
     manual: kind === "hand-keyed-card",
+    includesTip: moneyCents(tipAmount, "tipAmount") > 0,
     receivedOnEarlierDay: await anyReceivedOnEarlierDay(tx, [id], now),
   };
 }
@@ -167,7 +170,10 @@ export async function withTenderRefundAuthorization<T>(
 ): Promise<T> {
   const needed = async () => {
     const tender = await tenderToRefund(db, saleId, request.tenderId);
-    return tender && refundPermission(await tenderRefundOf(db, tender, clock.now().instant));
+    return (
+      tender &&
+      refundPermission(await tenderRefundOf(db, tender, clock.now().instant, request.tipAmount))
+    );
   };
   return withRefundPinCheck(db, operator, request.override, needed, (checked) =>
     withTransaction(db, async (tx) => {
@@ -189,7 +195,7 @@ export async function withTenderRefundAuthorization<T>(
       return body(
         tx,
         async (cancelledBy) => {
-          const of = await tenderRefundOf(tx, tender, clock.now().instant);
+          const of = await tenderRefundOf(tx, tender, clock.now().instant, request.tipAmount);
           let authorization: Authorization;
           try {
             authorization = await authorizeRefund(tx, operator, override, of);

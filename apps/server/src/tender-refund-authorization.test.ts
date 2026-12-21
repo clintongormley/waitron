@@ -137,6 +137,7 @@ async function target(
   method: "cash" | "card" = "cash",
   provider = "fake",
   zoneId: string | null = zones[0]!,
+  tipAmount = 0,
 ) {
   const db = store.db;
   const orderId = randomUUID();
@@ -177,7 +178,7 @@ async function target(
     .returning();
   const [tender] = await db
     .insert(tenders)
-    .values({ saleId: sale!.id, method, amount: 1000, settledAt: AT })
+    .values({ saleId: sale!.id, method, amount: 1000 + tipAmount, tipAmount, settledAt: AT })
     .returning();
   await db.insert(saleSettlements).values({ saleId: sale!.id, settledAt: AT });
   if (method === "card")
@@ -713,6 +714,22 @@ describe("who may refund a settled tender", () => {
     expect(await reserve(t, request(t.tenderId, { override: override() }))).toMatchObject({
       authorization: { authorizedBy: managerId, viaOverride: true },
       refund: { method: "cash", requestedBy: personId, authorizedBy: managerId },
+    });
+  });
+  it("requires a holder's PIN only for the part that returns today's cash tip", async () => {
+    now = new Date(Date.parse(AT) + 60 * 60_000);
+    const t = await target("cash", "fake", zones[0]!, 100);
+    await role("staff");
+    const req = request(t.tenderId, { appliedAmount: "0.00", tipAmount: "1.00" });
+    await expect(reserve(t, req)).rejects.toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund" },
+    });
+    expect(await rows()).toEqual([]);
+    const meal = await target("cash", "fake", zones[0]!, 100);
+    expect(await reserve(meal)).toMatchObject({ refund: { authorizedBy: personId } });
+    expect(await reserve(t, { ...req, override: override() })).toMatchObject({
+      refund: { authorizedBy: managerId, requestedBy: personId },
     });
   });
   it("judges a cash payment's trading day on the box's trusted clock, not the computer's", async () => {

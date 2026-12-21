@@ -17,14 +17,14 @@ export type RefundOf = {
   /** Keyed by hand on the separate card terminal. */
   manual: boolean;
   receivedOnEarlierDay: boolean;
+  includesTip?: boolean;
 };
 
 export type RefundPermission = "payment.take" | "sale.refund";
 
 export function refundPermission(of: RefundOf): RefundPermission {
   return of.manual ||
-    (of.paidBy === "card" && of.payout === "cash") ||
-    (of.payout === "cash" && of.receivedOnEarlierDay)
+    (of.payout === "cash" && (of.paidBy === "card" || of.receivedOnEarlierDay || of.includesTip))
     ? "sale.refund"
     : "payment.take";
 }

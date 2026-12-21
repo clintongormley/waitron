@@ -28,6 +28,12 @@ for (const payout of ["card", "cash"] as const)
         ]);
 
 describe("refundPermission", () => {
+  it("requires cash refund rights for a tip today, leaving a return to the card unchanged", () => {
+    const today = { manual: false, receivedOnEarlierDay: false, includesTip: true };
+    expect(refundPermission({ ...today, paidBy: "cash", payout: "cash" })).toBe("sale.refund");
+    expect(refundPermission({ ...today, paidBy: "card", payout: "card" })).toBe("payment.take");
+  });
+
   it("covers every combination once", () => {
     expect(new Set(rows.map(([of]) => JSON.stringify(of))).size).toBe(16);
     expect(rows.filter(([, permission]) => permission === "payment.take")).toEqual([
