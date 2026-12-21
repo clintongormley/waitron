@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+
 import { applyTokens } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 import { FirstSetupSession, FIRST_SETUP_SESSION_KEY } from "../first-setup-session.js";
@@ -14,21 +14,13 @@ afterEach(async () => {
   for (const session of sessions.splice(0)) await session.dispose();
   sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
 });
-async function mount(waiting = false, intercept?: (path: string) => Promise<Response> | undefined) {
+async function mount(intercept?: (path: string) => Promise<Response> | undefined) {
   const fixture = wizardApi({
     intercept(path) {
       const extra = intercept?.(path);
       if (extra) return extra;
       if (path.endsWith("/preparation"))
         return Response.json({ state: initial, preparation: { id: "comparison" } });
-      if (path.endsWith("/reconfirm")) return Response.json({ reconfirmation: "proof" });
-      if (path.endsWith("/candidates"))
-        return Response.json({
-          state: initial,
-          ...(waiting
-            ? { preparation: { status: "waiting", targetMs: 1792332000000, remainingMs: 120000 } }
-            : {}),
-        });
       if (path.endsWith("/request"))
         return Response.json({
           attemptId: initial.attemptId,
@@ -50,6 +42,7 @@ async function mount(waiting = false, intercept?: (path: string) => Promise<Resp
   const el = document.createElement("setup-initial-setup-screen");
   let actions!: InitialSetupActions & { preparation?: (proposal: unknown) => Promise<unknown> };
   el.session = session;
+  el.flow = { beforeSelection: async () => true, selectionFailed() {}, ready() {} };
   el.offerings = initial.modules;
   el.contributions = [
     {
@@ -89,22 +82,14 @@ it("projects owned clock preparation without password or activation and removes 
   ).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-test=download-tool]")).toBeNull();
 });
-it("returns a server wait without fetching an unfrozen request or enabling Review", async () => {
-  const { el, actions, requests } = await mount(true);
-  const pending = actions.candidates({ comparisonId: "comparison" });
-  await el.updateComplete;
-  el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-  );
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
-  expect(await pending).toEqual({
-    status: "waiting",
-    targetMs: 1792332000000,
-    remainingMs: 120000,
+it("rejects selection without browser proof instead of waiting for a hidden password", async () => {
+  const { actions, requests } = await mount();
+  await expect(actions.candidates({ comparisonId: "comparison" })).rejects.toMatchObject({
+    code: "setup.attempt_conflict",
   });
-  expect(requests.some((r) => r.path.endsWith("/request"))).toBe(false);
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
+  expect(
+    requests.some((r) => r.path.endsWith("/candidates") || r.path.endsWith("/reconfirm")),
+  ).toBe(false);
 });
 it("uses the owned tab across a press, its waits and the name", async () => {
   const answers = [
@@ -112,7 +97,7 @@ it("uses the owned tab across a press, its waits and the name", async () => {
     { status: "waiting", targetMs: 1792332030000, remainingMs: 30000 },
     { kind: "waitron-hour-setup", status: "selected", identity: "0CRHE" },
   ];
-  const { el, actions, requests } = await mount(false, (path) =>
+  const { el, actions, requests } = await mount((path) =>
     path.endsWith("/candidates")
       ? Promise.resolve(Response.json({ state: initial, preparation: answers.shift() }))
       : undefined,
