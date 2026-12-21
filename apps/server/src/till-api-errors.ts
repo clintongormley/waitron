@@ -233,6 +233,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "advance.party_bill_open": 409,
   "advance.taken_off_final_invoice": 409,
   "advance.correction_open": 409,
+  "bill.allergy_answered": 409,
   "bill.unsent_dishes": 409,
   "copied_bill.not_marked": 409,
   "copied_bill.unanswered": 409,

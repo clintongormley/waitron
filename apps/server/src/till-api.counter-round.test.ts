@@ -1,3 +1,4 @@
+import { withSentOrderOpen } from "./sent-order-open.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -21,6 +22,7 @@ import { expect, it } from "vitest";
 import { VENUE_SERVICE } from "./modules.js";
 import { readBillEditState } from "./bill-editing.js";
 import {
+  takeCashContribution,
   provisionBillVenue,
   seedHandOverBeforePayment,
   send,
@@ -32,6 +34,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { sendCounterRound } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
 const suite = useVenueDb({
@@ -497,3 +500,200 @@ it("sends saved and fresh additions together once, keeping the saved dish id", a
   ]);
   expect(await venue.db.select().from(ticketItems)).toHaveLength(4);
 });
+
+it("sends only the new order to the kitchen and keeps parked portions at their saved prices", async () => {
+  const { venue, id } = await sentOrder();
+  const save = await roundRequest(venue, id);
+  expect(
+    (
+      await postRound(venue, id, {
+        ...save,
+        saveOnly: true,
+        lines: [{ ...save.lines[0], quantity: "2" }],
+      })
+    ).status,
+  ).toBe(200);
+  const saved = await orderLines(venue, id);
+  expect(saved.slice(2).map((row) => row.sentAt)).toEqual([null, null]);
+  const next = await roundRequest(venue, id);
+  const lines = [{ menuItemId: venue.offerFor("House salad"), quantity: "1" }];
+  const add = () =>
+    withTransaction(venue.db, (tx) =>
+      sendCounterRound(
+        tx,
+        deps(venue),
+        venue.cfg,
+        id,
+        {
+          ...next,
+          lines,
+          operatorId: venue.operatorId,
+          saveOnly: false,
+          appendOnly: true,
+          customItemConfirmation: { confirm: async () => null },
+        },
+        { lines, lateSend: undefined, customItemApprover: undefined },
+      ),
+    );
+  const result = await add();
+  expect(await add()).toEqual(result);
+  const rows = await orderLines(venue, id);
+  expect(rows.slice(0, saved.length)).toEqual(saved);
+  expect(rows.slice(saved.length)).toMatchObject([
+    { name: "House salad", sentAt: expect.any(String) },
+  ]);
+  const tickets = await venue.db.select().from(ticketItems);
+  expect(tickets.map((item) => item.workingOrderLineId).sort()).toEqual(
+    [saved[0]!.id, saved[1]!.id, rows.at(-1)!.id].sort(),
+  );
+});
+
+it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
+  "checks the named order before moving a parked allergy (%s)",
+  async (choice) => {
+    const answered = choice === "answered";
+    const { venue, id } = await sentOrder();
+    if (answered) {
+      const first = await postRound(venue, id, {
+        ...(await roundRequest(venue, id)),
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      });
+      expect(first.status).toBe(200);
+    }
+    if (choice === "settled") {
+      await takeCashContribution(venue, id, "21.00");
+      const salad = (await orderLines(venue, id))[1]!;
+      await withTransaction(venue.db, (tx) =>
+        withSentOrderOpen(tx, id, async () =>
+          tx
+            .update(workingOrderLines)
+            .set({ unitPriceGross: 100 })
+            .where(eq(workingOrderLines.id, salad.id)),
+        ),
+      );
+    }
+    const next = await roundRequest(venue, id);
+    const park = randomUUID();
+    const allergy = {
+      party: {
+        answer: "allergies" as const,
+        guests: [{ who: "May", allergens: { milk: {} }, note: null }],
+      },
+      ticks: [{ line: { kind: "submitted" as const, groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+    };
+    const [target] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+    await parkOrder(deps(venue), venue.cfg, {
+      id: park,
+      operatorId: venue.operatorId,
+      zoneId: target!.zoneId!,
+      unplaced: true,
+      lines: next.lines,
+      allergy,
+    });
+    const read = (orderId: string) =>
+      withTransaction(venue.db, (tx) => VENUE_SERVICE.readPartyAllergy(tx, { orderId }));
+    expect(await read(park)).toMatchObject({
+      answer: "allergies",
+      ticks: [{ guestId: expect.any(String) }],
+    });
+    expect(await read(id)).toMatchObject({ answer: answered ? "none" : null });
+    if (choice === "invoice" || choice === "dining")
+      await venue.db
+        .update(workingOrders)
+        .set(
+          choice === "invoice"
+            ? {
+                invoiceType: "F1",
+                recipientTaxId: "B12345674",
+                recipientLegalName: "Lunch Ltd",
+                recipientAddress: "2 Main Street",
+                recipientCountryCode: "ES",
+              }
+            : { dining: "takeaway" },
+        )
+        .where(eq(workingOrders.id, park));
+    if (choice !== "unanswered" && choice !== "settled")
+      await venue.db
+        .update(workingOrders)
+        .set({ editorId: venue.adminId })
+        .where(eq(workingOrders.id, id));
+    const snapshot = async (orderId: string) => ({
+      order: (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, orderId)))[0]!,
+      lines: await orderLines(venue, orderId),
+      allergy: await read(orderId),
+      edit: await withTransaction(venue.db, (tx) => readBillEditState(tx, orderId)),
+    });
+    if (choice === "unanswered")
+      await venue.db
+        .update(workingOrders)
+        .set({ receiptLocale: "en-GB" })
+        .where(eq(workingOrders.id, park));
+    const source = await snapshot(park);
+    const destination = await snapshot(id);
+    if (answered) expect(destination.edit.editorId).not.toBe(venue.operatorId);
+    const move = (targetRevision: number) =>
+      send(venue.app, venue.cookie, "POST", `/api/bills/${park}/move`, {
+        partyId: null,
+        to: { counter: { zoneId: target!.zoneId } },
+        expectedEdits: [source.edit, destination.edit].sort((a, b) =>
+          a.billId.localeCompare(b.billId),
+        ),
+        placement: {
+          revision: source.order.revision,
+          targetBillId: id,
+          targetRevision,
+          guestCount: null,
+          lines: next.lines,
+        },
+      });
+    expect(await move(next.revision + 1)).toMatchObject({
+      status: 409,
+      json: { code: "working_order.out_of_date" },
+    });
+    expect(await snapshot(park)).toEqual(source);
+    expect(await snapshot(id)).toEqual(destination);
+    const result = await move(next.revision);
+    if (choice === "settled") {
+      expect(result.status).toBe(200);
+      const issued = await venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
+      expect(issued).toHaveLength(1);
+      expect(result.json).toMatchObject({
+        billId: id,
+        invoice: {
+          issuedAt: issued[0]!.issuedAt,
+          invoiceNumber: `A/${issued[0]!.invoiceNumber}`,
+          total: "21.00",
+        },
+      });
+      return;
+    }
+    if (choice === "unanswered") {
+      expect(result).toMatchObject({ status: 200, json: { billId: id, partyId: null } });
+      expect((await snapshot(park)).order.status).toBe("abandoned");
+      expect((await snapshot(id)).order.receiptLocale).toBe("en-GB");
+      const added = (await orderLines(venue, id)).slice(2);
+      expect(added).toMatchObject([{ name: "Croquettes", sentAt: expect.any(String) }]);
+      expect(await read(id)).toMatchObject({
+        answer: "allergies",
+        guests: [{ who: "May", allergens: { milk: {} } }],
+        ticks: [{ workingLineId: added[0]!.id }],
+      });
+      return;
+    }
+    expect(result).toMatchObject({
+      status: 409,
+      json: {
+        code:
+          choice === "invoice"
+            ? "bill.merge_invoice_choice_required"
+            : choice === "dining"
+              ? "order.dining_differs"
+              : answered
+                ? "bill.allergy_answered"
+                : "draft.taken_over",
+      },
+    });
+    expect(await snapshot(park)).toEqual(source);
+    expect(await snapshot(id)).toEqual(destination);
+  },
+);

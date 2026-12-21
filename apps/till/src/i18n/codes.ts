@@ -94,6 +94,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": galicianTableAllergies["allergy.invalid"],
   },
 
+  "bill.allergy_answered": {
+    en: "This order already has an allergy answer.",
+    es: "Este pedido ya tiene una respuesta sobre alergias.",
+    "ca-ES": "Aquesta comanda ja té una resposta sobre al·lèrgies.",
+    "gl-ES": "Este pedido xa ten unha resposta sobre alerxias.",
+  },
   "bill.unsent_dishes": {
     en: "This bill still has unsent dishes.",
     es: "Esta cuenta todavía tiene platos sin enviar.",

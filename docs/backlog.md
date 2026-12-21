@@ -496,6 +496,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   a dish from another menu when one offer matches the product and variant and the published
   allergens agree. Still to come are the order bar, adding to an open bill,
   moving dishes picked from a set menu and custom items before choosing a place.
+  The open bill picker still needs to handle pay-first tables with earlier unsent dishes
+  and confirmation after a counter dish’s menu period ends.
+  A2110 still needs a decision on combining a parked guest’s allergy with a named order that already has an allergy answer.
+  Held named counter orders are not yet a Send destination. Whether to send their own dishes too
+  remains open (Lane H, `receipts/a2110/7/held-named-probe.log`).
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 

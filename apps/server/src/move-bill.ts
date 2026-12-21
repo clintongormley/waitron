@@ -1,3 +1,4 @@
+import { carryMergeInvoice } from "./merge-invoice.js";
 import { expandPortionRows } from "./order-portions.js";
 import { needsMoving, tableInService } from "@waitron/db";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
@@ -14,20 +15,30 @@ import {
 import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { hasInvoice } from "./sent-order-open.js";
+
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import {
   readEditableOrder,
   refusePaymentInFlight,
-  requireEditableOrder,
+  refusePendingPartPayment,
 } from "./working-order-edit-state.js";
-import { placementLines } from "./placement-lines.js";
+import {
+  type ParkPlacement,
+  checkParkMerge,
+  requireParkEditors,
+  readPark,
+  appendParkToCounter,
+  appendParkToDraft,
+  placementLines,
+} from "./placement-lines.js";
 import { draftPricingLine, moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
@@ -89,7 +100,7 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
-  placement?: { revision: number; guestCount: number | null; lines: unknown };
+  placement?: ParkPlacement;
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
   allergy?: AllergyPatch;
@@ -102,6 +113,7 @@ export interface MoveBillOptions extends OtherPartyRead {
 }
 
 export interface MoveBillResult {
+  invoice?: import("./till-sale.js").TillSaleResult;
   partyId: string | null;
   billId: string;
 }
@@ -172,12 +184,7 @@ export async function previewBillMoveAllergy(
   };
 }
 
-/**
- * Move a whole bill to another party, a free table (a new party) or the counter, or a counter order
- * into a party. Both parties' revisions are checked before either the bill's or the table's own
- * state, so of two tills acting from one read the second is refused `party.out_of_date`; a
- * {@link ReopenedSource} bill's own party has no revision to check.
- */
+/** Check both party revisions first so a second till sees party.out_of_date. */
 export async function moveBill(
   tx: Transaction,
   cfg: OriginConfig,
@@ -240,42 +247,60 @@ async function moveBillOnce(
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
   if (placement) {
+    if (placement.targetBillId !== undefined) {
+      await refusePendingPartPayment(tx, [billId], "any");
+      await refuseBillWithPayments(tx, billId);
+      if (destination.kind === "party") {
+        const ids = await readPartyBillIds(tx, [destination.partyId]);
+        if (!ids.includes(placement.targetBillId))
+          throw new AppError("management.request_invalid", { field: "placement" });
+        const invoices = await checkParkMerge(tx, billId, placement.targetBillId);
+        await carryMergeInvoice(tx, placement.targetBillId, invoices);
+        const zone = await partyZone(tx, destination.partyId);
+        if (zone !== null && (await VENUE_SERVICE.resolveZoneContext(tx, zone)).tablePayFirst)
+          await assertBillHasNoUnsent(tx, placement.targetBillId);
+      }
+    }
     if (
       path.partyId !== null ||
-      destination.kind === "party" ||
-      destination.zoneId === null ||
+      (destination.kind === "party"
+        ? placement.targetBillId === undefined
+        : destination.zoneId === null ||
+          (destination.kind === "free" && placement.targetBillId !== undefined)) ||
       options.allergy !== undefined
     )
       throw new AppError("management.request_invalid", { field: "placement" });
-    if (await hasInvoice(tx, billId))
-      throw new AppError("meal_end.already_issued", { workingOrderId: billId });
-    await requireEditableOrder(tx, billId, placement.revision);
-    const [park] = await tx
-      .select({ unplaced: workingOrders.unplaced })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId));
-    if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
-      throw new AppError("management.request_invalid", { field: "placement" });
-    const { lines, parents } = await readEditableOrder(tx, billId);
-    parked = parents;
-    if (
-      lines.some(
-        (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
-      )
-    )
-      throw new AppError("ticket.already_fired", { workingOrderId: billId });
-    const discounted = lines.find((line) => line.adjusted);
-    if (discounted)
-      throw new AppError("line_recall.discounted", {
-        workingOrderId: billId,
-        lineId: discounted.id,
-      });
+    parked = await readPark(tx, billId, placement);
+    if (destination.kind === "counter" && placement.targetBillId !== undefined) {
+      const target = placement.targetBillId;
+      const { invoice } = await appendParkToCounter(
+        tx,
+        billId,
+        target,
+        destination.zoneId!,
+        parked,
+        options,
+        attendance,
+      );
+      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+      await tx
+        .update(workingOrders)
+        .set({ status: "abandoned", revision: movedRevision })
+        .where(eq(workingOrders.id, billId));
+      await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+      return { partyId: null, billId: target, invoice };
+    }
   }
-  const affected = [
-    billId,
-    ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),
-  ];
-  await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
+  const targetId = placement?.targetBillId;
+  if (targetId !== undefined) {
+    await requireParkEditors(tx, billId, targetId, options);
+  } else {
+    const affected = [
+      billId,
+      ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),
+    ];
+    await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
+  }
   const expectedEdit = options.expectedEdits.find((e) => e.billId === billId)!;
   const zoneId = destination.kind === "party" ? await partyZone(tx, destination.partyId) : null;
   const open = path.status === "open";
@@ -339,7 +364,32 @@ async function moveBillOnce(
     );
     await enqueueKitchenAllergyChanges(tx, cfg, changes);
   };
-  if (destination.kind === "counter" && placement && destination.zoneId !== null) {
+  if (destination.kind === "party" && placement?.targetBillId !== undefined) {
+    const { partyId } = destination;
+    const target = placement.targetBillId;
+    if (zoneId === null) throw new AppError("management.request_invalid", { field: "placement" });
+    await refuseReopenedBills(tx, [target]);
+    await refusePaymentInFlight(tx, [billId, target]);
+    await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, new Date(), options.zoneConfirmation);
+    const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, { orderId: billId });
+    const placed = await placementLines(tx, cfg.locale, zoneId, parked, placement.lines, ticks);
+    await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "combine", [billId]);
+    await moveAllergies(partyId);
+    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await appendParkToDraft(
+      tx,
+      partyId,
+      options.operatorId,
+      options.expectedEdits.find((e) => e.billId === target)!,
+      placed,
+      attendance?.recorder,
+    );
+    await tx
+      .update(workingOrders)
+      .set({ status: "abandoned", revision: movedRevision })
+      .where(eq(workingOrders.id, billId));
+    result = { partyId, billId: target };
+  } else if (destination.kind === "counter" && placement && destination.zoneId !== null) {
     await refusePaymentInFlight(tx, [billId]);
     const context = await VENUE_SERVICE.resolveZoneContext(tx, destination.zoneId);
     if (context.serviceMode === "table_tab")

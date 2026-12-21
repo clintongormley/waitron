@@ -220,11 +220,26 @@ export function moveCommand(personId: string, body: Record<string, unknown>): Mo
   if (partyId === null) command.partyId = null;
   if (body.placement !== undefined) {
     const placement = body.placement;
-    if (!hasExactly(placement, ["revision", "guestCount", "lines"])) throw invalid("placement");
+    const keys = ["revision", "guestCount", "lines"];
+    const targetKeys = ["targetBillId"];
+    if (hasExactly(body.to, ["counter"])) targetKeys.push("targetRevision");
+    if (!hasExactly(placement, keys) && !hasExactly(placement, [...keys, ...targetKeys]))
+      throw invalid("placement");
     command.placement = {
       revision: requireRevision(placement.revision),
       guestCount: requireGuestCountOrNull(placement.guestCount),
       lines: placement.lines,
+      ...("targetRevision" in placement
+        ? { targetRevision: requireRevision(placement.targetRevision) }
+        : {}),
+      ...("targetBillId" in placement
+        ? {
+            targetBillId: requireBodyUuid(
+              placement.targetBillId,
+              "placement.targetBillId",
+            ).toLowerCase(),
+          }
+        : {}),
     };
   }
   if (body.closedZoneId !== undefined)

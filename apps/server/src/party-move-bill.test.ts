@@ -25,6 +25,7 @@ import {
   printJobs,
   captureError,
   diningTables,
+  floorZones,
   ticketItems,
   workingOrderLines,
   workingOrders,
@@ -41,6 +42,8 @@ import { finishTable } from "./testing/party-close-fixture.js";
 import { moveGuests } from "./testing/table-action-fixture.js";
 import { switchOff } from "./testing/live-table.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { ensureOperator } from "./testing/cancel-line.js";
+import { saveDraftForTest, takeOverDraftForTest } from "./testing/draft-command-fixture.js";
 import { readDrafts } from "./order-drafts.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { createOpenOrder, parkOrder } from "./working-order-open.js";
@@ -1319,6 +1322,71 @@ describe("move a counter order into a party", () => {
     expect(await snapshot([], [id], [tableId])).toEqual(before);
   });
 
+  it.each([true, false])(
+    "protects a colleague's unsent dish on placement (pay first %s)",
+    async (payFirst) => {
+      const setPayFirst = (tablePayFirst: boolean) =>
+        inTx(v, (tx) =>
+          tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, v.tables.zoneId)),
+        );
+      await setPayFirst(payFirst);
+      try {
+        const tableId = await v.table(payFirst ? "Pay first with draft" : "Take over draft");
+        const { partyId, tabId } = await seat(v, tableId);
+        const colleague = randomUUID();
+        await inTx(v, async (tx) => {
+          await ensureOperator(tx, colleague);
+          await saveDraftForTest(tx, partyId, colleague, {
+            billId: tabId,
+            draftId: null,
+            revision: 0,
+            lines: [{ menuItemId: v.item("Paella"), quantity: "1" }],
+          });
+        });
+        const id = randomUUID();
+        const lines = [{ menuItemId: v.item("Paella"), quantity: "1.000" }];
+        await parkOrder({ db: v.db }, v.cfg, {
+          id,
+          unplaced: true,
+          operatorId: OPERATOR,
+          zoneId: v.tables.zoneId,
+          lines,
+        });
+        const read = async () => ({
+          orders: await snapshot([partyId], [id, tabId]),
+          drafts: await inTx(v, (tx) => readDrafts(tx, partyId)),
+        });
+        const before = await read();
+        const placement = {
+          revision: (await billRow(v, id)).revision,
+          guestCount: null,
+          lines,
+          targetBillId: tabId,
+        };
+        await expect(move(id, { tableId }, { partyId: null, placement })).rejects.toMatchObject({
+          code: payFirst ? "bill.unsent_dishes" : "draft.taken_over",
+          params: { billId: tabId },
+        });
+        expect(await read()).toEqual(before);
+        if (payFirst) return;
+        const earlier = before.drafts[0]!;
+        await inTx(v, (tx) =>
+          takeOverDraftForTest(tx, partyId, earlier.id, OPERATOR, earlier.revision),
+        );
+        expect(await move(id, { tableId }, { partyId: null, placement })).toMatchObject({
+          partyId,
+          billId: tabId,
+        });
+        const [combined] = (await read()).drafts;
+        expect(combined!.lines).toMatchObject([earlier.lines[0]!, lines[0]!]);
+        expect(combined!.lines[1]!.id).not.toBe(earlier.lines[0]!.id);
+        expect((await billRow(v, id)).status).toBe("abandoned");
+      } finally {
+        await setPayFirst(false);
+      }
+    },
+  );
+
   it("seats an unplaced basket as an editable draft and keeps the part payment until Send", async () => {
     const tableId = await v.table("Table destination");
     const id = randomUUID();
@@ -1338,6 +1406,29 @@ describe("move a counter order into a party", () => {
       guestCount: 3,
       lines: [{ menuItemId: v.item("Tarta"), quantity: "1", note: "Warm" }],
     };
+    const occupied = await v.table("Table with open bill");
+    const table = await seat(v, occupied);
+    await order(v, table.tabId, "Burger");
+    const counter = await counterOrder(v, "Flan");
+    const read = () => snapshot([table.partyId], [id, table.tabId, counter]);
+    const before = await read();
+    for (const [targetBillId, to, menuItemId] of [
+      [counter, { counter: { zoneId: v.counter.zoneId } }, v.counterItem("Tarta")],
+      [table.tabId, { tableId: occupied }, v.item("Tarta")],
+    ] as const) {
+      await expect(
+        move(id, to, {
+          partyId: null,
+          placement: {
+            ...placement,
+            guestCount: null,
+            targetBillId,
+            lines: [{ menuItemId, quantity: "1", note: "Warm" }],
+          },
+        }),
+      ).rejects.toMatchObject({ code: "bill.payments_received", params: { workingOrderId: id } });
+      expect(await read()).toEqual(before);
+    }
     const options = { partyId: null, otherPartyId: null, placement };
     await expect(
       move(id, { tableId }, { ...options, placement: { ...placement, revision: revision + 1 } }),

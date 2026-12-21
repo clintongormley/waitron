@@ -2208,3 +2208,12 @@ it.each([
   expect(codeMessage(code, "en")).toBe(english);
   expect(codeMessage(code, "es")).toBe(spanish);
 });
+
+it("explains why a named order cannot take a parked allergy", () => {
+  expect(codeMessage("bill.allergy_answered", "en")).toBe(
+    "This order already has an allergy answer.",
+  );
+  expect(codeMessage("bill.allergy_answered", "es")).toBe(
+    "Este pedido ya tiene una respuesta sobre alergias.",
+  );
+});
