@@ -4319,7 +4319,7 @@ export const es: Record<StringKey, string> = {
   "station.state.preparing": "Preparando",
   "pass.card_fired": "{card} en marcha",
   "pass.undo_fire_printer":
-    "No se ha deshecho Marchar porque una impresora que recibió la comanda está desactivada o eliminada.",
+    "No se ha deshecho Marchar porque una impresora que recibió el pedido está desactivada o eliminada.",
   "station.card_moved": "{card} ha pasado a {state}",
   "station.order_changed": "El pedido ha cambiado.",
   "station.state.ready": "Listo",
