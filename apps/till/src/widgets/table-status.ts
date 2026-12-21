@@ -70,7 +70,9 @@ export const tableWarningBandStyles = css`
     inset-block-start: 50%;
     transform: translateY(-50%);
   }
-  /* The order pane clips anything above its first warning. */
+  .dismissible-warning > wt-icon-button:is(:focus-within, :hover) {
+    z-index: 1;
+  }
   :host(till-floor-screen) .dismissible-warning > wt-icon-button {
     --wt-icon-tooltip-above: 1;
   }
