@@ -242,6 +242,37 @@ function thrown(attempt: () => unknown): unknown {
 }
 
 describe("A773 pass release: set and stamps", () => {
+  it("keeps the previous queue time and only this Fire's jobs on the box for Undo", async () => {
+    const f = await hotAndCold();
+    const ask = askOf((await toFire(f.hot))[0]!);
+    const [before] = await rows([f.burger]);
+    const jobs = await jobCount();
+    vi.setSystemTime(new Date(LATER));
+    const answer = { releasedTicketItemIds: [f.burger] };
+    expect(await release(f.venue, f.hot, ask)).toEqual(answer);
+    expect(await release(f.venue, f.hot, ask)).toEqual(answer);
+    await withTransaction(db, async (tx) => {
+      const printedJobs = await tx
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .orderBy(sql`rowid`);
+      const jobIds = printedJobs.slice(jobs).map((job) => job.id);
+      expect(jobIds.length).toBeGreaterThan(0);
+      const [command] = await tx
+        .select()
+        .from(serviceCommands)
+        .where(eq(serviceCommands.submissionId, ask.submissionId));
+      expect(command!.result.value).toMatchObject({
+        ...answer,
+        move: {
+          at: LATER,
+          jobIds,
+          before: [{ id: f.burger, queuedAt: before!.queuedAt, moveCount: before!.moveCount }],
+        },
+      });
+    });
+  });
+
   it("releases disjoint sets from a hot and a cold pass on one zone", async () => {
     const f = await hotAndCold();
     const [hotCard] = await toFire(f.hot);

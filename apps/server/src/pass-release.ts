@@ -82,7 +82,7 @@ export async function releasePassItems(
     ask.target.kind === "group"
       ? { kind: "party", partyId: ask.target.partyId }
       : { kind: "bill", workingOrderId: ask.target.workingOrderId };
-  return runServiceCommand(
+  const { releasedTicketItemIds } = await runServiceCommand(
     tx,
     scope,
     ask.submissionId,
@@ -96,6 +96,7 @@ export async function releasePassItems(
     },
     () => release(tx, cfg, by, passScopeOf(screen), ask, asked, attendance),
   );
+  return { releasedTicketItemIds };
 }
 
 /** D47, D49 to D52: the staleness checks, the write, the paper and the person's kitchen work. */
@@ -107,7 +108,7 @@ async function release(
   ask: PassReleaseAsk,
   asked: readonly string[],
   attendance: OrderAttendance | undefined,
-): Promise<PassReleaseResult> {
+) {
   const cardRows = await readPassCardRows(tx, ask.target);
   const offered = passCardRelease(ask.target, cardRows, passScope);
   if (
@@ -118,6 +119,14 @@ async function release(
   )
     throw stale();
 
+  const before = await tx
+    .select({
+      id: ticketItems.id,
+      queuedAt: ticketItems.queuedAt,
+      moveCount: ticketItems.moveCount,
+    })
+    .from(ticketItems)
+    .where(inIds(ticketItems.id, asked));
   const at = nowIso();
   const released = await tx
     .update(ticketItems)
@@ -125,7 +134,7 @@ async function release(
     .where(and(inArray(ticketItems.id, offered.ticketItemIds), requestedItem()))
     .returning({ id: ticketItems.id });
   if (released.length !== offered.ticketItemIds.length) throw stale();
-  await printRelease(tx, cfg, ask.target, cardRows, offered.ticketItemIds);
+  const jobIds = await printRelease(tx, cfg, ask.target, cardRows, offered.ticketItemIds);
   const releasedIds = new Set(offered.ticketItemIds);
   await captureKitchenActivity(
     tx,
@@ -134,7 +143,7 @@ async function release(
     cardRows.filter((row) => releasedIds.has(row.item.id)).map((row) => row.orderId),
     ask.submissionId,
   );
-  return { releasedTicketItemIds: offered.ticketItemIds };
+  return { releasedTicketItemIds: offered.ticketItemIds, move: { before, at, jobIds } };
 }
 
 /** One ticket per bill at each output (D50). Read after the release stamp so allergy notices lose HOLD. */
@@ -144,7 +153,8 @@ async function printRelease(
   target: PassTarget,
   cardRows: readonly PassRow[],
   releasedIds: readonly string[],
-): Promise<void> {
+): Promise<string[]> {
+  const jobIds: string[] = [];
   const ids = new Set(releasedIds);
   const fire =
     target.kind === "group"
@@ -177,8 +187,9 @@ async function printRelease(
     byOrder.set(row.orderId, items);
   }
   for (const [orderId, items] of byOrder)
-    await enqueueKitchenTickets(tx, cfg, orderId, items, { fire });
+    await enqueueKitchenTickets(tx, cfg, orderId, items, { fire, jobIds });
   await notifyKitchenAllergyDestination(tx, cfg, releasedIds);
+  return jobIds;
 }
 
 const invalid = (field: string) => new AppError("management.request_invalid", { field });
