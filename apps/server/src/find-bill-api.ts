@@ -1,13 +1,17 @@
 import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
 import { profileAllows } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
-import { findTransactionsRelation, readFindTransactions } from "./find-bill-transactions.js";
+import {
+  findTransactionsRelation,
+  keptTipRelation,
+  readFindTransactions,
+} from "./find-bill-transactions.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
@@ -21,9 +25,12 @@ export async function readFindBillOptions(
   tx: Transaction,
   inZones?: OrderZoneCondition,
 ): Promise<FindBillOptions> {
+  const staff = (
+    relation: SQL,
+  ) => sql`select operator_id as id,coalesce(staff_name,operator_id) as name
+    from (${relation} select operator_id,staff_name from transactions) where operator_id is not null`;
   const { rows: transactionStaff } = await tx.execute<{ id: string; name: string }>(
-    sql`${findTransactionsRelation(inZones)} select distinct operator_id as id,coalesce(staff_name,operator_id) as name
-    from transactions where operator_id is not null order by name,id`,
+    sql`${staff(findTransactionsRelation(inZones))} union ${staff(keptTipRelation(inZones))} order by name,id`,
   );
   const { timeZone } = await readVenueClock(tx);
   return { timeZone, transactionStaff };

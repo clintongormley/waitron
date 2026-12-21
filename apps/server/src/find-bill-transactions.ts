@@ -105,12 +105,17 @@ const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_ea
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
-function keptTipRelation(inZones?: OrderZoneCondition): SQL {
+export function keptTipRelation(inZones?: OrderZoneCondition): SQL {
   return sql`with shares as (
     select bp.working_order_id, k.kept_by, k.kept_at,
       row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
     from bill_kept_tips k join bill_payments bp on bp.id = k.bill_payment_id
+  ), bill_methods as (
+    select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
+    from bill_payments bp left join payments pay on bp.method = 'card'
+      and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
+    where bp.state = 'received'
   ), transactions as (
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
       k.kept_at as issued_at, null as invoice_number, 'tip' as type, null as customer_name,
@@ -119,7 +124,9 @@ function keptTipRelation(inZones?: OrderZoneCondition): SQL {
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
       wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||
         coalesce(${tableNames},'') as order_search,
-      '[]' as methods, null as card_search
+      (select json_group_array(json_object('method',m.method,'last4',m.last4) order by m.method,m.last4)
+        from bill_methods m where m.working_order_id = wo.id) as methods,
+      (select group_concat(m.last4,' ') from bill_methods m where m.working_order_id = wo.id) as card_search
     from shares k join working_orders wo on wo.id = k.working_order_id
     left join persons person on person.id = k.kept_by
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
@@ -249,6 +256,9 @@ export async function readFindTransactions(
     amount === null
       ? sql`null`
       : sql`case when abs(r.amount_cents) = ${amount.cents} then 'amount'
+          when r.type = 'tip' and exists(select 1 from bill_payments bp
+            where bp.working_order_id = r.working_order_id and bp.state = 'received'
+              and bp.applied + bp.tip = ${amount.cents}) then 'payment'
           when r.refund_id is null and exists(select 1 from tenders t
             where t.sale_id = r.sale_id and t.amount = ${amount.cents}) then 'payment' end`;
   const words =

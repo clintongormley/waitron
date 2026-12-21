@@ -27,6 +27,7 @@ import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import { readFindBillOptions } from "./find-bill-api.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import {
@@ -1453,8 +1454,9 @@ it("finds one kept tip across two payments without an invoice, within zone and s
       await post("payments", {
         kind: "contribution",
         amount,
-        method: "cash",
-        tendered: amount,
+        ...(amount === "3.00"
+          ? { method: "cash", tendered: amount }
+          : { method: "card", entry: "manual" }),
         applied: amount,
         tip: "0.00",
       }),
@@ -1464,7 +1466,29 @@ it("finds one kept tip across two payments without an invoice, within zone and s
     status: 200,
   });
   expect(await post("overpaid/keep-as-tip", { overpaid: "5.00" })).toMatchObject({ status: 200 });
+  await inTx(venue, (tx) =>
+    tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, tabId)),
+  );
   const type = "overpaid";
+  expect.soft(await list({ type, q: "0091" })).toMatchObject({
+    total: 1,
+    rows: [
+      {
+        methods: [
+          { method: "card", last4: "0091" },
+          { method: "cash", last4: null },
+        ],
+      },
+    ],
+  });
+  expect
+    .soft(await list({ type, q: "€3.00" }))
+    .toMatchObject({ total: 1, rows: [{ amountMatch: "payment" }] });
+  const options = await inTx(venue, (tx) => readFindBillOptions(tx));
+  expect.soft(options.transactionStaff.map((p) => p.id)).toContain(venue.operatorId);
+  expect(
+    (await inTx(venue, (tx) => readFindBillOptions(tx, () => sql`0`))).transactionStaff,
+  ).toEqual([]);
   expect(await list({ type, q: "€5.00" })).toMatchObject({
     total: 1,
     rows: [
