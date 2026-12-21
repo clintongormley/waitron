@@ -26,6 +26,7 @@ afterEach(async () => {
 const dishes = Array.from({ length: 16 }, (_, n) =>
   row(`l-${n}`, `Dish ${n}`, "1.000", { lineNo: n + 1 }),
 );
+const lowRow = dishes.length - 2;
 const withGroup = (n: number) =>
   dishes.map((dish, index) => (index === n ? { ...dish, quantity: "3.000" } : dish));
 const panel = (el: TillTableOrderScreen) =>
@@ -104,33 +105,33 @@ it.each([
   [844, 209],
 ])("keeps a sent sheet opened low in the list inside Order at %i × %i", async (width, height) => {
   const { el, host } = await onOrder(width, height);
-  await lastShowing(el, host, 8);
+  await lastShowing(el, host, lowRow);
   const scroll = host.scrollTop;
-  await open(el, host, 8);
-  await expectInOrder(el, 8);
+  await open(el, host, lowRow);
+  await expectInOrder(el, lowRow);
   expect(host.scrollTop).toBe(scroll);
-  expect(sentRow(el, 8).querySelector("[data-sent-serve]")).toBeVisible();
+  expect(sentRow(el, lowRow).querySelector("[data-sent-serve]")).toBeVisible();
 });
 
 it("keeps the open sent sheet in the order column when the handheld turns sideways", async () => {
   const { el, host } = await onOrder(390, 844);
-  await lastShowing(el, host, 8);
-  await open(el, host, 8);
-  await expectInOrder(el, 8);
+  await lastShowing(el, host, lowRow);
+  await open(el, host, lowRow);
+  await expectInOrder(el, lowRow);
   await page.viewport(844, 390);
   await resized(el);
   await panel(el).updateComplete;
   expect(el.wide).toBe(true);
-  await expectInOrder(el, 8);
+  await expectInOrder(el, lowRow);
 });
 
 it("opens a low grouped dish without expanding the portions in the order", async () => {
-  const { el, host } = await onOrder(390, 844, withGroup(8));
-  await lastShowing(el, host, 8);
-  await open(el, host, 8);
-  await expectInOrder(el, 8);
+  const { el, host } = await onOrder(390, 844, withGroup(lowRow));
+  await lastShowing(el, host, lowRow);
+  await open(el, host, lowRow);
+  await expectInOrder(el, lowRow);
   expect(panel(el).renderRoot.querySelector("[data-sent-portion]")).toBeNull();
-  expect(sentRow(el, 8).querySelector("[data-sent-serve=rest]")?.textContent?.trim()).toBe(
+  expect(sentRow(el, lowRow).querySelector("[data-sent-serve=rest]")?.textContent?.trim()).toBe(
     "Serve 3",
   );
 });

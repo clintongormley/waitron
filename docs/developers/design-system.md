@@ -1347,7 +1347,7 @@ keeps the action, its checked state and focus. A busy choice is `aria-disabled="
 `wt-stepper variant="portion"` in the `stepper` slot, with a translated `formatCount(value, max)`.
 On the till, pass the result of `dishQuantityText` as `label` and leave `quantity` empty.
 This keeps the count or measure with the last word of the dish name.
-A row with a blank `quantity` drops its quantity column; set `keep-quantity-column` to keep it empty.
+A row with a blank `quantity` drops its quantity column.
 Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
 `display-only` row marked `highlighted`, which keep their lifted colour.
 Set `--wt-dish-pick-row-indent` on the row to move its content in from the start by that length.

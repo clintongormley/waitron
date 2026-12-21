@@ -343,7 +343,6 @@ it("A1913: a list of only set menus with no count draws no empty count column", 
   )!;
   await Promise.all([menuRow.updateComplete, row(6).updateComplete]);
   for (const shown of [menuRow, row(6)]) {
-    expect(shown.keepQuantityColumn).toBe(false);
     expect(shown.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(true);
   }
 });

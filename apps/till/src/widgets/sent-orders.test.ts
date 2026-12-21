@@ -2182,8 +2182,8 @@ it("combines covered soups of the same type but separates a surcharge and anothe
   const el = await mount(data, { lines, setMenus });
   expect(shownLines(el, "data-fired-line")).toEqual([
     ["soup-one", "Soup × 3 menu", "€0.00"],
-    ["soup-special", "Soup menu", "€0.00"],
     ["soup-surcharge", "Soup +€5.00", "€5.00"],
+    ["soup-special", "Soup menu", "€0.00"],
   ]);
 });
 

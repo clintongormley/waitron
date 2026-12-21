@@ -90,21 +90,18 @@ test("a row shows its quantity only when it has one", async () => {
   expect(quantity.hidden).toBe(true);
 });
 
-test("a blank quantity keeps its column when asked, so the label lines up with a row counting 1", async () => {
+test("a blank quantity leaves more room for the label", async () => {
   await mount(
     '<div style="inline-size: 360px">' +
       '<wt-dish-pick-row label="Paella" quantity="1" amount="€12.00"></wt-dish-pick-row>' +
-      '<wt-dish-pick-row keep-quantity-column label="Daily menu" amount="€15.00"></wt-dish-pick-row>' +
       '<wt-dish-pick-row label="Tarta" amount="€4.00"></wt-dish-pick-row>' +
       "</div>",
   );
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
-  const [counted, kept, blank] = rows.map((row) => row.shadowRoot!);
+  const [counted, blank] = rows.map((row) => row.shadowRoot!);
   const left = (root: ShadowRoot) =>
     root.querySelector("#dish-label")!.getBoundingClientRect().left;
-  expect(kept!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(false);
-  expect(left(kept!)).toBe(left(counted!));
   expect(blank!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(true);
   expect(left(blank!)).toBeLessThan(left(counted!));
 });

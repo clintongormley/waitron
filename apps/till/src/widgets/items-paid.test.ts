@@ -185,7 +185,6 @@ it("A1913: draws a set menu still owed with no count of one, its name in the oth
   ]);
   await Promise.all(rows.map((row) => row.updateComplete));
   const [daily, , beer] = rows;
-  expect(daily!.keepQuantityColumn).toBe(false);
   const left = (row: Element) =>
     row.shadowRoot!.querySelector("#dish-label")!.getBoundingClientRect().left;
   expect(left(daily!)).toBeCloseTo(left(beer!), 1);
@@ -221,11 +220,7 @@ it("A1913: hides the count column when a set menu of one is all that is still ow
   render(html`${result.content}`, host);
   const daily = host.querySelector(".items-paid-remaining")!.querySelector("wt-dish-pick-row")!;
   await daily.updateComplete;
-  expect([daily.label, daily.quantity, daily.keepQuantityColumn]).toEqual([
-    "Daily menu",
-    "",
-    false,
-  ]);
+  expect([daily.label, daily.quantity]).toEqual(["Daily menu", ""]);
   expect(daily.shadowRoot!.querySelector("#dish-quantity")!.hasAttribute("hidden")).toBe(true);
 });
 
