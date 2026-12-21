@@ -1,3 +1,4 @@
+import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import {
@@ -145,6 +146,24 @@ export class FinishTable {
     this.#finishOpening?.controller.abort();
     this.#finishOpening = undefined;
     this.host.finishingTable = null;
+  }
+
+  async keepFromBill(ask: KeepAsTipAsk): Promise<void> {
+    const asked = this.host.billComposition([]);
+    if (!(await this.host.keepTip(ask))) return;
+    const screen = this.host.renderRoot.querySelector("till-table-order-screen");
+    if (
+      screen &&
+      asked &&
+      this.host.finishCurrent(asked) &&
+      this.host.orderShowing() &&
+      this.host.readError() === undefined &&
+      this.host.partyBills.some(
+        (bill) => bill.workingOrderId === asked.billId && bill.status === "settled",
+      ) &&
+      paidTableFoot(screen, screen.draftStore ?? null)
+    )
+      await this.onFinishTable();
   }
 
   async onFinishTable(): Promise<void> {

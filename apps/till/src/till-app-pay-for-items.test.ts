@@ -3906,6 +3906,67 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(billRefundWindow(el)).toBeNull();
   });
 
+  it.each(["last bill", "unread orders", "another bill due"])(
+    "Keep as tip checks the table before finishing: %s",
+    async (scenario) => {
+      let kept = false;
+      const finishTable = vi.fn().mockResolvedValue(undefined);
+      const { el } = await mountApp({
+        readCurrentOrders:
+          scenario === "unread orders"
+            ? vi.fn().mockRejectedValue(new Error("offline"))
+            : vi.fn().mockResolvedValue({
+                revision: 1,
+                hasGroups: false,
+                nextDisplayNumber: 1,
+                retainedCourses: [],
+                reminder: null,
+                groups: [],
+                ungrouped: [],
+              }),
+        finishTable,
+        getPartyBills: vi.fn(async () => [
+          kept
+            ? billOf({ total: "10.00", outstanding: "0.00", status: "settled", hasPayments: true })
+            : overpaidRow,
+          ...(scenario === "another bill due"
+            ? [
+                billOf({
+                  workingOrderId: "wo-check",
+                  billNumber: 2,
+                  total: "3.00",
+                  outstanding: "3.00",
+                }),
+              ]
+            : []),
+        ]),
+        getBillBalance: vi.fn().mockResolvedValue(tippableBalance),
+        keepOverpaidAsTip: vi.fn(async () => {
+          kept = true;
+          return balanceOf({
+            status: "settled",
+            total: "10.00",
+            received: "10.00",
+            outstanding: "0.00",
+            tips: "5.00",
+          });
+        }),
+      });
+      const order = await openTable(el, ["payment.take"]);
+      await flush(el);
+      order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+      await flush(el, 8);
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      if (scenario !== "last bill") {
+        expect(order.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
+        expect(finishTable).not.toHaveBeenCalled();
+        return;
+      }
+      expect(finishTable).toHaveBeenCalledOnce();
+      expect(finishTable.mock.calls[0]![0]).toBe("v1");
+    },
+  );
+
   it("Keep as tip sends a fresh submission id and shows the bill paid", async () => {
     let kept = false;
     const getPartyBills = vi.fn(async () => [
