@@ -451,7 +451,7 @@ export async function refundBookingPayment(
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
   });
-  return credited.map((each) => ({ saleId: each.saleId, emailed: each.emailed }));
+  return credited.map(({ saleId, invoiceNumber, emailed }) => ({ saleId, invoiceNumber, emailed }));
 }
 
 export async function completeBooking(tx: Transaction, id: string): Promise<void> {

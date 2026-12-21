@@ -975,20 +975,37 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(await statusOf(cancelled.bookingId)).toBe("booked");
     const before = written();
 
-    expect(
-      await post(`/management-api/bookings/${noShow.bookingId}/no-show`, {
-        payments: await shownFor([noShow.advanceSaleId, noShowWaiting!]),
-        deposit: "keep",
-      }),
-    ).toEqual({ status: 200, json: { correctives: [{ saleId: noShowWaiting, emailed: false }] } });
-    expect(
-      await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, {
-        payments: await shownFor([cancelled.advanceSaleId, cancelledWaiting!]),
-        deposit: "keep",
-      }),
-    ).toEqual({
+    const numberOf = async (advanceSaleId: string) => {
+      const [filed] = await outcomesOf(advanceSaleId);
+      return `R/${(await correctiveOf(filed!.correctiveSaleId!)).invoiceNumber}`;
+    };
+    const noShowAnswer = await post(`/management-api/bookings/${noShow.bookingId}/no-show`, {
+      payments: await shownFor([noShow.advanceSaleId, noShowWaiting!]),
+      deposit: "keep",
+    });
+    expect(noShowAnswer).toEqual({
       status: 200,
-      json: { correctives: [{ saleId: cancelledWaiting, emailed: false }] },
+      json: {
+        correctives: [
+          { saleId: noShowWaiting, invoiceNumber: await numberOf(noShowWaiting!), emailed: false },
+        ],
+      },
+    });
+    const cancelAnswer = await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, {
+      payments: await shownFor([cancelled.advanceSaleId, cancelledWaiting!]),
+      deposit: "keep",
+    });
+    expect(cancelAnswer).toEqual({
+      status: 200,
+      json: {
+        correctives: [
+          {
+            saleId: cancelledWaiting,
+            invoiceNumber: await numberOf(cancelledWaiting!),
+            emailed: false,
+          },
+        ],
+      },
     });
 
     expect(written()).toEqual({

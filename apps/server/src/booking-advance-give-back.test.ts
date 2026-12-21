@@ -200,10 +200,17 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
     const credited = await giveBack(party.advanceSaleId, payment);
 
     expect(credited).toEqual([
-      { saleId: party.advanceSaleId, correctiveSaleId: expect.any(String), emailed: false },
+      {
+        saleId: party.advanceSaleId,
+        correctiveSaleId: expect.any(String),
+        invoiceNumber: expect.any(String),
+        emailed: false,
+      },
     ]);
     const correctiveId = credited[0]!.correctiveSaleId;
-    expect(await correctiveOf(correctiveId)).toMatchObject({
+    const corrective = await correctiveOf(correctiveId);
+    expect(credited[0]!.invoiceNumber).toBe(`R/${corrective.invoiceNumber}`);
+    expect(corrective).toMatchObject({
       correctsSaleId: party.advanceSaleId,
       total: -4000,
       source: "dashboard",
@@ -242,7 +249,9 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
 
     const [credited] = await giveBack(party.advanceSaleId, payment);
 
-    expect(await correctiveOf(credited!.correctiveSaleId)).toMatchObject({
+    const corrective = await correctiveOf(credited!.correctiveSaleId);
+    expect(credited!.invoiceNumber).toBe(`FR/${corrective.invoiceNumber}`);
+    expect(corrective).toMatchObject({
       correctsSaleId: party.advanceSaleId,
       total: -100000,
       correctionReason: "article_80",
@@ -448,9 +457,19 @@ describe("Refund… through the bookings route", () => {
       { amount, invoiceNumber },
     );
 
+    const [filed] = await outcomesOf(party.advanceSaleId);
+    const corrective = await correctiveOf(filed!.correctiveSaleId!);
     expect(res).toEqual({
       status: 200,
-      json: { correctives: [{ saleId: party.advanceSaleId, emailed: false }] },
+      json: {
+        correctives: [
+          {
+            saleId: party.advanceSaleId,
+            invoiceNumber: `R/${corrective.invoiceNumber}`,
+            emailed: false,
+          },
+        ],
+      },
     });
     expect(await outcomesOf(party.advanceSaleId)).toMatchObject([
       { outcome: "given_back", amount: 4000 },

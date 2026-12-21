@@ -1127,7 +1127,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
         invoiceNumber,
       });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+      });
       expect(filings).toEqual(["withIssuance"]);
       expect(core.credited).toEqual([
         {
@@ -1141,16 +1143,18 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       expect(await statusOf()).toBe("booked");
     });
 
-    it("answers whether each corrective's email went, as core reports it", async () => {
+    it("answers each corrective's number and whether its email went, as core reports them", async () => {
       const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
       const credit = core.bookingAdvances.creditBookingAdvances;
       core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
-        (await credit(tx, req)).map((each) => ({ ...each, emailed: true }));
+        (await credit(tx, req)).map((each) => ({ ...each, invoiceNumber: "FR/9", emailed: true }));
       const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, {
         amount: payments[0]!.amount,
         invoiceNumber: payments[0]!.invoiceNumber,
       });
-      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: true }] });
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "FR/9", emailed: true }],
+      });
     });
 
     it("a second press answers 409 advance.not_waiting and credits nothing more", async () => {

@@ -60,7 +60,9 @@ const ANA: Booking = {
   payments: [S4],
 };
 
-const NOTHING_EMAILED: CloseAnswer = { correctives: [{ saleId: "sale-s4", emailed: false }] };
+const NOTHING_EMAILED: CloseAnswer = {
+  correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }],
+};
 const REFUNDED_S4: BookingPayment = {
   ...S4,
   waiting: false,
@@ -204,7 +206,8 @@ describe("the refund dialog", () => {
     expect(dialog.heading).toBe("Refund deposit");
     expect(dialog.getAttribute("size")).toBe("compact");
     expect(text(el)).toContain("€40.00 goes back to Ana Lopez.");
-    expect(text(el)).toContain("The guest is emailed a corrected receipt.");
+    expect(text(el)).toContain("The corrected receipt will be emailed to the customer.");
+    expect(text(el)).not.toContain("Find a bill");
     expect(names(el)).toEqual(["Back", "Cash refund €40.00"]);
     const [back, cash] = buttons(el);
     expect(back!.getAttribute("slot")).toBe("cancel");
@@ -440,14 +443,14 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(listRefusal(el)?.message).toBe("Corrected receipt: not sent");
+    expect(listRefusal(el)?.message).toBe("Corrected receipt R/7 for Ana Lopez: not sent");
   });
 
   it("that went shows nothing", async () => {
     const api = stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }], {
-      giveBackBookingPayment: vi
-        .fn()
-        .mockResolvedValue({ correctives: [{ saleId: "sale-s4", emailed: true }] }),
+      giveBackBookingPayment: vi.fn().mockResolvedValue({
+        correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: true }],
+      }),
     });
     const el = await mount(api);
     await openRefund(el);
