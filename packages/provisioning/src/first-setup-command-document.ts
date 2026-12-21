@@ -164,7 +164,6 @@ export function createFirstSetupCommandDelivery(options: {
       path: string,
       locale: "en" | "es",
     ) {
-      options.recoveryDelivery.invalidate(owner.attemptId);
       const state = await options.owner.authorize(owner);
       options.assertSelection(state);
       if (state.status !== "consumption-intent" || !["en", "es"].includes(locale)) refuse();
@@ -242,26 +241,20 @@ export function createFirstSetupCommandDelivery(options: {
         documentDigest: digest(document.bytes),
         statement: document.statement,
       };
-      await options.recoveryDelivery.registerRecoveryDocumentDelivery(owner, reference);
       io.stdout(`Recovery pack: ${output}`);
       const kept = (await io.prompt("Have you kept this recovery pack? [y/N]: "))
         .trim()
         .toLowerCase();
       await options.owner.authorize(owner);
       if (kept !== "y" && kept !== "yes") return { status: "cancelled" as const };
-      const { statement: _, ...publicReference } = reference;
-      void _;
       const confirmation = await options.owner.reconfirm(
         owner,
         await io.promptSecret("Confirm setup password: "),
         "activation",
       );
       if (digest(await readSaved(output)) !== reference.documentDigest) refuse();
-      await options.recoveryDelivery.confirmRecoveryDocumentKept(
-        owner,
-        { ...publicReference, kept: true },
-        confirmation,
-      );
+      await options.owner.consumeReconfirmation(owner, confirmation, "activation");
+      await options.recoveryDelivery.registerRecoveryDocumentDelivery(owner, reference);
       return { status: "ready" as const };
     },
   };

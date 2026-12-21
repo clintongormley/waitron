@@ -383,8 +383,6 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
         const owner = prepared.owner;
         const destination = values["recovery-pdf"];
         const deployment = deps.firstSetupDeployment?.({ runtime, db: target, node });
-        // Asked before the recovery pack: the kept-pack confirmation lasts five minutes, and only
-        // the clock check and activation follow it.
         if (values["test-fiscal"]) {
           if (deployment?.runReadiness === undefined) throw new AppError("setup.not_ready", {});
           const answer = (await deps.io.prompt("Send a preproduction fiscal test? [y/N]: "))

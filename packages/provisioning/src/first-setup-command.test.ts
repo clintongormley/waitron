@@ -767,12 +767,10 @@ it("a module's last check before activation relays its question and refuses a ne
   );
 });
 
-it("an expired kept grant cannot authorize resumption", async () => {
+it("the command can check its saved delivery after five minutes", async () => {
   const f = await resumptionFixture();
   vi.advanceTimersByTime(300001);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).resolves.toBeUndefined();
 });
 
 it("a changed staged key cannot authorize resumption with the original kept document", async () => {
@@ -783,7 +781,7 @@ it("a changed staged key cannot authorize resumption with the original kept docu
     stage.masterKeyCheckValue === "0".repeat(64) ? "1".repeat(64) : "0".repeat(64);
   await mkdir(dirname(path), { recursive: true });
   await updateSetupFlowSection(join(f.root, "state"), "nodeKey", () => stage);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).rejects.toMatchObject({
     code: "setup.not_ready",
   });
 });

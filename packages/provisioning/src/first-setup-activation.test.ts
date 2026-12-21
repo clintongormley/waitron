@@ -147,7 +147,14 @@ async function fixture(kept = true) {
       return checked.venue;
     },
   );
-  const deps = { provision, check, assertReady, confirmCommitted, publish };
+  const deps = {
+    delivery: "command" as const,
+    provision,
+    check,
+    assertReady,
+    confirmCommitted,
+    publish,
+  };
   const owner = prepared.owner;
   const digest = "a".repeat(64);
   const activate = (publicationDigest = digest) =>
@@ -159,8 +166,9 @@ async function fixture(kept = true) {
   return { root, runtime, owner, digest, deps, states, activate, recover, io };
 }
 
-it("commits a real prepared hour only after kept consent and publishes its checked result", async () => {
+it("publishes the checked command result even five minutes after delivery", async () => {
   const f = await fixture();
+  vi.advanceTimersByTime(300001);
   const result = await f.activate();
   const state = (await f.runtime.store.read())!;
   expect(state.status).toBe("committed");
@@ -197,7 +205,7 @@ it("commits a real prepared hour only after kept consent and publishes its check
   });
 });
 
-it("refuses activation without fresh kept authority before readiness, writes or publication", async () => {
+it("refuses activation without the recovery document before readiness, writes or publication", async () => {
   const f = await fixture(false);
   const before = await f.runtime.store.read();
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
@@ -269,16 +277,15 @@ it("records the exact commit after a lost response and never activates it twice"
   });
 });
 
-it("readiness refusal leaves the venue unactivated and consumes the one-use kept authority", async () => {
+it("readiness refusal leaves the venue unactivated and a retry rechecks readiness", async () => {
   const f = await fixture();
   const before = await f.runtime.store.read();
   f.deps.assertReady.mockRejectedValue(new AppError("setup.not_ready", {}));
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
   expect(await f.runtime.store.read()).toEqual(before);
   expect(f.deps.provision).not.toHaveBeenCalled();
-  f.deps.assertReady.mockResolvedValue();
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.deps.assertReady).toHaveBeenCalledOnce();
+  expect(f.deps.assertReady).toHaveBeenCalledTimes(2);
   expect(
     await venue.db.execute("select count(*) as count from verifactu_identities"),
   ).toMatchObject({
@@ -442,7 +449,7 @@ it.each(["activation-started", "committed"] as const)(
       });
     f.owner.revision = state.revision;
     const { provision, check, assertReady, publish } = f.deps;
-    const deps = { provision, check, assertReady, publish };
+    const deps = { delivery: "command" as const, provision, check, assertReady, publish };
     await expect(
       f.runtime.resolution.withVenueExclusion(() =>
         f.runtime.coordinator.run((hold) =>
@@ -469,7 +476,7 @@ it("an adapter cannot publish without reporting its transaction boundary", async
   });
 });
 
-it("continues a retained publication binding only after renewed kept consent", async () => {
+it("continues a retained publication binding only after registering the current delivery", async () => {
   const f = await fixture();
   const before = (await f.runtime.store.read())!;
   const bound = await f.runtime.store.update(before.frozen.attemptId, before.revision, {
@@ -481,13 +488,6 @@ it("continues a retained publication binding only after renewed kept consent", a
   expect(f.deps.provision).not.toHaveBeenCalled();
   const reference = await readRecoveryDocumentFile(join(f.root, "state"), MODULE);
   await f.runtime.recoveryDelivery.registerRecoveryDocumentDelivery(f.owner, reference);
-  const { statement: _, ...publicReference } = reference;
-  void _;
-  await f.runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-    f.owner,
-    { ...publicReference, kept: true },
-    await f.runtime.owner.reconfirm(f.owner, PASSWORD, "activation"),
-  );
   await f.activate();
   const after = (await f.runtime.store.read())!;
   expect(after.status).toBe("committed");
