@@ -18,7 +18,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { MAX_DELIVERY_ATTEMPTS, PRINT_RETRY_MAX_WAIT_MS, textGrid } from "@waitron/printing";
-import { authorizeManager, withPassiveManagementRead, type Permission } from "@waitron/identity";
+import { withPassiveManagementRead } from "@waitron/identity";
 import { requireManagementSession } from "@waitron/server-kit";
 import { claimInvoicePrintJobs } from "./invoice-print.js";
 import { createEnrolRateLimiter } from "./enrol-rate-limit.js";
@@ -29,7 +29,7 @@ import { DISCOVERED_TTL_MS, isListed as listedAt, withinTtl } from "./discovery-
 import { mountPagePrintersApi, type PagePrinterQueue } from "./page-printers-api.js";
 import type { PagePrinterDiscovery } from "./page-printers.js";
 import { mountPagePrintApi } from "./page-print-api.js";
-import type { PrintApiDeps } from "./print-api-deps.js";
+import { printPermissionGate, type PrintApiDeps } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
 import type { DiscoveredEntry } from "./print-discovery-types.js";
 import type { AgentBluetooth, DiscoveredDeviceWire } from "./print-agent-reports.js";
@@ -40,8 +40,6 @@ import { mountPrintPrintersRoutes } from "./print-printers-routes.js";
 import { mountVenuePrintersApi } from "./venue-printers-api.js";
 import { RECENT_JOBS_LIMIT, mountPrintJobsRoutes } from "./print-jobs-routes.js";
 import { mountPrintAssignmentRoutes } from "./print-assignments-routes.js";
-
-const PRINTER_MANAGE_PERMISSION: Permission = "hardware.manage";
 
 export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void {
   // Built once, so it is one bucket for the whole mounted API.
@@ -336,18 +334,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     if (row === undefined) throw new AppError("agent.not_found", { id });
   };
 
-  const gated = <T>(
-    sessionId: string,
-    fn: (tx: Transaction, personId: string) => Promise<T>,
-    permission: Permission = PRINTER_MANAGE_PERMISSION,
-  ): Promise<T> =>
-    withTransaction(deps.db, async (tx) => {
-      const { authorizedBy } = await authorizeManager(tx, {
-        managementSessionId: sessionId,
-        permission,
-      });
-      return fn(tx, authorizedBy);
-    });
+  const gated = printPermissionGate(deps.db);
 
   mountPrintAgentRoutes(
     app,
@@ -459,7 +446,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     log,
   );
 
-  mountVenuePrintersApi(app, { db: deps.db }, log);
+  mountVenuePrintersApi(app, gated, log);
 
   mountPrintPrintersRoutes(
     app,

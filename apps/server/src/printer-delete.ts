@@ -30,9 +30,14 @@ import {
 } from "@waitron/layouts";
 import { named } from "./delete-impact.js";
 import { endInvoicePrintDeliveries } from "./invoice-print.js";
-import { clearVenuePrinter, venuePrinterRemovals } from "./venue-printers.js";
+import { venueChoicesNaming } from "./venue-printers.js";
 
-type Rules = { impact: PrinterDeleteImpact; jobIds: string[]; invoiceJobIds: string[] };
+type Rules = {
+  impact: PrinterDeleteImpact;
+  jobIds: string[];
+  invoiceJobIds: string[];
+  clearVenueChoices: () => Promise<void>;
+};
 
 /** The impact read and the delete both call this, so the delete acts on exactly what it reports. */
 async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
@@ -155,6 +160,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
     .innerJoin(kitchenStations, eq(kitchenStations.id, stationPrinterPairs.stationId))
     .where(eq(stationPrinterPairs.printerId, id));
 
+  const venue = await venueChoicesNaming(tx, id);
   const ends: DeleteImpactItem[] = [
     { key: "print_jobs", count: jobIds.length, targets: [] },
     { key: "invoice_receipts", count: deliveries.length, targets: [] },
@@ -172,7 +178,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
       named(`device_${role}_default`, inheritingTargets(role)),
     ),
     named("station_printers", stations),
-    ...(await venuePrinterRemovals(tx, id)),
+    ...venue.removals,
   ];
   return {
     impact: {
@@ -191,6 +197,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
     },
     jobIds,
     invoiceJobIds,
+    clearVenueChoices: venue.clear,
   };
 }
 
@@ -216,7 +223,7 @@ export async function deletePrinter(
   await endDeletedPrinterJobs(tx, id);
   await endInvoicePrintDeliveries(tx, rules.invoiceJobIds, now);
   await clearDeletedPrinter(tx, id);
-  await clearVenuePrinter(tx, id);
+  await rules.clearVenueChoices();
   await removeIdFromJson(tx, kitchenStations.printerIds, id);
   await tx
     .update(printers)

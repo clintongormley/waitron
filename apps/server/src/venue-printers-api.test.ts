@@ -16,7 +16,8 @@ import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
-import { clearVenuePrinter, VENUE_PRINTERS } from "./venue-printers.js";
+import { VENUE_PRINTERS, venueChoicesNaming } from "./venue-printers.js";
+import { printPermissionGate } from "./print-api-deps.js";
 import { mountVenuePrintersApi } from "./venue-printers-api.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -50,7 +51,7 @@ beforeEach(async () => {
 
 function mountApp(): Hono {
   const app = new Hono();
-  mountVenuePrintersApi(app, { db: suite.db }, noopLog);
+  mountVenuePrintersApi(app, printPermissionGate(suite.db), noopLog);
   return app;
 }
 
@@ -146,7 +147,7 @@ describe("the venue printers routes", () => {
         .update(printers)
         .set({ active: false, deletedAt: "2026-12-20T10:00:00.000Z" })
         .where(eq(printers.id, counter));
-      await clearVenuePrinter(tx, counter);
+      await (await venueChoicesNaming(tx, counter)).clear();
     });
     const stale = await send(app, "PUT", managerCookie, {
       receiptPrinterId: counter,

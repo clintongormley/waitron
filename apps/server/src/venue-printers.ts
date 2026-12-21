@@ -127,27 +127,27 @@ export async function saveVenuePrinters(
   return saveSettings(tx, VENUE_PRINTERS, change);
 }
 
-/** The delete-impact item for the venue choices naming printer `id`, if any do. */
-export async function venuePrinterRemovals(
+/**
+ * The venue choices naming printer `id`, for its delete: the delete-impact item, if any, and
+ * `clear`, which clears them under the revision this read saw.
+ */
+export async function venueChoicesNaming(
   tx: Transaction,
   id: string,
-): Promise<DeleteImpactItem[]> {
-  const { doc } = await readSettings(tx, VENUE_PRINTERS);
-  return FIELDS.some((field) => doc[field] === id)
-    ? [{ key: "venue_printers", count: 1, targets: [] }]
-    : [];
-}
-
-/** Clears every venue choice naming printer `id`, for a printer delete. */
-export async function clearVenuePrinter(tx: Transaction, id: string): Promise<void> {
+): Promise<{ removals: DeleteImpactItem[]; clear: () => Promise<void> }> {
   const { doc, revision } = await readSettings(tx, VENUE_PRINTERS);
-  if (!FIELDS.some((field) => doc[field] === id)) return;
-  await saveSettings(tx, VENUE_PRINTERS, {
-    doc: {
-      receiptPrinterId: doc.receiptPrinterId === id ? null : doc.receiptPrinterId,
-      invoicePrinterId: doc.invoicePrinterId === id ? null : doc.invoicePrinterId,
+  if (!FIELDS.some((field) => doc[field] === id)) return { removals: [], clear: async () => {} };
+  return {
+    removals: [{ key: "venue_printers", count: 1, targets: [] }],
+    clear: async () => {
+      await saveSettings(tx, VENUE_PRINTERS, {
+        doc: {
+          receiptPrinterId: doc.receiptPrinterId === id ? null : doc.receiptPrinterId,
+          invoicePrinterId: doc.invoicePrinterId === id ? null : doc.invoicePrinterId,
+        },
+        expectedRevision: revision,
+        personId: null,
+      });
     },
-    expectedRevision: revision,
-    personId: null,
-  });
+  };
 }

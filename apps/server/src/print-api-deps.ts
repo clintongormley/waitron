@@ -1,6 +1,6 @@
-import type { Database, Transaction } from "@waitron/db";
+import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import type { ReceiptQrText } from "@waitron/fiscal";
-import type { Permission } from "@waitron/identity";
+import { authorizeManager, type Permission } from "@waitron/identity";
 import type { SignedMembershipDocument } from "@waitron/membership";
 import type { SupportedLocale } from "@waitron/shared";
 import type { EnrolRateLimiter } from "./enrol-rate-limit.js";
@@ -42,3 +42,15 @@ export type PrintPermissionGate = <T>(
   fn: (tx: Transaction, personId: string) => Promise<T>,
   permission?: Permission,
 ) => Promise<T>;
+
+/** Runs `fn` in a transaction once the session holds `permission`, `hardware.manage` by default. */
+export function printPermissionGate(db: Database): PrintPermissionGate {
+  return (sessionId, fn, permission = "hardware.manage") =>
+    withTransaction(db, async (tx) => {
+      const { authorizedBy } = await authorizeManager(tx, {
+        managementSessionId: sessionId,
+        permission,
+      });
+      return fn(tx, authorizedBy);
+    });
+}
