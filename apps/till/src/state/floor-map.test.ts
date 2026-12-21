@@ -223,11 +223,11 @@ describe("zones and their tables", () => {
     expect(mapTables([table({ id: "t1", today: today() })], now)[0]).not.toHaveProperty("name");
     const named = table({
       id: "t1",
-      today: today({ joinId: "j", name: "Window", joinName: "García birthday" }),
+      today: today({ joinId: "j", name: "Window", joinName: "Morgan birthday" }),
     });
     expect(mapTables([named], now)[0]).toMatchObject({
       name: "Window",
-      groupName: "García birthday",
+      groupName: "Morgan birthday",
     });
   });
 

@@ -27,10 +27,10 @@ const burgerLine: OrderLine = {
     {
       listName: { en: "Doneness" },
       listCustomerName: { en: "How cooked" },
-      listKitchenName: "Punto KDS",
+      listKitchenName: "Doneness KDS",
       labelName: { en: "Rare" },
       labelCustomerName: { en: "Pink" },
-      labelKitchenName: "Poco KDS",
+      labelKitchenName: "Rare KDS",
     },
   ],
   extras: [

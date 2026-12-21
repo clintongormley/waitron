@@ -33,7 +33,7 @@ import { SUBMIT_RETRIES, SUBMIT_RETRY_PAUSE_MS } from "../state/draft-sync.js";
 const stations: Station[] = [
   {
     id: "st-1",
-    name: "Cocina",
+    name: "Kitchen",
     isDefault: true,
     active: true,
     open: true,
@@ -43,7 +43,7 @@ const stations: Station[] = [
   },
   {
     id: "st-2",
-    name: "Barra",
+    name: "Bar",
     isDefault: false,
     active: true,
     open: true,
@@ -108,7 +108,7 @@ const barQueue: StationQueueGroup[] = [
         id: "ti-2",
         workingOrderLineId: "wol-2",
         state: "preparing",
-        name: "Vino",
+        name: "Wine",
         quantity: "1.000",
         course: null,
         firedAt: "2026-08-17T10:05:00.000Z",
@@ -352,7 +352,7 @@ describe("till-station-screen", () => {
     expect(api.getStationQueue).toHaveBeenLastCalledWith("st-2");
     expect(queueWidget(el)!.groups).toEqual(barQueue);
     expect(pick(el, "st-2")!.getAttribute("aria-checked")).toBe("true");
-    await expect.element(page.getByRole("heading", { name: "Barra", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Bar", exact: true })).toBeVisible();
   });
 
   it("fits the Spanish Counter label beside a long station name on a phone", async () => {
@@ -903,7 +903,7 @@ describe("till-station-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    await expect.element(page.getByRole("heading", { name: "Cocina", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Kitchen", exact: true })).toBeVisible();
   });
 
   it("suppresses the queue-surface header when embedded", async () => {
@@ -912,7 +912,7 @@ describe("till-station-screen", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -942,7 +942,7 @@ describe("till-station-screen", () => {
 describe("till-station-screen device mode", () => {
   const boundStation = {
     id: "st-dev",
-    name: "Cocina",
+    name: "Kitchen",
     available: true as const,
     today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
     printersDown: [],
@@ -990,7 +990,7 @@ describe("till-station-screen device mode", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -1143,7 +1143,7 @@ describe("till-station-screen device mode", () => {
         .filter(Boolean);
     expect(lines()).toEqual([codeMessage("storage.disk_full")]);
     vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
-      stations: [{ ...boundStation, id: "st-bar", name: "Barra" }],
+      stations: [{ ...boundStation, id: "st-bar", name: "Bar" }],
     });
     // Reconnecting reads the device's stations again, as a refresh does.
     host.removeChild(el);
@@ -1193,10 +1193,10 @@ describe("till-station-screen device mode", () => {
             id: "it-h",
             workingOrderLineId: "wl-h",
             state: "queued",
-            name: "Solomillo",
+            name: "Sirloin",
             quantity: "1.000",
             // A held later course.
-            course: { id: "co-h", name: "Principales", displayOrder: 2 },
+            course: { id: "co-h", name: "Mains", displayOrder: 2 },
             firedAt: null,
             phase: "held",
             requestedAt: null,
@@ -1211,7 +1211,7 @@ describe("till-station-screen device mode", () => {
       getDeviceStationScreen: vi.fn().mockResolvedValue({
         stations: [
           {
-            name: "Cocina",
+            name: "Kitchen",
             available: true,
             today: {
               open: true,
@@ -1807,13 +1807,13 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     const printer = { printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" };
     const { el } = await mountDevice({
       stations: [
-        { ...available("st-1", "Cocina", kitchenQueue, [kitchenNotice]), printersDown: [printer] },
-        available("st-2", "Barra", barQueue),
+        { ...available("st-1", "Kitchen", kitchenQueue, [kitchenNotice]), printersDown: [printer] },
+        available("st-2", "Bar", barQueue),
       ],
     });
     expect(tabsOf(el)?.items.map(({ key, label }) => [key, label])).toEqual([
-      ["st-1", "Cocina"],
-      ["st-2", "Barra"],
+      ["st-1", "Kitchen"],
+      ["st-2", "Bar"],
     ]);
     expect(queueWidget(el)?.stationId).toBe("st-1");
     expect(queueWidget(el)?.groups).toEqual(kitchenQueue);
@@ -1824,7 +1824,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(second.stationId).toBe("st-2");
     const lines = [...el.shadowRoot!.querySelectorAll("[data-printer-down]")];
     expect(lines.map((line) => line.textContent?.trim())).toEqual([
-      expect.stringMatching(/^Cocina: .*Epson/),
+      expect.stringMatching(/^Kitchen: .*Epson/),
     ]);
   });
 
@@ -1835,20 +1835,20 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       since: "2026-08-17T18:14:00Z",
     };
     const { el } = await mountDevice({
-      stations: [{ ...available("st-1", "Cocina", kitchenQueue), printersDown: [printer] }],
+      stations: [{ ...available("st-1", "Kitchen", kitchenQueue), printersDown: [printer] }],
     });
     const line = el.shadowRoot!.querySelector("[data-printer-down]")!.textContent!;
     expect(line).toContain("Printer Epson {time} has printed nothing");
   });
 
   it("one station renders without a section, its name in its board's header row", async () => {
-    const { el } = await mountDevice({ stations: [available("st-1", "Cocina", kitchenQueue)] });
+    const { el } = await mountDevice({ stations: [available("st-1", "Kitchen", kitchenQueue)] });
     expect(tabsOf(el)).toBeNull();
     const names = el.shadowRoot!.querySelectorAll("h2.station-name");
     expect(names).toHaveLength(1);
     expect(names[0]!.parentElement).toBe(queueWidget(el));
     expect(names[0]!.getAttribute("slot")).toBe("lead");
-    expect(names[0]!.textContent!.trim()).toBe("Cocina");
+    expect(names[0]!.textContent!.trim()).toBe("Kitchen");
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
   });
 
@@ -1949,7 +1949,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   it("bumping on the second tab advances that station’s item", async () => {
     const { el, api } = await mountDevice({
-      stations: [available("st-1", "Cocina", kitchenQueue), available("st-2", "Barra", barQueue)],
+      stations: [available("st-1", "Kitchen", kitchenQueue), available("st-2", "Bar", barQueue)],
     });
     (await selectStationTab(el, "st-2")).dispatchEvent(
       new CustomEvent("advance-ticket-item", {
@@ -1975,8 +1975,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     ];
     const { el, api } = await mountDevice({
       stations: [
-        available("st-1", "Cocina", kitchenQueue),
-        available("st-2", "Barra", sameOrderAtBar),
+        available("st-1", "Kitchen", kitchenQueue),
+        available("st-2", "Bar", sameOrderAtBar),
       ],
     });
     const barBoard = await selectStationTab(el, "st-2");
@@ -1990,9 +1990,9 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   it("a station no longer available keeps its warning above the work", async () => {
     const { el } = await mountDevice({
       stations: [
-        available("st-1", "Cocina", kitchenQueue),
+        available("st-1", "Kitchen", kitchenQueue),
         gone("st-deli", "Deli"),
-        available("st-2", "Barra", barQueue),
+        available("st-2", "Bar", barQueue),
       ],
     });
     expect(tabsOf(el)?.items.map(({ key }) => key)).toEqual(["st-1", "st-2"]);
@@ -2035,7 +2035,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     it("the Columns window: a station drawn while unavailable has only today's control in its header row", async () => {
       const { el } = await mountDevice({
         stations: [
-          available("st-1", "Cocina", kitchenQueue),
+          available("st-1", "Kitchen", kitchenQueue),
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
         ],
       });
@@ -2050,7 +2050,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     it("shows its line and then the dishes still waiting there, which bump", async () => {
       const { el, api } = await mountDevice({
         stations: [
-          available("st-1", "Cocina", kitchenQueue),
+          available("st-1", "Kitchen", kitchenQueue),
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
         ],
       });
@@ -2099,7 +2099,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const { el, api } = await mountDevice(
         {
           stations: [
-            available("st-1", "Cocina", kitchenQueue),
+            available("st-1", "Kitchen", kitchenQueue),
             switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
           ],
         },
@@ -2122,7 +2122,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     setLocale("es-ES");
     try {
       const { el } = await mountDevice({
-        stations: [available("st-1", "Cocina", kitchenQueue), gone("st-deli", "Deli")],
+        stations: [available("st-1", "Kitchen", kitchenQueue), gone("st-deli", "Deli")],
       });
       expect(el.shadowRoot!.querySelector("[data-station-unavailable]")!.textContent!.trim()).toBe(
         "Esta estación ya no está disponible: Deli",
@@ -2136,12 +2136,12 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
       const { el, api } = await mountDevice({
-        stations: [available("st-1", "Cocina", kitchenQueue)],
+        stations: [available("st-1", "Kitchen", kitchenQueue)],
       });
       await openColumns(el);
       expect(columnsWindow(el)).not.toBeNull();
       vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
-        stations: [gone("st-1", "Cocina")],
+        stations: [gone("st-1", "Kitchen")],
       });
 
       await vi.advanceTimersByTimeAsync(15_000);
@@ -2152,7 +2152,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(queueWidget(el)).toBeNull();
 
       vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
-        stations: [available("st-1", "Cocina", kitchenQueue)],
+        stations: [available("st-1", "Kitchen", kitchenQueue)],
       });
       await vi.advanceTimersByTimeAsync(15_000);
       await flush(el);
@@ -2165,7 +2165,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   it("with no station left available, shows only the lines", async () => {
     const { el } = await mountDevice({
-      stations: [gone("st-deli", "Deli"), gone("st-bar", "Barra")],
+      stations: [gone("st-deli", "Deli"), gone("st-bar", "Bar")],
     });
     expect(el.shadowRoot!.querySelector("till-station-queue")).toBeNull();
     expect(
@@ -2174,7 +2174,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       ),
     ).toEqual([
       "This station is no longer available: Deli",
-      "This station is no longer available: Barra",
+      "This station is no longer available: Bar",
     ]);
     expect(tabsOf(el)).toBeNull();
     const guidance = el.shadowRoot!.querySelector<HTMLElement>("[data-choose-again]")!;
@@ -2200,7 +2200,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     try {
       const api = {
         getDeviceStationScreen: vi.fn().mockResolvedValue({
-          stations: [gone("st-deli", "Deli"), gone("st-bar", "Barra")],
+          stations: [gone("st-deli", "Deli"), gone("st-bar", "Bar")],
         }),
       } as unknown as TillApi;
       const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
@@ -2220,7 +2220,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
 
   it("with one station still available, shows its queue and no guidance", async () => {
     const { el } = await mountDevice({
-      stations: [gone("st-deli", "Deli"), available("st-1", "Cocina", kitchenQueue)],
+      stations: [gone("st-deli", "Deli"), available("st-1", "Kitchen", kitchenQueue)],
     });
     expect(tabsOf(el)).toBeNull();
     expect(queueWidget(el)?.stationId).toBe("st-1");
@@ -2231,8 +2231,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     const { el } = await mountDevice(
       {
         stations: [
-          available("st-1", "Cocina", kitchenQueue, [kitchenNotice]),
-          available("st-2", "Barra", barQueue),
+          available("st-1", "Kitchen", kitchenQueue, [kitchenNotice]),
+          available("st-2", "Bar", barQueue),
         ],
       },
       { deviceAcknowledgeKitchenNotice: vi.fn().mockResolvedValue(undefined) },
@@ -2283,11 +2283,11 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     const twoStations: DeviceStationScreen = {
       stations: [
         {
-          ...available("st-1", "Cocina", kitchenQueue, [kitchenNotice]),
+          ...available("st-1", "Kitchen", kitchenQueue, [kitchenNotice]),
           printersDown: [{ printerId: "p-1", printerName: "Epson", since: "2026-08-17T18:14:00Z" }],
         },
         gone("st-deli", "Deli"),
-        available("st-2", "Barra", olderBarQueue, [barNotice]),
+        available("st-2", "Bar", olderBarQueue, [barNotice]),
       ],
     };
 
@@ -2416,14 +2416,14 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const dotStyle = () =>
         getComputedStyle(el.shadowRoot!.querySelector('[slot="leading-st-2"] .station-dot')!);
       expect(queueWidget(el)?.stationId).toBe("st-1");
-      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*late/i);
+      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Bar.*late/i);
       expect(dotStyle().width).toBe("12px");
       expect(dotStyle().animationName).toBe("none");
       const label = () => stationTab(el, "st-2")!.querySelector(".label")!.getBoundingClientRect();
       const lateLabel = label();
       await vi.advanceTimersByTimeAsync(20_000);
       await flush(el);
-      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Barra.*forgotten/i);
+      expect(stationTab(el, "st-2")?.getAttribute("aria-label") ?? "").toMatch(/Bar.*forgotten/i);
       expect(dotStyle().animationName).not.toBe("none");
       expect.soft(label().top).toBeCloseTo(lateLabel.top);
       expect.soft(label().left).toBeCloseTo(lateLabel.left);
@@ -2449,8 +2449,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     it("Columns and the close action target the selected station", async () => {
       const { el } = await mountFor("dev-1", twoStations, true);
       for (const [id, name] of [
-        ["st-1", "Cocina"],
-        ["st-2", "Barra"],
+        ["st-1", "Kitchen"],
+        ["st-2", "Bar"],
       ] as const) {
         await selectStationTab(el, id);
         const header = el.shadowRoot!.querySelector("till-kitchen-device-header")!;
@@ -2473,10 +2473,10 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       async (layout) => {
         const { el } =
           layout === "single"
-            ? await mountFor("dev-1", { stations: [available("st-1", "Cocina", kitchenQueue)] })
+            ? await mountFor("dev-1", { stations: [available("st-1", "Kitchen", kitchenQueue)] })
             : await mountMerged();
         await openColumns(el);
-        expect(windowBoardName(el)).toBe(layout === "single" ? "Cocina" : "Cocina and Barra");
+        expect(windowBoardName(el)).toBe(layout === "single" ? "Kitchen" : "Kitchen and Bar");
       },
     );
 
@@ -2502,7 +2502,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       async (several) => {
         const screen = several
           ? twoStations
-          : { stations: [available("st-1", "Cocina", kitchenQueue)] };
+          : { stations: [available("st-1", "Kitchen", kitchenQueue)] };
         const { el } = await mountFor("dev-1", screen, true);
         const sheet = await openStationSettings(el);
         const layout = sheet.querySelector("[data-station-layout]");
@@ -2650,8 +2650,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
           c.shadowRoot!.querySelector("wt-row-actions"),
         );
       expect(menus().map((m) => m?.label)).toEqual([
-        "Cocina 2 dishes to make",
-        "Barra 1 dish to make",
+        "Kitchen 2 dishes to make",
+        "Bar 1 dish to make",
         "Cold 0 dishes to make",
       ]);
       const menu = menus()[1]!;
@@ -2690,7 +2690,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(read).toHaveBeenLastCalledWith("st-2", expect.anything());
       expect(alert.isConnected).toBe(false);
       const dialog = root.querySelector("till-station-today-dialog");
-      expect(dialog?.stationName).toBe("Barra");
+      expect(dialog?.stationName).toBe("Bar");
       vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
         ...twoStations,
         stations: [twoStations.stations[2]!, twoStations.stations[0]!],
@@ -2734,8 +2734,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         ["wo-1", "st-1"],
       ]);
       expect([...queue.stationNames!]).toEqual([
-        ["st-1", "Cocina"],
-        ["st-2", "Barra"],
+        ["st-1", "Kitchen"],
+        ["st-2", "Bar"],
       ]);
       expect(queue.notices.map((notice) => notice.id)).toEqual(["kn-cocina", "kn-barra"]);
     });
@@ -2748,7 +2748,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         ),
       ];
       expect(lines.map((line) => line.textContent!.replace(/\s+/g, " ").trim())).toEqual([
-        expect.stringMatching(/^Cocina: .*Epson/),
+        expect.stringMatching(/^Kitchen: .*Epson/),
         "This station is no longer available: Deli",
       ]);
       const queue = el.shadowRoot!.querySelector("till-station-queue")!;
@@ -2759,9 +2759,9 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     it("merged takes in a switched-off station's waiting dishes, labelled, under its line", async () => {
       const { el, api } = await mountMerged({
         stations: [
-          available("st-1", "Cocina", kitchenQueue, [kitchenNotice]),
+          available("st-1", "Kitchen", kitchenQueue, [kitchenNotice]),
           switchedOff("st-deli", "Deli", deliQueue, [deliNotice]),
-          available("st-2", "Barra", olderBarQueue),
+          available("st-2", "Bar", olderBarQueue),
         ],
       });
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
@@ -2797,8 +2797,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       ];
       const { el, api } = await mountMerged({
         stations: [
-          available("st-1", "Cocina", kitchenQueue),
-          available("st-2", "Barra", sameOrderAtBar),
+          available("st-1", "Kitchen", kitchenQueue),
+          available("st-2", "Bar", sameOrderAtBar),
         ],
       });
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
@@ -2821,8 +2821,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       ];
       const { el, api } = await mountMerged({
         stations: [
-          available("st-1", "Cocina", wholeOrderAtKitchen),
-          available("st-2", "Barra", olderBarQueue),
+          available("st-1", "Kitchen", wholeOrderAtKitchen),
+          available("st-2", "Bar", olderBarQueue),
         ],
       });
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
@@ -2951,7 +2951,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
   const venueStations: Station[] = [
     {
       id: "st-c",
-      name: "Cocina",
+      name: "Kitchen",
       isDefault: true,
       active: true,
       open: true,
@@ -3053,7 +3053,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       Promise.resolve(
         identity([
           stationScreen([
-            { id: "st-c", name: "Cocina", available: false },
+            { id: "st-c", name: "Kitchen", available: false },
             { id: "st-g", name: "Grill", available: true },
             { id: "st-f", name: "Fryer", available: false },
           ]),
@@ -3061,7 +3061,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       ),
     );
     expect(lines(el)).toEqual(
-      ["Cocina", "Fryer"].map((name) => t("station.unavailable").replace("{name}", name)),
+      ["Kitchen", "Fryer"].map((name) => t("station.unavailable").replace("{name}", name)),
     );
   });
 
@@ -3227,7 +3227,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
           .mockResolvedValue(
             identity([
               stationScreen([
-                { id: "st-c", name: "Cocina", available: true },
+                { id: "st-c", name: "Kitchen", available: true },
                 { id: "st-f", name: "Fryer", available: true },
               ]),
             ]),
@@ -3655,7 +3655,7 @@ describe("till-station-screen kitchen notices", () => {
         getDeviceStationScreen: vi.fn().mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -3696,7 +3696,7 @@ describe("till-station-screen kitchen notices", () => {
         initialDeviceStation: {
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -3897,9 +3897,9 @@ describe("till-station-screen 15-second refresh", () => {
         getDeviceStationScreen: vi
           .fn()
           .mockResolvedValueOnce({
-            stations: [board("st-1", "Cocina", kitchenQueue), board("st-2", "Barra", barQueue)],
+            stations: [board("st-1", "Kitchen", kitchenQueue), board("st-2", "Bar", barQueue)],
           })
-          .mockResolvedValue({ stations: [board("st-1", "Cocina", kitchenQueue)] }),
+          .mockResolvedValue({ stations: [board("st-1", "Kitchen", kitchenQueue)] }),
         deviceAdvance: vi.fn().mockResolvedValue(undefined),
       } as unknown as TillApi;
       const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
@@ -3912,7 +3912,7 @@ describe("till-station-screen 15-second refresh", () => {
         .click();
       await flush(el);
       await openColumns(el);
-      expect(windowBoardName(el)).toBe("Barra");
+      expect(windowBoardName(el)).toBe("Bar");
       vi.advanceTimersByTime(15_000);
       await flush(el);
       expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
@@ -3989,7 +3989,7 @@ describe("till-station-screen 15-second refresh", () => {
       stations: [
         {
           id: "st-dev",
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
           printersDown: [],
@@ -4042,7 +4042,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4062,7 +4062,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4092,7 +4092,7 @@ describe("till-station-screen 15-second refresh", () => {
     expect(queueWidget(el)!.notices).toEqual(later.notices);
   });
 
-  /** Read `n`'s answer: the Barra queue and one notice named after it, so the test can tell which
+  /** Read `n`'s answer: the Bar queue and one notice named after it, so the test can tell which
    * read's answer is on screen. */
   const answerNumber = (n: number): StationQueue => ({
     printersDown: [],
@@ -4248,7 +4248,7 @@ describe("till-station-screen 15-second refresh", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    vi.advanceTimersByTime(15_000); // a Cocina refresh sets out
+    vi.advanceTimersByTime(15_000); // a Kitchen refresh sets out
     await flush(el);
     pick(el, "st-2")!.click();
     await flush(el);
@@ -4266,7 +4266,7 @@ describe("till-station-screen 15-second refresh", () => {
     const station = (n: number): DeviceStationScreen => ({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -4288,7 +4288,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4449,7 +4449,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4468,7 +4468,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4507,7 +4507,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4527,7 +4527,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4564,7 +4564,7 @@ describe("till-station-screen 15-second refresh", () => {
     answerRefresh({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -4592,7 +4592,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValueOnce({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4612,7 +4612,7 @@ describe("till-station-screen 15-second refresh", () => {
         .mockResolvedValue({
           stations: [
             {
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: {
                 open: true,
@@ -4649,7 +4649,7 @@ describe("till-station-screen 15-second refresh", () => {
     answerReload({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -4679,7 +4679,7 @@ describe("till-station-screen 15-second refresh", () => {
           .mockResolvedValueOnce({
             stations: [
               {
-                name: "Cocina",
+                name: "Kitchen",
                 available: true,
                 today: {
                   open: true,
@@ -4979,7 +4979,7 @@ describe("till-station-screen out-of-date banner", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
-    vi.advanceTimersByTime(20_000); // 10:20:10 — the 10:20:05 Cocina refresh also failed
+    vi.advanceTimersByTime(20_000); // 10:20:10 — the 10:20:05 Kitchen refresh also failed
     await flush(el);
     pick(el, "st-2")!.click();
     await flush(el);
@@ -5124,7 +5124,7 @@ describe("till-station-screen out-of-date banner", () => {
     const deviceStation = (queue: StationQueueGroup[]): DeviceStationScreen => ({
       stations: [
         {
-          name: "Cocina",
+          name: "Kitchen",
           available: true,
           today: {
             open: true,
@@ -5324,7 +5324,7 @@ describe.each([false, true])("printer warnings (device mode: %s)", (deviceMode) 
         ? {
             stations: [
               {
-                name: "Cocina",
+                name: "Kitchen",
                 available: true,
                 today: {
                   open: true,
@@ -5830,7 +5830,7 @@ describe("kitchen display station-today controls", () => {
 describe("till-station-screen moves a dish to another station (A439)", () => {
   const kitchenDevice = {
     id: "st-dev",
-    name: "Cocina",
+    name: "Kitchen",
     available: true as const,
     today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
     printersDown: [],
@@ -6137,7 +6137,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
       { deviceId: "merged-station-move" },
       {
         getDeviceStationScreen: vi.fn().mockResolvedValue({
-          stations: [kitchenDevice, { ...kitchenDevice, id: "st-2", name: "Barra", queue: [] }],
+          stations: [kitchenDevice, { ...kitchenDevice, id: "st-2", name: "Bar", queue: [] }],
         }),
       },
     );
@@ -6185,8 +6185,8 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
       HTMLElement & { options: { label: string }[] }
     >("wt-combobox")!;
     expect(combobox.options.map((option) => option.label)).toEqual([
-      t("move_station.now").replace("{station}", "Cocina"),
-      "Barra",
+      t("move_station.now").replace("{station}", "Kitchen"),
+      "Bar",
     ]);
   });
 
@@ -6326,7 +6326,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
               state: "fired",
             },
             workingOrderLineId: "wol-3",
-            name: "Tortilla",
+            name: "Omelette",
           },
         ],
       },
@@ -6347,11 +6347,11 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     await flush(el);
     expect(dialog(el)).toBeUndefined();
     queueWidget(el)!.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-3"]')!.click();
-    await expect.poll(() => dialog(el)?.dishName).toBe("Tortilla");
+    await expect.poll(() => dialog(el)?.dishName).toBe("Omelette");
     answer({ revision: 2, stationId: "st-2", moved: [] });
     await expect.poll(() => vi.mocked(api.getDeviceStationScreen).mock.calls.length).toBe(2);
     await flush(el);
-    expect(dialog(el)?.dishName).toBe("Tortilla");
+    expect(dialog(el)?.dishName).toBe("Omelette");
   });
 
   it("an aborted move shows the general sentence", async () => {
@@ -7032,7 +7032,7 @@ describe("the Columns window on the till", () => {
   it("the Columns window: on the till it is named for the picked station", async () => {
     const { el } = await mountOperator();
     await openColumns(el);
-    expect(windowBoardName(el)).toBe("Cocina");
+    expect(windowBoardName(el)).toBe("Kitchen");
   });
 
   it("the Columns window: a move reorders that board at once and is kept on the device", async () => {
@@ -7171,7 +7171,7 @@ describe("the Columns window on the till", () => {
           stations: [
             {
               id: "st-1",
-              name: "Cocina",
+              name: "Kitchen",
               available: true,
               today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "open" },
               printersDown: [],
@@ -7190,7 +7190,7 @@ describe("the Columns window on the till", () => {
     await flush(el);
     await vi.waitFor(() => expect(queueWidget(el)?.stationId).toBe("st-1"));
     await openColumns(el);
-    expect(windowBoardName(el)).toBe("Cocina");
+    expect(windowBoardName(el)).toBe("Kitchen");
     el.deviceMode = false;
     await flush(el);
     expect(queueWidget(el)!.stationId).toBe("st-1");
@@ -7214,7 +7214,7 @@ describe("the Columns window on the till", () => {
     await flush(el);
     expect(queueWidget(el)!.stationId).toBe("st-1");
     await openColumns(el);
-    expect(windowBoardName(el)).toBe("Cocina");
+    expect(windowBoardName(el)).toBe("Kitchen");
     history.back();
     await vi.waitFor(() => expect(queueWidget(el)!.stationId).toBe("st-2"));
     await flush(el);

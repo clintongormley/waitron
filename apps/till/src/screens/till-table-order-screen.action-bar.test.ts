@@ -381,8 +381,8 @@ async function longBill(over: Partial<TillTableOrderScreen>) {
           invoiceType: "F1",
           recipient: {
             taxId: "B12345674",
-            legalName: "Cliente SL",
-            address: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+            legalName: "Customer Ltd",
+            address: "2 Main Street, Madrid, Spain",
             countryCode: "ES",
           },
         },

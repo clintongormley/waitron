@@ -10,8 +10,8 @@ import type { TillProduct } from "../api/menu-api.js";
 const coffee: TillProduct = {
   id: "p1",
   menuId: "cat-default",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  name: "Coffee",
+  customerName: { es: "House coffee" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -35,10 +35,7 @@ const mount = (over: Partial<TillCounterScreen> = {}) => {
   return mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
     products: [coffee],
-    menus: servedMenus(
-      [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
-      [],
-    ),
+    menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
     ...over,
   });
 };

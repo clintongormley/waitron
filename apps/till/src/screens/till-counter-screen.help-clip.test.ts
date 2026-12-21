@@ -20,7 +20,7 @@ import type { TillProduct } from "../api/menu-api.js";
 const coffee: TillProduct = {
   id: "p1",
   menuId: "cat-default",
-  name: "Café",
+  name: "Coffee",
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -84,10 +84,7 @@ async function mount(over: Partial<TillCounterScreen>) {
   const { el, host } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store,
     products: [coffee],
-    menus: servedMenus(
-      [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
-      [],
-    ),
+    menus: servedMenus([{ id: "cat-default", name: "Menu", isDefault: true, versionId: "v1" }], []),
     ...over,
   });
   // As in the till, whose shell sets the badge's size and gives the screen the window's height.

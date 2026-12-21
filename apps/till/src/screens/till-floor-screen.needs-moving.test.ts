@@ -26,7 +26,7 @@ import type { FloorZone, TableState, TableToday } from "../api/floor-api.js";
 
 const zone: FloorZone = {
   id: "z1",
-  name: "Comedor",
+  name: "Dining room",
   displayOrder: 0,
   active: true,
   closesAt: null,
@@ -284,11 +284,11 @@ describe("till-floor-screen: a table that needs moving", () => {
 
   it("asks in Spanish, by today's name for a renamed table", async () => {
     setLocale("es");
-    const el = await mount([moving("t3", 12, { name: "Ventana" })]);
+    const el = await mount([moving("t3", 12, { name: "Window" })]);
     await tap(el, "t3");
 
     const dialog = moveDialog(el)!;
-    expect(dialog.heading).toBe("Ventana está por mover");
+    expect(dialog.heading).toBe("Window está por mover");
     expect(dialog.textContent).toContain(
       "Márcala como movida cuando esté colocada, guardada o separada como indica el plano nuevo.",
     );
@@ -542,12 +542,12 @@ describe("till-floor-screen: a table that needs moving", () => {
     await settle(el);
     expect(refusal(el)).toBe("3 está por mover.");
 
-    el.tables = [moving("t3", 12, { name: "Ventana" })];
+    el.tables = [moving("t3", 12, { name: "Window" })];
     await el.updateComplete;
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Ventana está por mover.");
+    expect(refusal(el)).toBe("Window está por mover.");
   });
 
   it("offers no Mark moved on a device that cannot change today's plan", async () => {
@@ -615,12 +615,12 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(refusal(el)).toBe("4 has a booking.");
 
     setLocale("es");
-    el.tables = [moving("t3", 12), planned("t4", 30, { name: "Ventana" })];
+    el.tables = [moving("t3", 12), planned("t4", 30, { name: "Window" })];
     await el.updateComplete;
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);
-    expect(refusal(el)).toBe("Ventana tiene una reserva.");
+    expect(refusal(el)).toBe("Window tiene una reserva.");
   });
 
   it("says a booking holds a table back in the code's own words when the read lacks that table", async () => {

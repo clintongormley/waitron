@@ -65,7 +65,7 @@ const billNumberInSpanish = (n: number) => fill(t("floor.unsent_bill", "es-ES"),
 
 const garcia: TableParty = {
   ...switcherParty,
-  name: "García",
+  name: "Morgan",
   guestCount: 5,
   tableIds: ["t7", "t8"],
 };
@@ -358,10 +358,10 @@ describe("Split a table's panel", () => {
   });
 
   it.each([
-    ["en-GB", "T8 leaves García (T7 and T8)", "Split off T8"],
+    ["en-GB", "T8 leaves Morgan (T7 and T8)", "Split off T8"],
     [
       "es-ES",
-      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "García (T7 y T8)" }),
+      fill(t("table.split_pick_heading", "es-ES"), { table: "T8", party: "Morgan (T7 y T8)" }),
       fill(t("table.split_confirm", "es-ES"), { table: "T8" }),
     ],
   ])(
@@ -392,7 +392,7 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-pick]")!.bodyLabel,
-    ).toBe("Window leaves García (T7 and Window)");
+    ).toBe("Window leaves Morgan (T7 and Window)");
     expect(stepper(el, "leaving").label).toBe("Guests at Window");
   });
 
@@ -428,7 +428,7 @@ describe("Split a table's panel", () => {
 
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7 and T8):");
+    ).toBe("Split a table off Morgan (T7 and T8):");
     for (const [id, name] of [
       ["t7", "T7 4 seats"],
       ["t8", "T8 1 seat"],
@@ -447,7 +447,7 @@ describe("Split a table's panel", () => {
 
   it.each([
     [null, "Split a table off 4 and 5:"],
-    ["García", "Split a table off García (4 and 5):"],
+    ["Morgan", "Split a table off Morgan (4 and 5):"],
   ])(
     "the list step names a party's tables by their numbers alone, in its choices and its heading (%s)",
     async (name, heading) => {
@@ -477,7 +477,7 @@ describe("Split a table's panel", () => {
 
   it.each([
     [null, "4 leaves 4 and 5"],
-    ["García", "4 leaves García (4 and 5)"],
+    ["Morgan", "4 leaves Morgan (4 and 5)"],
   ])(
     "the pick step names numbered tables by their numbers alone in every sentence (%s)",
     async (name, heading) => {
@@ -528,7 +528,7 @@ describe("Split a table's panel", () => {
       .toBeVisible();
     expect(
       q<HTMLElementTagNameMap["wt-full-screen-panel"]>(el, "[data-split-table]")!.bodyLabel,
-    ).toBe("Split a table off García (T7 and Window):");
+    ).toBe("Split a table off Morgan (T7 and Window):");
   });
 
   it("the hint names the tables that stay", async () => {

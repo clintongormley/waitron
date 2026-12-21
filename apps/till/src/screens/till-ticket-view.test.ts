@@ -90,7 +90,7 @@ describe("till-ticket-view", () => {
         { kind: "rule" },
         {
           kind: "amount",
-          caption: "2 × Plato del día",
+          caption: "2 × Daily special",
           amount: "9,40 A",
           indent: { after: "2 × " },
         },
@@ -101,7 +101,7 @@ describe("till-ticket-view", () => {
     const article = el.shadowRoot!.querySelector("article")!;
     const body = article.textContent!;
     expect(body.match(/DOCUMENTO DE PRUEBA/g)).toHaveLength(2);
-    expect(body.indexOf("Plato del día")).toBeGreaterThan(body.indexOf("DOCUMENTO DE PRUEBA"));
+    expect(body.indexOf("Daily special")).toBeGreaterThan(body.indexOf("DOCUMENTO DE PRUEBA"));
     expect(body.indexOf("9,40 A")).toBeLessThan(body.lastIndexOf("DOCUMENTO DE PRUEBA"));
     expect(body).not.toContain("Jamón");
     const caption = getComputedStyle(article.querySelector(".receipt-amount span")!);
@@ -172,7 +172,7 @@ describe("till-ticket-view", () => {
           table: {
             header,
             withRate: true,
-            rows: [{ units: "4", item: "Croquetas", price: "1,00", amount: "4,00", rate: "10%" }],
+            rows: [{ units: "4", item: "Croquettes", price: "1,00", amount: "4,00", rate: "10%" }],
           },
         },
         { kind: "text", text: "<b>Artículo a granel</b>", indent: 0 },
@@ -212,7 +212,7 @@ describe("till-ticket-view", () => {
     ]);
     expect(
       tables.map((table) => table.querySelector("th[scope=row]")?.textContent?.trim()),
-    ).toEqual(["Croquetas", "Descuento", "A 10%"]);
+    ).toEqual(["Croquettes", "Descuento", "A 10%"]);
     expect(tables[0]!.querySelector("tbody td")?.textContent).toBe("4");
     expect(el.shadowRoot!.querySelector("article")?.textContent).toContain(
       "<b>Artículo a granel</b>",

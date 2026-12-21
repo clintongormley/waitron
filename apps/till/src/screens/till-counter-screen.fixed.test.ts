@@ -22,8 +22,8 @@ afterEach(() => {
 const dish: TillProduct = {
   id: "croquetas",
   menuId: "lunch",
-  name: "Croquetas",
-  customerName: { es: "Croquetas del cliente" },
+  name: "Croquettes",
+  customerName: { es: "House croquettes" },
   pricingUnit: "each",
   unitPrice: "7.80",
   category: null,

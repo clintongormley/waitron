@@ -47,9 +47,9 @@ const products: TillProduct[] = [
   {
     id: "cafe",
     menuItemId: "offer-cafe",
-    menuId: "menu-carta",
-    name: "Café",
-    customerName: { es: "Café para el cliente" },
+    menuId: "menu-main",
+    name: "Coffee",
+    customerName: { es: "House coffee" },
     pricingUnit: "each",
     unitPrice: "1.50",
     category: null,
@@ -60,8 +60,8 @@ const products: TillProduct[] = [
 ];
 
 const menus: TillZoneMenu[] = servedMenus(
-  [{ id: "menu-carta", name: "Carta", isDefault: true, versionId: "v1" }],
-  [{ id: "offer-cafe", menuId: "menu-carta", productId: "cafe" }],
+  [{ id: "menu-main", name: "Menu", isDefault: true, versionId: "v1" }],
+  [{ id: "offer-cafe", menuId: "menu-main", productId: "cafe" }],
 );
 
 const lines: TabLine[] = [
@@ -112,13 +112,13 @@ const lines: TabLine[] = [
   },
 ];
 
-const courses = [{ id: "c1", name: "Entrantes", displayOrder: 0, fireNowZoneIds: [] }];
+const courses = [{ id: "c1", name: "Starters", displayOrder: 0, fireNowZoneIds: [] }];
 
 const weightProduct: TillProduct = {
   ...products[0]!,
   id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  name: "Ham",
+  customerName: { es: "House ham" },
   pricingUnit: "weight",
 };
 
@@ -186,7 +186,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       { products, menus, lines, courses, ...{}, orderId: "wo-1" },
       theme,
     );
-    // Ring a café into the current round so the per-line COURSE PICKER renders and is scanned.
+    // Ring a coffee into the current round so the per-line COURSE PICKER renders and is scanned.
     el.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
       .shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!
       .click();
@@ -242,26 +242,26 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     const sentLine: TabLine = {
       ...lines[0]!,
       lineNo: 5,
-      name: "Café",
+      name: "Coffee",
       courseId: null,
       sentAt: "2026-08-20T09:59:00.000Z",
       firedAt: "2026-08-20T09:59:00.000Z",
-      note: "sin azúcar",
+      note: "no sugar",
       menuItemId: null,
     };
     const cookedList: OfferedModifier = {
       kind: "options",
       id: "list-cooked",
-      name: "Punto",
-      customerName: { es: "Punto carta" },
-      kitchenName: "Punto KDS",
+      name: "Doneness",
+      customerName: { es: "Doneness menu" },
+      kitchenName: "Doneness KDS",
       defaultLabelId: null,
       labels: [
         {
           id: "label-rare",
-          name: "Poco hecha",
-          customerName: { es: "Poco hecha carta" },
-          kitchenName: "Poco hecha KDS",
+          name: "Rare",
+          customerName: { es: "Rare menu" },
+          kitchenName: "Rare KDS",
           available: true,
         },
       ],
@@ -270,16 +270,16 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       kind: "extras",
       id: "list-extras",
       name: "Extras",
-      customerName: { es: "Extras carta" },
+      customerName: { es: "Extras menu" },
       kitchenName: "Extras KDS",
       minPicks: 0,
       maxPicks: null,
       items: [
         {
           presentation: {
-            name: "Queso",
-            customerName: { es: "Queso carta" },
-            kitchenName: "Queso KDS",
+            name: "Cheese",
+            customerName: { es: "Cheese menu" },
+            kitchenName: "Cheese KDS",
             variantName: null,
             variantCustomerName: null,
             variantKitchenName: null,
@@ -295,9 +295,9 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
             precision: 0,
           },
           productId: "p-cheese",
-          name: "Queso",
-          customerName: { es: "Queso carta" },
-          kitchenName: "Queso KDS",
+          name: "Cheese",
+          customerName: { es: "Cheese menu" },
+          kitchenName: "Cheese KDS",
           price: "1.00",
           maxQuantity: 3,
           preselected: false,
@@ -413,7 +413,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
   });
 
   describe("the draft's actions", () => {
-    /** Rings two cafés, checks the first when `select` is set, and lets the nested widgets settle. */
+    /** Rings two coffees, checks the first when `select` is set, and lets the nested widgets settle. */
     async function withDraft(over: Partial<TillTableOrderScreen>, select: boolean) {
       const mounted = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
@@ -517,7 +517,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         firedAt: state === "fired" ? "2026-08-20T09:59:00.000Z" : null,
         remindAt: null,
         lineIds: [],
-        summary: `${position} × Café`,
+        summary: `${position} × Coffee`,
       });
       const { el, host } = await withDraft(
         { groups: [group("g1", 1, "fired"), group("g2", 2, "held"), group("g3", 3, "held")] },
@@ -555,7 +555,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       firedAt: state === "fired" ? "2026-08-20T09:59:00.000Z" : null,
       remindAt: null,
       lineIds,
-      summary: `${position} × Café`,
+      summary: `${position} × Coffee`,
     });
     const groupLines: TabLine[] = [
       { ...lines[0]!, groupId: "g2" },
@@ -630,7 +630,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       el.currentOrders = current({
         groups: [
           currentGroup("g2", 2, "held", [
-            currentRow("line-1", "Café", "2.000", {
+            currentRow("line-1", "Coffee", "2.000", {
               workingOrderId: "wo-1",
               courseId: "c1",
               netAmount: "3.00",
@@ -665,7 +665,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         {
           workingOrderId: "wo-1",
           stationId: "st-1",
-          stationName: "Cocina",
+          stationName: "Kitchen",
           printerIds: ["p-kitchen"],
           lineIds: [],
           since: "2026-08-20T09:59:00.000Z",
@@ -683,7 +683,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         {
           workingOrderId: "wo-1",
           stationId: "st-1",
-          stationName: "Cocina",
+          stationName: "Kitchen",
           printerIds: ["p-kitchen"],
           lineIds: [],
           since: "2026-08-20T09:59:00.000Z",
@@ -1041,7 +1041,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
 describe.each(["light", "dark"] as const)(
   "till-table-order-screen a11y: the draft on a phone (%s theme)",
   (theme) => {
-    /** A 390 px screen with a café rung three times, split, and the course picker shown. */
+    /** A 390 px screen with a coffee rung three times, split, and the course picker shown. */
     async function phoneDraft() {
       const mounted = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
@@ -1053,7 +1053,7 @@ describe.each(["light", "dark"] as const)(
       for (let frame = 0; frame < 2; frame++)
         await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
       const store = el.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
-      store.addProduct(products[0]!, "3", { note: "sin azúcar" });
+      store.addProduct(products[0]!, "3", { note: "no sugar" });
       store.addProduct(products[0]!, "1");
       await el.updateComplete;
       return mounted;

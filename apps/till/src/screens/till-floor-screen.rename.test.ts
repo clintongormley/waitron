@@ -10,7 +10,7 @@ import type { FloorAnswer, FloorZone, TableState, TableToday } from "../api/floo
 
 const zone: FloorZone = {
   id: "z1",
-  name: "Comedor",
+  name: "Dining room",
   displayOrder: 0,
   active: true,
   closesAt: null,
@@ -244,9 +244,9 @@ describe("till-floor-screen: Rename", () => {
       hint: "",
     });
 
-    send(opened, "today-name-confirm", { name: "García birthday" });
+    send(opened, "today-name-confirm", { name: "Morgan birthday" });
     await settle(el);
-    expect(api.nameToday).toHaveBeenCalledExactlyOnceWith("c3", "García birthday", 7);
+    expect(api.nameToday).toHaveBeenCalledExactlyOnceWith("c3", "Morgan birthday", 7);
   });
 
   it("shows a group's normal name from its tables' names for today as inherited", async () => {
@@ -265,19 +265,19 @@ describe("till-floor-screen: Rename", () => {
     });
   });
 
-  it("on a group named García birthday starts from that name and shows the normal group name as inherited", async () => {
+  it("on a group named Morgan birthday starts from that name and shows the normal group name as inherited", async () => {
     const el = await mount(
       group({
-        bar: { joinName: "García birthday" },
-        c3: { joinName: "García birthday" },
-        c4: { joinName: "García birthday", name: "Window" },
-        c5: { joinName: "García birthday" },
+        bar: { joinName: "Morgan birthday" },
+        c3: { joinName: "Morgan birthday" },
+        c4: { joinName: "Morgan birthday", name: "Window" },
+        c5: { joinName: "Morgan birthday" },
       }),
       stubApi(),
     );
     expect(shown(await pressRename(el, "c3"))).toEqual({
-      heading: "Rename García birthday",
-      value: "García birthday",
+      heading: "Rename Morgan birthday",
+      value: "Morgan birthday",
       inherited: "Bar + Counter 3 + Counter 5 + Window",
       hint: "",
     });
@@ -332,9 +332,9 @@ describe("till-floor-screen: Rename", () => {
     const refreshes = countRefreshes(el);
     const opened = await pressRename(el, "bar");
     const commit = vi.spyOn(opened, "commit");
-    await typeName(opened, "García birthday");
+    await typeName(opened, "Morgan birthday");
 
-    send(opened, "today-name-confirm", { name: "García birthday" });
+    send(opened, "today-name-confirm", { name: "Morgan birthday" });
     await settle(el);
     await opened.updateComplete;
 
@@ -343,7 +343,7 @@ describe("till-floor-screen: Rename", () => {
     expect(opened.refusal).toEqual({ code: "floor_today.out_of_date" });
     expect(footError(opened)).toBe("The tables have changed.");
     expect(fieldOf(opened).error).toBe("");
-    expect(fieldOf(opened).value).toBe("García birthday");
+    expect(fieldOf(opened).value).toBe("Morgan birthday");
     expect(commit).not.toHaveBeenCalled();
     expect(floorRefusal(el)).toBeNull();
     expect(refreshes.count).toBe(1);
@@ -355,13 +355,13 @@ describe("till-floor-screen: Rename", () => {
       innerDisabled: false,
     });
 
-    await typeName(opened, "García party");
+    await typeName(opened, "Morgan party");
     expect(footError(opened)).toBe("");
 
     await pressSave(opened);
     await settle(el);
 
-    expect(api.nameToday).toHaveBeenLastCalledWith("bar", "García party", 7);
+    expect(api.nameToday).toHaveBeenLastCalledWith("bar", "Morgan party", 7);
     expect(api.nameToday).toHaveBeenCalledTimes(2);
     expect(windowOf(el)).toBeNull();
     expect(commit).toHaveBeenCalledOnce();
@@ -659,21 +659,21 @@ describe("till-floor-screen: Rename", () => {
     const api = stubApi();
     const el = await mount(group(), api);
     const opened = await pressRename(el, "c4");
-    await typeName(opened, "García birthday");
+    await typeName(opened, "Morgan birthday");
 
     el.tables = group({ c3: { name: "Corner" } }).reverse();
     await settle(el);
     expect(windowOf(el)).toBe(opened);
-    send(opened, "today-name-confirm", { name: "García birthday" });
+    send(opened, "today-name-confirm", { name: "Morgan birthday" });
     await settle(el);
 
-    expect(api.nameToday).toHaveBeenCalledExactlyOnceWith("c4", "García birthday", 7);
+    expect(api.nameToday).toHaveBeenCalledExactlyOnceWith("c4", "Morgan birthday", 7);
   });
 
   it("heads the window and sets its inherited name from each floor read, keeping what the waiter typed", async () => {
     const el = await mount(group(), stubApi());
     const opened = await pressRename(el, "c4");
-    await typeName(opened, "García birthday");
+    await typeName(opened, "Morgan birthday");
 
     const named = { joinName: "Terrace" };
     el.tables = group({ bar: named, c3: { ...named, name: "Corner" }, c4: named, c5: named });
@@ -683,7 +683,7 @@ describe("till-floor-screen: Rename", () => {
     expect(windowOf(el)).toBe(opened);
     expect(shown(opened)).toEqual({
       heading: "Rename Terrace",
-      value: "García birthday",
+      value: "Morgan birthday",
       inherited: "Bar + Corner + Counter 4 + Counter 5",
       hint: "",
     });
@@ -747,7 +747,7 @@ describe("till-floor-screen: Rename", () => {
     holdAnswer(api);
     const el = await mount(group(), api);
     const opened = await pressRename(el, "c4");
-    send(opened, "today-name-confirm", { name: "García birthday" });
+    send(opened, "today-name-confirm", { name: "Morgan birthday" });
     await settle(el);
     await opened.updateComplete;
     const inheritedAtSave = shown(opened).inherited;
@@ -772,7 +772,7 @@ describe("till-floor-screen: Rename", () => {
     const answer = holdAnswer(api);
     const el = await mount(group(), api);
     const opened = await pressRename(el, "c4");
-    send(opened, "today-name-confirm", { name: "García birthday" });
+    send(opened, "today-name-confirm", { name: "Morgan birthday" });
     await settle(el);
     el.tables = group({ c3: { name: "Corner" } });
     await settle(el);

@@ -353,7 +353,7 @@ it("A461 Counter forwards unfiltered served offers through both menu diet result
 describe("the Pay entry while the basket's pay controls are held", () => {
   async function mountHeld(busy: boolean) {
     const store = new WorkingOrderStore();
-    store.addProduct(dish("cafe", "Café", "lunch"), "1");
+    store.addProduct(dish("cafe", "Coffee", "lunch"), "1");
     const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
       store,
       payHeld: true,

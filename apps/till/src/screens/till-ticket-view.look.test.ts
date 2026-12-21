@@ -51,7 +51,11 @@ for (const language of ["en-GB", "es-ES"])
                 total: "12.00",
                 vatBreakdown: [],
                 lines: [
-                  { descriptions: { en: "Coffee", es: "Café" }, quantity: "2", gross: "12.00" },
+                  {
+                    descriptions: { en: "Coffee", es: "House blend" },
+                    quantity: "2",
+                    gross: "12.00",
+                  },
                 ],
                 tender: { method: "cash", change: "0.00" },
                 qr: "",

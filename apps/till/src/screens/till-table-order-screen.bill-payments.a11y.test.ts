@@ -89,8 +89,8 @@ const balance: BillBalance = {
 
 const lines = [
   line({ lineNo: 1, name: "Paella", unitPriceGross: "30.00" }),
-  line({ lineNo: 2, name: "Caña", quantity: "3.000", unitPriceGross: "3.00" }),
-  line({ lineNo: 3, name: "Tiramisú", unitPriceGross: "6.00" }),
+  line({ lineNo: 2, name: "Beer", quantity: "3.000", unitPriceGross: "3.00" }),
+  line({ lineNo: 3, name: "Tiramisu", unitPriceGross: "6.00" }),
 ];
 
 async function mountHandheld(
@@ -181,10 +181,10 @@ describe.each(["light", "dark"] as const)(
           products: [],
           lines: [
             line({ lineNo: 1, name: "Paella", unitPriceGross: "30.00" }),
-            line({ lineNo: 2, name: "Caña", quantity: "3.000", unitPriceGross: "3.00" }),
+            line({ lineNo: 2, name: "Beer", quantity: "3.000", unitPriceGross: "3.00" }),
             line({
               lineNo: 3,
-              name: "Tiramisú",
+              name: "Tiramisu",
               unitPriceGross: "6.00",
               servedAt: "2026-09-30T20:00:00.000Z",
             }),

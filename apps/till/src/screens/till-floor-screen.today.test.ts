@@ -25,7 +25,7 @@ import { countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
-    name: "Comedor",
+    name: "Dining room",
     displayOrder: 0,
     active: true,
     closesAt: null,
@@ -320,7 +320,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       const next = stubApi();
       const el = await mount([planned("t1", 2), planned("t2", 20)], api, [
         zone(),
-        zone({ id: "z2", name: "Terraza", displayOrder: 1 }),
+        zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
       ]);
       const parent = el.parentElement!;
       await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
@@ -518,7 +518,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
 
   it("the status line clears on the next drop and on a change of zone", async () => {
     const api = stubApi();
-    const zones = [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })];
+    const zones = [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })];
     const tables = [
       planned("t1", 2, { fixed: true, joinId: "j1" }),
       planned("t2", 4, { joinId: "j1" }),
@@ -971,13 +971,13 @@ describe("till-floor-screen: today's names", () => {
   it("heads a renamed group's details with the group's name and the tapped table's saved name", async () => {
     const el = await mount(
       [
-        counter4({}, { name: null, ...inGroup("García birthday") }),
-        counter5(inGroup("García birthday")),
+        counter4({}, { name: null, ...inGroup("Morgan birthday") }),
+        counter5(inGroup("Morgan birthday")),
       ],
       stubApi(),
     );
     const sheet = await details(el, "t5");
-    expect(sheet.heading).toBe("García birthday");
+    expect(sheet.heading).toBe("Morgan birthday");
     expect(savedLine(sheet)).toBe("Saved as Counter 5");
   });
 
@@ -1027,11 +1027,11 @@ describe("till-floor-screen: today's names", () => {
   });
 
   it("a party named after its renamed group shows no second name", async () => {
-    const seated = seatedAt("García birthday", ["t4", "t5"]);
+    const seated = seatedAt("Morgan birthday", ["t4", "t5"]);
     const el = await mount(
       [
-        counter4(seated, { name: null, ...inGroup("García birthday") }),
-        { ...counter5(inGroup("García birthday")), ...seated },
+        counter4(seated, { name: null, ...inGroup("Morgan birthday") }),
+        { ...counter5(inGroup("Morgan birthday")), ...seated },
       ],
       stubApi(),
     );
@@ -1043,8 +1043,8 @@ describe("till-floor-screen: today's names", () => {
   it("the seat window lists the saved table names for a renamed group", async () => {
     const el = await mount(
       [
-        counter4({}, { name: null, ...inGroup("García birthday") }),
-        counter5(inGroup("García birthday")),
+        counter4({}, { name: null, ...inGroup("Morgan birthday") }),
+        counter5(inGroup("Morgan birthday")),
       ],
       stubApi(),
     );
@@ -1127,8 +1127,8 @@ describe("till-floor-screen: today's names", () => {
   it("Join with… lists a renamed group and a renamed table by their names and is headed with the joining table's name for today", async () => {
     const el = await mount(
       [
-        counter4({}, { name: null, ...inGroup("García birthday") }),
-        bar(inGroup("García birthday")),
+        counter4({}, { name: null, ...inGroup("Morgan birthday") }),
+        bar(inGroup("Morgan birthday")),
         counter5({ name: "Corner" }),
         { ...planned("t6", 30, { name: "Patio" }), label: "Counter 6", shortName: "Counter 6" },
       ],
@@ -1141,7 +1141,7 @@ describe("till-floor-screen: today's names", () => {
       )!;
     expect(dialog.heading).toBe("Join Corner with");
     expect(dialog.targets.map((table) => [table.id, table.label])).toEqual([
-      ["tb", "García birthday"],
+      ["tb", "Morgan birthday"],
       ["t6", "Patio"],
     ]);
   });
@@ -1186,11 +1186,11 @@ describe("till-floor-screen: today's names", () => {
 
   it("Join with… draws a named group by its name when its first table has its own name for today", async () => {
     const el = await mount(
-      [counter4({}, inGroup("García birthday")), counter5(inGroup("García birthday")), bar()],
+      [counter4({}, inGroup("Morgan birthday")), counter5(inGroup("Morgan birthday")), bar()],
       stubApi(),
     );
     await press(el, "tb", "join-with");
-    expect(await drawnTargets(el)).toEqual([["t4", "García birthday"]]);
+    expect(await drawnTargets(el)).toEqual([["t4", "Morgan birthday"]]);
   });
 
   it("Join with… draws an unnamed group by its tables' shown names when its first table has its own name for today", async () => {
@@ -1222,11 +1222,11 @@ describe("till-floor-screen: today's names", () => {
 
   it("Split tables… on a renamed group is headed with its name and lists its tables by their shown names", async () => {
     const el = await mount(
-      [counter4({}, inGroup("García birthday")), counter5(inGroup("García birthday"))],
+      [counter4({}, inGroup("Morgan birthday")), counter5(inGroup("Morgan birthday"))],
       stubApi(),
     );
     await press(el, "t5", "split-off");
-    expect(splitWindow(el).name).toBe("García birthday");
+    expect(splitWindow(el).name).toBe("Morgan birthday");
     await splitWindow(el).updateComplete;
     expect(splitWindow(el).renderRoot.textContent).toContain("Split Window and Counter 5?");
   });
@@ -1288,7 +1288,7 @@ describe("till-floor-screen: today's names", () => {
 
   it("the seat window lists the saved names even with a group name and a temporary table name", async () => {
     const el = await mount(
-      [counter4({}, inGroup("García birthday")), counter5(inGroup("García birthday"))],
+      [counter4({}, inGroup("Morgan birthday")), counter5(inGroup("Morgan birthday"))],
       stubApi(),
     );
     el.canChangeToday = true;
