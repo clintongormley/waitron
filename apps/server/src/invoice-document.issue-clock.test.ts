@@ -51,7 +51,7 @@ async function issue(backend: FiscalBackend, full = true, locale = "es-ES") {
       .from(invoiceSeries)
       .where(eq(invoiceSeries.purpose, full ? "full" : "standard"));
     return recordSale(tx, backend, {
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: jobOrigin("operator_script"),
       nodeId: venue.cfg.nodeId,
       seriesId: seriesId(series!.id),
@@ -67,9 +67,9 @@ async function issue(backend: FiscalBackend, full = true, locale = "es-ES") {
         {
           lineNo: 4,
           name: "Staff meat",
-          descriptions: { "es-ES": "Carne guardada" },
+          descriptions: { "es-ES": "Saved meat" },
           variantName: "Staff portion",
-          variantDescriptions: { "es-ES": "Ración guardada" },
+          variantDescriptions: { "es-ES": "Saved portion" },
           quantity: "0.250",
           priceQuantity: "1.000",
           unitName: { "es-ES": "kg" },
@@ -84,7 +84,7 @@ async function issue(backend: FiscalBackend, full = true, locale = "es-ES") {
           lineNo: 9,
           parentLineNo: 4,
           name: "Staff extra",
-          descriptions: { "es-ES": "Extra guardado" },
+          descriptions: { "es-ES": "Saved extra" },
           quantity: "1",
           unitPrice: "1.39",
           vatRate: "10",

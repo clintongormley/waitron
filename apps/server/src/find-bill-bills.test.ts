@@ -554,7 +554,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("pages 101 equal-time orders without loading their whole set into JavaScript", async () => {
     const ids: string[] = [];
-    for (let i = 0; i < 101; i++) ids.push(await named("Paginación"));
+    for (let i = 0; i < 101; i++) ids.push(await named("Résumé"));
     await inTx(venue, (tx) =>
       tx
         .update(workingOrders)
@@ -572,7 +572,7 @@ describe("Find Bills SQL paging", () => {
       shown.push(...result.rows.map((row) => row.workingOrderId));
     }
     expect(new Set(shown).size).toBe(101);
-    expect(await list({ page: "3", q: "paginacion" })).toMatchObject({
+    expect(await list({ page: "3", q: "resume" })).toMatchObject({
       rows: [],
       total: 101,
       page: 3,
@@ -935,7 +935,7 @@ describe("Find Bills SQL paging", () => {
   it("ranks accent-insensitive words, preserves trailing boundaries and never interpolates search SQL", async () => {
     const exact = await named("Café");
     const prefix = await named("Cafeteria");
-    const inside = await named("Descafeinado");
+    const inside = await named("Bookcafe");
     expect((await list({ q: "cafe" })).rows.map((r) => r.workingOrderId)).toEqual([
       exact,
       prefix,

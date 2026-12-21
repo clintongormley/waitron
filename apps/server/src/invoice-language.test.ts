@@ -107,7 +107,7 @@ describe("invoice receipt languages", () => {
             ...line,
             descriptions: {
               "en-GB": "Wrong frozen name from another language",
-              [locale]: index === 0 ? name : "Agua mineral",
+              [locale]: index === 0 ? name : "Mineral water",
             },
           })),
         },

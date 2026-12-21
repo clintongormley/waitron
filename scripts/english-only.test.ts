@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 168;
+const STILL_TO_CLEAN_COUNT = 140;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -449,13 +449,26 @@ describe("the lists", () => {
       "apps/server/src/email-sender-name.test.ts",
       "apps/server/src/equipment-label-api.test.ts",
       "apps/server/src/equipment-label.test.ts",
+      "apps/server/src/find-bill-bills.test.ts",
+      "apps/server/src/find-bill-transactions.test.ts",
       "apps/server/src/fingerprint-refusal.implicit.test.ts",
       "apps/server/src/fingerprint-refusal.recovery.test.ts",
       "apps/server/src/fingerprint-refusal.sale.test.ts",
+      "apps/server/src/first-fiscal-document-download.e2e.test.ts",
+      "apps/server/src/first-fiscal-hour-configured.test.ts",
+      "apps/server/src/first-fiscal-hour-readiness.test.ts",
       "apps/server/src/first-setup-resolution.boot.test.ts",
       "apps/server/src/first-setup-start-again-hour.test.ts",
       "apps/server/src/first-setup-unused-pdf.test.ts",
+      "apps/server/src/fiscal-certificate-diagnosis-api.verifactu.test.ts",
+      "apps/server/src/fiscal-certificate-diagnosis-bundle.test.ts",
+      "apps/server/src/fiscal-certificate-diagnosis-runner.test.ts",
+      "apps/server/src/fiscal-drain-wake.test.ts",
+      "apps/server/src/fiscal-readiness-allocation.test.ts",
+      "apps/server/src/fiscal-readiness-first-setup.test.ts",
+      "apps/server/src/fiscal-readiness-runner.verifactu.test.ts",
       "apps/server/src/floor-today-name.test.ts",
+      "apps/server/src/full-comp.fiscal-identity.test.ts",
       "apps/server/src/guide-box-word.test.ts",
       "apps/server/src/guide-pages.test.ts",
       "apps/server/src/guide/en/content-and-images.md",
@@ -474,9 +487,17 @@ describe("the lists", () => {
       "apps/server/src/hour-recovery-placement-1.test.ts",
       "apps/server/src/hour-restore-retired-inputs.test.ts",
       "apps/server/src/invoice-corrections.test.ts",
+      "apps/server/src/invoice-delivery.test.ts",
+      "apps/server/src/invoice-document.test.ts",
+      "apps/server/src/invoice-email.test.ts",
+      "apps/server/src/invoice-language.test.ts",
+      "apps/server/src/invoice-lookup-api.test.ts",
+      "apps/server/src/invoice-recipient-builder.test.ts",
+      "apps/server/src/issuance-pass.fiscal-identity.test.ts",
       "apps/server/src/kitchen-print.test.ts",
       "apps/server/src/kitchen-ticket.test.ts",
       "apps/server/src/kitchen.test.ts",
+      "apps/server/src/live-conflict-recovery.test.ts",
       "apps/server/src/log-personal-data.ts",
       "apps/server/src/logger.test.ts",
       "apps/server/src/management-attendance-api.test.ts",

@@ -438,8 +438,7 @@ also qualifies the historical operation-description references in this section.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
   made-here and till-table supervisor display samples use English names.
-  Location and dish samples remain in the issuance-pass and list-unit-price fiscal-identity,
-  served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
+  Location and dish samples remain in the served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
   Remaining local venue seeds, including email and sale suites, should use `Main room`, as
   `setupVenue` does.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
@@ -664,6 +663,9 @@ also qualifies the historical operation-description references in this section.
   samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
+  A2220 checks the Find a Bill, first fiscal hour, certificate diagnosis, filing, invoice,
+  issuance and live conflict suites individually. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts)
+  keep fiscal fields, translated output, accent searches and byte-length inputs.
   A2202 moves the remaining eligible server tests from node entry through working orders to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.

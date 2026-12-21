@@ -103,8 +103,8 @@ const sessionOf = (tx: Transaction) =>
 type Entry = { id: string; name: string };
 
 /**
- * A venue whose reporting tree is Bebidas > Bebidas alcohólicas > Cócteles, with Licores and Cafés
- * also under Bebidas, and Comida and Añadidos at the top. Every product's staff, customer and
+ * A venue whose reporting tree is Drinks > Alcoholic drinks > Cocktails, with Spirits and Coffees
+ * also under Drinks, and Food and Additions at the top. Every product's staff, customer and
  * kitchen names differ.
  */
 async function setupVenue(paidWhen: "prepay" | "ticket_then_pay" = "prepay") {
@@ -115,11 +115,11 @@ async function setupVenue(paidWhen: "prepay" | "ticket_then_pay" = "prepay") {
       {
         country: "ES",
         taxId: nextNif(),
-        legalName: "Bar Clasificado SL",
-        name: "Sala principal",
+        legalName: "Harbour Bar SL",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "1 Main Street",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -151,36 +151,36 @@ async function setupVenue(paidWhen: "prepay" | "ticket_then_pay" = "prepay") {
     const menu = await createMenu(tx, { name: `Issuance pass menu ${cfg.nodeId}` });
     const category = (name: string, parentId?: string) =>
       createCategory(tx, { name, ...(parentId ? { parentId } : {}) });
-    const drinks = await category("Bebidas");
-    const alcoholicDrinks = await category("Bebidas alcohólicas", drinks.id);
-    const cocktails = await category("Cócteles", alcoholicDrinks.id);
-    const spirits = await category("Licores", drinks.id);
-    const coffees = await category("Cafés", drinks.id);
-    const food = await category("Comida");
-    const additions = await category("Añadidos");
+    const drinks = await category("Drinks");
+    const alcoholicDrinks = await category("Alcoholic drinks", drinks.id);
+    const cocktails = await category("Cocktails", alcoholicDrinks.id);
+    const spirits = await category("Spirits", drinks.id);
+    const coffees = await category("Coffees", drinks.id);
+    const food = await category("Food");
+    const additions = await category("Additions");
     const product = (name: string, categoryId: string | null, unitPrice: string) =>
       createProduct(tx, {
         categoryId,
         name: `${name} staff`,
-        customerName: { es: `${name} cliente` },
-        kitchenName: `${name} cocina`,
+        customerName: { es: `${name} customer` },
+        kitchenName: `${name} kitchen`,
         pricingUnit: "each",
         unitPrice,
       });
     const negroni = await product("Negroni", cocktails.id, "9.00");
-    const draftBeer = await product("Caña", alcoholicDrinks.id, "2.50");
-    const coffee = await product("Café", coffees.id, "1.50");
-    const burger = await product("Hamburguesa", food.id, "10.00");
-    const cheese = await product("Queso", additions.id, "3.00");
-    const bread = await product("Pan", null, "1.00");
+    const draftBeer = await product("Draft beer", alcoholicDrinks.id, "2.50");
+    const coffee = await product("Coffee", coffees.id, "1.50");
+    const burger = await product("Burger", food.id, "10.00");
+    const cheese = await product("Cheese", additions.id, "3.00");
+    const bread = await product("Bread", null, "1.00");
     const [doubleVariant] = await setProductVariants(
       tx,
       coffee.id,
       [
         {
-          name: "Doble staff",
-          customerName: { es: "Doble cliente" },
-          kitchenName: "Doble cocina",
+          name: "Double staff",
+          customerName: { es: "Double customer" },
+          kitchenName: "Double kitchen",
           image: null,
           unitPrice: "2.20",
           available: true,
@@ -229,7 +229,7 @@ type Venue = Awaited<ReturnType<typeof setupVenue>>;
 
 const entry = (c: { id: string; name: string }): Entry => ({ id: c.id, name: c.name });
 
-/** The chain Cócteles records before and after it moves from Bebidas alcohólicas to Licores. */
+/** The chain Cocktails records before and after it moves from Alcoholic drinks to Spirits. */
 const underAlcoholic = (v: Venue) =>
   [v.categories.drinks, v.categories.alcoholicDrinks, v.categories.cocktails].map(entry);
 const underSpirits = (v: Venue) =>
@@ -301,7 +301,7 @@ async function openTableTab(v: Venue, lines: { menuItemId: string; quantity: str
     await tx.insert(diningTables).values({
       id: tableId,
       zoneId: v.tables.zoneId,
-      label: `Mesa ${tableId.slice(0, 4)}`,
+      label: `Table ${tableId.slice(0, 4)}`,
     });
     await tx.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, tableId));
     const { tabId } = await openPartyTab(tx, v.cfg, { tableId });
@@ -437,7 +437,7 @@ describe("what a filed sale line records about its product", () => {
     const [dish, extra] = await filedLines(id);
     expect(dish).toMatchObject({
       productId: v.products.burger,
-      category: "Comida",
+      category: "Food",
       menuId: v.counter.menuId,
       classification: { reporting: [entry(v.categories.food)] },
     });
@@ -446,7 +446,7 @@ describe("what a filed sale line records about its product", () => {
       parentProductId: null,
       parentLineId: dish!.id,
       // The dish's, as before this change.
-      category: "Comida",
+      category: "Food",
       menuId: v.counter.menuId,
       lineGross: 75,
       classification: { reporting: [entry(v.categories.additions)] },
