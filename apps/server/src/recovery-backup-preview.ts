@@ -1,8 +1,7 @@
 import { dirname } from "node:path";
 import { readCurrentMasterKey, readTaxpayer, readVenue, readSettings } from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
-import { migrationOptionsFor } from "@waitron/migrations";
-import { orderedMigrationSets, modulesSettings } from "@waitron/module";
+import { modulesSettings } from "@waitron/module";
 import {
   assertArchiveNotAhead,
   migrateStagedCopy,
@@ -63,10 +62,7 @@ export async function readRecoveryCopyPreview(
     await original.close();
   }
   // Only the validated private copy is upgraded; the source and live venue retain their bytes.
-  await migrateStagedCopy(
-    directory,
-    migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
-  );
+  await migrateStagedCopy(directory, deps);
   const store = await openStagedCopy(directory);
   try {
     const taxpayer = await readTaxpayer(store.venue);

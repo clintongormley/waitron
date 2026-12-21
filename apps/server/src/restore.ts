@@ -225,10 +225,13 @@ function incompleteNode(error: unknown): never {
 
 export async function migrateStagedCopy(
   directory: string,
-  options: Parameters<typeof applyMigrations>[1],
-  migrate = applyMigrations,
+  deps: Pick<RestoreDeps, "modules" | "migrationsRoot" | "migrate">,
 ): Promise<void> {
-  await migrate(directory, options, { requireExistingNode: true }).catch(incompleteNode);
+  await (deps.migrate ?? applyMigrations)(
+    directory,
+    migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
+    { requireExistingNode: true },
+  ).catch(incompleteNode);
 }
 
 function nodeSetApplied(path: string): boolean {
@@ -460,9 +463,12 @@ async function placeValidated(
   try {
     // The gate admits an OLDER schema; a hook written against today's must not run against
     // yesterday's. Every module, as setup mode migrates — the CLI has no enabled-set config.
-    const options = migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot);
-    if (deps.skipSecrets) await (deps.migrate ?? applyMigrations)(deps.venueDir, options);
-    else await migrateStagedCopy(deps.venueDir, options, deps.migrate);
+    if (deps.skipSecrets)
+      await (deps.migrate ?? applyMigrations)(
+        deps.venueDir,
+        migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
+      );
+    else await migrateStagedCopy(deps.venueDir, deps);
     log("info", "restore.migrated", {});
     if (staged === undefined) {
       log("info", "restore.identity.kept", {});
@@ -537,11 +543,7 @@ export async function writeValidated(
         ...validated,
         databasePath: await copyStagedCopy(validated, directory),
       };
-      await migrateStagedCopy(
-        directory,
-        migrationOptionsFor(orderedMigrationSets(deps.modules), deps.migrationsRoot),
-        deps.migrate,
-      );
+      await migrateStagedCopy(directory, deps);
 
       const opened = await (deps.openDb ?? openVenue)(directory);
       try {
