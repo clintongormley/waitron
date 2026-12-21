@@ -149,6 +149,9 @@ On 21 December at 00:50 the watcher assigned the warning and result layouts
 in frames 10–14 and the late-answer screens to 3c, before parts. Lane P reviews
 the choices in 3b and the full set in 3c.
 
+On 21 December at 09:20 the watcher relayed the owner’s change to the delivery rule.
+Count as paid still works when delivery fails. The dashboard shows the undelivered receipt alert.
+
 The second design review added the tipped replacement charge and Spanish phone layout checks. The branch adds 634 product lines, 706 test lines and 7 lines of test support.
 
 Land-check:

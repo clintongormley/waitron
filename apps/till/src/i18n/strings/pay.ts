@@ -179,7 +179,6 @@ export const catalanPay = {
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "bill_pay.count_paid": "Dona per pagat",
   "bill_pay.no_answer": "Sense resposta",
-  "bill_pay.no_delivery": "No hi ha impressora ni adreça electrònica per al tiquet.",
   "bill_pay.counted_pending": "Pendent: encara sense resposta",
   "bill_pay.state_pending": "Encara sense resposta",
   "bill_pay.state_received": "Cobrat",

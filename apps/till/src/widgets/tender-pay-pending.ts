@@ -5,7 +5,8 @@ import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
-import { readerCheckRefusal, refusalText } from "./pay-refusal.js";
+import { refusalOf } from "../state/bill-payment.js";
+import { refusalText } from "./pay-refusal.js";
 import { countedPaid, pendingRows } from "./bill-payments-list.js";
 import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
@@ -105,7 +106,7 @@ export class TenderPayPending {
         ? readerApi.checkBillReaderPayment(id, submissionId, { choice })
         : readerApi.checkBillReaderPayment(id, submissionId)
     ).catch((error: unknown) => {
-      if (choice) message = refusalText(readerCheckRefusal(error));
+      if (choice) message = refusalText(refusalOf(error));
       return undefined;
     });
     const balance = result?.sourceBalance ?? result?.balance;

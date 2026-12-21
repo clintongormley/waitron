@@ -8061,14 +8061,14 @@ describe("till-app: a bill payment on the card reader", () => {
     const check = vi
       .fn()
       .mockResolvedValueOnce(reply({ ...held.payment, canChoose: true }))
-      .mockRejectedValueOnce({ code: "meal_end.no_printer", status: 409 })
+      .mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 })
       .mockResolvedValueOnce(reply({ ...held.payment, readerChoice: "count-paid" }));
     api.checkBillReaderPayment = check;
     await press(el, row + "[data-check-pending]");
     expect(text(inDialog(el, count))).toContain("Count as paid");
     await press(el, count);
     expect(inDialog(el, "[data-quiet-pay] wt-form-actions")!.error).toBe(
-      "There is no printer or email address for the receipt.",
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
     );
     expect(inDialog(el, row + "[data-check-pending]")).not.toBeNull();
     await press(el, count);

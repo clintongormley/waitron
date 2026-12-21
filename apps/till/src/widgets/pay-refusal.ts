@@ -4,7 +4,7 @@ import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { clockReadingOf, clockUnusableText, currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import { isTakePaymentRefusal, refusalOf } from "../state/bill-payment.js";
+import { isTakePaymentRefusal } from "../state/bill-payment.js";
 import { recoveryRefusalOf, recoveryRefusalText } from "./recovery-refusal.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { ListedDiscount } from "../state/discount-check-words.js";
@@ -89,13 +89,6 @@ export const cardNotTaken = (refusal: PayRefusal | null): boolean =>
 /** The refused card was for another amount than Pay shows as `owed`. */
 export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =>
   refusal?.owedWas !== undefined && refusal.owedWas !== owed;
-
-export function readerCheckRefusal(error: unknown): PayRefusal {
-  const refusal = refusalOf(error);
-  return refusal.code === "meal_end.no_printer"
-    ? { ...refusal, text: t("bill_pay.no_delivery") }
-    : refusal;
-}
 
 export function refusalText(refusal: PayRefusal, wording: RefusalWording = {}): string {
   const said = causeText(refusal, wording);

@@ -729,7 +729,7 @@ it.each(["timeout", "reopened"])(
     const payment = { ...waiting, canChoose: undefined, readerChoice: "count-paid" as const };
     el.api.checkBillReaderPayment = vi
       .fn()
-      .mockRejectedValueOnce({ code: "meal_end.no_printer", status: 409 })
+      .mockRejectedValueOnce({ code: "clock.unconfirmed", status: 409 })
       .mockResolvedValue({
         outcome: "pending",
         payment,
@@ -744,14 +744,14 @@ it.each(["timeout", "reopened"])(
     button("[data-count-paid]")!.click();
     await flush(el, 8);
     expect(tender.shadowRoot!.textContent).toContain(
-      "There is no printer or email address for the receipt.",
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
     );
     expect(button("[data-check-pending]")).not.toBeNull();
     button("[data-count-paid]")!.click();
     button("[data-check-pending]")!.click();
     await flush(el, 8);
     expect(tender.shadowRoot!.textContent).not.toContain(
-      "There is no printer or email address for the receipt.",
+      "Payment not recorded: the box is waiting for its time to be confirmed. The order stays open.",
     );
     expect(el.api.checkBillReaderPayment).toHaveBeenCalledTimes(2);
     expect(el.api.checkBillReaderPayment).toHaveBeenLastCalledWith(id, submissionId, {

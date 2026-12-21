@@ -1,3 +1,4 @@
+import { deliverDepartureReceipt } from "./receipt-undelivered.js";
 import { eq, inArray, and, isNull, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
@@ -133,13 +134,16 @@ export async function endMeal(
       if (!(await owesBeforeSettlement(tx, req.billId, bill)))
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
       await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-      const { used, paper, printers, receipt } = await billDelivery(
-        tx,
-        cfg,
-        req.billId,
-        bill,
-        device,
-      );
+      const used =
+        bill.invoiceType === "F1" && bill.delivery !== null
+          ? await usedInvoiceDelivery(tx, bill.delivery, cfg.origin.deviceId)
+          : null;
+      const paper = used === null || used.medium === "receipt";
+      const printers = usedReceiptLookup(tx, cfg, used, printerLookup(tx, cfg.origin));
+      if (paper) assertProfileAction(device, "print-receipt", "receipt");
+      const receipt = paper ? await printers("receipt") : undefined;
+      if (paper && receipt === undefined)
+        throw new AppError("meal_end.no_printer", { workingOrderId: req.billId });
       if (!req.printAnyway) {
         const dishes = await unservedDishes(tx, req.billId);
         if (dishes.length > 0)
@@ -227,33 +231,12 @@ async function assertDeliveryQueued(
     });
 }
 
-async function billDelivery(
-  tx: Transaction,
-  cfg: DeviceRequestConfig,
-  billId: string,
-  bill: Pick<NonNullable<Awaited<ReturnType<typeof readFamilyBill>>>, "invoiceType" | "delivery">,
-  device: DeviceBinding | null,
-) {
-  const used =
-    bill.invoiceType === "F1" && bill.delivery !== null
-      ? await usedInvoiceDelivery(tx, bill.delivery, cfg.origin.deviceId)
-      : null;
-  const paper = used === null || used.medium === "receipt";
-  const printers = usedReceiptLookup(tx, cfg, used, printerLookup(tx, cfg.origin));
-  if (paper) assertProfileAction(device, "print-receipt", "receipt");
-  const receipt = paper ? await printers("receipt") : undefined;
-  if (paper && receipt === undefined)
-    throw new AppError("meal_end.no_printer", { workingOrderId: billId });
-  return { used, paper, printers, receipt };
-}
-
 export async function issueCountedBill(
   tx: Transaction,
   deps: Parameters<typeof endMeal>[1],
   cfg: DeviceRequestConfig,
   billId: string,
   operatorId: string,
-  device: DeviceBinding,
 ) {
   if (
     !(await coveredWithCountedCards(tx, billId)) ||
@@ -263,15 +246,12 @@ export async function issueCountedBill(
   const [bill] = await tx
     .select({
       status: workingOrders.status,
-      invoiceType: workingOrders.invoiceType,
-      delivery: workingOrders.invoiceDelivery,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   await assertBillHasNoUnsent(tx, billId);
-  const { used, printers } = await billDelivery(tx, cfg, billId, bill!, device);
   const invoice = await priceForIssuance(
     tx,
     pinnedAt(deps.clock, reading),
@@ -284,14 +264,11 @@ export async function issueCountedBill(
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
   if (bill!.status === "open")
     await markOrderPlaced(tx, deps.clock, cfg, billId, operatorId, deps.attendance);
-  if (used && used.medium !== "receipt")
-    return assertDeliveryQueued(tx, billId, used.medium, saleId);
-  const ticket = await readSettledTicket(deps.backend, tx, cfg, billId);
-  const job = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
-    printers,
+  await deliverDepartureReceipt(tx, deps.backend, cfg, {
+    workingOrderId: billId,
+    saleId,
     personId: operatorId,
   });
-  if (job === "not_queued") throw new AppError("meal_end.no_printer", { workingOrderId: billId });
 }
 
 /** The bill, when it belongs to the party's family, with what Print the bill decides on. */

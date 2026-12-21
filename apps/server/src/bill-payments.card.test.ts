@@ -1,3 +1,4 @@
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import * as receipts from "./receipt-print.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
@@ -270,11 +271,14 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120, "declined"],
     ["sumup", 120, "partial"],
     ["sumup", 120, "email"],
+    ["sumup", 120, "email unavailable"],
+    ["sumup", 120, "no printer"],
+    ["sumup", 120, "not queued"],
   ] as const)(
     "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
     async (provider, seconds, answer) => {
       const billId = await tabWithDishes("Seafood rice");
-      if (answer === "email") {
+      if (answer === "email" || answer === "email unavailable") {
         await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
         await chooseFullInvoice(venue, billId);
         const recipient = "guest@example.com";
@@ -322,49 +326,56 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       const count = provider === "sumup";
       const decision = count ? "count-paid" : "replace";
       expect((await choose(seconds - 1, decision)).json).toMatchObject({ outcome: "unavailable" });
-      const refused = async (code: string) => {
-        expect((await choose(seconds, decision)).json).toMatchObject({ code });
-        expect(fiscalRecordCount(venue, billId)).toBe(0);
-        expect((await balance(seconds)).payments[0]).toMatchObject({ canChoose: true });
-      };
-      if (answer === "email") {
-        venue.db.run(
-          sql.raw(`create trigger no_email before insert on invoice_deliveries
-          begin select raise(abort,'email unavailable'); end`),
-        );
-        try {
-          await refused("meal_end.delivery_unavailable");
-        } finally {
-          venue.db.run(sql.raw("drop trigger no_email"));
-        }
-        expect((await choose(seconds, decision)).json).toMatchObject({ outcome: decision });
-        const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
-          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
-        expect(rows).toEqual([{ medium: "email" }]);
-        return;
-      }
-      if (answer === "charged" && count) {
-        const queue = vi
-          .spyOn(receipts, "enqueueOriginalReceipt")
-          .mockResolvedValueOnce("not_queued");
-        try {
-          await refused("meal_end.no_printer");
-        } finally {
-          queue.mockRestore();
-        }
-      }
-      if (count) {
+      if (
+        answer === "email unavailable" ||
+        answer === "no printer" ||
+        answer === "not queued" ||
+        answer === "email"
+      ) {
         const till = eq(devices.id, venue.deviceId);
         const [device] = await venue.db.select().from(devices).where(till);
-        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
+        if (answer === "email unavailable" || answer === "no printer")
+          await venue.db
+            .update(devices)
+            .set({ receiptPrinterId: null })
+            .where(eq(devices.id, venue.deviceId));
+        if (answer === "email unavailable")
+          venue.db.run(
+            sql.raw(`create trigger no_email before insert on invoice_deliveries
+          when new.medium='email' begin select raise(abort,'email unavailable'); end`),
+          );
+        const queue =
+          answer === "not queued"
+            ? vi.spyOn(receipts, "enqueueOriginalReceipt").mockResolvedValueOnce("not_queued")
+            : undefined;
         try {
-          await refused("meal_end.no_printer");
+          expect((await choose(seconds, decision)).json).toMatchObject({ outcome: decision });
         } finally {
+          queue?.mockRestore();
           await venue.db
             .update(devices)
             .set({ receiptPrinterId: device!.receiptPrinterId })
             .where(till);
+          if (answer === "email unavailable") venue.db.run(sql.raw("drop trigger no_email"));
         }
+        expect((await balance(seconds)).payments[0]).toMatchObject({ readerChoice: "count-paid" });
+        expect(fiscalRecordCount(venue, billId)).toBe(1);
+        const now = new Date(sent + seconds * 1000);
+        const alerts = (
+          await inTx(venue, async (tx) =>
+            invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({ tx, now }),
+          )
+        ).filter((alert) => alert.params?.orderId === billId);
+        if (answer === "email") {
+          const rows = venue.db.all(sql`select d.medium from invoice_deliveries d
+          join sales s on s.id=d.sale_id where s.working_order_id=${billId}`);
+          expect(rows).toEqual([{ medium: "email" }]);
+          expect(alerts).toEqual([]);
+        } else
+          expect(alerts).toMatchObject([
+            { code: "invoice_delivery.failed", params: { orderId: billId } },
+          ]);
+        return;
       }
       const attempts = await Promise.all([
         choose(seconds, decision),

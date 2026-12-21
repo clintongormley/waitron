@@ -812,7 +812,6 @@ export function mountBillPaymentsApi(
                 requestCfg(deps.cfg, session),
                 billId,
                 session.personId,
-                session.device,
               );
             return choice ?? "unknown";
           },
