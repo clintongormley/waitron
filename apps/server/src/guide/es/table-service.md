@@ -2013,7 +2013,8 @@ por pagar, **Comprobar de nuevo** sustituye al botón **Tarjeta** del lector.
 en **Cobrar** o en **Mostrador**, puedes dejar el cobro pendiente y descontarlo de la cuenta.
 Si así cubres el total, **Pagado** muestra el cobro pendiente sin la marca de confirmación.
 **Comprobar de nuevo** sigue consultando el cobro original. Si después se rechaza la tarjeta,
-abre la cuenta y cobra lo que quede por pagar.
+vuelve a abrir la cuenta en **Buscar cuenta o ticket**. El importe de la tarjeta incluye la
+propina. Cobra solo lo que quede por pagar de la cuenta.
 
 También puedes aceptar otro pago en su lugar. Si el cliente paga en efectivo y la tarjeta sigue
 sin respuesta, pulsa **Comprobar de nuevo** en **Pagado** para consultar el cobro original.

@@ -191,6 +191,7 @@ export class TillPresentedPayDialog extends LitElement {
    * until that pick has answered. */
   @property({ type: Boolean }) autoPicking = false;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) failedCardWarning?: string | null;
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   /** A whole payment sent with no answer: the sheet shows it, fixed, and only sends it again. */
   @property({ attribute: false }) confirmation: RetainedTender | undefined = undefined;
@@ -420,7 +421,9 @@ export class TillPresentedPayDialog extends LitElement {
     if (this.shownRefusal !== null && this.#refusalField() === null)
       parts.push(refusalText(this.shownRefusal, this.#wording()));
     if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
-    return parts.join(" ");
+    return (
+      parts.join(" ") || (this.notice?.tone === "refusal" ? "" : (this.failedCardWarning ?? ""))
+    );
   }
 
   #saysUnconfirmed(): boolean {

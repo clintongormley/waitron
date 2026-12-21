@@ -189,6 +189,7 @@ export class TillCounterScreen extends LitElement {
   @property() stage: "order" | "collect" = "order";
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ attribute: false }) cancellingLineId?: string;
+  @property({ type: Boolean }) payOpen = false;
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
@@ -892,6 +893,7 @@ export class TillCounterScreen extends LitElement {
               .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
+                payOpen: this.payOpen,
                 amount: hasPayWindow || this.store.lineCount === 0 ? displayed : null,
                 payAmountPending: sent === null,
                 sendCount,

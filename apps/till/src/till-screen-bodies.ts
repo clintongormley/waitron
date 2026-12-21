@@ -81,6 +81,7 @@ export class TillScreenBodies {
         .invoiceLocale=${this.options.invoiceLocale()}
         .orderFlow=${this.options.basketFlow()}
         .stage=${this.options.placement.stage()}
+        .payOpen=${this.options.billPaying?.surface === "counter"}
         .paymentWindow=${paymentWindow}
         .sentBalance=${sent ? (balance ?? null) : undefined}
         .busy=${this.options.placement.submitting() || this.options.placement.placing() || this.options.invoiceRecipient().reading}
