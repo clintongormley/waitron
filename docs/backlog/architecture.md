@@ -9,7 +9,7 @@ Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
 Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
 local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
-The invoice list’s More action uses a plain alert without an allowance. A missing order keeps its own message.
+A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.
 Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options

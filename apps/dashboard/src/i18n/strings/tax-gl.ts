@@ -43,6 +43,7 @@ export const galicianTax = {
   "tax_office.open_label": "Abre a factura {number}",
   "tax_office.more": "Amosa máis facturas",
   "tax_office.loading": "Cargando as facturas",
+  "tax_office.load_failed": "Non se puideron cargar as facturas.",
   "tax_office.date_required": "Falta a data",
   "tax_office.refused.range":
     "A data final de emisión é anterior á inicial ou o intervalo supera os 366 días.",

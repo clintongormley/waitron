@@ -1756,15 +1756,49 @@ it("draws no operation line for an invoice whose operation was on its issue day"
   expect(await tableText(el)).not.toContain(en["tax_office.operation_on"].replace(" {date}", ""));
 });
 
-it("shows the load message, not an empty list, when the read fails", async () => {
-  const el = await mount({
-    listTaxOfficeInvoices: vi.fn().mockRejectedValue({ code: "report.failed" }),
-  });
-
-  await vi.waitFor(() => expect(table(el).errorMessage).not.toBe(""));
-  expect(table(el).errorMessage).not.toBe(table(el).emptyMessage);
+it("retries the failed first page in the table instead of showing an empty list", async () => {
+  const listTaxOfficeInvoices = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "report.failed" })
+    .mockResolvedValue(page([invoice()]));
+  const el = await mount({ listTaxOfficeInvoices });
+  const panel = () => table(el).shadowRoot!.querySelector("[data-first-read-failed]");
+  await expect.poll(() => panel()?.textContent).toContain("Invoices could not be loaded.");
+  expect(table(el).shadowRoot!.textContent).not.toContain(table(el).emptyMessage);
   expect(table(el).rows).toEqual([]);
   expect(table(el).loading).toBe(false);
+  await userEvent.click(panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await expect.poll(() => table(el).rows).toEqual([invoice()]);
+  expect(listTaxOfficeInvoices.mock.calls[1]).toEqual(listTaxOfficeInvoices.mock.calls[0]);
+  expect(panel()).toBeNull();
+});
+
+it("retries More from the same cursor and keeps the invoices already shown", async () => {
+  history.replaceState(null, "", issuedList);
+  const next = { at: invoice().issuedAt, id: invoice().id };
+  const older = invoice({ id: "sale-0", number: "A/11" });
+  const listTaxOfficeInvoices = vi
+    .fn()
+    .mockResolvedValueOnce(page([invoice()], next))
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValueOnce(page([older]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await expect.poll(() => table(el).rows).toHaveLength(1);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=more]")!);
+  const retry = () => table(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  expect(table(el).readError?.unreachable).toBe(true);
+  expect(table(el).rows).toEqual([invoice()]);
+  await chooseDate(el, "issued", "custom");
+  field(el, "from").dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "" }, bubbles: true, composed: true }),
+  );
+  await userEvent.click(retry()!);
+  await expect.poll(() => table(el).rows).toEqual([invoice(), older]);
+  expect(listTaxOfficeInvoices.mock.calls[2]).toEqual([
+    { ...listTaxOfficeInvoices.mock.calls[0]![0], after: next },
+  ]);
+  expect(retry()).toBeNull();
 });
 
 it.each([

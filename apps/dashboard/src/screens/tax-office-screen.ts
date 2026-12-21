@@ -46,6 +46,8 @@ import {
   type TaxOfficeKind,
   type TaxOfficeQuery,
 } from "../api/reporting-api.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -209,9 +211,8 @@ export class TaxOfficeScreen extends LitElement {
   @state() private timeZone = "UTC";
   @state() private loading = true;
   @state() private loadingMore = false;
-  /** A read's refusal: beside the field it names, or the table's load message when it names none. */
-  @state() private refusal: { field: string | null; message: string } | null = null;
-  @state() private moreError = "";
+  @state() private refusal: { field: string; message: string } | null = null;
+  @state() private readError?: TableReadError;
   /** A press that failed; kept apart from a read's message so neither clears the other. */
   @state() private actionRefusal: { code: string; message: string } | null = null;
   @state() private previewAddress: string | null = null;
@@ -338,15 +339,13 @@ export class TaxOfficeScreen extends LitElement {
     else this.#textTimer = setTimeout(() => this.#send(), 400);
   }
 
-  #failure(error: unknown): { field: string | null; message: string } {
+  #fieldRefusal(error: unknown) {
     const raw = (error as { params?: { field?: unknown } } | null)?.params?.field;
     const field =
       codeOf(error) === "management.request_invalid" && typeof raw === "string"
         ? FIELD_OF[raw]
         : undefined;
-    return field === undefined
-      ? { field: null, message: codeMessage(codeOf(error)) }
-      : { field: field.control, message: t(field.message) };
+    return field === undefined ? null : { field: field.control, message: t(field.message) };
   }
 
   async #load(filter: Filter, { force = false } = {}): Promise<void> {
@@ -356,7 +355,7 @@ export class TaxOfficeScreen extends LitElement {
     const read = ++this.#read;
     this.loading = true;
     this.loadingMore = false;
-    this.moreError = "";
+    this.readError = undefined;
     try {
       const page = await this.api.listTaxOfficeInvoices(filter);
       if (read !== this.#read) return;
@@ -369,7 +368,13 @@ export class TaxOfficeScreen extends LitElement {
       if (read !== this.#read) return;
       this.invoices = [];
       this.next = null;
-      this.refusal = this.#failure(error);
+      this.refusal = this.#fieldRefusal(error);
+      if (!this.refusal) {
+        this.readError = {
+          ...dashboardReadError(error, t("tax_office.load_failed")),
+          retry: () => this.#load(filter, { force: true }),
+        };
+      }
     } finally {
       if (read === this.#read) this.loading = false;
     }
@@ -379,14 +384,19 @@ export class TaxOfficeScreen extends LitElement {
     if (this.next === null || this.#shown === undefined || this.loadingMore) return;
     const read = this.#read;
     this.loadingMore = true;
-    this.moreError = "";
+    this.readError = undefined;
     try {
       const page = await this.api.listTaxOfficeInvoices({ ...this.#shown, after: this.next });
       if (read !== this.#read) return;
       this.invoices = [...this.invoices, ...page.rows];
       this.next = page.next;
     } catch (error) {
-      if (read === this.#read) this.moreError = codeMessage(codeOf(error));
+      if (read === this.#read) {
+        this.readError = {
+          ...dashboardReadError(error, t("tax_office.load_failed")),
+          retry: () => this.#more(),
+        };
+      }
     } finally {
       if (read === this.#read) this.loadingMore = false;
     }
@@ -881,9 +891,7 @@ export class TaxOfficeScreen extends LitElement {
       openedFrom?.invoice.number ?? this.invoices.find(({ id }) => id === invoiceId)?.number;
     const refusal = this.refusal;
     const listError =
-      refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
-        ? refusal.message
-        : "";
+      refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
     return html`<div class="heading">
         <h1 tabindex="-1">${t("tax_office.title")}</h1>
         ${this.#monthAction()}
@@ -930,6 +938,7 @@ export class TaxOfficeScreen extends LitElement {
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
+        .readError=${this.readError}
         .errorMessage=${listError}
         >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}
         ${this.#listRefusals.render(
@@ -939,20 +948,15 @@ export class TaxOfficeScreen extends LitElement {
         )}</wt-data-table
       >
       ${
-        this.next === null && this.moreError === ""
+        this.next === null
           ? nothing
           : html`<div class="more">
-              ${
-                this.next === null
-                  ? nothing
-                  : html`<wt-button
-                      data-test="more"
-                      ?loading=${this.loadingMore}
-                      @click=${() => void this.#more()}
-                      >${t("tax_office.more")}</wt-button
-                    >`
-              }
-              ${this.moreError === "" ? nothing : html`<span role="alert">${this.moreError}</span>`}
+              <wt-button
+                data-test="more"
+                ?loading=${this.loadingMore}
+                @click=${() => void this.#more()}
+                >${t("tax_office.more")}</wt-button
+              >
             </div>`
       }
       <dashboard-invoice-preview-dialog

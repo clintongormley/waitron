@@ -676,6 +676,7 @@ export const en = {
   "tax_office.open_label": "Open invoice {number}",
   "tax_office.more": "Show more invoices",
   "tax_office.loading": "Loading invoices",
+  "tax_office.load_failed": "Invoices could not be loaded.",
   "tax_office.date_required": "Date missing",
   "tax_office.refused.date": "The date is invalid. The format is day, month and year.",
   "tax_office.refused.range": "The Issued range ends before it starts or exceeds 366 days.",
@@ -6054,6 +6055,7 @@ export const es: Record<StringKey, string> = {
   "tax_office.open_label": "Abrir factura {number}",
   "tax_office.more": "Mostrar más facturas",
   "tax_office.loading": "Cargando facturas",
+  "tax_office.load_failed": "No se pudieron cargar las facturas.",
   "tax_office.date_required": "Falta la fecha",
   "tax_office.refused.date": "La fecha no es válida. El formato es día, mes y año.",
   "tax_office.refused.range":
