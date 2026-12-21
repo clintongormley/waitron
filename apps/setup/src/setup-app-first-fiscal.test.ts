@@ -985,7 +985,10 @@ it.each(["abandoned", "uncertain"])(
     emit(app, "setup-goto", { screen: "venue" });
     const owner = await screen(app, "first-owner");
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
-    await expect.poll(() => owner.textContent).toContain("Keep it consumed");
+    await expect
+      .poll(() => owner.textContent)
+      .toContain("The box no longer lets this page carry this setup on.");
+    expect(owner.textContent).not.toContain("cannot repeat or replace");
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },

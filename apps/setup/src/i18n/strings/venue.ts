@@ -214,8 +214,7 @@ export const venueEn = {
   "cert.refusal.busy": "The box is checking another certificate.",
   "cert.checking": "Checking the certificate…",
   "venue.hint.certificate_tax_id": "This tax ID comes from your certificate.",
-  "cert.refusal.setup_stopped":
-    "Setup stopped after the invoice series were made. No invoice was issued.",
+  "cert.refusal.setup_stopped": "Setup stopped. No invoice was issued.",
   "cert.refusal.old_encryption":
     "The box could not open this certificate file, which uses old encryption.",
   "cert.refusal.no_private_key": "This certificate file has no usable private key.",
@@ -477,8 +476,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.refusal.busy": "El servidor está comprobando otro certificado.",
   "cert.checking": "Comprobando el certificado…",
   "venue.hint.certificate_tax_id": "Este NIF procede de tu certificado.",
-  "cert.refusal.setup_stopped":
-    "La configuración se detuvo después de crear las series de facturas. No se emitió ninguna factura.",
+  "cert.refusal.setup_stopped": "La configuración se detuvo. No se emitió ninguna factura.",
   "cert.refusal.old_encryption":
     "El servidor no pudo abrir el archivo del certificado, que usa un cifrado antiguo.",
   "cert.refusal.no_private_key":
@@ -743,8 +741,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.refusal.busy": "El servidor està comprovant un altre certificat.",
   "cert.checking": "S’està comprovant el certificat…",
   "venue.hint.certificate_tax_id": "El NIF prové del certificat.",
-  "cert.refusal.setup_stopped":
-    "La configuració s’ha aturat després de crear les sèries de facturació. No s’ha emès cap factura.",
+  "cert.refusal.setup_stopped": "La configuració s’ha aturat. No s’ha emès cap factura.",
   "cert.refusal.old_encryption":
     "El servidor no ha pogut obrir el fitxer del certificat, que fa servir un xifratge antic.",
   "cert.refusal.no_private_key": "El fitxer del certificat no conté cap clau privada utilitzable.",
@@ -807,8 +804,7 @@ export const venueValencia = {
     "Després de la configuració, amb este compte podràs iniciar sessió i gestionar el local.",
   "review.provision": "Activa este servidor",
   "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
-  "cert.refusal.setup_stopped":
-    "La configuració s’ha parat després de crear les sèries de facturació. No s’ha emés cap factura.",
+  "cert.refusal.setup_stopped": "La configuració s’ha parat. No s’ha emés cap factura.",
   "cert.refusal.expired": "El certificat ha caducat.",
   "cert_help.heading": "Obtín el fitxer del certificat",
   "cert_help.windows.step1":

@@ -337,7 +337,7 @@ it("explains a stopped publication and offers the existing reconnect path to Sta
   )!;
   await actions.updateComplete;
   const message = actions.shadowRoot!.querySelector("[data-error]")!.textContent;
-  expect(message).toBe("Setup stopped after the invoice series were made. No invoice was issued.");
+  expect(message).toBe("Setup stopped. No invoice was issued.");
   expect(stopped.querySelector("[data-test=reconnect-first]")).not.toBeNull();
 });
 

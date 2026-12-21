@@ -476,7 +476,7 @@ it("beside an offered Start again the page does not tell the person to resolve a
     },
   });
   expect(q<WtButton>(app, "start-again").disabled).toBe(false);
-  expect(app.shadowRoot!.textContent).not.toContain(initialOwnerStrings.en.consumed);
+  expect(app.shadowRoot!.textContent).not.toContain(shellEn["shell.first_setup.attempt_uncertain"]);
 });
 
 it.each([
@@ -507,7 +507,7 @@ it.each([
           : status === "abandoned"
             ? "attempt is abandoned"
             : status === "uncertain"
-              ? initialOwnerStrings.en.consumed
+              ? shellEn["shell.first_setup.owner_required"]
               : initialOwnerStrings.en.interrupted,
       );
     expect(q(app, "screen-cert")).toBeNull();
@@ -1487,19 +1487,15 @@ for (const locale of ["en-GB", "es-ES"] as const)
       }
     });
 
-it("the repair page's words for a setup this page cannot carry on and an unsure invoice series, in English and Spanish", () => {
+it("the repair page's words for a setup this page cannot carry on and an uncertain attempt, in English and Spanish", () => {
   expect(shellEn["shell.first_setup.owner_required"]).toBe(
     "The box no longer lets this page carry this setup on.",
   );
   expect(shellEs["shell.first_setup.owner_required"]).toBe(
     "El servidor ya no deja que esta página continúe esta configuración.",
   );
-  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe(
-    "The setup on this box may already have used its invoice series, so the box does not repeat or replace it.",
-  );
-  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe(
-    "Puede que la configuración de este servidor ya haya usado su serie de facturas, así que el servidor no la repite ni la sustituye.",
-  );
+  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe("Setup was interrupted.");
+  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe("Se interrumpió la configuración.");
 });
 
 const ATTEMPT_INVALID_EN =
