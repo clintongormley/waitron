@@ -225,6 +225,7 @@ export interface TransactionReceipt extends TillSaleResult {
 }
 /** The recorded ticket carried by payment answers and receipt reads. */
 export interface TillSaleResult extends ReceiptPresentation {
+  restoredCard?: { ref: string; advanceSaleId?: string };
   /** The payment returned by this action. Ticket reads have no payment from the current action. */
   payment?: BillPaymentView;
   slipPaymentId?: string;

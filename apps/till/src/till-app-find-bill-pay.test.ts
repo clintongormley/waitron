@@ -1,3 +1,4 @@
+import { chooseApprover, typeApproverPin } from "./widgets/approval-step.test-helpers.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { appText, expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -3406,14 +3407,12 @@ async function restoredCardWindow() {
       attestRestoredCard: attest,
       listStaff: vi.fn().mockResolvedValue([{ personId: "m", displayName: "Marta" }]),
       boxBalance: { ...owing, received: "20.00", outstanding: "32.00" },
-      getBillBalance: vi
-        .fn()
-        .mockResolvedValue({
-          ...owing,
-          reserved: "52.00",
-          outstanding: "0.00",
-          payments: [live, waiting],
-        }),
+      getBillBalance: vi.fn().mockResolvedValue({
+        ...owing,
+        reserved: "52.00",
+        outstanding: "0.00",
+        payments: [live, waiting],
+      }),
     },
   );
   const panel = windowOf(result.el)!.shadowRoot!;
@@ -3518,3 +3517,87 @@ it("closes the saved card decision and reports a load failure when the bill cann
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
   expect(appText(el)).toContain(t("held.open_failed"));
 });
+
+it.each(
+  ["advance", "final"].flatMap((kind) => ["print", "email"].map((method) => ({ kind, method }))),
+)(
+  "Received offers the $kind original by $method on Paid after a manager enters a PIN",
+  async ({ kind, method }) => {
+    const { panel, api, el, attest } = await restoredCardWindow();
+    const advance = kind === "advance";
+    const id = advance ? "advance-sale" : "wo-52";
+    const print = vi.fn().mockResolvedValue(undefined);
+    const email = vi.fn().mockResolvedValue({});
+    const offers = vi.fn().mockResolvedValue({
+      current: null,
+      history: [],
+      originalCompleted: false,
+      actions: {
+        email: { designation: "original" },
+        print: null,
+        retryOriginal: null,
+        receiptInstead: null,
+      },
+    });
+    Object.assign(api, {
+      getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
+      getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("32.00")),
+      getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      ...(advance
+        ? {
+            reprintTransaction: print,
+            emailTransactionInvoice: email,
+            getTransactionDeliveries: offers,
+          }
+        : { printReceipt: print, requestEmailDelivery: email, getReceiptEmailDeliveries: offers }),
+    });
+    attest.mockResolvedValue({
+      outcome: "received",
+      ...(advance ? { advanceSaleId: id } : { invoiceNumber: "F-0007" }),
+    });
+    panel.querySelector<HTMLElement>("[data-record-outcome]")!.click();
+    await flush(el);
+    emit(panel.querySelector("wt-combobox")!, "wt-change", { value: "received" });
+    const note = panel.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    note.value = "Statement";
+    note.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    panel.querySelector<HTMLElement>("[data-outcome-next]")!.click();
+    const approval = () => panel.querySelector("till-supervisor-override-dialog")!;
+    await vi.waitFor(() => expect(approval()?.authorizers[0]?.displayName).toBe("Marta"));
+    await chooseApprover(approval(), "m");
+    await typeApproverPin(approval(), "1234");
+    approval().shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+    await vi.waitFor(() =>
+      expect(attest).toHaveBeenCalledWith("wo-52", "missing", {
+        outcome: "received",
+        note: "Statement",
+        override: { personId: "m", pin: "1234" },
+      }),
+    );
+    await vi.waitFor(() => expect(ticket(el)?.paid?.amount).toBe("32.00"));
+    expect(windowOf(el)).toBeNull();
+    const receipt = ticket(el)!;
+    const paid = receipt.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.backLabel).toBe("Find a bill");
+    expect(paid.next).toBe("Back to Find a bill");
+    const click = async (selector: string) => {
+      const button = () => receipt.shadowRoot!.querySelector<HTMLElement>(selector);
+      await vi.waitFor(() => expect(button()).toBeTruthy());
+      button()!.click();
+      await flush(el);
+    };
+    await click("[data-paid-delivery]");
+    if (method === "print") {
+      await click("[data-test=print-receipt]");
+      await vi.waitFor(() => expect(print).toHaveBeenCalledWith(id));
+      return;
+    }
+    await click("[data-test=email-invoice]");
+    expect(receipt.emailOpen).toBe(true);
+    emit(receipt, "invoice-email-send", { recipient: "guest@example.org" });
+    await vi.waitFor(() =>
+      expect(email).toHaveBeenCalledWith(id, "guest@example.org", expect.any(String)),
+    );
+  },
+);

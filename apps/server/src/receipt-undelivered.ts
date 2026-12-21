@@ -105,7 +105,7 @@ export async function recordRestoredAdvance(tx: Transaction, paymentId: string, 
   return advance.id;
 }
 
-export async function owesRestoredAdvance(tx: Transaction, id: string): Promise<boolean> {
+export async function isRestoredAdvance(tx: Transaction, id: string): Promise<boolean> {
   const [marked] = await tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
@@ -115,7 +115,11 @@ export async function owesRestoredAdvance(tx: Transaction, id: string): Promise<
         eq(invoiceDeliveries.requestKey, restoredAdvanceKey(id)),
       ),
     );
-  if (!marked) return false;
+  return !!marked;
+}
+
+export async function owesRestoredAdvance(tx: Transaction, id: string): Promise<boolean> {
+  if (!(await isRestoredAdvance(tx, id))) return false;
   const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
   return !delivery.originalCompleted;
 }

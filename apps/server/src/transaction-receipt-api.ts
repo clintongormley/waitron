@@ -31,7 +31,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
-import { owesRestoredAdvance } from "./receipt-undelivered.js";
+import { isRestoredAdvance, owesRestoredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -142,6 +142,7 @@ export function mountTransactionReceiptApi(
     options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
+      includeSimplifiedEmail: await isRestoredAdvance(tx, id),
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
@@ -168,7 +169,7 @@ export function mountTransactionReceiptApi(
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
-      withEmail: await emailsFromFindABill(tx, sale),
+      withEmail: (await emailsFromFindABill(tx, sale)) || (await owesRestoredAdvance(tx, sale.id)),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     const { current } = state.status;

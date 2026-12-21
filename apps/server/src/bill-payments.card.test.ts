@@ -1636,6 +1636,12 @@ it.each(["print", "email", "later restore", "printer assigned", "final print", "
         requestKey: randomUUID(),
       });
     if (action === "email") {
+      expect((await send(app, venue.cookie, "GET", base + "/receipt-print")).json).toMatchObject({
+        status: "not_queued",
+      });
+      expect((await send(app, venue.cookie, "GET", base + "/deliveries")).json).toMatchObject({
+        actions: { email: expect.any(Object) },
+      });
       expect((await email()).json).toMatchObject({
         medium: "email",
         designation: "original",

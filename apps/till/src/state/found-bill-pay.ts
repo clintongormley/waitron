@@ -133,6 +133,14 @@ export interface FoundBillPayHost {
 export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
 
+  received(billId: string, result: TillSaleResult) {
+    this.host.paid(billId, result, false, {
+      ...settlementForTicket("counter", result),
+      keepsBasket: true,
+    });
+    this.host.refreshAfterWrite(this.host.session());
+  }
+
   /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
    * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
    * on a bill that still owes, saying that the bill changed. */

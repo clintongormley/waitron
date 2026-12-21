@@ -295,7 +295,7 @@ export class TillFindBillDialog extends LitElement {
           override,
         });
         if (this.isConnected && this.selected === bill)
-          this.#emit("card-recorded", answer.outcome === "not_charged" ? amount : undefined);
+          this.#emit("card-recorded", { answer, amount, payment, ref });
       } catch (error) {
         this.approval = { ...this.approval, error: approverRefusal(error, override.personId) };
       } finally {

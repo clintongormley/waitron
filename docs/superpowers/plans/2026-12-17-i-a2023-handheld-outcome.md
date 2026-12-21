@@ -47,13 +47,21 @@ Keep ordinary reprints and email rules unchanged. Lane L reviews delivery. The o
 2. Share Dashboard confirmation (`payments-resolution-routes.ts:552–599`) with a route beside `bill-payments-api.ts`. Reuse the `payments-api.ts` ownership check. Recheck authority, ownership, clock and state at write. Test shared refusals once in `payments-api.stuck.test.ts`. Connect till `api/payments-api.ts` to the new route. In `bill-payments.card.test.ts` test only what the till route adds — `payment.take`, device and zone access, exact bill and card, and the `hardware.manage` PIN (`approver-pin.ts`, `authorizeByPin`). Rerun profile and zone guards.
 3. **Fiscal effect.** Use 3b’s `completeBillPayment` and `failBillPayment` with the manager and required note. **Received** can issue an advance or final invoice. Draw and test print or email for any new document (`screens/ticket-delivery.ts` and its test). Check the balance in Find a bill after **Not charged**. Update `guide/{en,es}/table-service.md` and `docs/backlog.md`.
 
+**21 December, 18:06.** The watcher cleared up to 620 product lines and 500 test
+lines including support for the Paid screen and delivery of both originals.
+The confirming handheld reads the marked advance by sale id and the final receipt by bill id.
+
 Land-check:
-product: 400-480
-tests: 350-450
+product: 400-620
+tests: 350-500
 files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/payments*.ts
 - apps/server/src/find-bill-bills*.ts
+- apps/server/src/boot.ts
+- apps/server/src/till-api-deps.ts
+- apps/server/src/till-api.profile-*.test.ts
+- apps/server/src/invoice-delivery-status.ts
 - apps/server/src/receipt-undelivered.ts
 - apps/server/src/transaction-receipt-api.ts
 - apps/server/src/testing/bill-venue.ts
@@ -65,6 +73,10 @@ files:
 - apps/till/src/i18n/strings/*.ts
 - apps/till/src/widgets/bill-payments-list.ts
 - apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/src/widgets/paid-screen.ts
+- apps/till/src/widgets/settlement-document-dialog.ts
+- apps/till/src/state/found-bill-pay.ts
+- apps/till/src/screens/till-document-delivery.ts
 - apps/till/src/screens/*bill*.ts
 - apps/till/src/screens/ticket-delivery*.ts
 - apps/till/src/till-app-find-bill-pay*.test.ts

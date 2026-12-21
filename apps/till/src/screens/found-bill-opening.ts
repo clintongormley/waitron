@@ -29,7 +29,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { BillPaymentView, TillSaleResult, ShownInvoice } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -143,6 +143,13 @@ interface FoundBillOpeningHost {
   panelInset(): number;
   leaveFindBill(): void;
 }
+
+type RecordedCard = {
+  ref: string;
+  answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
+  payment: BillPaymentView;
+  amount: string;
+};
 
 export class FoundBillOpening {
   #invoiceRecoveryVisit = 0;
@@ -611,7 +618,7 @@ export class FoundBillOpening {
     signal: AbortSignal,
     reopened?: { paid: boolean },
     paymentRead?: AbortSignal,
-    notCharged?: string,
+    recorded?: RecordedCard,
   ) {
     const h = this.host;
     const session = h.operatorSession();
@@ -626,6 +633,23 @@ export class FoundBillOpening {
     h.setFindBillBusy(true);
     h.setErrorKey(undefined);
     try {
+      const notCharged = recorded?.answer.outcome === "not_charged" ? recorded.amount : undefined;
+      if (
+        recorded?.answer.outcome === "received" &&
+        (recorded.answer.advanceSaleId || recorded.answer.invoiceNumber)
+      ) {
+        const advance = recorded.answer.advanceSaleId;
+        const ticket = advance
+          ? await api.getTransactionReceipt(advance, { signal })
+          : await api.getFiledTicket(workingOrderId, { signal, receiptPreview: true });
+        if (!current()) return;
+        h.foundBillPay().received(workingOrderId, {
+          ...ticket,
+          restoredCard: { ref: recorded.ref, advanceSaleId: advance },
+          payment: { ...recorded.payment, state: "received" },
+        });
+        return;
+      }
       const showPaid = async () => {
         const result = await h.api().getFiledTicket(workingOrderId, {
           receiptPreview: true,
@@ -858,7 +882,7 @@ export class FoundBillOpening {
     const bill = h.collectionBill();
     return html`<till-find-bill-dialog
         .api=${h.api()}
-        @card-recorded=${(event: CustomEvent<string>) => {
+        @card-recorded=${(event: CustomEvent<RecordedCard>) => {
           if (bill === null || bill !== h.collectionBill()) return;
           h.setFindingBill(false);
           h.setCollectionBill(null);

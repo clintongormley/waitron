@@ -561,11 +561,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   or a second card on a wide Counter till. The phone still offers Take the next in the old window.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
-- **A2023. A manager records a card payment's outcome on the till (owner, 2026-12-12).** On a
-  restored bill with a pending card and no matching provider record, let a manager enter their PIN
-  and record the outcome from that card in Find a bill. Keep the waiter's choices in A2093 unchanged.
-  The owner reviews the drawings before work starts. [Plan](superpowers/plans/2026-12-17-i-a2023-handheld-outcome.md)
-
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
   December 2026). The server still needs to connect refunds to advance corrections and deliver both
   receipts. Finish still needs the two-payment refund.
