@@ -112,74 +112,95 @@ it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
   expect(retry).toEqual({ status: "accepted" });
 });
 
-it("reports a sample whose certificate AEAT refused as rejected, naming the certificate refusal", async () => {
-  const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-certificate-"));
-  dirs.push(stateDir);
-  const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
-  const modules = enabledModules(ALL_MODULES, selected.config);
-  const ring = loadKeyRing({
-    WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
-    WAITRON_CREDENTIALS_KEY_VERSION: "1",
-  });
-  const now = new Date(Date.now() + 60_000);
-  const certificate = makeAuthority().issue();
+it.each(["certificate", "timeout", "unreadable", "without capture"])(
+  "reports the sample result for %s",
+  async (scenario) => {
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-certificate-"));
+    dirs.push(stateDir);
+    const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
+    const modules = enabledModules(ALL_MODULES, selected.config);
+    const ring = loadKeyRing({
+      WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
+      WAITRON_CREDENTIALS_KEY_VERSION: "1",
+    });
+    const now = new Date(Date.now() + 60_000);
+    const certificate = makeAuthority().issue();
 
-  const result = await submitFiscalReadiness({
-    stateDir,
-    modules,
-    venue,
-    contribution: {
-      ...selected.contribution!,
-      activationReadiness: "accepted-test-submission" as const,
-      drain: ({ db, ring: sampleRing, environment, skipRetryMs }, at) =>
-        drain(
-          {
-            db,
-            environment,
-            skipRetryMs,
-            resolveClient: aeatClientResolver({
+    const result = await submitFiscalReadiness({
+      captureReply: scenario !== "without capture",
+      stateDir,
+      modules,
+      venue,
+      contribution: {
+        ...selected.contribution!,
+        activationReadiness: "accepted-test-submission" as const,
+        drain: ({ db, ring: sampleRing, environment, skipRetryMs, observeTestReply }, at) =>
+          drain(
+            {
               db,
-              ring: sampleRing,
-              endpointFor: () => "https://example.test/soap",
-              // What mtlsFetch throws when AEAT redirects the certificate to its refusal page.
-              fetchFor: () => ({
-                fetch: async () => {
-                  throw new AppError("fiscal.certificate_not_accepted", { page: "erro4011.html" });
-                },
-                close: async () => {},
-              }),
-            }).resolve,
-          },
-          at,
-        ),
-    },
-    secret: {
-      pfxBase64: certificate.pfx.toString("base64"),
-      passphrase: certificate.passphrase,
-      certKind: "sello",
-    },
-    ring,
-    readinessInput: {
-      requirement: "accepted-test-submission",
-      fiscalModule: selected.contribution!.id,
-      country: venue.country,
-      taxId: venue.taxId,
-      legalName: venue.legalName,
-      fiscalTerritory: venue.fiscalTerritory,
-      submissionTarget: null,
-      certificateFingerprint: null,
-      certificateKind: null,
-      moduleVersions: { core: 1 },
-      applicationVersion: "0.0.0",
-    },
-    now: () => now,
-  });
+              environment,
+              skipRetryMs,
+              resolveClient: aeatClientResolver({
+                db,
+                ring: sampleRing,
+                observeTestReply,
+                endpointFor: () => "https://example.test/soap",
+                // What mtlsFetch throws when AEAT redirects the certificate to its refusal page.
+                fetchFor: () => ({
+                  fetch: async () => {
+                    if (scenario === "timeout") throw new Error("timeout");
+                    if (scenario !== "certificate")
+                      return new Response(" <broken>\n", { status: 502 });
+                    throw new AppError("fiscal.certificate_not_accepted", {
+                      page: "erro4011.html",
+                    });
+                  },
+                  close: async () => {},
+                }),
+              }).resolve,
+            },
+            at,
+          ),
+      },
+      secret: {
+        pfxBase64: certificate.pfx.toString("base64"),
+        passphrase: certificate.passphrase,
+        certKind: "sello",
+      },
+      ring,
+      readinessInput: {
+        requirement: "accepted-test-submission",
+        fiscalModule: selected.contribution!.id,
+        country: venue.country,
+        taxId: venue.taxId,
+        legalName: venue.legalName,
+        fiscalTerritory: venue.fiscalTerritory,
+        submissionTarget: null,
+        certificateFingerprint: null,
+        certificateKind: null,
+        moduleVersions: { core: 1 },
+        applicationVersion: "0.0.0",
+      },
+      now: () => now,
+    });
 
-  expect(result).toEqual({
-    status: "rejected",
-    rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
-  });
-});
+    if (scenario === "unreadable") {
+      expect(result).toEqual({
+        status: "uncertain",
+        reply: { status: 502, receivedAt: expect.any(String), body: " <broken>\n" },
+      });
+      return;
+    }
+    if (scenario !== "certificate") {
+      expect(result).toEqual({ status: "uncertain" });
+      return;
+    }
+    expect(result).toEqual({
+      status: "rejected",
+      rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
+    });
+  },
+);
 
 it("uses one supplied isolated issue reading for the sample invoice and actual generation, apart from tender time", async () => {
   const {

@@ -334,6 +334,7 @@ export type FiscalReadinessResult =
   | {
       status: "accepted" | "rejected" | "uncertain";
       testedAt?: string;
+      reply?: { status: number; receivedAt: string; body: string };
       rejections?: { code: string | null; message: string | null }[];
     }
   | { status: "not-applicable" };

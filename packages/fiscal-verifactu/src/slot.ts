@@ -96,7 +96,10 @@ export const FISCAL_SLOT: FiscalContribution = {
   // (one TLS pool per pass with due work, released in `finally`) and hands `runDrain` only the
   // vault-scoped `resolveClient`. `environment` doubles as `runDrain`'s `Entorno` guard and
   // `aeatEndpointFor`'s host selector — the same `"production" | "preproduction"` union — so no cast.
-  drain: async ({ db, ring, environment, skipRetryMs, log, observeAuthorityTime, signal }, now) => {
+  drain: async (
+    { db, ring, environment, skipRetryMs, log, observeAuthorityTime, observeTestReply, signal },
+    now,
+  ) => {
     const resolver = aeatClientResolver(
       {
         db,
@@ -104,6 +107,7 @@ export const FISCAL_SLOT: FiscalContribution = {
         endpointFor: aeatEndpointFor(environment),
         fetchFor: mtlsFetch,
         observeAuthorityTime,
+        observeTestReply,
       },
       log,
     );

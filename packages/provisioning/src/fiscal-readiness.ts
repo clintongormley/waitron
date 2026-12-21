@@ -25,6 +25,7 @@ export interface FiscalReadinessInput {
 export type FiscalTestStatus = "accepted" | "rejected" | "uncertain";
 export type FiscalTestResult = {
   status: FiscalTestStatus;
+  reply?: { status: number; receivedAt: string; body: string };
   rejections?: { code: string | null; message: string | null }[];
 };
 export type FiscalReadinessResult =

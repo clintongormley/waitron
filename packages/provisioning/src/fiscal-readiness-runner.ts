@@ -61,6 +61,7 @@ export async function submitFiscalReadiness(args: {
   contribution: FiscalContribution;
   secret: unknown;
   ring: KeyRing;
+  captureReply?: boolean;
   readinessInput: FiscalReadinessInput;
   initialOperations?: InitialVenueInput;
   now?: () => Date;
@@ -147,21 +148,34 @@ export async function submitFiscalReadiness(args: {
         );
       });
     }
+    let reply: FiscalTestResult["reply"];
+    const uncertain = (): FiscalTestResult =>
+      reply === undefined ? { status: "uncertain" } : { status: "uncertain", reply };
     let result;
     try {
       result = await args.contribution.drain(
-        { db, ring: args.ring, environment: "preproduction", skipRetryMs: 0 },
+        {
+          db,
+          ring: args.ring,
+          environment: "preproduction",
+          skipRetryMs: 0,
+          observeTestReply: args.captureReply
+            ? (sample) => {
+                reply = sample;
+              }
+            : undefined,
+        },
         (args.now ?? (() => new Date()))(),
       );
     } catch {
-      return { status: "uncertain" };
+      return uncertain();
     }
     if (result.recordsAccepted > 0) return { status: "accepted" };
     const rejections = await args.contribution.readinessRejections?.(db, venue.nodeId, "latest");
     if (result.recordsHalted > 0 || (rejections?.length ?? 0) > 0) {
       return rejections === undefined ? { status: "rejected" } : { status: "rejected", rejections };
     }
-    return { status: "uncertain" };
+    return uncertain();
   } finally {
     await store.close();
   }

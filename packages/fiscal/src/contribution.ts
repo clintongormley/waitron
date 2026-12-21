@@ -26,6 +26,7 @@ export interface FiscalDutyDeps {
   readonly ring: KeyRing;
   readonly environment: DeploymentEnvironment;
   readonly skipRetryMs: number;
+  readonly observeTestReply?: (reply: { status: number; receivedAt: string; body: string }) => void;
   readonly log?: FiscalDutyLog;
   readonly observeAuthorityTime?: (sample: {
     authorityTimestamp: string | null;

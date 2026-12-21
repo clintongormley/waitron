@@ -293,6 +293,7 @@ export function mountSetupFirstFiscalApi(
             if (deps.runFiscalTest === undefined) throw new AppError("setup.not_ready", {});
             return c.json(
               await deps.runFiscalTest({
+                captureReply: true,
                 request: firstFiscalProvisionRequest(state),
                 contribution: payload.contribution,
                 secret: payload.aeatCert,
