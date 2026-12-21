@@ -68,6 +68,7 @@ export interface KeptTipShare {
   paymentId: string;
   amount: string;
   refundable: string;
+  pending: string;
   keptAt: string;
   keptBy: string;
   refunds: { amount: string; method: "cash" | "card"; by: string; at: string }[];

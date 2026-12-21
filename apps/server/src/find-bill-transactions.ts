@@ -266,6 +266,7 @@ async function tipHistory(tx: Transaction, ids: string[]) {
       paymentId: share.paymentId,
       amount: centsToDecimal(share.amount),
       refundable: centsToDecimal(share.remaining - share.pending),
+      pending: centsToDecimal(share.pending),
       keptAt: share.keptAt,
       keptBy: names.get(share.keptBy)!,
       refunds: share.reversals.map(({ refund, amount }) => ({
