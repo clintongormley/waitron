@@ -84,6 +84,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .unitName=${open.unitName}
     .consent=${open.consent}
     .reasons=${open.reasons ?? null}
+    .reasonsFailure=${open.reasonsFailure}
     .reasonsLoading=${open.reasonsLoading === true}
     .refundAvailable=${refundAvailable}
     .refundAtTill=${refundAtTill}

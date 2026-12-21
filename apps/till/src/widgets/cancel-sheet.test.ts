@@ -242,6 +242,22 @@ it("Started, still charge with No reason sends no reason", async () => {
   ]);
 });
 
+it("insets the failed reasons panel on a phone and still sends No reason", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el, calls } = await mount({ reasons: null, reasonsFailure: "box-unreachable" });
+    await tap(el, answer("cancel.started_charge"));
+    const panel = root(el).querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(panel.left).toBeGreaterThanOrEqual(16);
+    expect(panel.right).toBeLessThanOrEqual(374);
+    await tap(el, "[data-no-reason]");
+    expect(calls[0]).toMatchObject({ outcome: "keep_charge" });
+    expect(calls[0]).not.toHaveProperty("reasonId");
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 it("a reason needing a note steps to a few words, which sends the trimmed note", async () => {
   const { el, calls } = await mount();
   await tap(el, answer("cancel.started_no_charge"));

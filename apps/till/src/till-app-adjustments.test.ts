@@ -2215,13 +2215,18 @@ describe("till-app: service cancellation consent", () => {
     await openTable4(el);
     await openCancel(el);
     await clickChoice(el, '[data-answer="cancel.started_charge"]');
-    expect(cancelDialog(el)!.refusal).toBe(t("adjust.reasons_error"));
+    const root = cancelDialog(el)!.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(root.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      "Can't reach the box.",
+    );
+    expect(cancelDialog(el)!.refusal).toBe("");
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
     expect(cancelDialog(el)!.shadowRoot!.querySelector("wt-step-sheet")!.backLabel).toContain(
       t("cancel.started_charge"),
     );
-    await clickChoice(el, "[data-reasons-retry]");
+    await clickChoice(el, "[data-first-read-retry]");
     expect(reasons).toHaveBeenCalledTimes(2);
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
@@ -3309,17 +3314,22 @@ describe("till-app: service cancellation consent", () => {
     const methods = apiFor(consent("open", "not_started"), {
       listAdjustmentReasons: vi
         .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockRejectedValueOnce({ code: "server.internal" })
         .mockResolvedValue([mistake]),
     });
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
     await clickChoice(el, '[data-answer="cancel.started_no_charge"]');
-    expect(cancelDialog(el)?.refusal).toBe(t("adjust.reasons_error"));
+    const root = cancelDialog(el)!.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(root.querySelector("[data-first-read-failed]")!.textContent).toContain(
+      t("adjust.reasons_error"),
+    );
+    expect(cancelDialog(el)?.refusal).toBe("");
     expect(cancelDialog(el)?.busy).toBe(false);
     expect(methods.cancelItem).not.toHaveBeenCalled();
-    await clickChoice(el, "[data-reasons-retry]");
+    await clickChoice(el, "[data-first-read-retry]");
     await removeCharge(el);
     expect(methods.cancelItem).toHaveBeenCalledOnce();
     expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({

@@ -115,7 +115,9 @@ it("a reason that needs a note says it asks for a few words", async () => {
 
 it("the required step says no reason allows this when the list is empty", async () => {
   const host = await draw(reasonStep(reasons({ need: "required", reasons: [] }).view));
-  expect(host.querySelector("[data-no-reasons]")!.textContent).toBe(t("adjust.no_reasons"));
+  expect(host.querySelector("[data-no-reasons] .empty-read-message")!.textContent).toBe(
+    t("adjust.no_reasons"),
+  );
   expect(host.querySelector("wt-answer-row")).toBeNull();
 });
 

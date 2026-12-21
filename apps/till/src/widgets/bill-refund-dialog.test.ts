@@ -573,7 +573,9 @@ describe("till-bill-refund-dialog: how much and why", () => {
 
   it("says so when the venue has no Void reasons", async () => {
     const el = await mount({ reasons: [reasons[5]!] });
-    expect(text(root(el).querySelector(".body"))).toContain(t("adjust.no_reasons"));
+    expect(text(root(el).querySelector(".body .empty-read-message"))).toContain(
+      t("adjust.no_reasons"),
+    );
   });
 
   it("closes when its dialog is dismissed", async () => {

@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
+import type { FailedReadView } from "../state/first-read.js";
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { formMessage, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -80,6 +82,7 @@ const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"
 export class TillCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     cancelBelowPaidStyles,
     fewWordsStyles,
     goStyles,
@@ -110,6 +113,7 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) refundAvailable = false;
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
+  @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property() refusal = "";
@@ -491,6 +495,7 @@ export class TillCancelSheet extends LitElement {
               ? reasonStep({
                   reasons: this.reasons === null ? null : voidReasons(this.reasons),
                   loading: this.reasonsLoading,
+                  failure: this.reasonsFailure,
                   need,
                   sending: tapped?.kind === "reason" ? { reasonId: tapped.reasonId } : null,
                   pick: (reason) => this.#pickReason(step.answer, reason),

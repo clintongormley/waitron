@@ -19,7 +19,7 @@ import type {
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage, refusalForDisplay, isMoney } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { failedTillRead } from "../state/first-read.js";
 import {
   counterCancelAmounts,
   hasWholePortions,
@@ -365,17 +365,22 @@ export class ItemCancellation {
     event.stopPropagation();
     const open = this.host.cancellingItem;
     if (open === null || open.busy || open.reasonsLoading || !this.#cancellationReady(open)) return;
-    this.host.cancellingItem = { ...open, reasonsLoading: true, refusal: "" };
+    this.host.cancellingItem = {
+      ...open,
+      reasonsLoading: true,
+      reasonsFailure: undefined,
+      refusal: "",
+    };
     try {
       const reasons = await open.api.listAdjustmentReasons();
       if (!this.#reasonsAwaited(open) || !this.#cancellationReady(open)) return;
       this.host.cancellingItem = { ...this.host.cancellingItem!, reasons, reasonsLoading: false };
-    } catch {
+    } catch (error) {
       if (this.#reasonsAwaited(open) && this.cancellationCurrent(open))
         this.host.cancellingItem = {
           ...this.host.cancellingItem!,
           reasonsLoading: false,
-          refusal: t("adjust.reasons_error"),
+          reasonsFailure: failedTillRead(error, "adjust.reasons_error"),
         };
     }
   }
@@ -658,8 +663,6 @@ export class ItemCancellation {
     };
   }
 
-  /** The amounts for `ids` on bill `billId`, the open one, only where its lines and its summary were
-   * last read at `revision`. */
   #amountsAt(billId: string, ids: readonly string[], revision: number): CancelAmounts | undefined {
     if (this.host.tabRevision !== revision) return undefined;
     const bill = this.host.partyBills.find((one) => one.workingOrderId === billId);
@@ -667,9 +670,6 @@ export class ItemCancellation {
     return listedCancelAmounts(this.host.tabLines, ids, bill);
   }
 
-  /** The Counter's Cancel sheet for the sent dish or row `target`. `reopen`, after a refusal once the
-   * order is read again: the refusal to say. Reopened
-   * on a dish with nothing left to cancel, it stays closed, saying the dish changed. */
   async openCounter(
     target: { lineId: string; lineIds?: string[]; name: string },
     reopen?: { refusal: string },

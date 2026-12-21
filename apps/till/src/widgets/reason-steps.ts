@@ -1,3 +1,6 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import type { FailedReadView } from "../state/first-read.js";
+import { firstReadNotice } from "./first-read-notice.js";
 import { formMessage, formMessageStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { directive, Directive, PartType, type ElementPart, type PartInfo } from "lit/directive.js";
@@ -15,6 +18,7 @@ export interface ReasonStepView {
   /** The reasons the action allows, already filtered by the caller; null until they have loaded. */
   reasons: readonly AdjustmentReason[] | null;
   loading: boolean;
+  failure?: FailedReadView;
   /** An optional reason ends with No reason, which can be tapped before the reasons have loaded. */
   need: "required" | "optional";
   /** The row being sent: a reason's id, or null for No reason. */
@@ -40,7 +44,7 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
   const sending = (reasonId: string | null) => view.sending?.reasonId === reasonId;
   return html`${
     view.need === "required" && view.reasons?.length === 0
-      ? html`<p data-sheet-message data-no-reasons>${t("adjust.no_reasons")}</p>`
+      ? html`<div data-no-reasons>${emptyReadMessage(t("adjust.no_reasons"))}</div>`
       : nothing
   }${(view.reasons ?? []).map(
     (reason) =>
@@ -53,14 +57,18 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
         @click=${() => view.pick(reason)}
       ></wt-answer-row>`,
   )}${
-    view.reasons === null
-      ? html`<wt-answer-row
-          data-reasons-retry
-          label=${t("find_page.retry")}
-          ?busy=${view.loading}
-          @click=${() => view.retry()}
-        ></wt-answer-row>`
-      : nothing
+    view.failure !== undefined
+      ? html`<div data-sheet-message>
+          ${firstReadNotice(view.failure, view.retry, true, view.loading)}
+        </div>`
+      : view.reasons === null
+        ? html`<wt-answer-row
+            data-reasons-retry
+            label=${t("find_page.retry")}
+            ?busy=${view.loading}
+            @click=${() => view.retry()}
+          ></wt-answer-row>`
+        : nothing
   }${
     view.need === "optional"
       ? html`<wt-answer-row
