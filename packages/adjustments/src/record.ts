@@ -56,6 +56,8 @@ export interface NewAdjustment {
   reappliesAdjustmentId?: string | null;
   /** On a share of another bill's whole-bill discount: that bill's name and its percentage. */
   sharedFrom?: { billName: string; percentBp: number | null } | null;
+  /** The whole-bill percentage first given that this one is, is a copy of, or was taken of. */
+  firstGiven?: string | null;
 }
 
 /** Writes one adjustment row and returns its id. */
@@ -93,6 +95,7 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
       reappliesAdjustmentId: row.reappliesAdjustmentId ?? null,
       sharedFromBillName: row.sharedFrom?.billName ?? null,
       sharedFromPercentBp: row.sharedFrom?.percentBp ?? null,
+      firstGiven: row.firstGiven ?? null,
     })
     .returning({ id: adjustments.id });
   return written!.id;

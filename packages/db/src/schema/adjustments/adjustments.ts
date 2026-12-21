@@ -83,6 +83,9 @@ export const adjustments = table(
     /** Set on a share of another bill's whole-bill discount, as its held row named it. */
     sharedFromBillName: label("shared_from_bill_name"),
     sharedFromPercentBp: rate("shared_from_percent_bp"),
+    /** As its held row named it (`bill_discounts.first_given`), or that row's id on the
+     * whole-bill percentage first given, so the discount given again recognises its copies. */
+    firstGiven: id("first_given"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [

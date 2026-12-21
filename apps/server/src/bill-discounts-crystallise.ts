@@ -379,6 +379,11 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
     approvedBy: held.approvedBy,
     note: held.note,
     reappliesAdjustmentId: held.reappliesAdjustmentId,
+    firstGiven:
+      held.firstGiven ??
+      (held.action === "discount_percent" && held.lineId === null && held.setMenuId === null
+        ? held.id
+        : null),
     sharedFrom:
       held.origin === "bill_share"
         ? { billName: held.sharedFromBillName!, percentBp: held.sharedFromPercentBp }

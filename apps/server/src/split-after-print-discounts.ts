@@ -119,6 +119,7 @@ export async function giveDiscountsAgain(
       note: record.note,
       givenAt: record.createdAt,
       reappliesAdjustmentId: record.id,
+      firstGiven: record.firstGiven,
     };
     if (record.lineId === null) {
       const amount = reduced ? amountLeft(record.id) : given.amount;

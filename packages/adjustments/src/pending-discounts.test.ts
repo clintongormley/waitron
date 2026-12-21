@@ -263,6 +263,7 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
       setMenuName: null,
       amount: null,
       sharedFrom: null,
+      firstGiven: null,
       sharedFromBillName: null,
       sharedFromPercentBp: null,
       reappliesAdjustmentId: null,
@@ -418,31 +419,33 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect(await held([middle])).toEqual([]);
   });
 
-  it("makes one copy of a deleted whole-bill percentage the percentage its other copies and dish shares are shared from", async () => {
-    const [source, one, two, three] = [await bill(), await bill(), await bill(), await bill()];
+  it("names the percentage first given on a share split off a dish's share of it, and keeps naming it once that percentage is deleted", async () => {
+    const [source, three] = [await bill(), await bill()];
     const given = await give({ workingOrderId: source });
-    const copies = [
-      await give({ workingOrderId: one, sharedFrom: given }),
-      await give({ workingOrderId: two, sharedFrom: given }),
-    ].sort((a, b) => a.localeCompare(b));
     const onDish = await give({
       lineId: await burger(three),
       origin: "bill_share",
       sharedFromBillName: "Table 4",
-      ...amountOff(100),
-      sharedFrom: given,
+      ...amountOff(300),
+      firstGiven: given,
     });
+    const to = await values({
+      lineId: await burger(three),
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+    });
+    const part = await inTx((tx) => moveShare(tx, onDish, 100, to));
 
     await inTx((tx) => deletePendingDiscounts(tx, [given]));
 
-    const [heir, other] = copies;
-    expect(await held([one, two, three])).toEqual(
+    const rows = await inTx((tx) => readPendingDiscounts(tx, [three]));
+    expect(rows.map(({ id, amount, firstGiven }) => ({ id, amount, firstGiven }))).toEqual(
       expect.arrayContaining([
-        { id: heir, billId: expect.any(String), amount: null, sharedFrom: null },
-        { id: other, billId: expect.any(String), amount: null, sharedFrom: heir },
-        { id: onDish, billId: three, amount: 100, sharedFrom: heir },
+        { id: onDish, amount: 200, firstGiven: given },
+        { id: part, amount: 100, firstGiven: given },
       ]),
     );
+    expect(rows).toHaveLength(2);
   });
 
   it("links a deleted percentage's dish shares to nothing when no copy of it is left, and a copy deleted with it takes nothing", async () => {

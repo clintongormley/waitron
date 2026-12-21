@@ -295,8 +295,8 @@ function takenOffEachLine(
 /** The columns a held row's copy or share keeps of it, under a new `given_together`: a share or
  * copy is a till row of its own (D8). */
 export function keptOf(row: PendingDiscount): NewShare {
-  const { id, billId, action, percentBp, amount, sharedFrom, ...kept } = row;
-  void [id, billId, action, percentBp, amount, sharedFrom];
+  const { id, billId, action, percentBp, amount, sharedFrom, firstGiven, ...kept } = row;
+  void [id, billId, action, percentBp, amount, sharedFrom, firstGiven];
   return { ...kept, givenTogether: randomUUID() };
 }
 
@@ -394,7 +394,7 @@ export async function shareMovedDiscounts(
               ...copy,
               action: row.action,
               percentBp: row.percentBp,
-              sharedFrom: percentageGiven(row),
+              firstGiven: percentageGiven(row),
             })
           : await moveShare(tx, row.id, cents, copy);
       noteDiscountOrigin(tx, id, row.id);
@@ -421,9 +421,8 @@ export async function shareMovedDiscounts(
   }
 }
 
-/** The percentage a whole-bill percentage `row` is a copy of, or `row` itself: what each copy of
- * it, and each amount made from one on a dish, names as shared from. */
-const percentageGiven = (row: PendingDiscount): string => row.sharedFrom ?? row.id;
+/** The percentage first given that a whole-bill percentage `row` is, or is a copy of. */
+const percentageGiven = (row: PendingDiscount): string => row.firstGiven ?? row.id;
 
 /** Of `rows`, one bill's, the {@link percentageGiven} of each of its whole-bill percentages. */
 const percentagesHeld = (rows: readonly PendingDiscount[]): Set<string> =>
@@ -503,7 +502,7 @@ async function shareOntoLines(
             action: "discount_amount",
             percentBp: null,
             amount: cents,
-            sharedFrom: percentageGiven(row),
+            firstGiven: percentageGiven(row),
           });
         }
       }
@@ -536,7 +535,7 @@ export async function dropSharesMovedIn(
     if (row.origin !== "bill_share" || row.lineId === null || !moved.has(row.lineId)) continue;
     const amount = await firstSharedFrom(tx, row.id, amounts);
     if (amount !== null) await moveShare(tx, row.id, row.amount!, amount);
-    else if (!keep || (await firstSharedFrom(tx, row.id, percentages)) !== null) {
+    else if (!keep || (row.firstGiven !== null && percentages.has(row.firstGiven))) {
       const from = await wholeBillAmountAbove(tx, row.id);
       if (from === null) gone.push(row.id);
       else givenBack.push({ row, into: from });

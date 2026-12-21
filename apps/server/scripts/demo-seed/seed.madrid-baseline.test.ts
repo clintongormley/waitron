@@ -2231,11 +2231,13 @@ for (const locale of ["en", "es"] as const) {
         { name: "reapplies_adjustment_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
         { name: "shared_from_bill_name", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
         { name: "shared_from_percent_bp", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "first_given", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(adjustmentRows.rows)) {
         row.reapplies_adjustment_id = null;
         row.shared_from_bill_name = null;
         row.shared_from_percent_bp = null;
+        row.first_given = null;
       }
       for (const name of ["reason_id", "reason_name", "policy_snapshot"])
         adjustmentRows.columns.find((column) => column.name === name)!.notnull = 0;

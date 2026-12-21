@@ -45,6 +45,9 @@ export const billDiscounts = table(
     amount: money("amount"),
     origin: billDiscountOrigin("origin").notNull(),
     sharedFrom: id("shared_from"),
+    // No foreign key, so it outlives that row: on a whole-bill percentage's copy, and on an amount
+    // a dish took of one, the percentage first given; null on that percentage itself.
+    firstGiven: id("first_given"),
     sharedFromBillName: label("shared_from_bill_name"),
     sharedFromPercentBp: rate("shared_from_percent_bp"),
     // No foreign key: it only groups the portions of one till row.

@@ -12,6 +12,7 @@ import {
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { closeEmptyBill } from "./bill-close.js";
 import { endCancelledBill } from "./cancelled-bill.js";
+import { endCopiedBillAsPaid } from "./copied-bill-answer.js";
 import { readBillEditState } from "./bill-editing.js";
 import { partyOfOrder } from "./parties.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -745,6 +746,23 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
             admission: testTradingAdmission(),
           });
         });
+
+      await move(partyId, one, two, [line.Pizza!], originalDiscounts);
+
+      expect(await shown(two)).toEqual({ total: "45.00", takes: 500, held: [tenPercent] });
+    },
+  );
+
+  it.each([undefined, "keep"] as const)(
+    "takes 10% once when the bill first given it is emptied and ended as paid on the old box and one copy's dish follows the other's, the waiter answering %s",
+    async (originalDiscounts) => {
+      const { partyId, billId, line } = await fiftyEuroBill();
+      await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
+      const one = await move(partyId, billId, null, [line.Pizza!]);
+      const two = await move(partyId, billId, null, [line.Soup!]);
+      await move(partyId, billId, two, [line.Steak!, line.Salad!]);
+      await inTx(venue, (tx) => endCopiedBillAsPaid(tx, venue.cfg, billId, partyId));
+      expect(await discountsHeldOn(venue, billId)).toEqual([]);
 
       await move(partyId, one, two, [line.Pizza!], originalDiscounts);
 

@@ -279,12 +279,11 @@ transferred to a new bill, the 10% discount goes with them").
     meeting that amount goes back into it: the part its bill no longer charges for, all of it when
     that bill is left charging nothing. So after two dishes go out and come back, 10%
     off a 50.00 bill still asks 45.00 and 10.00 off still asks 40.00. Copies are recognised through
-    the percentage first given; when it is deleted (removed, paid, or its bill merged, closed,
-    discarded or cancelled), one of its copies takes its place. A percentage Reopen to split gives
-    again is not recognised as a copy, so a dish coming back from it with Keep takes the percentage
-    twice.
+    the percentage first given, which each copy names and keeps naming after that percentage is
+    removed, paid, or its bill ends; a percentage Reopen to split gives again names it too.
 
-  Pinned by `apps/server/src/bill-discounts-moves.test.ts`._
+  Pinned by `apps/server/src/bill-discounts-moves.test.ts` and
+  `apps/server/src/split-after-print.discounts.test.ts`._
 - A **card declined** in Pay for items puts the items back (`putItemsBack`,
   `apps/server/src/bill-payments.ts:2343`); their share of an amount goes back with them and the copied percentage is dropped (**builder's call**).
 

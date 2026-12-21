@@ -212,11 +212,12 @@ Recommendations, each with why. None changes what the owner decided, except wher
   empty when that row goes, because the source bill can be invoiced, and its rows deleted, while Pay
   for items' card is still in the reader, `pay-for-items.ts:294-298`; 2026-12-20: `moveShare` re-links
   the rows shared from a row it uses up to that row's own parent before deleting it; 2026-12-21:
-  `deletePendingDiscounts` does that for every row it deletes, except that one surviving copy of a
-  whole-bill percentage takes the percentage's place, and a merge, a close and a cancel delete the
-  bill's rows through it before the abandon trigger runs; a copy of a percentage, and an amount made from one on a dish,
-  name the percentage first given, so a discount coming home is recognised, spec 6.4's note of that
-  date); `given_together` (one id for the
+  `deletePendingDiscounts` does that for every row it deletes, and a merge, a close and a cancel
+  delete the bill's rows through it before the abandon trigger runs); `first_given` (2026-12-21,
+  watcher's choice B: on a copy of a whole-bill percentage, and on an amount made from one on a
+  dish, the id of the percentage first given, with no foreign key so it outlives that row; an
+  invoice's `adjustments` row keeps it, and Reopen to split gives it back, so a discount coming
+  home is recognised on every path, spec 6.4's note of that date); `given_together` (one id for the
   portions of one till row, removed together, spec 6.1); `position` (order given); the reason id,
   name and policy snapshot as `adjustments` copies them (`adjustments.ts:56-60`); `requested_by`,
   `approved_by`, `note`, `given_at`. CHECKs pin one target shape per row and the action/percent/amount
