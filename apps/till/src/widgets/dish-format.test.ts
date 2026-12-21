@@ -42,9 +42,9 @@ it("names two unserved dishes in the plural even when they share one row", () =>
 
 it("keeps a stored receipt name in a language the venue has since disabled", () => {
   // Live menu text reads enabled languages only; a snapshot keeps whatever it was frozen in.
-  const frozen = { ca: "Pa amb tomàquet" };
+  const frozen = { ca: "Bread with tomato (ca)" };
   expect(descriptionFor(frozen, "staff name", "es")).toBe("staff name");
-  expect(snapshotDescriptionFor(frozen, "staff name", "es")).toBe("Pa amb tomàquet");
+  expect(snapshotDescriptionFor(frozen, "staff name", "es")).toBe("Bread with tomato (ca)");
 });
 
 it("falls back to the given name when a stored receipt name has no text in any language", () => {
@@ -55,23 +55,23 @@ it("falls back to the given name when a stored receipt name has no text in any l
 it("splits a counted or measured kitchen label without changing its words", () => {
   setLocale("es-ES");
   expect(
-    dishLineParts({ quantity: "2.000", unitName: { es: "ud" }, soldInEach: true }, "Croqueta"),
-  ).toEqual({ quantity: "2 ×", name: "Croqueta", unit: false });
-  expect(dishLineParts({ quantity: "0.500", unitName: { es: "kg" } }, "Pulpo")).toEqual({
+    dishLineParts({ quantity: "2.000", unitName: { es: "pc" }, soldInEach: true }, "Croquette"),
+  ).toEqual({ quantity: "2 ×", name: "Croquette", unit: false });
+  expect(dishLineParts({ quantity: "0.500", unitName: { es: "kg" } }, "Octopus")).toEqual({
     quantity: "0,5 kg",
-    name: "Pulpo",
+    name: "Octopus",
     unit: true,
   });
 });
 
 it("leaves the unit out of a dish line counted in Each", () => {
   expect(
-    dishLine({ quantity: "2.000", unitName: { es: "ud" }, soldInEach: true }, "Croqueta"),
-  ).toBe("2 × Croqueta");
+    dishLine({ quantity: "2.000", unitName: { es: "pc" }, soldInEach: true }, "Croquette"),
+  ).toBe("2 × Croquette");
 });
 
 it("shows no unit on a dish line with no unit snapshot", () => {
-  expect(dishLine({ quantity: "2.000", unitName: null }, "Croqueta")).toBe("2 × Croqueta");
+  expect(dishLine({ quantity: "2.000", unitName: null }, "Croquette")).toBe("2 × Croquette");
 });
 
 it.each<Record<string, string>>([{}, { es: "" }, { en: " ", es: "" }])(
@@ -88,13 +88,15 @@ it("keeps a unit worded only in a language the screen did not ask for", () => {
 });
 
 it("keeps the unit when the payload carries no Each flag", () => {
-  expect(dishLine({ quantity: "2.000", unitName: { es: "ud" } }, "Croqueta")).toBe("2 ud Croqueta");
+  expect(dishLine({ quantity: "2.000", unitName: { es: "pc" } }, "Croquette")).toBe(
+    "2 pc Croquette",
+  );
 });
 
 it("keeps a measured unit after the trimmed quantity", () => {
-  expect(dishLine({ quantity: "0.500", unitName: { es: "kg" }, soldInEach: false }, "Pulpo")).toBe(
-    "0.5 kg Pulpo",
-  );
+  expect(
+    dishLine({ quantity: "0.500", unitName: { es: "kg" }, soldInEach: false }, "Octopus"),
+  ).toBe("0.5 kg Octopus");
 });
 
 it.each([

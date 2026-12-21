@@ -25,8 +25,8 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
-    productId: "cana",
+    name: "Beer",
+    productId: "beer",
     parentProductId: null,
     parentLineNo: null,
     quantity: "1.000",
@@ -41,7 +41,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     groupId: null,
     note: null,
     listId: null,
-    menuItemId: "offer-cana",
+    menuItemId: "offer-beer",
     portion: true,
     ...over,
   };
@@ -249,9 +249,9 @@ describe("till-portion-picker", () => {
   it("A803 picker: a weighed row is a tick with no count control", async () => {
     const lines = [
       line("w1", 1, {
-        name: "Pulpo",
-        productId: "pulpo",
-        menuItemId: "pulpo",
+        name: "Octopus",
+        productId: "octopus",
+        menuItemId: "octopus",
         quantity: "0.350",
         priceQuantity: "0.350",
         unitPrecision: 3,
@@ -405,12 +405,12 @@ describe("till-portion-picker", () => {
     for (const box of el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
       const label = box.closest("label")!;
       expect(label).not.toBeNull();
-      expect(label.textContent).toContain(box.dataset.pick === "c1" ? "Caña" : "Ham");
+      expect(label.textContent).toContain(box.dataset.pick === "c1" ? "Beer" : "Ham");
     }
     for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>(
       "[data-pick-dec], [data-pick-inc]",
     )) {
-      expect(button.getAttribute("aria-label")).toContain("Caña");
+      expect(button.getAttribute("aria-label")).toContain("Beer");
     }
   });
 
@@ -425,7 +425,7 @@ describe("till-portion-picker", () => {
     expect(empty.el.shadowRoot!.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
-  it("A803 picker: a ticked row shows the amount of the dishes moving, €10.00 at 2 of 4 Cañas", async () => {
+  it("A803 picker: a ticked row shows the amount of the dishes moving, €10.00 at 2 of 4 Beers", async () => {
     const { el } = await picker(BEERS, null, new Set(["c1", "c2"]));
     expect(q(el, '[data-pick-amount="c1"]')!.textContent!.trim()).toBe(money("10.00"));
     await userEvent.click(inc(el, "c1")!);
@@ -585,8 +585,8 @@ describe("till-portion-picker's mark", () => {
     await el.updateComplete;
 
     expect(mark(el, "c1")).toBe("Held · Mains");
-    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Caña\s+×\s+4\s+Held · Mains/);
-    expect(page.getByRole("checkbox", { name: /Caña\s+×\s+4\s+Held · Mains/ }).element()).toBe(
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Beer\s+×\s+4\s+Held · Mains/);
+    expect(page.getByRole("checkbox", { name: /Beer\s+×\s+4\s+Held · Mains/ }).element()).toBe(
       tick(el, "c1"),
     );
   });
@@ -623,7 +623,7 @@ describe("till-portion-picker's mark", () => {
     await el.updateComplete;
 
     expect(
-      page.getByRole("button", { name: "Increase Caña, Held · Mains, 4 on the bill" }).element(),
+      page.getByRole("button", { name: "Increase Beer, Held · Mains, 4 on the bill" }).element(),
     ).toBeInstanceOf(HTMLButtonElement);
   });
 
@@ -651,7 +651,7 @@ describe("till-portion-picker's details", () => {
     const { el } = await quantity(BEERS, () => "Daily menu");
     expect(details(el, "c1")).toBe("Daily menu · 4 on the bill");
     expect(el.shadowRoot!.querySelector<HTMLElement & { label: string }>("wt-stepper")!.label).toBe(
-      "Caña, Daily menu, 4 on the bill",
+      "Beer, Daily menu, 4 on the bill",
     );
   });
 
@@ -672,7 +672,7 @@ describe("till-portion-picker's details", () => {
     {
       locale: "es",
       contents:
-        "Con Solomillo con patatas al romero, Ensalada de tomates de temporada y Sopa de verduras asadas",
+        "With Sirloin and rosemary potatoes, Salad of seasonal tomatoes and Soup of roasted vegetables",
       count: /\w·1enlacuenta$/,
     },
   ] as const)(
@@ -705,7 +705,7 @@ describe("till-portion-picker's details", () => {
         listName: { en: "Side for the main course" },
         listCustomerName: null,
         listKitchenName: null,
-        labelName: { en: "Patatas bravas with garlic mayonnaise" },
+        labelName: { en: "Spicy potatoes with garlic mayonnaise" },
         labelCustomerName: null,
         labelKitchenName: null,
       },
@@ -720,7 +720,7 @@ describe("till-portion-picker's details", () => {
       el.style.setProperty("--wt-font-family", PHONE_FONT);
       const extra = q(el, '[data-pick-row="long"] .extra')!;
       expect(extra.textContent).toBe(
-        `${LONG_MENU} · Side for the main course: Patatas bravas with garlic mayonnaise · ${t("table.sent_title")} · 1 on the bill`,
+        `${LONG_MENU} · Side for the main course: Spicy potatoes with garlic mayonnaise · ${t("table.sent_title")} · 1 on the bill`,
       );
       const broken: [number, string[]][] = [];
       for (let width = 250; width <= 420; width += 2) {

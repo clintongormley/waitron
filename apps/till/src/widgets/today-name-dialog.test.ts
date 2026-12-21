@@ -135,16 +135,16 @@ describe("till-today-name-dialog", () => {
   });
 
   it("puts the cursor in the name field when it opens", async () => {
-    const el = await mountDialog({ value: "García birthday" });
+    const el = await mountDialog({ value: "Smith birthday" });
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(field(el).shadowRoot!.activeElement).toBe(nativeInput(el));
   });
 
   it("starts from today's name, and sends the trimmed name", async () => {
-    const el = await mountDialog({ value: "García birthday" });
+    const el = await mountDialog({ value: "Smith birthday" });
     const seen = captured(el);
-    expect(nativeInput(el).value).toBe("García birthday");
+    expect(nativeInput(el).value).toBe("Smith birthday");
 
     await type(el, "  Window ");
     save(el).click();
@@ -153,7 +153,7 @@ describe("till-today-name-dialog", () => {
   });
 
   it("sends null for an emptied or blank field, which goes back to the normal name", async () => {
-    const el = await mountDialog({ value: "García birthday" });
+    const el = await mountDialog({ value: "Smith birthday" });
     const seen = captured(el);
 
     await type(el, "");
@@ -268,7 +268,7 @@ describe("till-today-name-dialog", () => {
   it("speaks Spanish", async () => {
     setLocale("es-ES");
     const el = await mountDialog({
-      heading: "Cambiar el nombre de Table 4",
+      heading: "Rename Table 4",
       normalName: "Table 4",
     });
 

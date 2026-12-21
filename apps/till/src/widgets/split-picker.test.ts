@@ -123,7 +123,7 @@ const looseOf = (id: string, ...picks: string[]): SplitPicks => ({
   picks: new Map([[id, new Set(picks)]]),
 });
 
-const luis = { draftId: "draft-luis", revision: 7, ownerName: "Luis", takenFromYou: false };
+const louis = { draftId: "draft-louis", revision: 7, ownerName: "Louis", takenFromYou: false };
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const nameOf = (dish: TabLine) => dish.name ?? "";
@@ -293,8 +293,8 @@ describe("till-split-picker", () => {
   });
 
   it("a held bill that is not selected: the holder's row, a Take over button, its disabled tick's reason, and no rows", async () => {
-    const { el } = await picker([source("b1", 1, DISHES, { held: luis })]);
-    expect(billText(el, "b1")).toContain(fill(t("table.others_draft"), { name: "Luis" }));
+    const { el } = await picker([source("b1", 1, DISHES, { held: louis })]);
+    expect(billText(el, "b1")).toContain(fill(t("table.others_draft"), { name: "Louis" }));
     const button = q<HTMLElement>(el, '[data-split-take-over="b1"]')!;
     expect(button.getAttribute("aria-label")).toBe(`${t("table.take_over")} · Bill 1`);
     expect(button.textContent!.trim()).toBe(t("table.take_over"));
@@ -314,7 +314,7 @@ describe("till-split-picker", () => {
     const before = currentLocale();
     setLocale("es-ES");
     try {
-      const { el } = await picker([source("b1", 1, DISHES, { held: luis })]);
+      const { el } = await picker([source("b1", 1, DISHES, { held: louis })]);
       const reason = el.shadowRoot!.getElementById(
         header(el, "b1").getAttribute("aria-describedby")!,
       );
@@ -332,8 +332,8 @@ describe("till-split-picker", () => {
   ])(
     "A803 selection: a held bill selected %s keeps its row, usable tick and no rows, and unticking clears it",
     async (_name, split, checked, indeterminate) => {
-      const { el, emitted } = await picker([source("b1", 1, DISHES, { held: luis })], split);
-      expect(billText(el, "b1")).toContain(fill(t("table.others_draft"), { name: "Luis" }));
+      const { el, emitted } = await picker([source("b1", 1, DISHES, { held: louis })], split);
+      expect(billText(el, "b1")).toContain(fill(t("table.others_draft"), { name: "Louis" }));
       expect(q(el, '[data-split-take-over="b1"]')).not.toBeNull();
       expect(billText(el, "b1")).not.toContain(t("table.split_take_over_first"));
       expect(inner(el, "b1")).toBeNull();
@@ -350,7 +350,7 @@ describe("till-split-picker", () => {
   );
 
   it("unticking a held bill disables its tick, so focus goes to the bill's Take over", async () => {
-    const { el } = await picker([source("b1", 1, DISHES, { held: luis })], wholeOf("b1"));
+    const { el } = await picker([source("b1", 1, DISHES, { held: louis })], wholeOf("b1"));
     el.addEventListener("split-picks", (event) => {
       el.split = (event as CustomEvent<{ split: SplitPicks }>).detail.split;
     });
@@ -449,9 +449,9 @@ describe("till-split-picker", () => {
 
     it("to a bill someone else holds, focus goes to its Take over", async () => {
       const [first] = two();
-      const { el } = await picker([first!, source("b2", 2, DISHES, { held: luis })]);
+      const { el } = await picker([first!, source("b2", 2, DISHES, { held: louis })]);
       header(el, "b1").focus();
-      el.sources = [source("b2", 2, DISHES, { held: luis })];
+      el.sources = [source("b2", 2, DISHES, { held: louis })];
       await expect.poll(() => active(el) === q(el, '[data-split-take-over="b2"]')).toBe(true);
     });
 
@@ -485,8 +485,8 @@ describe("till-split-picker", () => {
       id: `draft-${billId}`,
       partyId: "party",
       billId,
-      ownerId: "luis",
-      ownerName: "Luis",
+      ownerId: "louis",
+      ownerName: "Louis",
       revision: 2,
       lines: [],
       takenOverFrom,
@@ -502,30 +502,30 @@ describe("till-split-picker", () => {
       billIds.map((billId, index) => source(billId, index + 1, DISHES).bill),
       [
         held("b1", { personId: "ana", name: "Ana" }),
-        held("b2", { personId: "marta", name: "Marta" }),
+        held("b2", { personId: "martha", name: "Martha" }),
         held("b3", null),
       ],
       "ana",
       keyFor,
     );
     const { el } = await picker(sources);
-    expect(billText(el, "b1")).toContain("Taken over by Luis");
-    expect(billText(el, "b1")).not.toContain("Luis has an unsent order");
-    expect(billText(el, "b2")).toContain("Luis has an unsent order");
-    expect(billText(el, "b3")).toContain("Luis has an unsent order");
+    expect(billText(el, "b1")).toContain("Taken over by Louis");
+    expect(billText(el, "b1")).not.toContain("Louis has an unsent order");
+    expect(billText(el, "b2")).toContain("Louis has an unsent order");
+    expect(billText(el, "b3")).toContain("Louis has an unsent order");
   });
 
   it("Take over emits the bill and the draft as read, once, bubbling and composed", async () => {
-    const { el } = await picker([source("b1", 1, DISHES, { held: luis })]);
+    const { el } = await picker([source("b1", 1, DISHES, { held: louis })]);
     const seen: CustomEvent[] = [];
     el.addEventListener("split-take-over", (event) => seen.push(event as CustomEvent));
     await userEvent.click(q<HTMLElement>(el, '[data-split-take-over="b1"]')!);
     expect(seen).toHaveLength(1);
     expect(seen[0]!.detail).toEqual({
       billId: "b1",
-      draftId: "draft-luis",
+      draftId: "draft-louis",
       revision: 7,
-      ownerName: "Luis",
+      ownerName: "Louis",
     });
     expect(seen[0]!.bubbles).toBe(true);
     expect(seen[0]!.composed).toBe(true);

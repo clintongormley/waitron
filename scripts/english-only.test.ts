@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 319;
+const STILL_TO_CLEAN_COUNT = 262;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -560,6 +560,29 @@ describe("the lists", () => {
       "apps/till/src/till-app-table-service.test.ts",
       "apps/till/src/till-app.a11y.test.ts",
       "apps/till/src/till-app.test.ts",
+      "apps/till/src/widgets/basket-refresh-dialog.test.ts",
+      "apps/till/src/widgets/bill-pay-dialog.unsent.test.ts",
+      "apps/till/src/widgets/cancel-credit-dialog.test.ts",
+      "apps/till/src/widgets/dead-ends-section.test.ts",
+      "apps/till/src/widgets/find-bill-dialog.test.ts",
+      "apps/till/src/widgets/floor-zone-menu.test.ts",
+      "apps/till/src/widgets/late-send-dialog.test.ts",
+      "apps/till/src/widgets/modifier-picker.test.ts",
+      "apps/till/src/widgets/notice-strip.test.ts",
+      "apps/till/src/widgets/pass-board.dishes.test.ts",
+      "apps/till/src/widgets/pass-board.test.ts",
+      "apps/till/src/widgets/pay-equipment.test.ts",
+      "apps/till/src/widgets/portion-picker.test.ts",
+      "apps/till/src/widgets/reprint-language-dialog.test.ts",
+      "apps/till/src/widgets/split-picker.test.ts",
+      "apps/till/src/widgets/station-choice-dialog.test.ts",
+      "apps/till/src/widgets/station-today.test.ts",
+      "apps/till/src/widgets/table-details-sheet.actions.test.ts",
+      "apps/till/src/widgets/table-details-sheet.test.ts",
+      "apps/till/src/widgets/tender-pay.outcome.test.ts",
+      "apps/till/src/widgets/tender-pay.test.ts",
+      "apps/till/src/widgets/today-name-dialog.a11y.test.ts",
+      "apps/till/src/widgets/today-name-dialog.test.ts",
       "packages/adjustments/src/dashboard/reasons-screen.test.ts",
       "packages/bookings/src/dashboard/booking-form.validation.test.ts",
       "packages/country-packs/src/registry.test.ts",

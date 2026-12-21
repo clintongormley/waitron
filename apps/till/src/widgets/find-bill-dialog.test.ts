@@ -22,7 +22,7 @@ const debt: BillLookupRow = {
   workingOrderId: "wo-1",
   orderNumber: 12,
   label: "Birthday",
-  partyName: "Familia Ruiz",
+  partyName: "Smith family",
   tables: ["Table 4"],
   invoiceNumber: "A/12",
   openedAt: "2026-10-01T18:00:00.000Z",
@@ -51,7 +51,7 @@ afterEach(() => {
 describe("Find a bill", () => {
   it("shows the selected debt with its invoice, table, name and amount", async () => {
     const el = await mount();
-    expect(el.shadowRoot!.textContent).toContain("Familia Ruiz");
+    expect(el.shadowRoot!.textContent).toContain("Smith family");
     expect(el.shadowRoot!.textContent).toContain("A/12");
     expect(el.shadowRoot!.textContent).toContain("Table 4");
     expect(el.shadowRoot!.textContent).toContain("30.00");
@@ -59,11 +59,11 @@ describe("Find a bill", () => {
 
   it("names a bill's several tables as one list in the till's language", async () => {
     const el = await mount({ ...debt, tables: ["4", "5"] });
-    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 and 5 Familia Ruiz");
+    expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 and 5 Smith family");
     el.remove();
     setLocale("es");
     const es = await mount({ ...debt, tables: ["4", "5"] });
-    expect(es.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 y 5 Familia Ruiz");
+    expect(es.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 y 5 Smith family");
   });
 
   it("shows a newly selected bill, and tells the app when the collector closes", async () => {

@@ -22,7 +22,7 @@ import type { ShellAffordance, TillShell } from "./till-shell.js";
 const affordances: ShellAffordance[] = ["station", "expo", "schedule"];
 
 const loadLocales = async () => [
-  { code: "es-ES", label: "Español" },
+  { code: "es-ES", label: "Spanish" },
   { code: "en-GB", label: "English" },
 ];
 
@@ -180,7 +180,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
         await atViewport(1280, 844, async () => {
           const { el, host } = await mountWidget<TillShell>(
             "till-shell",
-            { ...full, operatorName: "Ana Isabel García López" },
+            { ...full, operatorName: "Anna Isabel Gordon Lowe" },
             theme,
           );
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -219,7 +219,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
             ...full,
             formFactor: "phone-portrait",
             activeScreen: "floor",
-            legalName: "Bar Pepe SL",
+            legalName: "Pete's Bar Ltd",
           },
           theme,
         );
@@ -277,7 +277,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
       await atViewport(1280, 800, async () => {
         const { el, host } = await mountWidget<TillShell>(
           "till-shell",
-          { ...full, legalName: "Bar Pepe SL" },
+          { ...full, legalName: "Pete's Bar Ltd" },
           theme,
         );
         const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;

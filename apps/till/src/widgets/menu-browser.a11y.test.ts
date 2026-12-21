@@ -17,7 +17,7 @@ function product(key: string, name: string, available = true): TillProduct {
     menuItemId: `mi-${key}`,
     available,
     name,
-    customerName: { es: `${name} carta` },
+    customerName: { es: `${name} menu` },
     kitchenName: `${name} KDS`,
     pricingUnit: "each",
     unitPrice: "1.50",
@@ -25,8 +25,8 @@ function product(key: string, name: string, available = true): TillProduct {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: EACH_UNIT_ID,
-      name: { en: "Each", es: "Unidad" },
-      abbreviation: { en: "ea", es: "ud" },
+      name: { en: "Each", es: "Each (es)" },
+      abbreviation: { en: "ea", es: "pc" },
       precision: 0,
       hardwareUnit: null,
     },
@@ -45,17 +45,17 @@ const beer: DocumentMember = {
   kind: "section",
   sectionId: "sec-beer",
   internalName: "beer-internal",
-  names: { en: "Beer (EN)", es: "Cervezas" },
+  names: { en: "Beer (EN)", es: "Beer (ES)" },
   image: null,
   color: null,
-  members: [member("cana")],
+  members: [member("lager")],
 };
 
 const drinks: DocumentMember = {
   kind: "section",
   sectionId: "sec-drinks",
   internalName: "drinks-internal",
-  names: { en: "Drinks (EN)", es: "Bebidas" },
+  names: { en: "Drinks (EN)", es: "Drinks (ES)" },
   image: null,
   color: null,
   members: [member("cola"), member("burger"), beer],
@@ -66,10 +66,10 @@ const red: DocumentMember = {
   kind: "section",
   sectionId: "sec-red",
   internalName: "red-internal",
-  names: { en: "Red (EN)", es: "Rojo" },
+  names: { en: "Red (EN)", es: "Red (ES)" },
   image: null,
   color: "red",
-  members: [member("cafe")],
+  members: [member("tea")],
 };
 
 const menu: TillZoneMenu = {
@@ -83,8 +83,8 @@ const menu: TillZoneMenu = {
   structure: {
     members: [
       drinks,
-      member("cafe"),
-      member("jamon"),
+      member("tea"),
+      member("bacon"),
       member("blue"),
       member("pink"),
       member("bluegone"),
@@ -94,7 +94,7 @@ const menu: TillZoneMenu = {
   },
   home: {
     shortcuts: [
-      { kind: "product", productId: "p-cafe" },
+      { kind: "product", productId: "p-tea" },
       { kind: "product", productId: "p-burger" },
       { kind: "section", sectionId: "sec-drinks" },
     ],
@@ -103,19 +103,19 @@ const menu: TillZoneMenu = {
 };
 
 const products = [
-  product("cafe", "Café"),
+  product("tea", "Tea"),
   product("cola", "Cola"),
-  product("cana", "Caña"),
+  product("lager", "Lager"),
   product("burger", "Burger", false),
   // Sold by weight, so its tile's price reads per kilo.
   {
-    ...product("jamon", "Jamón"),
+    ...product("bacon", "Bacon"),
     pricingUnit: "weight" as const,
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-kg",
-      name: { en: "Kilogram", es: "Kilogramo" },
+      name: { en: "Kilogram", es: "Kilogram (es)" },
       abbreviation: { en: "kg", es: "kg" },
       precision: 3,
       hardwareUnit: "kg" as const,
@@ -238,7 +238,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
 
   it("home, with a plain and two painted (dark and pale) sold-out tiles and a weighed product's tile, has no violations", async () => {
     const { el, host } = await mount(theme);
-    expect(button(el, "Jamón").querySelector(".price")!.textContent).toContain("/kg");
+    expect(button(el, "Bacon").querySelector(".price")!.textContent).toContain("/kg");
     for (const name of ["Burger", "Blue gone", "Pink gone"]) {
       expect(button(el, name).hasAttribute("data-sold-out")).toBe(true);
       expect(button(el, name).querySelector(".sold-out")!.textContent!.trim()).toBe("Sold out");
@@ -247,13 +247,13 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
   });
 
   it("home with two sections the diet filter empties, one with a stored colour, greyed between products, has no violations", async () => {
-    const hidden = ["p-cola", "p-cana", "p-burger", "p-cafe"];
+    const hidden = ["p-cola", "p-lager", "p-burger", "p-tea"];
     const { el, host } = await mount(theme, {
       products: products.filter((each) => !hidden.includes(each.id)),
       unfilteredProducts: products,
       menu: {
         ...menu,
-        structure: { members: [member("jamon"), drinks, member("blue"), red, member("pink")] },
+        structure: { members: [member("bacon"), drinks, member("blue"), red, member("pink")] },
       },
     });
     const greyed = [
@@ -292,7 +292,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
       },
       home: {
         shortcuts: [
-          { kind: "product", productId: "p-cafe" },
+          { kind: "product", productId: "p-tea" },
           { kind: "empty" },
           { kind: "product", productId: "p-missing" },
           { kind: "product", productId: "p-cola" },
@@ -415,7 +415,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
   it("A461 mixed product and section results have no violations", async () => {
     const { el, host } = await mount(theme, {
       products: products.map((each) =>
-        each.id === "p-cana" ? { ...each, name: "Beer glass" } : each,
+        each.id === "p-lager" ? { ...each, name: "Beer glass" } : each,
       ),
     });
     await search(el, "beer");
@@ -429,7 +429,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
 
   it("A461 diet-disabled matching sections have no violations", async () => {
     const { el, host } = await mount(theme, {
-      products: products.filter((each) => each.id !== "p-cana"),
+      products: products.filter((each) => each.id !== "p-lager"),
       unfilteredProducts: products,
     });
     await search(el, "beer");
@@ -443,12 +443,12 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
       inOrder: new Map([
         ["p-blue", 2],
         ["p-pink", 1],
-        ["p-cafe", 12],
+        ["p-tea", 12],
       ]),
     });
-    for (const name of ["Blue", "Pink", "Café"])
+    for (const name of ["Blue", "Pink", "Tea"])
       expect(button(el, name).querySelector("[data-in-order-count]")).not.toBeNull();
-    expect(button(el, "Café").hasAttribute("data-painted")).toBe(false);
+    expect(button(el, "Tea").hasAttribute("data-painted")).toBe(false);
     await expectNoA11yViolations(host);
   });
 
@@ -456,7 +456,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
     const { el, host } = await mount(theme);
     button(el, "Drinks (EN)").click();
     await el.updateComplete;
-    el.menu = { ...menu, structure: { members: [member("cafe")] } };
+    el.menu = { ...menu, structure: { members: [member("tea")] } };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[role='alert']")!.textContent).toBe(
       "This menu section is no longer available.",

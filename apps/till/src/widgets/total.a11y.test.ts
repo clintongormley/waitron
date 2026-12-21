@@ -6,9 +6,9 @@ import type { TillTotal } from "./total.js";
 import type { TillProduct } from "../api/menu-api.js";
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,

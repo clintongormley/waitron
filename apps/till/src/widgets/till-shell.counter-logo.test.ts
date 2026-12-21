@@ -122,7 +122,7 @@ describe("the venue logo in a cash register's bar", () => {
       expect(shown(el)).toBe(true);
       const box = logoOf(el)!;
       expect(box.getAttribute("size")).toBe("bar");
-      expect(box.getAttribute("alt")).toBe("Bar Lucía SL");
+      expect(box.getAttribute("alt")).toBe(QUIET.legalName);
       const img = box.shadowRoot!.querySelector("img")!.getBoundingClientRect();
       expect(Math.abs(img.width - 96)).toBeLessThanOrEqual(1);
       expect(Math.abs(img.height - 32)).toBeLessThanOrEqual(1);

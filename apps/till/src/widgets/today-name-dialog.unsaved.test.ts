@@ -13,15 +13,15 @@ import type {
 
 class TodayNameLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
-  value = "García birthday";
-  savedValue = "García birthday";
+  value = "Smith birthday";
+  savedValue = "Smith birthday";
   busy = false;
   refusal: TodayNameRefusal | null = null;
   closes = 0;
   submitted: TodayNameDetail[] = [];
   override render() {
     return html`<till-today-name-dialog
-        heading="Rename García birthday"
+        heading="Rename Smith birthday"
         normalName="Counter 4"
         .value=${this.value}
         .savedValue=${this.savedValue}
@@ -103,7 +103,7 @@ for (const action of ["Escape"]) {
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
     expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
-    expect(input.value).toBe("García birthday");
+    expect(input.value).toBe("Smith birthday");
     expect(app.submitted).toEqual([]);
     expect(unload()).toBe(false);
   });
@@ -112,7 +112,7 @@ it("a name typed back to the one it opened with closes without a warning", async
   const { app, form } = await mount();
   await fill(form, "Window");
   expect(unload()).toBe(true);
-  await fill(form, "  García birthday ");
+  await fill(form, "  Smith birthday ");
   expect(unload()).toBe(false);
   cancel(form);
   await expect.poll(() => app.closes).toBe(1);
@@ -241,7 +241,7 @@ it("a name typed before the stored one changes elsewhere stays unsaved against t
   expect(unload()).toBe(true);
   await fill(form, "Terrace");
   expect(unload()).toBe(false);
-  await fill(form, "García birthday");
+  await fill(form, "Smith birthday");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
@@ -263,6 +263,6 @@ it("a typed name stored elsewhere while the window is taken out counts as saved 
   expect(input.value).toBe("Window");
   expect(unload()).toBe(false);
   expect(saveState(form)).toEqual({ variant: "secondary", disabled: true });
-  await fill(form, "García birthday");
+  await fill(form, "Smith birthday");
   expect(unload()).toBe(true);
 });

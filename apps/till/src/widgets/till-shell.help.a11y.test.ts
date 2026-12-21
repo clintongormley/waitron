@@ -14,7 +14,7 @@ import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 
 const loadLocales = async () => [
-  { code: "es-ES", label: "Español" },
+  { code: "es-ES", label: "Spanish" },
   { code: "en-GB", label: "English" },
 ];
 

@@ -37,8 +37,8 @@ const each = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-each",
-  name: { en: "each", es: "unidad" },
-  abbreviation: { en: "ea", es: "ud" },
+  name: { en: "each", es: "piece" },
+  abbreviation: { en: "ea", es: "pc" },
   precision: 0,
   hardwareUnit: null,
 };
@@ -125,8 +125,8 @@ describe("till-basket-refresh-dialog", () => {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-portion",
-      name: { en: "portion", es: "ración" },
-      abbreviation: { en: "portion", es: "ración" },
+      name: { en: "portion", es: "portion (es)" },
+      abbreviation: { en: "portion", es: "portion (es)" },
       precision: 1,
       hardwareUnit: null,
     };
@@ -134,7 +134,7 @@ describe("till-basket-refresh-dialog", () => {
       changed: [
         {
           lineNo: 1,
-          name: "Tortilla",
+          name: "Omelette",
           from: "12.00",
           to: "11.00",
           units: { from: portion, to: portion },
@@ -142,7 +142,7 @@ describe("till-basket-refresh-dialog", () => {
       ],
       blocked: [],
     });
-    expect(rows(el)).toEqual(["Tortilla €12.00/portion → €11.00/portion"]);
+    expect(rows(el)).toEqual(["Omelette €12.00/portion → €11.00/portion"]);
   });
 
   it("gives each side of a part row its own unit", async () => {

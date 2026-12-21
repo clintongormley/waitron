@@ -322,7 +322,7 @@ describe("a guide link on the till", () => {
 const counterTill = {
   locale: "en",
   invoiceLocale: "es-ES",
-  venueName: "Bar Pepe",
+  venueName: "Pete's Bar",
   nif: "B12345678",
   orderFlow: "prepay" as const,
   courses: [],
@@ -373,7 +373,7 @@ function stubApi(): TillApi {
     listStaff: vi.fn().mockResolvedValue([]),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: "Spanish" },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",

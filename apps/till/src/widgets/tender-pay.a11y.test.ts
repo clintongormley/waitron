@@ -9,9 +9,9 @@ import type { TillProduct } from "../api/menu-api.js";
 import { cashScreen } from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
@@ -19,12 +19,12 @@ const coffee: TillProduct = {
 };
 
 const ham: TillProduct = {
-  id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  id: "ham",
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   pricingUnit: "weight",
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "charcuterie",
   allergens: null,
 };
 

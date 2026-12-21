@@ -10,15 +10,15 @@ import { page, userEvent } from "vitest/browser";
 import { cashFoot, cashScreen, pressCashFoot, pressCashKeys } from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
-  id: "cafe",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  id: "coffee",
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
     id: "unit-each",
-    name: { en: "unit", es: "unidad" },
-    abbreviation: { en: "ea", es: "ud" },
+    name: { en: "unit", es: "piece" },
+    abbreviation: { en: "ea", es: "pc" },
     precision: 0,
     hardwareUnit: null,
   },
@@ -28,9 +28,9 @@ const coffee: TillProduct = {
 };
 
 const ham: TillProduct = {
-  id: "jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  id: "ham",
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   unit: {
     staffName: "Staff unit",
     staffAbbreviation: "su",
@@ -41,7 +41,7 @@ const ham: TillProduct = {
     hardwareUnit: "kg",
   },
   unitPrice: "10.00",
-  category: "charcutería",
+  category: "charcuterie",
   allergens: null,
 };
 
@@ -354,7 +354,7 @@ describe("till-tender-pay", () => {
   });
 
   it("gates the cash tender against the extras-aware total, not the dish-only price", async () => {
-    // A café ×2 (3.00) with a +0.50/dish oat-milk pick → extras-aware total (1.50 + 0.50) × 2 = 4.00.
+    // A coffee ×2 (3.00) with a +0.50/dish oat-milk pick → extras-aware total (1.50 + 0.50) × 2 = 4.00.
     // The Cash screen is given `store.total`, so it must demand 4.00, not the dish-only 3.00 —
     // otherwise a short 3.00 tender would settle a 4.00 order.
     const store = new WorkingOrderStore();
@@ -363,7 +363,7 @@ describe("till-tender-pay", () => {
         {
           listId: "list-milk",
           productId: "p-oat",
-          name: "Leche de avena",
+          name: "Oat milk",
           price: "0.50",
           quantity: 1,
         },
@@ -398,7 +398,7 @@ describe("till-tender-pay", () => {
 
   it("confirms a total of 0.00 by card", async () => {
     const store = new WorkingOrderStore();
-    store.addProduct({ ...coffee, id: "agua", name: "Agua", unitPrice: "0.00" }, "1");
+    store.addProduct({ ...coffee, id: "water", name: "Water", unitPrice: "0.00" }, "1");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     const spy = vi.fn();
     el.addEventListener("confirm-payment", (e) => spy((e as CustomEvent).detail));
@@ -1690,9 +1690,9 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
   // places, because an extra is billed at the dish's quantity times its picks.
   const cheese = {
     presentation: {
-      name: "Queso",
-      customerName: { es: "Queso carta" },
-      kitchenName: "Queso KDS",
+      name: "Cheese",
+      customerName: { es: "Cheese menu" },
+      kitchenName: "Cheese KDS",
       variantName: null,
       variantCustomerName: null,
       variantKitchenName: null,
@@ -1701,16 +1701,16 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
-      name: { en: "Each", es: "Unidad", ca: "Unitat", eu: "Unitatea", gl: "Unidade" },
+      name: { en: "Each", es: "Each (es)", ca: "Each (ca)", eu: "Each (eu)", gl: "Each (gl)" },
       hardwareUnit: null,
       id: "00000000-0000-0000-0000-000000000001",
-      abbreviation: { en: "ea", es: "ud", ca: "u", eu: "u", gl: "u" },
+      abbreviation: { en: "ea", es: "pc", ca: "u", eu: "u", gl: "u" },
       precision: 0,
     },
     productId: "p-cheese",
-    name: "Queso",
-    customerName: { es: "Queso carta" },
-    kitchenName: "Queso KDS",
+    name: "Cheese",
+    customerName: { es: "Cheese menu" },
+    kitchenName: "Cheese KDS",
     price: "1.00",
     maxQuantity: 3,
     preselected: true,
@@ -1721,7 +1721,7 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
     kind: "extras" as const,
     id: "list-extras",
     name: "Extras",
-    customerName: { es: "Extras carta" },
+    customerName: { es: "Extras menu" },
     kitchenName: "Extras KDS",
     minPicks: 1,
     maxPicks: null,
@@ -1730,16 +1730,16 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
   const cookedList = {
     kind: "options" as const,
     id: "list-cooked",
-    name: "Punto",
-    customerName: { es: "Punto carta" },
-    kitchenName: "Punto KDS",
+    name: "Doneness",
+    customerName: { es: "Doneness menu" },
+    kitchenName: "Doneness KDS",
     defaultLabelId: "label-rare",
     labels: [
       {
         id: "label-rare",
-        name: "Poco hecha",
-        customerName: { es: "Poco hecha carta" },
-        kitchenName: "Poco hecha KDS",
+        name: "Rare",
+        customerName: { es: "Rare menu" },
+        kitchenName: "Rare KDS",
         available: true,
       },
     ],
@@ -1800,7 +1800,7 @@ it("asks for the variant of a weighed dish whose only question is one", async ()
       {
         ...sellingValuesOf(ham),
         id: "v-iberico",
-        name: "Ibérico",
+        name: "Acorn-fed",
         unitPrice: "30.00",
         available: true,
       },

@@ -12,7 +12,7 @@ import { KITCHEN_HELP_IDLE_MS } from "../state/help-idle.js";
 
 const loadLocales = async () => [
   { code: "en-GB", label: "English" },
-  { code: "es-ES", label: "Español" },
+  { code: "es-ES", label: "Spanish" },
 ];
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

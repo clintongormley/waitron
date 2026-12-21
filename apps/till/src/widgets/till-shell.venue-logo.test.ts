@@ -18,7 +18,7 @@ import {
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 
-const LEGAL_NAME = "Bar Pepe SL";
+const LEGAL_NAME = "Pete's Bar Ltd";
 const LIGHT = png(120, 40);
 
 const never = () => new Promise<Response>(() => {});
@@ -40,7 +40,7 @@ function startFrom(answer: unknown): void {
 const bar: Partial<TillShell> = {
   formFactor: "phone-portrait",
   activeScreen: "floor",
-  operatorName: "Ana Fernández",
+  operatorName: "Anna Fletcher",
   affordances: ["station", "expo"],
   legalName: LEGAL_NAME,
 };

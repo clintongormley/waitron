@@ -210,13 +210,13 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
       const product: TillProduct = {
         id: "coffee",
         name: "Staff coffee",
-        customerName: { es: "Café cliente", en: "Customer coffee" },
+        customerName: { es: "Customer coffee (es)", en: "Customer coffee" },
         unit: {
           staffName: "Staff unit",
           staffAbbreviation: "su",
           id: "each",
-          name: { en: "unit", es: "unidad" },
-          abbreviation: { en: "ea", es: "ud" },
+          name: { en: "unit", es: "piece" },
+          abbreviation: { en: "ea", es: "pc" },
           precision: 0,
           hardwareUnit: null,
         },

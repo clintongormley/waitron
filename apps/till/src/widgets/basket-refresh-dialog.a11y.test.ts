@@ -6,8 +6,8 @@ import type { TillBasketRefreshDialog } from "./basket-refresh-dialog.js";
 
 afterEach(cleanupWidgets);
 
-const changed = [{ lineNo: 1, name: "Limonada", from: "3.00", to: "2.50" }];
-const blocked = [{ lineNo: 2, name: "Hamburguesa", reason: "removed" as const }];
+const changed = [{ lineNo: 1, name: "Lemonade", from: "3.00", to: "2.50" }];
+const blocked = [{ lineNo: 2, name: "Hamburger", reason: "removed" as const }];
 
 describe.each(["light", "dark"] as const)("till-basket-refresh-dialog a11y (%s theme)", (theme) => {
   it.each([
@@ -32,7 +32,7 @@ describe.each(["light", "dark"] as const)(
       setLocale("es-ES");
       const { host } = await mountWidget<TillBasketRefreshDialog>(
         "till-basket-refresh-dialog",
-        { changed: [{ lineNo: 1, name: "Caña", to: "6.00" }], blocked, purpose: "send" },
+        { changed: [{ lineNo: 1, name: "Beer", to: "6.00" }], blocked, purpose: "send" },
         theme,
       );
       await expectNoA11yViolations(host);

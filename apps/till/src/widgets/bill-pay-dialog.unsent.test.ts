@@ -21,7 +21,7 @@ describe.each([
   },
   {
     locale: "es",
-    label: "Terraza · Cuenta 2",
+    label: "Terrace · Bill 2",
     sentence: "Esta cuenta no se puede cobrar mientras tenga platos sin enviar.",
     codeOnly: "Esta cuenta todavía tiene platos sin enviar.",
   },

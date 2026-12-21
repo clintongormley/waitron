@@ -726,7 +726,7 @@ describe("A773 pass board widget", () => {
     {
       lineId: "o-3",
       stationId: "st-grill",
-      name: "Croquetas",
+      name: "Croquettes",
       qty: "3",
       phase: "requested",
       informational: false,
@@ -734,7 +734,7 @@ describe("A773 pass board widget", () => {
     {
       lineId: "o-4",
       stationId: "st-grill",
-      name: "Tortilla",
+      name: "Omelette",
       qty: "1",
       phase: "preparing",
       informational: false,
@@ -742,7 +742,7 @@ describe("A773 pass board widget", () => {
     {
       lineId: "o-5",
       stationId: "st-grill",
-      name: "Agua",
+      name: "Water",
       qty: "1",
       phase: "ready",
       informational: false,
@@ -750,7 +750,7 @@ describe("A773 pass board widget", () => {
     {
       lineId: "o-6",
       stationId: "st-bar",
-      name: "Vino",
+      name: "Wine",
       qty: "1",
       phase: "waiting",
       informational: true,
@@ -780,8 +780,8 @@ describe("A773 pass board widget", () => {
     ]);
     expect(drawn).toEqual([
       ["Paella", "2", "1 held"],
-      ["Tortilla", "1", null],
-      ["Croquetas", "0", "3 held"],
+      ["Omelette", "1", null],
+      ["Croquettes", "0", "3 held"],
     ]);
     expect(rows.map((row) => row.name)).toEqual(drawn.map(([name]) => name));
   });
@@ -791,12 +791,12 @@ describe("A773 pass board widget", () => {
       board: passBoard({ overview: overviewFacts }),
       columns: allShown,
     });
-    el.board = passBoard({ overview: [{ ...overviewFacts[0]!, name: "Fideuà" }] });
+    el.board = passBoard({ overview: [{ ...overviewFacts[0]!, name: "Noodle paella" }] });
     await el.updateComplete;
     const names = [...root(el).querySelectorAll("[data-overview-row] .overview-name")].map(
       (name) => name.textContent,
     );
-    expect(names).toEqual(["Fideuà"]);
+    expect(names).toEqual(["Noodle paella"]);
   });
 
   it("keeps a collapsed column's heading and count, draws none of its cards, and only asks to open it", async () => {
@@ -905,7 +905,7 @@ describe("A773 pass board widget", () => {
 
   it("keeps Overview within the width the fit check budgets for it, however long a dish's name", async () => {
     await page.viewport(1920, 900);
-    const longName = "Arroz meloso de bogavante con alcachofas, ajos tiernos y su sofrito";
+    const longName = "Creamy lobster rice with artichokes, tender garlic shoots and its sauce";
     const board = passBoard({
       ...everyColumnBoard,
       overview: [{ ...overviewFacts[0]!, name: longName }],
