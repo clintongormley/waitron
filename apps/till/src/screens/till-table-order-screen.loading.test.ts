@@ -30,7 +30,7 @@ describe("till-table-order-screen while loading", () => {
       const foot = shown(el, "footer")!.getBoundingClientRect();
       expect(shown(el, "footer wt-button")).toBeNull();
       expect(foot.height).toBe(0);
-      expect(foot.bottom).toBeCloseTo(height, 0);
+      expect(foot.bottom).toBeCloseTo(el.getBoundingClientRect().bottom, 0);
     } finally {
       vi.useRealTimers();
       await resetPage();

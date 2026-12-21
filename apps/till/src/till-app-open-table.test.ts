@@ -1,3 +1,4 @@
+import { asPage } from "../test/page-layout.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { waitForTableExit } from "../test/open-test-table.js";
@@ -2068,32 +2069,53 @@ describe("A768 the order screen shows at once", () => {
   });
 
   it.each([
-    [390, 844],
-    [844, 390],
-    [1280, 800],
-  ])("Tables can be tapped while loading at %i × %i", async (width, height) => {
-    const priorViewport = [innerWidth, innerHeight] as const;
-    try {
-      await page.viewport(width, height);
-      const offers = deferred<ZoneOffers>();
-      const { el, host } = await mountApp({
-        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
-        getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
-        listZoneOffers: vi.fn(() => offers.promise),
-        smallScreen: width < 1000,
-      });
-      host.id = "app";
-      await onFloor(el);
-      emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
-      await flush(el);
-      expect(tableOrder(el)!.loading).toBe(true);
-      await navigate(el, "Tables");
-      await waitForTableExit(el);
-      expect(floor(el)).not.toBeNull();
-    } finally {
-      await page.viewport(...priorViewport);
-    }
-  });
+    [390, 844, true],
+    [844, 390, true],
+    [844, 390, false],
+    [768, 1024, false],
+    [1280, 800, false],
+  ] as const)(
+    "Tables can be tapped while loading at %i × %i (handheld %s)",
+    async (width, height, smallScreen) => {
+      const priorViewport = [innerWidth, innerHeight] as const;
+      try {
+        await page.viewport(width, height);
+        const offers = deferred<ZoneOffers>();
+        const { el, host } = await mountApp({
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
+          getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+          listZoneOffers: vi.fn(() => offers.promise),
+          smallScreen,
+        });
+        asPage(host, el);
+        await onFloor(el);
+        emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+        await flush(el);
+        expect(tableOrder(el)!.loading).toBe(true);
+        const screen = tableOrder(el)!.shadowRoot!;
+        await expect
+          .poll(
+            () =>
+              screen.querySelector("wt-placeholder") ??
+              screen
+                .querySelector("till-menu-browser")
+                ?.shadowRoot?.querySelector("wt-placeholder"),
+          )
+          .toBeTruthy();
+        const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+        const pane = screen.querySelector(".draft-pane");
+        if (pane)
+          expect(pane.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            bar.getBoundingClientRect().top + 0.5,
+          );
+        await navigate(el, "Tables");
+        await waitForTableExit(el);
+        expect(floor(el)).not.toBeNull();
+      } finally {
+        await page.viewport(...priorViewport);
+      }
+    },
+  );
 
   it("leaving the loading order tab for another tab abandons the open", async () => {
     const offers = deferred<ZoneOffers>();

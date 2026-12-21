@@ -34,12 +34,20 @@ export const tableOrderLoadingStyles = [
       box-sizing: border-box;
     }
 
-    .loading-screen:not([data-embedded]) {
-      min-block-size: 100%;
+    :host([wide]) .loading-screen {
+      block-size: 100%;
+    }
+
+    .loading-screen .side-by-side {
+      min-block-size: 0;
+    }
+
+    .loading-screen .side-by-side > * {
+      max-block-size: 100%;
+      overflow: auto;
     }
 
     .loading-screen:has(> .loading-foot):not([data-embedded]) {
-      min-block-size: 100dvh;
       padding-block-end: 0;
     }
 
