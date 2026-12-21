@@ -176,7 +176,7 @@ const coursedGroups: StationQueueGroup[] = [
         name: "Sirloin",
         quantity: "1.000",
         // HELD — non-advanceable.
-        course: { id: "co-main", name: "Principales", displayOrder: 2 },
+        course: { id: "co-main", name: "Mains", displayOrder: 2 },
         firedAt: null,
         phase: "held",
         requestedAt: null,

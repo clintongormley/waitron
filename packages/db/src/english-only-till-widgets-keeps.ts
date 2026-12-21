@@ -29,6 +29,11 @@ export const TILL_WIDGETS_KEEPS = {
       "the till's own Spanish, Galician and Catalan late-send buttons and closing-time wording",
     findings: 10,
   },
+  "apps/till/src/widgets/menu-browser.test.ts": {
+    reason:
+      "accented dish, customer and section names for the accent-insensitive search cases, and the till's own Spanish section, search-results and missing-section wording",
+    findings: 9,
+  },
   "apps/till/src/widgets/modifier-picker.test.ts": {
     reason: "the shared catalogue's Spanish allergen name, long enough to test phone width",
     findings: 2,
@@ -64,6 +69,11 @@ export const TILL_WIDGETS_KEEPS = {
   "apps/till/src/widgets/station-choice-dialog.test.ts": {
     reason: "the till's own Spanish move refusals, one per refusal code",
     findings: 18,
+  },
+  "apps/till/src/widgets/station-queue.test.ts": {
+    reason:
+      "the till's own Spanish station wording: other-stations heading, after-the-latest-orders label, rerouted notice, no-preparation line and help text",
+    findings: 11,
   },
   "apps/till/src/widgets/station-today.test.ts": {
     reason: "checks the status line leaves out the till's own Spanish word for opening hours",

@@ -64,7 +64,7 @@ const groupA: StationQueueGroup = {
       id: "ti-2",
       workingOrderLineId: "wol-2",
       state: "preparing",
-      name: "Agua",
+      name: "Water",
       quantity: "1.000",
       course: null,
       firedAt: "2026-08-17T10:00:00.000Z",
@@ -93,7 +93,7 @@ const groupB: StationQueueGroup = {
       id: "ti-3",
       workingOrderLineId: "wol-3",
       state: "ready",
-      name: "Café",
+      name: "Coffee",
       quantity: "3.000",
       course: null,
       firedAt: "2026-08-17T10:05:00.000Z",
@@ -352,7 +352,7 @@ describe("till-station-queue", () => {
       stationId: "st-1",
     });
     expect(el.shadowRoot!.querySelector('[data-item="ti-1"]')!.textContent).toContain("2 × Paella");
-    expect(el.shadowRoot!.querySelector('[data-item="ti-2"]')!.textContent).toContain("1 × Agua");
+    expect(el.shadowRoot!.querySelector('[data-item="ti-2"]')!.textContent).toContain("1 × Water");
   });
 
   it("renders a fractional line with its snapshotted unit", async () => {
@@ -383,16 +383,16 @@ describe("till-station-queue", () => {
         {
           ...groupA.items[0]!,
           id: "ti-each",
-          name: "Croqueta",
+          name: "Croquette",
           quantity: "2.000",
-          unitName: { "es-ES": "ud" },
+          unitName: { "es-ES": "pc" },
           unitPrecision: 0,
           soldInEach: true,
         },
         {
           ...groupA.items[0]!,
           id: "ti-kg",
-          name: "Pulpo",
+          name: "Octopus",
           quantity: "0.500",
           unitName: { "es-ES": "kg" },
           unitPrecision: 3,
@@ -401,7 +401,7 @@ describe("till-station-queue", () => {
         {
           ...groupA.items[0]!,
           id: "ti-g",
-          name: "Almendras",
+          name: "Almonds",
           quantity: "200.000",
           unitName: { "es-ES": "g" },
           unitPrecision: 0,
@@ -430,11 +430,11 @@ describe("till-station-queue", () => {
 
     const text = (id: string) =>
       el.shadowRoot!.querySelector(`[data-item="${id}"]`)!.textContent!.replace(/\s+/g, " ");
-    expect(text("ti-each")).toContain("2 × Croqueta");
+    expect(text("ti-each")).toContain("2 × Croquette");
     expect(el.shadowRoot!.querySelector('[data-item="ti-each"] .row-qty')?.textContent).toBe("2 ×");
-    expect(text("ti-each")).not.toContain("ud");
-    expect(text("ti-kg")).toContain("0.5 kg Pulpo");
-    expect(text("ti-g")).toContain("200 g Almendras");
+    expect(text("ti-each")).not.toContain("pc");
+    expect(text("ti-kg")).toContain("0.5 kg Octopus");
+    expect(text("ti-g")).toContain("200 g Almonds");
   });
 
   it("board: each dish shows its quantity × dish name, and its card's heading the order number", async () => {
@@ -566,7 +566,7 @@ describe("till-station-queue", () => {
           id: "ti-9",
           workingOrderLineId: "wol-9",
           state: "queued",
-          name: "Cortado",
+          name: "Coffee",
           quantity: "1.000",
           course: null,
           firedAt: "2026-08-17T10:00:00.000Z",
@@ -575,7 +575,7 @@ describe("till-station-queue", () => {
           readyAt: null,
           passControlled: false,
           queuedAt: "2026-08-17T10:00:00.000Z",
-          modifiers: [{ name: "Grande" }, { name: "Leche avena" }],
+          modifiers: [{ name: "Large" }, { name: "Oat milk" }],
         },
       ],
     };
@@ -586,12 +586,12 @@ describe("till-station-queue", () => {
         stationId: "st-9",
       });
       const item = el.shadowRoot!.querySelector('[data-column="queued"] [data-item="ti-9"]')!;
-      expect(item.textContent).toContain("1 × Cortado");
-      expect(item.textContent).toContain("+ Grande");
-      expect(item.textContent).toContain("+ Leche avena");
+      expect(item.textContent).toContain("1 × Coffee");
+      expect(item.textContent).toContain("+ Large");
+      expect(item.textContent).toContain("+ Oat milk");
       const html = item.innerHTML;
-      expect(html.indexOf("Cortado")).toBeLessThan(html.indexOf("Grande"));
-      expect(html.indexOf("Grande")).toBeLessThan(html.indexOf("Leche avena"));
+      expect(html.indexOf("Coffee")).toBeLessThan(html.indexOf("Large"));
+      expect(html.indexOf("Large")).toBeLessThan(html.indexOf("Oat milk"));
     });
 
     it("a modifier-free item renders flat, with no modifiers sub-text at all (regression-safe)", async () => {
@@ -643,8 +643,8 @@ describe("till-station-queue", () => {
       const item = {
         ...groupA.items[0]!,
         modifiers: [
-          { name: "Jamón", amount: "150.000", unitName: { "es-ES": "g" } },
-          { name: "Queso", amount: "0.250", unitName: { "es-ES": "kg" } },
+          { name: "Ham", amount: "150.000", unitName: { "es-ES": "g" } },
+          { name: "Cheese", amount: "0.250", unitName: { "es-ES": "kg" } },
         ],
       };
       const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
@@ -655,7 +655,7 @@ describe("till-station-queue", () => {
         [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-item] .modifier")].map((modifier) =>
           modifier.textContent!.trim(),
         ),
-      ).toEqual(["+ 150 g Jamón", "+ 0.25 kg Queso"]);
+      ).toEqual(["+ 150 g Ham", "+ 0.25 kg Cheese"]);
     });
   });
 
@@ -676,7 +676,7 @@ describe("till-station-queue", () => {
           id: "ti-c",
           workingOrderLineId: "wol-c",
           state: "queued",
-          name: "Chuletón",
+          name: "T-bone steak",
           quantity: "1.000",
           course: null,
           firedAt: "2026-08-17T10:00:00.000Z",
@@ -685,7 +685,7 @@ describe("till-station-queue", () => {
           readyAt: null,
           passControlled: false,
           queuedAt: "2026-08-17T10:00:00.000Z",
-          note: "sin sal",
+          note: "no salt",
         },
       ],
     };
@@ -696,9 +696,9 @@ describe("till-station-queue", () => {
         stationId: "st-c",
       });
       const item = el.shadowRoot!.querySelector('[data-column="queued"] [data-item="ti-c"]')!;
-      expect(item.textContent).toContain("1 × Chuletón");
+      expect(item.textContent).toContain("1 × T-bone steak");
       const note = item.querySelector("[data-note]")!;
-      expect(note.textContent).toContain("sin sal");
+      expect(note.textContent).toContain("no salt");
       expect(note.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
       expect(getComputedStyle(note).fontSize).toBe("19px");
     });
@@ -756,7 +756,7 @@ describe("till-station-queue", () => {
           id: "ti-a",
           workingOrderLineId: "wol-a",
           state: "queued",
-          name: "Hamburguesa",
+          name: "Hamburger",
           quantity: "1.000",
           course: null,
           firedAt: "2026-08-17T10:00:00.000Z",
@@ -874,7 +874,7 @@ describe("till-station-queue", () => {
           id: "ti-v",
           workingOrderLineId: "wol-v",
           state: "queued",
-          name: "Ensalada",
+          name: "Salad",
           quantity: "1.000",
           course: null,
           firedAt: "2026-08-17T10:00:00.000Z",
@@ -1281,10 +1281,10 @@ const coursedOrder: StationQueueGroup = {
       id: "it-main",
       workingOrderLineId: "wl-main",
       state: "queued",
-      name: "Solomillo",
+      name: "Sirloin",
       quantity: "1.000",
-      // Principales — HELD (fired_at null), display_order 2: must render LAST despite being listed first.
-      course: { id: "co-main", name: "Principales", displayOrder: 2 },
+      // Mains — HELD (fired_at null), display_order 2: must render LAST despite being listed first.
+      course: { id: "co-main", name: "Mains", displayOrder: 2 },
       firedAt: null,
       phase: "held",
       requestedAt: null,
@@ -1297,10 +1297,10 @@ const coursedOrder: StationQueueGroup = {
       id: "it-start",
       workingOrderLineId: "wl-start",
       state: "preparing",
-      name: "Ensalada",
+      name: "Salad",
       quantity: "1.000",
-      // Entrantes — FIRED, display_order 1: renders after the null course, before Principales.
-      course: { id: "co-start", name: "Entrantes", displayOrder: 1 },
+      // Starters — FIRED, display_order 1: renders after the null course, before Mains.
+      course: { id: "co-start", name: "Starters", displayOrder: 1 },
       firedAt: "2026-08-17T10:00:00.000Z",
       phase: "preparing",
       requestedAt: "2026-08-17T10:00:00.000Z",
@@ -1313,7 +1313,7 @@ const coursedOrder: StationQueueGroup = {
       id: "it-bread",
       workingOrderLineId: "wl-bread",
       state: "queued",
-      name: "Pan",
+      name: "Bread",
       quantity: "1.000",
       // The null course must render FIRST, and carries no header.
       course: null,
@@ -1359,8 +1359,8 @@ describe("till-station-queue — courses & fire", () => {
     expect(sections.map((s) => s.dataset.course)).toEqual(["none", "co-start", "co-main"]);
     expect(sections[0]!.querySelector(".course-head")).toBeNull();
     expect(sections[0]!.querySelector('[data-item="it-bread"]')).not.toBeNull();
-    expect(sections[1]!.querySelector(".course-head")!.textContent).toContain("Entrantes");
-    expect(sections[2]!.querySelector(".course-head")!.textContent).toContain("Principales");
+    expect(sections[1]!.querySelector(".course-head")!.textContent).toContain("Starters");
+    expect(sections[2]!.querySelector(".course-head")!.textContent).toContain("Mains");
   });
 
   it("a held course has a full-ink dish name and no bump button", async () => {
@@ -1492,7 +1492,7 @@ it("shows saved nonprice modifier answers in the kitchen without HTML interpreta
             ...groupA.items[0]!,
             optionSnapshots: [
               {
-                listName: { es: "Dedicatoria" },
+                listName: { es: "Dedication" },
                 listCustomerName: null,
                 listKitchenName: null,
                 labelName: { es: "<b>Happy day</b>" },
@@ -1507,7 +1507,7 @@ it("shows saved nonprice modifier answers in the kitchen without HTML interpreta
     stationId: "st-1",
   });
   expect(el.shadowRoot!.querySelector(".modifier-answer")!.textContent).toBe(
-    "Dedicatoria: <b>Happy day</b>",
+    "Dedication: <b>Happy day</b>",
   );
   expect(el.shadowRoot!.querySelector(".modifier-answer b")).toBeNull();
 });
@@ -1524,12 +1524,12 @@ it("shows a dish's frozen options answers in the KITCHEN's wording", async () =>
             ...groupA.items[0]!,
             optionSnapshots: [
               {
-                listName: { es: "Punto personal" },
-                listCustomerName: { "es-ES": "¿Cómo lo quiere?" },
-                listKitchenName: "PTO",
-                labelName: { es: "Poco personal" },
-                labelCustomerName: { "es-ES": "Poco hecho" },
-                labelKitchenName: "PH",
+                listName: { es: "Doneness (staff)" },
+                listCustomerName: { "es-ES": "How would you like it?" },
+                listKitchenName: "COOK",
+                labelName: { es: "Rare (staff)" },
+                labelCustomerName: { "es-ES": "Rare" },
+                labelKitchenName: "RARE",
               },
             ],
           },
@@ -1538,7 +1538,7 @@ it("shows a dish's frozen options answers in the KITCHEN's wording", async () =>
     ],
     stationId: "st-1",
   });
-  expect(el.shadowRoot!.querySelector(".modifier-answer")!.textContent).toBe("PTO: PH");
+  expect(el.shadowRoot!.querySelector(".modifier-answer")!.textContent).toBe("COOK: RARE");
 });
 
 describe("till-station-queue — kitchen notices strip", () => {
@@ -1635,13 +1635,13 @@ describe("till-station-queue — kitchen notices strip", () => {
       stationId: "st-1",
       notices: [
         notice({ quantity: "1.000" }),
-        notice({ id: "kn-2", quantity: "0.250", lineName: "Jamón" }),
+        notice({ id: "kn-2", quantity: "0.250", lineName: "Ham" }),
       ],
     });
     const [first, second] = rows(el);
     expect(first!.querySelector(".notice-line")!.textContent!.trim()).toBe("1 × Burger");
     expect(first!.querySelector(".notice-order")!.textContent!.trim()).toBe("#5 · Table 4");
-    expect(second!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.25 × Jamón");
+    expect(second!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.25 × Ham");
   });
 
   it("shows the line's unit as the queue row does, and none when the line recorded none", async () => {
@@ -1649,20 +1649,20 @@ describe("till-station-queue — kitchen notices strip", () => {
       groups,
       stationId: "st-1",
       notices: [
-        notice({ quantity: "0.500", lineName: "Pulpo", unitName: { "es-ES": "kg" } }),
+        notice({ quantity: "0.500", lineName: "Octopus", unitName: { "es-ES": "kg" } }),
         notice({
           id: "kn-2",
           quantity: "2.000",
-          lineName: "Croqueta",
-          unitName: { "es-ES": "ud" },
+          lineName: "Croquette",
+          unitName: { "es-ES": "pc" },
         }),
-        notice({ id: "kn-3", quantity: "2.000", lineName: "Gilda", unitName: null }),
+        notice({ id: "kn-3", quantity: "2.000", lineName: "Skewer", unitName: null }),
       ],
     });
     const [weighed, counted, noUnit] = rows(el);
-    expect(weighed!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.5 kg Pulpo");
-    expect(counted!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 ud Croqueta");
-    expect(noUnit!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 × Gilda");
+    expect(weighed!.querySelector(".notice-line")!.textContent!.trim()).toBe("0.5 kg Octopus");
+    expect(counted!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 pc Croquette");
+    expect(noUnit!.querySelector(".notice-line")!.textContent!.trim()).toBe("2 × Skewer");
   });
 
   it("leaves out the unit of a notice for a line sold in Each, and keeps every other unit's", async () => {
@@ -1672,30 +1672,30 @@ describe("till-station-queue — kitchen notices strip", () => {
       notices: [
         notice({
           quantity: "2.000",
-          lineName: "Croqueta",
-          unitName: { "es-ES": "ud" },
+          lineName: "Croquette",
+          unitName: { "es-ES": "pc" },
           soldInEach: true,
         }),
         notice({
           id: "kn-2",
           quantity: "0.500",
-          lineName: "Pulpo",
+          lineName: "Octopus",
           unitName: { "es-ES": "kg" },
           soldInEach: false,
         }),
         notice({
           id: "kn-3",
           quantity: "200.000",
-          lineName: "Almendras",
+          lineName: "Almonds",
           unitName: { "es-ES": "g" },
           soldInEach: false,
         }),
       ],
     });
     expect(rows(el).map((row) => row.querySelector(".notice-line")!.textContent!.trim())).toEqual([
-      "2 × Croqueta",
-      "0.5 kg Pulpo",
-      "200 g Almendras",
+      "2 × Croquette",
+      "0.5 kg Octopus",
+      "200 g Almonds",
     ]);
   });
 
@@ -1707,11 +1707,11 @@ describe("till-station-queue — kitchen notices strip", () => {
       notices: [
         notice({ kind: "changed", direction: "removed", lineName: "Steak" }),
         notice({ id: "kn-2", kind: "changed", direction: "added", lineName: "Steak" }),
-        notice({ id: "kn-3", kind: "changed", quantity: "2.000", unitName: { "es-ES": "ud" } }),
+        notice({ id: "kn-3", kind: "changed", quantity: "2.000", unitName: { "es-ES": "pc" } }),
       ],
     });
     const lines = rows(el).map((row) => row.querySelector(".notice-line")!.textContent!.trim());
-    expect(lines).toEqual(["\u22121 × Steak", "+1 × Steak", "2 ud Burger"]);
+    expect(lines).toEqual(["\u22121 × Steak", "+1 × Steak", "2 pc Burger"]);
     const label = rows(el)[0]!.querySelector("[data-acknowledge]")!.getAttribute("aria-label");
     expect(label).toContain("\u22121 × Steak");
   });
@@ -1745,7 +1745,7 @@ describe("till-station-queue — kitchen notices strip", () => {
   });
 
   it("shows a moved-to table label exactly as typed, `$` sequences included", async () => {
-    const label = "Terraza $& $` $'";
+    const label = "Terrace $& $` $'";
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
@@ -1906,7 +1906,7 @@ describe("till-station-queue — kitchen notices strip", () => {
   });
 
   it("shows a cancelled extra's name exactly as sent, `$` sequences included", async () => {
-    const name = "Salsa $& $` $'";
+    const name = "Sauce $& $` $'";
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
@@ -1954,9 +1954,9 @@ const partyOrder: StationQueueGroup = {
       id: "it-steak",
       workingOrderLineId: "wl-steak",
       state: "queued",
-      name: "Solomillo",
+      name: "Sirloin",
       quantity: "2.000",
-      course: { id: "co-main", name: "Principales", displayOrder: 2 },
+      course: { id: "co-main", name: "Mains", displayOrder: 2 },
       group: { id: "g-3", position: 3, displayNumber: 3, numberPartyId: "v-4", state: "held" },
       firedAt: null,
       phase: "held",
@@ -1970,9 +1970,9 @@ const partyOrder: StationQueueGroup = {
       id: "it-salad",
       workingOrderLineId: "wl-salad",
       state: "preparing",
-      name: "Ensalada",
+      name: "Salad",
       quantity: "1.000",
-      course: { id: "co-start", name: "Entrantes", displayOrder: 1 },
+      course: { id: "co-start", name: "Starters", displayOrder: 1 },
       group: { id: "g-2", position: 2, displayNumber: 2, numberPartyId: "v-4", state: "fired" },
       firedAt: "2026-08-17T10:00:00.000Z",
       phase: "preparing",
@@ -1986,7 +1986,7 @@ const partyOrder: StationQueueGroup = {
       id: "it-moved",
       workingOrderLineId: "wl-moved",
       state: "queued",
-      name: "Pan",
+      name: "Bread",
       quantity: "1.000",
       course: null,
       firedAt: "2026-08-17T10:00:00.000Z",
@@ -2003,7 +2003,7 @@ const partyOrder: StationQueueGroup = {
       state: "queued",
       name: "Flan",
       quantity: "1.000",
-      course: { id: "co-dessert", name: "Postres", displayOrder: 3 },
+      course: { id: "co-dessert", name: "Desserts", displayOrder: 3 },
       group: { id: "g-4", position: 4, displayNumber: 4, numberPartyId: "v-4", state: "held" },
       firedAt: null,
       phase: "held",
@@ -2017,9 +2017,9 @@ const partyOrder: StationQueueGroup = {
       id: "it-fish",
       workingOrderLineId: "wl-fish",
       state: "queued",
-      name: "Merluza",
+      name: "Hake",
       quantity: "1.000",
-      course: { id: "co-main", name: "Principales", displayOrder: 2 },
+      course: { id: "co-main", name: "Mains", displayOrder: 2 },
       group: { id: "g-3", position: 3, displayNumber: 3, numberPartyId: "v-4", state: "held" },
       firedAt: null,
       phase: "held",
@@ -2197,7 +2197,7 @@ describe("cross-station extra references", () => {
   it("renders the extra beside its dish without a second modifier line", async () => {
     const item = {
       ...groupA.items[0]!,
-      modifiers: [{ name: "Queso" }],
+      modifiers: [{ name: "Cheese" }],
       crossRefs: [
         {
           kind: "with" as const,
@@ -2223,7 +2223,7 @@ describe("cross-station extra references", () => {
     ]);
     expect(crossRefAllergens.querySelector(".allergen-chip")).toBeNull();
     expect(line.textContent).not.toContain("+ CHIPS");
-    expect(line.textContent).toContain("Queso");
+    expect(line.textContent).toContain("Cheese");
   });
   it("names a measured extra made at another station with its amount and unit", async () => {
     const item = {
@@ -2231,7 +2231,7 @@ describe("cross-station extra references", () => {
       crossRefs: [
         {
           kind: "with" as const,
-          name: "JAMÓN",
+          name: "HAM",
           amount: "150.000",
           unitName: { "es-ES": "g" },
           stationName: "Fryer",
@@ -2243,22 +2243,22 @@ describe("cross-station extra references", () => {
       stationId: "st-1",
     });
     expect(el.shadowRoot!.querySelector("[data-crossref]")!.textContent).toContain(
-      "with 150 g JAMÓN from Fryer",
+      "with 150 g HAM from Fryer",
     );
   });
   it("renders the dish station and no-preparation parent in both locales", async () => {
     const previousLocale = currentLocale();
     try {
       for (const [locale, expected] of [
-        ["en-GB", ["for BURG at Grill", "for AGUA, no preparation"]],
-        ["es-ES", ["para BURG en Grill", "para AGUA, sin preparación"]],
+        ["en-GB", ["for BURG at Grill", "for WATER, no preparation"]],
+        ["es-ES", ["para BURG en Grill", "para WATER, sin preparación"]],
       ] as const) {
         setLocale(locale);
         const item = {
           ...groupA.items[0]!,
           crossRefs: [
             { kind: "for" as const, name: "BURG", stationName: "Grill" },
-            { kind: "for" as const, name: "AGUA", stationName: null },
+            { kind: "for" as const, name: "WATER", stationName: null },
           ],
         };
         const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
@@ -2308,8 +2308,8 @@ describe("Spanish split extra wording", () => {
 
 describe("till-station-queue — a merged queue's station labels", () => {
   const stationNames = new Map([
-    ["st-1", "Cocina"],
-    ["st-2", "Barra"],
+    ["st-1", "Kitchen"],
+    ["st-2", "Bar"],
   ]);
   const merged = [
     { ...groupA, stationId: "st-1" },
@@ -2327,9 +2327,9 @@ describe("till-station-queue — a merged queue's station labels", () => {
       groups: merged,
       stationNames,
     });
-    expect(label(el, "ti-1")).toBe("Cocina");
-    expect(label(el, "ti-2")).toBe("Cocina");
-    expect(label(el, "ti-3")).toBe("Barra");
+    expect(label(el, "ti-1")).toBe("Kitchen");
+    expect(label(el, "ti-2")).toBe("Kitchen");
+    expect(label(el, "ti-3")).toBe("Bar");
     const tag = el.shadowRoot!.querySelector(".station-tag")!;
     const number = tag.parentElement!.querySelector(".number")!;
     expect(textRects(tag).at(-1)!.bottom).toBeCloseTo(textRects(number)[0]!.bottom, 0);
@@ -2439,7 +2439,7 @@ describe("till-station-queue — a merged queue's station labels", () => {
       workingOrderId: "wo-2",
       orderLabel: "#6",
       kind: "void",
-      lineName: "Café",
+      lineName: "Coffee",
       unitName: null,
       soldInEach: false,
       quantity: "1.000",
@@ -2458,7 +2458,7 @@ describe("till-station-queue — a merged queue's station labels", () => {
     });
     const notice = el.shadowRoot!.querySelector('[data-notice="kn-1"]')!;
     const station = notice.querySelector<HTMLElement>("[data-notice-station]")!;
-    expect(station.textContent!.trim()).toBe("Barra");
+    expect(station.textContent!.trim()).toBe("Bar");
     // As a dish carries it: under the content, never between the kind and the dish.
     const line = notice.querySelector<HTMLElement>(".notice-line")!;
     const order = notice.querySelector<HTMLElement>(".notice-order")!;
@@ -2501,9 +2501,9 @@ describe("till-station-queue — moving a dish to another station", () => {
         id: "ti-held",
         workingOrderLineId: "wol-held",
         state: "queued",
-        name: "Solomillo",
+        name: "Sirloin",
         quantity: "1.000",
-        course: { id: "co-main", name: "Principales", displayOrder: 2 },
+        course: { id: "co-main", name: "Mains", displayOrder: 2 },
         firedAt: null,
         phase: "held",
         requestedAt: null,
@@ -2516,7 +2516,7 @@ describe("till-station-queue — moving a dish to another station", () => {
         id: "ti-preparing",
         workingOrderLineId: "wol-preparing",
         state: "preparing",
-        name: "Agua",
+        name: "Water",
         quantity: "1.000",
         course: null,
         firedAt: "2026-08-17T10:00:00.000Z",
@@ -2531,7 +2531,7 @@ describe("till-station-queue — moving a dish to another station", () => {
         id: "ti-ready",
         workingOrderLineId: "wol-ready",
         state: "ready",
-        name: "Café",
+        name: "Coffee",
         quantity: "1.000",
         course: null,
         firedAt: "2026-08-17T10:00:00.000Z",
@@ -2624,7 +2624,7 @@ describe("till-station-queue — moving a dish to another station", () => {
     button.closest<HTMLElement>("[data-card]")!.style.width = "275px";
     expect(start.getBoundingClientRect().height).toBe(64);
     expect(button.getAttribute("aria-label")).toBe(
-      `${t("waiting.move_station")} · Paella, Solomillo`,
+      `${t("waiting.move_station")} · Paella, Sirloin`,
     );
     expect(button.textContent!.trim()).toBe(t("waiting.move_station"));
     expect(button.closest("[data-item]")).toBeNull();
@@ -2649,7 +2649,7 @@ describe("till-station-queue — moving a dish to another station", () => {
           {
             workingOrderId: "wo-m",
             lineIds: ["wol-fired", "wol-held"],
-            names: ["Paella", "Solomillo"],
+            names: ["Paella", "Sirloin"],
           },
         ],
         stationId: "st-1",
@@ -2662,7 +2662,7 @@ describe("till-station-queue — moving a dish to another station", () => {
   it("a merged queue's Move names the dish's own station, not the widget's", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [{ ...waiting, stationId: "st-2" }],
-      stationNames: new Map([["st-2", "Barra"]]),
+      stationNames: new Map([["st-2", "Bar"]]),
       stationId: "st-1",
       canMove: true,
     });
@@ -2674,7 +2674,7 @@ describe("till-station-queue — moving a dish to another station", () => {
         {
           workingOrderId: "wo-m",
           lineIds: ["wol-fired", "wol-held"],
-          names: ["Paella", "Solomillo"],
+          names: ["Paella", "Sirloin"],
         },
       ],
       stationId: "st-2",
@@ -2708,7 +2708,7 @@ describe("till-station-queue — where Move sits", () => {
     status: "placed",
     thresholds: DEFAULT_THRESHOLDS,
     bumpMode: "line",
-    items: [dish("ti-a", "Ensalada mixta"), dish("ti-b", "Pan")],
+    items: [dish("ti-a", "Mixed salad"), dish("ti-b", "Bread")],
   };
   const box = (el: TillStationQueue, selector: string) =>
     el.shadowRoot!.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
@@ -2838,28 +2838,34 @@ describe("till-station-queue — a dish sent after its period", () => {
 
   it("puts one mark above two consecutive dishes marked with the same period under one head", async () => {
     const el = await mount([
-      line("tortilla", starters, "Lunch"),
-      line("entrecot", starters, "Lunch"),
+      line("omelette", starters, "Lunch"),
+      line("entrecote", starters, "Lunch"),
     ]);
-    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "entrecot"]]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "omelette", "entrecote"]]);
   });
 
   it("marks again after an unmarked dish between two marked ones", async () => {
     const el = await mount([
-      line("tortilla", starters, "Lunch"),
+      line("omelette", starters, "Lunch"),
       line("bread", starters),
-      line("entrecot", starters, "Lunch"),
+      line("entrecote", starters, "Lunch"),
     ]);
     expect(rows(el)).toEqual([
-      ["After last orders — agreed", "tortilla", "bread", "After last orders — agreed", "entrecot"],
+      [
+        "After last orders — agreed",
+        "omelette",
+        "bread",
+        "After last orders — agreed",
+        "entrecote",
+      ],
     ]);
   });
 
   it("leaves space before a late-send mark and keeps the divider with the marked dish", async () => {
     const el = await mount([
-      line("tortilla", starters, "Lunch"),
+      line("omelette", starters, "Lunch"),
       line("bread", starters),
-      line("entrecot", starters, "Lunch"),
+      line("entrecote", starters, "Lunch"),
     ]);
     const [first, second] = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-after-period]");
     const firstRow = first!.closest("li")!;
@@ -2870,10 +2876,13 @@ describe("till-station-queue — a dish sent after its period", () => {
   });
 
   it("marks under each course head, never one row across two heads", async () => {
-    const el = await mount([line("tortilla", starters, "Lunch"), line("entrecot", mains, "Lunch")]);
+    const el = await mount([
+      line("omelette", starters, "Lunch"),
+      line("entrecote", mains, "Lunch"),
+    ]);
     expect(rows(el)).toEqual([
-      ["After last orders — agreed", "tortilla"],
-      ["After last orders — agreed", "entrecot"],
+      ["After last orders — agreed", "omelette"],
+      ["After last orders — agreed", "entrecote"],
     ]);
   });
 
@@ -2890,8 +2899,8 @@ describe("till-station-queue — a dish sent after its period", () => {
         groups: [
           {
             ...lateOrder([
-              { ...line("tortilla", starters, "Lunch"), group: sent("g-1", 1) },
-              { ...line("entrecot", starters, "Lunch"), group: sent("g-2", 2) },
+              { ...line("omelette", starters, "Lunch"), group: sent("g-1", 1) },
+              { ...line("entrecote", starters, "Lunch"), group: sent("g-2", 2) },
             ]),
             party: { id: "v-4", revision: 1 },
           },
@@ -2905,20 +2914,20 @@ describe("till-station-queue — a dish sent after its period", () => {
       ),
     );
     expect(cardRows).toEqual([
-      ["After last orders — agreed", "tortilla"],
-      ["After last orders — agreed", "entrecot"],
+      ["After last orders — agreed", "omelette"],
+      ["After last orders — agreed", "entrecote"],
     ]);
   });
 
   it("gives consecutive dishes of two periods with the same mark one mark", async () => {
-    const el = await mount([line("tortilla", starters, "Lunch"), line("cava", starters, "Brunch")]);
-    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "cava"]]);
+    const el = await mount([line("omelette", starters, "Lunch"), line("cava", starters, "Brunch")]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "omelette", "cava"]]);
   });
 
   it("shows identical dishes of two periods under one mark as one row", async () => {
     const tortilla = (id: string, period: string) => ({
       ...line(id, starters, period),
-      name: "Tortilla",
+      name: "Omelette",
       quantity: "1.000",
       unitPrecision: 0,
     });
@@ -2929,12 +2938,12 @@ describe("till-station-queue — a dish sent after its period", () => {
 
   it("words a dish sent without asking anyone without agreed, under its own mark", async () => {
     const el = await mount([
-      line("tortilla", starters, "Lunch"),
-      line("entrecot", starters, "Lunch", true),
+      line("omelette", starters, "Lunch"),
+      line("entrecote", starters, "Lunch", true),
       line("flan", starters, "Lunch", true),
     ]);
     expect(rows(el)).toEqual([
-      ["After last orders — agreed", "tortilla", "After last orders", "entrecot", "flan"],
+      ["After last orders — agreed", "omelette", "After last orders", "entrecote", "flan"],
     ]);
   });
 
@@ -2942,29 +2951,29 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch", true)]);
-      expect(rows(el)).toEqual([["Tras los últimos pedidos", "tortilla"]]);
+      const el = await mount([line("omelette", starters, "Lunch", true)]);
+      expect(rows(el)).toEqual([["Tras los últimos pedidos", "omelette"]]);
     } finally {
       setLocale(previous);
     }
   });
 
   it("draws no mark when no dish is marked", async () => {
-    const el = await mount([line("tortilla", starters), line("entrecot", mains)]);
+    const el = await mount([line("omelette", starters), line("entrecote", mains)]);
     expect(el.shadowRoot!.querySelector("[data-after-period]")).toBeNull();
   });
 
   it("board: marks a marked dish within its card, and not an unmarked one", async () => {
-    const el = await mount([line("tortilla", starters, "Lunch"), line("bread", starters)]);
+    const el = await mount([line("omelette", starters, "Lunch"), line("bread", starters)]);
     expect(el.shadowRoot!.querySelectorAll("[data-card]")).toHaveLength(1);
-    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "bread"]]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "omelette", "bread"]]);
   });
 
   it("board: words the mark in Spanish", async () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch")]);
+      const el = await mount([line("omelette", starters, "Lunch")]);
       const expected = "Tras los últimos pedidos — aceptado";
       expect(
         el.shadowRoot!.querySelector("[data-card] [data-after-period]")!.textContent!.trim(),
@@ -2978,9 +2987,9 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch")]);
+      const el = await mount([line("omelette", starters, "Lunch")]);
       const expected = "Tras los últimos pedidos — aceptado";
-      expect(rows(el)).toEqual([[expected, "tortilla"]]);
+      expect(rows(el)).toEqual([[expected, "omelette"]]);
     } finally {
       setLocale(previous);
     }
@@ -4407,7 +4416,7 @@ describe("the Overview column", () => {
   });
 
   it.each([
-    [176, "Tortilla"],
+    [176, "Omelette"],
     [176, "Marshmallow"],
     [250, "Marshmallow"],
   ] as const)("fits the name and stacked counts in %i px with %s", async (width, short) => {
@@ -4558,7 +4567,7 @@ describe("the Overview column", () => {
           ageBill(2, [named("Sirloin", 12)], { stationId: "st-2" }),
         ],
         stationNames: new Map([
-          ["st-2", "Plancha"],
+          ["st-2", "Wok"],
           ["st-1", "Grill"],
         ]),
         stationColours: new Map([
@@ -4574,7 +4583,7 @@ describe("the Overview column", () => {
       expect(
         [...dots].map((dot) => [dot.getAttribute("aria-label"), dot.dataset.stationColour]),
       ).toEqual([
-        ["Plancha", "blue"],
+        ["Wok", "blue"],
         ["Grill", "red"],
       ]);
       for (const dot of dots) {
@@ -5374,7 +5383,7 @@ describe("A803 portion grouping: the station queue", () => {
   });
 
   it("A803 portion grouping: a portion whose extra has another count shows apart, each row with its own count", async () => {
-    const cheese = (perDish: number) => [{ name: "Queso", perDish }];
+    const cheese = (perDish: number) => [{ name: "Cheese", perDish }];
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [
         order([
@@ -5390,7 +5399,7 @@ describe("A803 portion grouping: the station queue", () => {
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-item] .modifier")].map((modifier) =>
         modifier.textContent!.trim(),
       ),
-    ).toEqual(["+ Queso", "+ 2 × Queso"]);
+    ).toEqual(["+ Cheese", "+ 2 × Cheese"]);
   });
 
   it("A803 portion grouping: a portion in another state shows apart", async () => {
@@ -5448,10 +5457,10 @@ describe("A803 portion grouping: the station queue", () => {
               soldInEach: false,
               state: "preparing",
             }),
-            portion("long", { name: "HAMBURGUESAS", state }),
-            portion("prawns", { name: "LANGOSTINOS", state }),
-            portion("cockles", { name: "BERBERECHOS", state }),
-            portion("mushrooms", { name: "CHAMPIÑONES", state }),
+            portion("long", { name: "CHEESEBURGER", state }),
+            portion("prawns", { name: "LANGOUSTINE", state }),
+            portion("cockles", { name: "SWEETBREADS", state }),
+            portion("mushrooms", { name: "CHANTERELLE", state }),
           ]),
         ],
         stationId: "st-1",
@@ -5487,7 +5496,7 @@ describe("A803 portion grouping: the station queue", () => {
 
   it.each([
     { title: "FISH CAKE PAELLA", position: "beside" },
-    { title: "FISH CAKE HAMBURGUESAS", position: "below" },
+    { title: "FISH CAKE CHEESEBURGER", position: "below" },
   ])("keeps Undo $position the finished dish $title", async ({ title, position }) => {
     await pageAt(1024, 844);
     await usePhoneFont();
@@ -5532,7 +5541,7 @@ describe("A803 portion grouping: the station queue", () => {
   });
 
   it.each([
-    { name: "MERLUZA", weighed: true },
+    { name: "HALIBUT", weighed: true },
     { name: "CROQUETTES", weighed: false },
   ])("keeps $name intact beside a $weighed weighed dish on a phone", async ({ name, weighed }) => {
     await pageAt(390, 844);
@@ -5546,13 +5555,13 @@ describe("A803 portion grouping: the station queue", () => {
             "cooking",
             weighed
               ? {
-                  name: "Pulpo",
+                  name: "Octopus",
                   quantity: "0.375",
                   unitName: { es: "kg" },
                   soldInEach: false,
                   state: "preparing",
                 }
-              : { name: "Pulpo", state: "preparing" },
+              : { name: "Octopus", state: "preparing" },
           ),
           portion("finished", { name, state: "ready" }),
         ]),
@@ -5573,7 +5582,7 @@ describe("A803 portion grouping: the station queue", () => {
   });
 
   it.each([
-    { title: "HAMBURGUESAS", lines: 1 },
+    { title: "CHEESEBURGER", lines: 1 },
     { title: "DOUBLECHEESEBURGERS", lines: 2 },
   ])("fits $title in $lines line(s) on a narrow tablet card", async ({ title, lines }) => {
     await pageAt(1024, 844);
@@ -5722,7 +5731,7 @@ describe("A803 portion grouping: the station queue", () => {
 
   it("Undo on a mixed card returns only the named row and restores keyboard focus", async () => {
     await pageAt(1024, 768);
-    const croquettes = ["p1", "p2"].map((id) => portion(id, { name: "Croqueta", state: "ready" }));
+    const croquettes = ["p1", "p2"].map((id) => portion(id, { name: "Croquette", state: "ready" }));
     const mixed = order(
       [
         ...croquettes,
@@ -5736,7 +5745,7 @@ describe("A803 portion grouping: the station queue", () => {
       stationId: "st-1",
     });
     const row = el.shadowRoot!.querySelector<HTMLElement>('[data-item="p1"]')!;
-    const undo = page.getByRole("button", { name: "Undo · 2 × Croqueta · #5", exact: true });
+    const undo = page.getByRole("button", { name: "Undo · 2 × Croquette · #5", exact: true });
     await expect.element(undo).toBeInTheDocument();
     const name = row.querySelector(".dish-name")!.getBoundingClientRect();
     const button = row.querySelector("[data-undo-dish]")!.getBoundingClientRect();
@@ -6353,7 +6362,7 @@ describe("A773 fire paper: the cue on the station card", () => {
     cardOf(el, 7).querySelector<HTMLElement>("[data-goes-with]");
 
   it("A773 fire paper: a released card whose group has dishes held for the pass names their stations", async () => {
-    const muscatWine = ageDish("moscatel", 18, { name: "Moscatel", group: dessertsGroup });
+    const muscatWine = ageDish("muscat", 18, { name: "Muscat", group: dessertsGroup });
     const { el } = await mountCard([muscatWine]);
     expect(cue(el)).not.toBeNull();
     expect(cue(el)!.textContent!.trim()).toBe("Goes with Grill");
@@ -6374,7 +6383,7 @@ describe("A773 fire paper: the cue on the station card", () => {
     }
     cleanupWidgets();
 
-    const both = ageDish("moscatel", 18, { name: "Moscatel", group: twoStationsGroup });
+    const both = ageDish("muscat", 18, { name: "Muscat", group: twoStationsGroup });
     const twoNames = await mountCard([both]);
     expect(cue(twoNames.el)!.textContent!.trim()).toBe("Goes with Grill and Pastry");
     cleanupWidgets();
@@ -6395,26 +6404,26 @@ describe("A773 fire paper: the cue on the station card", () => {
     cleanupWidgets();
 
     const grill = await mountCard([
-      ageDish("tarta", 18, { name: "Tarta", passControlled: true, group: dessertsGroup }),
+      ageDish("cake", 18, { name: "Cake", passControlled: true, group: dessertsGroup }),
     ]);
     expect(cue(grill.el)).toBeNull();
     cleanupWidgets();
 
     const heldBeside = await mountCard([
       ageDish("held", 18, { firedAt: null, group: dessertsGroup }),
-      ageDish("moscatel", 18, { name: "Moscatel", group: dessertsGroup }),
+      ageDish("muscat", 18, { name: "Muscat", group: dessertsGroup }),
     ]);
     expect(cue(heldBeside.el)!.textContent!.trim()).toBe("Goes with Grill");
     cleanupWidgets();
 
     const cakeBeside = await mountCard([
-      ageDish("tarta", 18, { name: "Tarta", passControlled: true, group: dessertsGroup }),
-      ageDish("moscatel", 18, { name: "Moscatel", group: dessertsGroup }),
+      ageDish("cake", 18, { name: "Cake", passControlled: true, group: dessertsGroup }),
+      ageDish("muscat", 18, { name: "Muscat", group: dessertsGroup }),
     ]);
     expect(cue(cakeBeside.el)!.textContent!.trim()).toBe("Goes with Grill");
     cleanupWidgets();
 
-    const plain = await mountCard([ageDish("moscatel", 18, { group: plainGroup })]);
+    const plain = await mountCard([ageDish("muscat", 18, { group: plainGroup })]);
     expect(cardOf(plain.el, 7)).not.toBeNull();
     expect(cue(plain.el)).toBeNull();
   });

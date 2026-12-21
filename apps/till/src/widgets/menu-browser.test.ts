@@ -37,8 +37,8 @@ const EACH = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: EACH_UNIT_ID,
-  name: { es: "unidad", en: "each" },
-  abbreviation: { es: "ud", en: "ea" },
+  name: { es: "each (es)", en: "each" },
+  abbreviation: { es: "pc", en: "ea" },
   precision: 0,
   hardwareUnit: null,
 };
@@ -51,7 +51,7 @@ function product(key: string, name: string, extra: Partial<TillProduct> = {}): T
     menuVersionId: "v1",
     available: true,
     name,
-    customerName: { es: `${name} carta` },
+    customerName: { es: `${name} card` },
     kitchenName: `${name} KDS`,
     unit: EACH,
     unitPrice: "1.50",
@@ -61,14 +61,14 @@ function product(key: string, name: string, extra: Partial<TillProduct> = {}): T
   };
 }
 
-const coffee = product("cafe", "Café");
+const java = product("java", "Java");
 const lemonade = product("lemonade", "Lemonade");
 const cola = product("cola", "Cola");
-const draughtBeer = product("cana", "Caña");
-const water = product("water", "Agua");
-const toast = product("tostada", "Tostada");
+const cask = product("cask", "Cask");
+const water = product("water", "Water");
+const toast = product("toast", "Toast");
 const burger = product("burger", "Burger", { available: false });
-const ham = product("jamon", "Jamón", {
+const almonds = product("almonds", "Almonds", {
   unitPrice: "10.00",
   unit: {
     staffName: "Staff unit",
@@ -80,12 +80,12 @@ const ham = product("jamon", "Jamón", {
     hardwareUnit: "kg",
   },
 });
-const wine = product("wine", "Vino", {
+const wine = product("wine", "Wine", {
   variants: [
     {
-      ...sellingValuesOf(coffee),
+      ...sellingValuesOf(java),
       id: "v-glass",
-      name: "Copa",
+      name: "Glass",
       unitPrice: "3.00",
       available: true,
     },
@@ -109,17 +109,17 @@ function section(
 
 // Every section's internal name and each of its customer names are different texts, so a reader of
 // the wrong one fails (D3).
-const beer = section("sec-beer", "beer-internal", { en: "Beer (EN)", es: "Cerveza (ES)" }, [
-  member("cana"),
+const beer = section("sec-beer", "beer-internal", { en: "Beer (EN)", es: "Beer (ES)" }, [
+  member("cask"),
   member("ghost"),
 ]);
-const drinks = section("sec-drinks", "drinks-internal", { en: "Drinks (EN)", es: "Bebidas (ES)" }, [
+const drinks = section("sec-drinks", "drinks-internal", { en: "Drinks (EN)", es: "Drinks (ES)" }, [
   member("cola"),
   member("lemonade"),
   beer,
 ]);
-const food = section("sec-food", "food-internal", { es: "Comida (ES)" }, [
-  member("jamon"),
+const food = section("sec-food", "food-internal", { es: "Comfort meals (ES)" }, [
+  member("almonds"),
   member("burger"),
   member("wine"),
   member("ghost"),
@@ -127,18 +127,18 @@ const food = section("sec-food", "food-internal", { es: "Comida (ES)" }, [
 const favourites = section(
   "sec-fav",
   "fav-internal",
-  { en: "Favourites (EN)", es: "Favoritos (ES)" },
-  [member("lemonade"), member("cafe")],
+  { en: "Favourites (EN)", es: "Favourites (ES)" },
+  [member("lemonade"), member("java")],
 );
 // Its one member has no offer, so it holds nothing to order.
 const empty = section("sec-empty", "empty-internal", { en: "Empty (EN)" }, [member("ghost")]);
-const plain = section("sec-plain", "plain-internal", {}, [member("tostada")]);
+const plain = section("sec-plain", "plain-internal", {}, [member("toast")]);
 
 const productTile = (key: string): DocumentTile => ({ kind: "product", productId: `p-${key}` });
 const sectionTile = (id: string): DocumentTile => ({ kind: "section", sectionId: id });
 
 const HOME_TILES: DocumentTile[] = [
-  productTile("cafe"),
+  productTile("java"),
   productTile("burger"),
   sectionTile("sec-drinks"),
   productTile("ghost"),
@@ -146,12 +146,12 @@ const HOME_TILES: DocumentTile[] = [
   productTile("water"),
 ];
 const FOUR_TILES: DocumentTile[] = [
-  productTile("cafe"),
+  productTile("java"),
   productTile("burger"),
   productTile("cola"),
   productTile("water"),
 ];
-const COUNTER_TILES: DocumentTile[] = [sectionTile("sec-beer"), productTile("jamon")];
+const COUNTER_TILES: DocumentTile[] = [sectionTile("sec-beer"), productTile("almonds")];
 
 function withShortcuts(tiles: DocumentTile[]): Pick<TillZoneMenu, "home"> {
   return {
@@ -179,15 +179,15 @@ function lunch(overrides: Partial<TillZoneMenu> = {}): TillZoneMenu {
   };
 }
 
-const cake = product("tarta", "Tarta", { available: false });
+const cake = product("cake", "Cake", { available: false });
 
-const PRODUCTS = [coffee, lemonade, cola, draughtBeer, water, toast, burger, ham, wine, cake];
+const PRODUCTS = [java, lemonade, cola, cask, water, toast, burger, almonds, wine, cake];
 
 /** Burger is placed under Food and under a section whose every product is sold out. */
 function soldOutMenu(): TillZoneMenu {
   const soldOut = section("sec-soldout", "soldout-internal", { en: "Sold out (EN)" }, [
     member("burger"),
-    member("tarta"),
+    member("cake"),
   ]);
   return lunch({
     structure: { members: [food, soldOut, member("water")] },
@@ -458,7 +458,7 @@ describe("set-menu folders", () => {
 
   it("closes an open set menu that the bill no longer offers", async () => {
     const { el } = await mount({
-      menu: lunch({ structure: { members: [dailyMember, member("cafe")] } }),
+      menu: lunch({ structure: { members: [dailyMember, member("java")] } }),
       setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
     });
     await tap(el, entry(el, "structure", daily.name));
@@ -466,7 +466,7 @@ describe("set-menu folders", () => {
     el.setMenuCopies = [{ copy: special, versionId: "lunch" }];
     await el.updateComplete;
     expect(root(el).querySelector("till-set-menu-folder")).toBeNull();
-    expect(names(entries(el, "structure"))).toEqual(["Café"]);
+    expect(names(entries(el, "structure"))).toEqual(["Java"]);
   });
 
   it("closes an open set menu when the till switches to another menu", async () => {
@@ -477,11 +477,11 @@ describe("set-menu folders", () => {
     await tap(el, entry(el, "structure", "Lunch choices"));
     await tap(el, entry(el, "section", daily.name));
     expect(root(el).querySelector("till-set-menu-folder")).not.toBeNull();
-    el.menu = lunch({ id: "menu-dinner", structure: { members: [member("cafe")] } });
+    el.menu = lunch({ id: "menu-dinner", structure: { members: [member("java")] } });
     await el.updateComplete;
     expect(root(el).querySelector("till-set-menu-folder")).toBeNull();
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
-    expect(names(entries(el, "structure"))).toEqual(["Café"]);
+    expect(names(entries(el, "structure"))).toEqual(["Java"]);
   });
 
   describe("under a menu filter", () => {
@@ -497,8 +497,8 @@ describe("set-menu folders", () => {
     });
     const mountFiltered = (members: DocumentMember[], copy = special) =>
       mount({
-        menu: lunch({ structure: { members: [...members, member("cafe")] } }),
-        products: [coffee],
+        menu: lunch({ structure: { members: [...members, member("java")] } }),
+        products: [java],
         unfilteredProducts: PRODUCTS,
         filters: noMeat,
         setMenuCopies: [{ copy, versionId: "lunch" }],
@@ -547,7 +547,7 @@ describe("set-menu folders", () => {
     });
     const mountHeld = (first = daily) =>
       mount({
-        products: [coffee],
+        products: [java],
         unfilteredProducts: PRODUCTS,
         filters: noMeat,
         setMenuBill,
@@ -615,7 +615,7 @@ describe("set-menu folders", () => {
         menu: lunch({
           structure: { members: [{ kind: "set_menu", menuId: copy.menuId, name: copy.name }] },
         }),
-        products: [coffee],
+        products: [java],
         filters: { diets: [], exclude: { milk: "all" } },
         setMenuCopies: [{ copy, versionId: "lunch" }],
       });
@@ -683,7 +683,7 @@ describe("set-menu folders", () => {
       };
       const { el } = await mount({
         menu: lunch({ structure: { members: [specialMember] } }),
-        products: [coffee],
+        products: [java],
         filters: { diets: [], exclude: { milk: "all" } },
         setMenuCopies: [{ copy: { ...special, offers: [cava] }, versionId: "lunch" }],
       });
@@ -721,7 +721,7 @@ describe("set-menu folders", () => {
       };
       const { el } = await mount({
         menu: lunch({ structure: { members: [specialMember] } }),
-        products: [coffee],
+        products: [java],
         setMenuCopies: [{ copy: { ...special, offers: [cava] }, versionId: "lunch" }],
         readOrderSheetInsets: () => ({ start: 200, end: 0 }),
       });
@@ -979,7 +979,7 @@ describe("till-menu-browser", () => {
     const refused = vi.fn();
     el.addEventListener("order-edit-refused", refused);
     store.lockEdits();
-    await tap(el, entry(el, "structure", "Agua"));
+    await tap(el, entry(el, "structure", "Water"));
     expect(openRoundFor).toHaveBeenCalledOnce();
     expect(refused).not.toHaveBeenCalled();
   });
@@ -1064,7 +1064,7 @@ describe("till-menu-browser", () => {
 
     it("shows the menu's shortcuts, in their order", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Beer (EN)", "Jamón"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Beer (EN)", "Almonds"]);
     });
 
     it("accepts an empty shortcut while keeping the neighboring actions usable", async () => {
@@ -1073,8 +1073,8 @@ describe("till-menu-browser", () => {
           ...withShortcuts([productTile("water"), { kind: "empty" }, sectionTile("sec-drinks")]),
         }),
       });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Agua", "Drinks (EN)"]);
-      expect(names(entries(el, "structure"))).toContain("Agua");
+      expect(names(entries(el, "shortcuts"))).toEqual(["Water", "Drinks (EN)"]);
+      expect(names(entries(el, "structure"))).toContain("Water");
     });
 
     it.each([
@@ -1086,7 +1086,7 @@ describe("till-menu-browser", () => {
     ] as const)("keeps a blank, untappable home cell for %s", async (_reason, tile) => {
       const { el, store } = await mount({
         menu: lunch({
-          ...withShortcuts([productTile("cafe"), tile, productTile("water")]),
+          ...withShortcuts([productTile("java"), tile, productTile("water")]),
         }),
         products: PRODUCTS.map((each) =>
           each === cola ? { ...each, ordering: "not_sold_separately" } : each,
@@ -1107,9 +1107,9 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure"))).toEqual([
         "Favourites (EN)",
         "Drinks (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
-        "Agua",
+        "Water",
       ]);
       await tap(el, cells[2]!);
       expect(store.lines).toEqual([{ product: water, quantity: "1" }]);
@@ -1134,7 +1134,7 @@ describe("till-menu-browser", () => {
     it("sizes blank cells from the tile's tap target token", async () => {
       const { el, host } = await mount({
         menu: lunch({
-          ...withShortcuts([productTile("cafe"), { kind: "empty" }]),
+          ...withShortcuts([productTile("java"), { kind: "empty" }]),
         }),
       });
       host.style.setProperty("--wt-tap-min", "60px");
@@ -1147,7 +1147,7 @@ describe("till-menu-browser", () => {
       const { el } = await mount({ menu: lunch(withShortcuts([])) });
       expect(regions(el)).toEqual(["search", "structure"]);
       expect(root(el).querySelector(".divider")).toBeNull();
-      expect(names(entries(el, "structure"))).toContain("Agua");
+      expect(names(entries(el, "structure"))).toContain("Water");
     });
 
     it("shows a variant price range on a product tile", async () => {
@@ -1157,8 +1157,8 @@ describe("till-menu-browser", () => {
         variants: [glass, { ...glass, id: "v-bottle", name: "Bottle", unitPrice: "9.00" }],
       };
       const { el } = await mount({ products: [product] });
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      const price = entry(el, "section", "Vino").querySelector(".price")!.textContent;
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      const price = entry(el, "section", "Wine").querySelector(".price")!.textContent;
       expect(price).toBe(
         `${formatMoney("3.00", currentLocale())}–${formatMoney("9.00", currentLocale())}`,
       );
@@ -1169,9 +1169,9 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure"))).toEqual([
         "Favourites (EN)",
         "Drinks (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
-        "Agua",
+        "Water",
       ]);
       expect(entries(el, "structure").map((button) => button.dataset.kind)).toEqual([
         "section",
@@ -1185,7 +1185,7 @@ describe("till-menu-browser", () => {
     it("distinguishes a section from a product by its folder and accessible name", async () => {
       const { el } = await mount();
       const sectionEntry = entry(el, "shortcuts", "Drinks (EN)");
-      const productEntry = entry(el, "shortcuts", "Café");
+      const productEntry = entry(el, "shortcuts", "Java");
       const icon = sectionEntry.querySelector("wt-icon")!;
       expect(icon.getAttribute("name")).toBe("menu-section");
       await (icon as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
@@ -1243,7 +1243,7 @@ describe("till-menu-browser", () => {
     });
 
     it("wraps a tile's label only between words, the section icon keeping its size", async () => {
-      const long = section("sec-long", "long", { en: "Platos principales" }, [member("cafe")]);
+      const long = section("sec-long", "long", { en: "Main course dishes" }, [member("java")]);
       const short = section("sec-short", "short", { en: "Bar" }, [member("cola")]);
       const desserts = section("sec-desserts", "desserts", { en: "Desserts" }, [member("water")]);
       const { el, host } = await mount({
@@ -1266,18 +1266,18 @@ describe("till-menu-browser", () => {
       }
       const icon = (name: string) =>
         entry(el, "structure", name).querySelector("wt-icon")!.getBoundingClientRect();
-      expect(icon("Platos principales").width).toBe(icon("Bar").width);
-      expect(icon("Platos principales").height).toBe(icon("Bar").height);
+      expect(icon("Main course dishes").width).toBe(icon("Bar").width);
+      expect(icon("Main course dishes").height).toBe(icon("Bar").height);
     });
 
     it("shows a product's staff name, never its customer or kitchen name, on a tile and a search result", async () => {
       const { el } = await mount();
       const coffeeName = (button: Button) => button.querySelector(".name")!.textContent!.trim();
-      expect(coffeeName(entries(el, "shortcuts")[0]!)).toBe("Café");
-      await search(el, "caf");
-      expect(entries(el, "results").map(coffeeName)).toEqual(["Café"]);
+      expect(coffeeName(entries(el, "shortcuts")[0]!)).toBe("Java");
+      await search(el, "jav");
+      expect(entries(el, "results").map(coffeeName)).toEqual(["Java"]);
       expect(root(el).querySelector('[data-region="results"]')!.textContent).not.toMatch(
-        /carta|KDS/,
+        /card|KDS/,
       );
     });
   });
@@ -1341,7 +1341,7 @@ describe("till-menu-browser", () => {
       expect(regions(el)).toEqual(["search", "structure"]);
       expect(root(el).querySelector(".divider")).toBeNull();
       expect(regionName(el, "structure")).toBe("Full menu");
-      expect(names(entries(el, "structure"))).toContain("Agua");
+      expect(names(entries(el, "structure"))).toContain("Water");
     });
 
     describe("tile colours", () => {
@@ -1414,7 +1414,7 @@ describe("till-menu-browser", () => {
         names: { en: "Bar (EN)" },
         image: null,
         color: null,
-        members: [member("cana"), member("cola")],
+        members: [member("cask"), member("cola")],
       };
       const { el } = await mount({
         menu: lunch({
@@ -1424,7 +1424,7 @@ describe("till-menu-browser", () => {
       });
       await tap(el, entry(el, "shortcuts", "Bar (EN)"));
       expect(breadcrumb(el)).toBe("Home › Bar (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Caña", "Cola"]);
+      expect(names(entries(el, "section"))).toEqual(["Cask", "Cola"]);
       await tap(el, root(el).querySelector<HTMLElement>("nav.breadcrumb wt-button")!);
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     });
@@ -1433,7 +1433,7 @@ describe("till-menu-browser", () => {
   describe("a product tile's price", () => {
     it("reads per unit, the weighed product's per kilo", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
-      expect(entry(el, "shortcuts", "Jamón").querySelector(".price")!.textContent).toBe(
+      expect(entry(el, "shortcuts", "Almonds").querySelector(".price")!.textContent).toBe(
         `${formatMoney("10.00", currentLocale())}/kg`,
       );
     });
@@ -1444,28 +1444,28 @@ describe("till-menu-browser", () => {
       setLocale("es-ES");
       setContentLanguages({ defaultLanguage: "fr", languages: ["fr", "en"] });
       try {
-        const bread = product("pain", "Pain", {
+        const bread = product("roll", "Roll", {
           customerName: { fr: "Baguette", en: "Bread" },
           unit: {
             staffName: "Staff unit",
             staffAbbreviation: "su",
             id: "unit-piece",
-            name: { fr: "pièce", en: "each" },
+            name: { fr: "piece (fr)", en: "each" },
             abbreviation: { fr: "pc", en: "ea" },
             precision: 0,
             hardwareUnit: null,
           },
         });
         const { el } = await mount({
-          menu: lunch({ structure: { members: [member("pain")] } }),
+          menu: lunch({ structure: { members: [member("roll")] } }),
           products: [bread],
         });
-        const tile = () => entry(el, "structure", "Pain");
+        const tile = () => entry(el, "structure", "Roll");
         expect(tile().querySelector(".price")!.textContent).toContain("/pc");
         setContentLanguages({ defaultLanguage: "en", languages: ["en", "fr"] });
         await el.updateComplete;
         expect(tile().querySelector(".price")!.textContent).toContain("/ea");
-        expect(tile().querySelector(".name")!.textContent).toBe("Pain");
+        expect(tile().querySelector(".name")!.textContent).toBe("Roll");
       } finally {
         setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
       }
@@ -1516,9 +1516,9 @@ describe("till-menu-browser", () => {
       const { el } = await mount({
         menu: lunch({ structure: { members: [member("water"), set, drinks] } }),
       });
-      expect(names(entries(el, "structure"))).toEqual(["Agua", "Drinks (EN)"]);
+      expect(names(entries(el, "structure"))).toEqual(["Water", "Drinks (EN)"]);
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Cask"]);
     });
 
     it("opens a section tile's section, with a breadcrumb back home", async () => {
@@ -1526,12 +1526,12 @@ describe("till-menu-browser", () => {
       await tap(el, entry(el, "shortcuts", "Drinks (EN)"));
       expect(regions(el)).toEqual(["search", "section"]);
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Cask"]);
 
       await search(el, "beer");
       await tap(el, entry(el, "results", "Beer (EN)"));
       expect(breadcrumb(el)).toBe("Home › Drinks (EN) › Beer (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cask"]);
 
       const crumbs = [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")];
       await tap(el, crumbs[1]!);
@@ -1623,14 +1623,14 @@ describe("till-menu-browser", () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       await tap(el, entry(el, "shortcuts", "Beer (EN)"));
       expect(breadcrumb(el)).toBe("Home › Beer (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cask"]);
     });
 
     it("opens a section from the full structure", async () => {
       const { el } = await mount();
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(breadcrumb(el)).toBe("Home › Comida (ES)");
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Burger", "Vino"]);
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES)");
+      expect(names(entries(el, "section"))).toEqual(["Almonds", "Burger", "Wine"]);
     });
   });
 
@@ -1641,7 +1641,7 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure")).slice(0, 4)).toEqual([
         "Favourites (EN)",
         "Drinks (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
       ]);
     });
@@ -1651,53 +1651,56 @@ describe("till-menu-browser", () => {
       setLocale("es-ES");
       await el.updateComplete;
       expect(names(entries(el, "structure")).slice(0, 4)).toEqual([
-        "Favoritos (ES)",
-        "Bebidas (ES)",
-        "Comida (ES)",
+        "Favourites (ES)",
+        "Drinks (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
       ]);
-      const button = entry(el, "structure", "Bebidas (ES)").shadowRoot!.querySelector("button")!;
-      await expect
-        .element(page.elementLocator(button))
-        .toHaveAccessibleName("Bebidas (ES) Sección");
-      await tap(el, entry(el, "structure", "Bebidas (ES)"));
-      expect(breadcrumb(el)).toBe("Inicio › Bebidas (ES)");
+      const button = entry(el, "structure", "Drinks (ES)").shadowRoot!.querySelector("button")!;
+      await expect.element(page.elementLocator(button)).toHaveAccessibleName("Drinks (ES) Sección");
+      await tap(el, entry(el, "structure", "Drinks (ES)"));
+      expect(breadcrumb(el)).toBe("Inicio › Drinks (ES)");
     });
   });
 
   describe("search", () => {
     it("covers the whole menu whatever section is open, listing a product under two sections once", async () => {
       const { el } = await mount();
-      await tap(el, entry(el, "structure", "Comida (ES)"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
       await search(el, "lemon");
       expect(regions(el)).toEqual(["search", "results"]);
       expect(names(entries(el, "results"))).toEqual(["Lemonade"]);
 
       await search(el, "a");
       expect(names(entries(el, "results"))).toEqual([
-        "Agua",
-        "Café",
-        "Caña",
-        "Jamón",
+        "Almonds",
+        "Java",
+        "Cask",
+        "Water",
         "Favourites (EN)",
+        "Toast",
         "plain-internal",
         "Cola",
-        "Tostada",
         "Lemonade",
-        "Comida (ES)",
-        "Vino",
+        "Comfort meals (ES)",
+        "Wine",
         "Burger",
       ]);
 
       await search(el, "");
       expect(regions(el)).toEqual(["search", "section"]);
-      expect(breadcrumb(el)).toBe("Home › Comida (ES)");
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES)");
     });
 
     it("matches whatever the case and accents", async () => {
-      const { el } = await mount();
-      await search(el, "JAMON");
-      expect(names(entries(el, "results"))).toEqual(["Jamón"]);
+      // Its customer name holds no "puree", so only the staff name can match.
+      const puree = product("puree", "Potato purée", { customerName: { en: "Mash", es: "Mash" } });
+      const { el } = await mount({
+        menu: lunch({ structure: { members: [member("puree"), member("water")] } }),
+        products: [puree, water],
+      });
+      await search(el, "PUREE");
+      expect(names(entries(el, "results"))).toEqual(["Potato purée"]);
     });
 
     it("matches a name holding every word typed", async () => {
@@ -1733,14 +1736,14 @@ describe("till-menu-browser", () => {
       afterEach(() => setContentLanguages(original));
       // The special's staff and customer names share no word, so a match on it proves which name was read.
       const special = product("special", "Special seven", {
-        customerName: { en: "Cod fritters", es: "Buñuelos de bacalao" },
+        customerName: { en: "Cod fritters", es: "Cod beignets with crème fraîche" },
       });
-      const quail = product("codorniz", "Codorniz");
+      const coddledEgg = product("coddled-egg", "Coddled egg");
       const mountSpecial = () => {
         setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
         return mount({
-          menu: lunch({ structure: { members: [member("special"), member("codorniz")] } }),
-          products: [special, quail],
+          menu: lunch({ structure: { members: [member("special"), member("coddled-egg")] } }),
+          products: [special, coddledEgg],
         });
       };
 
@@ -1748,10 +1751,10 @@ describe("till-menu-browser", () => {
         const { el } = await mountSpecial();
         await search(el, "fritters");
         expect(names(entries(el, "results"))).toEqual(["Special seven"]);
-        await search(el, "bunuelos");
+        await search(el, "creme");
         expect(entries(el, "results")).toEqual([]);
         setLocale("es-ES");
-        await search(el, "bunuelos");
+        await search(el, "creme");
         expect(names(entries(el, "results"))).toEqual(["Special seven"]);
         await search(el, "fritters");
         expect(entries(el, "results")).toEqual([]);
@@ -1759,16 +1762,16 @@ describe("till-menu-browser", () => {
 
       it("lists staff-name matches first, and a product matching both names once", async () => {
         const { el } = await mountSpecial();
-        // The special's whole-word customer match would outrank the quail's staff-name prefix, and
-        // the quail's customer name ("Codorniz carta") matches too.
+        // The special's whole-word customer match would outrank the coddled egg's staff-name prefix,
+        // and the coddled egg's customer name ("Coddled egg card") matches too.
         await search(el, "cod");
-        expect(names(entries(el, "results"))).toEqual(["Codorniz", "Special seven"]);
+        expect(names(entries(el, "results"))).toEqual(["Coddled egg", "Special seven"]);
       });
 
       it("falls back to the content default when the till's language has no customer name", async () => {
         const { el } = await mountSpecial();
-        await search(el, "carta");
-        expect(names(entries(el, "results"))).toEqual(["Codorniz"]);
+        await search(el, "card");
+        expect(names(entries(el, "results"))).toEqual(["Coddled egg"]);
       });
     });
 
@@ -1814,12 +1817,12 @@ describe("till-menu-browser", () => {
 
     // The same product as Lunch's Cola, offered by Drinks at its own price.
     const colaOnDrinks = offerOn("drinks", "cola", "Cola", { unitPrice: "2.20" });
-    const smallCoffee = offerOn("drinks", "cortado", "Cortado", {
+    const coldBrew = offerOn("drinks", "cold-brew", "Cold brew", {
       variants: [
         {
-          ...sellingValuesOf(coffee),
-          id: "v-cortado-large",
-          name: "Grande",
+          ...sellingValuesOf(java),
+          id: "v-cold-brew-large",
+          name: "Large",
           unitPrice: "2.80",
           available: true,
         },
@@ -1827,7 +1830,7 @@ describe("till-menu-browser", () => {
     });
     const coconut = offerOn("drinks", "coconut", "Coconut water", { available: false });
     const cordial = offerOn("drinks", "cordial", "Cordial", { ordering: "not_sold_separately" });
-    const DRINKS_PRODUCTS = [colaOnDrinks, smallCoffee, coconut, cordial];
+    const DRINKS_PRODUCTS = [colaOnDrinks, coldBrew, coconut, cordial];
 
     const pancakes = offerOn("brunch", "pancakes", "Pancakes");
     const porridge = offerOn("brunch", "porridge", "Porridge");
@@ -1851,7 +1854,7 @@ describe("till-menu-browser", () => {
               memberOn("drinks", "coconut"),
               memberOn("drinks", "cordial"),
             ]),
-            memberOn("drinks", "cortado"),
+            memberOn("drinks", "cold-brew"),
           ],
         },
         ...withShortcuts([]),
@@ -1927,7 +1930,7 @@ describe("till-menu-browser", () => {
       await search(el, "pancake");
       expect(names(entries(el, "results"))).toEqual([]);
       await search(el, "co");
-      expect(names(entries(el, "results"))).toEqual(["Cola", "Comida (ES)"]);
+      expect(names(entries(el, "results"))).toEqual(["Cola", "Comfort meals (ES)"]);
       expect(groupSections(el)).toHaveLength(0);
     });
 
@@ -1938,13 +1941,13 @@ describe("till-menu-browser", () => {
         {
           menu: "menu-lunch",
           heading: "Lunch (this menu)",
-          names: ["Cola", "Comida (ES)"],
+          names: ["Cola", "Comfort meals (ES)"],
           empty: null,
         },
         {
           menu: "menu-drinks",
           heading: "Drinks",
-          names: ["Cola", "Cortado", "Coconut water"],
+          names: ["Cola", "Cold brew", "Coconut water"],
           empty: null,
         },
       ]);
@@ -1988,7 +1991,7 @@ describe("till-menu-browser", () => {
       const { el } = await served({ menus: [lunch()] });
       await search(el, "co");
       expect(groupSections(el)).toEqual([]);
-      expect(names(entries(el, "results"))).toEqual(["Cola", "Comida (ES)"]);
+      expect(names(entries(el, "results"))).toEqual(["Cola", "Comfort meals (ES)"]);
       expect(root(el).querySelector('[data-region="results"] h2')!.textContent!.trim()).toBe(
         "Search results",
       );
@@ -2030,27 +2033,27 @@ describe("till-menu-browser", () => {
 
     it("opens another menu's product with that menu's choices", async () => {
       const { el, store } = await served();
-      await search(el, "cortado");
-      await tap(el, groupEntry(el, "menu-drinks", "Cortado"));
+      await search(el, "cold brew");
+      await tap(el, groupEntry(el, "menu-drinks", "Cold brew"));
       const picker = root(el).querySelector("till-modifier-picker")!;
-      expect(picker.product).toBe(smallCoffee);
-      const detail: ModifierConfirmDetail = { product: smallCoffee, note: "corto" };
+      expect(picker.product).toBe(coldBrew);
+      const detail: ModifierConfirmDetail = { product: coldBrew, note: "short" };
       picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
       await el.updateComplete;
-      expect(store.lines).toEqual([{ product: smallCoffee, quantity: "1", note: "corto" }]);
+      expect(store.lines).toEqual([{ product: coldBrew, quantity: "1", note: "short" }]);
     });
 
     it("says a locked order refused a dish's options added after a new round became possible", async () => {
       const { el, store } = await served();
-      await search(el, "cortado");
-      await tap(el, groupEntry(el, "menu-drinks", "Cortado"));
+      await search(el, "cold brew");
+      await tap(el, groupEntry(el, "menu-drinks", "Cold brew"));
       const picker = root(el).querySelector("till-modifier-picker")!;
       const openRoundFor = vi.fn();
       el.openRoundFor = openRoundFor;
       const refused = vi.fn();
       el.addEventListener("order-edit-refused", refused);
       store.lockEdits();
-      const detail: ModifierConfirmDetail = { product: smallCoffee, note: "corto" };
+      const detail: ModifierConfirmDetail = { product: coldBrew, note: "short" };
       picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
       await el.updateComplete;
       expect(store.lines).toEqual([]);
@@ -2105,13 +2108,13 @@ describe("till-menu-browser", () => {
 
     it("groups the results while a section is open, and goes back to it when cleared", async () => {
       const { el } = await served();
-      await tap(el, entry(el, "structure", "Comida (ES)"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
       await search(el, "co");
       expect(regions(el)).toEqual(["search", "results"]);
       expect(groups(el).map((group) => group.menu)).toEqual(["menu-lunch", "menu-drinks"]);
       await search(el, "");
       expect(regions(el)).toEqual(["search", "section"]);
-      expect(breadcrumb(el)).toBe("Home › Comida (ES)");
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES)");
     });
 
     describe.each(["light", "dark"] as const)("between the groups (%s theme)", (theme) => {
@@ -2219,22 +2222,22 @@ describe("till-menu-browser", () => {
   describe("ordering", () => {
     it("a product tile rings up one of that product", async () => {
       const { el, store } = await mount();
-      await tap(el, entry(el, "shortcuts", "Café"));
-      expect(store.lines).toEqual([{ product: coffee, quantity: "1" }]);
+      await tap(el, entry(el, "shortcuts", "Java"));
+      expect(store.lines).toEqual([{ product: java, quantity: "1" }]);
     });
 
     it("a weighed product asks for its quantity without touching the basket", async () => {
       const { el, store } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       const selected: unknown[] = [];
       store.on("product-selected", (picked) => selected.push(picked));
-      await tap(el, entry(el, "shortcuts", "Jamón"));
-      expect(selected).toEqual([ham]);
+      await tap(el, entry(el, "shortcuts", "Almonds"));
+      expect(selected).toEqual([almonds]);
       expect(store.lines).toEqual([]);
     });
 
     it("has no weight entry of its own unless asked to weigh", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
-      await tap(el, entry(el, "shortcuts", "Jamón"));
+      await tap(el, entry(el, "shortcuts", "Almonds"));
       expect(root(el).querySelector("till-tender-pay")).toBeNull();
     });
 
@@ -2243,7 +2246,7 @@ describe("till-menu-browser", () => {
         menu: lunch(withShortcuts(COUNTER_TILES)),
         weighs: true,
       });
-      await tap(el, entry(el, "shortcuts", "Jamón"));
+      await tap(el, entry(el, "shortcuts", "Almonds"));
       const weigh = root(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
         "till-tender-pay",
       )!;
@@ -2253,7 +2256,7 @@ describe("till-menu-browser", () => {
         .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.5" } }));
       await weigh.updateComplete;
       weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
-      expect(store.lines).toEqual([{ product: ham, quantity: "0.5" }]);
+      expect(store.lines).toEqual([{ product: almonds, quantity: "0.5" }]);
     });
 
     it("uses the full width for a weighed dish's action", async () => {
@@ -2261,7 +2264,7 @@ describe("till-menu-browser", () => {
         menu: lunch(withShortcuts(COUNTER_TILES)),
         weighs: true,
       });
-      await tap(el, entry(el, "shortcuts", "Jamón"));
+      await tap(el, entry(el, "shortcuts", "Almonds"));
       const weigh = root(el).querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
         "till-tender-pay",
       )!;
@@ -2273,7 +2276,7 @@ describe("till-menu-browser", () => {
     });
 
     it("a fractional custom unit asks for its quantity without touching the basket", async () => {
-      const portion = product("portion", "Ración", {
+      const portion = product("portion", "Serving", {
         unit: {
           staffName: "Staff unit",
           staffAbbreviation: "su",
@@ -2290,13 +2293,13 @@ describe("till-menu-browser", () => {
       });
       const selected: unknown[] = [];
       store.on("product-selected", (picked) => selected.push(picked));
-      await tap(el, entry(el, "structure", "Ración"));
+      await tap(el, entry(el, "structure", "Serving"));
       expect(selected).toEqual([portion]);
       expect(store.lines).toEqual([]);
     });
 
     it("does not take a unit merely named kg for a weighed one", async () => {
-      const namedKg = product("named-kg", "Queso", {
+      const namedKg = product("named-kg", "Cheese", {
         unit: {
           staffName: "Staff unit",
           staffAbbreviation: "su",
@@ -2313,21 +2316,21 @@ describe("till-menu-browser", () => {
       });
       const selected: unknown[] = [];
       store.on("product-selected", (picked) => selected.push(picked));
-      await tap(el, entry(el, "structure", "Queso"));
+      await tap(el, entry(el, "structure", "Cheese"));
       expect(selected).toEqual([]);
       expect(store.lines).toEqual([{ product: namedKg, quantity: "1" }]);
     });
 
     it("a product with variants opens the modifier picker, which adds the choice and closes", async () => {
       const { el, store } = await mount();
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      await tap(el, entry(el, "section", "Vino"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      await tap(el, entry(el, "section", "Wine"));
       const picker = root(el).querySelector("till-modifier-picker")!;
       expect(picker.product).toBe(wine);
-      const detail: ModifierConfirmDetail = { product: wine, note: "sin hielo" };
+      const detail: ModifierConfirmDetail = { product: wine, note: "no ice" };
       picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
       await el.updateComplete;
-      expect(store.lines).toEqual([{ product: wine, quantity: "1", note: "sin hielo" }]);
+      expect(store.lines).toEqual([{ product: wine, quantity: "1", note: "no ice" }]);
       expect(root(el).querySelector("till-modifier-picker")).toBeNull();
     });
 
@@ -2376,8 +2379,8 @@ describe("till-menu-browser", () => {
 
     it("cancelling the modifier picker adds nothing", async () => {
       const { el, store } = await mount();
-      await search(el, "vino");
-      await tap(el, entry(el, "results", "Vino"));
+      await search(el, "wine");
+      await tap(el, entry(el, "results", "Wine"));
       root(el)
         .querySelector("till-modifier-picker")!
         .dispatchEvent(new CustomEvent("wt-modifier-cancel"));
@@ -2391,7 +2394,7 @@ describe("till-menu-browser", () => {
       await search(el, "cola");
       await tap(el, entry(el, "results", "Cola"));
       await search(el, "");
-      await tap(el, entry(el, "structure", "Agua"));
+      await tap(el, entry(el, "structure", "Water"));
       expect(store.lines).toEqual([
         { product: cola, quantity: "1" },
         { product: water, quantity: "1" },
@@ -2766,7 +2769,7 @@ describe("till-menu-browser", () => {
     it("in the home grid: a grid of four with the second unavailable keeps it second, and a tap opens information without adding it", async () => {
       const { el, store } = await mount({ menu: lunch(withShortcuts(FOUR_TILES)) });
       const tiles = entries(el, "shortcuts");
-      expect(names(tiles)).toEqual(["Café", "Burger", "Cola", "Agua"]);
+      expect(names(tiles)).toEqual(["Java", "Burger", "Cola", "Water"]);
       expect(tiles.map((tile) => tile.hasAttribute("data-sold-out"))).toEqual([
         false,
         true,
@@ -2789,9 +2792,9 @@ describe("till-menu-browser", () => {
 
     it("in its section: greyed, in order", async () => {
       const { el } = await mount();
-      await tap(el, entry(el, "structure", "Comida (ES)"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
       const shown = entries(el, "section");
-      expect(names(shown)).toEqual(["Jamón", "Burger", "Vino"]);
+      expect(names(shown)).toEqual(["Almonds", "Burger", "Wine"]);
       expect(shown.map((button) => button.hasAttribute("data-sold-out"))).toEqual([
         false,
         true,
@@ -2801,38 +2804,44 @@ describe("till-menu-browser", () => {
 
     it("keeps a section whose products are all sold out, in place, with its products greyed", async () => {
       const { el } = await mount({ menu: soldOutMenu() });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Sold out (EN)", "Agua"]);
-      expect(names(entries(el, "structure"))).toEqual(["Comida (ES)", "Sold out (EN)", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Sold out (EN)", "Water"]);
+      expect(names(entries(el, "structure"))).toEqual([
+        "Comfort meals (ES)",
+        "Sold out (EN)",
+        "Water",
+      ]);
       await tap(el, entry(el, "structure", "Sold out (EN)"));
       const shown = entries(el, "section");
-      expect(names(shown)).toEqual(["Burger", "Tarta"]);
+      expect(names(shown)).toEqual(["Burger", "Cake"]);
       expect(shown.map((button) => button.hasAttribute("data-sold-out"))).toEqual([true, true]);
     });
 
     it("keeps a product with only some variants sold out orderable, beside one with all sold out, greyed", async () => {
       const variant = (id: string, available: boolean) => ({
-        ...sellingValuesOf(coffee),
+        ...sellingValuesOf(java),
         id,
         name: id,
         unitPrice: "4.50",
         available,
       });
-      const mixed = product("tinto", "Tinto", {
+      const mixed = product("red-wine", "Red wine", {
         variants: [variant("125", false), variant("175", true)],
       });
-      const allGone = product("cava", "Cava", { variants: [variant("copa", false)] });
+      const allGone = product("cava", "Cava", { variants: [variant("glass", false)] });
       const { el, store } = await mount({
-        menu: lunch({ structure: { members: [member("cafe"), member("tinto"), member("cava")] } }),
-        products: [coffee, mixed, allGone],
+        menu: lunch({
+          structure: { members: [member("java"), member("red-wine"), member("cava")] },
+        }),
+        products: [java, mixed, allGone],
       });
       const shown = entries(el, "structure");
-      expect(names(shown)).toEqual(["Café", "Tinto", "Cava"]);
+      expect(names(shown)).toEqual(["Java", "Red wine", "Cava"]);
       expect(shown.map((button) => button.hasAttribute("data-sold-out"))).toEqual([
         false,
         false,
         true,
       ]);
-      await tap(el, entry(el, "structure", "Tinto"));
+      await tap(el, entry(el, "structure", "Red wine"));
       expect(root(el).querySelector("till-modifier-picker")!.product).toBe(mixed);
       expect(store.lines).toEqual([]);
     });
@@ -2846,7 +2855,7 @@ describe("till-menu-browser", () => {
         undefined,
         undefined,
       ]);
-      await tap(el, entry(el, "structure", "Comida (ES)"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
       expect(entries(el, "section").map(soldOut)).toEqual([undefined, "Sold out", undefined]);
       await search(el, "burger");
       expect(entries(el, "results").map(soldOut)).toEqual(["Sold out"]);
@@ -2868,22 +2877,22 @@ describe("till-menu-browser", () => {
       const { el } = await mount({
         products: PRODUCTS.map((each) => (each === wine ? soldOutWine : each)),
       });
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(entry(el, "section", "Vino").hasAttribute("data-sold-out")).toBe(true);
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      expect(entry(el, "section", "Wine").hasAttribute("data-sold-out")).toBe(true);
     });
   });
 
   describe("a product the menu does not offer (D5)", () => {
     it("is left out of the structure, its section and search, while home cells stay in place", async () => {
       const { el } = await mount({ products: PRODUCTS.filter((each) => each !== cola) });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Café", "Burger", "Drinks (EN)", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Java", "Burger", "Drinks (EN)", "Water"]);
       expect(root(el).querySelectorAll('[data-region="shortcuts"] .grid > *')).toHaveLength(6);
       expect(names(entries(el, "structure"))).not.toContain("Empty (EN)");
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      expect(names(entries(el, "section"))).toEqual(["Lemonade", "Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Lemonade", "Cask"]);
       await search(el, "beer");
       await tap(el, entry(el, "results", "Beer (EN)"));
-      expect(names(entries(el, "section"))).toEqual(["Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cask"]);
       await search(el, "col");
       expect(entries(el, "results")).toEqual([]);
     });
@@ -2893,7 +2902,7 @@ describe("till-menu-browser", () => {
         menu: lunch(withShortcuts(FOUR_TILES)),
         products: PRODUCTS.filter((each) => each !== cola),
       });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Café", "Burger", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Java", "Burger", "Water"]);
       expect(root(el).querySelectorAll('[data-region="shortcuts"] .grid > *')).toHaveLength(4);
     });
   });
@@ -2909,22 +2918,22 @@ describe("till-menu-browser", () => {
 
     it("leaves a product not sold separately out of the structure, its section and search while keeping home cells", async () => {
       const { el } = await mount({
-        products: withOrdering("not_sold_separately", "cola", "cana", "cafe"),
+        products: withOrdering("not_sold_separately", "cola", "cask", "java"),
       });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Burger", "Drinks (EN)", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Burger", "Drinks (EN)", "Water"]);
       expect(root(el).querySelectorAll('[data-region="shortcuts"] .grid > *')).toHaveLength(6);
       await tap(el, entry(el, "structure", "Drinks (EN)"));
       expect(names(entries(el, "section"))).toEqual(["Lemonade"]);
       await search(el, "a");
       expect(names(entries(el, "results"))).toEqual([
-        "Agua",
-        "Jamón",
+        "Almonds",
+        "Water",
         "Favourites (EN)",
+        "Toast",
         "plain-internal",
-        "Tostada",
         "Lemonade",
-        "Comida (ES)",
-        "Vino",
+        "Comfort meals (ES)",
+        "Wine",
         "Burger",
       ]);
     });
@@ -2935,7 +2944,7 @@ describe("till-menu-browser", () => {
         menu: lunch(withShortcuts(FOUR_TILES)),
         products: withOrdering("staff_only", "cola"),
       });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Café", "Burger", "Cola", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Java", "Burger", "Cola", "Water"]);
       await search(el, "col");
       expect(names(entries(el, "results"))).toEqual(["Cola"]);
       await tap(el, entry(el, "results", "Cola"));
@@ -2956,10 +2965,10 @@ describe("till-menu-browser", () => {
         unit: {
           staffName: "Staff unit",
           staffAbbreviation: "su",
-          name: { en: "Each", es: "Unidad", ca: "Unitat", eu: "Unitatea", gl: "Unidade" },
+          name: { en: "Each", es: "Each (es)", ca: "Each (ca)", eu: "Each (eu)", gl: "Each (gl)" },
           hardwareUnit: null,
           id: "00000000-0000-0000-0000-000000000001",
-          abbreviation: { en: "ea", es: "ud", ca: "u", eu: "u", gl: "u" },
+          abbreviation: { en: "ea", es: "pc", ca: "u", eu: "u", gl: "u" },
           precision: 0,
         },
         productId: "p-cola",
@@ -2995,8 +3004,8 @@ describe("till-menu-browser", () => {
       });
       await search(el, "col");
       expect(entries(el, "results")).toEqual([]);
-      await search(el, "tostada");
-      await tap(el, entry(el, "results", "Tostada"));
+      await search(el, "toast");
+      await tap(el, entry(el, "results", "Toast"));
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
       const tiles = [
@@ -3009,8 +3018,8 @@ describe("till-menu-browser", () => {
   });
 
   describe("a section a diet filter empties keeps its place, greyed (A297)", () => {
-    // Favourites holds Lemonade and Café; the filter hides both. Drinks follows it.
-    const filtered = PRODUCTS.filter((each) => each !== lemonade && each !== coffee);
+    // Favourites holds Lemonade and Java; the filter hides both. Drinks follows it.
+    const filtered = PRODUCTS.filter((each) => each !== lemonade && each !== java);
 
     function box(button: Button): { x: number; y: number } {
       const { x, y } = button.getBoundingClientRect();
@@ -3030,9 +3039,9 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure"))).toEqual([
         "Favourites (EN)",
         "Drinks (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
-        "Agua",
+        "Water",
       ]);
       const favouritesTile = entry(el, "structure", "Favourites (EN)");
       expect(favouritesTile.dataset.kind).toBe("section");
@@ -3059,14 +3068,14 @@ describe("till-menu-browser", () => {
       setLocale("es-ES");
       const { el } = await mount({ products: filtered, unfilteredProducts: PRODUCTS });
       expect(
-        entry(el, "structure", "Favoritos (ES)").querySelector(".kind")!.textContent!.trim(),
+        entry(el, "structure", "Favourites (ES)").querySelector(".kind")!.textContent!.trim(),
       ).toBe("Nada coincide con el filtro");
     });
 
     it("is greyed where the filter hid what the inactive products left", async () => {
       const { el } = await mount({
         products: filtered,
-        unfilteredProducts: PRODUCTS.filter((each) => each !== coffee),
+        unfilteredProducts: PRODUCTS.filter((each) => each !== java),
       });
       expect(entry(el, "structure", "Favourites (EN)").hasAttribute("data-filtered")).toBe(true);
     });
@@ -3083,9 +3092,9 @@ describe("till-menu-browser", () => {
 
       expect(names(entries(el, "structure"))).toEqual([
         "Drinks (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
-        "Agua",
+        "Water",
       ]);
       expect(box(entry(el, "structure", "Drinks (EN)"))).toEqual(firstPlace);
       expect(root(el).querySelector("[data-filtered]")).toBeNull();
@@ -3093,7 +3102,7 @@ describe("till-menu-browser", () => {
 
     it("leaves out a section whose products are all not sold separately, as before", async () => {
       const extrasOnly = PRODUCTS.map((each) =>
-        each === lemonade || each === coffee
+        each === lemonade || each === java
           ? { ...each, ordering: "not_sold_separately" as const }
           : each,
       );
@@ -3123,7 +3132,7 @@ describe("till-menu-browser", () => {
         products: filtered,
         unfilteredProducts: PRODUCTS,
       });
-      expect(names(entries(el, "shortcuts"))).toEqual(["Favourites (EN)", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Favourites (EN)", "Water"]);
       expect(root(el).querySelectorAll('[data-region="shortcuts"] .slot')).toHaveLength(0);
       const shortcut = entry(el, "shortcuts", "Favourites (EN)");
       expect(shortcut.disabled).toBe(true);
@@ -3132,7 +3141,7 @@ describe("till-menu-browser", () => {
 
     it("greys a nested section the filter empties, in its place inside the open section", async () => {
       const { el } = await mount({
-        products: PRODUCTS.filter((each) => each !== draughtBeer),
+        products: PRODUCTS.filter((each) => each !== cask),
         unfilteredProducts: PRODUCTS,
       });
       await tap(el, entry(el, "structure", "Drinks (EN)"));
@@ -3150,7 +3159,7 @@ describe("till-menu-browser", () => {
     it("still names the missing section when the filter empties the section that is open", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       await tap(el, entry(el, "shortcuts", "Beer (EN)"));
-      el.products = PRODUCTS.filter((each) => each !== draughtBeer);
+      el.products = PRODUCTS.filter((each) => each !== cask);
       el.unfilteredProducts = PRODUCTS;
       await el.updateComplete;
       expect(notice(el)).toBe("This menu section is no longer available.");
@@ -3162,7 +3171,7 @@ describe("till-menu-browser", () => {
         products: PRODUCTS.filter((each) => each !== water),
         unfilteredProducts: PRODUCTS,
       });
-      expect(names(entries(el, "structure"))).not.toContain("Agua");
+      expect(names(entries(el, "structure"))).not.toContain("Water");
     });
   });
 
@@ -3177,11 +3186,11 @@ describe("till-menu-browser", () => {
     const bar: DocumentMember = {
       ...(drinks as SectionNode),
       includedMenu: { id: "menu-drinks", name: "Drinks staff" },
-      names: { en: "Bar (EN)", es: "Barra (ES)" },
-      fixed: { names: { en: "Bar (EN)", es: "Barra (ES)" } },
+      names: { en: "Bar (EN)", es: "Bar (ES)" },
+      fixed: { names: { en: "Bar (EN)", es: "Bar (ES)" } },
     };
-    const foodWithDrinks = section("sec-food", "food-internal", { es: "Comida (ES)" }, [
-      member("jamon"),
+    const foodWithDrinks = section("sec-food", "food-internal", { es: "Comfort meals (ES)" }, [
+      member("almonds"),
       drinks,
     ]);
     const twice = (top: DocumentMember, tiles: DocumentTile[] = []) =>
@@ -3208,9 +3217,9 @@ describe("till-menu-browser", () => {
         "Cola",
         "Lemonade",
         "Beer (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
         "plain-internal",
-        "Agua",
+        "Water",
       ]);
     });
 
@@ -3220,7 +3229,7 @@ describe("till-menu-browser", () => {
       });
       await tap(el, entry(el, "structure", "Beer (EN)"));
       expect(breadcrumb(el)).toBe("Home › Beer (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cask"]);
       expect(notice(el)).toBeNull();
     });
 
@@ -3229,8 +3238,8 @@ describe("till-menu-browser", () => {
         menu: lunch({
           structure: {
             members: [
-              section("sec-food", "food-internal", { es: "Comida (ES)" }, [
-                member("jamon"),
+              section("sec-food", "food-internal", { es: "Comfort meals (ES)" }, [
+                member("almonds"),
                 directly(drinks),
                 member("wine"),
               ]),
@@ -3238,14 +3247,20 @@ describe("till-menu-browser", () => {
           },
         }),
       });
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña", "Vino"]);
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      expect(names(entries(el, "section"))).toEqual([
+        "Almonds",
+        "Cola",
+        "Lemonade",
+        "Cask",
+        "Wine",
+      ]);
       await search(el, "beer");
       await tap(el, entry(el, "results", "Beer (EN)"));
-      expect(breadcrumb(el)).toBe("Home › Comida (ES) › Beer (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Caña"]);
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES) › Beer (EN)");
+      expect(names(entries(el, "section"))).toEqual(["Cask"]);
       await tap(el, [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")][1]!);
-      expect(breadcrumb(el)).toBe("Home › Comida (ES)");
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES)");
     });
 
     it("a shortcut to the included menu still opens it as a folder", async () => {
@@ -3257,7 +3272,7 @@ describe("till-menu-browser", () => {
       });
       await tap(el, entry(el, "shortcuts", "Drinks (EN)"));
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Cask"]);
       await tap(el, root(el).querySelector<HTMLElement>("[data-section-jump]")!);
       expect(root(el).activeElement?.textContent).toBe("Beer (EN)");
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
@@ -3291,13 +3306,13 @@ describe("till-menu-browser", () => {
 
     it("the same included menu in two lists draws each copy with its own name", async () => {
       const { el } = await mount({ menu: twice(bar) });
-      expect(names(entries(el, "structure"))).toEqual(["Bar (EN)", "Comida (ES)"]);
+      expect(names(entries(el, "structure"))).toEqual(["Bar (EN)", "Comfort meals (ES)"]);
       await tap(el, entry(el, "structure", "Bar (EN)"));
       expect(breadcrumb(el)).toBe("Home › Bar (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Cask"]);
       await tap(el, root(el).querySelector<HTMLElement>("nav.breadcrumb wt-button")!);
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña"]);
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      expect(names(entries(el, "section"))).toEqual(["Almonds", "Cola", "Lemonade", "Cask"]);
       expect(
         [...root(el).querySelectorAll("[data-section-jump]")].map((link) =>
           link.textContent?.trim(),
@@ -3305,21 +3320,21 @@ describe("till-menu-browser", () => {
       ).toEqual(["Drinks (EN)", "Beer (EN)"]);
       await search(el, "drinks");
       await tap(el, entry(el, "results", "Drinks (EN)"));
-      expect(breadcrumb(el)).toBe("Home › Comida (ES) › Drinks (EN)");
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES) › Drinks (EN)");
 
       const shownDirectly = await mount({ menu: twice(directly(bar)) });
       expect(names(entries(shownDirectly.el, "structure"))).toEqual([
         "Cola",
         "Lemonade",
         "Beer (EN)",
-        "Comida (ES)",
+        "Comfort meals (ES)",
       ]);
-      await tap(shownDirectly.el, entry(shownDirectly.el, "structure", "Comida (ES)"));
+      await tap(shownDirectly.el, entry(shownDirectly.el, "structure", "Comfort meals (ES)"));
       expect(names(entries(shownDirectly.el, "section"))).toEqual([
-        "Jamón",
+        "Almonds",
         "Cola",
         "Lemonade",
-        "Caña",
+        "Cask",
       ]);
       expect(root(shownDirectly.el).querySelector("[data-section-jump]")!.textContent?.trim()).toBe(
         "Drinks (EN)",
@@ -3328,15 +3343,15 @@ describe("till-menu-browser", () => {
 
     it("keeps an open folder open when a new menu shows it directly", async () => {
       const { el } = await mount({ menu: twice(bar) });
-      await tap(el, entry(el, "structure", "Comida (ES)"));
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
       await search(el, "drinks");
       await tap(el, entry(el, "results", "Drinks (EN)"));
       el.menu = lunch({
         structure: {
           members: [
             bar,
-            section("sec-food", "food-internal", { es: "Comida (ES)" }, [
-              member("jamon"),
+            section("sec-food", "food-internal", { es: "Comfort meals (ES)" }, [
+              member("almonds"),
               directly(drinks),
             ]),
           ],
@@ -3344,7 +3359,7 @@ describe("till-menu-browser", () => {
       });
       await el.updateComplete;
       expect(notice(el)).toBeNull();
-      expect(breadcrumb(el)).toBe("Home › Comida (ES) › Drinks (EN)");
+      expect(breadcrumb(el)).toBe("Home › Comfort meals (ES) › Drinks (EN)");
     });
 
     describe("two direct includes each holding one menu as a folder of its own name", () => {
@@ -3409,8 +3424,8 @@ describe("till-menu-browser", () => {
       };
       const shortcut = [sectionTile("sec-drinks")];
       const { el } = await mount({ menu: twice(renamedBar, shortcut) });
-      await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña"]);
+      await tap(el, entry(el, "structure", "Comfort meals (ES)"));
+      expect(names(entries(el, "section"))).toEqual(["Almonds", "Cola", "Lemonade", "Cask"]);
       expect(
         [...root(el).querySelectorAll("[data-section-jump]")].map((link) =>
           link.textContent?.trim(),
@@ -3425,9 +3440,7 @@ describe("till-menu-browser", () => {
       // Greyed by a diet filter, it is still drawn from the copy it would open.
       const filtered = await mount({
         menu: twice(renamedBar, shortcut),
-        products: PRODUCTS.filter(
-          (each) => each !== cola && each !== lemonade && each !== draughtBeer,
-        ),
+        products: PRODUCTS.filter((each) => each !== cola && each !== lemonade && each !== cask),
         unfilteredProducts: PRODUCTS,
       });
       expect(names(entries(filtered.el, "shortcuts"))).toEqual(["Bar (EN)"]);
@@ -3452,7 +3465,7 @@ describe("till-menu-browser", () => {
       await el.updateComplete;
       expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
-      expect(names(entries(el, "structure"))).toEqual(["Favourites (EN)", "Comida (ES)"]);
+      expect(names(entries(el, "structure"))).toEqual(["Favourites (EN)", "Comfort meals (ES)"]);
     });
 
     it("goes home with no notice when the till switches to another menu, and again on the way back", async () => {
@@ -3501,7 +3514,7 @@ describe("till-menu-browser", () => {
     it("names the missing section when new products leave the open section with nothing to order", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       await tap(el, entry(el, "shortcuts", "Beer (EN)"));
-      el.products = PRODUCTS.filter((each) => each !== draughtBeer);
+      el.products = PRODUCTS.filter((each) => each !== cask);
       await el.updateComplete;
       expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
@@ -3522,7 +3535,7 @@ describe("till-menu-browser", () => {
       const { el } = await mount();
       el.menu = lunch({ structure: { members: [favourites, food, member("water")] } });
       await el.updateComplete;
-      expect(names(entries(el, "shortcuts"))).toEqual(["Café", "Burger", "Agua"]);
+      expect(names(entries(el, "shortcuts"))).toEqual(["Java", "Burger", "Water"]);
       expect(
         [...root(el).querySelectorAll('[data-region="shortcuts"] .grid > *')].map(
           (cell) => cell.localName,
@@ -3534,11 +3547,11 @@ describe("till-menu-browser", () => {
     it("says it in the till's language, and clears it on the next step", async () => {
       setLocale("es-ES");
       const { el } = await mount();
-      await tap(el, entry(el, "structure", "Bebidas (ES)"));
+      await tap(el, entry(el, "structure", "Drinks (ES)"));
       el.menu = lunch({ structure: { members: [favourites, member("water")] } });
       await el.updateComplete;
       expect(notice(el)).toBe("Esta sección de la carta ya no está disponible.");
-      await tap(el, entry(el, "structure", "Favoritos (ES)"));
+      await tap(el, entry(el, "structure", "Favourites (ES)"));
       expect(notice(el)).toBeNull();
     });
 
@@ -3551,7 +3564,7 @@ describe("till-menu-browser", () => {
         expect(notice(el)).toBe("This menu section is no longer available.");
       };
       await dropDrinks();
-      await tap(el, entry(el, "structure", "Agua"));
+      await tap(el, entry(el, "structure", "Water"));
       expect(notice(el)).toBeNull();
       expect(store.lines).toEqual([{ product: water, quantity: "1" }]);
       el.menu = lunch();
@@ -3615,7 +3628,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
         tile,
       ].map((each) => each.shadowRoot!.querySelector("button")),
     );
-    for (const other of ["Cola", "Agua"]) expect(badge(entry(el, "structure", other))).toBeNull();
+    for (const other of ["Cola", "Water"]) expect(badge(entry(el, "structure", other))).toBeNull();
 
     el.inOrder = new Map([["beer", 1]]);
     await el.updateComplete;
@@ -3690,7 +3703,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
         image: null,
         color: "blue",
       });
-      const neighbour = product("water", "Agua");
+      const neighbour = product("water", "Water");
       for (const dish of [plain, painted]) {
         const { el } = await mount({
           menu: lunch({
@@ -3725,7 +3738,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
         product("croq", "Croquettes", { image: null, color: "blue" }),
         product("garlic", "Garlic toast", { image: null, color: "blue" }),
         product("toast", "Tomato toast", { image: null, color: "blue" }),
-        product("bravas", "Bravas", { image: null, color: "blue" }),
+        product("chips", "Chips", { image: null, color: "blue" }),
         // Two full lines, so the words reach the corner the number sits in.
         product("octopus", "Grilled octopus with smoked paprika", {
           image: null,
@@ -3827,7 +3840,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
       expect(reach).toBeGreaterThan(0);
       for (const [index, dish] of counted.entries()) {
         const before = uncounted[index]!;
-        if (dish.name === "Croquettes" || dish.name === "Bravas") {
+        if (dish.name === "Croquettes" || dish.name === "Chips") {
           expect(dish.lines, dish.name).toBe(1);
           expect(dish.fromCentre, dish.name).toBe(0);
         } else
@@ -3862,7 +3875,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
 
 describe("Spanish pricing-unit labels", () => {
   it.each([
-    { unit: { ...EACH, id: "unit-piece" }, suffix: "/ud" },
+    { unit: { ...EACH, id: "unit-piece" }, suffix: "/pc" },
     {
       unit: { ...EACH, id: "unit-serving", name: { en: "Serving" }, abbreviation: { en: "ea" } },
       suffix: "/ea",
@@ -3871,19 +3884,19 @@ describe("Spanish pricing-unit labels", () => {
   ])("shows a localised price with suffix '$suffix'", async ({ unit, suffix }) => {
     setLocale("es-ES");
     setContentLanguages({ defaultLanguage: "en", languages: ["es", "en"] });
-    const dish = product("cafe", "Café", { unit, pricingUnit: "each" });
+    const dish = product("java", "Java", { unit, pricingUnit: "each" });
     const { el } = await mount({
-      menu: lunch({ structure: { members: [member("cafe")] } }),
+      menu: lunch({ structure: { members: [member("java")] } }),
       products: [dish],
     });
-    const price = entry(el, "structure", "Café").querySelector(".price")!.textContent;
+    const price = entry(el, "structure", "Java").querySelector(".price")!.textContent;
     expect(price).toBe(`1,50\u00a0€${suffix}`);
     expect(price).not.toMatch(/[0-9a-f]{8}-[0-9a-f-]{27}/i);
   });
 });
 
 describe("A461 current-menu mixed search", () => {
-  const coffee = section("coffee", "internal-coffee", { en: "Coffee", es: "Café" }, [
+  const coffee = section("coffee", "internal-coffee", { en: "Coffee", es: "Coffee (es)" }, [
     member("espresso"),
     member("iced"),
     member("ice"),
@@ -3940,22 +3953,22 @@ describe("A461 current-menu mixed search", () => {
       const translated = section(
         "translated",
         "Private coffee",
-        { en: "Coffee", es: "Café", fr: "Café français" },
+        { en: "Coffee", es: "Café crème", fr: "Café crème (fr)" },
         [member("espresso")],
       );
       const { el } = await mount({ menu: current([translated]), products: offered });
-      await search(el, "cafe");
+      await search(el, "creme");
       expect(entries(el, "results")).toEqual([]);
       setLocale("es-ES");
       await el.updateComplete;
-      expect(names(entries(el, "results"))).toEqual(["Café"]);
+      expect(names(entries(el, "results"))).toEqual(["Café crème"]);
       setContentLanguages({ defaultLanguage: "fr", languages: ["fr"] });
       await el.updateComplete;
-      expect(names(entries(el, "results"))).toEqual(["Café français"]);
+      expect(names(entries(el, "results"))).toEqual(["Café crème (fr)"]);
       await search(el, "private");
       expect(entries(el, "results")).toEqual([]);
       // Spanish is not a content language now, so the espresso's Spanish-only customer name is not searched.
-      await search(el, "espresso carta");
+      await search(el, "espresso card");
       expect(entries(el, "results")).toEqual([]);
       await search(el, "espresso KDS");
       expect(entries(el, "results")).toEqual([]);
@@ -4055,7 +4068,7 @@ describe("A461 current-menu mixed search", () => {
 describe("A461 served-menu section search", () => {
   const espresso = product("espresso", "Espresso", { menuId: "other", unitPrice: "7.00" });
   const cake = product("cake", "Coffee cake", { menuId: "other" });
-  const current = lunch({ structure: { members: [member("cafe")] }, ...withShortcuts([]) });
+  const current = lunch({ structure: { members: [member("java")] }, ...withShortcuts([]) });
   const first = section("copy", "internal", { en: "Coffee first" }, [member("espresso")]);
   const second = section("copy", "internal", { en: "Coffee second" }, [
     { kind: "set_menu", menuId: "daily", name: "Daily menu" },
@@ -4081,9 +4094,9 @@ describe("A461 served-menu section search", () => {
   const setup = (props: Partial<TillMenuBrowser> = {}) =>
     mount({
       menu: current,
-      products: [coffee],
+      products: [java],
       menus: [current, other],
-      servedProducts: [coffee, espresso, cake],
+      servedProducts: [java, espresso, cake],
       ...props,
     });
 
@@ -4109,8 +4122,8 @@ describe("A461 served-menu section search", () => {
 
   it("A461 another menu with only a diet-disabled section still appears", async () => {
     const { el, store } = await setup({
-      servedProducts: [coffee],
-      unfilteredServedProducts: [coffee, espresso, cake],
+      servedProducts: [java],
+      unfilteredServedProducts: [java, espresso, cake],
     } as Partial<TillMenuBrowser>);
     const selected = vi.fn();
     el.addEventListener("menu-selected", selected);
@@ -4135,7 +4148,7 @@ describe("A461 served-menu section search", () => {
     "A461 other-menu section tap waits for its owner and opens %s",
     async (label) => {
       const { el, store } = await setup();
-      store.addProduct(coffee, "1");
+      store.addProduct(java, "1");
       const basket = [...store.lines];
       const events: CustomEvent<{ id: string }>[] = [];
       el.addEventListener("menu-selected", (event) =>
@@ -4163,7 +4176,7 @@ describe("A461 served-menu section search", () => {
       );
       expect(store.lines).toEqual(basket);
       el.menu = current;
-      el.products = [coffee];
+      el.products = [java];
       await el.updateComplete;
       el.menu = other;
       el.products = [espresso, cake];
@@ -4176,9 +4189,9 @@ describe("A461 served-menu section search", () => {
     const { el } = await setup();
     await search(el, "coffee");
     await tap(el, entry(el, "results", "Coffee second"));
-    el.servedProducts = [coffee, espresso];
+    el.servedProducts = [java, espresso];
     await el.updateComplete;
-    el.servedProducts = [coffee, espresso, cake];
+    el.servedProducts = [java, espresso, cake];
     el.menu = other;
     el.products = [espresso, cake];
     await el.updateComplete;
@@ -4235,18 +4248,20 @@ it.each(
   await page.viewport(width, 844);
   expect(window.innerWidth).toBe(width);
   try {
-    const mixed = section("coffee", "internal", { en: "Coffee", es: "Café" }, [member("iced")]);
+    const mixed = section("coffee", "internal", { en: "Coffee", es: "Java (es)" }, [
+      member("iced"),
+    ]);
     const disabled = section(
       "coffee-disabled",
       "internal disabled",
       {
         en: "Coffee long disabled section " + "Unbroken".repeat(8),
-        es: "Café largo desactivado " + "SinEspacios".repeat(8),
+        es: "Java long disabled (es) " + "NoSpacesHere".repeat(8),
       },
       [member("filtered")],
     );
-    const icedName = locale.startsWith("es") ? "Café helado" : "Iced coffee";
-    const cakeName = locale.startsWith("es") ? "Tarta de café" : "Coffee cake";
+    const icedName = locale.startsWith("es") ? "Iced java (es)" : "Iced coffee";
+    const cakeName = locale.startsWith("es") ? "Java cake (es)" : "Coffee cake";
     const offers = [product("iced", icedName), product("filtered", "Filtered dish")];
     const { el, host, store } = await mount({
       menu: lunch({
@@ -4269,7 +4284,7 @@ it.each(
         path: `__screenshots__/a461-task9/till-${locale}-${theme}-${width}-${state}.png`,
       });
     };
-    await search(el, locale.startsWith("es") ? "cafe" : "coffee");
+    await search(el, locale.startsWith("es") ? "java" : "coffee");
     expect(entries(el, "results").filter((tile) => tile.dataset.kind === "section")).toHaveLength(
       2,
     );
@@ -4327,7 +4342,7 @@ it("uses the filtered offer for information Add and forwards exclusions to new a
     filters,
     weighs: true,
   });
-  entry(el, "structure", "Vino").dispatchEvent(
+  entry(el, "structure", "Wine").dispatchEvent(
     new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
   );
   await el.updateComplete;
@@ -4352,7 +4367,7 @@ it("closes dish information when the filtered offer disappears", async () => {
     products: [wine],
     unfilteredProducts: [wine],
   });
-  entry(el, "structure", "Vino").dispatchEvent(
+  entry(el, "structure", "Wine").dispatchEvent(
     new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
   );
   await el.updateComplete;
@@ -4367,7 +4382,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     const mounted = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)), weighs: true });
     const selected: unknown[] = [];
     mounted.store.on("product-selected", (picked) => selected.push(picked));
-    await userEvent.click(entry(mounted.el, "shortcuts", "Jamón"));
+    await userEvent.click(entry(mounted.el, "shortcuts", "Almonds"));
     await mounted.el.updateComplete;
     const weigh = root(mounted.el).querySelector<
       HTMLElement & { updateComplete: Promise<unknown> }
@@ -4384,8 +4399,8 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     await weigh.updateComplete;
     await userEvent.keyboard("{Enter}");
     await weigh.updateComplete;
-    expect(store.lines).toEqual([{ product: ham, quantity: "0.25" }]);
-    expect(selected).toEqual([ham]);
+    expect(store.lines).toEqual([{ product: almonds, quantity: "0.25" }]);
+    expect(selected).toEqual([almonds]);
   });
 
   it("removes an old weight pad when an unrecorded set menu is still on sale", async () => {
