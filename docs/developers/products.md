@@ -610,7 +610,7 @@ A category's colour is set from the colour
 square before its name in the Products tree, or from the one in the box that names or renames it
 ([product-categories.md](product-categories.md)). The default is set from the square before
 All products, the tree's first row, whose chooser is headed "Colour of All products"; at phone
-width each square sits before the row's ⋮ menu.
+width a category's square and All products' sit before the row's ⋮ menu.
 
 **A colour reaches a till only when a menu is published.** Publishing records each offer's colour
 in the menu's version, as it does the photo and description (`freezeOffer`,
