@@ -334,7 +334,7 @@ export const recoveryHourStrings = {
     ...clockWaitStrings.en,
     ...recoveryVenue(checkVenueStrings.en),
     ...recoveryClock(emergencyClockWords["en"]),
-    whyWait: "Waiting to confirm the box’s time.",
+    whyWait: "Waiting to confirm the box's time.",
     minuteTaken:
       "This minute has already been used. Waitron will try again when the countdown ends.",
     newCodeIn: "Trying again in",
@@ -399,7 +399,7 @@ export const recoveryHourStrings = {
     minuteTaken: "Este minuto xa se usou. Waitron volverá tentalo cando remate a conta atrás.",
     newCodeIn: "Novo intento dentro de",
     rangeBlocked: "Esta data está fóra do intervalo que admite Waitron.",
-    restoreInUse: "Waitron non puido restaurar este servidor. É un fallo de Waitron.",
+    restoreInUse: "Waitron non puido restaurar este servidor. É un erro de Waitron.",
     timeCheckIncomplete: "Non se completou a comprobación da hora de recuperación.",
     heading: "Recupera este servidor",
     promotionHeading: "Abre o local neste servidor",

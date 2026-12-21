@@ -124,7 +124,7 @@ const quiet = (el: Entry) => {
 };
 const fakeClock = () =>
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
-const WHY_WAIT = "Waiting to confirm the box’s time.";
+const WHY_WAIT = "Waiting to confirm the box's time.";
 const NOTHING_TO_DO = "Nothing to do; keep this page open.";
 const RESTORE_LEAD =
   "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:";
@@ -1498,7 +1498,7 @@ it("says in Spanish that the minute has been used, with the countdown", async ()
 it.each([
   ["ca-ES", "Waitron no ha pogut restaurar aquest servidor. És un error de Waitron."],
   ["ca-ES-valencia", "Waitron no ha pogut restaurar este servidor. És un error de Waitron."],
-  ["gl-ES", "Waitron non puido restaurar este servidor. É un fallo de Waitron."],
+  ["gl-ES", "Waitron non puido restaurar este servidor. É un erro de Waitron."],
   ["en", "Waitron could not restore this box. This is a fault in Waitron."],
   ["es", "Waitron no ha podido restaurar este servidor. Es un fallo de Waitron."],
 ] as const)("a stored pick found taken reports the failed restore (%s)", async (locale, words) => {

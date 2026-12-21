@@ -1965,9 +1965,9 @@ export class SetupHandoverScreen extends LitElement {
     return html` ${this.#signInShown ? this.#signInFields() : nothing}
       ${
         this.entry
-          ? html`<p>${t("handover.zone")}</p>
-              ${this.entry}
-              ${this.busy ? html`<p role="status">${t("handover.starting")}</p>` : nothing}`
+          ? html`${this.entry.timeConfirmedBy ? nothing : html`<p>${t("handover.zone")}</p>`}
+            ${this.entry}
+            ${this.busy ? html`<p role="status">${t("handover.starting")}</p>` : nothing}`
           : nothing
       }
       <wt-form-actions .error=${this.actionError}>${this.#startButton()}</wt-form-actions>`;
