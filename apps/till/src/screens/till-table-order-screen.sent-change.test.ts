@@ -914,8 +914,8 @@ it("shows the dish's choices as tiles, chosen as the sent dish holds them", asyn
   expect(extraCount(picker, "pick-list-extras-p-bacon")).toBe(1);
 });
 
-it("Change dish points to a missing extra before blocking another press", async () => {
-  const product = { ...burger, offeredModifiers: [{ ...extrasList, minPicks: 1 }] };
+it("Change dish points to missing choices before blocking another press", async () => {
+  const product = { ...burger, offeredModifiers: [doneness, { ...extrasList, minPicks: 1 }] };
   const el = await openRow({
     lines: [burgerLine({})],
     products: [flan, product],
@@ -924,14 +924,21 @@ it("Change dish points to a missing extra before blocking another press", async 
   });
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  const first = tile(el, "label-list-cooked-label-medium").closest(".choice-group")!;
   const group = tile(el, "pick-list-extras-p-bacon").closest(".choice-group")!;
   await setQuantity(el, "3");
   expect(group.querySelector(".error")).toBeNull();
   await pressChange(el);
-  await expect.poll(() => picker.shadowRoot!.activeElement).toBe(group);
+  await expect.poll(() => picker.shadowRoot!.activeElement).toBe(first);
+  const message = first.querySelector(".error")!;
+  expect(message.textContent).toContain("Doneness — choose one");
+  expect(
+    group.getBoundingClientRect().top - message.getBoundingClientRect().bottom,
+  ).toBeGreaterThanOrEqual(16);
   expect(group.querySelector(".error")?.textContent).toContain("Extras — choose at least 1");
   expect(seen).toEqual([]);
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
+  await userEvent.click(tile(el, "label-list-cooked-label-medium"));
   await userEvent.click(extraStepButton(picker, "pick-list-extras-p-bacon"));
   await picker.updateComplete;
   await el.updateComplete;
