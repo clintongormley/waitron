@@ -1,5 +1,7 @@
-import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
+  billPayments,
+  workingOrders,
   correctivesOf,
   orderPlaceFactsSql,
   readPlacedOrders,
@@ -8,6 +10,7 @@ import {
   type Transaction,
   workingOrderLines,
 } from "@waitron/db";
+import { payments } from "@waitron/payments";
 import { persons } from "@waitron/identity";
 import {
   AppError,
@@ -316,6 +319,26 @@ export async function readFindBills(
 
 export const failedCountedCardSql = sql`bp.reader_choice = 'count-paid' and bp.state in ('failed','declined')`;
 
+export async function restoredCardIds(tx: Transaction, billId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: billPayments.id })
+    .from(billPayments)
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(
+      and(
+        eq(workingOrders.id, billId),
+        eq(workingOrders.beforeRestore, true),
+        isNull(workingOrders.copiedFingerprint),
+        inArray(workingOrders.status, ["open", "placed"]),
+        eq(billPayments.state, "pending"),
+        eq(billPayments.method, "card"),
+        isNull(payments.id),
+      ),
+    );
+  return rows.map(({ id }) => id);
+}
+
 /** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
  * one bill Reopen bill takes onto a table or the counter. */
 export async function readFindBill(
@@ -327,6 +350,7 @@ export async function readFindBill(
   BillRow & {
     failedCountedCard?: string;
     pendingReader?: true;
+    restoredCardIds?: string[];
     partyClosed?: true;
     latestCustomer?: string;
     latestCustomerTaxId?: string;
@@ -359,7 +383,11 @@ export async function readFindBill(
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
-  const projected = (await projectBills(tx, rows, now))[0]!;
+  const cards = await restoredCardIds(tx, workingOrderId);
+  const projected = {
+    ...(await projectBills(tx, rows, now))[0]!,
+    ...(cards.length ? { restoredCardIds: cards } : {}),
+  };
   const { latest_customer: latestCustomer, latest_customer_tax_id: latestCustomerTaxId } = rows[0]!;
   const failed = rows[0]!.failed_card;
   const bill = {

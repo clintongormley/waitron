@@ -31,6 +31,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { owesRestoredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -115,6 +116,7 @@ export function mountTransactionReceiptApi(
     id: string,
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
+    if (await owesRestoredAdvance(tx, id)) return id;
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
     if (!(await emailsFromFindABill(tx, sale)))
@@ -457,7 +459,7 @@ export function mountTransactionReceiptApi(
           });
           if (!duplicate) return;
           copy = job;
-        } else if (ticket.corrects?.replacement === true) {
+        } else if (ticket.corrects?.replacement === true || (await owesRestoredAdvance(tx, id))) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,
             personId: session.personId,

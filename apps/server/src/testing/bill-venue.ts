@@ -647,6 +647,7 @@ export async function strandedPending(
   applied: number,
   tip = 0,
   device = { deviceId: venue.device2Id },
+  ownReceipt = false,
 ): Promise<string> {
   const [row] = await inTx(venue, (tx) =>
     tx
@@ -663,6 +664,7 @@ export async function strandedPending(
         requestedBy: venue.operatorId,
         source: "device",
         deviceId: device.deviceId,
+        ...(ownReceipt ? { ownReceipt, invoiceType: "F2" as const } : {}),
       })
       .returning({ id: billPayments.id }),
   );
