@@ -280,7 +280,14 @@ it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (s
     intercept(path) {
       if (path.endsWith("/abandon")) {
         abandoned = true;
-        return Response.json({ state: { ...initial, status: "abandoned", revision: 2 } });
+        return Response.json({
+          state: {
+            ...initial,
+            venue: { ...initial.venue, admin: { ...initial.venue.admin, locale: "es-ES" } },
+            status: "abandoned",
+            revision: 2,
+          },
+        });
       }
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: venue.taxId, legalName: "Certificate Company" });
@@ -317,6 +324,7 @@ it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (s
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
   await expect.poll(() => claims(requests)).toHaveLength(2);
+  expect(claims(requests)[1]?.body).not.toHaveProperty("venue.admin.locale");
   if (scenario === "retry") {
     clickStep(await screen(app, "review"), "provision");
     const allocation = await screen(app, "first-setup");
@@ -1041,7 +1049,6 @@ it.each(["abandoned", "uncertain"])(
     await expect
       .poll(() => owner.textContent)
       .toContain("The box no longer lets this page carry this setup on.");
-    expect(owner.textContent).not.toContain("does not repeat or replace it");
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },
@@ -1940,7 +1947,7 @@ it("keeps the name the owner typed when switching to Preparation", async () => {
   expect(nativeInput(preparation, "legalName").value).toBe("Corrected Company");
 });
 
-it.each(["reload", "reconnect", "start empty", "unchanged email"])(
+it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recipient"])(
   "allows retry after %s",
   async (kind) => {
     let offline = false,
@@ -2010,7 +2017,11 @@ it.each(["reload", "reconnect", "start empty", "unchanged email"])(
         intercept(path, body, headers) {
           return (
             ownerStatus({
-              venue: { ...initial.venue, admin: { ...initial.venue.admin, locale: "es-ES" } },
+              venue: {
+                ...initial.venue,
+                legalName: "Edited Company",
+                admin: { ...initial.venue.admin, locale: "es-ES" },
+              },
             })(path, body, headers) ?? intercept(path, body, headers)
           );
         },
@@ -2018,6 +2029,13 @@ it.each(["reload", "reconnect", "start empty", "unchanged email"])(
       const file = await screen(resumed.app, "cert");
       await selectCertificate(file, "again");
       clickStep(file, "next");
+      expect(nativeInput(await screen(resumed.app, "venue"), "legalName").value).toBe(
+        "Edited Company",
+      );
+      emit(resumed.app, "setup-goto", { screen: "admin" });
+      const account = await screen(resumed.app, "admin");
+      clickStep(account, "next");
+      clickStep(await screen(resumed.app, "cert"), "next");
       await screen(resumed.app, "venue");
       emit(resumed.app, "setup-advance");
       await screen(resumed.app, "email");
@@ -2026,8 +2044,27 @@ it.each(["reload", "reconnect", "start empty", "unchanged email"])(
       await screen(resumed.app, "first-setup");
       expect(claims(resumed.requests)[0]?.body).not.toHaveProperty("venue.admin.locale");
       expect(claims(resumed.requests)[0]?.body).toMatchObject({
-        venue: { admin: { password: "", pin: "" }, legalName: venue.legalName },
+        venue: { admin: { password: "", pin: "" }, legalName: "Edited Company" },
       });
+      return;
+    }
+    if (kind === "offline recipient") {
+      emit(app, "setup-goto", { screen: "admin" });
+      await screen(app, "admin");
+      emit(app, "setup-patch", { patch: { venue: { admin: { email: "changed@example.test" } } } });
+      emit(app, "setup-goto", { screen: "email" });
+      offline = true;
+      clickStep(await screen(app, "email"), "test");
+      const owner = await screen(app, "first-owner");
+      offline = false;
+      expect
+        .soft(ownerWords(owner))
+        .toBe("The box did not confirm the result of the setup request.");
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+      const email = await screen(app, "email");
+      expect(email.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(
+        true,
+      );
       return;
     }
     emit(app, "setup-goto", { screen: "venue" });

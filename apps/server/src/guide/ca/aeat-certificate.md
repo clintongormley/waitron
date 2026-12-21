@@ -6,6 +6,7 @@ contrasenya que vas fer servir en exportar-lo. Ni Demostració ni Preparació et
 ## Revisa les dades del local {#venue-details}
 
 Si comences de zero en mode real a Espanya, tria el certificat abans d’introduir les dades del
+Si has importat una configuració, prem **Enrere** a la prova fiscal per canviar el certificat i repeteix la prova.
 local. Revisa el NIF que apareix al certificat i corregeix el nom legal si cal. Aquest nom surt
 als tiquets. Per canviar el NIF del certificat, torna enrere i tria el certificat del negoci
 que estàs configurant.

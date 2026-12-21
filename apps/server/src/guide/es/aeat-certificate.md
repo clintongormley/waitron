@@ -6,6 +6,7 @@ contraseña que usaste al exportarlo. Demo y Preparación no piden este certific
 ## Revisa los datos del local {#venue-details}
 
 Si empiezas desde cero en modo real en España, elige el certificado antes de introducir los
+Si has importado una configuración, pulsa **Volver** en la prueba fiscal para cambiar el certificado y repite la prueba.
 datos del local. Revisa el NIF que figura en el certificado y corrige el nombre legal si hace
 falta. Ese nombre aparece en los recibos. Para cambiar el NIF del certificado, vuelve atrás y
 elige el certificado del negocio que estás configurando.
