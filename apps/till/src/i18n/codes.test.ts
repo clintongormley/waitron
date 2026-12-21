@@ -690,12 +690,21 @@ it("words each refusal cancelling a placed bill's receipt can meet, in both lang
 
 it("explains that a correction with no invoice series was not recorded, in both languages", () => {
   expect(codeMessage("series.no_corrective_for_node", "en")).toBe(
-    "Waitron could not record the correction to the simplified invoice.",
+    "Waitron could not record the correction to the simplified invoice. This is a fault in Waitron.",
   );
   expect(codeMessage("series.no_corrective_for_node", "es")).toBe(
-    "Waitron no ha podido registrar la rectificación de la factura simplificada.",
+    "Waitron no ha podido registrar la rectificación de la factura simplificada. Es un fallo de Waitron.",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "reports the correction fault without naming a series in %s",
+  (language) => {
+    const message = codeMessage("series.no_corrective_for_node", language);
+    expect(message).toContain(language === "gl-ES" ? "fallo de Waitron" : "error de Waitron");
+    expect(message).not.toMatch(/s[e\u00e8\u00e9]rie/i);
+  },
+);
 
 it("words the refusals of cancelling a receipt AEAT has not answered, holds or refused, in both languages", () => {
   expect(codeMessage("fiscal.original_unanswered", "en")).toBe(

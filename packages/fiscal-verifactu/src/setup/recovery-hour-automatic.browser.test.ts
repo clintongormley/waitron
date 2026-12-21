@@ -234,7 +234,7 @@ describe("automatic restore", () => {
         soleRecovery: true,
       },
     });
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[role=status] h3")).toBeNull();
     expect(text(el)).not.toContain("A-0CSQW");
     expect(actions(prepare)).toEqual([
       "clock-challenge",

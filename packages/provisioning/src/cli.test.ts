@@ -415,6 +415,17 @@ describe("runCli venue", () => {
     expect(h.applyVenue).not.toHaveBeenCalled();
   });
 
+  it("refuses a single override that duplicates the default corrective code", async () => {
+    const h = harness({ env: VENUE_ENV, modules: verifactuModules });
+    const args = VENUE_ARGS.filter((arg) => arg !== "--corrective-series-code" && arg !== "R").map(
+      (arg) => (arg === "A" ? "SR" : arg),
+    );
+    expect(await runCli([...args, "--yes"], h.deps)).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(h.lines.join("\n")).toContain("provisioning.duplicate_series_code");
+    expect(h.applyVenue).not.toHaveBeenCalled();
+  });
+
   it("uses the defaults for blank standard and corrective flags without prompting", async () => {
     const h = harness({ env: VENUE_ENV });
     const args = VENUE_ARGS.map((arg) => (arg === "A" || arg === "R" ? "  " : arg));

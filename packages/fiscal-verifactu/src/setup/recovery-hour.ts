@@ -219,11 +219,7 @@ export class RecoveryHourEntry extends LitElement {
   override updated(): void {
     const shown = this.#wait.result?.status === "selected" && !isAutomatic(this.context);
     const root = this.shadowRoot!;
-    if (shown && !this.#selectionShown) {
-      const next = root.querySelector<LitElement>("[data-test=continue]");
-      if (next) void next.updateComplete.then(() => focusNewScreen(root, next));
-      else focusNewScreen(root, root.querySelector("h3"));
-    }
+    if (shown && !this.#selectionShown) focusNewScreen(root, root.querySelector("h3"));
     this.#selectionShown = shown;
     const heading = root.querySelector<HTMLElement>("[data-test=clock-heading]");
     const compare = root.querySelector<HTMLElement>("[data-test=compare]");
@@ -649,7 +645,7 @@ export class RecoveryHourEntry extends LitElement {
     )
       return nothing;
     const title = promote ? words.promotionHeading : words.heading;
-    return html`${quiet ? nothing : selectedHour && !promote ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}
+    return html`${quiet ? nothing : selectedHour ? html`<div role="status"><h3 tabindex="-1">${title}</h3></div>` : html`<h3>${title}</h3>`}
       <div data-test="check-venue" ?hidden=${selectedHour !== undefined}>
         ${
           promote || isAutomaticRestore(context)

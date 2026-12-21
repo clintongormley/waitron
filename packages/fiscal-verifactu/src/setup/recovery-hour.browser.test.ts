@@ -1487,8 +1487,8 @@ it("says in Spanish that the minute has been used, with the countdown", async ()
   }
 });
 it.each([
-  ["en", "Waitron could not restore this box."],
-  ["es", "Waitron no ha podido restaurar este servidor."],
+  ["en", "Waitron could not restore this box. This is a fault in Waitron."],
+  ["es", "Waitron no ha podido restaurar este servidor. Es un fallo de Waitron."],
 ] as const)("a stored pick found taken reports the failed restore (%s)", async (locale, words) => {
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
@@ -1888,7 +1888,11 @@ it("a handover start omits series, and hands over nothing until Continue", async
   expect(next.disabled).toBe(false);
   expect(el.readOperation()).toBeNull();
   expect(ready).not.toContain(true);
-  expect(el.shadowRoot!.activeElement).toBe(next);
+  await userEvent.keyboard("{Enter}");
+  expect(el.readOperation()).toBeNull();
+  const heading = el.shadowRoot!.querySelector("[role=status] h3");
+  expect(heading?.textContent).toBe("Start the venue on this box");
+  expect(el.shadowRoot!.activeElement).toBe(heading);
 
   await continueOn(el);
   expect(el.readOperation()).toEqual({ binding: promotionBinding, input: selected.input });

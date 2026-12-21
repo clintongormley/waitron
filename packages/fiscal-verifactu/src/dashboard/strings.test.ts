@@ -112,3 +112,17 @@ it.each([
 ] as const)("does not assume a second clock was missing in %s", (language, message) => {
   expect(recovery[language]["conflict_recovery.clock_missing"]).toBe(message);
 });
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "identifies both correction faults without naming series in %s",
+  (language) => {
+    setLocale(language);
+    for (const key of [
+      "fiscal_filing.refused.no_corrective_series",
+      "fiscal_filing.refused.no_full_corrective_series",
+    ] as const) {
+      expect(t(key)).toMatch(/fault in Waitron|fallo de Waitron|error de Waitron|erro de Waitron/);
+      expect(t(key)).not.toMatch(/s[eèé]rie/i);
+    }
+  },
+);

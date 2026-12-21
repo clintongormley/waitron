@@ -2241,11 +2241,11 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     ["bill.reopened", "This invoice's bill is reopened, so nothing was sent. The case stays open."],
     [
       "series.no_corrective_for_node",
-      "Waitron could not issue the corrective receipt. Nothing was sent. The case stays open.",
+      "Waitron could not issue the corrective receipt. Nothing was sent. This is a fault in Waitron. The case stays open.",
     ],
     [
       "series.no_full_corrective_for_node",
-      "Waitron could not issue the corrective invoice. Nothing was sent. The case stays open.",
+      "Waitron could not issue the corrective invoice. Nothing was sent. This is a fault in Waitron. The case stays open.",
     ],
   ] as const)("says what %s means under the actions, keeping Send", async (code, words) => {
     const request = replacementServer(futureCase("2026-11-03"), async () => {

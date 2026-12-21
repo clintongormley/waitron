@@ -359,9 +359,9 @@ const en = {
   "fiscal_filing.refused.corrects_a_correction":
     "This record's sale already corrects another, and only a replacement can be corrected again, so nothing was sent and nothing can be done here; the case stays open.",
   "fiscal_filing.refused.no_corrective_series":
-    "Waitron could not issue the corrective receipt. Nothing was sent. The case stays open.",
+    "Waitron could not issue the corrective receipt. Nothing was sent. The case stays open. This is a fault in Waitron.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Waitron could not issue the corrective invoice. Nothing was sent. The case stays open.",
+    "Waitron could not issue the corrective invoice. Nothing was sent. The case stays open. This is a fault in Waitron.",
   "fiscal_filing.refused.correction_breakdown":
     "The corrective receipt's bases and VAT, rate by rate, do not add up to its total, so nothing was sent.",
   "fiscal_filing.refused.taxpayer_domicile":
@@ -794,9 +794,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venta de este registro ya rectifica otra, y solo se puede volver a rectificar una sustitución, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.no_corrective_series":
-    "Waitron no ha podido emitir el ticket rectificativo. No se ha enviado nada. El caso sigue abierto.",
+    "Waitron no ha podido emitir el ticket rectificativo. No se ha enviado nada. El caso sigue abierto. Es un fallo de Waitron.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Waitron no ha podido emitir la factura rectificativa. No se ha enviado nada. El caso sigue abierto.",
+    "Waitron no ha podido emitir la factura rectificativa. No se ha enviado nada. El caso sigue abierto. Es un fallo de Waitron.",
   "fiscal_filing.refused.correction_breakdown":
     "Las bases y el IVA del ticket rectificativo, tipo por tipo, no suman su total, así que no se ha enviado nada.",
   "fiscal_filing.refused.taxpayer_domicile":

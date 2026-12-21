@@ -364,9 +364,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venda d’aquest registre ja en rectifica una altra i només es pot tornar a rectificar una substitució. No s’ha enviat res i aquí no s’hi pot fer res més. El cas continua obert.",
   "fiscal_filing.refused.no_corrective_series":
-    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. El cas continua obert.",
+    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. El cas continua obert. És un error de Waitron.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. El cas continua obert.",
+    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. El cas continua obert. És un error de Waitron.",
   "fiscal_filing.refused.correction_breakdown":
     "La suma de les bases i l’IVA de cada tipus no coincideix amb el total del tiquet rectificatiu. No s’ha enviat res.",
   "fiscal_filing.refused.taxpayer_domicile":
@@ -570,9 +570,9 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.refused.corrects_a_correction":
     "La venda d’este registre ja en rectifica una altra i només es pot tornar a rectificar una substitució. No s’ha enviat res i ací no s’hi pot fer res més. El cas continua obert.",
   "fiscal_filing.refused.no_corrective_series":
-    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. El cas continua obert.",
+    "Waitron no ha pogut emetre el tiquet rectificatiu. No s’ha enviat res. El cas continua obert. És un error de Waitron.",
   "fiscal_filing.refused.no_full_corrective_series":
-    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. El cas continua obert.",
+    "Waitron no ha pogut emetre la factura rectificativa. No s’ha enviat res. El cas continua obert. És un error de Waitron.",
   "fiscal_filing.refused.correction_breakdown":
     "La suma de les bases i l’IVA de cada tipus no coincidix amb el total del tiquet rectificatiu. No s’ha enviat res.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":

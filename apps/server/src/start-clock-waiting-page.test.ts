@@ -522,6 +522,6 @@ it("explains the restore time limit without naming an invoice series", () => {
     "This device's time is earlier than the time chosen for this restore.",
   );
   for (const copy of Object.values(START_CLOCK_WAITING_WORDS)) {
-    expect(copy.setReasons.later).not.toMatch(/s[eèé]rie/i);
+    expect(copy.setReasons.later).not.toMatch(/s[e\u00e8\u00e9]rie/i);
   }
 });
