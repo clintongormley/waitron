@@ -1951,9 +1951,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `b2` frames 4–6 (⋮ the bill's menu, its first row opening the table's menu, the title's arrow
   picking a bill); on a tablet or till, `b6` frame 14 (sheets open inside the order column). Frame 5
   is also the floor plan's table menu, whose copy may keep the unsent-order line, wrapped. That
-  line, and the one under a bill in the bill switcher, counts saved dishes as Send does: whole units
-  by quantity, a weighed or fractional dish once (A1984, #6623; lane P's read, not an owner
-  decision). In both
+  line, and the one under another bill in the bill switcher, counts saved dishes as Send does: whole
+  units by quantity, a weighed or fractional dish once (A1984, #6623; lane P's read, not an owner
+  decision). The ticked bill in the switcher shows no unsent line and no Unsent mark, whoever saved
+  the dishes, because its order is the one on screen; it keeps its tick, name, total and any
+  late-course alert (A1984, #6646; cleared by the watcher 21 Dec 2026 02:03, inside spec §0 and `b2`
+  frame 6; not an owner decision). In both
   menus the Kitchen note row shows the note on one line, cut with "…", and one clear gap, with no
   line, sits above Finish table (approved 12 Dec). In both
   menus every row's icon is 22 px at the default text size and grows with it, and the table's row and
