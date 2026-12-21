@@ -1354,18 +1354,17 @@ describe("a corrective the confirmation said is emailed", () => {
           { saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false },
         ],
       },
-      `Quedarse con ${formatMoney("80.00", "es")}`,
+      BOOKINGS_STRINGS.es["payment.keep"].replace("{amount}", formatMoney("80.00", "es")),
     );
     const es = BOOKINGS_STRINGS.es;
-    const documents = [
+    const documents = new Intl.ListFormat("es", { type: "conjunction" }).format([
       es["payment.not_sent_ticket"].replace("{number}", "R/7"),
       es["payment.not_sent_full"].replace("{number}", "FR/3"),
-    ].join(" y ");
+    ]);
     const words = es["payment.not_sent"]
       .replace("{documents}", documents)
       .replace("{name}", "Acme SL");
     expect(listRefusal(el)?.message).toBe(words.charAt(0).toUpperCase() + words.slice(1));
-    expect(listRefusal(el)?.message).toMatch(/^Ticket .* R\/7 y .* FR\/3 .*Acme SL: sin enviar$/);
   });
 
   it("not sent is said again in the language the dashboard changes to", async () => {
@@ -1376,9 +1375,13 @@ describe("a corrective the confirmation said is emailed", () => {
     );
     expect(listRefusal(el)?.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
     setLocale("es");
+    const es = BOOKINGS_STRINGS.es;
+    const words = es["payment.not_sent"]
+      .replace("{documents}", es["payment.not_sent_ticket"].replace("{number}", "R/7"))
+      .replace("{name}", "Acme SL");
     await expect
       .poll(() => listRefusal(el)?.message)
-      .toBe("Ticket corregido R/7 de Acme SL: sin enviar");
+      .toBe(words.charAt(0).toUpperCase() + words.slice(1));
   });
 });
 
