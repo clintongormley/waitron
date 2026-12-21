@@ -5510,7 +5510,7 @@ describe("department transfers across operator lifetimes", () => {
         id: "work-1",
         lineId: "line-1",
         stationId: "kitchen",
-        stationName: "Kitchen / Cocina",
+        stationName: "Hot kitchen",
         state: "queued",
         note: "No salt",
         firedAt: null,
@@ -8377,7 +8377,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
                   reminder: null,
                   kitchenNote: {
                     scope: { partyId: "look-party" },
-                    note: "No peanuts / Sin cacahuetes",
+                    note: "No peanuts / No nuts",
                     revision: 4,
                     ownerRevision: 3,
                   },
@@ -8462,7 +8462,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
             expect(paint.getPropertyValue("--wt-color-text").trim()).not.toBe("");
             if (view.screen === "order" || view.name === "till-order")
               expect((screen as unknown as { kitchenNote: string }).kitchenNote).toBe(
-                "No peanuts / Sin cacahuetes",
+                "No peanuts / No nuts",
               );
             if (view.screen === "floor" && view.name !== "till-order")
               expect(screen!.shadowRoot!.textContent).toContain("Table 4");

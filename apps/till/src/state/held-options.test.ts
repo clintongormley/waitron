@@ -140,7 +140,7 @@ describe("deriveOptionSelections", () => {
 
   it("keeps a recorded answer whose chosen label was renamed without selecting a substitute", () => {
     expect(
-      deriveOptionSelections([doneness], [frozen("list-punto", "Doneness", "A la brasa")]),
+      deriveOptionSelections([doneness], [frozen("list-punto", "Doneness", "Grilled")]),
     ).toEqual({
       options: [],
       unanswered: [],

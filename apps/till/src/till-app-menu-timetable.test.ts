@@ -33,9 +33,9 @@ interface Menu {
 /** The refusal the app reads out as an alert: the red line in an order's foot, or its box. */
 const alertShown = (el: Element) =>
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
-const BREAKFAST: Menu = { id: "breakfast", name: "Breakfast", product: "Toast" };
-const LUNCH: Menu = { id: "lunch", name: "Lunch", product: "Lunch special" };
-const DINNER: Menu = { id: "cena", name: "Dinner", product: "Croquettes" };
+const BREAKFAST: Menu = { id: "breakfast", name: "Morning menu", product: "Toast" };
+const LUNCH: Menu = { id: "lunch", name: "Midday menu", product: "Lunch special" };
+const DINNER: Menu = { id: "cena", name: "Evening menu", product: "Croquettes" };
 
 const unit = {
   staffName: "Staff unit",
@@ -790,8 +790,8 @@ describe("period service at the counter", () => {
         await flush(el);
         expect(alertShown(el)?.textContent?.trim()).toBe(
           locale === "en-GB"
-            ? "Breakfast is not available in the current period."
-            : "Breakfast no está disponible en el periodo actual.",
+            ? "Morning menu is not available in the current period."
+            : "Morning menu no está disponible en el periodo actual.",
         );
         expect(counter(el).store.lineCount).toBe(1);
       } finally {
@@ -1008,7 +1008,7 @@ describe("a counter following its zone's default menu", () => {
   it("reloads the offers first when the polled default is a menu it has not loaded", async () => {
     const { el } = await mountApp({
       listDefaultZoneOffers: vi.fn(async () => offers("zone-barra", [BREAKFAST], "breakfast")),
-      // The reload still names Breakfast: the poll is the newer word on the default.
+      // The reload still names the morning menu: the poll is the newer word on the default.
       listZoneOffers: vi.fn(async () => BAR_OFFERS),
     });
     await signIn(el);
@@ -1820,7 +1820,7 @@ describe("an open table's order", () => {
       saveDraft: drafts.saveDraft,
       submitDraft: drafts.submitDraft,
       // Both zones name a default other than the table's menu, so a counter that follows its own
-      // default cannot leave the table on Breakfast by coincidence.
+      // default cannot leave the table on the morning menu by coincidence.
       menuState: vi.fn(async () => state([BREAKFAST, LUNCH], "lunch")),
     });
     await signIn(el);
@@ -1882,7 +1882,7 @@ describe("a dish whose period ended earlier today", () => {
       endedPeriodName: menu.endedPeriodName,
     })),
   });
-  /** Lunch also sells Breakfast' dish, as a running menu sells the beer. */
+  /** Both menus offer the same dish. */
   const sharedDish = (base: ZoneOffers): ZoneOffers => ({
     ...base,
     offers: [
