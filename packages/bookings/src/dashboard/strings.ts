@@ -655,7 +655,7 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     es: "Este pago ya se ha usado, retenido o devuelto.",
     "ca-ES": "Aquest pagament ja s’ha fet servir, retingut o retornat.",
     "ca-ES-valencia": "Este pagament ja s’ha fet servir, retingut o retornat.",
-    "gl-ES": "Este pagamento xa se usou, retivo ou devolveu.",
+    "gl-ES": "Este pagamento xa foi usado, retido ou devolto.",
   },
   "booking.table_required": {
     en: "There is no table to seat this booking.",

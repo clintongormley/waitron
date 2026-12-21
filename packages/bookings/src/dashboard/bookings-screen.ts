@@ -72,6 +72,7 @@ import {
   notSentText,
   type BookingClosedDetail,
   type NotSent,
+  type BookingDroppedDetail,
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
@@ -940,9 +941,9 @@ export class BookingsScreen extends LitElement {
           void this.#reload();
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
-        @booking-close-dropped=${(e: CustomEvent<string>) => {
-          this.errorKey = e.detail;
-          if (e.detail === "advance.not_waiting") void this.#reload();
+        @booking-close-dropped=${(e: CustomEvent<BookingDroppedDetail>) => {
+          this.errorKey = e.detail.code;
+          if (e.detail.reread) void this.#reload();
         }}
         @wt-close=${() => (this.closing = null)}
       ></dashboard-booking-payment-actions>

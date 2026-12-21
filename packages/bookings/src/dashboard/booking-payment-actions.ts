@@ -32,7 +32,6 @@ import type {
 
 export type CloseAction = "no_show" | "cancel";
 
-/** No-show or Cancel on a booking, or Refund… on one of its waiting payments. */
 export type ClosingBooking =
   | { booking: Booking; action: CloseAction }
   | { booking: Booking; action: "refund"; payment: BookingPayment };
@@ -41,6 +40,12 @@ export type ClosingBooking =
 export interface NotSent {
   documents: { kind: BookingPayment["kind"]; number: string }[];
   name: string;
+}
+
+/** `reread` when the list has not been read since the refusal. */
+export interface BookingDroppedDetail {
+  code: string;
+  reread: boolean;
 }
 
 export interface BookingClosedDetail {
@@ -238,8 +243,8 @@ function notSentOf(
  *   emailed that could not go, or null) and `date` (the day the screen showed when
  *   the close opened or was resumed);
  * - `booking-close-refused` with the error, while it stays open;
- * - `booking-close-dropped` with the refusal's code, before closing itself because no payment is
- *   left to confirm;
+ * - `booking-close-dropped` with a {@link BookingDroppedDetail}, before closing itself because no
+ *   payment is left to confirm;
  * - `wt-close` when the person stops or it closes itself.
  */
 @customElement("dashboard-booking-payment-actions")
@@ -321,14 +326,18 @@ export class BookingPaymentActions extends LitElement {
         ? asksBeforeClosing(found)
         : found.payments.some((p) => p.saleId === refunding && p.waiting);
     if (stillAsks) this.reread = found;
-    else this.#drop(refunding === null ? "booking.payments_changed" : "advance.not_waiting");
+    else
+      this.#drop({
+        code: refunding === null ? "booking.payments_changed" : "advance.not_waiting",
+        reread: false,
+      });
   }
 
   /** Closes the dialog once nothing is being sent, the list showing `code` in its red box. */
-  #drop(code: string): void {
+  #drop(detail: BookingDroppedDetail): void {
     queueMicrotask(() => {
       if (this.sending !== null) return;
-      this.#emit("booking-close-dropped", code);
+      this.#emit("booking-close-dropped", detail);
       this.#stop();
     });
   }
@@ -370,7 +379,7 @@ export class BookingPaymentActions extends LitElement {
       this.#emit("booking-closed", closed);
     } catch (error) {
       if (active.action === "refund" && codeOf(error) === "advance.not_waiting") {
-        this.#drop("advance.not_waiting");
+        this.#drop({ code: "advance.not_waiting", reread: true });
         return;
       }
       this.error = codeMessage(codeOf(error));

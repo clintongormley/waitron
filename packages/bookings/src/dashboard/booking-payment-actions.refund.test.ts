@@ -368,6 +368,23 @@ describe("a refund refused", () => {
     );
   });
 
+  it("booking.payments_changed when the payment no longer waits reads the list once, not again for the drop", async () => {
+    const api = stubApi([ANA], {
+      giveBackBookingPayment: vi.fn().mockRejectedValue(changed),
+    });
+    vi.mocked(api.listBookings)
+      .mockResolvedValueOnce([ANA])
+      .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4] }]);
+    const el = await mount(api);
+    await openRefund(el);
+    await press(el, "Cash refund €40.00");
+    await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    await vi.waitFor(() => expect(listRefusal(el)).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flush(el);
+    expect(api.listBookings).toHaveBeenCalledTimes(2);
+  });
+
   it("a permission refusal keeps the button, and the next press signs in in place, then sends", async () => {
     registerCodeMessages({
       "authorization.not_permitted": { en: "You don't have permission to do that.", es: "" },
