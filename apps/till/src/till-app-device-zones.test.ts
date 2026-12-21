@@ -29,7 +29,6 @@ import {
   usePhoneFont,
 } from "./widgets/test-helpers.js";
 import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
-import { ticket } from "../test/till-app-shared.js";
 import { line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
@@ -6447,7 +6446,9 @@ it.each(["Pay", "Send"])(
     if (action === "Pay") {
       emitOrder(screen, "confirm-payment", { method: "cash", amount: "2" });
       const done = () =>
-        ticket(el)?.shadowRoot?.querySelector<HTMLElement>("[data-settlement-done]");
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-settlement-done]");
       await vi.waitFor(() => expect(done()).toBeTruthy());
       await userEvent.click(done()!);
     } else emitOrder(screen, "place-order");
