@@ -45,7 +45,7 @@ a unha categoría, escolle **Engade un produto** no seu menú ⋮. Co botón que
 da páxina comezas cun produto sen categoría.
 
 Se non hai coincidencias ou non ves o produto que acabas de gardar, escolle **Borra a busca e os filtros**.
-Se unha categoría nova e baleira desaparece ao filtrar en Árbore, borra todos os filtros en **Filtros**.
+Se unha categoría nova e baleira desaparece ao filtrar en Árbore, escolle **Borra todos os filtros** en **Filtros**.
 
 ## Como se aplica o IVE {#vat}
 
@@ -63,7 +63,7 @@ máis adiante, escolle **Cambia a partir de…**. Verás o cambio baixo o tipo a
 Non tes que publicar a carta.
 
 Se o tipo era incorrecto, escolle **Cambia a partir de…** (ou **Cambia o IVE para levar** na lista),
-o tipo correcto e o día anterior no que debía comezar a aplicarse. As vendas de hoxe en diante
+o tipo correcto e o día xa pasado desde o que debía aplicarse. As vendas de hoxe en diante
 levan o tipo correcto. Os tíckets xa emitidos quedan como estaban e non se lle envía nada á AEAT.
 Unha vez rexistrada a corrección non poderás modificala. Comproba o tipo e o día antes de gardar.
 Se podes exportar informes, escolle **Descarga o informe** despois de gardar e entrégallo á túa
@@ -186,21 +186,21 @@ Se cancelas ou non se pode gardar, conservas os campos do produto que aínda non
 
 ## Escolle a quenda de pratos {#course}
 
-Os locais novos en España comezan con **Bebidas**, **Para compartir**, **Entrantes**,
-**Principais**, **Sobremesas** e **Café**, por esa orde. Os nomes seguen o idioma de traballo.
+Os locais novos en España comezan con **Bebidas**, **Pratos para compartir**, **Entrantes**,
+**Pratos principais**, **Sobremesas** e **Café**, por esa orde. Os nomes seguen o idioma de traballo.
 Asigna esas quendas aos produtos ou adapta a lista ao teu servizo.
 
 En **Detalles**, dentro de **Estación de preparación**, escolle a **Quenda de pratos** para
 os pratos novos. Gárdase co produto. Na mesa, os pratos novos agrúpanse por quenda. A cabeceira
-indica se se envían agora ou quedan en espera para enviar máis tarde. Mantén premido un prato,
+indica **envíase agora** ou **En espera · envíase máis tarde**. Mantén premido un prato,
 toca os demais e usa **Move** para pasalos a outra quenda ou **+ Nova quenda de pratos**
 para deixalos en espera nunha nova. Podes cambiar a quenda ata que envíes o prato.
 
 En **Orde dos pratos**, usa **Ao pedir na mesa** para fixar cando se envía cada quenda en todo o local.
 
 - **Envía agora** manda a quenda á estación cando tocas **Envía**.
-- Se deixas a quenda en espera, envíase co pedido se xa se serviron os pratos anteriores de envío
-  inmediato e en espera. Se quedan pratos deses por servir ou a mesma quenda xa está en espera,
+- **En espera** manda a quenda co pedido se xa se serviron os pratos anteriores de **Envía agora**
+  e **En espera**. Se quedan pratos deses por servir ou a mesma quenda xa está en espera,
   os novos agardan. Toca **Envía agora** na quenda en espera para mandala á estación.
 - **Envía agora, en calquera momento** mándaa co pedido sen atrasar as quendas en espera nin os seus
   avisos. Úsao para bebidas e outros produtos que poidas servir en calquera momento.
@@ -211,7 +211,7 @@ Preme Intro no nome ou sae da fila para gardar. Selecciona a fila para cambiar o
 o menú ⋮ para cambialo ou eliminar a quenda. Nese menú, escolle **Nomes para a clientela**
 para poñerlle nome en cada idioma. Podes abrir cada editor noutra lapela desde a súa ligazón.
 Con **Atrás** pechas **Nomes para a clientela**. Para publicar os novos nomes, revisa e publica
-a carta completa que ofrece o menú.
+a carta completa que ofrece o menú pechado.
 
 Ao final da lista **Quenda de pratos**, **Edita a orde dos pratos…** abre unha xanela
 que garda cada cambio ao facelo. Cando a pechas, asígnaselle ao produto a última quenda que
@@ -226,7 +226,7 @@ produtos con **Sen especificar**.
 
 Nunha mesa da demostración española, pide pratos para compartir e principais xuntos. Ao tocar
 **Envía**, os de compartir van á cociña e os principais quedan en espera. Cando marques como
-servidos os de compartir, envía os principais en espera. A partir de aí, os novos principais
+servidos os de compartir, toca **Envía agora** na quenda dos principais en espera. A partir de aí, os novos principais
 poden ir directamente á cociña.
 
 ## Engade variantes se vendes o produto de varias formas {#variants}
@@ -274,7 +274,7 @@ A páxina non ten **Variantes** nin **Extras e opcións**. A variante sempre usa
 **Abre** aparece cando gardas a variante. Se hai cambios pendentes, garda primeiro o produto
 para non perdelos ao saír.
 
-Escolle **Elimina** nunha variante gardada para marcar que se eliminará ao gardar. Con **Conserva**
+Escolle **Elimina** nunha variante gardada. Verás **Eliminarase ao gardar**. Con **Conserva**
 podes desfacelo antes de gardar. **Retira** quita unha variante que aínda non gardaches.
 Revisa as listas de extras que se indiquen. Ao gardar, a variante desaparece desas listas.
 
@@ -300,9 +300,9 @@ se poñen prezos por variante. Os menús pechados conservan o suplemento. Se fix
 nesta carta, ten prioridade. Se non, contan os prezos da variante nas cartas incluídas e na propia
 variante. Se non hai ningún, úsase o prezo do produto.
 
-Deixa baleiro o prezo da carta para usar eses prezos. Se en Bebidas a cervexa custa 3,00 €
-e a carta da Noite só inclúe a cervexa de Bebidas, cobras 3,00 €. Se tamén a engades nunha sección
-propia da Noite ao prezo do produto, 2,80 €, os prezos non coinciden. Fixa o prezo da cervexa
+Deixa baleiro o prezo da carta para usar eses prezos. Se en Bebidas a cervexa custa 3,00 €
+e a carta da Noite só inclúe a cervexa de Bebidas, cobras 3,00 €. Se tamén a engades nunha sección
+propia da Noite ao prezo do produto, 2,80 €, os prezos non coinciden. Fixa o prezo da cervexa
 na Noite antes de publicar. En **Estrutura** verás os prezos en conflito. Desprega o prato
 para fixar o prezo na fila da variante afectada.
 
@@ -381,7 +381,7 @@ abrir a súa propia **Estrutura**.
 
 Para eliminar definitivamente unha carta ou un menú pechado, búscao en **Cartas** ou
 **Menús pechados**. Escolle **Elimina…** no menú da fila, comproba o número de produtos e indica
-as substitucións que che pida a xanela. Revisa que cartas deixarán de incluílo a próxima vez
+as substitucións que che pida a xanela. En **Que cambia**, revisa que cartas deixarán de incluílo a próxima vez
 que as publiques.
 
 En **Filtros**, **Estado** comeza en **Todas**. Escolle **Publicadas** ou **Requiren atención**
@@ -394,7 +394,7 @@ pode escollela o persoal. Se podes editar períodos, preme no nome dun para abri
 os últimos cambios. Preme aí para revisalos e publicar. Resolve os conflitos de prezo antes
 de publicar. A súa ligazón abre **Estrutura** filtrada para amosar só os conflitos.
 
-Ao gardar un produto novo péchase o editor e ábrese unha xanela para engadilo ás cartas.
+Ao gardar un produto novo péchase o editor e ábrese **Engade … ás cartas** co nome do produto.
 Verás o **Nivel superior** e as seccións de cada carta. Marca os lugares que queiras e escolle
 **Engade ás cartas** ou **Omite** para facelo máis tarde. O produto xa está gardado aínda
 que algún destino non o admita. Se non se cargan as cartas, **Téntao de novo** volve cargar
@@ -454,7 +454,7 @@ En **Ofrécese en** verás que cartas venden o menú pechado. Preme no nome dunh
 Abre a carta completa onde o ofrecerás. En **Estrutura**, abre as accións da carta ou sección
 correspondente, escolle **Menú pechado…** e selecciónao. Preme na súa fila para editalo ou preme
 con Ctrl (Comando nun Mac) para abrilo noutra lapela. En **Vista previa**, comproba a posición,
-os cambios posteriores e o que debas corrixir. Publica a carta completa para enviar o menú actual
+os cambios posteriores e o que debas corrixir. Publica a carta completa para enviar o menú pechado actual
 aos puntos de venda. Volve publicala para que lles cheguen os cambios posteriores.
 
 ## Configura a pantalla de inicio do dispositivo {#menu-home}
@@ -510,7 +510,7 @@ dentro de **Carta para a clientela**.
 En **Estilo**, escolle **Cambia…** para probar un estilo na vista previa. Escolle **Usa o estilo**
 e logo preme en **Garda** na lapela para aplicalo. Tamén podes escoller **Usa o predeterminado do local**. Escolle **Papel** na xanela de estilo para ver como queda cos axustes de impresión actuais.
 
-Engade un logotipo da biblioteca para amosalo no canto do nome da carta. Proba as maiúsculas
+Escolle **Engade un logotipo** e selecciona un da biblioteca para amosalo no canto do nome da carta. Proba as maiúsculas
 en **Nomes dos pratos** e os separadores en **Liñas**. Escolle un tipo de letra integrado ou usa
 **Carga un tipo de letra para os títulos** ou **Carga un tipo de letra para o texto**. Para cada un,
 escolle un ficheiro WOFF2 de ata 262 kB. Comproba que a licenza permite usalo en liña, incrustalo
@@ -579,7 +579,7 @@ alterna entre **Axustes** e **Vista previa** e desprázate para velas en orde. E
 Para imprimir só un menú pechado, ábreo en **Menús pechados** e escolle **Carta para a clientela**.
 Escolle **Tarxeta**, **Unha columna** ou **Dúas columnas** e configura o papel e o estilo.
 A vista previa usa o menú pechado da última carta publicada que o ofrece. Para imprimir os cambios
-de pratos ou prezo, publica unha carta que o ofreza. Se ningunha carta publicada o vende,
+de pratos ou prezo, publica unha carta que o ofreza. Se ves «Ningunha carta publicada vende este menú pechado»,
 engádeo a unha e publícaa.
 
 ## Corrixe a carta publicada en caso de urxencia {#patch-live-menu}
@@ -612,7 +612,7 @@ corríxeo por separado en cada lugar.
 
 Unha sección dentro do cartafol dunha carta incluída conserva o nome ou a imaxe que fixe o cartafol.
 Se os cartafoles fixan o nome nun idioma en todos os lugares onde aparece a sección, veralo en gris
-cunha explicación debaixo. Non podes cambialo aquí.
+coa explicación «O cartafol incluído determina o nome». Non podes cambialo aquí.
 
 Para corrixir alérxenos ou etiquetas de dieta, primeiro [cámbiaos no produto](products.md#allergens).
 Despois, na corrección, escolle **Usa os alérxenos e as dietas actuais do produto**. Ao revisar
@@ -632,6 +632,8 @@ Podes escoller outra ou retirala.
 
 **Revisa 1 cambio** ou o botón co número de cambios amosa cada valor anterior → valor novo.
 Escolle **Segue editando** para volver ou **Publica agora** para aplicar a corrección.
+
+**Que cambia unha corrección**
 
 - A carta pasa a ter unha nova versión co seguinte número. As liñas que engadas desde ese momento
   usan os valores corrixidos. As que xa estaban nos pedidos abertos conservan o prezo anterior,
@@ -670,8 +672,8 @@ ou dunha opción, as liñas sen enviar recollen o novo nome ao volver modificar 
 Se preparas en inglés unha demostración de Madrid, os nomes do persoal e das estacións están
 en inglés. Nunha mesa de catro á hora do xantar, abre **Lunch menus**. Engade catro racións
 de **Gazpacho**, dúas de **Sirloin**, unha de **Cod** e unha de **Hake in batter**. A conta
-deses pratos suma 81 €. Inclúe tres **Menu of the day** a 14 € cada un, un **Special menu** de 23 €
-e dous suplementos de 8 € polo solombo.
+deses pratos suma 81 €. Inclúe tres **Menu of the day** a 14 € cada un, un **Special menu** de 23 €
+e dous suplementos de 8 € polo solombo.
 
 **Salad** usa o nome **SALAD · LUNCH** na estación e unha unidade personalizada **Portion**,
 abreviada **ptn**. **House coffee** ten dúas variantes e o nome **COFFEE · DOWNSTAIRS BAR**
@@ -694,10 +696,10 @@ ata que o edites. Unha vez escrito, Waitron consérvao ao cambiar de rexión, me
 e volves atrás.
 
 Casa Delgado e Lunch menus inclúen a carta **Drinks** como cartafol. En Drinks, **Beer** custa
-3,00 € en lugar dos 2,80 € do produto. Ambas as cartas herdan ese prezo. Lunch menus fixa
-**House Negroni** en 9,00 €. As variantes do café conservan os seus prezos. **Sirloin** leva
+3,00 € en lugar dos 2,80 € do produto. Ambas as cartas herdan ese prezo. Lunch menus fixa
+**House Negroni** en 9,00 €. As variantes do café conservan os seus prezos. **Sirloin** leva
 a lista de opcións **Doneness**. Con **Roast chicken** podes escoller ata tres acompañamentos
-opcionais en **Sides**. Os pementos custan 2,00 €, a ensalada 1,50 € e o pan 0,50 €. Son prezos
+opcionais en **Sides**. Os pementos custan 2,00 €, a ensalada 1,50 € e o pan 0,50 €. Son prezos
 por ración engadida ao polo. Así podes probar un extra cun prezo distinto ao do produto por separado.
 
 ## Consulta a información alimentaria dun prato no punto de venda {#nutrition-at-the-till}
@@ -726,7 +728,7 @@ abre os detalles en **Pedidos**. As declaracións gardadas aparecen baixo cada p
 Se excluíches un alérxeno, ao engadir un prato só podes escoller tamaños e extras compatibles
 cuxas declaracións xa se revisaron. Os complementos opcionais non ocultan o prato. Se un extra
 preseleccionado entra en conflito ou está sen revisar, comproba os extras indicados e escolle
-**Retira os extras e continúa** ou **Non engadas** seguido do nome do prato. Escolle
+**Retira os extras e continúa** ou **Non engadas** seguido do nome do prato para pechar a xanela sen engadilo. Escolle
 substitutos se o grupo de extras o esixe. O mesmo filtro aplícase ao engadir un prato por peso
 ou desde a xanela de información. Non cambia os pratos que xa tes no pedido. As respostas das
 opcións, como o punto da carne, non teñen declaracións de alérxenos e non se filtran. Compróbaas ti.
@@ -738,26 +740,26 @@ Intro selecciona un prato dispoñible. Se está esgotado, tócao ou preme Intro 
 
 Antes do primeiro envío, responde a **Hai alerxias nesta mesa?**. Escolle **Sen alerxias** ou
 **Alerxias** e escribe quen ten alerxia. En **Alerxia a**, marca cada alérxeno. Para os cereais con glute ou os
-froitos de casca, escolle tamén os tipos. Podes engadir unha nota para a estación e indicar varias
-persoas. A resposta corresponde ás persoas da mesa e compártese entre as súas contas.
+froitos de casca, escolle tamén os tipos. Podes engadir unha nota para a estación e indicar varios
+comensais. A resposta corresponde aos comensais da mesa e compártese entre as súas contas.
 
-Na páxina de cada persoa, escolle os seus pratos. A selección abrangue toda a liña do pedido,
+Na páxina de cada comensal, escolle os seus pratos. A selección abrangue toda a liña do pedido,
 mesmo se ten dúas racións. Un prato sen asignar é para a mesa. O punto de venda compróbao
-coas alerxias de todas as persoas que indicaches. Se lle asignas un prato a unha persoa,
-compróbao coas alerxias desa persoa.
+coas alerxias de todos os comensais que indicaches. Se lle asignas un prato a un comensal,
+compróbao coas alerxias dese comensal.
 
 **Alerta de alerxia** enumera os pratos con ingredientes ou extras que coinciden con esas alerxias.
 Escolle **Atrás** para revisar a selección ou **Envía igualmente** para confirmar o pedido.
 Comproba ti os ingredientes se o punto de venda indica que un prato ou extra está **Sen revisar**.
 
-Nun prato compartido, a cociña ve o nome de cada persoa afectada e só os alérxenos que coinciden.
+Nun prato compartido, a cociña ve o nome de cada comensal afectado e só os alérxenos que coinciden.
 Se confirmas un conflito no prato de María, a cociña ve **Enviado igualmente** mentres
 sigan coincidindo os mesmos alérxenos. Editar os pratos de María por si só non confirma un conflito.
 
-Nos seguintes envíos aparecen os pratos novos. Toca **Atrás** xunto á cabeceira da primeira persoa
+Nos seguintes envíos aparecen os pratos novos. Toca **Atrás** xunto á cabeceira do primeiro comensal
 para revisar as alerxias gardadas. Para editar a resposta desde a mesa, toca **Cambia** xunto a ela
-ou toca o nome da mesa e escolle **Alerxias**. Escolle unha persoa para editar os seus datos e pratos,
-mesmo os xa enviados. Tamén podes retirala. Se retiras a última, a resposta **Alerxias** mantense
+ou toca o nome da mesa e escolle **Alerxias**. Escolle un comensal para editar os seus datos e pratos,
+mesmo os xa enviados. Tamén podes retiralo. Se retiras o último, a resposta **Alerxias** mantense
 ata que a cambies.
 
 No mostrador, se **Cobra** pregunta polas alerxias, escolle **Ningunha** ou **Engadir alerxias**.
