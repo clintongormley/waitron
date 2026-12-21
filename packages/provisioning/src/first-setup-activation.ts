@@ -173,12 +173,6 @@ export interface FirstSetupPublicationDeps {
   sealSettings(result: VenueResult): Promise<void>;
   persistTrading(result: VenueResult, state: FirstSetupState): Promise<void>;
   clearConfiguration?(): Promise<void>;
-  installLegacyKey?(
-    state: FirstSetupState,
-    owner: FirstSetupOwnerAttempt,
-    module: string,
-    hold: FirstSetupHold,
-  ): Promise<void>;
 }
 export async function publishCheckedFirstSetup(
   host: FirstSetupActivationHost,
@@ -208,7 +202,7 @@ export async function publishCheckedFirstSetup(
           module.module,
           hold,
         );
-      } else await deps.installLegacyKey?.(state, owner, module.module, hold);
+      }
     }
   await deps.publishSelection(state);
   const result = checked.venue;

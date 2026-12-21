@@ -26,7 +26,7 @@ export interface FiscalDutyDeps {
   readonly ring: KeyRing;
   readonly environment: DeploymentEnvironment;
   readonly skipRetryMs: number;
-  /** Only the isolated, explicitly requested setup submission can bypass local retry delays. */
+  /** Only the isolated, explicitly requested setup submission can bypass retry delays and the AEAT wait. */
   readonly setupSample?: {
     unavailable: () => void;
     refused: (code: string, message: string | null) => void;
