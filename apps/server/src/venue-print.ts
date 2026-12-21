@@ -7,10 +7,11 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import type { OriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import { venueInvoicePrinter, venueReceiptPrinter } from "./venue-printers.js";
+import type { InvoicePrinter } from "./receipt-print.js";
+import type { VenueReceiptPrinter } from "./venue-printers.js";
 
 /**
- * Queues filed receipt `saleId`'s original on the venue's receipt printer, which never opens a
+ * Queues filed receipt `saleId`'s original on the venue's receipt `printer`, which never opens a
  * drawer; records it as not delivered when none is set, or nothing was queued.
  */
 export async function printOnVenueReceiptPrinter(
@@ -19,9 +20,9 @@ export async function printOnVenueReceiptPrinter(
   cfg: OriginConfig,
   saleId: string,
   personId: string,
+  printer: VenueReceiptPrinter | undefined,
 ): Promise<void> {
   const queued = await optionalDocument(tx, "printOnVenuePrinter", saleId, async () => {
-    const printer = await venueReceiptPrinter(tx);
     if (printer === undefined) return false;
     const made = await enqueueOriginalReceipt(
       tx,
@@ -36,7 +37,7 @@ export async function printOnVenueReceiptPrinter(
 }
 
 /**
- * Sends filed full invoice `saleId` to the venue's invoice printer by {@link sendFiledInvoice},
+ * Sends filed full invoice `saleId` to the venue's invoice `printer` by {@link sendFiledInvoice},
  * which records it as unsent when none is set.
  */
 export async function printOnVenueInvoicePrinter(
@@ -45,10 +46,8 @@ export async function printOnVenueInvoicePrinter(
   cfg: OriginConfig,
   saleId: string,
   personId: string,
+  printer: InvoicePrinter | undefined,
 ): Promise<void> {
-  const printer = await optionalDocument(tx, "printOnVenuePrinter", saleId, () =>
-    venueInvoicePrinter(tx),
-  );
   await sendFiledInvoice(
     tx,
     deps,

@@ -5,7 +5,7 @@ import { CORE_MIGRATIONS, printers, saveSettings, withTransaction } from "@waitr
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPrinter } from "@waitron/printing";
-import { VENUE_PRINTERS, venueInvoicePrinter, venueReceiptPrinter } from "./venue-printers.js";
+import { VENUE_PRINTERS, readVenuePrinters } from "./venue-printers.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -28,11 +28,7 @@ async function choose(doc: { receiptPrinterId: string | null; invoicePrinterId: 
   );
 }
 
-const read = () =>
-  withTransaction(suite.db, async (tx) => ({
-    receipt: await venueReceiptPrinter(tx),
-    invoice: await venueInvoicePrinter(tx),
-  }));
+const read = () => withTransaction(suite.db, readVenuePrinters);
 
 describe("the venue printers settings document", () => {
   it("defaults to no receipt printer and no invoice printer, and stays on this box", () => {

@@ -31,7 +31,7 @@ import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { correctiveReceiptEmail, deliverPartialCorrective } from "./partial-corrective.js";
 import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
-import { venueInvoicePrinter, venueReceiptPrinter } from "./venue-printers.js";
+import type { VenuePrinterSet } from "./venue-printers.js";
 
 /** The invoice a working order issued, as {@link creditWholeInvoice} credits it. */
 export interface IssuedInvoice {
@@ -122,15 +122,16 @@ export async function creditToZero(
     personId: string;
     /** The device of the person at a till waiting on this filing; null for a background pass. */
     askedAt: DeviceOrigin | null;
-    /** With no device, the corrective prints on the venue's printers where it is not emailed. */
-    venuePrints?: boolean;
+    /** With no device, the corrective prints on these where it is not emailed. */
+    venue?: VenuePrinterSet;
   },
 ): Promise<SaleId> {
   const target = await correctionTargetFor(tx, invoice.id);
   const fullInvoice = await correctiveIsFullInvoice(tx, deps, cfg, target);
-  const venuePrints = credit.venuePrints === true;
   const way = fullInvoice
-    ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id, target, { venuePrints })
+    ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id, target, {
+        venueInvoice: credit.venue?.invoice,
+      })
     : null;
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(
@@ -167,7 +168,7 @@ export async function creditToZero(
       requestedBy: credit.personId,
       delivery: way,
       personAsked: credit.askedAt !== null,
-      venuePrints,
+      venue: credit.venue,
     },
   );
   return corrective.saleId;
@@ -213,7 +214,7 @@ async function correctiveIsFullInvoice(
 
 /**
  * How the corrective {@link creditToZero} would file now for `invoiceId`, with no person asking at
- * a device and `venuePrints`, goes: `"email"` when it is queued by email (a full invoice's when the
+ * a device and `venue`, goes: `"email"` when it is queued by email (a full invoice's when the
  * way it is sent by default, `readShownCorrectiveDelivery`, is email and this box can email it now,
  * a receipt's when `correctiveReceiptEmail` finds an address and this box can email it now); the
  * venue printer's name when it prints there instead; `"none"` otherwise, and when the regime admits
@@ -225,6 +226,7 @@ export async function wholeCreditGoes(
   cfg: SaleOriginConfig,
   invoiceId: SaleId,
   target: SaleId,
+  venue: VenuePrinterSet,
 ): Promise<CorrectiveGoes> {
   let fullInvoice: boolean;
   try {
@@ -235,12 +237,10 @@ export async function wholeCreditGoes(
   }
   if (fullInvoice) {
     const way = await readShownCorrectiveDelivery(tx, deps, cfg, invoiceId, target, {
-      venuePrints: true,
+      venueInvoice: venue.invoice,
     });
-    if (way?.medium === "print") {
-      const printer = await venueInvoicePrinter(tx);
-      return printer === undefined ? "none" : { kind: "print", printer: printer.name };
-    }
+    if (way?.medium === "print")
+      return venue.invoice === undefined ? "none" : { kind: "print", printer: venue.invoice.name };
     return way?.medium === "email" && (await readEmailNow(tx, deps, invoiceId)).emailAvailable
       ? "email"
       : "none";
@@ -248,8 +248,7 @@ export async function wholeCreditGoes(
   const email = await correctiveReceiptEmail(tx, deps, target, invoiceId);
   // An address found while this box cannot email is recorded as an unsent email, not printed.
   if (email !== null) return email.emailAvailable ? "email" : "none";
-  const printer = await venueReceiptPrinter(tx);
-  return printer === undefined ? "none" : { kind: "print", printer: printer.name };
+  return venue.receipt === undefined ? "none" : { kind: "print", printer: venue.receipt.name };
 }
 
 async function totalOf(tx: Transaction, saleId: SaleId, known: IssuedInvoice): Promise<number> {

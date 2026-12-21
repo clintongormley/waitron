@@ -19,6 +19,7 @@ import { readInvoiceDeliveriesFor } from "./invoice-delivery-status.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig } from "./trading-context.js";
+import { readVenuePrinters } from "./venue-printers.js";
 
 type Documents = Awaited<ReturnType<typeof currentDocuments>>;
 
@@ -68,6 +69,7 @@ export async function creditBookingAdvances(
   if (left.size === 0) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  const venue = await readVenuePrinters(tx);
   const credited: { saleId: string; correctiveSaleId: string }[] = [];
   for (const saleId of req.saleIds) {
     const amount = left.get(saleId);
@@ -82,7 +84,7 @@ export async function creditBookingAdvances(
       cfg,
       { id: advance, total: documents.get(saleId)!.total },
       req.authz,
-      { reason: "article_80", personId: req.personId, askedAt: null, venuePrints: true },
+      { reason: "article_80", personId: req.personId, askedAt: null, venue },
     );
     await tx.insert(advanceOutcomes).values({
       advanceSaleId: saleId,

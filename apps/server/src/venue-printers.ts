@@ -1,4 +1,4 @@
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   defineSettingsDocument,
   isA4Printer,
@@ -52,35 +52,47 @@ const notDeleted = () =>
     and(isA4Printer(), eq(printers.active, true)),
   );
 
-/** The venue's receipt printer, switched off included; none when unset or deleted. */
-export async function venueReceiptPrinter(
-  tx: Transaction,
-): Promise<(DevicePrinter & { name: string }) | undefined> {
-  const { receiptPrinterId } = (await readSettings(tx, VENUE_PRINTERS)).doc;
-  if (receiptPrinterId === null) return undefined;
-  const [row] = await tx
+export type VenueReceiptPrinter = DevicePrinter & { name: string };
+
+/** The venue's two printers, each switched off included and absent when unset or deleted. A
+ * function given none was not reached by a Dashboard filing, and prints nothing on them. */
+export interface VenuePrinterSet {
+  receipt?: VenueReceiptPrinter;
+  invoice?: InvoicePrinter;
+}
+
+/** The venue's receipt printer and invoice printer, from one read of the choices. */
+export async function readVenuePrinters(tx: Transaction): Promise<VenuePrinterSet> {
+  const { doc } = await readSettings(tx, VENUE_PRINTERS);
+  const ids = FIELDS.flatMap((field) => doc[field] ?? []);
+  if (ids.length === 0) return {};
+  const rows = await tx
     .select({
+      kind: printers.kind,
       id: printers.id,
       name: printers.name,
       hasCashDrawer: printers.hasCashDrawer,
+      // Null on an A4 printer; read only for a receipt printer.
       ...receiptRollColumns,
     })
     .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.id, receiptPrinterId), isNull(printers.deletedAt)));
-  // No device's profile stands behind a venue print, so it never opens a drawer.
-  return row === undefined ? undefined : { ...row, opensDrawer: false };
-}
-
-/** The venue's invoice printer, a receipt or A4 printer, switched off included; none when unset or
- * deleted. */
-export async function venueInvoicePrinter(tx: Transaction): Promise<InvoicePrinter | undefined> {
-  const { invoicePrinterId } = (await readSettings(tx, VENUE_PRINTERS)).doc;
-  if (invoicePrinterId === null) return undefined;
-  const [row] = await tx
-    .select({ kind: printers.kind, id: printers.id, name: printers.name })
-    .from(printers)
-    .where(and(eq(printers.id, invoicePrinterId), notDeleted()));
-  return row;
+    .where(and(inArray(printers.id, ids), notDeleted()));
+  const receipt = rows.find((row) => row.id === doc.receiptPrinterId && row.kind === "receipt");
+  const invoice = rows.find((row) => row.id === doc.invoicePrinterId);
+  return {
+    // No device's profile stands behind a venue print, so it never opens a drawer.
+    ...(receipt && {
+      receipt: {
+        id: receipt.id,
+        name: receipt.name,
+        hasCashDrawer: receipt.hasCashDrawer,
+        paperWidth: receipt.paperWidth,
+        resolution: receipt.resolution,
+        opensDrawer: false,
+      },
+    }),
+    ...(invoice && { invoice: { kind: invoice.kind, id: invoice.id, name: invoice.name } }),
+  };
 }
 
 async function requireChoosable(
