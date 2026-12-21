@@ -194,17 +194,21 @@ it("exports only the frozen public block/allocation and consumption/approval wit
     expect(await crypto.subtle.verify("Ed25519", key, signature, new Uint8Array(bytes))).toBe(true);
   }
   const snapshot = resume.snapshotDocument("es");
-  expect(snapshot).toContain("A-S000001 / Facturas simplificadas (tickets)");
-  expect(snapshot).toContain("FF-S000001 / Facturas completas");
-  expect(snapshot).toContain("R-S000001 / Tickets rectificativos");
-  expect(snapshot).toContain("RF-S000001 / Facturas rectificativas");
+  const printed = new DOMParser().parseFromString(snapshot, "text/html");
+  expect(printed.querySelector(".public-signature")!.textContent).toBe(JSON.stringify(block));
+  const rows = printed.querySelector("article")!.textContent;
+  for (const { code } of block.payload.allocations[0]!.series) expect(rows).not.toContain(code);
+  expect(rows).toContain("Facturas simplificadas (tickets)");
+  expect(rows).toContain("Facturas completas");
+  expect(rows).toContain("Tickets rectificativos");
+  expect(rows).toContain("Facturas rectificativas");
   expect(snapshot).toContain("W1 / Producción");
   expect(snapshot).toContain("COPIA PÚBLICA");
   expect(snapshot).toContain("No sustituye al original");
   expect(snapshot).not.toContain("ORIGINAL PÚBLICO</h1>");
   const englishSnapshot = resume.snapshotDocument("en");
-  expect(englishSnapshot).toContain("R-S000001 / Corrective receipts");
-  expect(englishSnapshot).toContain("RF-S000001 / Corrective invoices");
+  expect(englishSnapshot).toContain("Corrective receipts");
+  expect(englishSnapshot).toContain("Corrective invoices");
   expect(() => resume.originalDocument("en")).toThrow("Custody material refused");
   await expect(resume.consume("allocation-1", "retry")).rejects.toMatchObject(refused);
   await expect(resume.verifyChecks(fileReceipt, paperReceipt)).rejects.toMatchObject(refused);

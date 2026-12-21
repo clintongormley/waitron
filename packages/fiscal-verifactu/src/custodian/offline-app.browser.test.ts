@@ -196,10 +196,10 @@ for (const theme of ["light", "dark"] as const)
       await expect
         .element(page.getByText(`Estado: ${labels[state]![1]}`, { exact: true }))
         .toBeVisible();
-      if (state === "ready")
-        expect(app!.shadowRoot!.textContent).toContain(
-          "A-S000001 / Facturas simplificadas (tickets)",
-        );
+      if (state === "ready") {
+        expect(app!.shadowRoot!.textContent).toContain("Facturas simplificadas (tickets)");
+        expect(app!.shadowRoot!.textContent).not.toContain("A-S000001");
+      }
       const spanish = await axe.run(app!);
       expect(
         spanish.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => n.target) })),
@@ -275,6 +275,9 @@ for (const theme of ["light", "dark"] as const)
     expect(documents[0]).toContain("Whoever holds this paper can sign.");
     await click("Print the one public original");
     expect(documents[1]).toContain("UNASSIGNED");
+    expect(documents[1]).toContain("Simplified invoices (tickets)");
+    expect(documents[1]).toContain("<th>Purpose</th>");
+    expect(documents[1]).not.toContain("A-S000001");
     expect(documents[1]).toContain("&lt;script&gt;");
     expect(documents[1]).not.toContain("<script>");
     expect(documents[1]).not.toContain(paper.split("\n")[7]!);
@@ -374,6 +377,9 @@ for (const theme of ["light", "dark"] as const)
     expect(JSON.parse(await downloaded())).toEqual(input.allocation.reservationEvidence.block);
     await click("Print snapshot");
     expect(documents.at(-1)).toContain("PUBLIC SNAPSHOT");
+    expect(documents.at(-1)).toContain("Simplified invoices (tickets)");
+    expect(documents.at(-1)).toContain("<th>Purpose</th>");
+    expect(documents.at(-1)!.split("</article>")[0]).not.toContain("A-S000001");
     expect(documents.at(-1)).not.toContain("PUBLIC ORIGINAL</h1>");
     await fill(el, "successor", "María");
     enter("successor");

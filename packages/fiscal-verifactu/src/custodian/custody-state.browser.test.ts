@@ -47,7 +47,9 @@ it("locks original issue before print outcome and never treats afterprint/cancel
   await session.createKit("Elena");
   const original = session.originalDocument("en");
   expect(original).toContain("PUBLIC ORIGINAL");
-  expect(original).toContain("A-S000001");
+  expect(original).toContain("Simplified invoices (tickets)");
+  expect(original).toContain("S000001");
+  expect(original).not.toContain("A-S000001");
   expect(original).toContain("UNASSIGNED");
   expect(original).toContain("event-1");
   expect(original).toContain("node-1");

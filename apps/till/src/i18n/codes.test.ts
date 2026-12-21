@@ -690,10 +690,10 @@ it("words each refusal cancelling a placed bill's receipt can meet, in both lang
 
 it("explains that a correction with no invoice series was not recorded, in both languages", () => {
   expect(codeMessage("series.no_corrective_for_node", "en")).toBe(
-    "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
+    "Waitron could not record the correction to the simplified invoice.",
   );
   expect(codeMessage("series.no_corrective_for_node", "es")).toBe(
-    "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
+    "Waitron no ha podido registrar la rectificación de la factura simplificada.",
   );
 });
 

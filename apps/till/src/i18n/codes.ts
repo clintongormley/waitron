@@ -717,14 +717,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta conta xa non está pendente de cobro",
   },
   "series.no_corrective_for_node": {
-    en: "This box has no invoice series for correcting simplified invoices. The correction was not recorded. This is a fault in Waitron.",
-    es: "Este servidor no tiene una serie para corregir facturas simplificadas. No se ha registrado la corrección. Es un fallo de Waitron.",
-    "ca-ES":
-      "El servidor no té cap sèrie de factures per corregir factures simplificades. No s’ha registrat la correcció. És un error de Waitron.",
-    "ca-ES-valencia":
-      "El servidor no té cap sèrie de factures per a corregir factures simplificades. No s’ha registrat la correcció. És un error de Waitron.",
-    "gl-ES":
-      "Non se rexistrou a corrección porque o servidor non ten unha serie para corrixir facturas simplificadas. É un fallo de Waitron.",
+    en: "Waitron could not record the correction to the simplified invoice.",
+    es: "Waitron no ha podido registrar la rectificación de la factura simplificada.",
+    "ca-ES": "Waitron no ha pogut registrar la rectificació de la factura simplificada.",
+    "ca-ES-valencia": "Waitron no ha pogut registrar la rectificació de la factura simplificada.",
+    "gl-ES": "Waitron non puido rexistrar a rectificación da factura simplificada.",
   },
   "sale.total_exceeds_simplified_limit": {
     en: "This order is over the limit for a simplified invoice.",
