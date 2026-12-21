@@ -102,6 +102,16 @@ it("puts the button under the title, lined up with it, when the line is too narr
   expect(control.left).toBeCloseTo(words.left, 0);
 });
 
+it("breaks a long unbroken word in the title inside the panel", async () => {
+  const { panel, title } = await mountPanel(true, 220);
+  title.textContent = "A".repeat(60);
+  const text = document.createRange();
+  text.selectNodeContents(title);
+  expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().right,
+  );
+});
+
 it("without an icon, gives the title the panel's only column", async () => {
   const { panel, icon, title, button } = await mountPanel(false);
   expect(icon).toBeNull();

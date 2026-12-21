@@ -43,6 +43,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex: 1 1 auto;
       min-inline-size: 0;
       margin: 0;
+      overflow-wrap: anywhere;
     }
 
     ${at} [data-danger-title] {

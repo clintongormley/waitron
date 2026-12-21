@@ -946,13 +946,14 @@ describe("a corrective the confirmation said is emailed", () => {
     answer: CloseAnswer,
     keep: string,
     phone = false,
+    contactName = ACME.contactName,
   ) {
-    const api = stubApi([{ ...ACME, payments }], {
+    const api = stubApi([{ ...ACME, contactName, payments }], {
       markNoShow: vi.fn().mockResolvedValue(answer),
     });
     const el = await mount(api);
     if (phone) {
-      await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
+      await page.getByRole("button", { name: `Booking actions: ${contactName}` }).click();
       await page.getByRole("button", { name: "No-show", exact: true }).click();
       await flush(el);
     } else await click(el, "no-show-bk-acme");
@@ -1022,6 +1023,34 @@ describe("a corrective the confirmation said is emailed", () => {
       expect(firstRow().getBoundingClientRect().top).toBeLessThan(rowTop);
     },
   );
+
+  it("at 390 px a long unbroken guest name wraps inside the not-sent notice, clear of its Close", async () => {
+    await page.viewport(390, 900);
+    const name = "A".repeat(48);
+    const el = await closeWith(
+      [EMAILED_S4],
+      { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }] },
+      "Keep €40.00",
+      true,
+      name,
+    );
+    const notice = listRefusal(el)!;
+    expect(notice.message).toBe(`Corrected receipt R/7 for ${name}: not sent`);
+    const slot = await vi.waitFor(() => {
+      const shown = notice.shadowRoot!.querySelector("[data-danger-title] slot");
+      expect(shown).not.toBeNull();
+      return shown!;
+    });
+    const text = document.createRange();
+    text.selectNodeContents([...slot.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!);
+    const words = text.getBoundingClientRect();
+    const close = notice.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
+    for (const box of [words, close]) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    }
+    expect(words.right).toBeLessThanOrEqual(close.left);
+  });
 
   it.each([390, 1280])(
     "at %i px the not-sent notice stays in view after closing a booking low on a scrolled list",
