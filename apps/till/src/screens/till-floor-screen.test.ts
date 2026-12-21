@@ -403,7 +403,7 @@ describe("till-floor-screen", () => {
     expect(el.shadowRoot!.querySelector('[data-table="t1"] [data-status]')).toBeNull();
   });
 
-  it("shows a 'Reservada HH:MM' chip on the list card when the table has a next reservation", async () => {
+  it("shows a reservation chip with the time on the list card when the table has a next reservation", async () => {
     const { el } = await mount({
       tables: [
         table({

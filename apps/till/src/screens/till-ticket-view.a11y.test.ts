@@ -28,7 +28,7 @@ const result: TillSaleResult = {
   lines: [
     { descriptions: { "es-ES": "Coffee" }, quantity: "2", gross: "3.00" },
     { descriptions: { "es-ES": "Ham" }, quantity: "0.32", gross: "6.40", parentLineNo: null },
-    { descriptions: { "es-ES": "Extra queso" }, quantity: "1", gross: "0.50", parentLineNo: 2 },
+    { descriptions: { "es-ES": "Extra cheese" }, quantity: "1", gross: "0.50", parentLineNo: 2 },
   ],
   tender: { method: "cash", change: "0.60" },
   qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345678&numserie=A%2F1",

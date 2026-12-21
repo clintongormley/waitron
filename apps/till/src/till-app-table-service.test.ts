@@ -3515,7 +3515,7 @@ describe("till-app table ordering: what Pay sends", () => {
         recipient: {
           taxId: "12345678Z",
           legalName: "Ana Morgan",
-          address: "Calle Mayor 1",
+          address: "1 Main Street",
           countryCode: "ES",
         },
       }),

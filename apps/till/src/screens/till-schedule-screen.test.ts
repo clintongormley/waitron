@@ -85,7 +85,7 @@ const absences: MyAbsence[] = [
 ];
 
 const staff: StaffMember[] = [
-  { personId: "me", displayName: "Yo" },
+  { personId: "me", displayName: "Me" },
   { personId: "col1", displayName: "Colleague" },
 ];
 
@@ -991,8 +991,8 @@ describe("till-schedule-screen", () => {
     await el.updateComplete;
 
     el.staff = [
-      { personId: "me", displayName: "Yo" },
-      { personId: "col2", displayName: "Otra" },
+      { personId: "me", displayName: "Me" },
+      { personId: "col2", displayName: "Other" },
       { personId: "col1", displayName: "Colleague" },
     ];
     await el.updateComplete;
@@ -1000,8 +1000,8 @@ describe("till-schedule-screen", () => {
     expect(submit.hasAttribute("disabled")).toBe(false);
 
     el.staff = [
-      { personId: "me", displayName: "Yo" },
-      { personId: "col2", displayName: "Otra" },
+      { personId: "me", displayName: "Me" },
+      { personId: "col2", displayName: "Other" },
     ];
     await el.updateComplete;
     expect(colleague.value).toBe("");

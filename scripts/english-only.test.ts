@@ -525,6 +525,7 @@ describe("the lists", () => {
       "apps/till/src/screens/till-ticket-view.a11y.test.ts",
       "apps/till/src/screens/till-ticket-view.test.ts",
       "apps/till/src/state/bill-unsent.test.ts",
+      "apps/till/src/state/floor-today.test.ts",
       "apps/till/src/state/printer-order.test.ts",
       "apps/till/src/till-app-boot-and-counter.test.ts",
       "apps/till/src/till-app-chain-handed-over.test.ts",

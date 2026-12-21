@@ -143,7 +143,7 @@ describe("dropAction", () => {
     setLocale("es");
     expect(dropAction([fixed], { tableId: "f", x: 30, y: 7, targetId: null })).toEqual({
       kind: "say",
-      message: "That table is fixed",
+      message: "Esa mesa está fija",
     });
   });
 
@@ -787,14 +787,14 @@ describe("tightName", () => {
 });
 
 describe("today's names on a drop and a group split", () => {
-  const garcia = (id: string, label: string, x: number, over: Partial<TableToday> = {}) =>
+  const morgan = (id: string, label: string, x: number, over: Partial<TableToday> = {}) =>
     table(id, label, {
       today: today({ placement: place(x, 0), joinId: "g", joinName: "Morgan birthday", ...over }),
     });
   const c6 = table("c6", "Counter 6", { today: today({ placement: place(20, 0) }) });
 
   it("lists all saved table names when seating at a named group", () => {
-    const zone = [garcia("c4", "Counter 4", 0, { fixed: true }), garcia("c5", "Counter 5", 4), c6];
+    const zone = [morgan("c4", "Counter 4", 0, { fixed: true }), morgan("c5", "Counter 5", 4), c6];
     expect(dropAction(zone, { tableId: "c6", x: 8, y: 0, targetId: "c5" })).toEqual({
       kind: "seat",
       tableId: "c6",
@@ -820,7 +820,7 @@ describe("today's names on a drop and a group split", () => {
     const seatedAt = (...ids: string[]) => {
       const p = party("p", ids);
       return (id: string, label: string, x: number, name: string | null = null) => {
-        const each = garcia(id, label, x, { name });
+        const each = morgan(id, label, x, { name });
         return ids.includes(id) ? { ...each, ...seatedBy(p) } : each;
       };
     };

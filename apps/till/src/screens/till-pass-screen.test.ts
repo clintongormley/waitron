@@ -2035,7 +2035,7 @@ describe("A773 pass screen: a till's configured Pass, its extras and portions", 
 
   it.each<[string, Partial<PassCardItem>]>([
     ["another state", { state: "ready", phase: "ready" }],
-    ["another station", { stationName: "Grill" }],
+    ["another station", { stationName: "Fryer" }],
     ["another extra", { modifiers: [{ name: "Cheese" }] }],
     ["another note", { note: "no salt" }],
     ["a measure", { qty: "200.000", unitName: { "en-GB": "ml" }, soldInEach: false }],

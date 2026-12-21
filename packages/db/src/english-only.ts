@@ -10,7 +10,6 @@ import { DASHBOARD_WIDGET_KEEPS } from "./english-only-dashboard-widgets-keeps.j
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 import { SETUP_KEEPS } from "./english-only-setup-keeps.js";
-import { TILL_SCREEN_KEEPS } from "./english-only-till-screens.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
   "fiscal-verifactu",
@@ -627,7 +626,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 18,
   },
-  ...TILL_SCREEN_KEEPS,
   "apps/till/src/state/bill-unsent.test.ts": { reason: SPANISH_SCREEN_WORDING, findings: 1 },
   "apps/till/src/till-app-boot-and-counter.test.ts": {
     reason: SPANISH_SCREEN_WORDING,

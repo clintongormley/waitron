@@ -90,9 +90,9 @@ describe("per-answer receipt presentation", () => {
     const article = () => el.shadowRoot!.querySelector("article")!;
     const lines = () => [...article().querySelectorAll("p")].map((row) => row.textContent!.trim());
     expect(article().textContent).toContain("Terrace");
-    el.result = { ...facts, receiptPreview: [line("Dining room"), line("Gracias")] };
+    el.result = { ...facts, receiptPreview: [line("Dining room"), line("Thank you")] };
     await el.updateComplete;
-    expect(lines()).toEqual(["Dining room", "Gracias"]);
+    expect(lines()).toEqual(["Dining room", "Thank you"]);
     el.result = { ...facts, receiptPreview: [line("Filed Legal SL")] };
     await el.updateComplete;
     expect(lines()).toEqual(["Filed Legal SL"]);
