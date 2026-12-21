@@ -19,8 +19,55 @@
 - 17 Dec drawing review. Put the small outlined **Record confirmed outcome** button and the **Restored bill** line in `widgets/bill-payments-list.ts` itself. Keep **Pay** available while the card has no answer and the bill still has a balance.
 - On **Paid**, use the part-paid screen’s sizing for **Back** so the Spanish label fits at 390 px.
 
-## One pull request · 3 hours · about 320 product lines including translations and guides, 300 test lines
+## One pull request · 3 hours · about 480 product lines and 450 test lines
+
+**21 December forecast, 16:27.** Allow 70 product lines for lookup and original delivery,
+140 for shared confirmation and the handheld route, 210 for till controls and delivery,
+and 60 for translations and guides. Tests include 117 lines for lookup and delivery,
+2 for support, about 150 for server checks and 180 for the till.
+
+**Watcher decisions, 21 December, Lane I questions, 15:48–16:15.** These supersede the original
+counted-card case. Exclude bills with an emergency-switch fingerprint on read
+and write. Test that a counted card with a provider record stays protected (frame 06).
+Keep Pay live (frame 01) and test both refusals, while the card is unresolved and
+while the old-box question is unanswered.
+
+For frame 05, show “printed” only after confirmed printing. If the original till lacks
+a printer, offer Print and Email on the confirming handheld for the undelivered
+original without changing the issuing device. Test both advance and final receipts.
+Use the existing bill routes for the final receipt. Only on **Received**, in the
+confirmation transaction, call `recordRestoredAdvance` for the eligible card.
+For an advance with no delivery, use `recordUnsentInvoiceDelivery` with a distinct
+internal request key. Require that key and an outstanding original before allowing
+`enqueueOriginalReceipt` or `requestEmailDelivery` through the existing device and
+zone checks. Test an ordinary advance restored later and an already queued original.
+Keep ordinary reprints and email rules unchanged. Lane L reviews delivery. The owner lands.
 
 1. **Build the restored-bill step first.** Start with failing tests in `till-app-{find-bill-pay,handheld-pay}.test.ts` and `find-bill-bills.test.ts`. Keep eligible bills reachable in `find-bill-bills.ts`. Open the selected card through `screens/{found-bill-opening,till-find-bill-screen}.ts`. Use `overrideToCheck(…, checkedAnyway = true)` (`pin-check-ahead.ts:55`) to ask even a signed-in manager for their PIN. Add no new PIN check. Check Cancel, two cards, no reader, another device and balance refresh.
-2. Move Dashboard confirmation (`payments-resolution-routes.ts:552–599`) into one function shared with `bill-payments-api.ts`. Reuse the `payments-api.ts` ownership check. Recheck authority, ownership, clock and state at write. Test shared refusals once in `payments-api.stuck.test.ts`. Connect till `api/payments-api.ts` to the new route. In `bill-payments-api.test.ts` test only what the till route adds — `payment.take`, device and zone access, exact bill and card, and the `hardware.manage` PIN (`approver-pin.ts`, `authorizeByPin`). Rerun profile and zone guards.
-3. **Fiscal effect.** Use 3b’s `completeBillPayment` and `failBillPayment` with the manager and required note. **Received** can issue an advance or final invoice. Draw and test print or email for any new document (`screens/ticket-delivery.ts` and its test). For a counted card, check that the receipt is issued only once and **Not charged** restores the shortfall in A2092’s notice and Find a bill. Update `guide/{en,es}/table-service.md` and `docs/backlog.md`.
+2. Share Dashboard confirmation (`payments-resolution-routes.ts:552–599`) with a route beside `bill-payments-api.ts`. Reuse the `payments-api.ts` ownership check. Recheck authority, ownership, clock and state at write. Test shared refusals once in `payments-api.stuck.test.ts`. Connect till `api/payments-api.ts` to the new route. In `bill-payments.card.test.ts` test only what the till route adds — `payment.take`, device and zone access, exact bill and card, and the `hardware.manage` PIN (`approver-pin.ts`, `authorizeByPin`). Rerun profile and zone guards.
+3. **Fiscal effect.** Use 3b’s `completeBillPayment` and `failBillPayment` with the manager and required note. **Received** can issue an advance or final invoice. Draw and test print or email for any new document (`screens/ticket-delivery.ts` and its test). Check the balance in Find a bill after **Not charged**. Update `guide/{en,es}/table-service.md` and `docs/backlog.md`.
+
+Land-check:
+product: 400-480
+tests: 350-450
+files:
+- apps/server/src/bill-payments*.ts
+- apps/server/src/payments*.ts
+- apps/server/src/find-bill-bills*.ts
+- apps/server/src/receipt-undelivered.ts
+- apps/server/src/transaction-receipt-api.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/api/*payments*.ts
+- apps/till/src/api/client*.ts
+- apps/till/src/api/find-bill*.ts
+- apps/till/src/i18n/strings*.ts
+- apps/till/src/i18n/strings/*.ts
+- apps/till/src/widgets/bill-payments-list.ts
+- apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/src/screens/*bill*.ts
+- apps/till/src/screens/ticket-delivery*.ts
+- apps/till/src/till-app-find-bill-pay*.test.ts
+- apps/till/src/till-app-handheld-pay*.test.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-17-i-a2023-handheld-outcome.md
