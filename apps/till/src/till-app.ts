@@ -3547,7 +3547,6 @@ export class TillApp extends LitElement {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
-      billPaying: () => app.billPaying,
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -3582,7 +3581,6 @@ export class TillApp extends LitElement {
       onBackToCounter: (...args) => app.#onBackToCounter(...args),
       onTabSelect: (...args) => app.#onTabSelect(...args),
       releaseCounterOrder: (...args) => app.#releaseCounterOrder(...args),
-      billPayingNow: (...args) => app.#billPayingNow(...args),
       closeBillPaying: (...args) => app.#closeBillPaying(...args),
       paymentSlip: (...args) => app.#payViews.paymentSlip(...args),
       takesCash: (...args) => app.#takesCash(...args),
@@ -4771,6 +4769,7 @@ export class TillApp extends LitElement {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
+      updateFoundBalance: (balance) => app.#opening.updateFoundBalance(balance),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),

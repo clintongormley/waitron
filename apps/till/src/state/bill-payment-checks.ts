@@ -89,6 +89,7 @@ interface Host {
   flushNote(): Promise<boolean>;
   splitOpen(): boolean;
   scheduleRefresh(): void;
+  updateFoundBalance(balance: BillBalance): void;
   sayBillPayments(amount: string): void;
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
@@ -116,7 +117,7 @@ export class BillPaymentChecks {
     private readonly shared: Shared,
     private readonly host: Host,
   ) {}
-  private get billPaying(): BillPaying | null {
+  get billPaying(): BillPaying | null {
     return this.shared.billPaying();
   }
   private set billPaying(open: BillPaying) {
@@ -494,6 +495,11 @@ export class BillPaymentChecks {
    * answered, or the counter's order into the basket with the held orders. Nothing is read once the
    * waiter has left the order. */
   async rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void> {
+    if (open.found) {
+      if (balance && open.visit === this.actions.operatorSession)
+        this.host.updateFoundBalance(balance);
+      return;
+    }
     if (open.surface === "counter") {
       if (!this.host.hasLeftCounterOrder(open.billId, open.visit)) {
         await this.host.placement.reloadCounterOrder(open.billId, open.visit);

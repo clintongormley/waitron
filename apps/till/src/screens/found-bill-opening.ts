@@ -35,7 +35,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { BillBalance, TillSaleResult, ShownInvoice } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -142,8 +142,6 @@ interface FoundBillOpeningHost {
   onBackToCounter(): void;
   onTabSelect(key: string, fromHistory: boolean, replace: boolean, counterFloor: boolean): void;
   releaseCounterOrder(id: string): void;
-  billPaying(): BillPaying | null;
-  billPayingNow(id: number): BillPaying | null;
   closeBillPaying(): void;
   paymentSlip(id: string, paymentId: string): PaymentSlipAction | undefined;
   takesCash(): boolean;
@@ -856,7 +854,7 @@ export class FoundBillOpening {
   }
 
   async openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {
-    if (this.host.billPayingNow(open.id) === null) return;
+    if (this.host.paymentChecks().billPaying?.id !== open.id) return;
     const origin = this.host.drill;
     this.host.closeBillPaying();
     this.releaseFoundCounterBill(open);
@@ -917,6 +915,27 @@ export class FoundBillOpening {
       void this.#openBillPay(current.row, current.session, true);
   }
 
+  updateFoundBalance(balance: BillBalance): void {
+    const bill = this.host.collectionBill();
+    if (!this.host.findingBill() || bill?.workingOrderId !== balance.workingOrderId) return;
+    // A reader hold reduces what Pay can take, but the guest still owes it until counted or received.
+    let stillOwed = balance.outstanding;
+    for (const payment of balance.payments) {
+      if (payment.state === "pending" && !payment.readerChoice)
+        stillOwed = moneyPlus(stillOwed, payment.applied);
+    }
+    if (stillOwed === bill.stillOwed || compareDecimal(decimal(stillOwed), decimal("0")) <= 0)
+      return;
+    const deferred = bill.deferred;
+    this.host.setCollectionBill({
+      ...bill,
+      stillOwed,
+      ...(deferred && {
+        deferred: { ...deferred, bill: { ...deferred.bill, outstanding: stillOwed } },
+      }),
+    });
+  }
+
   collectionWindow() {
     const h = this.host;
     if (!h.findingBill()) return nothing;
@@ -938,7 +957,7 @@ export class FoundBillOpening {
           );
         }}
         .bill=${bill}
-        .behindPay=${(h.wholePay().presentedNow()?.found === true || h.billPaying()?.found !== undefined) && h.panelInset() > 0}
+        .behindPay=${(h.wholePay().presentedNow()?.found === true || h.paymentChecks().billPaying?.found !== undefined) && h.panelInset() > 0}
         .unconfirmed=${bill !== null && h.unansweredWholePayments.has(bill.workingOrderId)}
         .takesCash=${h.takesCash()}
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}

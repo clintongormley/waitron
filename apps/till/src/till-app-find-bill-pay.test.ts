@@ -3898,10 +3898,24 @@ it("Find a bill retries a lost cash share on S/101 with the same submission id",
         ?.disabled,
     ).toBe(true);
   }
+  const payment = paymentOf({
+    submissionId: original.submissionId,
+    applied: "60.00",
+    tendered: "60.00",
+    change: "0.00",
+  });
+  takeBillPayment.mockResolvedValue({
+    outcome: "received",
+    payment,
+    balance: { ...balance, received: "60.00", outstanding: "60.00", payments: [payment] },
+  });
   const sends = takeBillPayment.mock.calls.length;
   windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
   await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
   expect(windowOf(el)?.behindPay).toBe(true);
   await press(el, "[data-pay-confirm]");
   await expect.poll(() => takeBillPayment.mock.calls[sends]?.[1]).toEqual(original);
+  await expect
+    .poll(() => windowOf(el)?.shadowRoot?.querySelector("strong")?.textContent)
+    .toContain(money("60.00"));
 });
