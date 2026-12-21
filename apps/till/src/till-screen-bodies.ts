@@ -363,7 +363,6 @@ export class TillScreenBodies {
           .openingTable=${this.options.barFloor().find(({ id }) => id === this.options.openingTableId())}
           .menuFirstRead=${this.options.openingHost.tableMenuFirstRead()}
           .retryMenuRead=${this.options.tableOpener().retryMenuRead}
-          .backLabelKey=${this.options.openingHost.activeTabKey() === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.options.bill.tabLines}
           .linesRead=${this.options.tableReads().linesRead}
