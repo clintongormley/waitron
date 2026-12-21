@@ -1,0 +1,164 @@
+# Módulos
+
+## Configura un provedor de pagamentos con tarxeta {#set-up}
+
+Abre **Módulos** en Sistema para configurar un provedor de pagamentos con tarxeta.
+
+Escolle a fila do provedor ou a frecha ›. Se a fila ten menú, tamén podes escoller **Configura**.
+Introduce as credenciais e escolle **Garda**. Con **Cancela** descartas os cambios.
+Para non perder o sitio na lista, abre a ligazón do provedor noutra lapela. Tamén podes copiar
+a ligazón da fila ou da acción **Configura**. Consulta o estado de cada lector en
+[Lectores de tarxetas](card-readers.md#offline-unknown). Para os pagamentos sen rematar,
+abre **Comproba os pagamentos con tarxeta** en **Vendas e impostos**.
+
+Os filtros **Activado**, **Desactivado** e **Todos** amosan o estado do módulo con independencia
+da súa configuración. **Engade un módulo** amosa os módulos desactivados na mesma lista.
+Escolle **Todas as categorías** para ver todos os módulos opcionais.
+
+## Ofrece propinas {#payment-settings}
+
+Se configuraches o local desde cero con Pagamentos activado, as propinas están activadas,
+tamén en Demostración. Para cambialo, abre **Axustes do local → Local** e busca **Pagamentos**.
+Cambia **Ofrece propinas no punto de venda** e escolle **Garda**. Coas propinas activadas,
+introduce ata tres porcentaxes en **Propinas suxeridas**. As iniciais son 5 %, 10 % e 15 %.
+Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentaxe.
+O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
+quedan gardadas para a próxima vez.
+
+## Desconecta un provedor de pagamentos con tarxeta {#disconnect-provider}
+
+Para borrar as credenciais gardadas, escolle **Desconecta** no menú da fila do provedor
+en Módulos e confirma en **Queres desconectar este provedor?**. Primeiro elimina os seus
+lectores en [Lectores de tarxetas](card-readers.md#remove). Non podes desconectar un provedor
+con lectores activados.
+
+## Activa ou desactiva un provedor de pagamentos con tarxeta {#provider-state}
+
+Como administrador, escolle **Desactiva** no menú da fila do provedor e confirma.
+Primeiro elimina os seus lectores en [Lectores de tarxetas](card-readers.md#remove).
+Se non podes desactivalo, a mensaxe indica que lectores seguen activos e inclúe unha ligazón
+á páxina. Ao desactivalo, consérvanse as credenciais para pagamentos e devolucións anteriores.
+
+Para volver engadir lectores, escolle **Desactivado** ou **Todos**, preme **Activa** e confirma.
+**Configurado** indica se as credenciais están gardadas, independentemente de **Activado**.
+
+## Activa ou desactiva Reservas {#bookings-state}
+
+Como administrador, escolle **Desactiva** ou **Activa** no menú da fila de Reservas e confirma.
+**Á espera do reinicio** indica que o cambio quedou gardado. Abre **Estado do servidor**
+en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
+Os puntos de venda volven conectarse. Comproba e repite os envíos ás estacións que interrompese
+o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
+
+Se o servidor principal falla varias veces ao iniciar, a páxina de recuperación permite
+desactivar Reservas e volver iniciar o servidor. En inglés, escolle **Switch Bookings off and start again**.
+Abre o enderezo seguro e introduce o contrasinal dunha conta de administración activa
+ou escolle **Stop** para deixalo como está.
+Un administrador sen contrasinal non pode usar esta opción de recuperación.
+
+## Rexistra o pagamento dunha reserva {#booking-payment-record}
+
+Se unha empresa paga a reserva por transferencia antes do día reservado, rexistra o pagamento
+na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo na
+impresora de tíckets ou de facturas do local se hai unha escollida
+([Impresoras do local](printers.md#venue-printers)). O día da reserva, o persoal desconta
+o pagamento da conta da mesa para non cobralo outra vez
+([Desconta o pagamento dunha reserva](table-service.md#booking-payment)).
+Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
+
+En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
+Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
+en **Data de cobramento**, o día en que chegou a transferencia, que non pode ser posterior a hoxe.
+Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
+do custo da comida. Ningún dos dous vén marcado. Escolle **Tícket** ou **Factura completa**.
+Para a factura completa, indica o nome, o número fiscal, o enderezo e o país da empresa.
+Escolle **Rexistra o pagamento**.
+
+O tícket ou a factura leva a data do rexistro e unha liña coa data da reserva e o número
+de comensais. Aplícase o tipo de IVE do consumo no local do día en que chegaron os cartos.
+Se chegaron un día anterior, o rexistro enviado á Axencia Tributaria indica ese día como data
+da operación. Se cambias a reserva de día, a liña conserva a data que tiña ao rexistrar
+o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
+Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
+
+Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento.
+Cando deixa de estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu
+en efectivo ou se se descontaron dunha conta. Se tes acceso a **Facturas**, abre o número
+para ver o documento sobre a lista da data de emisión. Podes abrilo noutra lapela para
+non perder o sitio en **Reservas**.
+
+Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo que introduzas.
+Nun móbil, escolle o documento polo número no menú da fila da reserva.
+
+Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
+como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
+para conservar os cartos ou **Devolver en efectivo** para rexistrar a devolución en efectivo.
+Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
+o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba.
+
+Nese caso, **Non se presentou** e **Cancela** requiren **Emite tíckets e facturas rectificativas**
+ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e conserva as opcións.
+Volve escoller unha para iniciar sesión como alguén que os teña. Waitron aplicará esa opción.
+
+A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
+imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura
+completa ([Impresoras do local](printers.md#venue-printers)). Se non se pode enviar nin imprimir
+así, queda sen enviar. En **Busca unha conta ou tícket** no punto de venda podes imprimila
+ou enviar por correo unha corrección de factura
+([Busca unha conta ou tícket](table-service.md#find-a-bill)).
+
+En **Descarga para a asesoría (XLSX)**, en **Vendas e cobramentos**, mira a fila da rectificación
+en vez da do orixinal. **Kept as compensation (EUR)** indica o que conservaches sen IVE,
+**VAT the customer could ask back (EUR)** indica ese IVE e **Refunded to the customer (EUR)**
+indica o que devolviches.
+
+## Activa ou desactiva Pagamentos ou a normativa laboral española {#module-state}
+
+Como administrador, escolle **Desactiva** ou **Activa** no menú da fila do módulo e confirma.
+**Á espera do reinicio** indica que a elección quedou gardada. Abre **Estado do servidor**
+en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
+Comproba e repite os envíos ás estacións que interrompese o reinicio.
+
+Antes de desactivar Pagamentos, elimina os lectores de cada provedor de tarxetas e desactiva
+todos os provedores. Tras o reinicio podes seguir cobrando en efectivo e anotando os pagamentos
+con tarxeta feitos noutro datáfono. Seguen dispoñibles os pagamentos anteriores, as devolucións
+e as comprobacións de pagamentos. Para volver engadir lectores, activa Pagamentos,
+reinicia o servidor e activa o provedor.
+
+Coa normativa laboral española desactivada podes seguir planificando quendas e rexistrando
+a xornada. As comprobacións da normativa española e a exportación do rexistro horario para España
+non estarán dispoñibles ata que actives o módulo e reinicies o servidor. A descarga de datos
+persoais conserva as fichaxes en `clock-entries.json`. Mentres o módulo estea desactivado,
+omite os ficheiros `time-record.pdf` e `time-record.xlsx` en formato español.
+
+## Comproba as devolucións de pedidos abandonados {#abandoned-refunds}
+
+Se un cliente marcha despois dun cobramento con SumUp, abre **Comproba os pagamentos con tarxeta**
+en **Vendas e impostos** e revisa **Devolucións de pedidos abandonados**.
+Waitron tenta devolver o importe íntegro unha soa vez se SumUp identifica o pagamento como teu,
+o importe coincide e non consta ningunha devolución. Se cobraches no lector fóra de Waitron,
+o pagamento queda para que o comprobes.
+
+**Devolución confirmada** indica que en SumUp consta a devolución íntegra. Se non hai confirmación,
+comproba en SumUp a data do cobramento, a referencia e o importe antes de facer alí a devolución
+para non devolver os cartos dúas veces. Revisa esta lista aínda que siga aberto un aviso
+de pagamento anterior en Alertas.
+
+## Resolve un pagamento con tarxeta retido {#resolve-held-payment}
+
+En **Vendas e impostos**, abre **Comproba os pagamentos con tarxeta** e busca o pagamento en
+**Pagamentos retidos: liquidados por outro importe**. Usa o número do pedido e o nome da conta
+para localizalo. Para unha entrega pagada que xa se entregou ou cuxa mesa se eliminou,
+busca o lugar rexistrado. Comproba no panel do provedor canto se lle cobrou ao cliente
+e canto conservas.
+
+- **Devolveuse.** Devolve o importe retido no panel do provedor e confirma alí a devolución.
+- **Anotouse nunha conta.** Volve marcar os pratos nunha conta nova nun punto de venda
+  cuxo perfil permita cobrar noutro datáfono. Para rexistrar o cobramento existente,
+  escolle **Tarxeta** ou **Outro datáfono**. Escolle **Pagado fóra de Waitron** se aparece.
+  Aplica o importe que o provedor confirme que conservas, ata o total debido.
+  Deixa pendente o saldo sen pagar ou cóbrao á parte. Se sobra algo, compróbao co provedor
+  antes de rexistrar o resultado. Non volvas cobrar na tarxeta.
+
+No pagamento retido, escolle **Rexistra o resultado** e indica o que fixeches.
+Engade unha nota se che resulta útil, introduce o PIN de responsable e escolle **Rexistra**.

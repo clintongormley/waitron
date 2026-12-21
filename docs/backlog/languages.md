@@ -17,6 +17,10 @@ their full text.
 - **Galician for Setup and Dashboard release checks (A2064).** Check first setup,
   Dashboard sign-in, a saved setting and language changes in the
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
+  The [Galician guide previews](../superpowers/plans/2026-12-21-k-a2218-galician-guides.md)
+  include Devices, Card readers, Printers, Modules, Email and About Waitron. Check Setup’s
+  link to `email#test-results` when Galician is selectable. Match the Modules guide to the
+  recovery buttons and accountant workbook headings when those have Galician wording.
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
   The shared table's default loading, expand, collapse and select words, and its search box's
