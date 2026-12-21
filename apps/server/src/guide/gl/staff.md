@@ -199,7 +199,7 @@ Se non se cargan o plan ou os roles do persoal, escolle **Téntao de novo** no e
 
 Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en bloques tenues. Ao debuxar un bloque, comezas un plan propio para a data a partir dos bloques que xa ves. Abre o menú **⋯** da data e escolle **Segue a tempada** para recuperar o plan da tempada ou **Borra** para quitar o persoal dese día. Se copias unha data que segue a tempada, cada data seleccionada seguirá a súa propia tempada.
 
-Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio do día nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
+Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio da xornada comercial nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
 
 Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa a data e as horas de cada quenda da solicitude. Se unha quenda remata ao día seguinte, verás **(+1)** a carón da hora de saída. Podes ver as mesmas horas antes de aceptar unha oferta en **O meu horario** no punto de venda ou no panel.
 
