@@ -3469,7 +3469,10 @@ Use `warningStrip({ fill: "warning", icon: "calendar", text })` from
 The strip balances long lines and keeps its pale background even on a floor map.
 Include `tableWarningBandStyles` in the host’s styles and wrap the strips in
 `.table-warning-bands` to space them 8 px apart. Omit the optional answers and bill link
-to keep the strip informational. See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
+to keep the strip informational. After Join, wrap each booking strip or failed read in
+`dismissibleWarning(content, close)` from the same file. Give only the booking message
+`role="status"`. The ✕ returns keyboard focus to the host screen and calls `close`.
+See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
 
 ### Guest count (till)
 

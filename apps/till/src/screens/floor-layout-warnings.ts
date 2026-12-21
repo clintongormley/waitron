@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { bookingWarning } from "../widgets/seat-dialog.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
-import { t } from "../i18n/t.js";
+import { dismissibleWarning } from "../widgets/table-status.js";
 import { floorLayoutBanner } from "./till-floor-map-panel.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -84,14 +84,26 @@ export class JoinWarnings {
       }
       if (this.#current !== current || !current()) return;
       if (result !== undefined && !result?.warnings.length) return this.clear();
+      let remaining = result?.warnings;
       this.#notice = () =>
-        html`<div class="table-warning-bands" role=${result ? "status" : nothing}>
-          ${result ? result.warnings.map(bookingWarning) : firstReadNotice({ failed: "seat.bookings_failed" }, read, true)}
-          <div>
-            <wt-button variant="secondary" @click=${() => this.clear()}
-              >${t("table.submitted_close")}</wt-button
-            >
-          </div>
+        html`<div class="table-warning-bands">
+          ${
+            remaining
+              ? remaining.map((warning) =>
+                  dismissibleWarning(
+                    html`<div role="status">${bookingWarning(warning)}</div>`,
+                    () => {
+                      remaining = remaining!.filter((row) => row !== warning);
+                      if (remaining.length) this.update();
+                      else this.clear();
+                    },
+                  ),
+                )
+              : dismissibleWarning(
+                  firstReadNotice({ failed: "seat.bookings_failed" }, read, true),
+                  () => this.clear(),
+                )
+          }
         </div>`;
       this.update();
     };

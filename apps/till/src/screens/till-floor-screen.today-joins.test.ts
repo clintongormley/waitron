@@ -224,7 +224,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(api.getSeatBooking).not.toHaveBeenCalled();
     api.getSeatBooking.mockResolvedValue({
       booking: null,
-      warnings: [{ guestName: "Garcia", tableLabel: "2", time: "21:30" }],
+      warnings: [
+        { guestName: "Garcia", tableLabel: "2", time: "21:30" },
+        { guestName: "Smith", tableLabel: "1", time: "22:00" },
+      ],
     });
     answer();
     await settle(el);
@@ -233,6 +236,16 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await vi.waitFor(() =>
       expect(el.renderRoot.textContent).toContain("Booking “Garcia” starts on 2 at 21:30."),
     );
+    const close = el.renderRoot.querySelector<HTMLElement>(
+      '.table-warning-bands wt-icon-button[icon="close-thin"]',
+    );
+    expect(close).toBeTruthy();
+    close!.focus();
+    close!.click();
+    await settle(el);
+    expect(el.renderRoot.textContent).not.toContain("Garcia");
+    expect(el.renderRoot.textContent).toContain("Smith");
+    expect(el.matches(":focus")).toBe(true);
     expect(refusal(el)).toBeNull();
   });
 
@@ -563,7 +576,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
       await settle(el);
       if (change === "move") {
         expect(el.renderRoot.textContent).toContain("Garcia");
-        el.renderRoot.querySelector<HTMLElement>('[role="status"] wt-button')!.click();
+        el.renderRoot.querySelector<HTMLElement>(".table-warning-bands wt-icon-button")!.click();
         await el.updateComplete;
       }
       expect(el.renderRoot.textContent).not.toContain("Garcia");
