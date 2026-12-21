@@ -23,7 +23,7 @@ export const beer: TillProduct = {
   menuItemId: "offer-beer",
   menuId: "menu-table",
   name: "Beer",
-  customerName: { es: "Cerveza de barril" },
+  customerName: { es: "Draught beer" },
   pricingUnit: "each",
   unitPrice: "3.00",
   category: null,
@@ -37,22 +37,22 @@ const cookedList: OfferedModifier = {
   kind: "options",
   id: "list-cooked",
   name: "Doneness",
-  customerName: { es: "Punto carta" },
-  kitchenName: "Punto KDS",
+  customerName: { es: "Doneness menu" },
+  kitchenName: "Doneness KDS",
   defaultLabelId: "label-medium",
   labels: [
     {
       id: "label-rare",
       name: "Rare",
-      customerName: { es: "Poco hecha carta" },
-      kitchenName: "Poco hecha KDS",
+      customerName: { es: "Rare menu" },
+      kitchenName: "Rare KDS",
       available: true,
     },
     {
       id: "label-medium",
       name: "Medium",
-      customerName: { es: "Al punto carta" },
-      kitchenName: "Al punto KDS",
+      customerName: { es: "Medium menu" },
+      kitchenName: "Medium KDS",
       available: true,
     },
   ],
@@ -62,7 +62,7 @@ const extrasList: OfferedModifier = {
   kind: "extras",
   id: "list-extras",
   name: "Extras",
-  customerName: { es: "Extras carta" },
+  customerName: { es: "Extras menu" },
   kitchenName: "Extras KDS",
   minPicks: 0,
   maxPicks: null,
@@ -70,7 +70,7 @@ const extrasList: OfferedModifier = {
     {
       presentation: {
         name: "Bacon",
-        customerName: { es: "Bacon carta" },
+        customerName: { es: "Bacon menu" },
         kitchenName: "Bacon KDS",
         variantName: null,
         variantCustomerName: null,
@@ -88,7 +88,7 @@ const extrasList: OfferedModifier = {
       },
       productId: "p-bacon",
       name: "Bacon",
-      customerName: { es: "Bacon carta" },
+      customerName: { es: "Bacon menu" },
       kitchenName: "Bacon KDS",
       price: "1.00",
       maxQuantity: 3,
@@ -112,7 +112,7 @@ export const ham: TillProduct = {
   ...beer,
   id: "jamon",
   menuItemId: "offer-jamon",
-  name: "Jamón",
+  name: "Ham",
   pricingUnit: "weight",
   unitPrice: "20.00",
 };
@@ -124,7 +124,7 @@ export function menuOf(
   section?: (product: TillProduct) => string | undefined,
 ) {
   return servedMenus(
-    [{ id: "menu-table", name: "Carta", isDefault: true, versionId: "menu-table-v1" }],
+    [{ id: "menu-table", name: "Table menu", isDefault: true, versionId: "menu-table-v1" }],
     offered.map((product) => {
       const placed = section?.(product);
       return {

@@ -82,8 +82,8 @@ function product(key: string, name: string, unitPrice: string): TillProduct {
   };
 }
 
-const coffee = product("cafe", "Café solo", "1.50");
-const croquettesDish = product("croquetas", "Croquetas", "7.80");
+const coffee = product("cafe", "Flat white", "1.50");
+const croquettesDish = product("croquettes", "Croquettes", "7.80");
 // Two stations, so each line offers Make at… as it does on a venue with a kitchen and a bar.
 const stations: Station[] = [
   {
@@ -207,10 +207,10 @@ async function placement(el: HTMLElement): Promise<Record<string, string>> {
 
 const allWhole = Object.fromEntries(
   [
-    "Café solo price",
-    "Café solo row",
-    "Croquetas\u00a0×\u00a015 price",
-    "Croquetas\u00a0×\u00a015 row",
+    "Flat white price",
+    "Flat white row",
+    "Croquettes\u00a0×\u00a015 price",
+    "Croquettes\u00a0×\u00a015 row",
     "total",
     "pay button",
   ].map((name) => [name, "whole"]),
@@ -497,8 +497,8 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   expect(root.querySelector("till-basket")).toBeVisible();
   await expect.element(sheet).not.toBeVisible();
   expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-    ["Café solo", "2"],
-    ["Croquetas", "5"],
+    ["Flat white", "2"],
+    ["Croquettes", "5"],
   ]);
 });
 
@@ -510,20 +510,20 @@ const countedDishSizes = [
   [1280, 800],
 ];
 it.each(countedDishSizes)(
-  "draws the whole name of a counted Spanish dish on a %i × %i Counter",
+  "draws the whole name of a counted dish on a %i × %i Counter in Spanish",
   async (width, height) => {
     const screen = (await mountCounter(width, height, "2")) as TillCounterScreen;
     setLocale("es-ES");
-    const hamburger = product("burger", "Hamburguesa", "13.50");
+    const hamburger = product("burger", "Cheeseburger", "13.50");
     screen.products = [
       coffee,
       hamburger,
       croquettesDish,
-      product("salad", "Ensalada de tomate", "6.00"),
-      product("patatas", "Patatas bravas", "7.45"),
-      product("tart", "Tarta de queso", "6.35"),
-      product("water", "Agua", "1.50"),
-      product("lemonade", "Limonada", "3.25"),
+      product("salad", "Tomato salad", "6.00"),
+      product("potatoes", "Spicy potatoes", "7.45"),
+      product("tart", "Cheesecake", "6.35"),
+      product("water", "Water", "1.50"),
+      product("lemonade", "Lemonade", "3.25"),
     ];
     screen.menus = servedMenus(
       [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
@@ -544,9 +544,9 @@ it.each(countedDishSizes)(
     await inPhoneFont(screen);
     const name = [
       ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
-    ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;
+    ].find((tile) => tile.textContent?.trim() === "Cheeseburger")!;
     expect(name).toBeVisible();
-    const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Hamburguesa")!;
+    const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Cheeseburger")!;
     expect(textRects(word)).toHaveLength(1);
     await expect
       .poll(() =>
@@ -590,7 +590,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const screen = (await mountCounter(844, 390, "2")) as TillCounterScreen;
   setLocale("es-ES");
   screen.counterFloor = true;
-  screen.zoneName = "Bar de abajo";
+  screen.zoneName = "Downstairs bar";
   screen.orderFlow = "ticket_then_pay";
   screen.service = { ...screen.service!, periodName: "Lunch" };
   await inTillShell(screen);
@@ -729,7 +729,7 @@ it("centres a menu tile's dish options over the order on a 1920 × 1080 Counter,
   const browser = inShadow(el, "till-menu-browser");
   await userEvent.click(
     [...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]')].find((tile) =>
-      tile.textContent!.includes("Croquetas"),
+      tile.textContent!.includes("Croquettes"),
     )!,
   );
   await expect.poll(() => browser.shadowRoot!.querySelector("till-modifier-picker")).not.toBeNull();
@@ -764,7 +764,7 @@ it("keeps a short dish name in one line in the upright 800 px Counter ticket", a
   expect(textRects(inShadow(tender, '[data-foot="send"]'))).toHaveLength(1);
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   const name = inShadow(basket, '[data-draft-row="1"] .product-name');
-  expect(name.textContent?.trim()).toBe("Croquetas");
+  expect(name.textContent?.trim()).toBe("Croquettes");
   expect(textRects(name)).toHaveLength(1);
   await userEvent.click(inShadow(basket, '[data-draft-row="1"]'));
   const options = basket.querySelector("[data-draft-open-options]")!;
@@ -929,7 +929,7 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
         counter.cardProvider = "simulator";
         counter.menus = [
           { ...menus[0]!, name: "Casa Delgado" },
-          { ...menus[0]!, id: "lunch", name: "Menú del Día", isDefault: false },
+          { ...menus[0]!, id: "lunch", name: "Lunch of the day", isDefault: false },
           { ...menus[0]!, id: "dinner", name: "Dinner and special occasions", isDefault: false },
           { ...menus[0]!, id: "drinks-extra", name: "Drinks and cocktails", isDefault: false },
         ];
@@ -944,7 +944,7 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
             transferAvailable: true,
             canSwitchProfile: true,
             activeScreen: "counter",
-            operatorName: "Administradora",
+            operatorName: "Head administrator",
             affordances: ["station", "expo", "schedule", "find-bill"],
           },
           theme,
@@ -1117,7 +1117,7 @@ it.each([390, 1280])("shows the Spanish Tables button on Counter at %i px", asyn
   await page.viewport(width, 844);
   const { el } = await mountWidget<TillShell>("till-shell", {
     counterZones: [
-      { id: "bar", name: "Barra" },
+      { id: "bar", name: "Main bar" },
       { id: "deli", name: "Deli" },
     ],
     selectedCounterZoneId: "bar",

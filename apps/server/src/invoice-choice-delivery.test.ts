@@ -100,10 +100,10 @@ async function contacts(f: Awaited<ReturnType<typeof fixture>>) {
 }
 describe("isEmailDelivery", () => {
   it.each([
-    [{ medium: "email", recipient: "cliente@example.test" }, true],
+    [{ medium: "email", recipient: "customer@example.test" }, true],
     [{ medium: "email" }, true],
     [{ medium: "receipt" }, false],
-    [{ recipient: "cliente@example.test" }, false],
+    [{ recipient: "customer@example.test" }, false],
     [null, false],
     [undefined, false],
     ["email", false],
@@ -173,7 +173,7 @@ describe("invoice-choice email contact selection", () => {
       invoiceType: "F1" as const,
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },

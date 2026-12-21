@@ -62,7 +62,7 @@ useVenueDb({
       await inTx(venue, (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" }))
     ).zoneId;
     prepayZone = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra prepago" })];
+      const [zone] = [await seedZone(tx, { name: "Prepaid counter" })];
       return (await offerProducts(tx, { zone: { zoneId: zone!.id }, orderStart: "counter" }))
         .zoneId;
     });
@@ -236,7 +236,7 @@ function holderOf(tableId: string): string | null {
 
 async function freeTable(): Promise<string> {
   const { id } = await inTx(venue, (tx) =>
-    createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
   );
   return id;
 }
@@ -695,7 +695,7 @@ describe("money on a moved bill", () => {
       submissionId: randomUUID(),
       appliedAmount: "5.00",
       tipAmount: "0.00",
-      reason: "Se equivocó de cuenta",
+      reason: "Wrong bill",
       override: { personId: venue.adminId, pin: "1234" },
     });
 
@@ -1002,7 +1002,7 @@ describe("a move while a whole bill is being paid by card at the reader", () => 
         submissionId: randomUUID(),
         appliedAmount: "3.00",
         tipAmount: "0.00",
-        reason: "Se equivocó de cuenta",
+        reason: "Wrong bill",
         override: { personId: venue.adminId, pin: "1234" },
       },
     );

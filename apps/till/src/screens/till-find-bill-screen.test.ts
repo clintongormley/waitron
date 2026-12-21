@@ -951,7 +951,7 @@ it.each([
             refundId: "refund-1",
             type: "refund",
             invoiceNumber: LONG_NUMBER,
-            tableName: "Terraza 3",
+            tableName: "Terrace 3",
             amount: "-1234.50",
             methods: [{ method: "card", last4: "7710" }],
             staff: { id: "staff-1", name: "Marta" },
@@ -2979,8 +2979,8 @@ it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather 
     await pageAt(390, 844);
     const long = billRow({
       ...departed,
-      tables: ["Terraza 12"],
-      partyName: "Familia Ruiz Fernández",
+      tables: ["Terrace 12"],
+      partyName: "The Ruiz Fernandez family",
       stillOwed: "1234.50",
     });
     const { el, host } = await mount(owedSource([long]));
@@ -2994,7 +2994,7 @@ it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather 
     });
     await el.updateComplete;
     expect(words(detail)).toBe(
-      "Terraza 12 · Familia Ruiz Fernández · Debe 1234,50 € · Se fueron sin pagar el 15 oct 2026",
+      "Terrace 12 · The Ruiz Fernandez family · Debe 1234,50 € · Se fueron sin pagar el 15 oct 2026",
     );
     expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
     expect(new Set(textRects(detail).map((rect) => Math.round(rect.top))).size).toBeGreaterThan(1);

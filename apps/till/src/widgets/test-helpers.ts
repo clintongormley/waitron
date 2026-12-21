@@ -1,3 +1,4 @@
+import { spanishLocaleLabel } from "../../test/i18n/till-app-text.js";
 import { pastFootChange } from "./early-press.test-helpers.js";
 import axe from "axe-core";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
@@ -63,7 +64,7 @@ export function signedInAccount(): SignedInAccount {
           })
         : Response.json({
             locales: [
-              { code: "es-ES", label: "Español" },
+              { code: "es-ES", label: spanishLocaleLabel },
               { code: "en-GB", label: "English" },
             ],
             loginDefault: "en-GB",
@@ -1411,7 +1412,7 @@ export const QUIET_COUNTER: Partial<TillShell> = {
   counterZones: [{ id: "bar", name: "Bar" }],
   selectedCounterZoneId: "bar",
   operatorName: "Ana",
-  legalName: "Bar Lucía SL",
+  legalName: "Bar Lucy Ltd",
 };
 
 export const BUSY_COUNTER: Partial<TillShell> = {
@@ -1423,11 +1424,11 @@ export const BUSY_COUNTER: Partial<TillShell> = {
     { id: "b", name: "Terrace" },
   ],
   selectedCounterZoneId: "a",
-  operatorName: "Ana Fernández",
+  operatorName: "Ana Fairbanks",
   affordances: ["expo"],
   transferAvailable: true,
   transferCount: 2,
-  legalName: "Bar Lucía SL",
+  legalName: "Bar Lucy Ltd",
 };
 
 export async function startCounterBasket(app: HTMLElement): Promise<void> {

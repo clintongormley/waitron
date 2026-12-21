@@ -154,7 +154,7 @@ beforeEach(async () => {
 
 /**
  * A provisioned venue whose counter zone sells "Lunch": Lemonade (3.00, with an extras list
- * offering Extra lemon at 0.50), Burger (9.00, answering "Punto") and, in its own section, Flan.
+ * offering Extra lemon at 0.50), Burger (9.00, answering "Doneness") and, in its own section, Flan.
  * Lunch is NOT published; `publish` does that.
  */
 async function setupLunch(): Promise<Lunch> {
@@ -196,7 +196,7 @@ async function setupLunch(): Promise<Lunch> {
   const seeded = await withTransaction(suite.db, async (tx) => {
     for (const department of await tx.select({ id: departments.id }).from(departments))
       await seedDepartmentReceipt(tx, department.id, {
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
       });
 
     const lunch = await createMenu(tx, { name: "Lunch" });
@@ -229,14 +229,14 @@ async function setupLunch(): Promise<Lunch> {
     const preparation = await createOptionList(
       tx,
       {
-        name: "Punto",
+        name: "Doneness",
         customerName: null,
         kitchenName: null,
         defaultLabelId: null,
         active: true,
         labels: [
-          { name: "Poco", customerName: null, kitchenName: null, available: true },
-          { name: "Hecho", customerName: null, kitchenName: null, available: true },
+          { name: "Rare", customerName: null, kitchenName: null, available: true },
+          { name: "Well done", customerName: null, kitchenName: null, available: true },
         ],
       },
       LOCALE,
@@ -688,7 +688,7 @@ describe("a basket that spans a scheduled activation", () => {
       id: heldId,
       zoneId: v.zoneId,
       lines: [lemonadeLine(v, v1)],
-      label: "Mesa 5",
+      label: "Table 5",
     });
     expect(held.status).toBe(200);
 
@@ -934,7 +934,7 @@ describe("who may order a product on its own (spec §9, D12)", () => {
       const bacon = await createProduct(tx, {
         categoryId,
         name: "Bacon",
-        customerName: { es: "Beicon crujiente" },
+        customerName: { es: "Crispy bacon" },
         kitchenName: "BCN",
         pricingUnit: "each",
         unitPrice: "2.00",
@@ -995,7 +995,7 @@ describe("who may order a product on its own (spec §9, D12)", () => {
       };
     };
     expect(ticket.total).toBe("2.00");
-    expect(ticket.lines.map((line) => line.descriptions[LOCALE])).toEqual(["Beicon crujiente"]);
+    expect(ticket.lines.map((line) => line.descriptions[LOCALE])).toEqual(["Crispy bacon"]);
     const billed = await suite.db
       .select({ name: workingOrderLines.name, kitchenName: workingOrderLines.kitchenName })
       .from(workingOrderLines)
@@ -1052,7 +1052,7 @@ describe("who may order a product on its own (spec §9, D12)", () => {
       id,
       zoneId: v.zoneId,
       lines: [baconLine(bacon)],
-      label: "Mesa 5",
+      label: "Table 5",
     });
     expect(parked.status).toBe(200);
     await withTransaction(suite.db, (tx) =>
@@ -1082,7 +1082,7 @@ describe("who may order a product on its own (spec §9, D12)", () => {
     // The tables zone in a department of its own, which serves the helper's menu and not Lunch.
     await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
-        name: "Mesas",
+        name: "Tables",
         orderStart: "table",
       });
       const zone = await seedZone(tx, { name: "Test tables" });
@@ -1092,7 +1092,7 @@ describe("who may order a product on its own (spec §9, D12)", () => {
       offerProducts(tx, { zone: "tables", productIds: [bacon.productId] }),
     );
     const { id: tableId } = await withTransaction(suite.db, (tx) =>
-      createTable(tx, { label: "Mesa 7", zoneId: tables.zoneId }),
+      createTable(tx, { label: "Table 7", zoneId: tables.zoneId }),
     );
     const seat = await send(v, "POST", `/api/tables/${tableId}/seat`, {});
     expect(seat.status).toBe(200);
@@ -1334,7 +1334,7 @@ describe("the Device Home Page each menu serves", () => {
 
   it("serves each menu's structure and Device Home Page on both offers routes, and its version alone in the menu state", async () => {
     const v = await setupLunch();
-    await app((tx) => updateSection(tx, v.dessertsId, { names: { es: "Para terminar" } }));
+    await app((tx) => updateSection(tx, v.dessertsId, { names: { es: "To finish" } }));
     await app((tx) => addShortcut(tx, v.menuId, { kind: "section", sectionId: v.dessertsId }));
     await app((tx) =>
       editMenuHome(tx, v.menuId, (draft) => {
@@ -1362,7 +1362,7 @@ describe("the Device Home Page each menu serves", () => {
             kind: "section",
             sectionId: v.dessertsId,
             internalName: "Desserts",
-            names: { es: "Para terminar" },
+            names: { es: "To finish" },
             image: null,
             color: null,
             members: [{ kind: "product", menuItemId: flanOffer, productId: v.flanId }],

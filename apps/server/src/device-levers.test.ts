@@ -35,6 +35,7 @@ import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
+  BEER,
   OPERATOR,
   counterOrder,
   inTx,
@@ -62,7 +63,7 @@ async function fixture() {
   const v = await setupPartyVenue(suite.db);
   const mains = await inTx(v, async (tx) => {
     const starters = await createCourse(tx, { name: "Starters", displayOrder: 0 });
-    await setProductCourse(tx, v.productId("Caña"), starters.id);
+    await setProductCourse(tx, v.productId(BEER), starters.id);
     const course = await createCourse(tx, { name: "Mains", displayOrder: 1 });
     await setProductCourse(tx, v.productId("Burger"), course.id);
     return course.id;

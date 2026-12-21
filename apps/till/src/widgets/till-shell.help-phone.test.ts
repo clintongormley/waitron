@@ -6,10 +6,11 @@ import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { spanishLocaleLabel } from "../../test/i18n/till-app-text.js";
 
 const loadLocales = async () => [
   { code: "en-GB", label: "English" },
-  { code: "es-ES", label: "Español" },
+  { code: "es-ES", label: spanishLocaleLabel },
 ];
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

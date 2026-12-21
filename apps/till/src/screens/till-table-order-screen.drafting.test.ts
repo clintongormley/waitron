@@ -126,12 +126,12 @@ describe("till-table-order-screen: the last-added bar", () => {
 
   it("asks a weighed dish's weight and adds what is entered, with no ±1", async () => {
     const { el } = await mount();
-    await tap(el, "Jamón");
+    await tap(el, "Ham");
     expect(rows(el)).toEqual([]);
     const weigh = browser(el).shadowRoot!.querySelector<HTMLElement>("till-tender-pay")!;
     await (weigh as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
     const amount = weigh.shadowRoot!.querySelector("wt-price-input");
-    expect(amount?.label).toBe("Jamón");
+    expect(amount?.label).toBe("Ham");
     await amount?.updateComplete;
     expect(amount?.shadowRoot!.querySelector('[part="unit"]')?.textContent).toBe("kg");
     const pad = weigh.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
@@ -141,12 +141,12 @@ describe("till-table-order-screen: the last-added bar", () => {
     weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
     await el.updateComplete;
 
-    expect(rows(el)).toEqual(["Jamón ×0.250"]);
-    expect(barText(el)).toContain("Jamón 0.25 kg");
+    expect(rows(el)).toEqual(["Ham ×0.250"]);
+    expect(barText(el)).toContain("Ham 0.25 kg");
     const weighed = draftRow(el, 0)!;
-    expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
+    expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Ham");
     expect(weighed.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
-      "Jamón 0.25 kg",
+      "Ham 0.25 kg",
     );
     expect(lastAddedStepper(bar(el)!)).toBeNull();
   });

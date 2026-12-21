@@ -69,7 +69,7 @@ describe("installed starter clock profiles", () => {
     await assertClocking();
     await seedDemoRestaurant(suite.db, {
       venue: {
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "In-store sale",
         nodeId: result.nodeId,
         seriesId: result.seriesIds[0]!,
       },

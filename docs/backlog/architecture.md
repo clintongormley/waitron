@@ -438,8 +438,7 @@ also qualifies the historical operation-description references in this section.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
   made-here and till-table supervisor display samples use English names.
-  Location and dish samples remain in the issuance-pass and list-unit-price fiscal-identity,
-  served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
+  Location and dish samples remain in the served-at-fiscal-hash and split-bill fiscal suites.
   Remaining local venue seeds, including email and sale suites, should use `Main room`, as
   `setupVenue` does.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
@@ -657,6 +656,9 @@ also qualifies the historical operation-description references in this section.
   The category sales page test uses English category samples and keeps its Spanish output checks
   and printer character sample.
   The separate `report-api.categories-reconcile.test.ts` still has Spanish sample names.
+  The card refund tests use English notes, current orders uses English dish and staff samples,
+  and fiscal readiness uses English sample rejection messages. The counter handover tests use
+  English zone names and still reference the shared `Tarta` dish.
   The server alert, device, kitchen, station and till suites A2188 took off
   `scripts/english-only-still-to-clean.ts` use English table, dish, device and customer samples.
   They keep Veri*Factu names, fiscal error codes, the fake AEAT's Spanish refusal text, the
@@ -664,7 +666,12 @@ also qualifies the historical operation-description references in this section.
   samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
-  A2202 moves the remaining eligible server tests from node entry through working orders to
+  A2220 checks individual server tests for Find a Bill, first fiscal document download,
+  first fiscal hour, certificate diagnosis, fiscal readiness, filing, full comp, invoices, issuance,
+  list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts) and
+  [shared fiscal exceptions](../../packages/db/src/english-only-server-am-keeps.ts)
+  keep fiscal fields, translated output, accent searches and byte-length inputs.
+  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API and working orders to
   individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   Other helpers and screen expectations remain.
@@ -682,12 +689,11 @@ also qualifies the historical operation-description references in this section.
   `apps/till/test/party-app-fixture.ts` together with the tests that check those names,
   including `till-app-pay-for-items.test.ts` and `till-app-parties.test.ts`.
   In the till, keep the translated refusals, badges and button labels listed in
-  `KEEPS_NON_ENGLISH`. Change the ham name in `till-table-order-screen.test-helpers.ts` with
-  the drafting and last-added-refresh tests that look it up. The widget tests A2193 and A2193-2 took off the
-  list use English samples and keep the till's own translated wording, the shared allergen
-  catalogue's Spanish name, language names and accented names for the accent-insensitive search
-  cases. Review the remaining screens, the widget files left listed and
-  the till app tests on the list.
+  `KEEPS_NON_ENGLISH`. The till tests A2193, A2193-2 and A2212 took off the list use English
+  samples and keep the till's own translated wording, the shared allergen catalogue's Spanish
+  name, language names, official province and town names, accented names for the
+  accent-insensitive search cases, and accented customer details the invoice save must keep.
+  Review the till files still on the list.
   In setup, keep translated labels, local street prefixes and province names in the tests.
   Review the remaining setup tests separately from the two initial setup translation files.
   In provisioning, review the CLI and venue application tests with their shared samples.

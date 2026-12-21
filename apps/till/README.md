@@ -82,7 +82,7 @@ itself:
 3. **Pay** — pay the whole bill or take part payments with Items, An amount or Split equally.
    The bill payment request sends your basket to the server, which prices it from the menu.
 4. **Ticket** — the AEAT verification QR first when there is one (after any practice warning), then
-   the filed invoice number, per-rate VAT desglose and change, then "new sale". Logging out keeps
+   the filed invoice number, per-rate VAT breakdown and change, then "new sale". Logging out keeps
    the basket for the next operator.
 
 ## Open the till

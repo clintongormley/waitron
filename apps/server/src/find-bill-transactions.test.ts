@@ -196,7 +196,7 @@ describe("Find Transactions SQL paging", () => {
       {
         workingOrderId: unpaidOrder,
         counterpartyTaxId: "B12345674",
-        counterpartyLegalName: "Cliente SL",
+        counterpartyLegalName: "Customer SL",
       },
       false,
     );
@@ -265,7 +265,7 @@ describe("Find Transactions SQL paging", () => {
         pin: "1234",
       });
       const { saleId } = await recordReplacement(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
@@ -340,7 +340,7 @@ describe("Find Transactions SQL paging", () => {
   });
 
   it("types a full invoice's replacement `full-replacement`, and asks for it with corrective", async () => {
-    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
     const full = await invoice(customer);
     const replacement = await invoice({
       ...customer,
@@ -350,7 +350,7 @@ describe("Find Transactions SQL paging", () => {
     const rows = (await list()).rows;
     expect(rows.find((r) => r.saleId === replacement)).toMatchObject({
       type: "full-replacement",
-      customerName: "Cliente SL",
+      customerName: "Customer SL",
       amount: "12.10",
     });
     expect((await list({ type: "full-replacement" })).rows.map((r) => r.saleId)).toEqual([
@@ -506,7 +506,7 @@ describe("Find Transactions SQL paging", () => {
       workingOrderId: order,
       seriesId: series!.id,
       invoiceNumber: 12,
-      counterpartyLegalName: "Cliente Norte",
+      counterpartyLegalName: "North Customer",
     });
     const party = await seatedWith(venue, "Tarta");
     const tableSale = await invoice({ workingOrderId: party.tabId });
@@ -515,7 +515,7 @@ describe("Find Transactions SQL paging", () => {
         sql`select d.label as name from party_tables pt join dining_tables d on d.id=pt.table_id where pt.party_id=${party.partyId}`,
       ),
     );
-    for (const q of ["T1/12", "ALVARO gar", "cliente norte", "García "])
+    for (const q of ["T1/12", "ALVARO gar", "north customer", "García "])
       expect((await list({ q })).rows.map((r) => r.saleId)).toEqual([id]);
     expect(tableNames.rows.length).toBeGreaterThan(0);
     expect((await list({ q: tableNames.rows[0]!.name })).rows.map((r) => r.saleId)).toEqual([
@@ -680,7 +680,7 @@ describe("Find Transactions SQL paging", () => {
 
 describe("completed post-invoice refund Transactions", () => {
   it("shows completed money once with its original invoice, completion date and returning staff", async () => {
-    const saleId = await invoice({ counterpartyLegalName: "Cliente Norte" });
+    const saleId = await invoice({ counterpartyLegalName: "North Customer" });
     const refund = await returned(saleId);
     const result = await list();
     expect(result.total).toBe(2);
@@ -696,7 +696,7 @@ describe("completed post-invoice refund Transactions", () => {
       invoiceNumber: "A/900001",
       type: "refund",
       tableName: null,
-      customerName: "Cliente Norte",
+      customerName: "North Customer",
       methods: [{ method: "cash", last4: null }],
       staff: { id: venue.supervisorId, name: "Sophia" },
       amount: "-2.30",
@@ -784,7 +784,7 @@ describe("completed post-invoice refund Transactions", () => {
   });
   it("types a full invoice's corrective `full-correction` and never attaches a bill's refund to it (core never writes a corrective holding the bill's order, so this pins the exclusion only)", async () => {
     const order = await parked(venue, "Tarta");
-    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
     const full = await invoice(customer);
     // `sales_working_order_id_key` lets only one sale hold the order, so the corrective holds it.
     const corrective = await invoice({
@@ -824,7 +824,7 @@ describe("completed post-invoice refund Transactions", () => {
     expect(rows.find((r) => r.transactionId === `sale:${corrective}`)).toMatchObject({
       type: "full-correction",
       amount: "-4.00",
-      customerName: "Cliente SL",
+      customerName: "Customer SL",
     });
     expect(rows.filter((r) => r.refundId === refund.id && r.saleId === corrective)).toEqual([]);
     expect((await list({ type: "full-correction" })).rows.map((r) => r.saleId)).toEqual([
@@ -960,7 +960,7 @@ describe("Find Transactions amount search", () => {
       counterpartyTaxId: "B12345674",
       total: -121,
     });
-    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
     const replaced = await invoice(customer);
     const fullReplacement = await invoice({
       ...customer,
@@ -1126,7 +1126,7 @@ describe("Find a bill after a receipt is made a full invoice", () => {
       {
         workingOrderId: await parked(venue, "Tarta"),
         counterpartyTaxId: "B12345674",
-        counterpartyLegalName: "Cliente SL",
+        counterpartyLegalName: "Customer SL",
       },
       false,
     );
@@ -1201,7 +1201,7 @@ describe("Find a bill after a receipt is made a full invoice", () => {
 });
 
 describe("Find a bill names a corrective leaving nothing owing a cancellation", () => {
-  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
   const typeOf = async (saleId: string) =>
     (await list()).rows.find((r) => r.transactionId === `sale:${saleId}`)?.type;
   const later = (minute: number) => `2026-10-15T12:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -1305,7 +1305,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     const rows = (await list()).rows;
     expect(rows.find((r) => r.transactionId === `sale:${cancel}`)).toMatchObject({
       type: "full-cancellation",
-      customerName: "Cliente SL",
+      customerName: "Customer SL",
     });
     expect(await typeOf(partial)).toBe("full-correction");
   });

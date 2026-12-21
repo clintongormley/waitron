@@ -32,7 +32,7 @@ function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine 
     stationId: "bar",
     changesAfterSending: null,
     movable: true,
-    name: "Caña",
+    name: "Small beer",
     productId: "cana",
     parentProductId: null,
     parentLineNo: null,
@@ -476,7 +476,7 @@ describe("A803 move dishes panel", () => {
     expect(labels[2]).toContain("Iberian ham 0.32 kg");
   });
 
-  it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {
+  it("A1762: lists two small beers, one made free, as two rows, so either can be moved", async () => {
     const free = (lineIds: string[]): PartyBill["discounts"][number] => ({
       id: "d1",
       lines: lineIds.map((lineId) => ({ lineId, takes: "5.00" })),
@@ -628,7 +628,7 @@ describe("A803 move dishes panel", () => {
     expect(confirm(el).disabled).toBe(false);
   });
 
-  it("starts at zero and names the first two Cañas and their destination before moving them", async () => {
+  it("starts at zero and names the first two small beers and their destination before moving them", async () => {
     const el = await mountScreen();
     const sent = capture(el, "move-dishes");
     await openMoveDishes(el);
@@ -866,7 +866,7 @@ describe("A803 move dishes refresh:", () => {
     ]);
   });
 
-  it("A1762: a bills re-read that makes one of two picked Cañas free splits their row and keeps both picked, and Move sends both", async () => {
+  it("A1762: a bills re-read that makes one of two picked small beers free splits their row and keeps both picked, and Move sends both", async () => {
     const twoBeers = (discounts: PartyBill["discounts"]) => [
       partyBill("wo-2", 2, "10.00", { discounts }),
       partyBill("wo-1", 1, "0.00"),

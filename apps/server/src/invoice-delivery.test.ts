@@ -131,7 +131,7 @@ async function issue(full = true) {
         {
           lineNo: 1,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "House coffee" },
           quantity: "1",
           unitPrice: "1.00",
           vatRate: "0",
@@ -2399,7 +2399,7 @@ describe("invoice mail pass", () => {
               {
                 lineNo: 1,
                 name: "Tea",
-                descriptions: { "es-ES": "Té" },
+                descriptions: { "es-ES": "Black tea" },
                 quantity: "1",
                 unitPrice: "1.00",
                 vatRate: "0",

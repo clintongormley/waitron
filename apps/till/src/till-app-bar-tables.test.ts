@@ -19,6 +19,7 @@ import {
 import { orderBackButton, shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale } from "./i18n/t.js";
+import { spanishLocaleLabel } from "../test/i18n/till-app-text.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -241,7 +242,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Español" },
+        { code: "es-ES", label: spanishLocaleLabel },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "en",
@@ -270,8 +271,8 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     listCounterWaiting: vi.fn().mockResolvedValue([]),
     getTablesState: vi.fn().mockResolvedValue([table4, table9]),
     listZones: vi.fn().mockResolvedValue([
-      { id: "z1", name: "Comedor", displayOrder: 0, active: true, serviceMode: "table_tab" },
-      { id: "z2", name: "Terraza", displayOrder: 1, active: true, serviceMode: "table_tab" },
+      { id: "z1", name: "Dining room", displayOrder: 0, active: true, serviceMode: "table_tab" },
+      { id: "z2", name: "Terrace", displayOrder: 1, active: true, serviceMode: "table_tab" },
     ]),
     getBillBalance: vi.fn(async (workingOrderId: string) => ({
       workingOrderId,

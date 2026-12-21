@@ -144,7 +144,7 @@ async function invoice(nodeId: string, full = true): Promise<string> {
         {
           lineNo: 1,
           name: "Coffee",
-          descriptions: { "es-ES": "Café" },
+          descriptions: { "es-ES": "House coffee" },
           quantity: "1",
           unitPrice: "1.00",
           vatRate: "0",

@@ -64,8 +64,8 @@ const courseBoard = (): PassBoard =>
   passBoard({
     inProgress: [
       billCard(5, [
-        ["ti-1", "Croquetas", "co-1"],
-        ["ti-2", "Merluza", "co-2"],
+        ["ti-1", "Croquettes", "co-1"],
+        ["ti-2", "Hake", "co-2"],
       ]),
       billCard(6, [["ti-3", "Flan", "co-3"]]),
     ],
@@ -73,13 +73,13 @@ const courseBoard = (): PassBoard =>
 
 // A table's two group cards, neither ready: two group Ready levers.
 const groupBoard = (): PassBoard =>
-  passBoard({ inProgress: [groupCard("g-1", 1, "Caña"), groupCard("g-2", 2, "Croquetas")] });
+  passBoard({ inProgress: [groupCard("g-1", 1, "Small beer"), groupCard("g-2", 2, "Croquettes")] });
 
 // Two cards in two columns, so they sit side by side at 1280.
 const sideBySide = (): PassBoard => {
   const ready = billCard(6, [["ti-3", "Flan", "co-3"]]);
   return passBoard({
-    inProgress: [billCard(5, [["ti-1", "Croquetas", "co-1"]])],
+    inProgress: [billCard(5, [["ti-1", "Croquettes", "co-1"]])],
     ready: [
       {
         ...ready,
@@ -98,7 +98,7 @@ const wideBoard = (): PassBoard =>
       billCard(7, [
         [
           "ti-9",
-          "Croquetas caseras de jamón ibérico con alioli de ajo negro y perejil fresco",
+          "Homemade Iberian ham croquettes with black garlic aioli and fresh flat-leaf parsley",
           "co-9",
         ],
       ]),
@@ -174,7 +174,7 @@ const mountPass = (board: PassBoard = courseBoard()) => {
   return mount({
     api,
     deviceMode: true,
-    deviceName: "Pase",
+    deviceName: "Pass",
     runsPass: true,
     initialBoard: {
       board,
@@ -191,7 +191,7 @@ const mountMonitor = (board: PassBoard = courseBoard()) =>
     api: stubApi(board),
     deviceMode: true,
     monitor: true,
-    deviceName: "Pared",
+    deviceName: "Wall screen",
     runsPass: true,
     initialBoard: {
       board,

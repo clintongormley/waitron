@@ -83,22 +83,22 @@ const coffee: TillProduct = {
   id: "cafe",
   menuItemId: "menu-item-cafe",
   menuId: "menu-table",
-  name: "Café",
-  customerName: { es: "Café para el cliente" },
+  name: "Coffee",
+  customerName: { es: "Coffee for the customer" },
   pricingUnit: "each",
   unitPrice: "1.50",
   category: null,
   allergens: null,
-  // Default course = Postres, so the round-course picker pre-selects it for a café line.
-  courseId: "postres",
+  // Default course = Desserts, so the round-course picker pre-selects it for a coffee line.
+  courseId: "desserts",
 };
 
 const ham: TillProduct = {
   ...coffee,
   id: "jamon",
   menuItemId: "menu-item-jamon",
-  name: "Jamón",
-  customerName: { es: "Jamón para el cliente" },
+  name: "Ham",
+  customerName: { es: "Ham for the customer" },
   pricingUnit: "weight",
   unitPrice: "20.00",
 };
@@ -106,11 +106,11 @@ const ham: TillProduct = {
 const products: TillProduct[] = [coffee, ham];
 
 const courses = [
-  { id: "entrantes", name: "Entrantes", displayOrder: 0, fireNowZoneIds: [] },
-  { id: "postres", name: "Postres", displayOrder: 1, fireNowZoneIds: [] },
+  { id: "starters", name: "Starters", displayOrder: 0, fireNowZoneIds: [] },
+  { id: "desserts", name: "Desserts", displayOrder: 1, fireNowZoneIds: [] },
 ];
 
-// Two café lines locked at add-time (1.50 each): line 1 still to serve, line 2 already served. Both have
+// Two coffee lines locked at add-time (1.50 each): line 1 still to serve, line 2 already served. Both have
 // a null course fired immediately, so they surface no waiter-fire action by default.
 const pendingLine: TabLine = {
   customerName: "Customer name",
@@ -177,7 +177,7 @@ const mount = async (over: Partial<TillTableOrderScreen> & {} = {}) => {
   const draftStore = new DraftStore();
   const mounted = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
     products,
-    menus: [servedMenu("menu-table", "Carta", true, over.products ?? products)],
+    menus: [servedMenu("menu-table", "Table menu", true, over.products ?? products)],
     lines: [],
     draftStore,
     ...over,
@@ -226,7 +226,7 @@ const sentRows = (lines: TabLine[]) =>
     groups: [],
     reminder: null,
     ungrouped: lines.map((line) =>
-      currentRow(line.id, "Café", line.quantity, {
+      currentRow(line.id, "Coffee", line.quantity, {
         lineNo: line.lineNo,
         servedAt: line.servedAt,
         servedQuantity: line.servedAt === null ? "0.000" : line.quantity,
@@ -270,7 +270,7 @@ async function recallControl(el: TillTableOrderScreen, lineNo: number) {
     recallFixtures.add(el);
     const group = el.groups.find((group) => group.id === line.groupId);
     const held = group?.state === "held";
-    const row = currentRow(line.id, line.name ?? "Café", line.quantity, {
+    const row = currentRow(line.id, line.name ?? "Coffee", line.quantity, {
       lineNo,
       workingOrderId: el.orderId,
       billStatus: el.bills.find((bill) => bill.workingOrderId === el.orderId)?.status ?? "open",
@@ -490,8 +490,8 @@ describe("till-table-order-screen", () => {
       ...coffee,
       id: "vegan",
       menuItemId: "menu-item-vegan",
-      name: "Ensalada",
-      customerName: { es: "Ensalada para el cliente" },
+      name: "Salad",
+      customerName: { es: "Salad for the customer" },
       diet: UNDECLARED_DIET,
       dietaryDeclarations: ["vegan"],
     };
@@ -499,8 +499,8 @@ describe("till-table-order-screen", () => {
       ...coffee,
       id: "meat",
       menuItemId: "menu-item-meat",
-      name: "Chuleta",
-      customerName: { es: "Chuleta para el cliente" },
+      name: "Chop",
+      customerName: { es: "Chop for the customer" },
       diet: UNDECLARED_DIET,
       dietaryDeclarations: ["no_fish"],
     };
@@ -523,7 +523,7 @@ describe("till-table-order-screen", () => {
 
   it("accumulates a round and emits submit-draft with the picked lines once the preview is confirmed, keeping the round for the app to empty once sent", async () => {
     const { el } = await mount();
-    // Pick a café into the current round (the grid rings an `each` tile straight into its store).
+    // Pick a coffee into the current round (the grid rings an `each` tile straight into its store).
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
 
@@ -587,7 +587,7 @@ describe("till-table-order-screen", () => {
     ).toEqual(["send-all"]);
     expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
     expect(draftAction(el, "fire-selected")).toBeNull();
-    draftToggle(el, "Café").click();
+    draftToggle(el, "Coffee").click();
     await el.updateComplete;
     for (const action of el.shadowRoot!.querySelectorAll("[data-draft-action]"))
       expect(action.hasAttribute("disabled")).toBe(false);
@@ -602,8 +602,8 @@ describe("till-table-order-screen", () => {
     });
     expect(el.shadowRoot!.querySelector("[data-order-top-bar] .badge, .drawer-handle")).toBeNull();
     expect(await sentRowsShown(el)).toEqual([
-      { fired: "line-1", served: null, words: "Café €1.50" },
-      { fired: null, served: "line-2", words: "Café €1.50" },
+      { fired: "line-1", served: null, words: "Coffee €1.50" },
+      { fired: null, served: "line-2", words: "Coffee €1.50" },
     ]);
 
     const sentRoot = el.shadowRoot!.querySelector("till-sent-orders")!.shadowRoot!;
@@ -618,8 +618,8 @@ describe("till-table-order-screen", () => {
     el.currentOrders = sentRows([servedNow, servedLine]);
     await el.updateComplete;
     expect(await sentRowsShown(el)).toEqual([
-      { fired: null, served: "line-1", words: "Café €1.50" },
-      { fired: null, served: "line-2", words: "Café €1.50" },
+      { fired: null, served: "line-1", words: "Coffee €1.50" },
+      { fired: null, served: "line-2", words: "Coffee €1.50" },
     ]);
   });
 
@@ -675,7 +675,7 @@ describe("till-table-order-screen", () => {
         groups: [],
         reminder: null,
         ungrouped: [pendingLine, servedLine].map((line) =>
-          currentRow(line.id, "Café", line.quantity, {
+          currentRow(line.id, "Coffee", line.quantity, {
             lineNo: line.lineNo,
             servedAt: line.servedAt,
             servedQuantity: line.servedAt === null ? "0.000" : line.quantity,
@@ -721,7 +721,7 @@ describe("till-table-order-screen", () => {
     const ghost: TabLine = { ...pendingLine, lineNo: 3, productId: "ghost" };
     const { el } = await mount({ lines: [pendingLine, ghost] });
     const text = (await sentFallbackFor(el)).textContent ?? "";
-    expect(text).toContain("Café"); // resolved from the menu
+    expect(text).toContain("Coffee"); // resolved from the menu
     expect(text).toContain("ghost"); // deactivated/unknown product → the raw id
   });
 
@@ -880,11 +880,11 @@ describe("till-table-order-screen", () => {
   it("sends a draft with a course override", async () => {
     const { el } = await mount({ courses });
     grid(el).store.addProduct(coffee, "1");
-    grid(el).store.setLineCourse(0, "entrantes", courses[0]);
+    grid(el).store.setLineCourse(0, "starters", courses[0]);
     await el.updateComplete;
     const captured = await submitDraft(el, "fire-all");
     expect(captured!.detail.lines).toEqual([
-      { menuItemId: "menu-item-cafe", quantity: "1", courseId: "entrantes" },
+      { menuItemId: "menu-item-cafe", quantity: "1", courseId: "starters" },
     ]);
   });
 
@@ -897,7 +897,7 @@ describe("till-table-order-screen", () => {
         {
           listId: "list-milk",
           productId: "p-oat",
-          name: "Leche de avena",
+          name: "Oat milk",
           price: "0.50",
           quantity: 1,
         },
@@ -921,14 +921,14 @@ describe("till-table-order-screen", () => {
         {
           listId: "list-extras",
           productId: "p-shot",
-          name: "Extra chupito",
+          name: "Extra shot",
           price: "0.50",
           quantity: 2,
         },
         {
           listId: "list-milk",
           productId: "p-oat",
-          name: "Leche de avena",
+          name: "Oat milk",
           price: "0.50",
           quantity: 1,
         },
@@ -992,7 +992,7 @@ describe("till-table-order-screen", () => {
   it("omits a cleared course override from the order", async () => {
     const { el } = await mount({ courses });
     grid(el).store.addProduct(coffee, "1");
-    grid(el).store.setLineCourse(0, "entrantes", courses[0]);
+    grid(el).store.setLineCourse(0, "starters", courses[0]);
     grid(el).store.setLineCourse(0, undefined);
     await el.updateComplete;
     const captured = await submitDraft(el, "fire-all");
@@ -1018,7 +1018,7 @@ describe("till-table-order-screen", () => {
       ...coffee,
       id: "pan",
       menuItemId: "menu-item-pan",
-      courseId: "entrantes",
+      courseId: "starters",
     };
 
     async function ringTwoCourses(el: TillTableOrderScreen): Promise<void> {
@@ -1056,7 +1056,7 @@ describe("till-table-order-screen", () => {
     it("groups a line by the course the waiter picked over its product's", async () => {
       const { el } = await mount({ courses, products: [coffee, breadProduct] });
       await ringTwoCourses(el);
-      grid(el).store.setLineCourse(0, "entrantes", courses[0]);
+      grid(el).store.setLineCourse(0, "starters", courses[0]);
       await el.updateComplete;
       const sent = await submitDraft(el, "send-all");
       expect(sent!.detail.groups).toEqual([{ release: "hold", lineIndexes: [0, 1] }]);
@@ -1075,11 +1075,11 @@ describe("till-table-order-screen", () => {
       id,
       menuItemId: `offer-${id}`,
       name,
-      customerName: { es: `${name} para el cliente` },
+      customerName: { es: `${name} for the customer` },
       courseId,
     });
     const beer = dish("beer", "Beer", "drinks");
-    const croquettes = dish("croquetas", "Croquetas", "starters");
+    const croquettes = dish("croquettes", "Croquettes", "starters");
     const steak = dish("steak", "Steak", "mains");
     const bread = dish("bread", "Bread", null);
     const menu = [beer, croquettes, steak, bread];
@@ -1144,7 +1144,7 @@ describe("till-table-order-screen", () => {
       expect(sectionNames(el)).toEqual([
         { heading: null, lines: ["Bread"] },
         { heading: null, lines: ["Beer"] },
-        { heading: null, lines: ["Croquetas"] },
+        { heading: null, lines: ["Croquettes"] },
         { heading: null, lines: ["Steak"] },
       ]);
     });
@@ -1205,7 +1205,7 @@ describe("till-table-order-screen", () => {
           return button.getAttribute("aria-checked");
         };
         expect(pressed("Beer")).toBe("true");
-        expect(pressed("Croquetas")).toBe("false");
+        expect(pressed("Croquettes")).toBe("false");
         expect(pressed("Steak")).toBe("true");
         expect(actionKinds(el)).toEqual(["fire-selected"]);
         expect(draftAction(el, "fire-selected")!.textContent!.trim()).toBe("Send these 3 now");
@@ -1231,7 +1231,7 @@ describe("till-table-order-screen", () => {
         const selected = (await submitDraft(el, "fire-selected"))!;
         expect(selected.detail.lines).toEqual([
           { menuItemId: "offer-beer", quantity: "2" },
-          { menuItemId: "offer-croquetas", quantity: "1" },
+          { menuItemId: "offer-croquettes", quantity: "1" },
         ]);
         expect(selected.detail.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
       });
@@ -1295,7 +1295,7 @@ describe("till-table-order-screen", () => {
         const all = (await submitDraft(el, "send-all"))!;
         expect(all.detail.lines).toEqual([
           { menuItemId: "offer-beer", quantity: "2" },
-          { menuItemId: "offer-croquetas", quantity: "1" },
+          { menuItemId: "offer-croquettes", quantity: "1" },
           { menuItemId: "offer-steak", quantity: "1" },
         ]);
         expect(all.detail.groups).toEqual([
@@ -1387,7 +1387,7 @@ describe("till-table-order-screen", () => {
         });
         await ring(el, [croquettes, "1"]);
         expect(moveDialog(el).open).toBe(false);
-        await openMove(el, "Croquetas");
+        await openMove(el, "Croquettes");
         expect(heldChoices(el)).toEqual([
           { id: "join:g-mains", text: "Joins Mains" },
           { id: "join:g-desserts", text: "Joins Group 3" },
@@ -1397,7 +1397,7 @@ describe("till-table-order-screen", () => {
       it("saves the selected held destination on the line and sends its per-group join", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "2"]);
-        await openMove(el, "Croquetas");
+        await openMove(el, "Croquettes");
         await move(el, "join:g-desserts");
         expect(grid(el).store.lines[0]!.place).toEqual({ kind: "join", groupId: "g-desserts" });
         const sent = (await submitDraft(el, "send-all"))!;
@@ -1405,7 +1405,7 @@ describe("till-table-order-screen", () => {
           { release: "hold", lineIndexes: [0], joinGroupId: "g-desserts" },
         ]);
         expect(sent.detail.joinGroupId).toBeUndefined();
-        expect(sent.detail.lines).toEqual([{ menuItemId: "offer-croquetas", quantity: "2" }]);
+        expect(sent.detail.lines).toEqual([{ menuItemId: "offer-croquettes", quantity: "2" }]);
       });
 
       it("keeps dollar replacement characters literal in a joined group's course heading", async () => {
@@ -1419,7 +1419,7 @@ describe("till-table-order-screen", () => {
           groups: [{ ...held[1]!, courseIds: ["mains"] }],
         });
         await ring(el, [croquettes, "1"]);
-        await openMove(el, "Croquetas");
+        await openMove(el, "Croquettes");
         await move(el, "join:g-mains");
         expect(
           el
@@ -1435,7 +1435,7 @@ describe("till-table-order-screen", () => {
       it("uses the same course names in Move to and the joined group heading", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"]);
-        await openMove(el, "Croquetas");
+        await openMove(el, "Croquettes");
         expect(heldChoices(el)[0]).toEqual({ id: "join:g-mains", text: "Joins Mains" });
         await move(el, "join:g-mains");
         expect(
@@ -1460,7 +1460,7 @@ describe("till-table-order-screen", () => {
         ]);
         const sent = (await submitDraft(el, "send-all"))!;
         expect(sent.detail.lines).toEqual([
-          { menuItemId: "offer-croquetas", quantity: "1" },
+          { menuItemId: "offer-croquettes", quantity: "1" },
           { menuItemId: "offer-steak", quantity: "1" },
         ]);
         expect(sent.detail.groups).toEqual([
@@ -1482,7 +1482,7 @@ describe("till-table-order-screen", () => {
           host.style.width = "390px";
           await ring(el, [croquettes, "1"]);
           await showView(el, "order", { scripted: true });
-          await openMove(el, "Croquetas");
+          await openMove(el, "Croquettes");
           await moveSheetShown(el.shadowRoot!);
           const edge = el.getBoundingClientRect().right;
           const controls = [...moveDialog(el).querySelectorAll("[data-draft-move-to]")];
@@ -1508,7 +1508,7 @@ describe("till-table-order-screen", () => {
           control.blur();
         }
         expect(undersized).toEqual([]);
-        await toggle(el, "Croquetas");
+        await toggle(el, "Croquettes");
         const controls = el.shadowRoot!.querySelectorAll(
           "[data-selection-foot] [data-draft-remove], [data-draft-move], [data-draft-action]",
         );
@@ -1544,7 +1544,7 @@ describe("till-table-order-screen", () => {
           groups: [firedGroup("g-drinks", 1, "1 × Beer")],
         });
         await ring(el, [croquettes, "1"]);
-        await openMove(el, "Croquetas");
+        await openMove(el, "Croquettes");
         expect(
           [...moveDialog(el).querySelectorAll("[data-draft-move-to]")].map((option) =>
             option.getAttribute("data-draft-move-to"),
@@ -1594,7 +1594,7 @@ describe("till-table-order-screen", () => {
     quantity: "1.000",
     unitPriceGross: "1.50",
     servedAt: null,
-    courseId: "postres",
+    courseId: "desserts",
     sentAt: null,
     firedAt: null,
     state: "queued",
@@ -1659,7 +1659,7 @@ describe("till-table-order-screen", () => {
     const fired = { sentAt: at, firedAt: at };
     const beer = dishLine("l-beer", 1, "Beer", "1.000", "g1", fired);
     const salad = dishLine("l-salad", 2, "Salad", "1.000", "g2", fired);
-    const croquettes = dishLine("l-croq", 3, "Croquetas", "1.000", "g3");
+    const croquettes = dishLine("l-croq", 3, "Croquettes", "1.000", "g3");
     const steak = dishLine("l-steak", 4, "Steak", "2.000", "g4");
     const fish = dishLine("l-fish", 5, "Fish", "1.000", "g4");
     const flan = dishLine("l-flan", 6, "Flan", "1.000", "g5");
@@ -1676,7 +1676,7 @@ describe("till-table-order-screen", () => {
       group("g1", 1, "fired", ["l-beer"], "1 × Beer"),
       group("g5", 5, "held", ["l-flan"], "1 × Flan"),
       group("g2", 2, "fired", ["l-salad"], "1 × Salad"),
-      group("g3", 3, "held", ["l-croq"], "1 × Croquetas"),
+      group("g3", 3, "held", ["l-croq"], "1 × Croquettes"),
     ];
 
     async function mountGroups(over: Partial<TillTableOrderScreen> = {}) {
@@ -2289,7 +2289,10 @@ describe("till-table-order-screen", () => {
                 firedAt: over.firedAt === undefined ? firedAt : over.firedAt,
               },
               currentGroup("g3", 3, "held", [
-                currentRow("l-croq", "Croquetas", "1.000", { released: false, netAmount: "10.00" }),
+                currentRow("l-croq", "Croquettes", "1.000", {
+                  released: false,
+                  netAmount: "10.00",
+                }),
               ]),
             ],
           }),
@@ -2403,7 +2406,10 @@ describe("till-table-order-screen", () => {
             ungrouped: [],
             groups: [
               currentGroup("g3", 3, "held", [
-                currentRow("l-croq", "Croquetas", "1.000", { released: false, netAmount: "10.00" }),
+                currentRow("l-croq", "Croquettes", "1.000", {
+                  released: false,
+                  netAmount: "10.00",
+                }),
               ]),
             ],
           });
@@ -2456,35 +2462,37 @@ describe("till-table-order-screen", () => {
   it("shows the recorded course and keeps the draft’s course when its Options close", async () => {
     const { el, draft } = await freshCourse();
     expect(el.shadowRoot!.querySelector('[data-line-course="3"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-sent-course]")!.textContent!.trim()).toBe("Postres");
+    expect(el.shadowRoot!.querySelector("[data-sent-course]")!.textContent!.trim()).toBe(
+      "Desserts",
+    );
     const form = await openDraftLine(el, 0);
     expect(form.shadowRoot!.querySelector('[name="course"]')).toBeNull();
     await userEvent.click(pickerCancel(form));
-    expect(draft.lines[0]!.courseId).toBe("postres");
+    expect(draft.lines[0]!.courseId).toBe("desserts");
   });
 
   it("keeps a fresh course override when a passive read repeats the stored dish", async () => {
     const { el, draft } = await freshCourse();
-    draft.setLineCourse(0, "entrantes", courses[0]);
+    draft.setLineCourse(0, "starters", courses[0]);
     el.lines = [{ ...heldLine }];
     await el.updateComplete;
-    expect(draft.lines[0]!.courseId).toBe("entrantes");
-    expect(el.lines[0]!.courseId).toBe("postres");
+    expect(draft.lines[0]!.courseId).toBe("starters");
+    expect(el.lines[0]!.courseId).toBe("desserts");
   });
 
   it("saves a fresh course in the outbox without mutating the stored dish", async () => {
     const { el, draft } = await freshCourse({ orderId: "wo-9" });
     const captured: CustomEvent[] = [];
     el.addEventListener("set-line-course", (event) => captured.push(event as CustomEvent));
-    draft.setLineCourse(0, "entrantes", courses[0]);
+    draft.setLineCourse(0, "starters", courses[0]);
     await el.updateComplete;
-    expect(draft.lines[0]!.courseId).toBe("entrantes");
-    expect(el.lines[0]!.courseId).toBe("postres");
+    expect(draft.lines[0]!.courseId).toBe("starters");
+    expect(el.lines[0]!.courseId).toBe("desserts");
     const submitted = await submitDraft(el, "send-all");
     expect(submitted!.composed).toBe(true);
     expect(submitted!.bubbles).toBe(true);
     expect(submitted!.detail.lines).toEqual([
-      { menuItemId: "menu-item-cafe", quantity: "1.000", courseId: "entrantes" },
+      { menuItemId: "menu-item-cafe", quantity: "1.000", courseId: "starters" },
     ]);
     expect(
       submitted!.detail.sent.map((line: OrderLine) => ({
@@ -2496,7 +2504,7 @@ describe("till-table-order-screen", () => {
       {
         draftLineId: "fresh-cafe",
         quantity: "1.000",
-        courseId: "entrantes",
+        courseId: "starters",
       },
     ]);
     expect(captured).toEqual([]);
@@ -2504,12 +2512,12 @@ describe("till-table-order-screen", () => {
 
   it("encodes a cleared fresh course override in a draft placed to fire", async () => {
     const { el, draft } = await freshCourse();
-    expect(draft.lines[0]!.courseId).toBe("postres");
+    expect(draft.lines[0]!.courseId).toBe("desserts");
     draft.setLineCourse(0, undefined);
     draft.setLinePlaces([0], { kind: "fire" });
     await el.updateComplete;
     expect(draft.lines[0]!.courseId).toBeUndefined();
-    expect(el.lines[0]!.courseId).toBe("postres");
+    expect(el.lines[0]!.courseId).toBe("desserts");
     expect(toDraftLineInput(draft.lines[0]!)).toEqual({
       id: "fresh-cafe",
       menuItemId: coffee.menuItemId,
@@ -2555,7 +2563,9 @@ describe("till-table-order-screen", () => {
     el.addEventListener("set-line-course", (e) => changed.push(e as CustomEvent));
     el.addEventListener("send-lines", (e) => sent.push(e as CustomEvent));
     expect(el.shadowRoot!.querySelector('[data-line-course="3"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-sent-course]")!.textContent!.trim()).toBe("Postres");
+    expect(el.shadowRoot!.querySelector("[data-sent-course]")!.textContent!.trim()).toBe(
+      "Desserts",
+    );
     expect(el.shadowRoot!.querySelector('[data-send-line="3"]')).toBeNull();
     expect(sent).toEqual([]);
     expect(changed).toEqual([]);
@@ -2660,9 +2670,9 @@ describe("till-table-order-screen", () => {
         currentOrders: current({
           groups: [
             currentGroup("g-held", 1, "held", [
-              currentRow(grouped.id, "Café", grouped.quantity, {
+              currentRow(grouped.id, "Coffee", grouped.quantity, {
                 lineNo: 3,
-                courseId: "postres",
+                courseId: "desserts",
                 firedAt: null,
                 released: false,
                 netAmount: "1.50",
@@ -2713,7 +2723,7 @@ describe("till-table-order-screen", () => {
         currentOrders: current({
           groups: [
             currentGroup("g-held", 1, "held", [
-              currentRow(inHeldGroup.id, "Café", inHeldGroup.quantity, {
+              currentRow(inHeldGroup.id, "Coffee", inHeldGroup.quantity, {
                 lineNo: inHeldGroup.lineNo,
                 courseId: inHeldGroup.courseId,
                 unitPrecision: inHeldGroup.unitPrecision ?? null,
@@ -2765,7 +2775,7 @@ describe("till-table-order-screen", () => {
       id: "burger",
       menuItemId: "menu-item-burger",
       name: "Burger",
-      customerName: { es: "Hamburguesa de la casa" },
+      customerName: { es: "House burger" },
       kitchenName: "BRG",
       unitPrice: "9.50",
       courseId: null,
@@ -2773,23 +2783,23 @@ describe("till-table-order-screen", () => {
     const cookedList: OfferedModifier = {
       kind: "options",
       id: "list-cooked",
-      name: "Punto",
-      customerName: { es: "Punto carta" },
-      kitchenName: "Punto KDS",
+      name: "Doneness",
+      customerName: { es: "Doneness menu" },
+      kitchenName: "Doneness KDS",
       defaultLabelId: "label-medium",
       labels: [
         {
           id: "label-rare",
-          name: "Poco hecha",
-          customerName: { es: "Poco hecha carta" },
-          kitchenName: "Poco hecha KDS",
+          name: "Rare",
+          customerName: { es: "Rare menu" },
+          kitchenName: "Rare KDS",
           available: true,
         },
         {
           id: "label-medium",
-          name: "Al punto",
-          customerName: { es: "Al punto carta" },
-          kitchenName: "Al punto KDS",
+          name: "Medium",
+          customerName: { es: "Medium menu" },
+          kitchenName: "Medium KDS",
           available: true,
         },
       ],
@@ -2797,7 +2807,7 @@ describe("till-table-order-screen", () => {
     const extraItem = (productId: string, name: string, preselected: boolean) => ({
       presentation: {
         name: name,
-        customerName: { es: `${name} carta` },
+        customerName: { es: `${name} menu` },
         kitchenName: `${name} KDS`,
         variantName: null,
         variantCustomerName: null,
@@ -2815,7 +2825,7 @@ describe("till-table-order-screen", () => {
       },
       productId,
       name,
-      customerName: { es: `${name} carta` },
+      customerName: { es: `${name} menu` },
       kitchenName: `${name} KDS`,
       price: "1.00",
       maxQuantity: 3,
@@ -2827,12 +2837,12 @@ describe("till-table-order-screen", () => {
       kind: "extras",
       id: "list-extras",
       name: "Extras",
-      customerName: { es: "Extras carta" },
+      customerName: { es: "Extras menu" },
       kitchenName: "Extras KDS",
       minPicks: 0,
       maxPicks: null,
       // Bacon is preselected by the offer: a Change reopens the line's own answers and must not add it.
-      items: [extraItem("p-cheese", "Queso", false), extraItem("p-bacon", "Bacon", true)],
+      items: [extraItem("p-cheese", "Cheese", false), extraItem("p-bacon", "Bacon", true)],
     };
     const burgerLine: TabLine = {
       customerName: "Customer name",
@@ -2865,7 +2875,7 @@ describe("till-table-order-screen", () => {
     const cheeseChild: TabLine = {
       ...burgerLine,
       lineNo: 11,
-      name: "Queso",
+      name: "Cheese",
       productId: "p-cheese",
       parentLineNo: 5,
       unitPrecision: null,
@@ -3145,16 +3155,16 @@ describe("till-table-order-screen", () => {
       const line: TabLine = {
         ...burgerLine,
         quantity: "2.000",
-        note: "sin sal",
+        note: "no salt",
         optionSnapshots: [
           {
             listId: cookedList.id,
-            listName: { es: "Punto" },
-            listCustomerName: { es: "Punto carta" },
-            listKitchenName: "Punto KDS",
-            labelName: { es: "Poco hecha" },
-            labelCustomerName: { es: "Poco hecha carta" },
-            labelKitchenName: "Poco hecha KDS",
+            listName: { es: "Doneness" },
+            listCustomerName: { es: "Doneness menu" },
+            listKitchenName: "Doneness KDS",
+            labelName: { es: "Rare" },
+            labelCustomerName: { es: "Rare menu" },
+            labelKitchenName: "Rare KDS",
           },
         ],
       };
@@ -3163,7 +3173,7 @@ describe("till-table-order-screen", () => {
       const { el } = await mount({ products: [dish], lines: [line, child], revision: 3 });
       const picker = await openChange(el, 5);
 
-      expect(noteBox(picker).value).toBe("sin sal");
+      expect(noteBox(picker).value).toBe("no salt");
       expect(
         choiceSelected(picker.shadowRoot!.querySelector("#label-list-cooked-label-rare")!),
       ).toBe(true);
@@ -3173,10 +3183,10 @@ describe("till-table-order-screen", () => {
       expect(count("p-bacon")).toBe("0");
 
       const seen = captureChange(el);
-      await typeNote(picker, "sin cebolla");
+      await typeNote(picker, "no garlic");
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
       expect(seen.event).toBeUndefined();
-      expect(savedChanges(el)).toEqual({ note: "sin cebolla" });
+      expect(savedChanges(el)).toEqual({ note: "no garlic" });
       expect(saved(el)).toMatchObject({
         id: "fresh-5",
         menuItemId: "menu-item-burger",
@@ -3189,12 +3199,12 @@ describe("till-table-order-screen", () => {
     it("reopens a 0.150 kg child as three 0.050 kg picks per dish", async () => {
       const weighted: OfferedModifier = {
         ...extrasList,
-        items: [{ ...extraItem("p-cheese", "Jamón", false), portion: "0.050", price: "0.01" }],
+        items: [{ ...extraItem("p-cheese", "Ham", false), portion: "0.050", price: "0.01" }],
       };
       const dish: TillProduct = { ...burger, offeredModifiers: [weighted] };
       const child: TabLine = {
         ...cheeseChild,
-        name: "Jamón",
+        name: "Ham",
         quantity: "0.300",
         priceQuantity: "0.050",
         unitPriceGross: "0.01",
@@ -3207,11 +3217,11 @@ describe("till-table-order-screen", () => {
       const picker = await openChange(el, 5);
       expect(extraCount(picker, "pick-list-extras-p-cheese")).toBe(3);
       const seen = captureChange(el);
-      await typeNote(picker, "sin sal");
+      await typeNote(picker, "no salt");
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
       expect(seen.event).toBeUndefined();
       expect(picker.initialSelections?.extras?.[0]?.quantity).toBe(3);
-      expect(savedChanges(el)).toEqual({ note: "sin sal" });
+      expect(savedChanges(el)).toEqual({ note: "no salt" });
       expect(el.lines.filter((line) => line.parentLineNo === 5)).toEqual([child]);
     });
 
@@ -3219,17 +3229,17 @@ describe("till-table-order-screen", () => {
       const snapshot = (listId: string, list: string, label: string) => ({
         listId,
         listName: { es: list },
-        listCustomerName: { es: `${list} carta` },
+        listCustomerName: { es: `${list} menu` },
         listKitchenName: `${list} KDS`,
         labelName: { es: label },
-        labelCustomerName: { es: `${label} carta` },
+        labelCustomerName: { es: `${label} menu` },
         labelKitchenName: `${label} KDS`,
       });
       const line: TabLine = {
         ...burgerLine,
         optionSnapshots: [
-          snapshot(cookedList.id, "Punto", "Poco hecha"),
-          snapshot("list-bread", "Pan", "Sin gluten"),
+          snapshot(cookedList.id, "Doneness", "Rare"),
+          snapshot("list-bread", "Bread", "Gluten free"),
         ],
       };
       const mountWithdrawn = () =>
@@ -3244,11 +3254,11 @@ describe("till-table-order-screen", () => {
       it("a note-only change leaves the line's answers out, so the server keeps both", async () => {
         const { el } = await mountWithdrawn();
         const picker = await openChange(el, 5);
-        await typeNote(picker, "sin sal");
+        await typeNote(picker, "no salt");
         const seen = captureChange(el);
         picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
         expect(seen.event).toBeUndefined();
-        expect(savedChanges(el)).toEqual({ note: "sin sal" });
+        expect(savedChanges(el)).toEqual({ note: "no salt" });
       });
 
       it("changing an answer and restoring it leaves Done able to close without writing", async () => {
@@ -3291,7 +3301,7 @@ describe("till-table-order-screen", () => {
       const withdrawn: TabLine = { ...cheeseChild, listId: "list-withdrawn" };
       const { el } = await mount({ products: [dish], lines: [burgerLine, withdrawn] });
       const picker = await openChange(el, 5);
-      expect(picker.shadowRoot!.querySelector(".refusal")!.textContent).toContain("Queso");
+      expect(picker.shadowRoot!.querySelector(".refusal")!.textContent).toContain("Cheese");
       expect(
         picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm")!.disabled,
       ).toBe(true);
@@ -3378,7 +3388,7 @@ describe("till-table-order-screen", () => {
     });
 
     it("sends a cleared note as null, which removes it", async () => {
-      const { el } = await mountLines([{ ...burgerLine, note: "sin sal" }], { revision: 2 });
+      const { el } = await mountLines([{ ...burgerLine, note: "no salt" }], { revision: 2 });
       const picker = await openChange(el, 5);
       const seen = captureChange(el);
       await typeNote(picker, "");
@@ -3393,9 +3403,9 @@ describe("till-table-order-screen", () => {
         variants: [
           {
             id: "burger-large",
-            name: "Grande",
-            customerName: { es: "Grande carta" },
-            kitchenName: "GR",
+            name: "Large",
+            customerName: { es: "Large menu" },
+            kitchenName: "LG",
             category: null,
             allergens: null,
             unitPrice: "11.00",
@@ -3405,7 +3415,7 @@ describe("till-table-order-screen", () => {
       };
       const variantLine: TabLine = {
         ...burgerLine,
-        name: "Grande",
+        name: "Large",
         productId: "burger-large",
         parentProductId: "burger",
         menuItemId: null,
@@ -3413,14 +3423,14 @@ describe("till-table-order-screen", () => {
       };
       const { el } = await mount({ products: [withVariants], lines: [variantLine], revision: 1 });
       const picker = await openChange(el, 5);
-      expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Grande");
+      expect(picker.shadowRoot!.querySelector("wt-dish-facts")!.heading).toBe("Large");
       // A change cannot move a line to another variant, so no variant has to be chosen to save.
       expect(picker.shadowRoot!.querySelector('[id^="variant-"]')).toBeNull();
       const seen = captureChange(el);
-      await typeNote(picker, "sin pepinillo");
+      await typeNote(picker, "no gherkin");
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
-      expect(savedChanges(el)).toEqual({ note: "sin pepinillo" });
-      expect(el.draftStore!.lines[0]!.product.name).toBe("Grande");
+      expect(savedChanges(el)).toEqual({ note: "no gherkin" });
+      expect(el.draftStore!.lines[0]!.product.name).toBe("Large");
       expect(el.draftStore!.lines[0]!.product.variantId).toBe("burger-large");
       expect(el.draftStore!.lines[0]!.product.id).toBe("burger");
       expect(el.draftStore!.lines[0]!.product.unitPrice).toBe("11.00");
@@ -4717,13 +4727,13 @@ describe("till-table-order-screen", () => {
       },
     });
 
-    /** `table` in a group named "García birthday" for today, carrying `party`. */
+    /** `table` in a group named "Smith birthday" for today, carrying `party`. */
     const inGroup = (table: TableState, party: TableParty): TableState => {
       const named = renamed(table, "");
       return {
         ...named,
         party,
-        today: { ...named.today!, name: null, joinId: "j1", joinName: "García birthday" },
+        today: { ...named.today!, name: null, joinId: "j1", joinName: "Smith birthday" },
       };
     };
 
@@ -4777,7 +4787,7 @@ describe("till-table-order-screen", () => {
 
     it("Move guests names an unnamed party at a group named for today by the group's name once, its targets by their own names", async () => {
       const floor = partyTables(true);
-      const party = { ...floor.party, name: null, displayName: "García birthday" };
+      const party = { ...floor.party, name: null, displayName: "Smith birthday" };
       const tables = floor.tables.map((table) =>
         table.id === "t4" || table.id === "t5" ? inGroup(table, party) : table,
       );
@@ -4786,7 +4796,7 @@ describe("till-table-order-screen", () => {
       click(el, '[data-action="move"]');
       await el.updateComplete;
 
-      expect(targetSubtitle(el)).toBe("from García birthday");
+      expect(targetSubtitle(el)).toBe("from Smith birthday");
       expect(target(el, "t5")!.shadowRoot!.querySelector("[part=label]")!.textContent).toBe(
         "Table 5",
       );
@@ -4794,7 +4804,7 @@ describe("till-table-order-screen", () => {
 
     it("Name the party shows an unnamed party at a group named for today by the group's name once, as the field's placeholder", async () => {
       const floor = partyTables(true);
-      const party = { ...floor.party, name: null, displayName: "García birthday" };
+      const party = { ...floor.party, name: null, displayName: "Smith birthday" };
       const tables = floor.tables.map((table) =>
         table.id === "t4" || table.id === "t5" ? inGroup(table, party) : table,
       );
@@ -4811,7 +4821,7 @@ describe("till-table-order-screen", () => {
       >("wt-input")!;
       await field.updateComplete;
 
-      expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("García birthday");
+      expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("Smith birthday");
     });
 
     it("Name the party opens the name dialog with the party's name, and sends name-party { name }", async () => {
@@ -4844,13 +4854,13 @@ describe("till-table-order-screen", () => {
     it("reopens the name dialog with the name sent and the refusal beside the field when the app hands one back", async () => {
       const { el } = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
 
-      el.nameRefusal = { name: "Ana de la mesa del fondo", message: t("table.name_too_long") };
+      el.nameRefusal = { name: "Ana from the back table", message: t("table.name_too_long") };
       await el.updateComplete;
 
       const dialog = el.shadowRoot!.querySelector<HTMLElement & { value: string; refusal: string }>(
         "till-party-name-dialog",
       )!;
-      expect(dialog.value).toBe("Ana de la mesa del fondo");
+      expect(dialog.value).toBe("Ana from the back table");
       expect(dialog.refusal).toBe(t("table.name_too_long"));
       dialog.dispatchEvent(new CustomEvent("party-name-cancel", { bubbles: true, composed: true }));
       await el.updateComplete;
@@ -5381,27 +5391,27 @@ describe("till-table-order-screen", () => {
   describe("multi-menu round grid", () => {
     const sandwich: TillProduct = {
       ...coffee,
-      id: "bocadillo",
-      menuItemId: "menu-item-bocadillo",
-      name: "Bocadillo",
-      customerName: { es: "Bocadillo para el cliente" },
+      id: "sandwich",
+      menuItemId: "menu-item-sandwich",
+      name: "Sandwich",
+      customerName: { es: "Sandwich for the customer" },
       courseId: null,
       menuId: "cat-food",
-      menuName: "Comida",
+      menuName: "Food",
     };
-    const beerProduct: TillProduct = {
+    const ciderProduct: TillProduct = {
       ...coffee,
-      id: "cerveza",
-      menuItemId: "menu-item-cerveza",
-      name: "Cerveza",
-      customerName: { es: "Cerveza para el cliente" },
+      id: "cider",
+      menuItemId: "menu-item-cider",
+      name: "Cider",
+      customerName: { es: "Cider for the customer" },
       courseId: null,
       menuId: "cat-drinks",
-      menuName: "Bebidas",
+      menuName: "Drinks",
     };
-    const foodMenu = servedMenu("cat-food", "Comida", true, [sandwich]);
-    const drinksMenu = servedMenu("cat-drinks", "Bebidas", false, [beerProduct]);
-    const bothMenus = { menus: [foodMenu, drinksMenu], products: [sandwich, beerProduct] };
+    const foodMenu = servedMenu("cat-food", "Food", true, [sandwich]);
+    const drinksMenu = servedMenu("cat-drinks", "Drinks", false, [ciderProduct]);
+    const bothMenus = { menus: [foodMenu, drinksMenu], products: [sandwich, ciderProduct] };
 
     const gridNames = (el: TillTableOrderScreen) =>
       [...grid(el).shadowRoot!.querySelectorAll(".name")].map((n) => n.textContent);
@@ -5435,7 +5445,7 @@ describe("till-table-order-screen", () => {
         await browser.updateComplete;
 
         expect(field.shadowRoot!.activeElement).toBe(trigger);
-        expect(gridNames(el)).toEqual(["Cerveza"]);
+        expect(gridNames(el)).toEqual(["Cider"]);
         const search = browser.shadowRoot!.querySelector("wt-input")!;
         const filter = browser.querySelector("till-diet-filter")!;
         const pickerBox = field.getBoundingClientRect();
@@ -5469,36 +5479,36 @@ describe("till-table-order-screen", () => {
 
     it("filters the round grid to the selected menu; removing the filter shows every menu's products", async () => {
       const { el } = await mount({ ...bothMenus, selectedMenuId: "cat-food" });
-      expect(gridNames(el)).toEqual(["Bocadillo"]);
+      expect(gridNames(el)).toEqual(["Sandwich"]);
       expect(rowNames(el)).toEqual([
-        ["Comida", "true"],
-        ["Bebidas", "false"],
+        ["Food", "true"],
+        ["Drinks", "false"],
       ]);
 
       // Switching the selection (the app updates the prop) re-filters to the other menu.
       el.selectedMenuId = "cat-drinks";
       await el.updateComplete;
-      expect(gridNames(el)).toEqual(["Cerveza"]);
+      expect(gridNames(el)).toEqual(["Cider"]);
     });
 
     it("hands the browser the selected menu, with that menu's own Device Home Page", async () => {
       const drinksBar = {
         ...drinksMenu,
-        home: { ...drinksMenu.home, shortcuts: [{ kind: "product", productId: "cerveza" }] },
+        home: { ...drinksMenu.home, shortcuts: [{ kind: "product", productId: "cider" }] },
       } satisfies TillZoneMenu;
       const { el } = await mount({ ...bothMenus, menus: [foodMenu, drinksBar] });
       expect(grid(el).menu).toBe(foodMenu);
       expect(picker(el).selectedId).toBe("cat-food");
-      expect(menuBoxName(picker(el))).toBe("Comida");
+      expect(menuBoxName(picker(el))).toBe("Food");
       el.selectedMenuId = "cat-drinks";
       await el.updateComplete;
       await grid(el).updateComplete;
       expect(grid(el).menu).toBe(drinksBar);
-      expect(grid(el).products).toEqual([beerProduct]);
+      expect(grid(el).products).toEqual([ciderProduct]);
       const shortcuts = grid(el).shadowRoot!.querySelectorAll(
         '[data-region="shortcuts"] wt-button .name',
       );
-      expect([...shortcuts].map((name) => name.textContent)).toEqual(["Cerveza"]);
+      expect([...shortcuts].map((name) => name.textContent)).toEqual(["Cider"]);
     });
 
     it("A461 table-order forwards unfiltered served offers through both menu diet results", async () => {
@@ -5508,7 +5518,7 @@ describe("till-table-order-screen", () => {
         dietaryDeclarations: ["vegan"],
       };
       const meatDrink: TillProduct = {
-        ...beerProduct,
+        ...ciderProduct,
         diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_fish"],
       };
@@ -5523,44 +5533,44 @@ describe("till-table-order-screen", () => {
     });
 
     it("hands the browser the selected menu's products before the diet lens as well as after", async () => {
-      const veganBeer: TillProduct = {
-        ...beerProduct,
+      const veganCider: TillProduct = {
+        ...ciderProduct,
         diet: UNDECLARED_DIET,
         dietaryDeclarations: ["vegan"],
       };
       const croquetteProduct: TillProduct = {
-        ...beerProduct,
-        id: "croqueta",
-        menuItemId: "menu-item-croqueta",
-        name: "Croqueta",
+        ...ciderProduct,
+        id: "croquette",
+        menuItemId: "menu-item-croquette",
+        name: "Croquette",
         diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_fish"],
       };
       const { el } = await mount({
         menus: [
           foodMenu,
-          servedMenu("cat-drinks", "Bebidas", false, [veganBeer, croquetteProduct]),
+          servedMenu("cat-drinks", "Drinks", false, [veganCider, croquetteProduct]),
         ],
-        products: [sandwich, veganBeer, croquetteProduct],
+        products: [sandwich, veganCider, croquetteProduct],
         selectedMenuId: "cat-drinks",
         selectedFilters: { diets: ["vegan"], exclude: {} },
       });
       await grid(el).updateComplete;
-      expect(grid(el).products).toEqual([veganBeer]);
-      expect(grid(el).unfilteredProducts).toEqual([veganBeer, croquetteProduct]);
+      expect(grid(el).products).toEqual([veganCider]);
+      expect(grid(el).unfilteredProducts).toEqual([veganCider, croquetteProduct]);
     });
 
     it("resolves a tab line's NAME from the full product set even when its menu is not the one shown", async () => {
-      const beerLine: TabLine = { ...pendingLine, lineNo: 3, productId: "cerveza" };
+      const ciderLine: TabLine = { ...pendingLine, lineNo: 3, productId: "cider" };
       const { el } = await mount({
         ...bothMenus,
         selectedMenuId: "cat-food",
-        lines: [beerLine],
+        lines: [ciderLine],
       });
-      expect(gridNames(el)).toEqual(["Bocadillo"]); // grid stays on the selected menu
+      expect(gridNames(el)).toEqual(["Sandwich"]); // grid stays on the selected menu
       expect(
         (await sentFallbackFor(el)).querySelector(".sent-fallback-name")!.textContent,
-      ).toContain("Cerveza");
+      ).toContain("Cider");
     });
 
     describe("search across the served menus", () => {
@@ -5593,44 +5603,44 @@ describe("till-table-order-screen", () => {
         expect(groups(el)).toEqual([
           {
             menu: "cat-food",
-            heading: t("menu.results_this_menu").replace("{menu}", () => "Comida"),
-            names: ["Bocadillo"],
+            heading: t("menu.results_this_menu").replace("{menu}", () => "Food"),
+            names: ["Sandwich"],
           },
-          { menu: "cat-drinks", heading: "Bebidas", names: ["Cerveza"] },
+          { menu: "cat-drinks", heading: "Drinks", names: ["Cider"] },
         ]);
       });
 
       it("leaves a product the diet lens rejects out of another menu's group", async () => {
-        const veganBeer: TillProduct = {
-          ...beerProduct,
+        const veganCider: TillProduct = {
+          ...ciderProduct,
           diet: UNDECLARED_DIET,
           dietaryDeclarations: ["vegan"],
         };
         const croquetteProduct: TillProduct = {
-          ...beerProduct,
-          id: "croqueta",
-          menuItemId: "menu-item-croqueta",
-          name: "Croqueta",
+          ...ciderProduct,
+          id: "croquette",
+          menuItemId: "menu-item-croquette",
+          name: "Croquette",
           diet: UNDECLARED_DIET,
           dietaryDeclarations: ["no_fish"],
         };
         const { el } = await mount({
           menus: [
             foodMenu,
-            servedMenu("cat-drinks", "Bebidas", false, [veganBeer, croquetteProduct]),
+            servedMenu("cat-drinks", "Drinks", false, [veganCider, croquetteProduct]),
           ],
-          products: [sandwich, veganBeer, croquetteProduct],
+          products: [sandwich, veganCider, croquetteProduct],
           selectedMenuId: "cat-food",
         });
         await search(el, "c");
         expect(groups(el).find((group) => group.menu === "cat-drinks")?.names).toEqual([
-          "Cerveza",
-          "Croqueta",
+          "Cider",
+          "Croquette",
         ]);
         el.selectedFilters = { diets: ["vegan"], exclude: {} };
         await el.updateComplete;
         await grid(el).updateComplete;
-        expect(groups(el).find((group) => group.menu === "cat-drinks")?.names).toEqual(["Cerveza"]);
+        expect(groups(el).find((group) => group.menu === "cat-drinks")?.names).toEqual(["Cider"]);
       });
     });
   });
@@ -5639,18 +5649,18 @@ describe("till-table-order-screen", () => {
 it("shows a retained table line's recorded name and modifier answer after live names change", async () => {
   const { el } = await mount({
     products: [
-      { ...coffee, name: "Nuevo nombre", customerName: { es: "Nuevo nombre para el cliente" } },
+      { ...coffee, name: "Renamed dish", customerName: { es: "Renamed dish for the customer" } },
     ],
     lines: [
       {
         ...pendingLine,
-        name: "Nombre guardado",
+        name: "Recorded dish name",
         optionSnapshots: [
           {
-            listName: { es: "Cortar" },
+            listName: { es: "Cut" },
             listCustomerName: null,
             listKitchenName: null,
-            labelName: { es: "Fino" },
+            labelName: { es: "Thin" },
             labelCustomerName: null,
             labelKitchenName: null,
           },
@@ -5662,10 +5672,10 @@ it("shows a retained table line's recorded name and modifier answer after live n
   el.style.width = "1280px";
   await resized(el);
   const row = el.shadowRoot!.querySelector("[data-sent-fallback-line]")!;
-  expect(row.textContent).toContain("Nombre guardado");
+  expect(row.textContent).toContain("Recorded dish name");
   // The saved snapshot resolves the modifier name and the chosen label, not the live menu name.
-  expect(row.textContent).toContain("Cortar");
-  expect(row.textContent).not.toContain("Nuevo nombre");
+  expect(row.textContent).toContain("Cut");
+  expect(row.textContent).not.toContain("Renamed dish");
 });
 
 it("shows a tab line's frozen options answers in the STAFF wording", async () => {
@@ -5675,15 +5685,15 @@ it("shows a tab line's frozen options answers in the STAFF wording", async () =>
     lines: [
       {
         ...pendingLine,
-        name: "Nombre guardado",
+        name: "Recorded dish name",
         optionSnapshots: [
           {
-            listName: { es: "Punto personal" },
-            listCustomerName: { "es-ES": "¿Cómo lo quiere?" },
-            listKitchenName: "PTO",
-            labelName: { es: "Poco personal" },
-            labelCustomerName: { "es-ES": "Poco hecho" },
-            labelKitchenName: "PH",
+            listName: { es: "Doneness" },
+            listCustomerName: { "es-ES": "How would you like it?" },
+            listKitchenName: "DON",
+            labelName: { es: "Medium rare" },
+            labelCustomerName: { "es-ES": "Pink in the middle" },
+            labelKitchenName: "MR",
           },
         ],
       },
@@ -5696,7 +5706,7 @@ it("shows a tab line's frozen options answers in the STAFF wording", async () =>
     [...el.shadowRoot!.querySelectorAll("[data-sent-fallback] .modifier-answer")].map(
       (answer) => answer.textContent,
     ),
-  ).toEqual(["Punto personal: Poco personal"]);
+  ).toEqual(["Doneness: Medium rare"]);
 });
 
 describe("till-table-order-screen — printing problems", () => {
@@ -5704,7 +5714,7 @@ describe("till-table-order-screen — printing problems", () => {
     {
       workingOrderId: "wo-4",
       stationId: "st-1",
-      stationName: "Cocina",
+      stationName: "Kitchen",
       printerIds: ["p-kitchen"],
       lineIds: [],
       since: "2026-09-27T10:00:00Z",
@@ -5712,7 +5722,7 @@ describe("till-table-order-screen — printing problems", () => {
     {
       workingOrderId: "wo-4",
       stationId: "st-2",
-      stationName: "Barra",
+      stationName: "Bar",
       printerIds: ["p-bar"],
       lineIds: [],
       since: "2026-09-27T10:01:00Z",
@@ -5720,7 +5730,7 @@ describe("till-table-order-screen — printing problems", () => {
     {
       workingOrderId: "wo-check",
       stationId: "st-1",
-      stationName: "Cocina",
+      stationName: "Kitchen",
       printerIds: ["p-kitchen"],
       lineIds: [],
       since: "2026-09-27T10:02:00Z",

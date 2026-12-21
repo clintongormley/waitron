@@ -20,7 +20,7 @@ describe("first setup module seeds", () => {
         country: "ES",
         taxId: nif,
         legalName: "Deli SL",
-        name: "Mostrador",
+        name: "Counter",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
         addressLine1: "Calle Mayor 1",
