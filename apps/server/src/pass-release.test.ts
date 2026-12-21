@@ -51,6 +51,7 @@ import { fireOrderLines } from "./working-order-kitchen-service.js";
 import { type OrderLinePatch } from "./working-order-edit-state.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { markServed, unmarkServed } from "./working-order-serving.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { cancelItem } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1071,7 +1072,8 @@ describe("A773 pass release: paper", () => {
     expect(await notices()).toEqual([]);
 
     const every = await passOn(v, "Every pass", null);
-    await release(v, every, askOf(await cardOf(every, first)));
+    const fire = askOf(await cardOf(every, first));
+    await release(v, every, fire);
     const added = (await printedAt(printerId)).slice(before);
     const words = KITCHEN_ALLERGY_WORDS.es;
     const guest = (who: string) => words.guestHeading.replace("{who}", who);
@@ -1085,6 +1087,31 @@ describe("A773 pass release: paper", () => {
     ]);
     expect((await notices()).map((notice) => notice.kind)).toEqual(["allergy_changed"]);
 
+    await inTx(v, (tx) =>
+      tx
+        .update(printJobs)
+        .set({ status: "done", deliveredAt: AT })
+        .where(eq(printJobs.printerId, printerId)),
+    );
+    const undo = (request: typeof fire) =>
+      release(v, every, { ...request, submissionId: randomUUID(), undoOf: request.submissionId });
+    const correction = kitchenTicketWords("es");
+    const hold = `*** ${correction.fireCancelled} · ${correction.hold} ***\n${head}${correction.group} 1\n1 × BURG\n`;
+    const pending = await notices();
+    const beforeUndo = await jobs();
+    await undo(fire);
+    expect((await printedAt(printerId)).slice(beforeUndo)).toEqual([
+      hold + `  ${guest(CURRENT.who)}\n  ${words.allergies} ${milk}\n  New tools\n`,
+    ]);
+    expect(await notices()).toEqual(pending);
+    await inTx(v, (tx) =>
+      VENUE_SERVICE.acknowledgeKitchenNotice(tx, pending[0]!.id, { stationId }),
+    );
+    const again = askOf(await cardOf(every, first));
+    await release(v, every, again);
+    expect((await printedAt(printerId)).at(-1)).toEqual(added[1]);
+    expect((await notices()).map((n) => n.kind)).toEqual(["allergy_changed"]);
+
     const second = (
       await submit([{ who: CURRENT.who, allergens: CURRENT.allergens, note: "New tools" }])
     ).groups[0]!.id;
@@ -1094,6 +1121,12 @@ describe("A773 pass release: paper", () => {
     const secondAdded = (await printedAt(printerId)).slice(beforeSecond);
     expect(secondAdded).toHaveLength(1);
     expect(secondAdded[0]).toContain(guest(CURRENT.who));
+    expect(await notices()).toEqual(noticesBefore);
+
+    const beforeRemovalUndo = await jobs();
+    expect((await rows(fire.ticketItemIds))[0]!.allergyCurrent).toBeNull();
+    await undo(again);
+    expect((await printedAt(printerId)).slice(beforeRemovalUndo)).toEqual([hold]);
     expect(await notices()).toEqual(noticesBefore);
   });
 
@@ -1933,6 +1966,17 @@ describe("A773 pass release: races", () => {
       ...nothing,
       grill: paper,
       pass: paper,
+    });
+
+    const held = await printed(f.venue);
+    await withTransaction(db, (tx) =>
+      cancelItemForTest(tx, f.venue.cfg, f.venue.party.tabId, 1, undefined, OPERATOR),
+    );
+    const lifted = [`*** HOLD LIFTED ***\n${GRILL_FIRE}`];
+    expect(gained(held, await printed(f.venue))).toEqual({
+      ...nothing,
+      grill: lifted,
+      pass: lifted,
     });
   });
 
