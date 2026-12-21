@@ -807,7 +807,7 @@ it("steps a whole count with − and +, and − below the sent count refuses at 
   const row = picker.shadowRoot!.querySelector("wt-count-row")!;
   expect(row.getAttribute("name")).toBe("quantity");
   expect([row.label, row.min, row.max, countShown(row)]).toEqual([
-    t("table.split_quantity"),
+    t("adjust.quantity"),
     1,
     null,
     "2",
@@ -927,9 +927,14 @@ it("Change dish points to missing choices before blocking another press", async 
   const first = tile(el, "label-list-cooked-label-medium").closest(".choice-group")!;
   const group = tile(el, "pick-list-extras-p-bacon").closest(".choice-group")!;
   await setQuantity(el, "3");
+  const count = picker.shadowRoot!.querySelector("wt-count-row")!;
+  const heading = first.querySelector(".choice-heading-name")!;
+  const offset = () => heading.getBoundingClientRect().top - count.getBoundingClientRect().top;
+  const before = offset();
   expect(group.querySelector(".error")).toBeNull();
   await pressChange(el);
   await expect.poll(() => picker.shadowRoot!.activeElement).toBe(first);
+  expect(offset()).toBeCloseTo(before, 0);
   const message = first.querySelector(".error")!;
   expect(message.textContent).toContain("Doneness — choose one");
   expect(

@@ -39,7 +39,7 @@ export const modifierPickerStyles = css`
   [name="quantity"] {
     display: block;
     --wt-count-row-inset: 0;
-    margin-block-end: var(--wt-space-3);
+    padding-block-end: var(--wt-space-3);
   }
   .min-quantity-action {
     margin-block: calc(-1 * var(--wt-space-2)) var(--wt-space-3);

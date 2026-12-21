@@ -156,8 +156,11 @@ it("A738 a required extra and both maxima constrain the combined line draft", as
   await userEvent.click(down);
   await picker.updateComplete;
   const save = picker.shadowRoot!.querySelector<WtButton>(".confirm")!;
+  expect(save.disabled).toBe(false);
+  await userEvent.click(save);
+  await picker.updateComplete;
   expect(save.disabled).toBe(true);
-  save.click();
+  expect(picker.shadowRoot!.querySelector(".choice-group .error")).not.toBeNull();
   expect(summary(store)).toEqual(before);
   await userEvent.click(extraStepButton(picker, "pick-garnish-cheese"));
   await picker.updateComplete;

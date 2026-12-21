@@ -169,9 +169,13 @@ it("A738 extra and note removal stage the same panel without changing the line",
   await picker.updateComplete;
   expect(store.lines[0]!.extras).toHaveLength(1);
   expect(extraCount(picker, "pick-sides-cheese")).toBe(0);
-  expect(
-    picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
-  ).toBe(true);
+  const save = picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!;
+  expect(save.disabled).toBe(false);
+  await userEvent.click(save);
+  await picker.updateComplete;
+  expect(save.disabled).toBe(true);
+  expect(picker.shadowRoot!.querySelector(".choice-group .error")).not.toBeNull();
+  expect(store.lines[0]!.extras).toHaveLength(1);
   await userEvent.click(pickerCancel(picker));
   await el.updateComplete;
   expect(store.lines[0]!.extras).toHaveLength(1);

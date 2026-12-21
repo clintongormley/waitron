@@ -398,12 +398,12 @@ it("starts the below-sent message at the same edge as the slotted action under i
   expect(text.getBoundingClientRect().left).toBe(action.getBoundingClientRect().left);
 });
 
-it.each(["en-GB", "es-ES"] as const)(
-  "Change dish marks its Quantity count required, and says so, in %s",
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "Change dish marks its How many count required, and says so, in %s",
   async (locale) => {
     const prior = currentLocale();
     setLocale(locale);
-    const label = t("table.split_quantity");
+    const label = t("adjust.quantity");
     try {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product,
