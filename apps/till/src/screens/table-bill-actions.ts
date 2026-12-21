@@ -114,11 +114,6 @@ export interface TableBillActionsHost {
     current: () => boolean,
   ): Promise<boolean>;
   refreshFloor(): Promise<boolean>;
-  refusedBill(
-    error: unknown,
-    billIds: readonly string[],
-    codes: ReadonlySet<string>,
-  ): string | undefined;
   reloadOrder(): Promise<void>;
   reloadTables(): Promise<void>;
   rememberOrderParty(): void;
@@ -601,6 +596,7 @@ export class TableBillActions {
         verb: "merge",
         read: async () => (await this.host.loadPartyBills()).bills,
         current: () => this.host.billCompositionCurrent(asked),
+        revision: () => this.host.orderParty?.revision,
         resend: (answer) =>
           this.host.ownBillsChange(() => this.onMergeBills(event, choice, answer)),
       });
@@ -811,6 +807,7 @@ export class TableBillActions {
         verb: "move",
         read: async () => (await this.host.loadLinesAndBills())[1].bills,
         current: () => this.host.billCompositionCurrent(asked),
+        revision: () => this.host.orderParty?.revision,
         resend: (answer) =>
           this.host.ownBillsChange(() => this.onMoveDishes(event, asked, choice, answer)),
         cancel: () => review?.(),

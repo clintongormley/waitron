@@ -18,24 +18,31 @@ import { tableBillRequests } from "./table-bill-request.js";
 import { DESTINATION_REFUSALS } from "./table-refusals.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 
-/** The bill a refusal in `DESTINATION_REFUSALS` names, when that is not `onScreen`: its label when
- * it is in `bills`, "Another bill" when it is not. The code's own words speak of "this order", and
- * those read as the bill on screen. */
+/** The bill a refusal in `codes` names, when that is not `onScreen`: its label when it is in
+ * `bills`, "Another bill" when it is not. With `among`, only a bill in `among` is named, and only
+ * by its label. The code's own words speak of "this order" or "this bill", and those read as the
+ * bill on screen. */
 export function otherBillRefused(
   error: unknown,
   onScreen: string | undefined,
   bills: readonly PartyBill[],
+  {
+    codes = DESTINATION_REFUSALS,
+    among,
+  }: { codes?: ReadonlySet<string>; among?: readonly string[] } = {},
 ): string | undefined {
   const { code, workingOrderId } = (error ?? {}) as { code?: unknown; workingOrderId?: unknown };
   if (
     typeof workingOrderId !== "string" ||
     workingOrderId === onScreen ||
+    (among !== undefined && !among.includes(workingOrderId)) ||
     typeof code !== "string" ||
-    !DESTINATION_REFUSALS.has(code)
+    !codes.has(code)
   )
     return undefined;
   const bill = bills.find((each) => each.workingOrderId === workingOrderId);
-  return bill === undefined ? t("table.sent_other_bill") : billLabel(bill);
+  if (bill !== undefined) return billLabel(bill);
+  return among === undefined ? t("table.sent_other_bill") : undefined;
 }
 
 type Actions = Pick<
@@ -287,27 +294,6 @@ export class TableActionChecks {
     if (asked.expectedEdits.every((edit) => this.billChoiceCurrent(edit))) return true;
     this.actions.errorKey = { code: "draft.out_of_date" };
     return false;
-  }
-
-  /** The label of the bill among `billIds` a refusal names, when that is not the bill on screen: the
-   * code's own words speak of "this order" or "this bill", and those read as the bill on screen. */
-  refusedBill(
-    error: unknown,
-    billIds: readonly string[],
-    codes: ReadonlySet<string>,
-  ): string | undefined {
-    const refused = error as { code?: unknown; workingOrderId?: unknown } | undefined;
-    const billId = refused?.workingOrderId;
-    if (
-      typeof billId !== "string" ||
-      !billIds.includes(billId) ||
-      billId === this.actions.activeTabId ||
-      typeof refused?.code !== "string" ||
-      !codes.has(refused.code)
-    )
-      return undefined;
-    const bill = this.actions.partyBills.find((each) => each.workingOrderId === billId);
-    return bill === undefined ? undefined : billLabel(bill);
   }
 
   finishCurrent(composition: BillComposition): boolean {

@@ -12801,6 +12801,28 @@ describe("till-app: merging a bill set for a full invoice", () => {
         ["wo-4", "wo-check", mergeEdits, choice, "keep"],
       ]);
     });
+
+    it("an answer given after the bills changed closes the question and merges nothing more", async () => {
+      let changed = false;
+      const el = await mergeCheckInto([tabBill, checkBill], {
+        mergeBills: refusedOnce(),
+        getTablesState: vi.fn(async () => [
+          changed ? seated({}, { revision: 4 }) : table4,
+          table7,
+          table9,
+        ]),
+        setPartyGuestCount: vi.fn(async () => ({ revision: 4, guestCount: 4 })),
+      });
+      changed = true;
+      emit(tableOrder(el)!, "guests-party", { guestCount: 4 });
+      await flush(el);
+      expect(tableOrder(el)!.party!.revision).toBe(4);
+
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(asked(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([["wo-4", "wo-check", mergeEdits]]);
+    });
   });
 });
 

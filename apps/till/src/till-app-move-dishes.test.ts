@@ -2027,6 +2027,27 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
     expect(move.mock.calls[1]).toEqual([...move.mock.calls[0]!.slice(0, 4), undefined, answer]);
   });
 
+  it("an answer given after the bills changed closes the question and moves nothing more", async () => {
+    let changed = false;
+    const { el, order, move } = await moveToBill2(undefined, {
+      getTablesState: vi.fn(async () => [
+        table("t4", "4", changed ? party({ billCount: 2, revision: 4 }) : seated),
+        table7,
+      ]),
+      setPartyGuestCount: vi.fn(async () => ({ revision: 4, guestCount: 4 })),
+    });
+    changed = true;
+    emit(order, "guests-party", { guestCount: 4 });
+    await flush(el, 6);
+    expect(tableOrder(el)!.party!.revision).toBe(4);
+
+    answerButton(el, "discard").click();
+    await flush(el, 6);
+
+    expect(question(el)).toBeNull();
+    expect(move).toHaveBeenCalledOnce();
+  });
+
   it.each(["cancel", "close"])(
     "%s moves nothing and shows Move dishes again with the dish picked",
     async (how) => {

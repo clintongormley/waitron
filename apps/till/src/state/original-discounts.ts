@@ -40,9 +40,10 @@ interface AskHost {
 
 /**
  * On a `bill.original_discounts_choice_required` refusal, reads the bills again and opens the
- * question over them; an answer sends again with it. When the bills cannot be read, says the
- * request was unsuccessful; when they no longer hold both bills, says the code's words. False for
- * any other error.
+ * question over them; an answer sends again with it, and sends nothing once the screen has moved
+ * on or the party's revision is no longer the one the question was asked at. When the bills cannot
+ * be read, says the request was unsuccessful; when they no longer hold both bills, says the code's
+ * words. False for any other error.
  */
 export async function askOriginalDiscounts(
   host: AskHost,
@@ -51,6 +52,7 @@ export async function askOriginalDiscounts(
     verb: "merge" | "move";
     read: () => Promise<readonly PartyBill[] | null>;
     current: () => boolean;
+    revision: () => number | undefined;
     resend: (answer: OriginalDiscounts) => Promise<void>;
     cancel?: () => void;
   },
@@ -67,11 +69,14 @@ export async function askOriginalDiscounts(
     host.errorKey = { code: CODE };
     return true;
   }
+  const asked = ask.revision();
   host.mergeInvoiceAsk = {
     kind: "original-discounts",
     verb: ask.verb,
     question,
-    answer: ask.resend,
+    answer: async (answer) => {
+      if (ask.current() && ask.revision() === asked) await ask.resend(answer);
+    },
     cancel: ask.cancel ?? (() => {}),
   } satisfies OriginalDiscountsAsk;
   return true;

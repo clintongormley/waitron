@@ -358,7 +358,8 @@ function sharesIntoNewBill(
  * amount it holds, the part its source no longer charges for against `chargedBefore` (what each
  * source charged before the move) goes back into that amount
  * ({@link giveSharesBackToTheirAmounts}); and when it holds a whole-bill percentage, the lines take
- * no other share unless the waiter keeps them (owner, 2026-12-20). First, each of `arriving`, read
+ * no other share unless the waiter keeps them (owner, 2026-12-20), and a move sent with no answer
+ * is refused ({@link refuseUnanswered}). First, each of `arriving`, read
  * before the destination's set menus were worked out again, goes on the row now holding its
  * dishes.
  */
