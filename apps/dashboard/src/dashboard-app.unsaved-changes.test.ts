@@ -2195,6 +2195,7 @@ describe("Products browser history", () => {
       m.form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
       await expect.poll(() => updateCategory.mock.calls.length).toBe(1);
       const back = vi.spyOn(history, "back");
+      onTestFinished(() => back.mockRestore());
       window.addEventListener("popstate", () => save.resolve({ ...drinks, color: "blue" }), {
         once: true,
       });
