@@ -205,7 +205,23 @@ files:
 [Current drawings](../../../DESIGN.md#current-drawings) for Pay and Paid,
 with Lane P’s `2026-12-16-card-no-answer/` frames 10–14 (owner, 17 December at 09:39, NOTES.md line 3).
 
-**Proposed scope after review, awaiting watcher clearance.** Include direct
+**Watcher clearance, 21 December 07:18 and 07:20.** Keep one PR. If no
+draft is open by 09:29, take frame 14 (the Find a bill reply and all reopening
+routes including Counter) into 3c-2 with its own Land-check. Continue 10–13.
+
+- Use `bill_pay.late_not_charged` for the failed card, keeping the debt separate.
+- Use `bill_pay.counted_pending` for a counted card awaiting confirmation.
+- Use `bill_pay.last_checked` for the last check time.
+- Use `bill_pay.recheck` for the action on the result.
+- Use `bill_pay.late_received` for a late charge.
+- Use the `paid-screen.ts` result slot instead of the tick.
+- Use `receiptLine` for the receipt status.
+
+Frame 12 adds “The earlier card of {amount} has no answer yet.” Update the
+table service guides for checking after cash and collecting a late decline.
+Put the result check and refresh in `pending-card-watch.ts`.
+
+**Scope.** Include direct
 Counter and the shared Pay row. Count the five local frame 10 edits in the
 estimate. Leave the part choices in 4. Lane P checks 10–14 at 390 and 1024
 in English and Spanish, both themes. The owner lands this payment change.
@@ -239,6 +255,7 @@ Land-check:
 product: 350-450
 tests: 250-350
 files:
+- apps/server/src/guide/*/table-service.md
 - apps/server/src/box-staff-notices.ts
 - apps/till/src/api/find-bill-api.ts
 - apps/till/src/screens/found-bill-reopen.ts
