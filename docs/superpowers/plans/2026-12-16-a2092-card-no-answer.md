@@ -193,3 +193,60 @@ files:
 - docs/operations/payments.md
 - docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
 - scripts/staff-notice-codes.test.ts
+
+### 3c · Card results and late answers · 21 December
+
+**About 200 product lines and 150 test lines.** The watcher assigned frames
+10–14 and the late-answer screens to 3c. Lane P reviews the complete set at
+390/1024, English/Spanish, light/dark. The owner lands this payment change.
+
+**Reuse search.** Searched for `pendingRows`, `countedPaid`, `receiptLine`,
+`settlementForPaidBill`, `readFindBill` and `card.not_charged`. Keep the
+[Current drawings](../../../DESIGN.md#current-drawings) for Pay and Paid,
+with Lane P’s `2026-12-16-card-no-answer/` frames 10–14 (owner, 17 December at 09:39, NOTES.md line 3).
+
+- Put frame 10’s red warning, including the card amount and tip, above the
+  replacement actions in `bill-pay-entry.ts`. Keep a newer refusal visible.
+- Reuse `till-paid-screen` and its receipt details for Paid with Pending,
+  without a tick. Use `pendingRows()` and **Check again** on the cash
+  replacement result. A late answer clears the waiting row and shows the
+  confirmed payment, the shortfall or **Overpaid** as appropriate.
+- **Watcher clearance, 06:39.** Add one optional amount to `readFindBill`’s
+  single-bill reply using the failed counted-card condition in
+  `box-staff-notices.ts:356`. Show frame 14’s warning in Find a bill only
+  while that card amount is still owed. No second balance read. Keep payment, receipt
+  and list behaviour unchanged.
+
+**Failing tests first.** `till-app-bill-payments.test.ts` checks
+the pending receipt without a tick, checking the original card after cash
+without charging again and both late outcomes. `bill-payments.card.test.ts`
+checks the optional amount after a counted card fails and its removal after
+collection. `till-app-find-bill-pay.test.ts` checks the frame 10 warning, the frame 14 warning on reopening
+and its absence after an ordinary decline leaving the same amount owed.
+
+Land-check:
+product: 160-220
+tests: 120-170
+files:
+- apps/server/src/bill-payments.card.test.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-types.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/pay*.ts
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/screens/settlement-document-view.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/state/paid-settlement.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/till-app-bill-payments.test.ts
+- apps/till/src/till-app-find-bill-pay.test.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/widgets/bill-pay*.ts
+- apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/src/widgets/paid-screen.ts
+- apps/till/src/widgets/settlement-document-dialog.ts
+- docs/backlog.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
