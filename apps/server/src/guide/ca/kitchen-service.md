@@ -43,7 +43,7 @@ ja hagués arribat al servidor.
 
 Un plat assignat porta el nom del comensal, els al·lèrgens que ha d’evitar i la seva nota per a l’estació.
 Per exemple, l’Àlex evita la llet i demana una paella a part. Sota el plat de l’Àlex veus aquest bloc
-d’instruccions i al tiquet o a la fitxa de la pantalla hi ha una marca d’al·lèrgia. Si un extra
+d’instruccions i al tiquet o a la targeta de la pantalla hi ha una marca d’al·lèrgia. Si un extra
 va a una altra estació, aquella estació rep les mateixes instruccions del comensal.
 
 A **Estació** pots continuar llegint l’avís sota el plat després de marcar-lo com a **A punt**.
@@ -65,7 +65,7 @@ si falta la informació nutricional, no pots donar per fet que el plat sigui apt
 amb el cambrer abans de preparar-lo.
 
 El bloc del comensal conserva les instruccions que l’estació va rebre al principi. Els canvis
-posteriors al comensal o a la carta no les substitueixen automàticament a la fitxa del plat,
+posteriors al comensal o a la carta no les substitueixen automàticament a la targeta del plat,
 al passe ni a les reimpressions. La línia **Conté** mostra els al·lèrgens publicats del plat
 quan es va fer el tiquet. Quan el tornes a imprimir, es tornen a consultar.
 
@@ -86,8 +86,8 @@ la cuina conserva l’últim avís compartit sense la capçalera de la taula. La
 al taulell també s’aplica als plats pendents de tandes anteriors.
 
 Abans de confirmar la correcció, llegeix-la al costat del plat original. Per exemple, si la nota
-de l’Àlex canvia a Estris nets, la fitxa original conserva Paella a part i l’avís diu Estris nets.
-Quan el confirmes, l’avís desapareix i la fitxa original es manté. Si no confirmes un avís
+de l’Àlex canvia a Estris nets, la targeta original conserva Paella a part i l’avís diu Estris nets.
+Quan el confirmes, l’avís desapareix i la targeta original es manté. Si no confirmes un avís
 d’al·lèrgia, el pots consultar encara que es reiniciï el servidor o comenci una altra jornada.
 
 La correcció només afecta la quantitat pendent de servir. Si ja s’ha servit o anul·lat tot el plat,
@@ -113,7 +113,7 @@ a preparar els plats.
 
 ## Conserva les instruccions anticipades d’EN ESPERA amb els plats {#held-work}
 
-Si tota la fitxa està en espera, llegeix **Al·lèrgia a la taula** sota la capçalera. La franja
+Si tota la targeta està en espera, llegeix **Al·lèrgia a la taula** sota la capçalera. La franja
 mostra cada comensal que ha indicat una al·lèrgia i els al·lèrgens que evita, encara que cap
 plat no en contingui. Si el cambrer canvia una resposta, la franja mostra la nova resposta.
 No hi surten les notes dels comensals. Mentre un plat està en espera, només hi veus la nota
@@ -187,7 +187,7 @@ Si acabes el servei d’una taula cobrada amb **Ho recolliran al taulell**, els 
 a ser una comanda del taulell. Cada estació amb plats pendents rep un avís del trasllat al taulell
 i imprimeix un full **TRASLLADAT** si té activat **Imprimeix un avís quan els plats enviats canvien de taula**.
 Els plats es queden al passe fins que es lliura la comanda. Cada passe només gestiona les estacions
-i les zones de servei que té assignades. Si una fitxa inclou un plat d’una altra estació, el veus
+i les zones de servei que té assignades. Si una targeta inclou un plat d’una altra estació, el veus
 atenuat, tret que el passe amagui els plats d’altres estacions. Consulta
 [Treballa al passe](kitchen-service.md#pass-screen).
 
@@ -226,14 +226,14 @@ l’estació amb les fletxes i prem Retorn o la barra d’espai per obrir-la.
 
 Quan hi ha plats en cua o en preparació en una estació, **Cuina** indica quants n’hi ha **a la cuina**.
 
-A la pantalla d’estació veus una fitxa per cada grup de plats que envia una taula i una per cada
+A la pantalla d’estació veus una targeta per cada grup de plats que envia una taula i una per cada
 comanda de taulell. A dalt hi ha el nom curt de la taula o **Taulell** i, a sota, el número de comanda.
 Si hi ha més d’un compte, busca cada número de comanda al costat de la taula o de l’etiqueta.
 Si a la capçalera i al tiquet de cuina hi diu **Per emportar**, empaqueta la comanda.
-El plat menys avançat determina la columna de la fitxa (**En cua**, **En preparació** o **A punt**).
-La primera fitxa és la que fa més temps que espera. Els minuts compten des que s’ha enviat el primer
+El plat menys avançat determina la columna de la targeta (**En cua**, **En preparació** o **A punt**).
+La primera targeta és la que fa més temps que espera. Els minuts compten des que s’ha enviat el primer
 plat a aquesta estació. A **A punt**, compten des de l’última vegada que s’ha marcat un plat com a preparat.
-Toca la capçalera d’una columna, on veus quantes fitxes hi ha, per plegar-la en una franja estreta
+Toca la capçalera d’una columna, on veus quantes targetes hi ha, per plegar-la en una franja estreta
 amb el nom i el recompte (**A punt · 3**). Torna-la a tocar per obrir-la.
 
 Toca **Comença** quan comencis un plat i **A punt** quan l’acabis. Si una fila té més d’una ració,
@@ -241,25 +241,25 @@ el botó les mou totes alhora. **Comença tots** posa en marxa els plats que enc
 Quan ja s’estan preparant, **Tots a punt** marca com a preparats els plats que queden.
 
 Si marques un plat com a preparat per error, toca **Desfés** al costat del plat per tornar la fila a
-**En preparació**. A la columna **A punt**, **Torna a En preparació** hi torna tots els plats de la fitxa.
+**En preparació**. A la columna **A punt**, **Torna a En preparació** hi torna tots els plats de la targeta.
 
-Quan toques un botó de la fitxa, tens cinc segons per tocar **Desfés** a baix de la mateixa pantalla.
+Quan toques un botó de la targeta, tens cinc segons per tocar **Desfés** a baix de la mateixa pantalla.
 Només tornen enrere els plats que acabes de moure. Si un altre cuiner ja ha canviat l’estat d’un
 plat, el plat es queda en el nou estat.
 
 Fixa’t en tot el contorn i en l’etiqueta dels minuts. A mesura que els plats esperen, passen a ambre
-i després a vermell. El verd indica que la fitxa és a **A punt** i encara no ha superat el límit de
-retard. Si el dispositiu permet el moviment, el contorn d’una fitxa oblidada batega.
+i després a vermell. El verd indica que la targeta és a **A punt** i encara no ha superat el límit de
+retard. Si el dispositiu permet el moviment, el contorn d’una targeta oblidada batega.
 
-Abans que ningú comenci cap plat de la fitxa, toca **Mou…** i tria una altra estació.
+Abans que ningú comenci cap plat de la targeta, toca **Mou…** i tria una altra estació.
 També pots moure plats en espera. Comprova els noms abans de confirmar. Si el servidor rebutja
 un compte, la finestra mostra els plats d’aquell compte i els que encara queden per moure.
 
-Si tots els plats són en espera, la fitxa té el contorn discontinu i no mostra els minuts.
+Si tots els plats són en espera, la targeta té el contorn discontinu i no mostra els minuts.
 Hi diu **En espera pel cambrer** fins que el cambrer [en demana la preparació](kitchen-service.md#request-cooking).
 Quan ja l’ha demanada per a tots els plats i el passe encara no els ha enviat, hi diu **Pendent del passe**.
-D’entrada la fitxa és al final d’**En cua**, sota la capçalera **En espera**, que només apareix si hi
-ha plats en espera. Si tens visible la columna **En espera**, també hi veuràs la fitxa.
+D’entrada la targeta és al final d’**En cua**, sota la capçalera **En espera**, que només apareix si hi
+ha plats en espera. Si tens visible la columna **En espera**, també hi veuràs la targeta.
 
 La primera columna, **Resum**, mostra la quantitat de cada plat que hi ha en cua o en preparació.
 Així veus de seguida quants n’has de començar de cada plat. A sota hi ha la quantitat addicional en espera
@@ -268,12 +268,12 @@ queda alguna ració per preparar. La capçalera indica quants són. Com a les al
 capçalera de **Resum** per plegar-la. A **Columnes** pots moure-la o amagar-la.
 
 Si no hi caben totes les columnes actives, la pantalla en mostra una cada vegada. Les columnes passen
-a ser pestanyes en el mateix ordre, amb el nom a sobre del recompte. D’entrada les fitxes en espera no
+a ser pestanyes en el mateix ordre, amb el nom a sobre del recompte. D’entrada les targetes en espera no
 tenen columna pròpia. La capçalera **En espera** és dins d’**En cua**. Veuràs la primera pestanya fins
 que en toquis una altra. Una columna amagada no té pestanya. La pestanya d’una columna plegada mostra
-les fitxes igualment. Si obres una columna plegada i ja no hi caben les altres, la pantalla passa a
+les targetes igualment. Si obres una columna plegada i ja no hi caben les altres, la pantalla passa a
 pestanyes i et mostra la que acabes d’obrir. Per tornar a veure les columnes de costat, amaga’n a
-**Columnes** fins que hi càpiguen. Si una columna té alguna fitxa amb retard, veuràs una barra vermella
+**Columnes** fins que hi càpiguen. Si una columna té alguna targeta amb retard, veuràs una barra vermella
 sota la pestanya o, si la columna està plegada, a la part superior de la columna.
 
 En una pantalla de cuina, obre **☰ → Estacions**. Si controles més d’una estació, tria **Pestanyes**
@@ -283,7 +283,7 @@ que hi ha feina amb retard. Si té un halo, hi ha feina oblidada. L’halo parpe
 el moviment reduït activat. Si queden pestanyes fora de la pantalla, a cada extrem veuràs l’avís
 més urgent d’aquell costat. A **També en aquesta comanda** veus els plats relacionats de les altres
 estacions que controles o segueixes. Els problemes d’impressió i els canvis a les comandes de les
-estacions que controles es veuen a totes les pestanyes. A **Tot junt**, cada fitxa indica quina
+estacions que controles es veuen a totes les pestanyes. A **Tot junt**, cada targeta indica quina
 estació prepara els plats. En aquest tauler, els punts al costat d’un plat a **Resum** indiquen
 quines estacions es reparteixen el total.
 
@@ -292,7 +292,7 @@ o **Obre per avui**. El número al costat d’una estació oberta indica quants 
 
 Fes servir el botó de tancar o obrir de l’estació seleccionada. A **Pestanyes**, el botó diu el nom
 de l’estació, per exemple **Tanca Cuina per avui**. Toca **Columnes** per organitzar les columnes de
-l’estació. A la caixa també veus quantes fitxes porten retard.
+l’estació. A la caixa també veus quantes targetes porten retard.
 
 La finestra **Columnes** mostra **Resum**, **En cua + En espera**, **En cua**, **En espera**,
 **En preparació** i **A punt**. Canvia’n l’ordre amb les fletxes i fes servir **Mostra** per mostrar
@@ -300,21 +300,21 @@ o amagar una columna. D’entrada veus En cua + En espera (amb la capçalera **E
 i A punt. En una pantalla ampla també veus **Resum**. En una de més estreta, activa-la a **Columnes**.
 Si també actives la columna **En cua** per separat, la columna combinada es diu **En cua + En espera**.
 Si tens prou espai, pots separar **En cua** i **En espera** en dues columnes. Activa-les totes dues
-i desactiva **En cua + En espera**. Mentre hi hagi alguna fitxa a la pantalla, veus totes les
-columnes actives encara que estiguin buides. Si dues columnes actives contenen les mateixes fitxes,
+i desactiva **En cua + En espera**. Mentre hi hagi alguna targeta a la pantalla, veus totes les
+columnes actives encara que estiguin buides. Si dues columnes actives contenen les mateixes targetes,
 les veuràs a totes dues. Per exemple, si actives **En cua + En espera** i **En espera**, veuràs les
-fitxes en espera a totes dues. Els canvis es veuen de seguida. Toca **Fet** per tancar la finestra.
+targetes en espera a totes dues. Els canvis es veuen de seguida. Toca **Fet** per tancar la finestra.
 Aquest dispositiu recorda l’ordre, les columnes visibles i les plegades de cada tauler encara que
-reiniciïs la pantalla. Les fitxes de les columnes amagades encara compten a la fila de dalt.
+reiniciïs la pantalla. Les targetes de les columnes amagades encara compten a la fila de dalt.
 Si les amagues totes, la fila i el botó **Columnes** continuen visibles per poder tornar a mostrar-ne.
 
-A cada fitxa veus la nota de la comanda per a l’estació i els problemes d’impressió. A la caixa també
+A cada targeta veus la nota de la comanda per a l’estació i els problemes d’impressió. A la caixa també
 hi tens **Torna a imprimir** i, quan la comanda està pagada i pendent de recollida, **Recull**.
 En una pantalla d’estació on ningú no inicia sessió no veuràs cap dels dos botons.
 
 Si falla la impressió d’una correcció d’un plat, toca **Torna a imprimir** a la caixa per veure
 quins plats queden a la comanda. L’avís desapareix quan el tiquet nou s’imprimeix a la mateixa
-impressora de la mateixa estació. Si la fitxa ja no hi és, obre **Impressores** i tria **Torna a imprimir**
+impressora de la mateixa estació. Si la targeta ja no hi és, obre **Impressores** i tria **Torna a imprimir**
 al full que ha fallat per reenviar-lo a la impressora original. Si falla la impressió d’un avís
 d’al·lèrgia, ho veuràs a l’alerta de la impressora. Obre **Impressores** i tria **Torna a imprimir**
 al full que ha fallat per tenir les instruccions actualitzades en paper.
@@ -343,11 +343,11 @@ tornes a **Totes les zones**.
 
 Quan hi ha plats a punt per sortir del passe, **Cuina** indica quants n’hi ha **per treure**.
 
-Al passe veus una fitxa per cada grup de plats que envia una taula, amb tots els comptes de la taula,
+Al passe veus una targeta per cada grup de plats que envia una taula, amb tots els comptes de la taula,
 i una per cada comanda de taulell. D’entrada veus les columnes **Per enviar**, **En preparació** i
-**A punt**. La fitxa avança a mesura que avancen els plats. Si tots els plats són en espera, la fitxa
+**A punt**. La targeta avança a mesura que avancen els plats. Si tots els plats són en espera, la targeta
 és al final de **Per enviar**, sota la capçalera **En espera**, que només apareix si hi ha plats en
-espera. Si el passe mostra la columna **En espera**, també hi veus la fitxa. La fitxa és a **Per enviar**
+espera. Si el passe mostra la columna **En espera**, també hi veus la targeta. La targeta és a **Per enviar**
 mentre tingui plats pendents d’aquest passe, a **En preparació** mentre els plats siguin a les estacions
 i a **A punt** quan tots estiguin a punt. Si actives **Resum** a **Columnes**, apareix en primer lloc.
 El resum exclou els plats atenuats i compta els altres com a la pantalla d’estació. Sota la quantitat
@@ -355,34 +355,34 @@ veus els plats en espera o pendents del passe com a plats **en espera**.
 
 A dalt veus el [nom curt](table-service.md#short-names) de la taula, com ara **T4** o **T4+T5** si
 has ajuntat taules. A sota veus el número de comanda. Si hi ha més d’un compte, cada número de comanda
-és al costat de la taula o de l’etiqueta. Les fitxes pendents d’enviament tenen el contorn discontinu.
+és al costat de la taula o de l’etiqueta. Les targetes pendents d’enviament tenen el contorn discontinu.
 Hi diu **En espera pel cambrer** fins que el cambrer en demana la preparació. Després, a la capçalera
 hi veus **Demanat fa 1 min**. **A punt 3 min** compta des que l’últim plat ha quedat a punt.
 
 Fixa’t en tot el contorn i en l’etiqueta dels minuts. Passen a ambre i després a vermell a mesura
-que els plats esperen. Una fitxa d’**A punt** amb retard també es torna vermella. Si fa massa temps
+que els plats esperen. Una targeta d’**A punt** amb retard també es torna vermella. Si fa massa temps
 que s’ha enviat un plat, hi diu **Oblidat**. A la caixa, la fila de sobre de les columnes compta les
-fitxes vermelles (**2 amb retard**). Cada plat indica l’estat i l’estació, com ara **En preparació · Brasa**.
-Si ja has enviat un altre plat de la fitxa a preparar o està pendent del passe, als plats que continuen
+targetes vermelles (**2 amb retard**). Cada plat indica l’estat i l’estació, com ara **En preparació · Brasa**.
+Si ja has enviat un altre plat de la targeta a preparar o està pendent del passe, als plats que continuen
 en espera hi diu **En espera**.
 
 Si [l’estació espera el passe](kitchen-service.md#station-waits), no preparis el plat fins que el passe
-l’enviï. Quan el cambrer [en demana la preparació](kitchen-service.md#request-cooking), la fitxa passa
-a **Per enviar** i al plat hi diu **Pendent del passe · Brasa**. Toca **Envia ara** a la fitxa per enviar
-a les estacions els plats pendents d’aquest passe. La fitxa passa a **En preparació**. Si la taula ha
+l’enviï. Quan el cambrer [en demana la preparació](kitchen-service.md#request-cooking), la targeta passa
+a **Per enviar** i al plat hi diu **Pendent del passe · Brasa**. Toca **Envia ara** a la targeta per enviar
+a les estacions els plats pendents d’aquest passe. La targeta passa a **En preparació**. Si la taula ha
 canviat des de l’última lectura de la pantalla, no s’envia res. Veuràs **No s’ha pogut fer l’acció. La pantalla s’ha actualitzat.**
 
 Si en un plat pendent d’aquest passe hi diu **Brasa està tancada per avui: aquest plat no es pot enviar**,
-**Envia ara** queda desactivat per a tota la fitxa. Des de la caixa pots moure el plat a una altra
+**Envia ara** queda desactivat per a tota la targeta. Des de la caixa pots moure el plat a una altra
 estació o obrir Brasa per avui. En un extra que va a una estació pròpia hi pot dir **Brasa està tancada: «Envia ara» l’envia igualment a aquesta estació**.
 Aquest extra no bloqueja **Envia ara**.
 
 Els plats que cobreix aquest passe es veuen sense atenuar fins que una de les seves estacions espera
-el passe o alguna fitxa conté un plat que el passe cobreix i que s’ha enviat a esperar el passe.
+el passe o alguna targeta conté un plat que el passe cobreix i que s’ha enviat a esperar el passe.
 Mentre es doni alguna de les dues condicions, veus amb tota la intensitat els plats pendents d’aquest
 passe. Veuràs atenuats els plats de les seves estacions que no esperen el passe i els plats enviats
 abans que l’estació comencés a esperar-lo. Hi dirà, per exemple, **En preparació · Ja és a Barra**.
-Un plat d’una estació o zona de servei que aquest passe no cobreix només apareix si comparteix fitxa
+Un plat d’una estació o zona de servei que aquest passe no cobreix només apareix si comparteix targeta
 amb un plat que sí que cobreix. El veuràs atenuat i, mentre esperi el seu passe, hi dirà
 **Barra: pendent del seu passe**. Els plats atenuats només hi són a títol informatiu.
 
@@ -393,24 +393,24 @@ atenuats. Al passe, toca **Columnes** per triar les columnes i ordenar-les.
 
 Quan canviïs al passe, espera que aparegui el tauler del passe abans de tocar **A punt**.
 
-A cada fitxa d’**En preparació**, toca **A punt** per marcar com a preparats els plats enviats a totes les
-estacions, fins i tot els que aquest passe amaga. S’aplica a tota la fitxa, també a les comandes de
+A cada targeta d’**En preparació**, toca **A punt** per marcar com a preparats els plats enviats a totes les
+estacions, fins i tot els que aquest passe amaga. S’aplica a tota la targeta, també a les comandes de
 taulell i als plats sense torn. Els plats en espera o pendents del passe es queden com estan.
 Per fer servir **Envia ara** i **A punt**, [configura el perfil del dispositiu](kitchen-service.md#station-waits).
 
 Quan toques **Envia ara**, tens cinc segons per tocar **Desfés** a la mateixa pantalla. Si algú ja
 ha començat a preparar un plat o si una impressora que ha rebut el tiquet està desactivada o s’ha
-eliminat, la fitxa es queda com està. Quan desfàs **Envia ara**, la fitxa torna a **Per enviar**.
+eliminat, la targeta es queda com està. Quan desfàs **Envia ara**, la targeta torna a **Per enviar**.
 Cada impressora que ha rebut el tiquet imprimeix **ORDRE DE PREPARACIÓ ANUL·LADA · EN ESPERA**
 per a cada plat, amb l’avís d’al·lèrgia vigent, si n’hi ha. Els plats idèntics poden compartir full.
 Si tornes a enviar els plats i l’avís ha canviat, es pot tornar a imprimir.
 
 Quan toques **A punt**, tens cinc segons per tocar **Desfés** a la mateixa pantalla. Cada plat torna
 a l’estat anterior, també a les estacions amagades. Els plats que ja estaven a punt hi continuen.
-Si algú ja ha servit o mogut un dels plats que has marcat com a preparats, tota la fitxa es queda com està.
+Si algú ja ha servit o mogut un dels plats que has marcat com a preparats, tota la targeta es queda com està.
 Un canvi a la taula, com ara afegir un torn de plats, també pot impedir que desfacis **A punt** per a un torn.
 
-A la caixa, si la fitxa no està en espera, també hi tens **Torna a imprimir** per a cada compte.
+A la caixa, si la targeta no està en espera, també hi tens **Torna a imprimir** per a cada compte.
 
 Una **Pantalla del passe** dedicada indica **Només lectura** i s’obre amb **Per enviar**, **En preparació**
 i **A punt**. Toca la capçalera per plegar una columna durant aquesta visita. Quan tornis a obrir el
@@ -424,11 +424,11 @@ Torna-la a tocar per obrir-la. A **Columnes**, al final de la fila de sobre de l
 Amb les fletxes puges o baixes una columna a la llista. El passe les mostra en aquest ordre.
 Amb **Mostra** mostres o amagues la columna i amb **Fet** tanques la finestra.
 
-Al tauler, **En espera + Per enviar** té la capçalera **Per enviar** i les fitxes en espera al final.
+Al tauler, **En espera + Per enviar** té la capçalera **Per enviar** i les targetes en espera al final.
 Si tens prou espai, pots separar **En espera** i **Per enviar** en dues columnes. Activa-les totes
 dues i desactiva **En espera + Per enviar**. Les columnes actives es veuen encara que estiguin buides.
-Si dues columnes actives contenen les mateixes fitxes, les veuràs a totes dues. Per exemple, amb
-**En espera + Per enviar** i **Per enviar** actives, les fitxes per enviar apareixen a totes dues.
+Si dues columnes actives contenen les mateixes targetes, les veuràs a totes dues. Per exemple, amb
+**En espera + Per enviar** i **Per enviar** actives, les targetes per enviar apareixen a totes dues.
 Aquest dispositiu recorda l’ordre, les columnes visibles i les plegades de cada tauler. Només si
 les columnes actives no caben a la pantalla, el passe les mostra com a seccions d’una sola llista,
 en el mateix ordre. Toca la capçalera d’una secció per plegar-la.
