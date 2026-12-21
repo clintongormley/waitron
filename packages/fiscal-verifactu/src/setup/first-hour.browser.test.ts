@@ -2178,7 +2178,18 @@ it("closes Check the time during the test and keeps Yes on a fresh comparison af
   const beforeSelection = vi.fn(
     () => new Promise<boolean>((resolve) => (release = () => resolve(true))),
   );
-  const { el, calls } = await mount({ decision: deviceOnly, beforeSelection });
+  const shell = document.createElement("first-hour-leave-shell") as LeaveShell;
+  document.body.append(shell);
+  await shell.updateComplete;
+  const { el, host, calls } = await mount({
+    within: shell,
+    decision: deviceOnly,
+    beforeSelection,
+  });
+  await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(true));
+  expect(shell.leave.coordinator.isDirty([el])).toBe(false);
+  host.remove();
+  shell.append(host);
   await pressClock(el, "yes");
   await vi.waitFor(() => expect(beforeSelection).toHaveBeenCalledOnce());
   await el.updateComplete;

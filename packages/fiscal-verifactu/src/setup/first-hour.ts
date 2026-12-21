@@ -213,7 +213,7 @@ export class FirstSetupHour extends LitElement {
     this.requestUpdate();
   }
   override willUpdate(changed: PropertyValues<this>): void {
-    if (this.isConnected && !this.#scope) {
+    if (this.isConnected && !this.api?.beforeSelection && !this.#scope) {
       this.#scope = draftScopeFor(this, {
         id: this,
         parent:
@@ -231,7 +231,6 @@ export class FirstSetupHour extends LitElement {
       this.#clear();
       this.#tested = false;
       if (this.api?.beforeSelection) {
-        this.draft.reviewed = true;
         this.#confirmed = true;
       }
       void this.#run();
@@ -455,7 +454,7 @@ export class FirstSetupHour extends LitElement {
         void this.#setClock();
         break;
       case "yes":
-        if (!this.draft.reviewed) return;
+        if (!this.api.beforeSelection && !this.draft.reviewed) return;
         this.#confirmed = true;
         this.#clockInFlight = view;
         this.sending = action;
@@ -480,7 +479,9 @@ export class FirstSetupHour extends LitElement {
     const sending = this.busy ? this.sending : undefined;
     const clockView = this.#clockView(t);
     const locale = this.locale === "en" ? "en-GB" : this.locale === "es" ? "es-ES" : this.locale;
-    const clockOpen = clockView !== undefined && (this.draft.reviewed || clockView.differs);
+    const clockOpen =
+      clockView !== undefined &&
+      (!!this.api.beforeSelection || this.draft.reviewed || clockView.differs);
     const dialog = html`${
       clockView
         ? html`<wt-box-time-dialog
