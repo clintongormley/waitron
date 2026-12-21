@@ -77,7 +77,7 @@ async function setupVenue(): Promise<Seeded> {
     simplifiedInvoiceLimit: null,
   };
   const seeded = await withTransaction(db, async (tx) => {
-    const cat = await createMenu(tx, { name: "Carta" });
+    const cat = await createMenu(tx, { name: "Menu" });
     const drinks = await createCategory(tx, { name: "Drinks" });
     const coffee = await createProduct(tx, {
       categoryId: drinks.id,

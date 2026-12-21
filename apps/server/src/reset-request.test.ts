@@ -675,7 +675,7 @@ describe("runStagedReset", () => {
         const store = await openVenueDatabase(box.venueDir);
         try {
           await seedVenueSettings(store.venue, {
-            name: "Sala principal",
+            name: "Main room",
             invoiceLocales: ["es-ES"],
           });
           await seedBusinessDay(store.venue, {});

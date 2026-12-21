@@ -1166,7 +1166,7 @@ describe("listTablesWithState (occupancy)", () => {
   it("reports pendingToServe (unserved tab lines), 0 for a free table, and carries zoneId", async () => {
     const { cfg, coffeeMenuItemId, waterMenuItemId, menuId, categoryId, tableId } =
       await setupVenue();
-    const zone = await asApp((tx) => createZone(tx, { name: "Comedor" }));
+    const zone = await asApp((tx) => createZone(tx, { name: "Dining room" }));
     await asApp(async (tx) => {
       // Through the table definition: `departments.id` and `.created_at` are `$defaultFn` generators.
       const [department] = await tx
@@ -3493,7 +3493,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
         });
       await dish("Croquette", null, "1.50");
       await dish("Gilda", seededEach!.id, "2.00");
-      await dish("Pulpo", kg!.id, "40.00");
+      await dish("Octopus", kg!.id, "40.00");
       await dish("Almendras", gram!.id, "0.05");
       await dish("Bread", lookalike!.id, "1.00");
       return (await offerProducts(tx, { zone: "tables" })).offerFor;
@@ -3508,7 +3508,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
       addGroupedTabRound(tx, cfg, tabId, [
         { menuItemId: offerFor(productIds.get("Croquette")!), quantity: "2" },
         { menuItemId: offerFor(productIds.get("Gilda")!), quantity: "2" },
-        { menuItemId: offerFor(productIds.get("Pulpo")!), quantity: "0.5" },
+        { menuItemId: offerFor(productIds.get("Octopus")!), quantity: "0.5" },
         { menuItemId: offerFor(productIds.get("Almendras")!), quantity: "200" },
         { menuItemId: offerFor(productIds.get("Bread")!), quantity: "2" },
       ]),
@@ -3524,7 +3524,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     expect(group!.items.map((item) => [item.name, item.soldInEach])).toEqual([
       ["Croquette", true],
       ["Gilda", true],
-      ["Pulpo", false],
+      ["Octopus", false],
       ["Almendras", false],
       ["Bread", false],
     ]);
@@ -3537,7 +3537,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     expect(items.map((item) => [item.name, item.soldInEach])).toEqual([
       ["Croquette", true],
       ["Gilda", true],
-      ["Pulpo", false],
+      ["Octopus", false],
       ["Almendras", false],
       ["Bread", false],
     ]);
@@ -3555,7 +3555,7 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     expect(notices.map((notice) => [notice.kind, notice.lineName, notice.soldInEach])).toEqual([
       ["void", "Bread", false],
       ["void", "Almendras", false],
-      ["void", "Pulpo", false],
+      ["void", "Octopus", false],
       ["void", "Gilda", true],
       ["void", "Croquette", true],
     ]);

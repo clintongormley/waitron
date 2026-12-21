@@ -784,11 +784,11 @@ describe("explicit staff identity at the unit API", () => {
     const unit = await created.json();
     expect(unit).toEqual({ ...input, id: expect.any(String), hardwareUnit: null });
     const patched = await send("PATCH", `/management-api/units/${unit.id}`, {
-      staffName: "Masa",
+      staffName: "Mass",
       staffAbbreviation: "M",
     });
     expect(patched.status).toBe(200);
-    expect(await patched.json()).toEqual({ ...unit, staffName: "Masa", staffAbbreviation: "M" });
+    expect(await patched.json()).toEqual({ ...unit, staffName: "Mass", staffAbbreviation: "M" });
   });
   for (const field of ["staffName", "staffAbbreviation"] as const) {
     it.each([undefined, null, "", "  ", 42, "é".repeat(2049)])(

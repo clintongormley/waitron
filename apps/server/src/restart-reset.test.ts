@@ -177,17 +177,17 @@ describe("resetBeforeFirstDrain", () => {
 describe("resetBeforeFirstDrain over the Veri*Factu seat", () => {
   const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-  const claim = (registroId: string) =>
+  const claim = (recordId: string) =>
     withTransaction(suite.db, (tx) =>
       tx.execute(sql`
         update verifactu_submissions set estado = 'enviando', enviado_en = ${new Date(NOW.getTime() - 1_000).toISOString()}
-        where registro_id = ${registroId}
+        where registro_id = ${recordId}
       `),
     );
-  const estadoOf = async (registroId: string) =>
+  const stateOf = async (recordId: string) =>
     (
       await suite.db.execute<{ estado: string }>(
-        sql`select estado from verifactu_submissions where registro_id = ${registroId}`,
+        sql`select estado from verifactu_submissions where registro_id = ${recordId}`,
       )
     ).rows[0]?.estado;
 
@@ -204,10 +204,10 @@ describe("resetBeforeFirstDrain over the Veri*Factu seat", () => {
     });
 
     await drain(NOW);
-    expect(await estadoOf(inherited)).toBe("pendiente");
+    expect(await stateOf(inherited)).toBe("pendiente");
 
     await claim(ownClaim);
     await drain(NOW);
-    expect(await estadoOf(ownClaim)).toBe("enviando");
+    expect(await stateOf(ownClaim)).toBe("enviando");
   });
 });

@@ -1315,12 +1315,12 @@ describe("updateHeldOrder", () => {
         },
       ]);
 
-      // Catalan text for everything the default-language change asks for, then the change itself.
+      // Fill the Catalan entries required to switch the default language.
       await withTransaction(db, async (tx) => {
-        await tx.execute(sql`update units set name = json_set(name, '$.ca', 'Unitat')`);
+        await tx.execute(sql`update units set name = json_set(name, '$.ca', 'CA unit')`);
         await tx.execute(sql`update sections set names = json_set(names, '$.ca', 'CA section')`);
         await tx.execute(
-          sql`update products set customer_name = json_set(customer_name, '$.ca', 'Producte') where customer_name is not null`,
+          sql`update products set customer_name = json_set(customer_name, '$.ca', 'CA product') where customer_name is not null`,
         );
         await menu.writeContentLanguages(tx, {
           defaultLanguage: "ca",

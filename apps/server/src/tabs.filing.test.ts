@@ -56,8 +56,8 @@ import type { TradingContext } from "./trading-context.js";
  * files nothing. A tab goes from `open` straight to `settled`, never `placed`, so it files nothing
  * until it is paid.
  *
- * H2: the huella does not depend on whether the order was a tab or delivered to a table. Two
- * filings with the same huella share the AEAT identity `verifactu_records_identidad_uq` is keyed on, so each
+ * H2: the hash does not depend on whether the order was a tab or delivered to a table. Two
+ * filings with the same hash share the AEAT identity `verifactu_records_identidad_uq` is keyed on, so each
  * goes in its own database (`secondVenueSharingNif`).
  *
  * Nothing here stages concurrent `openTab` or `addTabRound` calls: the one-open-tab rule and
@@ -102,7 +102,7 @@ async function setupVenue(db: Database = suite.db): Promise<SeededVenue> {
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Test SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -320,7 +320,7 @@ async function nifOf(db: Database = suite.db): Promise<string> {
 /**
  * A venue in a second database whose node files under `nif` instead of its own, so its
  * `IDEmisorFactura` matches the first venue's. It must be a second database: two filings with the
- * same huella share `verifactu_records_identidad_uq`'s key (issuer NIF, number, date, record type).
+ * same hash share `verifactu_records_identidad_uq`'s key (issuer NIF, number, date, record type).
  */
 async function secondVenueSharingNif(nif: string, db: Database = suiteB.db): Promise<SeededVenue> {
   const venue = await setupVenue(db);
@@ -334,7 +334,7 @@ async function secondVenueSharingNif(nif: string, db: Database = suiteB.db): Pro
   return venue;
 }
 
-async function filedHuella(workingOrderId: string, db: Database = suite.db): Promise<string> {
+async function filedHash(workingOrderId: string, db: Database = suite.db): Promise<string> {
   const { rows } = await db.execute<{ huella: string }>(sql`
     select r.huella from verifactu_records r
     join sales s on s.id = r.sale_id
@@ -342,8 +342,8 @@ async function filedHuella(workingOrderId: string, db: Database = suite.db): Pro
   return rows[0]!.huella;
 }
 
-describe("H2: the huella is independent of whether the order was a tab", () => {
-  it("the SAME basket filed walk-up and from a tab yields the identical huella", async () => {
+describe("H2: the hash is independent of whether the order was a tab", () => {
+  it("the SAME basket filed walk-up and from a tab yields the identical hash", async () => {
     const at = new Date("2026-08-17T19:20:30+01:00");
     const clockFixed = fixedClock(at);
     const depsA = { db: suite.db, backend, clock: clockFixed };
@@ -393,7 +393,7 @@ describe("H2: the huella is independent of whether the order was a tab", () => {
 
     // Both orders carry a null `delivery_table_id`, so this covers only the party's link to its
     // table; the column has its own case below.
-    expect(await filedHuella(tabId, suiteB.db)).toBe(await filedHuella(walkUpId, suite.db));
+    expect(await filedHash(tabId, suiteB.db)).toBe(await filedHash(walkUpId, suite.db));
   });
 });
 
@@ -493,8 +493,8 @@ describe("counter delivery order creation and payment", () => {
   });
 });
 
-describe("H2 (column): the huella is independent of delivery_table_id", () => {
-  it("two counter sales differing ONLY in delivery_table_id yield the identical huella", async () => {
+describe("H2 (column): the hash is independent of delivery_table_id", () => {
+  it("two counter sales differing ONLY in delivery_table_id yield the identical hash", async () => {
     const at = new Date("2026-08-17T19:20:30+01:00");
     const clockFixed = fixedClock(at);
     const depsA = { db: suite.db, backend, clock: clockFixed };
@@ -523,7 +523,7 @@ describe("H2 (column): the huella is independent of delivery_table_id", () => {
     expect(await deliveryTableOf(deliveredId, suite.db)).toBe(tableA);
     expect(await deliveryTableOf(walkUpId, suiteB.db)).toBe(null);
 
-    expect(await filedHuella(deliveredId, suite.db)).toBe(await filedHuella(walkUpId, suiteB.db));
+    expect(await filedHash(deliveredId, suite.db)).toBe(await filedHash(walkUpId, suiteB.db));
   });
 });
 

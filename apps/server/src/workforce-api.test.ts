@@ -391,7 +391,7 @@ describe("mountWorkforceApi — shift routes", () => {
 });
 
 describe("mountWorkforceApi — publish", () => {
-  async function seedConvenio(): Promise<void> {
+  async function seedAgreement(): Promise<void> {
     await withTransaction(suite.db, async (tx) => {
       await tx
         .insert(convenioConfig)
@@ -401,7 +401,7 @@ describe("mountWorkforceApi — publish", () => {
   }
 
   it("publishes a draft and returns { breaches } (a clean roster → empty array)", async () => {
-    await seedConvenio();
+    await seedAgreement();
     const app = mountApp();
     const create = await send(app, "POST", "/management-api/roster", {
       body: { period: "2026-05-04" },
@@ -422,7 +422,7 @@ describe("mountWorkforceApi — publish", () => {
   });
 
   it("returns the advisory breaches but still publishes a breaching roster (owner decision 2026-08-02)", async () => {
-    await seedConvenio();
+    await seedAgreement();
     const app = mountApp();
     const create = await send(app, "POST", "/management-api/roster", {
       body: { period: "2026-05-11" },

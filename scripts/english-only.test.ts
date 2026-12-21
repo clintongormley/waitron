@@ -536,6 +536,7 @@ describe("the lists", () => {
       "apps/server/src/till-sale-integrated.test.ts",
       "apps/server/src/till-sale-reconciliation.test.ts",
       "apps/server/src/till-sale.test.ts",
+      "apps/server/src/today-names.test.ts",
       "apps/server/src/translation-cloud-fixture.test.ts",
       "apps/server/src/units-api.test.ts",
       "apps/server/src/upgrade-sale.test.ts",

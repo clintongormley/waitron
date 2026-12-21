@@ -566,9 +566,9 @@ describe("the floor's attention signals", () => {
       const category = await createCategory(tx, { name: "Raciones" });
       const product = await createProduct(tx, {
         categoryId: category.id,
-        name: "Pulpo",
-        customerName: { "es-ES": "Pulpo a la gallega" },
-        kitchenName: "PULPO",
+        name: "Octopus",
+        customerName: { "es-ES": "Galician octopus" },
+        kitchenName: "OCTOPUS",
         pricingUnit: "weight",
         unitPrice: "40.00",
       });
@@ -583,7 +583,7 @@ describe("the floor's attention signals", () => {
         { menuItemId: v.item(BEER), quantity: "1" },
       ]),
     );
-    await makeReady(v, tabId, "Pulpo");
+    await makeReady(v, tabId, "Octopus");
     await makeReady(v, tabId, BEER);
 
     expect((await floorRow(v, table2)).signals).toEqual([
@@ -603,7 +603,7 @@ describe("the floor's attention signals", () => {
             stationName: "Cocina",
             count: 1,
             collection: expect.any(Object),
-            oldestReadyAt: await readyAtOf(v, tabId, "Pulpo"),
+            oldestReadyAt: await readyAtOf(v, tabId, "Octopus"),
             readyWarningAfterMinutes: 3,
           },
         ],
