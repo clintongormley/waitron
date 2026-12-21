@@ -658,6 +658,7 @@ it.each(["held", "pressed again"] as const)(
         requests.some(({ body }) => (body.proposal as { action?: string })?.action === "select"),
       ).toBe(true),
     );
+    if (kind === "pressed again") await userEvent.keyboard("{Enter}");
     release();
     const step = q<LitElement>(el, "vf-recovery-hour");
     await vi.waitFor(() => expect(q(step, "[data-test=continue]")).not.toBeNull());

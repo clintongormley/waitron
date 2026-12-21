@@ -1487,6 +1487,9 @@ it("says in Spanish that the minute has been used, with the countdown", async ()
   }
 });
 it.each([
+  ["ca-ES", "Waitron no ha pogut restaurar aquest servidor. És un error de Waitron."],
+  ["ca-ES-valencia", "Waitron no ha pogut restaurar este servidor. És un error de Waitron."],
+  ["gl-ES", "Waitron non puido restaurar este servidor. É un fallo de Waitron."],
   ["en", "Waitron could not restore this box. This is a fault in Waitron."],
   ["es", "Waitron no ha podido restaurar este servidor. Es un fallo de Waitron."],
 ] as const)("a stored pick found taken reports the failed restore (%s)", async (locale, words) => {
