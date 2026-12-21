@@ -182,7 +182,7 @@ describe("core-only callers write in the saved zone", () => {
     const credit = await addSeries("corrective");
     const issued = await withTransaction(v.db, async (tx) =>
       recordCorrection(tx, v.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: v.cfg.origin,
         nodeId: v.cfg.nodeId,
         seriesId: credit,
@@ -268,7 +268,7 @@ describe("core-only callers write in the saved zone", () => {
           }
           const clock = await issuingClock(tx);
           return recordCorrection(tx, v.backend, {
-            operationDescription: "Restaurante",
+            operationDescription: "Restaurant",
             origin: v.cfg.origin,
             nodeId: v.cfg.nodeId,
             seriesId: selected,

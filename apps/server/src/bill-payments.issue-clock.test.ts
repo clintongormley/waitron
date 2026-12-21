@@ -96,11 +96,11 @@ async function provision(db: typeof suite.db): Promise<Venue> {
         country: "ES",
         taxId: "62000001M",
         legalName: "Payments Ltd",
-        taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+        taxpayerDomicile: "Market Street 8, 28013 Madrid",
         name: "Dining room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "High Street 1",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -129,7 +129,7 @@ async function provision(db: typeof suite.db): Promise<Venue> {
   });
   const rows = await db.select().from(departments);
   for (const department of rows)
-    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurante" });
+    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurant" });
   const operator = {
     personId: OPERATOR,
     sessionId: await openTillSession(db, { deviceId: cfg.origin.deviceId, personId: OPERATOR }),

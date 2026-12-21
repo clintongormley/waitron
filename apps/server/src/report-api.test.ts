@@ -36,7 +36,7 @@ let seriesId: string;
 let managerCookie: string;
 let staffCookie: string;
 
-// The seeded August 2026 devengado (output VAT), issued at midday with the snapshot offset 0 — so the
+// The seeded August 2026 output VAT, issued at midday with the snapshot offset 0 — so the
 // filed issue date (the civil-local date via that offset) is the UTC calendar date, and
 // each sale lands in August. Box 27 is the sum of these output VAT amounts, DERIVED from this
 // same array below (never a hardcoded packed string), so a formatter bug cannot self-mask.
@@ -105,7 +105,7 @@ async function seedSale(db: Database, s: SeededSale | typeof Q1_SALE): Promise<v
 }
 
 /** Seeds one received supplier invoice (the deductible VAT side) directly, so the route exercises the
- * input-VAT half of the pipeline too. General scheme, current purchases → boxes 28/29. */
+ * input-VAT half of the pipeline too. */
 async function seedPurchase(db: Database): Promise<void> {
   const [row] = await db
     .insert(purchaseInvoices)

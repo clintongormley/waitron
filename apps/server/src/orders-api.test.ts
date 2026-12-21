@@ -355,7 +355,7 @@ describe("Orders routes", () => {
         pin: "1234",
       });
       await recordCorrection(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
@@ -395,7 +395,7 @@ describe("Orders routes", () => {
       .select({ domicile: taxpayer.taxpayerDomicile })
       .from(taxpayer);
     await withTransaction(venue.db, (tx) =>
-      tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 1, Madrid" }),
+      tx.update(taxpayer).set({ taxpayerDomicile: "Market Street 1, Madrid" }),
     );
     let full: string;
     try {
@@ -407,7 +407,7 @@ describe("Orders routes", () => {
             and(eq(invoiceSeries.nodeId, venue.cfg.nodeId), eq(invoiceSeries.purpose, "full")),
           );
         const filed = await recordSale(tx, venue.backend, {
-          operationDescription: "Restaurante",
+          operationDescription: "Restaurant",
           origin: venue.cfg.origin,
           nodeId: venue.cfg.nodeId,
           seriesId: brandSeriesId(series!.id),
@@ -463,7 +463,7 @@ describe("Orders routes", () => {
       },
     });
     expect((fullDetail.json.invoices as object[])[0]).toMatchObject({
-      taxpayerDomicile: "Calle Fiscal 1, Madrid",
+      taxpayerDomicile: "Market Street 1, Madrid",
     });
 
     const page = await get(venue.supervisorDashboard, "?anyDate=true");

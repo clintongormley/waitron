@@ -43,6 +43,7 @@ const VERIFACTU_NAMES =
 
 const NATIVE_LANGUAGE_NAME = "uses the language picker’s own name for Spanish";
 const DASHBOARD_WORDING = "checks localized dashboard wording against literal translations";
+const ZONE_RECORD_NAMES = "checks Veri*Factu fields and stored names in the time zone tests";
 const SPANISH_SCREEN_WORDING =
   "checks the screen's Spanish wording: sentences with values filled in, plurals, dates, colour lists, and at least one literal check of fixed wording per screen";
 const ACCENTED_INPUTS =
@@ -519,27 +520,27 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 1,
   },
   "apps/server/src/zone-bill-payment-boundaries.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 16,
   },
   "apps/server/src/zone-core-capabilities.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 56,
   },
   "apps/server/src/zone-economic-boundaries.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 6,
   },
   "apps/server/src/zone-preservation.restore.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 35,
   },
   "apps/server/src/zone-preservation.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 48,
   },
   "apps/server/src/zone-script-callers.test.ts": {
-    reason: "checks Veri*Factu fields and stored names in the time zone tests",
+    reason: ZONE_RECORD_NAMES,
     findings: 26,
   },
   "apps/server/src/bill-reopen-close-first.test.ts": {

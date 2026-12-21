@@ -322,11 +322,6 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   samples; Spanish starter-season names, locale keys, clock revisions and refusal checks stay.
   Native kitchen-notice samples use English menu, dish, table, note and removed-extra text;
   unit translations, unit identities, quantities and all six day-boundary readings stay.
-  The server's report suites (`apps/server/src/report-api*.test.ts`, all but the
-  categories-reconcile suite) give English location, node, device, table, printer, category,
-  product and station names to what they create; they keep their `es-ES` invoice locale and
-  `es-ES` description values, the operation description "Venta en establecimiento", the supplier
-  name "Café del Puerto SL", the modelo 303 terms and the Spanish category-print heading check.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
   product, variant, kitchen, options-list, label and extras-list names to what it creates; it
   keeps the customer names and descriptions it gives under `es`, `fr` and other language keys,
@@ -436,7 +431,8 @@ also qualifies the historical operation-description references in this section.
   The menu include-folder, menu-patch and menu-schedule route suites use English staff display names.
   Account-invitation and box-alert-email duty staff samples use Anna; so do the two-role invitation
   and personal-data README literal-replacement examples.
-  Local former-number station and today-name counter-group samples use English; accented group names (García birthday) and the Ana party name remain.
+  Local former-number station and today-name counter-group samples use English.
+  The floor name comparison cases keep accented names. The Ana party name remains.
   Other local and shared staff-name samples still need triage; preserve deliberate name and locale cases.
   Logger personal-name samples use English names, except the deliberate accented `Àngel` cases
   and short-email `ana@bo.es` sample;
@@ -638,11 +634,6 @@ also qualifies the historical operation-description references in this section.
   samples; Spanish starter-season names, locale keys, clock revisions and refusal checks stay.
   Native kitchen-notice samples use English menu, dish, table, note and removed-extra text;
   unit translations, unit identities, quantities and all six day-boundary readings stay.
-  The server's report suites (`apps/server/src/report-api*.test.ts`, all but the
-  categories-reconcile suite) give English location, node, device, table, printer, category,
-  product and station names to what they create; they keep their `es-ES` invoice locale and
-  `es-ES` description values, the operation description "Venta en establecimiento", the supplier
-  name "Café del Puerto SL", the modelo 303 terms and the Spanish category-print heading check.
   The menu API suite (`apps/server/src/menu-api.test.ts`) gives English menu, category,
   product, variant, kitchen, options-list, label and extras-list names to what it creates; it
   keeps the customer names and descriptions it gives under `es`, `fr` and other language keys,
