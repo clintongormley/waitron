@@ -1342,7 +1342,7 @@ percentatge a sobre, **Descarta** els treu i només s’aplica el percentatge d�
 Si es rebutja el moviment per culpa del compte que has triat o d’un altre compte, per exemple perquè
 encara hi ha un pagament amb targeta o una devolució en curs, o perquè el compte que has triat s’ha
 presentat o cobrat mentrestant, la caixa n’indica el nom abans del motiu, per exemple **Compte 2: El
-compte ja està tancat**, o **Un altre compte** si és en una altra taula. Si
+compte ja està tancat**. Si
 algú altre té plats pendents d’enviar en algun dels dos comptes, tria **Fes-te càrrec de la comanda** al missatge.
 Tria **Revisa** per comprovar els plats i la destinació i torna a triar **Mou**.
 

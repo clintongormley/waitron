@@ -1421,7 +1421,7 @@ el porcentaje encima, **Descartar** los quita y solo se aplica el porcentaje de 
 Si se rechaza el cambio por la cuenta que elegiste o por otra cuenta, por ejemplo porque tiene un
 cobro o una devolución con tarjeta en curso, o porque la cuenta que elegiste se ha presentado o
 pagado entretanto, la caja nombra esa cuenta antes del motivo, por ejemplo **Cuenta 2: Esta cuenta
-ya está cerrada**, u **Otra cuenta** si está en otra mesa. Si otra persona tiene platos sin enviar en alguna de las dos cuentas, elige
+ya está cerrada**. Si otra persona tiene platos sin enviar en alguna de las dos cuentas, elige
 **Tomar el pedido** en el aviso. Elige **Revisar** para comprobar los platos y la cuenta de
 destino y vuelve a elegir **Mover**.
 

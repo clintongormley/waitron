@@ -1354,8 +1354,7 @@ changes nothing.
 
 If the move is refused because of the bill you chose or another bill, for example a card payment or
 refund still going through on it, or the bill you chose being presented or paid in the meantime, the
-till names that bill before the reason, such as **Bill 2: This bill is closed**, or **Another bill**
-when it is at another table. If
+till names that bill before the reason, such as **Bill 2: This bill is closed**. If
 someone else has unsent dishes on either bill, choose **Take over draft** in the message.
 Choose **Review** to check your dishes and destination, then choose **Move** again.
 
