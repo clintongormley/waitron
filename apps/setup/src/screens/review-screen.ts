@@ -17,7 +17,8 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
-import type { ProvisionBody } from "../api/client.js";
+import { formatAbsoluteTime } from "@waitron/shared";
+import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
  * appears only as attached or not. */
@@ -78,6 +79,10 @@ export class SetupReviewScreen extends LitElement {
       .report-choice input {
         accent-color: var(--wt-color-primary);
       }
+      .aeat-reply {
+        max-height: min(12rem, 30vh);
+        overflow: auto;
+      }
       wt-text-preview {
         margin: var(--wt-space-1) 0 0;
       }
@@ -119,6 +124,7 @@ export class SetupReviewScreen extends LitElement {
   @property({ attribute: false }) draft: DeepPartial<ProvisionBody> = {};
 
   @property() backScreen: "venue" | "email" = "venue";
+  @property({ attribute: false }) fiscalResult?: FiscalReadinessResult;
   @property() errorMessage?: string;
   @property() errorReportExample?: string;
 
@@ -155,7 +161,21 @@ export class SetupReviewScreen extends LitElement {
     </section>`;
   }
 
+  #refusal(): string | TemplateResult {
+    const result = this.fiscalResult;
+    if (result?.status === "uncertain")
+      return t(result.reply ? "review.aeat_unreadable" : "review.aeat_unreachable");
+    if (result?.status !== "rejected") return this.errorMessage ?? "";
+    const reasons = result.rejections ?? [];
+    const certificate = "fiscal.certificate_not_accepted";
+    const reason = reasons.some(({ code }) => code === certificate)
+      ? t("fiscal_test.certificate_not_accepted")
+      : t("review.aeat_refused");
+    return html`${reason}${reasons.filter(({ code, message }) => code !== certificate && (code || message)).map(({ code, message }) => html`<br />${code}${code && message ? ": " : ""}${message}`)}`;
+  }
+
   override render(): TemplateResult {
+    const reply = this.fiscalResult?.status === "uncertain" ? this.fiscalResult.reply : undefined;
     const venue = this.draft.venue;
     const { staffLanguage } = resolveInstalledStarterLanguages({
       country: venue?.country,
@@ -265,7 +285,17 @@ export class SetupReviewScreen extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions .error=${this.errorMessage ?? ""}>
+      ${
+        reply
+          ? html`<p class="group-help example-label">${t("review.aeat_reply")}</p>
+              <wt-text-preview
+                class="aeat-reply"
+                .label=${t("review.aeat_reply")}
+                .text=${`HTTP ${reply.status} · ${formatAbsoluteTime(reply.receivedAt, currentLocale(), { timeZone: venue?.timeZone, seconds: true })}\n${reply.body}`}
+              ></wt-text-preview>`
+          : nothing
+      }
+      <wt-form-actions .error=${this.#refusal()}>
         <wt-button
           slot="cancel"
           variant="ghost"

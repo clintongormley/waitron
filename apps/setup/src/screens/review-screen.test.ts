@@ -6,7 +6,7 @@ import { setLocale, t } from "../i18n/t.js";
 import "./review-screen.js";
 import type { SetupReviewScreen } from "./review-screen.js";
 import type { DeepPartial } from "../setup-app.js";
-import type { ProvisionBody } from "../api/client.js";
+import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 const q = (el: SetupReviewScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const text = (el: SetupReviewScreen, sel: string) => q(el, sel)?.textContent?.trim();
@@ -46,6 +46,57 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 }
 
 afterEach(cleanupWidgets);
+
+it.each<[FiscalReadinessResult, string, string]>([
+  [
+    { status: "rejected", rejections: [{ code: "4109", message: "Invalid ID" }] },
+    "AEAT refused the test.",
+    "4109: Invalid ID",
+  ],
+  [
+    {
+      status: "rejected",
+      rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
+    },
+    "AEAT did not accept this certificate.",
+    "",
+  ],
+  [{ status: "uncertain" }, "The box could not reach AEAT.", ""],
+])("shows the reason for %j without a reply preview", async (fiscalResult, reason, detail) => {
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult,
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent?.trim()).toBe(reason + detail);
+  expect(refusal.querySelectorAll("br")).toHaveLength(detail ? 1 : 0);
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
+
+it("shows the unreadable reply literally above the refusal until retry", async () => {
+  const body = "<b>Busy</b>\n  &amp;  ".repeat(100);
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: {
+      status: "uncertain",
+      reply: { status: 503, receivedAt: "2026-12-20T14:15:16Z", body },
+    },
+  });
+  expect(actionRefusal(el)?.textContent?.trim()).toBe("AEAT's answer could not be read.");
+  const preview = page.getByRole("region", { name: "AEAT's reply" });
+  await expect.element(preview).toBeVisible();
+  expect(preview.element().textContent?.split("\n")[0]).toMatch(/^HTTP 503.*15:15:16$/);
+  expect(preview.element().textContent?.split("\n").slice(1).join("\n")).toBe(body);
+  const box = q(el, "wt-text-preview")!;
+  expect(box.nextElementSibling).toBe(q(el, "wt-form-actions"));
+  expect(box.scrollHeight).toBeGreaterThan(box.clientHeight);
+  box.scrollTop = 100;
+  expect(box.scrollTop).toBe(100);
+  el.fiscalResult = undefined;
+  await el.updateComplete;
+  expect(actionRefusal(el)).toBeNull();
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
 
 it.each(["prepare", "live"] as const)(
   "asks for error reporting with the box unticked in %s",
