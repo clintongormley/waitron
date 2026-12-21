@@ -1,3 +1,4 @@
+import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
@@ -60,6 +61,10 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           query,
           await orderZoneCondition(tx, session.device.deviceProfileId),
           deps.clock.now().instant,
+          query.owed === true &&
+            !session.visit &&
+            profileAllows(session.device, "integrated-card-payment") &&
+            holds(await readPersonAuthority(tx, session.personId), "payment.take"),
         ),
       );
       return c.json(result);

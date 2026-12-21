@@ -56,6 +56,11 @@ with eligible cards in the unpaid list. Keep the existing staff picker. Show the
 latest refusal, keep only PIN failures on the PIN step, refresh after a lost reply
 and acknowledge Received even when there is no receipt to deliver.
 
+**21 December, 18:56.** The watcher limited the extra seated listings to operators
+and tills that can confirm. If the reply is lost and the bill is gone, open its
+filed ticket without asserting a card outcome. Acknowledge a confirmed payment
+even if the closed bill has no new invoice.
+
 Land-check:
 product: 400-690
 tests: 350-600
@@ -63,6 +68,7 @@ files:
 - apps/server/src/bill-payments*.ts
 - apps/server/src/payments*.ts
 - apps/server/src/find-bill-bills*.ts
+- apps/server/src/find-bill-api.ts
 - apps/server/src/boot.ts
 - apps/server/src/till-api-deps.ts
 - apps/server/src/till-api.profile-*.test.ts

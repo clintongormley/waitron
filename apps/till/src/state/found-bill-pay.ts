@@ -1,3 +1,5 @@
+import { t } from "../i18n/t.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { BillUnsent, ShownInvoice, Tender, TillSaleResult } from "../api/payments-api.js";
@@ -29,6 +31,35 @@ import {
 } from "./sale-refusals.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { SettlementDocument, WholePayment } from "./till-app-types.js";
+
+export type RecordedCard =
+  | { refusal: string }
+  | {
+      refusal?: never;
+      ref: string;
+      answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
+      payment: BillPaymentView;
+      amount: string;
+    };
+
+export function cardMessage(recorded?: RecordedCard): FoundBillError | undefined {
+  let message: FoundBillError | undefined;
+  if (recorded && recorded.refusal === undefined)
+    message = {
+      cardNotice: t(
+        recorded.answer.outcome === "received"
+          ? "bill_pay.late_received"
+          : "bill_pay.late_not_charged",
+      ).replace("{amount}", recorded.amount),
+    };
+  else if (recorded) {
+    const code = recorded.refusal;
+    if (code === "authorization.not_permitted") message = "override.not_permitted";
+    else if (code === "bill.payment_not_stuck") message = "bill_pay.cash_bill_changed";
+    else message = code === "server.internal" ? "sale.error" : { code };
+  }
+  return message;
+}
 
 export type FoundBillError = FoundBillRefusal | { cardNotice: string };
 

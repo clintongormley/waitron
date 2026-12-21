@@ -1,5 +1,5 @@
 import { rememberFailedCard } from "../state/counter-owed.js";
-import { t } from "../i18n/t.js";
+import { isOrderGone } from "../state/counter-copies-read.js";
 import { withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { FloorZone } from "../api/floor-api.js";
@@ -15,7 +15,12 @@ import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { CardOutcomeMark } from "../state/presented-reader.js";
-import type { FoundBillPay, FoundBillError } from "../state/found-bill-pay.js";
+import {
+  cardMessage,
+  type RecordedCard,
+  type FoundBillPay,
+  type FoundBillError,
+} from "../state/found-bill-pay.js";
 import type { WholeBillPay } from "../state/whole-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
@@ -30,7 +35,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { BillPaymentView, TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -144,16 +149,6 @@ interface FoundBillOpeningHost {
   panelInset(): number;
   leaveFindBill(): void;
 }
-
-type RecordedCard =
-  | { refusal: string }
-  | {
-      refusal?: never;
-      ref: string;
-      answer: Awaited<ReturnType<TillApi["attestRestoredCard"]>>;
-      payment: BillPaymentView;
-      amount: string;
-    };
 
 export class FoundBillOpening {
   #invoiceRecoveryVisit = 0;
@@ -666,7 +661,19 @@ export class FoundBillOpening {
         h.navigation().openFoundDocument();
       };
       if (reopened?.paid) return await showPaid();
-      const row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
+      let row;
+      try {
+        row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
+      } catch (error) {
+        if (!recorded || !isOrderGone(error)) throw error;
+        if (!current()) return;
+        if (recorded.refusal === "server.internal") return await showPaid();
+        if (recorded.refusal === undefined && recorded.answer.outcome === "received") {
+          h.setErrorKey("bill_pay.confirm_received_option");
+          return;
+        }
+        throw error;
+      }
       if (!current()) return;
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const restored =
@@ -706,22 +713,7 @@ export class FoundBillOpening {
         });
         if (restored.length) bill.restoredCards = restored;
         h.setCollectionBill(bill);
-        let message: FoundBillError | undefined;
-        if (recorded && recorded.refusal === undefined)
-          message = {
-            cardNotice: t(
-              recorded.answer.outcome === "received"
-                ? "bill_pay.late_received"
-                : "bill_pay.late_not_charged",
-            ).replace("{amount}", recorded.amount),
-          };
-        else if (recorded) {
-          const code = recorded.refusal;
-          if (code === "authorization.not_permitted") message = "override.not_permitted";
-          else if (code === "bill.payment_not_stuck") message = "bill_pay.cash_bill_changed";
-          else message = code === "server.internal" ? "sale.error" : { code };
-        }
-        h.setFindBillError(message);
+        h.setFindBillError(cardMessage(recorded));
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }

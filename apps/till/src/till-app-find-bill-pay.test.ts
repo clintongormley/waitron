@@ -3449,6 +3449,8 @@ async function askForOutcome(panel: ShadowRoot, el: TillApp, failed: boolean, tw
 
 it.each([
   "authorization.not_permitted",
+  "closed",
+  "acknowledged",
   "clock.unconfirmed",
   "offline",
   "bill.payment_not_stuck",
@@ -3458,14 +3460,11 @@ it.each([
   const two = result === "second card";
   const { panel, el, attest, getFindBill } = await restoredCardWindow(two, result === "received");
   const confirm = await askForOutcome(panel, el, two, two);
+  const pin = () => panel.querySelector("till-supervisor-override-dialog");
   if (result === "clock.unconfirmed") {
     attest.mockRejectedValueOnce({ code: "pin.invalid" });
     confirm();
-    await vi.waitFor(() =>
-      expect(panel.querySelector("till-supervisor-override-dialog")?.error?.code).toBe(
-        "pin.invalid",
-      ),
-    );
+    await vi.waitFor(() => expect(pin()?.error?.code).toBe("pin.invalid"));
   }
   if (result === "received") attest.mockResolvedValue({ outcome: "received" });
   else if (!two)
@@ -3476,6 +3475,17 @@ it.each([
     stillOwed: "32.00",
     restoredCardIds: two ? ["live"] : [],
   });
+  if (result === "closed" || result === "acknowledged") {
+    getFindBill.mockRejectedValueOnce({ code: "working_order.not_found" });
+    if (result === "closed") attest.mockRejectedValueOnce(new Error("offline"));
+    else attest.mockResolvedValueOnce({ outcome: "received" });
+    confirm();
+    if (result === "closed")
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeTruthy());
+    else
+      await vi.waitFor(() => expect(appText(el)).toContain(t("bill_pay.confirm_received_option")));
+    return;
+  }
   confirm();
   const message = () => windowOf(el)?.shadowRoot?.querySelector("wt-form-actions")?.error;
   if (two) {

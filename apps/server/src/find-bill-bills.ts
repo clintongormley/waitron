@@ -156,13 +156,13 @@ function findBillsRelation(
   )`;
 }
 
-function filtered(tx: Transaction, query: BillsQuery): SQL {
+function filtered(tx: Transaction, query: BillsQuery, canConfirm: boolean): SQL {
   const clauses = [sql`r.search_rank is not null`];
   const kinds: SQL[] = [];
-  if (query.owed === true)
-    kinds.push(
-      sql`((r.departed_at is not null and r.owing_cents > 0) or ${exists(restoredCards(tx, sql`r.id`))})`,
-    );
+  if (query.owed === true) {
+    kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
+    if (canConfirm) kinds.push(exists(restoredCards(tx, sql`r.id`)));
+  }
   if (query.counter === true) kinds.push(sql`r.party_id is null`);
   if (kinds.length > 0) clauses.push(sql`(${sql.join(kinds, sql` or `)})`);
   if (query.staffId !== undefined)
@@ -271,6 +271,7 @@ export async function readFindBills(
   query: BillsQuery,
   inZones?: OrderZoneCondition,
   now: Date = new Date(),
+  canConfirm = false,
 ): Promise<FindBillPage<BillRow>> {
   const relation = findBillsRelation(await readPendingOff(tx), inZones);
   const place =
@@ -301,7 +302,7 @@ export async function readFindBills(
         ${query.q === "" ? sql`0` : sql`waitron_search_rank(${query.q}, r.bill_name, ${partyName}, ${searchTables}, cast(r.order_number as text), r.invoice_number, ${reissuedNumber}, ${replacementNumber}, ${reissuedTo}, ${correctedTo})`} as search_rank
       from named r
     )`;
-  const where = filtered(tx, query);
+  const where = filtered(tx, query, canConfirm);
   const { rows: counts } = await tx.execute<{ total: number }>(sql`${ranked}
     select count(*) as total from ranked r where ${where}`);
   const key = sorts[query.sort.key] ?? sorts.openedAt!;

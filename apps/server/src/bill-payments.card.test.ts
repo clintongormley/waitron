@@ -10,7 +10,7 @@ import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { readFindBills, readFindBill } from "./find-bill-bills.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -1439,6 +1439,10 @@ describe("several devices (design §8 test 12, §5.2), each race in both orders"
   });
 });
 
+async function listed(cookie: string) {
+  return (await send(venue.app, cookie, "GET", "/api/bills?owed=true&counter=true")).json.rows;
+}
+
 function attest(
   bill: string,
   id: string,
@@ -1466,6 +1470,9 @@ it("only a manager with a fresh PIN can release the exact restored reservation",
     loginWithPin(tx, { personId, deviceId, pin: "5555" }),
   );
   const cookie = await sessionCookieForTest(venue.db, token);
+  expect(await listed(cookie)).not.toContainEqual(
+    expect.objectContaining({ workingOrderId: bill }),
+  );
   expect((await attest(bill, id, {}, venue.app, cookie)).json).toMatchObject({
     code: "authorization.not_permitted",
     params: { permission: "payment.take" },
@@ -1536,20 +1543,9 @@ it("Find a bill keeps the pending reader flag when a restored card covers the bi
     pendingReader: true,
     restoredCardIds: [id],
   });
-  const list = (filtered: boolean) =>
-    inTx(venue, (tx) =>
-      readFindBills(tx, {
-        q: "",
-        page: 0,
-        sort: { key: "openedAt", direction: "descending" },
-        owed: filtered,
-        counter: filtered,
-      }),
-    );
-  expect((await list(false)).rows).toContainEqual(
+  expect(await listed(venue.cookie)).toContainEqual(
     expect.objectContaining({ workingOrderId: bill, partyId: expect.any(String) }),
   );
-  expect((await list(true)).rows.map((row) => row.workingOrderId)).toContain(bill);
 });
 
 it.each(["print", "email", "later restore", "printer assigned", "final print", "final email"])(
