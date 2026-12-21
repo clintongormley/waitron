@@ -854,9 +854,7 @@ export class TillCounterScreen extends LitElement {
               void this.#removeFromBasket([event.detail.line]);
             }}
           >
-            <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
-              <span class="order-title">${title}</span>
-            </div>
+            ${bill.counterTicketTitle(this, title)}
             ${this.store.lines.map(
               (line, index) =>
                 html`${portionControls[index]}

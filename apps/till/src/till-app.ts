@@ -453,7 +453,7 @@ export class TillApp extends LitElement {
     lookupAddress: this.#lookupInvoiceAddress,
     deviceId: () => this.deviceId,
     panelInset: (open) => this.#payOrderPanePlacement(open).start,
-    counterName: () => this.#counterBillName() ?? this.#store.label ?? "",
+    counterName: () => this.#shownCounterBill()?.name ?? this.#store.label ?? "",
     focusPay: () => this.#focusPay(),
     payerStart: (open) => payInvoice.payHeldInvoice(open, this.#payInvoiceFacts()),
   });
@@ -923,7 +923,6 @@ export class TillApp extends LitElement {
     openCounterBill: (billId, paid) => this.#opening.onFindBillOpen(billId, { paid }),
   });
 
-  /** Asks about a refused counter save's or payment's amount off a dish whose price it changed. */
   #askChangedDish(error: unknown, request: ChangedDishRequest["request"], resend: () => unknown) {
     const [id, visit, session] = [
       this.#store.id,
@@ -936,7 +935,6 @@ export class TillApp extends LitElement {
     return this.#changedDish.ask(error, { request, resend, current, held });
   }
 
-  /** The pending discounts on `billId` as last read: the counter's order, or one of the party's bills. */
   #discountsOn(billId: string | undefined, counter: boolean): readonly PendingDiscountView[] {
     if (counter)
       return billId === undefined ? NO_DISCOUNTS : this.#billDiscounts.counterFor(billId);
@@ -1008,15 +1006,10 @@ export class TillApp extends LitElement {
   #tableZoneId?: string;
   /** How the open table's zone sells, from its offers; null where the region has no distinction. */
   #tableDining: ZoneDining | null = null;
-  /** The basket-refresh dialog's contents while it is open (D9): the counter's basket or a table's
-   * round, and the lines it would re-price. */
   @state() private basketRefresh?: BasketRefreshDialogState;
   @state() private lateSendWindow: LateSendPrompt | null = null;
   @state() private lateSendApproval: LateSendApprovalPrompt | null = null;
-  /** Whether an unsaved basket line keeps Pay shut: it cannot be sold as it stands, or it was priced
-   * against a menu version staff have not yet reviewed. */
   @state() private basketHeld = false;
-  /** Whether a line was priced against an earlier version and its change was not confirmed. */
   @state() private basketStale = false;
   readonly #tableDraftFlow = this.#createTableDraft(this);
 
@@ -1600,10 +1593,6 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #counterBillName(): string | undefined {
-    return this.#shownCounterBill()?.name;
-  }
-
   #counterExpectedEdit(id: string): BillEditExpected | null {
     const observation = this.#counterBillEdit;
     return observation?.id === id && observation.visit === this.#store.loadGeneration
@@ -1974,7 +1963,7 @@ export class TillApp extends LitElement {
     counterRevision: () => this.#store.revision,
     receiptLanguages: () => this.receiptLanguages,
     counterInvoice: (billId) => payInvoice.counterHeldInvoice(billId, this.#payInvoiceFacts()),
-    counterBillName: () => this.#counterBillName(),
+    counterBillName: () => this.#shownCounterBill()?.name,
     chosenReceiptLanguage: (...args) => this.#receiptLanguage.chosen(...args),
     paymentBillLabel: (...args) => this.#paymentBillLabel(...args),
     presentedNow: () => this.#wholePay.presentedNow(),
@@ -2253,7 +2242,7 @@ export class TillApp extends LitElement {
     orderVisit: () => this.#orderVisit,
     fullInvoices: () => this.fullInvoices,
     deviceId: () => this.deviceId,
-    counterBillName: () => this.#counterBillName(),
+    counterBillName: () => this.#shownCounterBill()?.name,
     lookupAddress: this.#lookupInvoiceAddress,
     invoiceChoice: () => this.invoiceChoice,
     setInvoiceChoice: (choice) => (this.invoiceChoice = choice),
@@ -3215,7 +3204,8 @@ export class TillApp extends LitElement {
       this.#menuOffers.forgetPolledMenu(context.zoneId);
       this.counterServiceZoneId = context.zoneId;
       this.api.setServiceZone(context.zoneId);
-      if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
+      this.orderFlow =
+        context.serviceMode === "table_tab" ? "ticket_then_pay" : context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
       if (order === "new" || (order && context.serviceMode === "table_tab"))
@@ -4535,7 +4525,7 @@ export class TillApp extends LitElement {
       }
       if (this.#store.persisted && this.#store.id === sourceId) {
         if (this.#store.dirty || basketPayload(this.#store) !== this.#basketBaseline)
-          this.#transfers.keepCopy(this.#store, this.#counterBillName() ?? "");
+          this.#transfers.keepCopy(this.#store, this.#shownCounterBill()?.name ?? "");
         this.#stationChoices.dismiss();
         this.#counterSends++;
         this.#clearBasket();
@@ -4543,7 +4533,7 @@ export class TillApp extends LitElement {
         this.collectFlow = undefined;
       }
     },
-    counterBillName: () => this.#counterBillName(),
+    counterBillName: () => this.#shownCounterBill()?.name,
     serviceZones: () => this.deviceZoneSelection?.zones ?? this.profileServiceZones,
     logout: () => void this.#onLogout(),
     inShell: () => this.#inShell(),
@@ -6880,7 +6870,7 @@ export class TillApp extends LitElement {
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
-        @start-new-order=${() => this.startNewOrder(this.#deviceSettings.orderStart().counter ?? this.#deviceNavigation()?.counterZoneIds[0])}
+        @start-new-order=${() => this.startNewOrder()}
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
@@ -7154,10 +7144,29 @@ export class TillApp extends LitElement {
         }
         <till-order-destination
           .options=${this.#placementOptions}
-          .counter=${counters.find((c) => c.id === this.counterServiceZoneId)?.name}
+          .counters=${counters}
           .seating=${Boolean(navigation?.floorZoneIds.length)}
           .placement=${this.#counterPlacement}
           .courses=${this.courses}
+          .collected=${async (zoneId: string, id: string) => {
+            const session = this.#operatorSession;
+            const visit = this.#store.loadGeneration;
+            const left = () =>
+              session !== this.#operatorSession || visit !== this.#store.loadGeneration;
+            try {
+              const offers = await this.#menuOffers.readZoneOffers(zoneId);
+              if (left()) return false;
+              this.counterServiceZoneId = zoneId;
+              this.api.setServiceZone(zoneId);
+              this.#menuOffers.loadCounterOffers(offers);
+              const { serviceMode } = offers.context;
+              this.orderFlow = serviceMode === "table_tab" ? "ticket_then_pay" : serviceMode;
+              return (await this.#loading.loadHeldOrder(id, left)) === true;
+            } catch {
+              if (!left()) this.errorKey = "held.reread_failed";
+              return false;
+            }
+          }}
           .seated=${async (tableId: string, billId: string) => {
             const session = this.#operatorSession;
             this.#onTabSelect("floor");

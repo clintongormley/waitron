@@ -43,7 +43,7 @@ export function zonesForIds(
   return selection?.zones.filter(({ id }) => ids?.includes(id));
 }
 
-type Navigation = ReturnType<typeof deviceZoneNavigation> | null;
+type Navigation = ReturnType<typeof navigationFor>;
 
 export function navigationFor(
   formFactor: FormFactor | undefined,
@@ -51,7 +51,10 @@ export function navigationFor(
 ) {
   return formFactor === undefined || selection === null
     ? null
-    : deviceZoneNavigation(formFactor, selection);
+    : {
+        ...deviceZoneNavigation(formFactor, selection),
+        firstSelected: selection.selectedZoneIds[0],
+      };
 }
 
 export function counters(selection: DeviceZoneSelection | null, navigation: Navigation) {
@@ -61,8 +64,12 @@ export function counters(selection: DeviceZoneSelection | null, navigation: Navi
 export function newOrderZone(navigation: Navigation) {
   if (!navigation) return;
   const { counterZoneIds, startingZoneId, floorZoneIds } = navigation;
-  if (!counterZoneIds.length) return startingZoneId ?? floorZoneIds[0];
-  return counterZoneIds.length === 1 ? counterZoneIds[0] : undefined;
+  if (counterZoneIds.length === 1) return counterZoneIds[0];
+  if (startingZoneId) return startingZoneId;
+  const first = navigation.firstSelected;
+  return first && (floorZoneIds.includes(first) || counterZoneIds.includes(first))
+    ? first
+    : floorZoneIds[0];
 }
 
 export function roomParks(navigation: Navigation, held: HeldOrderSummary[], basket: string) {

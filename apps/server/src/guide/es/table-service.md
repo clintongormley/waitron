@@ -936,7 +936,9 @@ Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pe
   a cocina. Si se te pide que revises el pedido, comprueba los platos y los precios en la
   cuenta y vuelve a tocar **Enviar**.
 - Para recoger el pedido en el mostrador, elige **Un nombre** e introduce el nombre para recoger.
-  Esta opción solo aparece si el dispositivo tiene mostrador.
+  Esta opción solo aparece si el dispositivo tiene mostrador. Si ves **¿Qué mostrador?**, elige
+  dónde recogerá el pedido el cliente. Toca **Enviar**. Si cambia el precio, revisa el nuevo
+  importe y vuelve a tocar **Enviar**.
 
 ## Tomar un pedido en un móvil {#phone-order}
 

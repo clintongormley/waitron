@@ -1,18 +1,17 @@
 import { needsMoving, tableInService } from "@waitron/db";
-import { and, eq, exists, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
   diningTables,
   nowIso,
   orderGroups,
   parties,
   partyTableLabels,
-  ticketItems,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
+import type { AllergyLineTick, AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import {
   AppError,
   isUuid,
@@ -22,17 +21,22 @@ import {
 } from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
-import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
+import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
-import { firedQuantity } from "./kitchen-ticket-state.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
-import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
+import { priceTabRound, insertTabRound } from "./working-order-open.js";
+import {
+  readEditableOrder,
+  refusePaymentInFlight,
+  requireEditableOrder,
+} from "./working-order-edit-state.js";
 import { readContentLanguages } from "@waitron/menu";
 import { offerModifiers } from "./working-order-pricing.js";
 import { requireDishSelection } from "./line-recall.js";
 import {
+  draftPricingLine,
   moveBillDraftsToParty,
   parseDraftLines,
   saveDraft,
@@ -250,7 +254,12 @@ async function moveBillOnce(
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
   const choices = new Map<string, ReturnType<typeof offerModifiers>["options"]>();
   if (placement) {
-    if (path.partyId !== null || destination.kind !== "free" || options.allergy !== undefined)
+    if (
+      path.partyId !== null ||
+      destination.kind === "party" ||
+      destination.zoneId === null ||
+      options.allergy !== undefined
+    )
       throw new AppError("management.request_invalid", { field: "placement" });
     if (await hasInvoice(tx, billId))
       throw new AppError("meal_end.already_issued", { workingOrderId: billId });
@@ -361,7 +370,85 @@ async function moveBillOnce(
     );
     await enqueueKitchenAllergyChanges(tx, cfg, changes);
   };
-  if (destination.kind === "counter") {
+  const draftLines: DraftLineInput[] = [];
+  const assignments: { guestId: string; index: number }[] = [];
+  const checkPlacement = (lines: unknown, ticks: AllergyLineTick[] = []) => {
+    const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
+    const mismatch = () => new AppError("management.request_invalid", { field: "placement.lines" });
+    // One basket row can represent several portions, each assigned to a different guest.
+    let next = 0;
+    for (const input of parseDraftLines(lines)) {
+      let remaining = stringToThousandths(input.quantity);
+      while (remaining > 0) {
+        const dish = parked[next++];
+        if (
+          !dish ||
+          dish.menuItemId !== input.menuItemId ||
+          (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
+          dish.setMenuId !== (input.setMenuId ?? null)
+        )
+          throw mismatch();
+        requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
+        remaining -= decimalToThousandths(dish.quantity);
+        if (remaining < 0) throw mismatch();
+        const guestId = guests.get(dish.id);
+        if (guestId) assignments.push({ guestId, index: draftLines.length });
+        draftLines.push({
+          ...input,
+          quantity: dish.quantity,
+          noMerge: ticks.length > 0 || input.noMerge,
+        });
+      }
+    }
+    if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
+  };
+  if (destination.kind === "counter" && placement && destination.zoneId !== null) {
+    await refusePaymentInFlight(tx, [billId]);
+    const context = await VENUE_SERVICE.resolveZoneContext(tx, destination.zoneId);
+    if (context.serviceMode === "table_tab")
+      throw new AppError("management.request_invalid", { field: "counter.zoneId" });
+    const owner = { orderId: billId };
+    const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+    checkPlacement(placement.lines, ticks);
+    await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    await adoptZone(tx, cfg, billId, destination.zoneId, {
+      takesOrders: true,
+      zoneConfirmation: options.zoneConfirmation,
+    });
+    const round = await priceTabRound(
+      tx,
+      cfg,
+      billId,
+      draftLines.map((line, index) =>
+        draftPricingLine(
+          { ...line, id: parked[index]!.id, source: null, unavailable: false },
+          index,
+        ),
+      ),
+      "checked",
+      undefined,
+      undefined,
+      options.zoneConfirmation,
+    );
+    await insertTabRound(tx, cfg, round, round.rows);
+    if (assignments.length) {
+      const dishes = round.rows.filter((row) => row.parentLineId === null);
+      await VENUE_SERVICE.setAllergyLineTicks(
+        tx,
+        owner,
+        assignments.map(({ guestId, index }) => ({
+          guestId,
+          workingLineId: dishes[index]!.id,
+        })),
+      );
+    }
+    await tx
+      .update(workingOrders)
+      .set({ revision: movedRevision, unplaced: false })
+      .where(eq(workingOrders.id, billId));
+    await relocateBillEditor(tx, billId, expectedEdit);
+    result = { partyId: null, billId };
+  } else if (destination.kind === "counter") {
     if (source === null) throw new AppError("management.request_invalid", { field: "to" });
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { workingOrderId: billId }, "copy");
@@ -421,39 +508,9 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
-    const draftLines: DraftLineInput[] = [];
-    const assignments: { guestId: string; index: number }[] = [];
     if (placement) {
       const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
-      const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
-      const mismatch = () =>
-        new AppError("management.request_invalid", { field: "placement.lines" });
-      // One basket row can represent several portions, each assigned to a different guest.
-      let next = 0;
-      for (const input of parseDraftLines(placement.lines)) {
-        let remaining = stringToThousandths(input.quantity);
-        while (remaining > 0) {
-          const dish = parked[next++];
-          if (
-            !dish ||
-            dish.menuItemId !== input.menuItemId ||
-            (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
-            dish.setMenuId !== (input.setMenuId ?? null)
-          )
-            throw mismatch();
-          requireDishSelection(dish, input, choices.get(input.menuItemId) ?? []);
-          remaining -= decimalToThousandths(dish.quantity);
-          if (remaining < 0) throw mismatch();
-          const guestId = guests.get(dish.id);
-          if (guestId) assignments.push({ guestId, index: draftLines.length });
-          draftLines.push({
-            ...input,
-            quantity: dish.quantity,
-            noMerge: ticks.length > 0 || input.noMerge,
-          });
-        }
-      }
-      if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
+      checkPlacement(placement.lines, ticks);
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }
@@ -592,28 +649,6 @@ export async function moveSettledBillToCounter(
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   await refreshSharedWarnings(tx, cfg, { orderId: billId });
   await enqueueMovedSlips(tx, cfg, before, billId);
-}
-
-/** `sent` narrowed to the items whose line has more fired than served; null when none is left. */
-async function workStillToCome(tx: Transaction, sent: SentWork | null): Promise<SentWork | null> {
-  if (sent === null) return null;
-  const rows = await tx
-    .select({ id: ticketItems.id })
-    .from(ticketItems)
-    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(
-      and(
-        inArray(ticketItems.id, [...sent.ticketItemIds]),
-        gt(firedQuantity, workingOrderLines.servedQuantity),
-      ),
-    );
-  if (rows.length === 0) return null;
-  const live = new Set(rows.map((row) => row.id));
-  return {
-    places: sent.places,
-    ticketItemIds: live,
-    heldItemIds: new Set([...sent.heldItemIds].filter((id) => live.has(id))),
-  };
 }
 
 /**

@@ -139,19 +139,31 @@ export async function checkCounterOrder(
     }
     if (proceed && previous?.label) {
       const label = previous.label;
-      if (store.persisted && !store.dirty && !round) {
-        const saved = await options.api().setWorkingOrderLabel(store.id, {
-          expectedEdit: options.counterExpectedEdit(store.id),
-          label,
-          revision: store.revision,
-        });
-        if (!current()) return false;
-        store.markChoiceSaved(saved.revision);
-      }
-      store.label = label;
-      if (store.persisted && !store.dirty && !round) options.commitBasket(options.basketPayload());
+      if (round) store.label = label;
+      else if (!(await saveCollectionName(options, label, current))) return false;
     }
     if (!removed) return proceed;
   } while (removed);
   return false;
+}
+
+export async function saveCollectionName(
+  options: CounterPlacementOptions,
+  label: string,
+  current: () => boolean,
+) {
+  const { store } = options;
+  const save = store.persisted && !store.dirty;
+  if (save) {
+    const saved = await options.api().setWorkingOrderLabel(store.id, {
+      expectedEdit: options.counterExpectedEdit(store.id),
+      label,
+      revision: store.revision,
+    });
+    if (!current()) return false;
+    store.markChoiceSaved(saved.revision);
+  }
+  store.label = label;
+  if (save) options.commitBasket(options.basketPayload());
+  return true;
 }
