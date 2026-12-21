@@ -372,7 +372,7 @@ it.each([
   ["listPrinterStationNames", [], ["kitchen_stations"]],
   // `printerDeleteRules` (apps/server/src/printer-delete.ts): the printer, its live jobs and
   // invoice receipts, its holder, the devices choosing or inheriting it and the profile rows they
-  // inherit through, and the stations it prints for, each named.
+  // inherit through, the stations it prints for, each named, and the venue's printer choices.
   [
     "getPrinterDeleteImpact",
     ["p1"],
@@ -384,7 +384,15 @@ it.each([
       "devices",
       "device_profiles",
       "kitchen_stations",
+      "settings.venue_printers",
     ],
+  ],
+  // `pagePrinterDeleteRules` (apps/server/src/page-printers.ts): the printer, its invoice
+  // receipts, the devices and profiles choosing it, and the venue's printer choices.
+  [
+    "getPagePrinterDeleteImpact",
+    ["pp1"],
+    ["printers", "invoice_deliveries", "devices", "device_profiles", "settings.venue_printers"],
   ],
   [
     // `till_sessions` has no declared live resource.
