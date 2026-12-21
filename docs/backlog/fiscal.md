@@ -200,8 +200,7 @@ payment whose receipt or invoice was not emailed, print on the venue's receipt o
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and they are recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Piece 5 still owes giving the difference back
-(`correctAdvance`), a whole Give back on a waiting payment, and Complete for a booked booking whose
-payment a bill took off. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
+(`correctAdvance`). Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
@@ -1956,6 +1955,14 @@ activation writes the spare's dormant setup first.
   cancelling a placed Counter order, is refused: a placed order whose ticket took a deposit off
   cannot be cancelled.
   [Plan §3, §5, §11](../superpowers/plans/2026-12-06-a1885-route-a.md)
+- **A booking's deposit is used by adding it to a bill, not by a Complete button (owner,
+  2026-12-21 16:48).** The owner: "not the complete button, a deposit is used by adding it to a
+  bill, not by pressing complete". So a Booked or Seated booking becomes Completed by itself when a
+  bill takes its payment off and none of its other payments is still waiting
+  (`packages/bookings/src/payments-seat.ts`, `usedOnBill`); no Complete button was built for it.
+  A payment still waiting, whatever the booking's status, has Refund…, which gives the whole of
+  what is left back in cash and files its corrective.
+  [Piece 5 plan, "Piece 5a-ii as cleared"](../superpowers/plans/2026-12-05-adviser-advances-piece5.md#piece-5a-ii-as-cleared-21-december-2026)
 - **`packages/fiscal-verifactu` restates rules the validator owns** — Exporting the patterns from the library instead was DEFERRED on purpose (owner, 2026-09-12).
   Revisit when something else needs those patterns.
   [Detail](fiscal.md#packagesfiscal-verifactu-restates-rules-the-validator-owns)
