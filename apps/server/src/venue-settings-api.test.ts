@@ -38,14 +38,14 @@ const departmentPath = () => `/management-api/venue-service/departments/${depart
 const resetDescription = () =>
   suite.db
     .update(departments)
-    .set({ operationDescription: "Venta en establecimiento", receiptText: {} })
+    .set({ operationDescription: "On-site sale", receiptText: {} })
     .where(eq(departments.id, departmentId));
 beforeAll(async () => {
   venue = await setupVenue(suite.db);
   const [department] = await suite.db.select().from(departments);
   departmentId = department!.id;
   await seedDepartmentReceipt(suite.db, departmentId, {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
   });
   offers = await withTransaction(suite.db, (tx) => offerProducts(tx));
 });
@@ -130,20 +130,16 @@ describe("department invoice settings", () => {
     try {
       await sell();
       expect(
-        (
-          await app().request(
-            departmentPath(),
-            request(venue.managerCookie, "  Venta de comidas  "),
-          )
-        ).status,
+        (await app().request(departmentPath(), request(venue.managerCookie, "  Food sale  ")))
+          .status,
       ).toBe(204);
       await sell();
       const descriptions = await suite.db.execute<{ description: string }>(sql`
         select descripcion_operacion as description from verifactu_records
         order by secuencia`);
       expect(descriptions.rows).toEqual([
-        { description: "Venta en establecimiento" },
-        { description: "  Venta de comidas  " },
+        { description: "On-site sale" },
+        { description: "  Food sale  " },
       ]);
     } finally {
       await resetDescription();
@@ -188,7 +184,7 @@ describe("department invoice settings", () => {
             method,
             headers,
             ...(method === "PUT"
-              ? { body: JSON.stringify({ receipt: { operationDescription: "Venta" }, policy }) }
+              ? { body: JSON.stringify({ receipt: { operationDescription: "Sale" }, policy }) }
               : {}),
           })
         ).status,
@@ -199,7 +195,7 @@ describe("department invoice settings", () => {
             method,
             headers: { ...headers, cookie: venue.staffCookie },
             ...(method === "PUT"
-              ? { body: JSON.stringify({ receipt: { operationDescription: "Venta" }, policy }) }
+              ? { body: JSON.stringify({ receipt: { operationDescription: "Sale" }, policy }) }
               : {}),
           })
         ).status,
@@ -211,7 +207,7 @@ describe("department invoice settings", () => {
       headers: { cookie: venue.managerCookie },
     });
     expect(await response.json()).toEqual({
-      receipt: { operationDescription: "Venta en establecimiento" },
+      receipt: { operationDescription: "On-site sale" },
       operationDescriptionRequired: true,
       policy,
       receiptLanguage: "es-ES",
@@ -221,14 +217,13 @@ describe("department invoice settings", () => {
     });
     try {
       expect(
-        (await app().request(departmentPath(), request(venue.managerCookie, "Venta de comidas")))
-          .status,
+        (await app().request(departmentPath(), request(venue.managerCookie, "Food sale"))).status,
       ).toBe(204);
       const read = await app().request(departmentPath(), {
         headers: { cookie: venue.managerCookie },
       });
       expect(await read.json()).toEqual({
-        receipt: { operationDescription: "Venta de comidas" },
+        receipt: { operationDescription: "Food sale" },
         operationDescriptionRequired: true,
         policy,
         receiptLanguage: "es-ES",
@@ -240,7 +235,7 @@ describe("department invoice settings", () => {
       await resetDescription();
     }
   });
-  it.each(["", "   ", null, 12, "Venta\u0001aqui", "a".repeat(501)])(
+  it.each(["", "   ", null, 12, "Sale\u0001here", "a".repeat(501)])(
     "refuses invalid descriptions without writing: %j",
     async (description) => {
       const response = await app().request(
@@ -260,13 +255,13 @@ describe("department invoice settings", () => {
       const read = await app().request(departmentPath(), {
         headers: { cookie: venue.managerCookie },
       });
-      expect((await read.json()).receipt.operationDescription).toBe("Venta en establecimiento");
+      expect((await read.json()).receipt.operationDescription).toBe("On-site sale");
     },
   );
 
   it.each([
     ["an object without the field", {}],
-    ["a bare string", "Venta de comidas"],
+    ["a bare string", "Food sale"],
     ["null", null],
   ])("refuses a body that is %s", async (_label, body) => {
     const response = await app().request(departmentPath(), {
@@ -290,7 +285,7 @@ describe("department invoice settings", () => {
           throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
         },
       },
-    }).request(departmentPath(), request(venue.managerCookie, "Venta"));
+    }).request(departmentPath(), request(venue.managerCookie, "Sale"));
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
@@ -307,13 +302,13 @@ describe("department invoice settings", () => {
           throw new Error("validator crashed");
         },
       },
-    }).request(departmentPath(), request(venue.managerCookie, "Venta"));
+    }).request(departmentPath(), request(venue.managerCookie, "Sale"));
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: { code: "server.internal" } });
     const read = await app().request(departmentPath(), {
       headers: { cookie: venue.managerCookie },
     });
-    expect((await read.json()).receipt.operationDescription).toBe("Venta en establecimiento");
+    expect((await read.json()).receipt.operationDescription).toBe("On-site sale");
   });
 
   it("saves an empty authored receipt when the fiscal regime declares no description field", async () => {

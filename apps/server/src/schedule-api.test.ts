@@ -546,7 +546,7 @@ describe("mountScheduleApi — absences", () => {
         kind: "holiday",
         startsOn: "2026-07-01",
         endsOn: "2026-07-05",
-        note: "Vacaciones",
+        note: "Holiday",
         personId: colleague,
       },
     });
@@ -555,7 +555,7 @@ describe("mountScheduleApi — absences", () => {
     const row = await suite.db.execute<{ person_id: string; status: string; note: string | null }>(
       sql`select person_id, status, note from absences where id = ${absenceId}`,
     );
-    expect(row.rows[0]).toEqual({ person_id: me, status: "requested", note: "Vacaciones" });
+    expect(row.rows[0]).toEqual({ person_id: me, status: "requested", note: "Holiday" });
   });
 
   it("409s (absence.overlaps) an absence overlapping an existing one for the same person", async () => {

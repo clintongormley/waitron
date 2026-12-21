@@ -89,7 +89,7 @@ interface SeededVenue {
   cfg: DeviceRequestConfig;
   /** 1.50 gross. */
   coffee: AvailableProduct;
-  /** 2.00 gross, at café's VAT rate, so a two-line basket has one VAT group. */
+  /** 2.00 gross, at coffee's VAT rate, so a two-line basket has one VAT group. */
   water: AvailableProduct;
   counter: ZoneOffers;
   tables: ZoneOffers;
@@ -129,16 +129,16 @@ async function setupVenue(db: Database = suite.db): Promise<SeededVenue> {
   const cfg = await deviceRequestCfg(db, tillConfigFromVenue(venue));
   const { available, counter, tables } = await withTransaction(db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
@@ -149,8 +149,8 @@ async function setupVenue(db: Database = suite.db): Promise<SeededVenue> {
       tables: await offerProducts(tx, { zone: "tables" }),
     };
   });
-  const coffee = available.find((p) => p.name === "Café")!;
-  const water = available.find((p) => p.name === "Agua")!;
+  const coffee = available.find((p) => p.name === "Coffee")!;
+  const water = available.find((p) => p.name === "Water")!;
   return { cfg, coffee, water, counter, tables };
 }
 
@@ -535,7 +535,7 @@ describe("a sent line is payable after archival; an archived unsent one is not",
       const burger = await createProduct(tx, {
         categoryId: null,
         name: "Burger staff",
-        customerName: { es: "Hamburguesa cliente" },
+        customerName: { es: "Customer burger" },
         kitchenName: "Burger kitchen",
         pricingUnit: "each",
         unitPrice: "12.00",
@@ -543,7 +543,7 @@ describe("a sent line is payable after archival; an archived unsent one is not",
       const beer = await createProduct(tx, {
         categoryId: null,
         name: "Bottled beer staff",
-        customerName: { es: "Cerveza cliente" },
+        customerName: { es: "Customer beer" },
         kitchenName: "Beer kitchen",
         pricingUnit: "each",
         unitPrice: "3.00",
@@ -554,7 +554,7 @@ describe("a sent line is payable after archival; an archived unsent one is not",
         { row: { kind: "product", productId: beer.id }, zoneId: null },
         { kind: "no_preparation" },
       );
-      const mains = await createCourse(tx, { name: "Principales", displayOrder: 2 });
+      const mains = await createCourse(tx, { name: "Main courses", displayOrder: 2 });
       return { burgerId: burger.id, beerId: beer.id, offers, courseId: mains.id };
     });
     expect(offers.zoneId).toBe(tables.zoneId);

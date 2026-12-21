@@ -54,6 +54,7 @@ import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.j
 import { finishTable } from "./testing/party-close-fixture.js";
 import { combineParties, joinTables, moveGuests } from "./testing/table-action-fixture.js";
 import {
+  BEER,
   billRow,
   cashContribution,
   commandFor,
@@ -94,8 +95,8 @@ const suite = useVenueDb({
 
 async function withBar(v: PartyVenue): Promise<string> {
   return inTx(v, async (tx) => {
-    const { id } = await createStation(tx, { name: "Barra" });
-    await routeProductTo(tx, v.productId("Caña"), id);
+    const { id } = await createStation(tx, { name: "Bar" });
+    await routeProductTo(tx, v.productId(BEER), id);
     return id;
   });
 }
@@ -258,7 +259,7 @@ describe("the floor's attention signals", () => {
         await assignProductUnit(tx, v.productId("Burger"), gram!.id);
         await republishMenus(tx);
       });
-      const table = await v.table("Mesa 2");
+      const table = await v.table("Table 2");
       const { tabId, partyId } = await seat(v, table);
       await inTx(v, (tx) =>
         addTabRound(tx, v.cfg, tabId, [{ menuItemId: v.item("Burger"), quantity }]),
@@ -291,7 +292,7 @@ describe("the floor's attention signals", () => {
       await assignProductUnit(tx, v.productId("Burger"), measure!.id);
       await republishMenus(tx);
     });
-    const table = await v.table("Mesa 2");
+    const table = await v.table("Table 2");
     const seated = await seat(v, table);
     const placed = await inTx(v, (tx) =>
       placeGroupedRound(
@@ -319,21 +320,21 @@ describe("the floor's attention signals", () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
     const kitchen = await kitchenStationId(v);
-    const table = await v.table("Mesa 2");
+    const table = await v.table("Table 2");
     const seated = await seat(v, table);
-    await order(v, seated.tabId, "Burger", "Caña");
+    await order(v, seated.tabId, "Burger", BEER);
     await makeReady(v, seated.tabId, "Burger");
-    await makeReady(v, seated.tabId, "Caña");
+    await makeReady(v, seated.tabId, BEER);
     expect((await floorRow(v, table)).signals).toEqual([
       {
         kind: "ready",
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             collection: expect.any(Object),
-            oldestReadyAt: await readyAtOf(v, seated.tabId, "Caña"),
+            oldestReadyAt: await readyAtOf(v, seated.tabId, BEER),
             readyWarningAfterMinutes: 3,
           },
           {
@@ -352,10 +353,10 @@ describe("the floor's attention signals", () => {
   it("does not signal a made-here drink as ready at Bar", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { tabId } = await seat(v, table2);
-    await order(v, tabId, "Caña", "Burger");
-    await makeReady(v, tabId, "Caña");
+    await order(v, tabId, BEER, "Burger");
+    await makeReady(v, tabId, BEER);
     await inTx(v, (tx) =>
       tx
         .update(ticketItems)
@@ -372,7 +373,7 @@ describe("the floor's attention signals", () => {
     );
     expect((await floorRow(v, table2)).signals).toEqual([]);
   });
-  it("shows Mesa 2's ready drinks, its due held group and its bill request together; paying clears only the request, serving clears the drinks", async () => {
+  it("shows Table 2's ready drinks, its due held group and its bill request together; paying clears only the request, serving clears the drinks", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
     await inTx(v, async (tx) => {
@@ -380,25 +381,25 @@ describe("the floor's attention signals", () => {
       await setProductCourse(tx, v.productId("Water"), course.id);
       await setCourseWarningMinutes(tx, 10);
     });
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     await orderForParty(v, partyId, ["Water"], tabId);
     await inTx(v, (tx) => serveLine(tx, v.cfg, tabId, 1));
-    await order(v, tabId, "Caña", "Caña", "Caña");
+    await order(v, tabId, BEER, BEER, BEER);
     const mains = await holdGroup(v, partyId, "Burger");
     const snooze = await command(v, partyId);
     await inTx(v, (tx) => snoozeReminder(tx, v.cfg, partyId, mains, 15, snooze));
-    await makeReady(v, tabId, "Caña");
+    await makeReady(v, tabId, BEER);
     const requestedAt = await askForBill(v, partyId);
     const barReady = {
       kind: "ready",
       byStation: [
         {
           stationId: bar,
-          stationName: "Barra",
+          stationName: "Bar",
           count: 3,
           collection: expect.any(Object),
-          oldestReadyAt: await readyAtOf(v, tabId, "Caña"),
+          oldestReadyAt: await readyAtOf(v, tabId, BEER),
           readyWarningAfterMinutes: 3,
         },
       ],
@@ -430,28 +431,28 @@ describe("the floor's attention signals", () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
     const kitchen = await kitchenStationId(v);
-    const table2 = await v.table("Mesa 2");
-    const table8 = await v.table("Mesa 8");
+    const table2 = await v.table("Table 2");
+    const table8 = await v.table("Table 8");
     const two = await seat(v, table2);
     const eight = await seat(v, table8);
     await inTx(v, (tx) =>
       addGroupedTabRound(tx, v.cfg, two.tabId, [
-        { menuItemId: v.item("Caña"), quantity: "2" },
-        { menuItemId: v.item("Caña"), quantity: "1" },
+        { menuItemId: v.item(BEER), quantity: "2" },
+        { menuItemId: v.item(BEER), quantity: "1" },
         { menuItemId: v.item("Burger"), quantity: "1" },
       ]),
     );
-    await order(v, eight.tabId, "Caña");
+    await order(v, eight.tabId, BEER);
     for (const [billId, name] of [
-      [two.tabId, "Caña"],
+      [two.tabId, BEER],
       [two.tabId, "Burger"],
-      [eight.tabId, "Caña"],
+      [eight.tabId, BEER],
     ] as const) {
       await makeReady(v, billId, name);
     }
-    const twoBar = await readyAtOf(v, two.tabId, "Caña");
+    const twoBar = await readyAtOf(v, two.tabId, BEER);
     const twoKitchen = await readyAtOf(v, two.tabId, "Burger");
-    const eightBar = await readyAtOf(v, eight.tabId, "Caña");
+    const eightBar = await readyAtOf(v, eight.tabId, BEER);
 
     expect((await floorRow(v, table2)).signals).toEqual([
       {
@@ -459,7 +460,7 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 3,
             collection: expect.any(Object),
             oldestReadyAt: twoBar,
@@ -482,7 +483,7 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             collection: expect.any(Object),
             oldestReadyAt: eightBar,
@@ -503,7 +504,7 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 2,
             collection: expect.any(Object),
             oldestReadyAt: twoBar,
@@ -545,7 +546,7 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             collection: expect.any(Object),
             oldestReadyAt: eightBar,
@@ -574,16 +575,16 @@ describe("the floor's attention signals", () => {
       await assignMenuToVenue(tx, menu.id);
       return (await offerProducts(tx, { zone: "tables" })).offerFor(product.id);
     });
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { tabId } = await seat(v, table2);
     await inTx(v, (tx) =>
       addTabRound(tx, v.cfg, tabId, [
         { menuItemId: octopusMenuItemId, quantity: "0.350" },
-        { menuItemId: v.item("Caña"), quantity: "1" },
+        { menuItemId: v.item(BEER), quantity: "1" },
       ]),
     );
     await makeReady(v, tabId, "Pulpo");
-    await makeReady(v, tabId, "Caña");
+    await makeReady(v, tabId, BEER);
 
     expect((await floorRow(v, table2)).signals).toEqual([
       {
@@ -591,10 +592,10 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             collection: expect.any(Object),
-            oldestReadyAt: await readyAtOf(v, tabId, "Caña"),
+            oldestReadyAt: await readyAtOf(v, tabId, BEER),
             readyWarningAfterMinutes: 3,
           },
           {
@@ -612,7 +613,7 @@ describe("the floor's attention signals", () => {
 
   it("warns of a long wait by the worst band over fired dishes still to serve", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { tabId } = await seat(v, table2);
     await order(v, tabId, "Burger");
 
@@ -628,7 +629,7 @@ describe("the floor's attention signals", () => {
 
   it("does not count a held dish as waiting, however long ago it was taken", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     await holdGroup(v, partyId, "Burger");
     await queuedAgo(v, tabId, 20);
@@ -639,9 +640,9 @@ describe("the floor's attention signals", () => {
 
   it("does not let an old held dish turn the table's band, while an old fired one does", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
-    await order(v, tabId, "Caña");
+    await order(v, tabId, BEER);
     await holdGroup(v, partyId, "Burger");
     const at = new Date(Date.now() - 16 * 60_000).toISOString();
     await inTx(v, (tx) =>
@@ -657,7 +658,7 @@ describe("the floor's attention signals", () => {
 
   it("counts a released group's dish as waiting from when it was fired, not from when it was held", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     const mains = await holdGroup(v, partyId, "Burger");
     await queuedAgo(v, tabId, 20);
@@ -672,7 +673,7 @@ describe("the floor's attention signals", () => {
 
   it("names the held group and the staff name of a dish that became unavailable in it, cancels nothing, and clears once it is available again", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     // A dish in a fired group that became unavailable is already committed work: no signal for it.
     await orderForParty(v, partyId, ["Water"], tabId);
@@ -708,7 +709,7 @@ describe("the floor's attention signals", () => {
   it("marks a table holding dishes with how many, with reminders off", async () => {
     const v = await setupPartyVenue(suite.db);
     await inTx(v, (tx) => setCourseWarningMinutes(tx, null));
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId } = await seat(v, table2);
     await holdGroup(v, partyId, "Burger", "Burger", "Paella");
 
@@ -717,8 +718,8 @@ describe("the floor's attention signals", () => {
 
   it("counts each party's own held dishes, and stops once the group is fired", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
-    const table3 = await v.table("Mesa 3");
+    const table2 = await v.table("Table 2");
+    const table3 = await v.table("Table 3");
     const two = await seat(v, table2);
     const three = await seat(v, table3);
     const mains = await holdGroup(v, two.partyId, "Burger", "Paella");
@@ -738,7 +739,7 @@ describe("the floor's attention signals", () => {
 
   it("counts a held dish by what is left after a cancellation, a weighed dish as one, and no extra", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const seated = await seat(v, table2);
     const placed = await inTx(v, (tx) =>
       placeGroupedRound(
@@ -824,7 +825,7 @@ describe("the floor's attention signals", () => {
 
   it("does not count a held dish on an abandoned bill", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     await holdGroup(v, partyId, "Burger");
     expect((await floorRow(v, table2)).signals).toContainEqual({ kind: "held", count: 1 });
@@ -840,7 +841,7 @@ describe("the floor's attention signals", () => {
 
   it("readHeldCounts counts nothing for a party that is no longer open", async () => {
     const v = await setupPartyVenue(suite.db);
-    const { partyId } = await seat(v, await v.table("Mesa 2"));
+    const { partyId } = await seat(v, await v.table("Table 2"));
     await holdGroup(v, partyId, "Burger");
     expect(await inTx(v, (tx) => readHeldCounts(tx, [partyId]))).toEqual(new Map([[partyId, 1]]));
 
@@ -872,13 +873,13 @@ describe("the floor's attention signals", () => {
   it("gives joined tables the same signals, including those from a moved paid bill", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    const table2 = await v.table("Mesa 2");
-    const table8 = await v.table("Mesa 8");
+    const table2 = await v.table("Table 2");
+    const table8 = await v.table("Table 8");
     const into = await seat(v, table2);
     const from = await seat(v, table8);
-    await order(v, from.tabId, "Caña");
+    await order(v, from.tabId, BEER);
     await pay(v, from.tabId, "3.00");
-    await makeReady(v, from.tabId, "Caña");
+    await makeReady(v, from.tabId, BEER);
     await order(v, into.tabId, "Water");
     const joining = {
       ...(await commandFor(v, into.partyId)),
@@ -897,10 +898,10 @@ describe("the floor's attention signals", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             collection: expect.any(Object),
-            oldestReadyAt: await readyAtOf(v, from.tabId, "Caña"),
+            oldestReadyAt: await readyAtOf(v, from.tabId, BEER),
             readyWarningAfterMinutes: 3,
           },
         ],
@@ -915,10 +916,10 @@ describe("the floor's attention signals", () => {
 
   it("keeps a paid bill's dishes in the floor's figures until they are served", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { tabId } = await seat(v, table2);
-    await order(v, tabId, "Caña", "Water");
-    await makeReady(v, tabId, "Caña");
+    await order(v, tabId, BEER, "Water");
+    await makeReady(v, tabId, BEER);
     await pay(v, tabId, "5.00");
 
     expect(await floorRow(v, table2)).toMatchObject({
@@ -936,7 +937,7 @@ describe("the floor's attention signals", () => {
   it("shows a table that needs clearing, with no party at it", async () => {
     const v = await setupPartyVenue(suite.db);
     await inTx(v, (tx) => setNeedsClearingInEveryDepartment(tx, true));
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId } = await seat(v, table2);
     const finish = { partyId, ...(await commandFor(v, partyId)) };
     await inTx(v, (tx) => finishTable(tx, finish));
@@ -958,8 +959,8 @@ describe("the floor's attention signals", () => {
       const tableId = await v.table(label);
       const { partyId, tabId } = await seat(v, tableId);
       tabs.set(tableId, tabId);
-      await order(v, tabId, "Caña");
-      await makeReady(v, tabId, "Caña");
+      await order(v, tabId, BEER);
+      await makeReady(v, tabId, BEER);
       await holdGroup(v, partyId, "Burger");
       await askForBill(v, partyId);
       await inTx(v, (tx) =>
@@ -971,7 +972,7 @@ describe("the floor's attention signals", () => {
         }),
       );
     };
-    await seatBusyTable("Mesa 1");
+    await seatBusyTable("Table 1");
     const statements = async () => {
       const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
       try {
@@ -982,8 +983,8 @@ describe("the floor's attention signals", () => {
       }
     };
     const one = await statements();
-    await seatBusyTable("Mesa 2");
-    await seatBusyTable("Mesa 3");
+    await seatBusyTable("Table 2");
+    await seatBusyTable("Table 3");
     const three = await statements();
 
     for (const row of three.rows) {
@@ -999,10 +1000,10 @@ describe("the floor's attention signals", () => {
       byStation: [
         {
           stationId: bar,
-          stationName: "Barra",
+          stationName: "Bar",
           count: 1,
           collection: expect.any(Object),
-          oldestReadyAt: await readyAtOf(v, tabs.get(three.rows[0]!.id)!, "Caña"),
+          oldestReadyAt: await readyAtOf(v, tabs.get(three.rows[0]!.id)!, BEER),
           readyWarningAfterMinutes: 3,
         },
       ],
@@ -1022,22 +1023,22 @@ describe("each station's oldest ready time", () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await inTx(v, async (tx) => {
       const { id } = await createStation(tx, {
-        name: "Barra",
+        name: "Bar",
         thresholds: { readyWarningAfterMinutes: 6 },
       });
-      await routeProductTo(tx, v.productId("Caña"), id);
+      await routeProductTo(tx, v.productId(BEER), id);
       return id;
     });
     const kitchen = await kitchenStationId(v);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const seated = await seat(v, table2);
     await inTx(v, (tx) =>
       add(tx, v.cfg, seated.tabId, [
-        ...quantities.map((quantity) => ({ menuItemId: v.item("Caña"), quantity })),
+        ...quantities.map((quantity) => ({ menuItemId: v.item(BEER), quantity })),
         { menuItemId: v.item("Burger"), quantity: "1" },
       ]),
     );
-    await makeReady(v, seated.tabId, "Caña");
+    await makeReady(v, seated.tabId, BEER);
     await makeReady(v, seated.tabId, "Burger");
     for (const [index, minute] of minutes.entries()) {
       await setReadyAt(v, seated.tabId, index + 1, at(minute));
@@ -1055,7 +1056,7 @@ describe("each station's oldest ready time", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 2,
             collection: expect.any(Object),
             oldestReadyAt: at("01"),
@@ -1139,7 +1140,7 @@ describe("each station's oldest ready time", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 2,
             collection: expect.any(Object),
             oldestReadyAt: at("04"),
@@ -1161,9 +1162,9 @@ describe("each station's oldest ready time", () => {
   it("a table bill's ready signal read through readBillSignals carries the same two facts", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    const { tabId } = await seat(v, await v.table("Mesa 2"));
-    await order(v, tabId, "Caña");
-    await makeReady(v, tabId, "Caña");
+    const { tabId } = await seat(v, await v.table("Table 2"));
+    await order(v, tabId, BEER);
+    await makeReady(v, tabId, BEER);
     await setReadyAt(v, tabId, 1, at("02"));
 
     const signals = await inTx(v, (tx) => readBillSignals(tx, [tabId], Date.now()));
@@ -1173,7 +1174,7 @@ describe("each station's oldest ready time", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
             oldestReadyAt: at("02"),
             readyWarningAfterMinutes: 3,
@@ -1188,10 +1189,10 @@ describe("a ready dish a cook puts back to Preparing", () => {
   it("leaves the table's ready signal, goes back while part is still to serve, and is refused once all of it is served", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
     await inTx(v, (tx) =>
-      addGroupedTabRound(tx, v.cfg, tabId, [{ menuItemId: v.item("Caña"), quantity: "2" }]),
+      addGroupedTabRound(tx, v.cfg, tabId, [{ menuItemId: v.item(BEER), quantity: "2" }]),
     );
     const readySignals = async () =>
       (await floorRow(v, table2)).signals.filter((signal) => signal.kind === "ready");
@@ -1211,7 +1212,7 @@ describe("a ready dish a cook puts back to Preparing", () => {
       return row!;
     };
 
-    await makeReady(v, tabId, "Caña");
+    await makeReady(v, tabId, BEER);
     expect(await readySignals()).toEqual([
       { kind: "ready", byStation: [expect.objectContaining({ stationId: bar })] },
     ]);
@@ -1226,7 +1227,7 @@ describe("a ready dish a cook puts back to Preparing", () => {
     });
     expect(await readySignals()).toEqual([]);
 
-    await makeReady(v, tabId, "Caña");
+    await makeReady(v, tabId, BEER);
     const line1 = await lineId(v, tabId, 1);
     const serveOne = async () => {
       const serve = await command(v, partyId);
@@ -1238,7 +1239,7 @@ describe("a ready dish a cook puts back to Preparing", () => {
     await inTx(v, (tx) => advanceTicketItem(tx, ready.id, "preparing"));
     expect((await item()).state).toBe("preparing");
 
-    await makeReady(v, tabId, "Caña");
+    await makeReady(v, tabId, BEER);
     await serveOne();
     await expect(
       inTx(v, (tx) => advanceTicketItem(tx, ready.id, "preparing")),
@@ -1254,10 +1255,10 @@ describe("the counter's tab list", () => {
   it("shows a counter tab without a table, labelled Ana, with its ready and long-wait signals", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    const table5 = await v.table("Mesa 5");
+    const table5 = await v.table("Table 5");
     const { partyId, tabId } = await seat(v, table5);
     await nameParty(v, partyId, "Ana");
-    await order(v, tabId, "Burger", "Caña");
+    await order(v, tabId, "Burger", BEER);
     const counterBill = await split(v, partyId, tabId, [2]);
     const moving = { ...(await commandFor(v, partyId)), partyId };
     await inTx(v, (tx) =>
@@ -1281,14 +1282,14 @@ describe("the counter's tab list", () => {
     expect(preparing?.preparationTiming).toEqual({
       overdueAt: Date.parse("2026-12-05T10:11:00.000Z"),
       forgottenAt: Date.parse("2026-12-05T10:21:00.000Z"),
-      forgottenStationName: "Barra",
+      forgottenStationName: "Bar",
     });
     await inTx(v, (tx) =>
       tx.update(kitchenStations).set({ warmAfterMinutes: 3 }).where(eq(kitchenStations.id, bar)),
     );
     const changed = (await listHeldOrders({ db: v.db })).find((row) => row.id === counterBill);
     expect(changed?.preparationTiming?.overdueAt).toBe(Date.parse("2026-12-05T10:09:00.000Z"));
-    await makeReady(v, counterBill, "Caña");
+    await makeReady(v, counterBill, BEER);
     await queuedAgo(v, counterBill, 20);
 
     const listed = await listHeldOrders({ db: v.db });
@@ -1302,9 +1303,9 @@ describe("the counter's tab list", () => {
         byStation: [
           {
             stationId: bar,
-            stationName: "Barra",
+            stationName: "Bar",
             count: 1,
-            oldestReadyAt: await readyAtOf(v, counterBill, "Caña"),
+            oldestReadyAt: await readyAtOf(v, counterBill, BEER),
             readyWarningAfterMinutes: 3,
           },
         ],
@@ -1318,9 +1319,9 @@ describe("the counter's tab list", () => {
 describe("a bill request", () => {
   it("stays while one of two bills is unpaid, and goes when a bill payment settles the other", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
+    const table2 = await v.table("Table 2");
     const { partyId, tabId } = await seat(v, table2);
-    await order(v, tabId, "Burger", "Caña");
+    await order(v, tabId, "Burger", BEER);
     const other = await split(v, partyId, tabId, [2]);
     const requestedAt = await askForBill(v, partyId);
 
@@ -1339,8 +1340,8 @@ describe("a bill request", () => {
 
   it("stays, and a bill payment still settles the bill, when clearing it is refused", async () => {
     const v = await setupPartyVenue(suite.db);
-    const { partyId, tabId } = await seat(v, await v.table("Mesa 2"));
-    await order(v, tabId, "Caña");
+    const { partyId, tabId } = await seat(v, await v.table("Table 2"));
+    await order(v, tabId, BEER);
     const requestedAt = await askForBill(v, partyId);
     const logged: unknown[][] = [];
     const log: Logger = (...args) => void logged.push(args);
@@ -1382,13 +1383,13 @@ describe("a bill request", () => {
 
   it("stays on the surviving party while a merged-in party's bill still owes, and goes when that bill is paid", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table2 = await v.table("Mesa 2");
-    const table8 = await v.table("Mesa 8");
+    const table2 = await v.table("Table 2");
+    const table8 = await v.table("Table 8");
     const into = await seat(v, table2);
     const from = await seat(v, table8);
     await order(v, into.tabId, "Burger", "Water");
     const stray = await split(v, into.partyId, into.tabId, [2]);
-    await order(v, from.tabId, "Caña");
+    await order(v, from.tabId, BEER);
     await pay(v, from.tabId, "3.00");
     const joining = {
       ...(await commandFor(v, into.partyId)),
@@ -1419,7 +1420,7 @@ describe("a bill request", () => {
 describe("Take the order", () => {
   it("reports Take the order before sending and only the forgotten dish after it ages", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 4");
+    const table = await v.table("Table 4");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const { partyId, tabId } = await seat(v, table);
@@ -1442,7 +1443,7 @@ describe("Take the order", () => {
 
   it("starts at the seated deadline, survives a draft, and clears on placement", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     const { partyId, tabId } = await seat(v, table);
     const lucy = await person(v, "Lucy");
     await setOpenedAt(v, partyId, "2026-11-28T20:00:00.000Z");
@@ -1479,7 +1480,7 @@ describe("Take the order", () => {
 
   it("uses the new department's timing after a move and leaves it off when set to Off", async () => {
     const v = await setupPartyVenue(suite.db);
-    const first = await v.table("Mesa 1");
+    const first = await v.table("Table 1");
     const { partyId } = await seat(v, first);
     const target = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
@@ -1532,9 +1533,9 @@ describe("Take the order", () => {
 
   it("clears the warning while a moved bill brings an order to the seated party", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     const into = await seat(v, table);
-    const from = await seat(v, await v.table("Mesa 3"));
+    const from = await seat(v, await v.table("Table 3"));
     await order(v, from.tabId, "Burger");
     const dueAt = new Date(Date.parse(await openedAtOf(v, into.partyId)) + 5 * 60_000);
     const warning = { kind: "no_order_yet", dueAt: dueAt.toISOString() };
@@ -1564,8 +1565,8 @@ describe("Take the order", () => {
 
   it("counts the placed order of a party merged into the seated party", async () => {
     const v = await setupPartyVenue(suite.db);
-    const first = await v.table("Mesa 1");
-    const second = await v.table("Mesa 3");
+    const first = await v.table("Table 1");
+    const second = await v.table("Table 3");
     const into = await seat(v, first);
     const from = await seat(v, second);
     await setOpenedAt(v, into.partyId, "2026-11-28T20:00:00.000Z");
@@ -1598,7 +1599,7 @@ it.each([
   { kind: "quiet_table", dueAt: "2026-11-28T20:10:00.000Z" },
 ] as const)("shares the shortest $kind wait and Snooze across joined tables", async (warning) => {
   const v = await setupPartyVenue(suite.db);
-  const inside = await v.table("Mesa 1");
+  const inside = await v.table("Table 1");
   const outside = await inTx(v, async (tx) => {
     const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
     const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
@@ -1657,7 +1658,7 @@ describe("Check the table", () => {
 
   it("Checked restarts the full quiet countdown instead of a five-minute snooze", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const partyId = await orderedQuietly(v, table);
@@ -1681,7 +1682,7 @@ describe("Check the table", () => {
 
   it("Checked with a deadline that is no longer due changes nothing", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const partyId = await orderedQuietly(v, table);
@@ -1700,7 +1701,7 @@ describe("Check the table", () => {
 
   it("Checked on one joined table clears both and both return together", async () => {
     const v = await setupPartyVenue(suite.db);
-    const inside = await v.table("Mesa 1");
+    const inside = await v.table("Table 1");
     const outside = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
       const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
@@ -1742,7 +1743,7 @@ describe("Check the table", () => {
 
   it("Checked after a Snooze restarts the countdown from the moment of Checked", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const partyId = await orderedQuietly(v, table);
@@ -1775,7 +1776,7 @@ describe("Check the table", () => {
 
   it("Checked never moves the quiet activity time backwards", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     const { partyId } = await seat(v, table);
     const later = "2026-11-28T20:30:00.000Z";
     await inTx(v, (tx) =>
@@ -1790,7 +1791,7 @@ describe("Check the table", () => {
 
   it("starts at the quiet deadline when No order yet is off, and stops when Quiet is off", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const { partyId } = await seat(v, table);
@@ -1818,7 +1819,7 @@ describe("Check the table", () => {
 
   it("restarts on serving and firing, and does not count draft edits, replays, no-op serving or undo", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     const lucy = await person(v, "Lucy");
     await inTx(v, async (tx) => {
       const course = await createCourse(tx, { name: "First course" });
@@ -1877,7 +1878,7 @@ describe("Check the table", () => {
 
   it("keeps the last activity when a party moves and uses the destination department timing", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     const target = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
       const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
@@ -1908,7 +1909,7 @@ describe("Check the table", () => {
 
   it("uses the first request for the standing bill to restart the clock", async () => {
     const v = await setupPartyVenue(suite.db);
-    const table = await v.table("Mesa 1");
+    const table = await v.table("Table 1");
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
     try {
       const { partyId, tabId } = await seat(v, table);

@@ -89,9 +89,9 @@ function tillConfigFromVenue(venue: VenueResult): TradingContext {
 interface SeededVenue {
   cfg: DeviceRequestConfig;
   available: AvailableProduct[];
-  /** "Café" — each, 1.50 gross. */
+  /** "Coffee" — each, 1.50 gross. */
   coffee: AvailableProduct;
-  /** "Agua" — each, 2.00 gross. Same rate as café, so a two-line basket has one VAT group. */
+  /** "Water" — each, 2.00 gross. Same rate as coffee, so a two-line basket has one VAT group. */
   water: AvailableProduct;
 }
 
@@ -133,29 +133,29 @@ async function setupVenue(): Promise<SeededVenue> {
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   const available = await withTransaction(suite.db, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
     await assignMenuToVenue(tx, cat.id);
     return (await listAvailableProducts(tx)).products;
   });
-  const coffee = available.find((p) => p.name === "Café")!;
-  const water = available.find((p) => p.name === "Agua")!;
+  const coffee = available.find((p) => p.name === "Coffee")!;
+  const water = available.find((p) => p.name === "Water")!;
   return { cfg, available, coffee, water };
 }
 
 /**
- * A fresh venue with two open bills of one party, each holding café×4. Returns the bill
+ * A fresh venue with two open bills of one party, each holding coffee×4. Returns the bill
  * (working_order) ids to transfer between.
  */
 async function setupTwoTabs(): Promise<{
@@ -227,18 +227,18 @@ beforeAll(() => {
 });
 
 describe("H2 — after a partial transfer, each tab files its OWN single fiscal record (no double-file, no re-price)", () => {
-  it("transfer 1 café A→B, then pay BOTH tabs → exactly one sale + one fiscal record each, at the locked price", async () => {
-    const { cfg, tabA, tabB } = await setupTwoTabs(); // A: café×4, B: café×4
+  it("transfer 1 coffee A→B, then pay BOTH tabs → exactly one sale + one fiscal record each, at the locked price", async () => {
+    const { cfg, tabA, tabB } = await setupTwoTabs(); // A: coffee×4, B: coffee×4
     await withTransaction(suite.db, async (tx) => {
       const party = (await partyRevisionOfOrder(tx, tabA))!;
-      // A→B: 1 café (partial split).
+      // A→B: 1 coffee (partial split).
       await transferItems(tx, cfg, tabA, tabB, [{ lineNo: 1, quantity: "1" }], {
         expectedPartyRevision: party.revision,
         operatorId: await ensureOperator(tx, randomUUID()),
       });
     });
 
-    // A now holds café×3; B holds café×4 + café×1. Payment files from the locked lines.
+    // A now holds coffee×3; B holds coffee×4 + coffee×1. Payment files from the locked lines.
     const deps = { db: suite.db, backend, clock };
     const paidA = await paySavedBillInCash(
       { ...deps, admission: testTradingAdmission() },
@@ -255,14 +255,14 @@ describe("H2 — after a partial transfer, each tab files its OWN single fiscal 
       "20.00",
     );
 
-    // Each tab files EXACTLY one sale + one chained fiscal record — no café double-files (every café lives on
+    // Each tab files EXACTLY one sale + one chained fiscal record — no coffee double-files (every coffee lives on
     // exactly one tab after the split), the H2 invariant the transfer must preserve.
     expect(await saleCount(tabA)).toBe(1);
     expect(await saleCount(tabB)).toBe(1);
     expect(await fiscalRecordCount(tabA)).toBe(1);
     expect(await fiscalRecordCount(tabB)).toBe(1);
 
-    // Filed at the LOCKED café price (1.50), never re-priced by the transfer: A = 3 × 1.50, B = 5 × 1.50.
+    // Filed at the LOCKED coffee price (1.50), never re-priced by the transfer: A = 3 × 1.50, B = 5 × 1.50.
     // Read back from the IMMUTABLE `sales.total` too, not only the returned object.
     expect(paidA.total).toBe("4.50"); // 3 × 1.50
     expect(paidB.total).toBe("7.50"); // (4 + 1) × 1.50

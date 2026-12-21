@@ -660,6 +660,9 @@ also qualifies the historical operation-description references in this section.
   samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
+  A2202 moves the remaining eligible server tests from node entry through working orders to
+  individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
+  name the translated text, accented inputs and module fields they keep.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
   checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`. Keep the

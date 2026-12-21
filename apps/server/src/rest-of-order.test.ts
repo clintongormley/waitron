@@ -188,7 +188,7 @@ describe("rest of the order read", () => {
     ).toHaveLength(1);
     expect(await withTransaction(db, (tx) => readRestOfOrder(tx, []))).toEqual(new Map());
     await db.execute(
-      sql`update kitchen_stations set name = case name when 'Fryer' then 'barra' else 'Ásador' end`,
+      sql`update kitchen_stations set name = case name when 'Fryer' then 'bar' else 'Ásador' end`,
     );
     const renamed = await withTransaction(db, (tx) => readRestOfOrder(tx, [orderId]));
     expect(
@@ -198,8 +198,8 @@ describe("rest of the order read", () => {
         .map(({ stationName, name }) => [stationName, name]),
     ).toEqual([
       ["Ásador", "Kitchen burger"],
-      ["barra", "Kitchen fish"],
-      ["barra", "Kitchen chips"],
+      ["bar", "Kitchen fish"],
+      ["bar", "Kitchen chips"],
     ]);
     expect(renamed.get(orderId)?.map(({ name }) => name)).toEqual([
       "Kitchen burger",

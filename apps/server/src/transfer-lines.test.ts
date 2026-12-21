@@ -65,7 +65,7 @@ interface Seeded {
 
 async function setupVenue(): Promise<Seeded> {
   await seedVenue(db, {
-    name: "Barra",
+    name: "Drinks bar",
     invoiceLocales: [LOCALE],
   });
   await seedLegacySellingUnits(db);
@@ -78,22 +78,22 @@ async function setupVenue(): Promise<Seeded> {
   };
   const seeded = await withTransaction(db, async (tx) => {
     const cat = await createMenu(tx, { name: "Carta" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const coffee = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
     const ham = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Jamón",
+      name: "Ham",
       pricingUnit: "weight",
       unitPrice: "24.90",
     });

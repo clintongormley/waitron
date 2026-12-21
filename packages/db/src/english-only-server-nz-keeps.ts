@@ -1,0 +1,87 @@
+import { ACCENTED_INPUTS, VERIFACTU_NAMES } from "./english-only-server-fixtures.js";
+
+const IDENTITY = "Veri*Factu system identity and installation field names";
+
+export const SERVER_NZ_KEEPS = {
+  "apps/server/src/node-entry.test.ts": {
+    reason: "Spanish restore wording on the start page",
+    findings: 1,
+  },
+  "apps/server/src/page-test-page.test.ts": {
+    reason: "Spanish caption for the tax QR code",
+    findings: 1,
+  },
+  "apps/server/src/payment-slip.test.ts": {
+    reason: "Spanish and Catalan payment slip labels and invoice wording",
+    findings: 15,
+  },
+  "apps/server/src/print-api.test.ts": {
+    reason: "translated print marks, accented printer text and a non-ASCII media type",
+    findings: 12,
+  },
+  "apps/server/src/print-job-preview.test.ts": {
+    reason: "accented text decoded from the printer byte stream",
+    findings: 6,
+  },
+  "apps/server/src/promote.test.ts": { reason: IDENTITY, findings: 8 },
+  "apps/server/src/qr-link-range.test.ts": {
+    reason: "AEAT record fields and Veri*Factu record builder names",
+    findings: 57,
+  },
+  "apps/server/src/qr-matrix.test.ts": {
+    reason: "AEAT invoice fields used to build the QR payload",
+    findings: 11,
+  },
+  "apps/server/src/reserved-identity.test.ts": { reason: IDENTITY, findings: 6 },
+  "apps/server/src/reset-request.test.ts": { reason: IDENTITY, findings: 4 },
+  "apps/server/src/rest-of-order.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
+  "apps/server/src/restart-reset.test.ts": { reason: VERIFACTU_NAMES, findings: 16 },
+  "apps/server/src/restricted-page.test.ts": {
+    reason: "Spanish handover and sign-in messages",
+    findings: 49,
+  },
+  "apps/server/src/sale-operation-description.integration.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 3,
+  },
+  "apps/server/src/start-again-ring-copy.test.ts": { reason: IDENTITY, findings: 4 },
+  "apps/server/src/start-full-disk.e2e.test.ts": { reason: VERIFACTU_NAMES, findings: 1 },
+  "apps/server/src/tabs.filing.test.ts": {
+    reason: "Veri*Factu record hash and system identity fields",
+    findings: 17,
+  },
+  "apps/server/src/test-page.test.ts": {
+    reason: "Spanish ruler question on the test page",
+    findings: 3,
+  },
+  "apps/server/src/testing-fixtures.test.ts": {
+    reason: "Veri*Factu seed functions and record fields",
+    findings: 29,
+  },
+  "apps/server/src/text-order.test.ts": { reason: ACCENTED_INPUTS, findings: 1 },
+  "apps/server/src/translation-cloud-fixture.test.ts": {
+    reason: "Catalan and French house translations in the Cloud examples",
+    findings: 2,
+  },
+  "apps/server/src/units-api.test.ts": {
+    reason: "multibyte input above the length limit",
+    findings: 1,
+  },
+  "apps/server/src/venue-details.test.ts": {
+    reason: "accent normalization, Spanish addresses and the Veri*Factu installation table",
+    findings: 13,
+  },
+  "apps/server/src/venue-settings-api.test.ts": { reason: VERIFACTU_NAMES, findings: 3 },
+  "apps/server/src/waiting-page.test.ts": {
+    reason: "Spanish waiting page headings and message",
+    findings: 5,
+  },
+  "apps/server/src/workforce-api.test.ts": {
+    reason: "workforce-es agreement table and missing agreement error code",
+    findings: 19,
+  },
+  "apps/server/src/working-order.pay-and-dispatch.test.ts": {
+    reason: "Spanish tax QR caption on the sale and its replay",
+    findings: 2,
+  },
+};
