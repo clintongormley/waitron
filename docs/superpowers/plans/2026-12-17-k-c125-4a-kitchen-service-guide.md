@@ -3,7 +3,7 @@
 ## Reuse search
 
 - At `e473d2c6ec`, only `kitchen-service.md` is missing in each language (`git ls-files`, `comm`). English and Spanish share 19 ordered IDs and 17 links including repeats (`rg`, `diff`). Extend the Printers loop. Section checks skip absent pages.
-- `git show` confirms A2008 through #6684. Four discrepancies remain in both sources (English lines 295, 338, 361/542, 499). Keep the watcher’s English/Spanish correction PR first (17 Dec, 22:55). Flag regional `printers.md:46,48` («passi») and `staff.md:287` (old switch) separately.
+- `git show` confirms A2008 through #6684. Four discrepancies remain in both sources (English lines 295, 338, 361/542, 499). Keep the watcher’s English/Spanish correction PR first (17 Dec, 22:55). Recheck the sources after it lands.
 
 ## Current design
 
@@ -14,8 +14,10 @@
 
 - Keep server `guide-catalogue.ts` lookup, `guide-markdown.ts` text, lists and links, `guide-pages.ts` themed card, logo and highlight, UI `guide-page-href.ts` and `copy-migrations.mjs`. Group 6 covers notices. Lane H checks all three boards.
 
-## One hidden preview PR · three hours · about 1,200 translated lines
+## One hidden preview PR · three hours · about 1,200–1,280 translated lines, six wording fixes, one test line
 
+- [ ] Wait for the separate English and Spanish corrections to land and rebase. Keep the guide’s move or reopen instructions separate from the closed-station refusal. Wait for Lane H’s regional `make_now.{title,dismiss}` and `counter_check.{closed,anyway,remove,dining,slip}` labels before quoting them.
+- [ ] Check bold labels against till `i18n/strings/{kitchen,floor,order,corrections,sign-in,table-allergies}.ts`, Dashboard devices and `packages/venue-service/src/dashboard/strings.ts`. Match `i18n/kitchen-ticket.ts` on paper («PREPAREU ARA», «ESPERA MODIFICADA»). Align «passe» in both regional Printers guides and the Pass switch in both Staff guides.
 - [ ] After Claude review and watcher clearance, add `"kitchen-service"` beside `"printers"`. Run `pnpm --filter @waitron/server exec vitest run src/guide-content.test.ts`. Expect two missing-page failures in “keeps every English link”.
 - [ ] Translate both corrected sources using till `i18n/strings/kitchen.ts`. Held dishes use normal text without step buttons. Off disappears for the last visible station (`station-queue.ts:947`, `kitchen-station-settings.ts:105`). Keep row Undo, Start/Ready, Start all/All ready, Back to Preparing and one Move before cooking.
 - [ ] In `#pass-screen` and `#station-waits`, quote Dashboard `i18n/strings/devices.ts` key `pass_actions` alone on dedicated Passe. Tills also need `marks_ready` (`device-profile-kitchen.ts:32`, `device-profiles-screen.ts:1570,2406`). View-only has no Fire or Ready. Match `pass.station_closed_dish`. A closed station blocks Fire for a dish but allows a separately routed extra (server `pass-card.ts:159`).
@@ -30,6 +32,10 @@ tests: 1-1
 files:
 - apps/server/src/guide/ca/kitchen-service.md
 - apps/server/src/guide/ca-ES-valencia/kitchen-service.md
+- apps/server/src/guide/ca/printers.md
+- apps/server/src/guide/ca-ES-valencia/printers.md
+- apps/server/src/guide/ca/staff.md
+- apps/server/src/guide/ca-ES-valencia/staff.md
 - apps/server/src/guide-content.test.ts
 - docs/backlog.md
 - docs/backlog/languages.md
