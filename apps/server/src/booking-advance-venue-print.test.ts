@@ -472,6 +472,10 @@ describe("what the bookings read promises is what Keep then does", () => {
       "a receipt emailed, email unavailable",
       { invoice: "ticket", emailed: true, email: false, printer: "receipt" },
     ],
+    [
+      "a full invoice emailed, email unavailable",
+      { invoice: "full", emailed: true, email: false, printer: "receipt" },
+    ],
     ["a receipt not emailed, receipt printer set", { invoice: "ticket", printer: "receipt" }],
     [
       "a receipt not emailed, receipt printer switched off",

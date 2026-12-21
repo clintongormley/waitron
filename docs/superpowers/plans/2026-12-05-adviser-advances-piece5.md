@@ -794,7 +794,8 @@ Searches run on main at 61f95850d7 (read-only helper plus my own reads):
    other settings documents), `hardware.manage`. Saving refuses a receipt choice that is not an active
    receipt printer, and an invoice choice that is not an active receipt or A4 printer (the existing printer
    codes where one fits; a new code only if none does).
-2. **Server, reading it.** `venueReceiptPrinter(tx)` and `venueInvoicePrinter(tx)` in a new
+2. **Server, reading it.** (21 Dec, 5a-p review: now one `readVenuePrinters(tx)` read, handed down.)
+   `venueReceiptPrinter(tx)` and `venueInvoicePrinter(tx)` in a new
    `apps/server/src/venue-printers.ts` (`receipt-print.ts` is at 995 of its 1,000 lines): the chosen
    printer when it is not deleted, switched off included (a job queued on a switched-off printer waits
    until it is back on, as `queueOriginal` and `recordUndeliveredUnlessPrintable` do), else none.
@@ -819,8 +820,8 @@ Searches run on main at 61f95850d7 (read-only helper plus my own reads):
 5. **What the dialogs say.** The 5a-i quiet line under the money sentence, today "The guest is emailed a
    corrected receipt." or "The corrected receipt is in Find a bill on the till.", gains "The corrected
    receipt prints on {printer}." (a full invoice: "The corrected invoice prints on {printer}.") when it
-   will print. With several waiting payments that go different ways, one line per way, as 5a-i already
-   does for email and Find a bill. The bookings read's `correctiveGoes` (typed in
+   will print. With several waiting payments that go different ways, one line per way, email and Find a bill
+   included (21 Dec: 5a-i showed the emailed line only when every one was emailed; 5a-p replaces that). The bookings read's `correctiveGoes` (typed in
    `packages/module/src/booking-seats.ts:42`) gains `"print"` with the printer's name, and the read
    refreshes when the venue choice changes (live subscription). Lane P pictures the changed line.
 6. **When none is set** (or the chosen printer is deleted): nothing prints. The receipt or correction is

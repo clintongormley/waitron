@@ -822,7 +822,6 @@ export class PrintersScreen extends LitElement {
   @state() private calibrationJobId: string | null = null;
 
   @state() private usage: PrinterUsage = { profiles: [], stations: [], read: new Set() };
-  /** Which of the Used by reads have answered: until both have, no usage does not mean none. */
 
   @state() private deletingAgent: PrintAgentRow | null = null;
   #agentDeleteOpener: HTMLElement | null = null;

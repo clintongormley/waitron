@@ -91,7 +91,7 @@ permission as well as **Manage bookings**. Without them, the dialog says so and 
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
-original was not emailed, it prints on the venue's receipt or invoice printer
+original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
 ([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
 sent, and it is in **Find a bill or receipt** on the till,
 where you can print it or email an invoice correction

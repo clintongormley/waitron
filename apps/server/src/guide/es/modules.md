@@ -97,8 +97,8 @@ opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Wa
 opción.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
-original. Si el original no se envió por correo, se imprimen en la impresora de tickets o de
-facturas del local ([Impresoras del local](printers.md#venue-printers)). Si no se pueden
+original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)
+o en la de facturas (una factura completa) ([Impresoras del local](printers.md#venue-printers)). Si no se pueden
 enviar por correo ni imprimir así, no se envían, y están en **Buscar
 cuenta o ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
 ([Buscar cuenta o ticket](table-service.md#find-a-bill)).
