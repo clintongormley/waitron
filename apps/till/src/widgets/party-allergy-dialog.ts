@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ref } from "lit/directives/ref.js";
@@ -110,6 +111,7 @@ export class TillPartyAllergyDialog extends LitElement {
   };
   readonly #place = new OrderColumnPlace(this);
   static override styles = [
+    emptyReadMessageStyles,
     baseStyles,
     fieldStyles,
     togglePillStyles,
@@ -880,7 +882,7 @@ export class TillPartyAllergyDialog extends LitElement {
             </div>`
           : nothing
       }
-      ${this.page === "editor" ? html`${this.draft.guests.length ? this.#guestList(disabled) : html`<p>${t("allergy.empty")}</p>`}${guestActions}` : nothing}
+      ${this.page === "editor" ? html`${this.draft.guests.length ? this.#guestList(disabled) : emptyReadMessage(t("allergy.empty"))}${guestActions}` : nothing}
       ${
         guests
           ? html`

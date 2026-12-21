@@ -1,3 +1,5 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -14,7 +16,7 @@ import {
 } from "@waitron/ui";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -49,6 +51,7 @@ export class DeviceZonesDialog extends LitElement {
     baseStyles,
     fieldStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     css`
       .fields {
         position: relative;
@@ -98,6 +101,9 @@ export class DeviceZonesDialog extends LitElement {
   @property({ attribute: false }) refusal?: DeviceZonesRefusal;
   @property({ attribute: false }) retryRead?: () => Promise<void>;
   @state() private draft: Draft = { selectedZoneIds: [], startingZoneId: null };
+  readonly #zoneRead = new FirstListRead(this, () => this.open && this.loading && !this.readError, {
+    locale: currentLocale,
+  });
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -285,9 +291,9 @@ export class DeviceZonesDialog extends LitElement {
     >
       <div class="fields">
         <p>${t("device_zones.explanation")}</p>
-        ${this.loading ? html`<p role="status">${t("device_zones.loading")}</p>` : nothing}
+        ${this.loading && !this.readError ? html`<div role="status" aria-label=${t("device_zones.loading")}>${this.#zoneRead.render()}</div>` : nothing}
         ${this.selection?.adjusted ? html`<p class="notice">${t("device_zones.adjusted")}</p>` : nothing}
-        ${this.selection?.zones.length === 0 ? html`<p role="status">${codeMessage("device_profile.no_service_zone")}</p>` : nothing}
+        ${empty && !this.loading ? emptyReadMessage(codeMessage("device_profile.no_service_zone")) : nothing}
         ${
           this.selection
             ? html`<table class="choices">

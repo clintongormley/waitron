@@ -2053,7 +2053,9 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
     await expect.poll(() => approval(el)).not.toBeNull();
     await expect
-      .poll(() => approval(el)!.shadowRoot!.querySelector(".prompt")?.textContent?.trim())
+      .poll(() =>
+        approval(el)!.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim(),
+      )
       .toBe(t("override.no_supervisors"));
     await frames(4);
     expect(stepSheet(el).hasAttribute("data-sheet-panel")).toBe(true);
