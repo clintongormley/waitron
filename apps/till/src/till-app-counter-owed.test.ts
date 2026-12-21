@@ -704,6 +704,71 @@ it("names the original automatic reader on Paid without offering a second slip",
   expect(button(".pay, .pay-card, [data-check-pending]")).toBeNull();
 });
 
+it("keeps Check again on the Counter receipt after replacement cash", async () => {
+  const card = cardPaymentOf({
+    state: "pending",
+    applied: "60.52",
+    submissionId: "original",
+    readerChoice: "replace",
+  });
+  const bill = partPaid();
+  bill.payments.push(card);
+  const posted: Record<string, unknown>[] = [];
+  const { el } = await payAtCounter(bill, boxClient(bill, posted), "90");
+  const paid = el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")
+    ?.shadowRoot?.querySelector("till-paid-screen");
+  expect(text(paid ?? null)).toContain("The earlier card of €60.52 has no answer yet.");
+  expect(text(paid!.shadowRoot!.querySelector("[data-pay-rest]"))).toBe(t("bill_pay.recheck"));
+  expect(posted).toHaveLength(1);
+});
+
+it("keeps the counted Counter receipt pending without handing over, then shows the decline", async () => {
+  const { el, tender, button, charges } = await readerAttempt("pending");
+  const waiting = cardPaymentOf({
+    state: "pending",
+    applied: "60.52",
+    submissionId: charges[0]!,
+    canChoose: true,
+  });
+  const held = {
+    ...partPaid(),
+    outstanding: "0.00",
+    reserved: "60.52",
+    payments: [...partPaid().payments, waiting],
+  };
+  tender.directBalance = held;
+  await tender.updateComplete;
+  const payment = { ...waiting, canChoose: undefined, readerChoice: "count-paid" as const };
+  const balance = { ...held, saleId: "sale", payments: [...partPaid().payments, payment] };
+  const declined = { ...payment, state: "declined" as const };
+  const final = { ...partPaid(), saleId: "sale", payments: [...partPaid().payments, declined] };
+  el.api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("80.52"));
+  el.api.getBillBalance = vi.fn().mockResolvedValue(balance);
+  el.api.checkBillReaderPayment = vi
+    .fn()
+    .mockResolvedValueOnce({ payment, balance, outcome: "pending" })
+    .mockResolvedValueOnce({ payment: declined, balance: final, outcome: "declined" });
+  const handOver = vi.spyOn(CounterHandOver.prototype, "afterPayment");
+  try {
+    button("[data-count-paid]")!.click();
+    await flush(el, 10);
+    const paid = el
+      .shadowRoot!.querySelector("till-settlement-document-dialog")
+      ?.shadowRoot?.querySelector("till-paid-screen");
+    expect(text(paid ?? null)).toContain("€60.52 by card");
+    expect(text(paid!)).toContain(t("bill_pay.counted_pending"));
+    paid!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
+    await flush(el, 10);
+    expect(text(paid!)).toContain("The earlier card of €60.52 was not charged");
+    expect(tender.directBalance?.outstanding).toBe("60.52");
+    expect(charges).toHaveLength(1);
+    expect(handOver).not.toHaveBeenCalled();
+  } finally {
+    handOver.mockRestore();
+  }
+});
+
 it.each(["timeout", "reopened"])(
   "counts a held Counter card from %s and keeps checking it",
   async (view) => {
@@ -840,6 +905,9 @@ it("offers the Counter tenders at timeout and replaces the card with a fresh rea
   await tender.updateComplete;
   expect(button(".pay")).not.toBeNull();
   expect(button(".pay-manual-card")).not.toBeNull();
+  expect(tender.shadowRoot!.textContent).toContain(
+    t("bill_pay.unanswered_card").replace("{amount}", "€60.52"),
+  );
   const payment = { ...waiting, canChoose: undefined, readerChoice: "replace" as const };
   bill.payments.push(payment);
   el.api.checkBillReaderPayment = vi

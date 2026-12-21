@@ -1,11 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
-import { refusalOf } from "../state/bill-payment.js";
+import { moneyPlus, refusalOf } from "../state/bill-payment.js";
 import { refusalText } from "./pay-refusal.js";
 import { countedPaid, pendingRows } from "./bill-payments-list.js";
 import { paymentTaken, pendingCheck } from "./payment-taken.js";
@@ -21,7 +21,14 @@ export class TenderPayPending {
         : timeout
           ? nothing
           : formMessage(t("deferred_close.payment_unconfirmed"));
-    return nothing;
+    const card = this.replacement;
+    return card && !timeout
+      ? formMessage(
+          fill(t("bill_pay.unanswered_card"), {
+            amount: formatMoney(moneyPlus(card.applied, card.tip), currentLocale()),
+          }),
+        )
+      : nothing;
   }
 
   collected?: { visit: number; change: string | null; slip?: string };
@@ -111,8 +118,13 @@ export class TenderPayPending {
     });
     const balance = result?.sourceBalance ?? result?.balance;
     const finish = async (expected: BillBalance): Promise<void> => {
+      const counted =
+        balance?.saleId &&
+        countedPaid(balance) &&
+        result?.payment.readerChoice === "count-paid" &&
+        result.payment.state === "pending";
       const ticket =
-        balance?.status === "settled"
+        balance?.status === "settled" || counted
           ? await readerApi.getFiledTicket(id).catch(() => null)
           : undefined;
       if (
@@ -152,7 +164,20 @@ export class TenderPayPending {
         );
       else this.host.onBalance?.(balance);
       if (choice !== "replace" || payment?.readerChoice === "replace") done?.(balance);
-      if (ticket)
+      if (ticket && counted) {
+        this.host.directPayment?.settled(ticket, undefined, {
+          payment,
+          balance,
+          update: (next) => {
+            if (store.id !== id || store.loadGeneration !== loadGeneration) return;
+            if (
+              !next.payments.some((p) => p.submissionId === submissionId && p.state === "pending")
+            )
+              readerApi.dropWholeBill(id, submissionId);
+            this.host.onBalance?.(next);
+          },
+        });
+      } else if (ticket)
         this.host.directPayment?.settled(
           received ? { ...ticket, payment, slipPaymentId: payment.id } : ticket,
           received ? reader : undefined,

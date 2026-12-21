@@ -1387,9 +1387,16 @@ describe("till-app: the three ways to pay part of a bill", () => {
           .shadowRoot!.querySelector("till-settlement-document-dialog")
           ?.shadowRoot?.querySelector("till-paid-screen");
       await expect.poll(result).toBeTruthy();
-      const check = () => result()?.querySelector<HTMLElement>("[data-check-pending]");
+      const check = () => result()?.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]");
       expect(check()).toBeTruthy();
       expect(text(result()!)).toContain("The earlier card of €125.00 has no answer yet.");
+      const warning = result()!.querySelector(".counted-pending")!;
+      const style = getComputedStyle(warning);
+      const sample = document.createElement("span");
+      sample.style.color = "var(--wt-color-warning)";
+      warning.append(sample);
+      expect(style.color).toBe(getComputedStyle(sample).color);
+      sample.remove();
       if (state === "declined") {
         checkBillReaderPayment.mockResolvedValueOnce(undefined);
         check()!.click();
@@ -8411,6 +8418,80 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "[data-count-paid]")).not.toBeNull();
     expect(sent()).toHaveLength(1);
   });
+
+  it.each(["declined", "received"] as const)(
+    "follows a counted card on its receipt until the reader answers %s",
+    async (state) => {
+      const { el, held, update, getBillBalance } = await lateContribution();
+      const waiting: BillPaymentView = { ...held.payment, canChoose: true };
+      const full = {
+        ...held.balance,
+        revision: 2,
+        outstanding: "0.00",
+        received: "80.00",
+        payments: [waiting],
+      };
+      await update(full);
+      const at = "2026-12-16T19:14:00.000Z";
+      const payment = { ...held.payment, readerChoice: "count-paid" as const, readerCheckedAt: at };
+      const balance = { ...full, revision: 3, saleId: "sale", payments: [payment] };
+      getBillBalance.mockResolvedValue(balance);
+      api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00"));
+      api.getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "done", printerName: "Bar" });
+      const check = vi.fn().mockResolvedValue({ ...held, payment, balance });
+      api.checkBillReaderPayment = check;
+      await press(el, "[data-count-paid]");
+      const result = () =>
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot?.querySelector("till-paid-screen");
+      await expect.poll(result).toBeTruthy();
+      const screen = result()!;
+      expect(text(screen)).toContain("€40.00 by card");
+      expect(text(screen)).toContain(t("bill_pay.counted_pending"));
+      expect(text(screen)).toContain(`Last checked ${clockTime(Date.parse(at))}.`);
+      await expect
+        .poll(() => text(screen.querySelector(".receipt-status")))
+        .toBe("Receipt printed on Bar");
+      const tick = () =>
+        screen.shadowRoot!.querySelector(".large-success-mark")!.getClientRects().length;
+      expect(tick()).toBe(0);
+      const amount = screen.querySelector('wt-amount-block[slot="result"]')!;
+      expect(getComputedStyle(amount.shadowRoot!.querySelector('[part="amount"]')!).fontSize).toBe(
+        getComputedStyle(
+          screen
+            .shadowRoot!.querySelector("wt-amount-block")!
+            .shadowRoot!.querySelector('[part="amount"]')!,
+        ).fontSize,
+      );
+      const answer = { ...payment, state };
+      const charged = state === "received";
+      const final = {
+        ...balance,
+        reserved: "0.00",
+        payments: [answer],
+        received: charged ? "120.00" : "80.00",
+        outstanding: charged ? "0.00" : "40.00",
+        status: charged ? ("settled" as const) : ("placed" as const),
+      };
+      getBillBalance.mockResolvedValue(final);
+      check.mockResolvedValue({ payment: answer, balance: final, outcome: state });
+      const again = screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!;
+      expect(text(again)).toBe(t("bill_pay.recheck"));
+      again.click();
+      await expect.poll(() => screen.payRest).toBeNull();
+      expect(check).toHaveBeenLastCalledWith(
+        "wo-4",
+        payment.submissionId,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(text(screen)).not.toContain(t("bill_pay.counted_pending"));
+      expect(tick()).toBe(charged ? 1 : 0);
+      if (charged) expect(screen.shadowRoot!.textContent).toContain("€40.00 by card");
+      else expect(text(screen)).toContain("The earlier card of €40.00 was not charged");
+      expect(sent()).toHaveLength(1);
+    },
+  );
 
   it("counts the original pending card only when offered and keeps Check again", async () => {
     const { el, held } = await lateContribution();

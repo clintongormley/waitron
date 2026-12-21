@@ -554,8 +554,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
   **Find a bill** for the same choices. Pay warns you before you replace
   an unanswered card. After a cash replacement, **Check again** on **Paid** checks
-  the original card. Receipt details for a pending card and late answers remain
-  in 3c-1. Reopening a bill after a decline remains in 3c-2.
+  the original card. On table Pay and the direct Counter, the receipt shows the last
+  check when available and updates when the reader answers. Reopening a bill after
+  a decline remains in 3c-2.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).

@@ -13,7 +13,8 @@ import { type ReaderAnswer } from "../state/presented-reader.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterHandOver } from "../state/counter-hand-over.js";
 import { counterSaleLines } from "../state/counter-round.js";
-import { settlementForTicket } from "../state/paid-settlement.js";
+import { pendingReplacements } from "../state/pending-card-watch.js";
+import { countedReceipt, settlementForTicket } from "../state/paid-settlement.js";
 import type { TillReceiptLanguage } from "./till-receipt-language.js";
 import * as payInvoice from "../state/pay-invoice-choice.js";
 import * as nothingToPay from "../state/counter-nothing-to-pay.js";
@@ -372,9 +373,27 @@ export class TillCounterTender {
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.host.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
-  readonly checked: NonNullable<TillTenderPay["directPayment"]>["settled"] = (ticket, reader) => {
+  readonly checked: NonNullable<TillTenderPay["directPayment"]>["settled"] = (
+    ticket,
+    reader,
+    counted,
+  ) => {
     const { id } = this.placement.store;
     this.placement.setResult(ticket);
+    if (counted) {
+      this.placement.showTicket(id, true, {
+        surface: "counter",
+        cashChange: null,
+        keepsBasket: true,
+        ...countedReceipt(counted.payment, {
+          balance: counted.balance,
+          api: this.placement.api(),
+          live: undefined,
+          onBalance: counted.update,
+        }),
+      });
+      return;
+    }
     void this.host.handOver.afterPayment(id);
     this.placement.showTicket(
       id,
@@ -887,7 +906,11 @@ export class TillCounterTender {
       }
       this.placement.setResult(result);
       void this.host.handOver.afterPayment(id);
-      this.placement.showTicket(id, true, settlementForTicket("counter", result));
+      const document = settlementForTicket("counter", result);
+      const balance = result.settledBalance;
+      if (balance && pendingReplacements(balance).length)
+        document.earlierCards = { balance, api: this.placement.api(), live: undefined };
+      this.placement.showTicket(id, true, document);
       collected = true;
     } catch (error) {
       // No preliminary save, so any network failure may have filed. Collect carries a tender, so a

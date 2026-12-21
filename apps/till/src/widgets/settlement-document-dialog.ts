@@ -39,19 +39,19 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) earlierCards?: EarlierCards;
   readonly #earlier = followEarlierCards(this);
 
-  #cardAnswer() {
+  #cardAnswer(checkAtFoot: boolean) {
     const cards = this.earlierCards;
     if (!cards) return nothing;
     const { balance } = cards;
     return html`
       ${pendingReplacements(balance).map(
         (p) =>
-          html` <div class="paid-receipt">
+          html` <div slot="receipt" class="paid-receipt counted-pending">
             <p>
               ${fill(t("bill_pay.earlier_pending"), { amount: formatMoney(moneyPlus(p.applied, p.tip), currentLocale()) })}
             </p>
             ${p.readerCheckedAt ? html`<p>${fill(t("bill_pay.last_checked"), { time: clockTime(Date.parse(p.readerCheckedAt)) })}</p>` : nothing}
-            ${pendingCheck(() => this.#earlier.check(p.submissionId), this.#earlier.busy)}
+            ${checkAtFoot ? nothing : pendingCheck(() => this.#earlier.check(p.submissionId), this.#earlier.busy)}
           </div>`,
       )}
       ${this.#earlier.failed ? formMessage(t("first_read.failed")) : nothing}
@@ -66,6 +66,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     ...TillTicketView.styles,
     formMessageStyles,
     css`
+      wt-amount-block[slot="result"]::part(amount) {
+        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-2));
+      }
+      till-paid-screen .counted-pending {
+        display: block;
+        margin-block: var(--wt-space-3);
+        font-size: var(--wt-font-size-md);
+        color: var(--wt-color-warning);
+      }
       .settlement-footer {
         width: 100%;
         display: grid;
@@ -447,7 +456,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   #paid(payment: PaidPayment) {
     const money = (amount: string) => formatMoney(amount, currentLocale());
-    const heading = t("paid.title");
+    const cards = this.earlierCards;
+    const counted = cards?.balance.payments.find((p) => p.submissionId === cards.counted);
+    const pending = counted?.state === "pending";
+    const failed = counted?.state === "declined" || counted?.state === "failed";
+    const heading = failed ? t("bill_pay.balance") : t("paid.title");
     const counter = this.counterPaid;
     const inline = counter !== undefined && (this.panelInset ?? 0) > 0;
     if (this.paidDelivery && !inline) return this.#deliveryScreen(heading);
@@ -474,6 +487,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             content: counterItemsPaid(counter),
           };
     const continuingItems = itemView?.rest != null;
+    const replaced = cards && pendingReplacements(cards.balance);
+    const check = pending
+      ? counted
+      : !continuingItems && replaced?.length === 1
+        ? replaced[0]
+        : undefined;
     const loading = counter === undefined ? checking : counter.remaining === undefined;
     const retryRead =
       counter === undefined ? retry : counter.remaining === null ? counter.retry : undefined;
@@ -512,11 +531,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount: money(payment.amount) })}
       .extraLine=${counter === undefined && itemView !== undefined && payment.change !== null && payment.change !== "0.00" ? fill(t("paid.change"), { amount: money(payment.change) }) : null}
       .next=${billsUnconfirmed ? null : nextLabel}
-      .payRest=${billsUnconfirmed ? null : (itemView?.rest ?? null)}
+      .payRest=${check ? t("bill_pay.recheck") : billsUnconfirmed ? null : (itemView?.rest ?? null)}
       .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
       .slip=${this.paymentSlip ?? null}
       @paid-next=${() => (counter !== undefined && !continuingItems ? backToCounter() : this.#close(continuingItems ? { way: "items" } : next?.workingOrderId))}
-      @paid-rest=${() => this.#close({ way: "whole" })}
+      @paid-rest=${() => (check ? this.#earlier.check(check.submissionId) : this.#close({ way: "whole" }))}
       @paid-back=${close}
       @keydown=${(event: KeyboardEvent) => {
         if (!inline || event.key !== "Escape" || event.defaultPrevented) return;
@@ -526,7 +545,23 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       ${this.paidDelivery ? nothing : formMessage(this.captureMessage, "message")}
-      ${this.#paidReceipt()} ${this.#cardAnswer()}
+      ${
+        pending
+          ? html`<wt-amount-block slot="result">
+              ${fill(t("paid.by_card"), { amount: money(payment.amount) })}
+              <div slot="breakdown">
+                <strong class="counted-pending">${t("bill_pay.counted_pending")}</strong>
+                ${counted.readerCheckedAt ? html`<p>${fill(t("bill_pay.last_checked"), { time: clockTime(Date.parse(counted.readerCheckedAt)) })}</p>` : nothing}
+              </div>
+            </wt-amount-block>`
+          : failed
+            ? html`<div slot="result">
+                ${formMessage(fill(t("bill_pay.late_not_charged"), { amount: money(counted.applied) }))}
+                ${billPayBalance(cards!.balance)}
+              </div>`
+            : nothing
+      }
+      ${this.#cardAnswer(!pending && !!check)} ${this.#paidReceipt()}
       ${
         counter !== undefined &&
         payment.change !== null &&
@@ -537,33 +572,37 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
       ${itemView?.content}
       ${
-        itemView !== undefined
-          ? tableBalance === nothing
-            ? nothing
-            : html`<dl class="paid-facts">${tableBalance}</dl>`
-          : html`<dl class="paid-facts">
-              <div>
-                <dt>${t("bill_pay.method")}</dt>
-                <dd>${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}</dd>
-              </div>
-              ${
-                payment.tip === "0.00"
-                  ? nothing
-                  : html`<div>
-                      <dt>${t("bill_pay.tip")}</dt>
-                      <dd>${money(payment.tip)}</dd>
-                    </div>`
-              }
-              ${
-                payment.change === null || payment.change === "0.00"
-                  ? nothing
-                  : html`<div data-settlement-change>
-                      <dt>${t("label.change")}</dt>
-                      <dd>${money(payment.change)}</dd>
-                    </div>`
-              }
-              ${tableBalance}
-            </dl>`
+        counted
+          ? nothing
+          : itemView !== undefined
+            ? tableBalance === nothing
+              ? nothing
+              : html`<dl class="paid-facts">${tableBalance}</dl>`
+            : html`<dl class="paid-facts">
+                <div>
+                  <dt>${t("bill_pay.method")}</dt>
+                  <dd>
+                    ${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}
+                  </dd>
+                </div>
+                ${
+                  payment.tip === "0.00"
+                    ? nothing
+                    : html`<div>
+                        <dt>${t("bill_pay.tip")}</dt>
+                        <dd>${money(payment.tip)}</dd>
+                      </div>`
+                }
+                ${
+                  payment.change === null || payment.change === "0.00"
+                    ? nothing
+                    : html`<div data-settlement-change>
+                        <dt>${t("label.change")}</dt>
+                        <dd>${money(payment.change)}</dd>
+                      </div>`
+                }
+                ${tableBalance}
+              </dl>`
       }
       ${
         loading

@@ -76,7 +76,16 @@ export function pendingReplacements(balance: BillBalance) {
   return balance.payments.filter((p) => p.state === "pending" && p.readerChoice === "replace");
 }
 
+function waitingCards(source: EarlierCards) {
+  return source.balance.payments.filter(
+    (p) =>
+      p.state === "pending" && (p.readerChoice === "replace" || p.submissionId === source.counted),
+  );
+}
+
 export interface EarlierCards {
+  counted?: string;
+  onBalance?: (balance: BillBalance) => void;
   balance: BillBalance;
   api: TillApi;
   live: TillLiveConnection | undefined;
@@ -98,7 +107,7 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
     const source = active;
     if (!source || state.busy) return;
     const bill = source.balance.workingOrderId;
-    const pending = pendingReplacements(source.balance);
+    const pending = waitingCards(source);
     const current = ++generation;
     if (id) {
       state.busy = true;
@@ -116,6 +125,7 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
         pending.every((p) => next.payments.some((row) => row.submissionId === p.submissionId))
       ) {
         source.balance = next;
+        source.onBalance?.(next);
         state.failed = false;
       } else if (id) state.failed = true;
     } catch {
@@ -131,7 +141,7 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
   host.addController({
     hostUpdated() {
       const source = host.earlierCards;
-      if (!source || !pendingReplacements(source.balance).length) {
+      if (!source || !waitingCards(source).length) {
         if (active) close();
         return;
       }

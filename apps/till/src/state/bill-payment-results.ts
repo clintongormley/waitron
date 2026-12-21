@@ -1,3 +1,4 @@
+import { countedPaid } from "../widgets/bill-payments-list.js";
 import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { CounterListRefresh } from "../screens/counter-list-refresh.js";
 import type { TillBoxConnection } from "../till-box-connection.js";
@@ -9,7 +10,7 @@ import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { listedMachineName } from "../widgets/outside-card.js";
 import { readyPayReader, type FixedReader } from "./pay-equipment.js";
-import { settlementForPaidBill } from "./paid-settlement.js";
+import { countedReceipt, settlementForPaidBill } from "./paid-settlement.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -322,6 +323,20 @@ export class BillPaymentResults {
     const watch = this.#pendingReread;
     const taken = watch?.pending.get(payment.id) ?? open.taken;
     await this.showBillPayingBalance(id, billId, balance, sentAt);
+    if (
+      open.surface === "table" &&
+      payment.state === "pending" &&
+      payment.readerChoice === "count-paid" &&
+      balance.saleId &&
+      countedPaid(balance) &&
+      this.app.billPayingNow(id)?.balance === balance
+    ) {
+      const ticket = await readPendingTicket(this.app.api(), billId);
+      const current = this.app.billPayingNow(id);
+      if (ticket && current?.balance === balance)
+        await this.showPaidTicket(current, ticket, payment, { balance });
+      return;
+    }
     if (
       payment.state === "pending" &&
       payment.readerChoice === "replace" &&
@@ -943,7 +958,12 @@ export class BillPaymentResults {
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);
     const balance = context.balance ?? open.balance;
-    if (balance?.workingOrderId === id && pendingReplacements(balance).length)
+    if (balance && payment?.state === "pending" && payment.readerChoice === "count-paid") {
+      Object.assign(
+        document,
+        countedReceipt(payment, { balance, api: this.app.api(), live: this.app.live() }),
+      );
+    } else if (balance?.workingOrderId === id && pendingReplacements(balance).length)
       document.earlierCards = { balance, api: this.app.api(), live: this.app.live() };
     if (split) void this.app.printOwedReceipt(id);
     this.app.placement().showTicket(id, open.printed !== true, document);
