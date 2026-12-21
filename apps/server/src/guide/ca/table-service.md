@@ -1398,7 +1398,7 @@ a punt. Toca la sala per obrir-la.
 
 Per veure els plats a punt de diverses sales, obre **Totes les zones** i tria una estació a **Cuina**.
 Si veus dues opcions, toca **Per recollir**. Cada fila indica la taula i quant de temps fa que els plats
-esperen. El temps es posa ambre quan arriba al [temps de l’Avís de plats a punt](kitchen-service.md#service-lifetime)
+esperen. El temps es posa ambre quan arriba al temps d’[**A punt sense recollir**](kitchen-service.md#service-lifetime)
 de l’estació. Toca la fila per obrir la taula.
 
 ## Configura els seients de barra i la recollida {#bar-seating}
