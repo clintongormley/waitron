@@ -28,6 +28,7 @@ import {
   servedMenus,
   usePhoneFont,
 } from "./widgets/test-helpers.js";
+import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
 import { line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
@@ -6411,5 +6412,51 @@ it.each([
     await expect.poll(() => foot.checkVisibility(), { timeout: 1500 }).toBe(true);
     await slidIn(c.shadowRoot!.querySelector("[data-menu-sheet]")!);
     expect(el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+  },
+);
+
+it.each(["Pay", "Send"])(
+  "after %s without a saved counter Menu starts a blank order in the starting zone",
+  async (action) => {
+    cleanUpOrderStart();
+    const { el } = await mount(selection(["bar", "shop", "room"], "room"), {
+      recordSale: vi.fn().mockResolvedValue({ ...saleResult, total: "2.00" }),
+      parkOrder: vi.fn().mockResolvedValue({ orderNumber: 7, serviceMode: "ticket_then_pay" }),
+      getKitchenNote: vi.fn(async (scope: unknown) => ({
+        scope,
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      })),
+      placeOrder: vi.fn().mockResolvedValue(undefined),
+    });
+    const menu = await openTillMore(shell(el), "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+    await userEvent.keyboard("{Escape}");
+    const overview = await allZones(el);
+    await userEvent.click(
+      overview.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!,
+    );
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+    const screen = counter(el)!;
+    screen.openBasket("basket");
+    screen.store.addProduct(screen.products[0]!, "1");
+    const id = screen.store.id;
+    expect(screen.store.lines).toHaveLength(1);
+    if (action === "Pay") {
+      emitOrder(screen, "confirm-payment", { method: "cash", amount: "2" });
+      const done = () =>
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-settlement-done]");
+      await vi.waitFor(() => expect(done()).toBeTruthy());
+      await userEvent.click(done()!);
+    } else emitOrder(screen, "place-order");
+    await vi.waitFor(() => expect(counter(el)!.store.id).not.toBe(id));
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+    expect(counter(el)?.store.lines).toHaveLength(0);
   },
 );
