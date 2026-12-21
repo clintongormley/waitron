@@ -20,15 +20,18 @@ import "./errors.js";
 export interface SetupFlowRecord {
   readonly version: 1;
   readonly attempt: FirstSetupState;
+  readonly browserBackupIds?: readonly string[];
   readonly nodeKey?: unknown;
   readonly publicEvidence?: unknown;
   readonly recoveryManifests?: Readonly<Record<string, unknown>>;
 }
-export type SetupFlowSection = "attempt" | "nodeKey" | "publicEvidence" | "recoveryManifests";
+export type SetupFlowSection =
+  "browserBackupIds" | "attempt" | "nodeKey" | "publicEvidence" | "recoveryManifests";
 const limit = 1024 * 1024;
 const turns = {};
 const sectionLimits = {
   attempt: limit,
+  browserBackupIds: 64,
   nodeKey: 4096,
   publicEvidence: 64 * 1024,
   recoveryManifests: 16 * 1024,
@@ -47,8 +50,21 @@ export async function readSetupFlowRecord(stateDir: string): Promise<SetupFlowRe
     !object(value.attempt) ||
     Object.keys(value).some(
       (key) =>
-        !["version", "attempt", "nodeKey", "publicEvidence", "recoveryManifests"].includes(key),
+        ![
+          "version",
+          "browserBackupIds",
+          "attempt",
+          "nodeKey",
+          "publicEvidence",
+          "recoveryManifests",
+        ].includes(key),
     ) ||
+    (value.browserBackupIds !== undefined &&
+      (!Array.isArray(value.browserBackupIds) ||
+        value.browserBackupIds.length > 2 ||
+        !value.browserBackupIds.every(
+          (id) => typeof id === "string" && /^[a-f0-9]{16}$/.test(id),
+        ))) ||
     (value.recoveryManifests !== undefined && !object(value.recoveryManifests))
   )
     invalid();
