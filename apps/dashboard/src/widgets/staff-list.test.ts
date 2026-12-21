@@ -400,7 +400,7 @@ describe("staff-list sorting", () => {
     {
       personId: "b",
       displayName: "Eva",
-      firstNames: "Eva María",
+      firstNames: "Eva Marie",
       telephone: null,
       roleIds: ["staff"],
       status: "suspended",

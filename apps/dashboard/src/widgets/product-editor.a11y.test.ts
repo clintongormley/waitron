@@ -15,7 +15,7 @@ afterEach(cleanupWidgets);
 // carrying real text rather than one string standing in for two.
 const coffee: ProductEditorDraft = {
   name: "Coffee",
-  customerName: { en: "House coffee", es: "Café de la casa" },
+  customerName: { en: "House coffee", es: "House blend" },
   description: null,
   kitchenName: "BAR",
   image: null,

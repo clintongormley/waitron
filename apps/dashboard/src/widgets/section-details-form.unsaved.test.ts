@@ -22,7 +22,7 @@ useMediaPresentations();
 const section: SectionDetails = {
   id: "starters",
   internalName: "Starters",
-  names: { en: "To begin", es: "Para empezar", fr: "Entrées" },
+  names: { en: "To begin", es: "Start here", fr: "First courses" },
   image: null,
   color: null,
   members: [],
@@ -206,7 +206,7 @@ it("Section success commits only submitted values and preserves later edits", as
   expect(app.submissions).toEqual([
     {
       internalName: "Saved starters",
-      names: { en: "To begin", es: "Para empezar", fr: "Entrées" },
+      names: { en: "To begin", es: "Start here", fr: "First courses" },
       image: null,
       color: null,
     },
@@ -250,7 +250,7 @@ it("a Section leave sees edited image names through its enclosing picker ancestr
   const image = {
     id: "photo",
     filename: mediaTestReference("photo.jpg"),
-    names: { en: "Bread", es: "Pan" },
+    names: { en: "Bread", es: "Loaf" },
     createdAt: "2026-09-12T12:00:00Z",
     updatedAt: "2026-09-12T12:00:00Z",
     usageCount: 0,
@@ -290,7 +290,7 @@ it("a Section leave sees edited image names through its enclosing picker ancestr
   await field.updateComplete;
   await userEvent.fill(
     page.elementLocator(field.shadowRoot!.querySelector("input")!),
-    "Pan editado",
+    "Edited loaf",
   );
   await library.updateComplete;
   expect(app.leave.coordinator.isDirty([form])).toBe(true);
@@ -307,7 +307,7 @@ it("a Section leave sees edited image names through its enclosing picker ancestr
   expect(left).toBe(false);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   expect(await pending).toBe("kept");
-  expect(field.value).toBe("Pan editado");
+  expect(field.value).toBe("Edited loaf");
   expect(upload.shadowRoot!.querySelector("media-image-picker")).not.toBeNull();
 });
 it("a Section taken out of the page and put back asks before discarding an edit made afterwards", async () => {

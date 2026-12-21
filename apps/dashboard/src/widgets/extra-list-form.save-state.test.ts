@@ -22,7 +22,7 @@ const EACH = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "00000000-0000-0000-0000-000000000001",
-  name: { es: "Unidad" },
+  name: { es: "Single unit" },
   precision: 0,
   abbreviation: { es: "ud" },
 };
@@ -30,7 +30,7 @@ const KG = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
   id: "unit-kg",
-  name: { en: "Kilogram", es: "Kilogramo" },
+  name: { en: "Kilogram", es: "Kilos" },
   precision: 3,
   abbreviation: { en: "kg", es: "kilo" },
 };
@@ -41,7 +41,7 @@ function product(id: string, name: string, unitPrice: string, unit = EACH): Prod
     modifiers: [],
     categoryId: "category-1",
     name,
-    customerName: { es: `${name} para el cliente` },
+    customerName: { es: `${name} for diners` },
     unitId: unit.id,
     unit,
     description: null,
@@ -77,7 +77,7 @@ const products: Product[] = [
 const ADDONS: ExtraList = {
   id: "44444444-4444-4444-8444-444444444444",
   name: "Add-ons",
-  customerName: { en: "Make it yours", es: "Añádele algo", ca: "Fes-lo teu" },
+  customerName: { en: "Make it yours", es: "Add a topping", ca: "Pick your extras" },
   kitchenName: "ADD",
   minPicks: 1,
   maxPicks: 2,
@@ -231,7 +231,7 @@ it.each<[string, (el: ExtraListForm) => Promise<void>, (el: ExtraListForm) => Pr
       await openNames(el);
       await type(el, "customer-name-es", "Ponle algo");
     },
-    (el) => type(el, "customer-name-es", "Añádele algo"),
+    (el) => type(el, "customer-name-es", "Add a topping"),
   ],
   [
     "the kitchen name",

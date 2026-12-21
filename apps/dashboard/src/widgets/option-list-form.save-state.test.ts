@@ -22,7 +22,7 @@ const BLUE = "55555555-5555-4555-8555-555555555555";
 const COOKED: OptionList = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Cooked",
-  customerName: { en: "How would you like it?", es: "¿En qué punto?", ca: "Com el vols?" },
+  customerName: { en: "How would you like it?", es: "How well done?", ca: "Choose a finish" },
   kitchenName: "COOK",
   defaultLabelId: MEDIUM,
   active: false,
@@ -30,14 +30,14 @@ const COOKED: OptionList = {
     {
       id: RARE,
       name: "Rare",
-      customerName: { en: "Barely cooked", es: "Poco hecho", ca: "Poc fet" },
+      customerName: { en: "Barely cooked", es: "Lightly cooked", ca: "Rare" },
       kitchenName: "R",
       available: true,
     },
     {
       id: MEDIUM,
       name: "Medium",
-      customerName: { en: "Pink in the middle", es: "Al punto" },
+      customerName: { en: "Pink in the middle", es: "Medium rare" },
       kitchenName: null,
       available: true,
     },
@@ -152,9 +152,9 @@ it("a new list with nothing typed opens with Save quiet and disabled, and a pres
 
 it("one edit makes Save primary and enabled, and typing the original back makes it quiet again", async () => {
   const { el } = await mount(COOKED);
-  await type(el, "customer-name-es", "¿Cómo lo quiere?");
+  await type(el, "customer-name-es", "How should we cook it?");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "customer-name-es", "¿En qué punto?");
+  await type(el, "customer-name-es", "How well done?");
   expect(await saveState(el)).toEqual(quiet);
 });
 

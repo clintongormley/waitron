@@ -37,13 +37,13 @@ function product(id: string, name: string, image: string | null = null): Product
     modifiers: [],
     categoryId: null,
     name,
-    customerName: { es: `${name} para clientes`, en: `${name} for guests` },
+    customerName: { es: `${name} for diners`, en: `${name} for guests` },
     unitId: "unit-each",
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-each",
-      name: { es: "Unidad" },
+      name: { es: "Single unit" },
       precision: 0,
       abbreviation: { es: "ud" },
     },
@@ -84,7 +84,7 @@ function drinksNode(memberId: string): MenuStructureNode {
     memberId,
     ref: { kind: "section", sectionId: "s-drinks" },
     internalName: "Drinks",
-    names: { en: "Something to drink", es: "Bebidas frías" },
+    names: { en: "Something to drink", es: "Cold drinks" },
     image: null,
     color: null,
     ownerMenuId: "menu-lunch",
@@ -127,7 +127,7 @@ function wines(): MenuStructureNode {
     memberId: "included-wine",
     ref: { kind: "section", sectionId: "wine-root" },
     internalName: "Wines",
-    names: { en: "Wines to share", es: "Vinos para compartir" },
+    names: { en: "Wines to share", es: "Sharing wines" },
     image: null,
     color: null,
     includedMenuId: "wine",
@@ -582,7 +582,7 @@ it("starts with sections closed and opens and closes one by a click on its row, 
   ).toEqual(["Lager", "Beer", "Lemonade"]);
   expect(row(el, "m-drinks/m-lager")!.getAttribute("aria-level")).toBe("3");
   const text = table(el).shadowRoot!.textContent!;
-  for (const wrong of ["Bebidas", "Something to drink", "for guests", "KITCHEN"])
+  for (const wrong of ["Cold drinks", "Something to drink", "for diners", "for guests", "KITCHEN"])
     expect(text).not.toContain(wrong);
   expect(row(el, "m-drinks")!.querySelector(".row-activate")!.getAttribute("aria-label")).toBe(
     t("menus.collapse").replace("{name}", "Drinks"),

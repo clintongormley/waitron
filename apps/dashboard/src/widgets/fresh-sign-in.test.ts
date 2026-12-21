@@ -35,7 +35,7 @@ function profile(overrides: Partial<OwnProfile> = {}): OwnProfile {
   return {
     displayName: "Marta",
     firstNames: "Marta",
-    lastNames: "López",
+    lastNames: "Lewis",
     telephone: null,
     email: "marta@example.test",
     pendingEmail: null,

@@ -199,7 +199,7 @@ describe("purchase-form", () => {
     expect(el.shadowRoot!.querySelectorAll("[data-test^=line-rate-]").length).toBe(1);
   });
 
-  it("emits create-purchase with the assembled header + desglose", async () => {
+  it("emits create-purchase with the assembled header + breakdown", async () => {
     const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
     await fillValid(el);
     const created = nextEvent<{ header: Record<string, unknown>; lines: unknown[] }>(
@@ -524,7 +524,7 @@ describe("purchase-form", () => {
     expect(confirmOf(el).hasAttribute("disabled")).toBe(false);
   });
 
-  it("changes the kind of one line without touching the others (multi-line desglose)", async () => {
+  it("changes the kind of one line without touching the others (multi-line breakdown)", async () => {
     const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
     await fillValid(el);
     await click(el, "add-line");

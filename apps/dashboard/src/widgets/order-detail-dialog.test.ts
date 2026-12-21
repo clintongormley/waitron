@@ -532,7 +532,7 @@ it.each([
           taxId: "12345678Z",
           legalName: "Mary Sample",
           countryCode: "ES",
-          address: "Calle Mayor 2, 08860 Castelldefels, Barcelona, España",
+          address: "2 Main Street, 08860 Castelldefels, Barcelona, Spain",
         },
       },
     ],
@@ -552,7 +552,7 @@ it.each([
     customer,
     "Mary Sample",
     "12345678Z",
-    "Calle Mayor 2, 08860 Castelldefels, Barcelona, España",
+    "2 Main Street, 08860 Castelldefels, Barcelona, Spain",
   ])
     expect(words).toContain(value);
 });
@@ -568,7 +568,7 @@ it.each([
       {
         ...detail.invoices[0]!,
         invoiceType: "F1" as const,
-        taxpayerDomicile: "Calle Fiscal 8, 28014 Madrid, Madrid, España",
+        taxpayerDomicile: "8 Market Street, 28014 Madrid, Madrid, Spain",
       },
     ],
   };
@@ -582,7 +582,7 @@ it.each([
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("A/12"));
   expect(el.shadowRoot!.textContent).toContain(label);
-  expect(el.shadowRoot!.textContent).toContain("Calle Fiscal 8, 28014 Madrid, Madrid, España");
+  expect(el.shadowRoot!.textContent).toContain("8 Market Street, 28014 Madrid, Madrid, Spain");
 });
 
 it.each([

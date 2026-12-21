@@ -103,7 +103,7 @@ describe("priceLabel", () => {
   });
 
   it("puts a unit holding a replacement pattern in as written", () => {
-    expect(priceLabel("caja $&")).toBe("Precio por caja $&");
+    expect(priceLabel("box $&")).toBe("Precio por box $&");
   });
 
   it("says only Price for a blank unit", () => {
@@ -114,7 +114,7 @@ describe("priceLabel", () => {
 
 describe("nonBlankNames and translations", () => {
   it("drops blank and whitespace-only languages, keeping the entered text as typed", () => {
-    expect(nonBlankNames({ es: " Pan ", en: "  ", fr: "" })).toEqual({ es: " Pan " });
+    expect(nonBlankNames({ es: " Loaf ", en: "  ", fr: "" })).toEqual({ es: " Loaf " });
   });
 
   it("is null when nothing was entered in any language", () => {
@@ -123,7 +123,7 @@ describe("nonBlankNames and translations", () => {
   });
 
   it("keeps the languages that were entered", () => {
-    expect(translations({ es: "Pan", en: "" })).toEqual({ es: "Pan" });
+    expect(translations({ es: "Loaf", en: "" })).toEqual({ es: "Loaf" });
   });
 });
 
@@ -132,8 +132,8 @@ describe("namesLine", () => {
 
   it("lists the customer-facing names alone, with no kitchen name", () => {
     setLocale("en-GB");
-    expect(namesLine(["es", "en"], { en: "Make it yours", es: "Añádele algo" })).toEqual([
-      { label: "Spanish", value: "Añádele algo" },
+    expect(namesLine(["es", "en"], { en: "Make it yours", es: "Add a topping" })).toEqual([
+      { label: "Spanish", value: "Add a topping" },
       { label: "English", value: "Make it yours" },
     ]);
   });
@@ -143,15 +143,15 @@ describe("namesLine", () => {
     expect(
       namesLine(["es", "en"], {
         en: "How would you like it cooked?",
-        es: "¿Cómo la quiere hecha?",
+        es: "Choose your doneness",
       }),
     ).toEqual([
-      { label: "Spanish", value: "¿Cómo la quiere hecha?" },
+      { label: "Spanish", value: "Choose your doneness" },
       { label: "English", value: "How would you like it cooked?" },
     ]);
     setLocale("es-ES");
-    expect(namesLine(["es"], { es: "¿Cómo la quiere hecha?" })).toEqual([
-      { label: "Español", value: "¿Cómo la quiere hecha?" },
+    expect(namesLine(["es"], { es: "Choose your doneness" })).toEqual([
+      { label: "Español", value: "Choose your doneness" },
     ]);
   });
 
@@ -165,8 +165,8 @@ describe("namesLine", () => {
   });
 
   it("lists an explicitly selected regional name", () => {
-    expect(namesLine(["es-ES", "en-GB"], { "es-ES": "Pan", "en-GB": "Bread" })).toEqual([
-      { label: "Español (España)", value: "Pan" },
+    expect(namesLine(["es-ES", "en-GB"], { "es-ES": "Loaf", "en-GB": "Bread" })).toEqual([
+      { label: "Español (España)", value: "Loaf" },
       { label: "Inglés (RU)", value: "Bread" },
     ]);
   });
@@ -249,7 +249,7 @@ describe("optionalTextFields", () => {
 
   it("renders one optional input per language carrying the fallback as its placeholder", async () => {
     const inputs = await renderAll<WtInput>(
-      optionalTextFields(context(), "customer", "Menu name", { en: "Bread" }, () => {}, "Pan"),
+      optionalTextFields(context(), "customer", "Menu name", { en: "Bread" }, () => {}, "Loaf"),
       "wt-input",
     );
     expect(
@@ -261,8 +261,8 @@ describe("optionalTextFields", () => {
         input.placeholder,
       ]),
     ).toEqual([
-      ["customer-es", "Menu name · Español", "", false, "Pan"],
-      ["customer-en", "Menu name · Inglés", "Bread", false, "Pan"],
+      ["customer-es", "Menu name · Español", "", false, "Loaf"],
+      ["customer-en", "Menu name · Inglés", "Bread", false, "Loaf"],
     ]);
   });
 
@@ -276,22 +276,22 @@ describe("optionalTextFields", () => {
             "Menu name",
             value,
             () => {},
-            "Pan staff",
+            "Staff loaf",
             "es",
           ),
           "wt-input",
         )
       ).map((input) => input.placeholder);
 
-    expect(await placeholdersFor({ es: "Pan de la casa", ca: "Pa" })).toEqual([
-      "Pan staff",
-      "Pan de la casa",
-      "Pan de la casa",
+    expect(await placeholdersFor({ es: "House loaf", ca: "Whole loaf" })).toEqual([
+      "Staff loaf",
+      "House loaf",
+      "House loaf",
     ]);
-    expect(await placeholdersFor({ es: "  ", ca: "Pa" })).toEqual([
-      "Pan staff",
-      "Pan staff",
-      "Pan staff",
+    expect(await placeholdersFor({ es: "  ", ca: "Whole loaf" })).toEqual([
+      "Staff loaf",
+      "Staff loaf",
+      "Staff loaf",
     ]);
   });
 
@@ -301,14 +301,14 @@ describe("optionalTextFields", () => {
         context({ locales: ["es", "en", "ca"] }),
         "customer",
         "Menu name",
-        { es: "Pan de la casa" },
+        { es: "House loaf" },
         () => {},
-        (locale) => ({ es: "Pan staff", en: "" })[locale] ?? `${locale} hint`,
+        (locale) => ({ es: "Staff loaf", en: "" })[locale] ?? `${locale} hint`,
         "es",
       ),
       "wt-input",
     );
-    expect(inputs.map((input) => input.placeholder)).toEqual(["Pan staff", "", "ca hint"]);
+    expect(inputs.map((input) => input.placeholder)).toEqual(["Staff loaf", "", "ca hint"]);
   });
 
   it("shows each language's own error and merges an edit into the other languages", async () => {
@@ -327,11 +327,16 @@ describe("optionalTextFields", () => {
       ["", ""],
       ["Too long", ""],
     ]);
-    expect(changeFrom(inputs[0]!, { value: "Pan" })).toBe(false);
-    expect(change).toHaveBeenCalledExactlyOnceWith({ en: "Bread", es: "Pan" });
+    expect(changeFrom(inputs[0]!, { value: "Loaf" })).toBe(false);
+    expect(change).toHaveBeenCalledExactlyOnceWith({ en: "Bread", es: "Loaf" });
   });
 
-  const stored = { "en-GB": "Bread", "en-US": "Bread roll", "es-ES": "Pan", "pt-BR": "Pão" };
+  const stored = {
+    "en-GB": "Bread",
+    "en-US": "Bread roll",
+    "es-ES": "Loaf",
+    "pt-BR": "Small loaf",
+  };
 
   it("leaves main-language inputs blank for regional-only saved names", async () => {
     const inputs = await renderAll<WtInput>(
@@ -341,15 +346,15 @@ describe("optionalTextFields", () => {
         "Menu name",
         stored,
         () => {},
-        "Pan staff",
+        "Staff loaf",
         "es",
       ),
       "wt-input",
     );
     expect(inputs.map((input) => [input.name, input.value, input.placeholder])).toEqual([
-      ["customer-es", "", "Pan staff"],
-      ["customer-en", "", "Pan staff"],
-      ["customer-ca", "", "Pan staff"],
+      ["customer-es", "", "Staff loaf"],
+      ["customer-en", "", "Staff loaf"],
+      ["customer-ca", "", "Staff loaf"],
     ]);
   });
 

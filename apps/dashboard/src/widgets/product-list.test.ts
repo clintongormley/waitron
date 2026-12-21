@@ -200,13 +200,13 @@ function product(
     modifiers: [],
     categoryId: "category-1",
     name: "Ham croquettes",
-    customerName: { es: "Croquetas caseras de jamón ibérico" },
+    customerName: { es: "Homemade cured ham croquettes" },
     unitId: "unit-each",
     unit: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
       id: "unit-each",
-      name: { es: "Unidad" },
+      name: { es: "Single unit" },
       precision: 0,
       abbreviation: { es: "ud" },
     },
@@ -471,13 +471,13 @@ describe("product-list", () => {
     const products = [
       product({
         name: "Staff croquettes",
-        customerName: { es: "Croquetas caseras", en: "Ham croquettes" },
+        customerName: { es: "Homemade croquettes", en: "Ham croquettes" },
       }),
     ];
     const { el } = await mountWidget<ProductList>("dashboard-product-list", { products });
     const row = productRows(await tableRoot(el))[0]!;
     expect(row.textContent).toContain("Staff croquettes");
-    expect(row.textContent).not.toContain("Croquetas caseras");
+    expect(row.textContent).not.toContain("Homemade croquettes");
     expect(row.textContent).not.toContain("Ham croquettes");
     expect(row.textContent).not.toContain(products[0]!.id);
   });
@@ -585,7 +585,7 @@ describe("product-list", () => {
           {
             id: "small",
             name: "Small",
-            customerName: { es: "Taza pequeña" },
+            customerName: { es: "Little cup" },
             kitchenName: "SM",
             image: null,
             unitPrice: "4.00",
@@ -596,7 +596,7 @@ describe("product-list", () => {
           {
             id: "large",
             name: "Large",
-            customerName: { es: "Taza grande" },
+            customerName: { es: "Big cup" },
             kitchenName: "LG",
             image: null,
             unitPrice: "7.50",
@@ -1001,7 +1001,7 @@ describe("product-list", () => {
             {
               id: "small",
               name: "Small",
-              customerName: { es: "Taza pequeña" },
+              customerName: { es: "Little cup" },
               kitchenName: "SM",
               image: null,
               unitPrice: "2.00",
@@ -1012,7 +1012,7 @@ describe("product-list", () => {
             {
               id: "large",
               name: "Large",
-              customerName: { es: "Taza grande" },
+              customerName: { es: "Big cup" },
               kitchenName: "LG",
               image: null,
               unitPrice: "3.00",
@@ -1036,7 +1036,7 @@ describe("product-list", () => {
     expect(rows.slice(1).map((row) => row.textContent)).toEqual(
       expect.arrayContaining([expect.stringContaining("Small"), expect.stringContaining("Large")]),
     );
-    expect(rows.map((row) => row.textContent).join(" ")).not.toContain("Taza pequeña");
+    expect(rows.map((row) => row.textContent).join(" ")).not.toContain("Little cup");
     expect(rows.map((row) => row.textContent).join(" ")).not.toContain("SM");
   });
 
@@ -1348,7 +1348,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w175",
               name: "175 ml",
-              customerName: { en: "Large glass of wine", es: "Copa grande de vino" },
+              customerName: { en: "Large glass of wine", es: "Generous glass of wine" },
               kitchenName: "WINE 175",
               unitPrice: "4.75",
               allergensInherited: true,
@@ -1393,7 +1393,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w175",
               name: "175 ml",
-              customerName: { en: "Large glass of wine", es: "Copa grande de vino" },
+              customerName: { en: "Large glass of wine", es: "Generous glass of wine" },
               kitchenName: "WINE 175",
               unitPrice: "4.75",
               allergensInherited: true,
@@ -1409,7 +1409,7 @@ describe("product-list", () => {
               ...bunVariant,
               id: "w125",
               name: "125 ml",
-              customerName: { en: "Small glass of wine", es: "Copa pequeña de vino" },
+              customerName: { en: "Small glass of wine", es: "Wine by the glass" },
               kitchenName: "WINE 125",
               unitPrice: null,
             },
@@ -1678,7 +1678,7 @@ describe("product-list", () => {
     staffName: "Staff unit",
     staffAbbreviation: "su",
     id: "kg",
-    name: { en: "Kilogram", es: "Kilogramo" },
+    name: { en: "Kilogram", es: "Kilos" },
     abbreviation: { en: "kg", es: "kg" },
     precision: 3,
   };
@@ -2287,7 +2287,7 @@ describe("the product list at phone width", () => {
           unitId: "kg",
           unit: {
             id: "kg",
-            name: { es: "Kilogramo" },
+            name: { es: "Kilos" },
             abbreviation: { es: "kg" },
             staffName: "Kilogram",
             staffAbbreviation: "kg",
@@ -6585,7 +6585,7 @@ describe("variant media slot", () => {
           ...bunVariant,
           id: "quarter",
           name: "1/4 Chicken",
-          customerName: { es: "Cuarto de pollo" },
+          customerName: { es: "Quarter chicken" },
           kitchenName: "1/4 CHICKEN",
           image: null,
         },

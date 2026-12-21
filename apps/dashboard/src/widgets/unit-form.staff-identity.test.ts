@@ -17,7 +17,7 @@ const stored = {
   id: "unit",
   staffName: "Staff crate",
   staffAbbreviation: "staff-cr",
-  name: { es: "Caja", en: "Crate", fr: "Disabled crate" },
+  name: { es: "Carton", en: "Crate", fr: "Disabled crate" },
   abbreviation: { es: "cj", en: "cr", fr: "disabled-cr" },
   precision: 0,
 };
@@ -116,7 +116,7 @@ it("clears visible customer maps while retaining disabled entries and staff iden
     precision: 0,
     measure: false,
   });
-  expect(stored.name).toEqual({ es: "Caja", en: "Crate", fr: "Disabled crate" });
+  expect(stored.name).toEqual({ es: "Carton", en: "Crate", fr: "Disabled crate" });
   expect(stored.abbreviation).toEqual({ es: "cj", en: "cr", fr: "disabled-cr" });
 });
 

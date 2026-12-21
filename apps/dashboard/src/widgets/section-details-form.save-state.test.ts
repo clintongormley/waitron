@@ -13,7 +13,7 @@ afterEach(cleanupWidgets);
 const stored: SectionDetails = {
   id: "drinks",
   internalName: "Drinks",
-  names: { en: "Something to drink", es: "Bebidas" },
+  names: { en: "Something to drink", es: "Drinks menu" },
   image: "photo",
   color: "orange",
   members: [],
@@ -94,7 +94,7 @@ it("opens a stored section with no colour as having none, whatever the start col
 
 it.each([
   ["the internal name", (el: Form) => change(el, "internalName", "Bar")],
-  ["a customer name", (el: Form) => change(el, "names-es", "Bebidas frías")],
+  ["a customer name", (el: Form) => change(el, "names-es", "Cold drinks")],
   ["the colour", (el: Form) => chooseMenuColour(el, "blue")],
   [
     "the image",

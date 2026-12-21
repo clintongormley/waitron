@@ -79,7 +79,7 @@ async function shownRole(el: PersonForm): Promise<string | undefined> {
 }
 
 describe("person-form", () => {
-  it("is headed Añadir usuario and confirms with Guardar", async () => {
+  it("shows the Spanish add-user heading and save action", async () => {
     const { el } = await mountForm({ open: true });
     await openedDialog(el);
     expect([

@@ -67,7 +67,7 @@ it("preserves the draft across refusals and submits all details on Enter", async
       value: {
         id: "s",
         internalName: "Starters",
-        names: { en: "To begin", es: "Para empezar" },
+        names: { en: "To begin", es: "Start here" },
         image: "photo",
         color: "orange",
         members: [],
@@ -95,7 +95,7 @@ it("preserves the draft across refusals and submits all details on Enter", async
   await vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce());
   expect((submitted.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     internalName: "First courses",
-    names: { en: "To begin", es: "Para empezar" },
+    names: { en: "To begin", es: "Start here" },
     image: "photo",
     color: "orange",
   });
@@ -104,7 +104,7 @@ it("preserves the draft across refusals and submits all details on Enter", async
 const sectionValue: SectionDetails = {
   id: "drinks",
   internalName: "Drinks",
-  names: { en: "Something to drink", es: "Bebidas" },
+  names: { en: "Something to drink", es: "Drinks menu" },
   image: null,
   color: "blue",
   members: [],
@@ -215,7 +215,7 @@ it("rechecks invalid name submissions, focuses the field, keeps values and reset
 });
 it("focuses a refused field, keeps Save retryable and clears only that field on change", async () => {
   const el = await detailsForm();
-  changeField(el, "names-es", "Bebidas frías");
+  changeField(el, "names-es", "Cold drinks");
   el.fieldErrors = { internalName: codeMessage("menu_section.invalid") };
   await el.updateComplete;
   await vi.waitFor(() =>
@@ -235,7 +235,7 @@ it("focuses a refused field, keeps Save retryable and clears only that field on 
 });
 it("keeps a non-field refusal retryable until the next submission", async () => {
   const el = await detailsForm();
-  changeField(el, "names-es", "Bebidas frías");
+  changeField(el, "names-es", "Cold drinks");
   el.refusal = { code: "server.internal" };
   await el.updateComplete;
   expect(await bottomOf(el)).toBe(codeMessage("server.internal"));

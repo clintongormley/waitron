@@ -38,7 +38,7 @@ const WELL = "55555555-5555-4555-8555-555555555555";
 const cooked: OptionList = {
   id: "33333333-3333-4333-8333-333333333333",
   name: "Cooked",
-  customerName: { en: "How would you like it?", es: "¿En qué punto?" },
+  customerName: { en: "How would you like it?", es: "How well done?" },
   kitchenName: "COOK",
   defaultLabelId: MEDIUM,
   active: true,
@@ -46,14 +46,14 @@ const cooked: OptionList = {
     {
       id: RARE,
       name: "Rare",
-      customerName: { en: "Barely cooked", es: "Poco hecho" },
+      customerName: { en: "Barely cooked", es: "Lightly cooked" },
       kitchenName: "R",
       available: true,
     },
     {
       id: MEDIUM,
       name: "Medium",
-      customerName: { en: "Pink in the middle", es: "Al punto" },
+      customerName: { en: "Pink in the middle", es: "Medium rare" },
       kitchenName: "M",
       available: true,
     },
@@ -298,7 +298,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
 
   await type(el, "name", "Cooked");
   await type(el, "customer-name-en", "How would you like it?");
-  await type(el, "customer-name-es", "¿En qué punto?");
+  await type(el, "customer-name-es", "How well done?");
   await type(el, "kitchen-name", "COOK");
   await addOption(el, "Rare");
   await editOption(el, 0, async (form) => {
@@ -307,7 +307,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
   });
   await addOption(el, "Medium");
   await editOption(el, 1, async (form) => {
-    await type(form, "label-customer-name-es", "Al punto");
+    await type(form, "label-customer-name-es", "Medium rare");
     await type(form, "label-kitchen-name", "M");
   });
   await click(el, "label-1-default");
@@ -322,7 +322,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
   expect(value.defaultLabelId).toBe(value.labels[1]!.id);
   expect(value).toEqual({
     name: "Cooked",
-    customerName: { en: "How would you like it?", es: "¿En qué punto?" },
+    customerName: { en: "How would you like it?", es: "How well done?" },
     kitchenName: "COOK",
     active: true,
     defaultLabelId: value.labels[1]!.id,
@@ -337,7 +337,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
       {
         id: value.labels[1]!.id,
         name: "Medium",
-        customerName: { es: "Al punto" },
+        customerName: { es: "Medium rare" },
         kitchenName: "M",
         available: true,
       },
@@ -535,7 +535,7 @@ it("shows the customer-facing names in their own fields, separate from the kitch
 
   expect(namesShown(el).line).toEqual([
     { label: "EN", value: "How would you like it?" },
-    { label: "ES", value: "¿En qué punto?" },
+    { label: "ES", value: "How well done?" },
   ]);
 });
 
@@ -626,7 +626,7 @@ it("falls every blank language back to the default language's name in the visibl
 });
 
 it("keeps disabled regional names out of the main fields and preserves them when another field changes", async () => {
-  const stored = { "en-GB": "How would you like it?", "es-ES": "¿En qué punto?" };
+  const stored = { "en-GB": "How would you like it?", "es-ES": "How well done?" };
   const { el, host } = await mount({ value: { ...cooked, customerName: stored } });
   const submitted = record(host);
 
@@ -664,7 +664,7 @@ it("saves an edited main name while keeping its separately stored regional names
   const { el, host } = await mount({
     value: {
       ...cooked,
-      customerName: { "en-GB": "How would you like it?", "es-ES": "¿En qué punto?" },
+      customerName: { "en-GB": "How would you like it?", "es-ES": "How well done?" },
     },
   });
   const submitted = record(host);
@@ -674,39 +674,39 @@ it("saves an edited main name while keeping its separately stored regional names
   expect(submitted[0]!.customerName).toEqual({
     en: "How done?",
     "en-GB": "How would you like it?",
-    "es-ES": "¿En qué punto?",
+    "es-ES": "How well done?",
   });
 });
 
 it("never falls a blank default language back to another language's name in the visible fields", async () => {
   const { el, host } = await mount({
-    value: { ...cooked, customerName: { es: "¿En qué punto?" } },
+    value: { ...cooked, customerName: { es: "How well done?" } },
   });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
     line: [
       { label: "EN", value: "Cooked", placeholder: true },
-      { label: "ES", value: "¿En qué punto?" },
+      { label: "ES", value: "How well done?" },
     ],
     hints: ["Cooked", ""],
   });
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
-  expect(submitted[0]!.customerName).toEqual({ es: "¿En qué punto?" });
+  expect(submitted[0]!.customerName).toEqual({ es: "How well done?" });
 });
 
 it("follows a change of default or content languages in the visible fields, in the languages' order", async () => {
-  const { el } = await mount({ value: { ...cooked, customerName: { es: "¿En qué punto?" } } });
+  const { el } = await mount({ value: { ...cooked, customerName: { es: "How well done?" } } });
 
   el.languages = { defaultLanguage: "es", languages: ["es", "en"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
     line: [
-      { label: "ES", value: "¿En qué punto?" },
-      { label: "EN", value: "¿En qué punto?", placeholder: true },
+      { label: "ES", value: "How well done?" },
+      { label: "EN", value: "How well done?", placeholder: true },
     ],
-    hints: ["", "¿En qué punto?"],
+    hints: ["", "How well done?"],
   });
 
   el.languages = { defaultLanguage: "en", languages: ["en", "ca"] };
@@ -724,12 +724,12 @@ it("keeps blank fields and their fallbacks empty until a customer or staff name 
   const { el } = await mount();
 
   expect(namesShown(el).line).toEqual([]);
-  await type(el, "customer-name-es", "¿En qué punto?");
-  expect(namesShown(el).line).toEqual([{ label: "ES", value: "¿En qué punto?" }]);
+  await type(el, "customer-name-es", "How well done?");
+  expect(namesShown(el).line).toEqual([{ label: "ES", value: "How well done?" }]);
   await type(el, "name", "Cooked");
   expect(namesShown(el).line).toEqual([
     { label: "EN", value: "Cooked", placeholder: true },
-    { label: "ES", value: "¿En qué punto?" },
+    { label: "ES", value: "How well done?" },
   ]);
 });
 
@@ -1842,7 +1842,7 @@ it("clears a translated name's refusal only when that language's value changes",
     fieldErrors: { customerName: "Rejected English." },
   });
 
-  await type(el, "customer-name-es", "¿Cómo lo quiere?");
+  await type(el, "customer-name-es", "How should we cook it?");
   expect(field(el, "customer-name-en").error).toBe("Rejected English.");
   expect(saveOf(el).disabled).toBe(false);
 
