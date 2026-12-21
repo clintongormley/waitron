@@ -18,6 +18,38 @@ afterEach(async () => {
     sessionStorage.removeItem("waitron-setup-cloud-" + key);
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
+async function mountLive(options: Parameters<typeof wizardApi>[0] = {}) {
+  let retained = initial;
+  return mount({
+    ...options,
+    intercept(path, body, headers) {
+      const reply = options.intercept?.(path, body, headers);
+      if (path.endsWith("/claim") && reply)
+        return Promise.resolve(reply).then(async (response) => {
+          if (response.ok) retained = (await response.clone().json()).state;
+          return response;
+        });
+      if (reply) return reply;
+      if (path.endsWith("/preparation")) return clockResponse(body, retained);
+      if (path.endsWith("/candidates")) {
+        retained = {
+          ...retained,
+          status: "consumption-intent",
+          consumptionIntent: true,
+          revision: retained.revision + 1,
+        };
+        return Response.json({ state: retained });
+      }
+      if (path.endsWith("/request"))
+        return Response.json({
+          attemptId: retained.attemptId,
+          modules: [{ module: "fiscal-verifactu", request: publicRequest }],
+        });
+      if (path.endsWith("/input"))
+        return Response.json({ state: { ...retained, revision: retained.revision + 1 } });
+    },
+  });
+}
 async function mount(options: Parameters<typeof wizardApi>[0] = {}) {
   const fixture = wizardApi(options);
   const host = document.createElement("div");
@@ -276,7 +308,7 @@ it.each([
 it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (scenario) => {
   let attempts = 0;
   let abandoned = false;
-  const { app, requests } = await mount({
+  const { app, requests } = await mountLive({
     intercept(path) {
       if (path.endsWith("/abandon")) {
         abandoned = true;
@@ -327,14 +359,11 @@ it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (s
   expect(claims(requests)[1]?.body).not.toHaveProperty("venue.admin.locale");
   if (scenario === "retry") {
     clickStep(await screen(app, "review"), "provision");
-    const allocation = await screen(app, "first-setup");
+    await screen(app, "done");
     expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toHaveLength(2);
-    allocation.dispatchEvent(
-      new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-    );
-    clickStep(await screen(app, "review"), "back");
-    clickStep(await screen(app, "email"), "back");
-    expect(ownerWords(await screen(app, "first-owner"))).toContain("frozen");
+    expect(
+      requests.find((r) => r.path.endsWith("/provision"))?.headers.get("X-Waitron-Setup-Attempt"),
+    ).toBe(claims(requests)[2]?.headers.get("X-Waitron-Setup-Attempt"));
     return;
   }
   const refused = await screen(app, "first-owner");
@@ -664,52 +693,54 @@ const activationReplies = [
   },
 ] as const;
 
+const publicRequest = {
+  kind: "waitron-hour-setup",
+  status: "selected",
+  identity: "0CRHE",
+  input: {
+    allocation: {
+      installationIdentity: "0CRHE",
+      series: [
+        { code: "A-0CRHE", purpose: "standard" },
+        { code: "FF-0CRHE", purpose: "full" },
+        { code: "R-0CRHE", purpose: "corrective" },
+      ],
+    },
+  },
+};
+const instant = Date.parse("2026-10-18T12:30:00Z");
+function clockResponse(_body: unknown, retained: typeof initial) {
+  return Response.json({
+    state: retained,
+    preparation:
+      (_body as { proposal: { action: string } }).proposal.action === "clock-challenge"
+        ? { id: "challenge" }
+        : {
+            id: "comparison",
+            clock: {
+              usable: ["box", "browser", "internet"].map((source) => ({
+                source,
+                lowerMs: instant,
+                upperMs: instant,
+              })),
+              unavailable: [],
+              secondClock: true,
+              disagreement: false,
+              releaseBlocked: false,
+              rangeBlocked: false,
+            },
+          },
+  });
+}
 async function checkActivationReply({
   status,
   reply,
   resultWords,
 }: (typeof activationReplies)[number]) {
   let retained = { ...initial };
-  const publicRequest = {
-    kind: "waitron-hour-setup",
-    status: "selected",
-    identity: "0CRHE",
-    input: {
-      allocation: {
-        installationIdentity: "0CRHE",
-        series: [
-          { code: "A-0CRHE", purpose: "standard" },
-          { code: "FF-0CRHE", purpose: "full" },
-          { code: "R-0CRHE", purpose: "corrective" },
-        ],
-      },
-    },
-  };
-  const instant = Date.parse("2026-10-18T12:30:00Z");
   const { app, requests } = await mount({
     intercept(path, _body, headers) {
-      if (path.endsWith("/preparation"))
-        return Response.json({
-          state: retained,
-          preparation:
-            (_body as { proposal: { action: string } }).proposal.action === "clock-challenge"
-              ? { id: "challenge" }
-              : {
-                  id: "comparison",
-                  clock: {
-                    usable: ["box", "browser", "internet"].map((source) => ({
-                      source,
-                      lowerMs: instant,
-                      upperMs: instant,
-                    })),
-                    unavailable: [],
-                    secondClock: true,
-                    disagreement: false,
-                    releaseBlocked: false,
-                    rangeBlocked: false,
-                  },
-                },
-        });
+      if (path.endsWith("/preparation")) return clockResponse(_body, retained);
       if (path.endsWith("/node-key"))
         return Response.json({
           stage: { stageId: "stage", nodeId: initial.nodeId, name: "Olivo key" },
@@ -1385,7 +1416,7 @@ it.each([
 );
 
 it("keeps a fresh Live choice when Start empty goes straight on from an untouched import screen", async () => {
-  const { app, requests } = await mount({
+  const { app, requests } = await mountLive({
     intercept(path) {
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
@@ -1419,7 +1450,7 @@ it("keeps a fresh Live choice when Start empty goes straight on from an untouche
   expect(claims(requests)).toHaveLength(0);
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
-  await screen(app, "first-setup");
+  await screen(app, "done");
   expect(requests.filter((request) => request.path.endsWith("/claim"))).toHaveLength(1);
 });
 
@@ -1576,8 +1607,15 @@ it("claims only on Provision and retests corrected details on the same attempt a
     ),
   ).toEqual(["ES-common"]);
   let tests = 0;
-  const { app, requests } = await mount({
+  const { app, requests } = await mountLive({
     intercept(path, _body, headers) {
+      if (path.endsWith("/provision"))
+        return Response.json({
+          provisioned: true,
+          restarting: true,
+          masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
+          recoveryPackPdf: btoa("%PDF-pack"),
+        });
       if (path.endsWith("/fiscal-test") && ++tests === 1)
         return Response.json({
           status: "rejected",
@@ -1658,6 +1696,19 @@ it("claims only on Provision and retests corrected details on the same attempt a
       aeatCert: { pfxBase64: btoa("replacement") },
     },
   ]);
+  expect(
+    requests
+      .filter((r) => /\/(preparation|fiscal-test)$/.test(r.path))
+      .slice(0, 3)
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["preparation", "preparation", "fiscal-test"]);
+  const done = await screen(app, "done");
+  expect(done.shadowRoot!.querySelector("wt-master-key-box")).not.toBeNull();
+  expect(
+    requests
+      .filter((r) => /\/(fiscal-test|candidates|input|provision)$/.test(r.path))
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["fiscal-test", "fiscal-test", "candidates", "input", "provision"]);
 });
 
 it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipient"])(
@@ -1665,7 +1716,7 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipie
   async (failure) => {
     let claimed = false,
       lost = false;
-    const { app, requests } = await mount({
+    const { app, requests } = await mountLive({
       intercept(path) {
         if (path.endsWith("/certificate/inspect"))
           return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
@@ -1964,7 +2015,7 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
       if (path.endsWith("/fiscal-test") && ++tests === 1)
         return Response.json({ status: "uncertain" });
     };
-    const { app, requests } = await mount({ intercept });
+    const { app, requests } = await mountLive({ intercept });
     const cert = await certificateFirst(app);
     if (kind === "start empty") {
       emit(app, "setup-patch", {
@@ -2014,7 +2065,7 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
           ),
         )
         .toBe(false);
-      const resumed = await mount({
+      const resumed = await mountLive({
         claimed: true,
         intercept(path, body, headers) {
           return (
@@ -2043,7 +2094,7 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
       await screen(resumed.app, "email");
       emit(resumed.app, "setup-goto", { screen: "review" });
       clickStep(await screen(resumed.app, "review"), "provision");
-      await screen(resumed.app, "first-setup");
+      await screen(resumed.app, "done");
       expect(claims(resumed.requests)[0]?.body).not.toHaveProperty("venue.admin.locale");
       expect(claims(resumed.requests)[0]?.body).toMatchObject({
         venue: { admin: { password: "", pin: "" }, legalName: "Edited Company" },

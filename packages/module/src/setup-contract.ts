@@ -12,6 +12,8 @@ export interface InitialSetupRecoveryReference {
   documentDigest: string;
 }
 export interface InitialSetupActions {
+  beforeSelection?(): Promise<boolean>;
+  selectionFailed?(error: unknown): void;
   stageNodeKey?(): Promise<InitialSetupNodeKey>;
   reissueNodeKey?(): Promise<InitialSetupNodeKey>;
   registerRecoveryDocument?(

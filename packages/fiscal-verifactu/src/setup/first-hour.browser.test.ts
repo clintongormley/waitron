@@ -82,6 +82,8 @@ afterEach(() => {
 async function mount(
   options: {
     decision?: typeof clock | (() => typeof clock);
+    selectionFailed?: (error: unknown) => void;
+    beforeSelection?: () => Promise<boolean>;
     select?: () => Promise<unknown>;
     preview?: unknown;
     locale?: "en" | "es" | "ca-ES" | "ca-ES-valencia";
@@ -109,6 +111,8 @@ async function mount(
   };
   const api = {
     preparation,
+    beforeSelection: options.beforeSelection,
+    selectionFailed: options.selectionFailed,
     async candidates(value: unknown) {
       calls.push({ action: "candidates", value });
       return options.select ? options.select() : selected;
@@ -2440,6 +2444,41 @@ const deviceOnly = {
   usable: clock.usable.filter((r) => r.source !== "internet"),
   unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
 };
+it("returns a terminal selection refusal to the wizard instead of waiting for another minute", async () => {
+  const selectionFailed = vi.fn();
+  const error = {
+    code: "sif.allocation_invalid",
+    params: { reason: "minute_not_later", allowedFromMs: instant + 60000 },
+  };
+  await mount({
+    beforeSelection: async () => true,
+    selectionFailed,
+    select: async () => {
+      throw error;
+    },
+  });
+  await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(error));
+});
+it("closes Check the time during the test and keeps Yes on a fresh comparison after 30 seconds", async () => {
+  let release!: () => void;
+  const beforeSelection = vi.fn(
+    () => new Promise<boolean>((resolve) => (release = () => resolve(true))),
+  );
+  const { el, calls } = await mount({ decision: deviceOnly, beforeSelection });
+  await pressClock(el, "yes");
+  await vi.waitFor(() => expect(beforeSelection).toHaveBeenCalledOnce());
+  await el.updateComplete;
+  expect(clockDialog(el)?.open ?? false).toBe(false);
+  expect(actionsOf(calls)).not.toContain("candidates");
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31000);
+  release();
+  await vi.waitFor(() => expect(calls.at(-1)).toEqual({ action: "input", value: selected.input }));
+  expect(calls).toContainEqual({
+    action: "candidates",
+    value: { comparisonId: "comparison-3", confirmed: true },
+  });
+  expect(beforeSelection).toHaveBeenCalledOnce();
+});
 it("keeps Yes busy while the box selects a series without asking for the password", async () => {
   let release!: () => void;
   const { el, calls } = await mount({
