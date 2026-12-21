@@ -159,6 +159,8 @@ product: 450-634
 tests: 350-713
 files:
 - apps/server/src/alert-sources.ts
+- apps/server/src/alert-sources.invoice-delivery.test.ts
+- apps/server/src/receipt-undelivered.test.ts
 - apps/server/src/bill-payments*.ts
 - apps/server/src/boot.ts
 - apps/server/src/box-staff-notices.ts

@@ -405,6 +405,10 @@ aviso de una corrección de ticket, una corrección de ticket por sustitución, 
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
 imprimirlo. Cada aviso desaparece cuando se imprime su documento.
 
+Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
+aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
+cuando vuelves a activar la impresora.
+
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o
 **Mesa**. Quita un filtro con la × que tiene al lado. Si has aplicado varios filtros, pulsa

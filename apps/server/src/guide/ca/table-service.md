@@ -384,6 +384,10 @@ jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imp
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Cerca
 un compte o tiquet** en una caixa per imprimir-lo. Cada avís desapareix quan s’imprimeix el document.
 
+Si fas servir **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un
+avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cua. L’avís desapareix
+quan tornes a activar la impressora.
+
 Per trobar un compte més antic, fes servir el filtre de data **Obertura**. Tria **Qualsevol data** o indica un interval.
 Obre **Filtres** per limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
 Treu un filtre amb la × del costat. Si fas servir diversos filtres, tria **Esborra-ho tot** per treure’ls

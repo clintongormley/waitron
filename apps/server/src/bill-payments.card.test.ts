@@ -1,3 +1,4 @@
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import * as receipts from "./receipt-print.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -281,15 +282,23 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120, "email unavailable"],
     ["sumup", 120, "no printer"],
     ["sumup", 120, "switched off"],
+    ["sumup", 120, "invoice switched off"],
     ["sumup", 120, "printing forbidden"],
     ["sumup", 120, "not queued"],
   ] as const)(
     "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
     async (provider, seconds, answer) => {
       const billId = await tabWithDishes("Seafood rice");
-      if (answer === "email" || answer === "email unavailable") {
+      const switchedOff = answer === "switched off" || answer === "invoice switched off";
+      if (
+        answer === "email" ||
+        answer === "email unavailable" ||
+        answer === "invoice switched off"
+      ) {
         await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
         await chooseFullInvoice(venue, billId);
+      }
+      if (answer === "email" || answer === "email unavailable") {
         const recipient = "guest@example.com";
         const invoiceDelivery = { medium: "email" as const, recipient, personId: venue.operatorId };
         await inTx(venue, (tx) =>
@@ -338,7 +347,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       if (
         answer === "email unavailable" ||
         answer === "no printer" ||
-        answer === "switched off" ||
+        switchedOff ||
         answer === "printing forbidden" ||
         answer === "not queued" ||
         answer === "email"
@@ -357,8 +366,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
               ),
             })
             .where(profile);
-        if (answer === "switched off")
-          await venue.db.update(printers).set({ active: false }).where(printer);
+        if (switchedOff) await venue.db.update(printers).set({ active: false }).where(printer);
         if (answer === "email unavailable" || answer === "no printer")
           await venue.db
             .update(devices)
@@ -395,14 +403,19 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
             expect(await alerts()).toMatchObject([
               { code: "invoice_delivery.failed", params: { orderId: billId } },
             ]);
-          if (answer === "switched off") {
+          if (switchedOff) {
             await venue.db.update(printers).set({ active: true }).where(printer);
             expect(await alerts()).toEqual([]);
+            if (answer === "switched off") {
+              venue.db
+                .run(sql`update print_jobs set status='failed', attempts=${MAX_DELIVERY_ATTEMPTS}, last_error='refused', claimed_at=${now.toISOString()}
+                where kind='document' and sale_id in (select id from sales where working_order_id=${billId})`);
+              expect(await alerts()).toMatchObject([{ code: "invoice_delivery.failed" }]);
+            }
           }
         } finally {
           queue?.mockRestore();
-          if (answer === "switched off")
-            await venue.db.update(printers).set({ active: true }).where(printer);
+          if (switchedOff) await venue.db.update(printers).set({ active: true }).where(printer);
           if (answer === "printing forbidden")
             await venue.db
               .update(deviceProfiles)

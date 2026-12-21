@@ -386,6 +386,10 @@ business day has not had its receipt printed: **Go to Orders** opens its order, 
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
 a bill or receipt** on a till to print it. Each alert goes once its document prints.
 
+If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
+alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
+switch the printer back on.
+
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
 Remove a filter with the × beside it. With several filters in use, choose **Clear all** to remove

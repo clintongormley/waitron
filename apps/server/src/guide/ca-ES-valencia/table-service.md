@@ -386,6 +386,10 @@ jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo. Un avís 
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.
 
+Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
+d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
+a activar la impressora.
+
 Per a trobar un compte anterior, usa el selector de dates **Obertura**. Tria **Qualsevol data** o indica un interval.
 Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
 Lleva un filtre amb la × del costat. Amb diversos filtres aplicats, tria **Esborra-ho tot** per a llevar-los
