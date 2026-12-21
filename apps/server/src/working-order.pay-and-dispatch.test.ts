@@ -194,9 +194,9 @@ interface SeededVenue {
   available: AvailableProduct[];
   /** The venue's counter-default zone. */
   zoneId: string;
-  /** "Café" — each, 1.50 gross. */
+  /** "Coffee" — each, 1.50 gross. */
   coffee: OfferedProduct;
-  /** "Agua" — each, 2.00 gross, at café's rate either way, so a two-line basket has one VAT group. */
+  /** "Water" — each, 2.00 gross, at coffee's rate either way, so a two-line basket has one VAT group. */
   water: OfferedProduct;
 }
 
@@ -240,7 +240,7 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<SeededVenu
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   const [department] = await suite.db.select().from(departments);
   await seedDepartmentReceipt(suite.db, department!.id, {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
   });
   const available = await withTransaction(suite.db, async (tx) => {
     await ensureOperator(tx, OPERATOR);
@@ -248,13 +248,13 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<SeededVenu
     const drinks = await createCategory(tx, { name: "Drinks" });
     const coffee = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Café",
+      name: "Coffee",
       pricingUnit: "each",
       unitPrice: "1.50",
     });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
@@ -288,8 +288,8 @@ async function offerAtCounter(
     cfg,
     available,
     zoneId: offers.zoneId,
-    coffee: offered("Café"),
-    water: offered("Agua"),
+    coffee: offered("Coffee"),
+    water: offered("Water"),
   };
 }
 
@@ -607,7 +607,7 @@ describe("cash bill payments", () => {
     // display quantity, and the GROSS the line was filed at. Σ(gross) == total.
     expect(res.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "1",
         gross: "1.50",
         unitPriceGross: "1.50",
@@ -655,7 +655,7 @@ describe("cash bill payments", () => {
     const { cfg, coffee, water, zoneId } = await setupVenue();
     const id = randomUUID();
 
-    // Park café×1 + agua×1 — BOTH added, so both gross units are LOCKED onto their `working_order_lines`
+    // Park coffee×1 + water×1 — BOTH added, so both gross units are LOCKED onto their `working_order_lines`
     // rows (design §2, line-add snapshot). Then pay the SAME id with NO client basket (`lines: []`): a
     // retrieved order is filed from its STORED locked lines, not a re-price of anything the till sends.
     await parkOrder({ db: suite.db }, cfg, {
@@ -665,12 +665,12 @@ describe("cash bill payments", () => {
         { menuItemId: coffee.menuItemId, quantity: "1" },
         { menuItemId: water.menuItemId, quantity: "1" },
       ],
-      label: "Mesa 4",
+      label: "Table 4",
     });
     expect(await orderState(id)).toEqual({ status: "open", settledAtSet: false });
     // What the customer was shown at park — the GROSS draft total (sum of the locked line totals).
     const parkedTotal = (await draftAggregate(id)).total;
-    expect(parkedTotal).toBe("3.50"); // 1.50 café + 2.00 agua, locked
+    expect(parkedTotal).toBe("3.50"); // 1.50 coffee + 2.00 water, locked
 
     const res = await paySavedBillInCash(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
@@ -690,7 +690,7 @@ describe("cash bill payments", () => {
     // trailing-zero-trimmed ("1").
     expect(res.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "1",
         gross: "1.50",
         unitPriceGross: "1.50",
@@ -700,7 +700,7 @@ describe("cash bill payments", () => {
         ...EACH_UNIT_SNAPSHOT,
       },
       {
-        descriptions: { [LOCALE]: "Agua" },
+        descriptions: { [LOCALE]: "Water" },
         quantity: "1",
         gross: "2.00",
         unitPriceGross: "2.00",
@@ -720,7 +720,7 @@ describe("cash bill payments", () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
 
-    // Park café×1 (locked 1.50) — the composition a retrieve loads onto the till.
+    // Park coffee×1 (locked 1.50) — the composition a retrieve loads onto the till.
     await parkOrder({ db: suite.db }, cfg, {
       id,
       zoneId,
@@ -728,7 +728,7 @@ describe("cash bill payments", () => {
     });
     expect((await draftAggregate(id)).total).toBe("1.50");
 
-    // The operator EDITS the retrieved basket (café×1 → café×2); the till re-syncs it BEFORE paying
+    // The operator EDITS the retrieved basket (coffee×1 → coffee×2); the till re-syncs it BEFORE paying
     // (`updateWorkingOrder` → `updateHeldOrder`), re-locking the new composition. WITHOUT this sync the
     // retrieved-order pay path files the pre-edit lock and the edit is SILENTLY DROPPED (the till-app
     // side is pinned by `retrieve → edit → pay re-syncs …`).
@@ -747,14 +747,14 @@ describe("cash bill payments", () => {
       "5.00",
     );
 
-    // The EDIT is what was charged AND filed: 3.00 (café×2), never the pre-edit 1.50. Its receipt line
+    // The EDIT is what was charged AND filed: 3.00 (coffee×2), never the pre-edit 1.50. Its receipt line
     // list carries the edited quantity, and the immutable record's total matches — the edit reached the
     // fiscal record rather than being dropped.
     expect(res.total).toBe("3.00");
     expect(res.tender).toEqual({ method: "cash", change: "2.00" });
     expect(res.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "2",
         gross: "3.00",
         unitPriceGross: "1.50",
@@ -773,7 +773,7 @@ describe("cash bill payments", () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
 
-    // Park café×1 at the locked 1.50 — the gross unit is snapshotted onto the line here.
+    // Park coffee×1 at the locked 1.50 — the gross unit is snapshotted onto the line here.
     await parkOrder({ db: suite.db }, cfg, {
       id,
       zoneId,
@@ -810,7 +810,7 @@ describe("cash bill payments", () => {
     const req = {
       id,
       zoneId,
-      // A DIVERGENCE-PRONE basket at ONE rate (21%, taken away): café×1 (gross 1.50 → base 1.24) + agua×2 (gross
+      // A DIVERGENCE-PRONE basket at ONE rate (21%, taken away): coffee×1 (gross 1.50 → base 1.24) + water×2 (gross
       // 4.00 → base 3.31). The FILED difference-method group is base 4.55, tax = 5.50 − 4.55 = 0.95;
       // a naive base×rate recompute gives round(4.55 × 21%) = 0.96 — a DIFFERENT cent.
       lines: [
@@ -838,10 +838,10 @@ describe("cash bill payments", () => {
     expect(first.vatBreakdown).toEqual([{ rate: "21.00", base: "4.55", tax: "0.95" }]);
     expect(first.qr.length).toBeGreaterThan(0); // a genuine first filing carries the AEAT QR
     expect(first.qrText).toEqual({ caption: "QR tributario:", legend: "VERI*FACTU" });
-    // The FILED line list: café×1 (gross 1.50) + agua×2 (gross 4.00). Σ(gross) == 5.50.
+    // The FILED line list: coffee×1 (gross 1.50) + water×2 (gross 4.00). Σ(gross) == 5.50.
     expect(first.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "1",
         gross: "1.50",
         unitPriceGross: "1.50",
@@ -851,7 +851,7 @@ describe("cash bill payments", () => {
         ...EACH_UNIT_SNAPSHOT,
       },
       {
-        descriptions: { [LOCALE]: "Agua" },
+        descriptions: { [LOCALE]: "Water" },
         quantity: "2",
         gross: "4.00",
         unitPriceGross: "2.00",
@@ -868,7 +868,7 @@ describe("cash bill payments", () => {
     expect(second.invoiceNumber).toBe(first.invoiceNumber);
     expect(second.total).toBe(first.total);
     expect(second.issuedAt).toBe(first.issuedAt);
-    // The replay reads the EXACT filed desglose, so it equals the original's.
+    // The replay reads the EXACT filed breakdown, so it equals the original's.
     expect(second.vatBreakdown).toEqual(first.vatBreakdown);
     // The replayed ticket's line list is read back from the order's stored lock, so it is
     // byte-identical to the original's — filed lines both times, never a client basket the retry sent.
@@ -989,13 +989,13 @@ describe("cash bill payments", () => {
     await parkOrder({ db: suite.db }, cfg, {
       id,
       zoneId,
-      lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }], // the STORED lock: café×1 at 1.50
+      lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }], // the STORED lock: coffee×1 at 1.50
     });
     const UUID_NOT_IN_CAT = "00000000-0000-0000-0000-000000000000";
 
     // A retrieved order files from its STORED locked lines; `req.lines` is IGNORED entirely (design §2,
     // line-add snapshot), so this garbage basket — an unknown offer — is not looked at and the pay
-    // SUCCEEDS on the stored café×1. The guard against anyone re-reading `req.lines` for a retrieved
+    // SUCCEEDS on the stored coffee×1. The guard against anyone re-reading `req.lines` for a retrieved
     // order.
     const res = await payFreshCounterInCash(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
@@ -1065,11 +1065,11 @@ describe("parkOrder concurrent replay", () => {
   });
 });
 
-// The manual (unintegrated) card tender — the "datáfono" case: the operator runs the card on a
+// The manual (unintegrated) card tender — the "standalone terminal" case: the operator runs the card on a
 // SEPARATE bank terminal, taps Card, and the till files the same legal Veri*Factu ticket with a
 // `card` tender AND a captured `payments` row, all in the ONE sale transaction (no network call,
 // `recordManualCardPayment` commits inline).
-describe("card tender (manual / datáfono)", () => {
+describe("card tender (manual / standalone terminal)", () => {
   it("files a card sale: a card tender AND a captured manual payment linked to the filed sale; no change", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
@@ -1099,7 +1099,7 @@ describe("card tender (manual / datáfono)", () => {
 
     expect(await tendersFor(id)).toEqual([{ method: "card", amount: "1.50" }]);
 
-    // A captured MANUAL payment linked to the filed sale — the ledger row the datáfono case adds
+    // A captured MANUAL payment linked to the filed sale — the ledger row the standalone terminal case adds
     // beside the tender (cash gets no payments row).
     expect(await paymentsFor(id)).toEqual([
       { provider: "manual", state: "captured", amount: "1.50", linkedToSale: true },
@@ -1110,7 +1110,7 @@ describe("card tender (manual / datáfono)", () => {
     const { cfg, coffee, water, zoneId } = await setupVenue();
     const id = randomUUID();
 
-    // café + agua = 3.50 total; the till sends a card amount that DISAGREES (5.00). A card charges the
+    // coffee + water = 3.50 total; the till sends a card amount that DISAGREES (5.00). A card charges the
     // exact total on the separate terminal, so both the filed tender and the payment carry 3.50, not
     // 5.00 — there is no over-tender/change path for card. Same state, divergent inputs (CLAUDE.md §1):
     // 5.00 ≠ 3.50, so a would-be pass-through of `req.tender.amount` would show here.
@@ -1200,7 +1200,7 @@ describe("cross-till end-to-end", () => {
 
     const deps = { db: suite.db, backend, clock };
 
-    // Sale 1 (A/1): a walk-up cash sale on till A, so the node's huella chain already has one link
+    // Sale 1 (A/1): a walk-up cash sale on till A, so the node's hash chain already has one link
     // before the cross-till sale — `checkIntegrity` at the end verifies a chain of TWO that spans two
     // DIFFERENT devices, the concrete proof the chain is per-node, not per-device.
     const walkUp = await payFreshCounterInCash(
@@ -1213,7 +1213,7 @@ describe("cross-till end-to-end", () => {
     );
     expect(walkUp.invoiceNumber).toBe("A/1");
 
-    // Park an order on till A: café + agua (one VAT group at 21%), labelled for the counter.
+    // Park an order on till A: coffee + water (one VAT group at 21%), labelled for the counter.
     const orderId = randomUUID();
     const { orderNumber } = await parkOrder({ db: suite.db }, tillA, {
       id: orderId,
@@ -1222,7 +1222,7 @@ describe("cross-till end-to-end", () => {
         { menuItemId: coffee.menuItemId, quantity: "1" },
         { menuItemId: water.menuItemId, quantity: "1" },
       ],
-      label: "Mesa 7",
+      label: "Table 7",
     });
 
     // CROSS-TILL VISIBILITY: till B's held list shows the order parked on till A. The aggregate is
@@ -1234,7 +1234,7 @@ describe("cross-till end-to-end", () => {
       expect.objectContaining({
         id: orderId,
         orderNumber,
-        label: "Mesa 7",
+        label: "Table 7",
         counts: expect.objectContaining({ ordered: agg.ordered }),
         total: agg.total,
       }),
@@ -1243,7 +1243,7 @@ describe("cross-till end-to-end", () => {
     // CROSS-TILL RETRIEVE: till B rebuilds the basket from the parked order's pricing inputs.
     const retrieved = await getHeldOrder({ db: suite.db }, orderId);
     expect(retrieved.id).toBe(orderId);
-    expect(retrieved.label).toBe("Mesa 7");
+    expect(retrieved.label).toBe("Table 7");
     expect(retrieved.lines.map((l) => l.productId)).toEqual([coffee.id, water.id]);
 
     // PAY on till B (Sale 2, A/2): file the retrieved order from its STORED locked lines (design §2 —
@@ -1258,7 +1258,7 @@ describe("cross-till end-to-end", () => {
       "10.00",
     );
     expect(paid.invoiceNumber).toBe("A/2");
-    expect(paid.total).toBe("3.50"); // 1.50 café + 2.00 agua, gross (the ticket total, not the net-base list sum)
+    expect(paid.total).toBe("3.50"); // 1.50 coffee + 2.00 water, gross (the ticket total, not the net-base list sum)
     expect(paid.qr).not.toBe(""); // a FRESH file (not a replay) carries its verification URL
 
     // Settled exactly once, and the cross-till witness at the row level: the SALE is filed under till
@@ -1276,7 +1276,7 @@ describe("cross-till end-to-end", () => {
     expect((await listHeldOrders({ db: suite.db })).map((o) => o.id)).not.toContain(orderId);
 
     // THE CHAIN: the two sales on this node (A/1 walk-up on till A, A/2 cross-till on till B) verify as
-    // one intact huella chain.
+    // one intact hash chain.
     const report = await withTransaction(suite.db, (tx) =>
       backend.checkIntegrity(tx, tillA.nodeId),
     );
@@ -1323,7 +1323,7 @@ describe("cross-till end-to-end", () => {
       }),
     ).resolves.toBe(1);
 
-    // The edit landed on the shared row: node A sees node B's rewritten basket (1 café → 2).
+    // The edit landed on the shared row: node A sees node B's rewritten basket (1 coffee → 2).
     const afterEdit = await getHeldOrder({ db: suite.db }, orderId);
     expect(afterEdit.lines.map(({ productId, quantity }) => [productId, quantity])).toEqual([
       [coffee.id, "1.000"],
@@ -1774,7 +1774,7 @@ describe("prepare & collect — zone payment timing", () => {
     expect(await outstanding()).toEqual([]);
   });
 
-  // The unit-abbreviation freeze, end to end. The café sits on the legacy `each` unit, whose NAME
+  // The unit-abbreviation freeze, end to end. The coffee sits on the legacy `each` unit, whose NAME
   // ("each"/"unidad"/…) and ABBREVIATION ("ea"/"ud"/…) differ (`seedLegacySellingUnits`), so a filed
   // line can only carry one of them — and the printed label is the abbreviation. Reads the persisted
   // `working_order_lines` (where the add-time freeze writes it) and `sale_lines` (where filing
@@ -1840,7 +1840,7 @@ describe("prepare & collect — zone payment timing", () => {
     expect(collected.tender).toEqual({ method: "cash", change: "0.00" });
     expect(collected.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "1",
         gross: "1.50",
         unitPriceGross: "1.50",
@@ -1850,7 +1850,7 @@ describe("prepare & collect — zone payment timing", () => {
         ...EACH_UNIT_SNAPSHOT,
       },
       {
-        descriptions: { [LOCALE]: "Agua" },
+        descriptions: { [LOCALE]: "Water" },
         quantity: "1",
         gross: "2.00",
         unitPriceGross: "2.00",
@@ -2191,7 +2191,7 @@ describe("prepare & collect — zone payment timing", () => {
     // the stored lock).
     expect(collected.lines).toEqual([
       {
-        descriptions: { [LOCALE]: "Café" },
+        descriptions: { [LOCALE]: "Coffee" },
         quantity: "1",
         gross: "1.50",
         unitPriceGross: "1.50",
@@ -2271,7 +2271,7 @@ describe("prepare & collect — zone payment timing", () => {
       id,
       zoneId,
       lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
-      label: "Mesa 7",
+      label: "Table 7",
     });
     // PLACE fires one ticket item to the default station; the order shows on that station's queue and
     // its handover marker is unset.
@@ -2540,7 +2540,7 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
       id: id1,
       zoneId,
       lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
-      label: "Mesa 7",
+      label: "Table 7",
     });
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
@@ -2554,7 +2554,7 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
       id: id2,
       zoneId,
       lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
-      label: "Mesa 3",
+      label: "Table 3",
     });
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend, clock },
@@ -2568,7 +2568,7 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
     expect(queue.map((g) => g.orderId)).toEqual([id1, id2]);
     expect(queue[0]).toMatchObject({
       orderId: id1,
-      label: "Mesa 7",
+      label: "Table 7",
       orderNumber: expect.any(Number),
       queuedAt: expect.any(String),
     });
@@ -2698,7 +2698,7 @@ async function kitchenPrinter(): Promise<string> {
   const station = await defaultStationId();
   return withTransaction(suite.db, async (tx) => {
     const { id } = await createPrinter(tx, {
-      name: "P-Cocina",
+      name: "P-Kitchen",
       transport: "cloud_poll",
       pollId: `poll-${randomUUID()}`,
     });
@@ -2929,7 +2929,7 @@ describe("markCollected (the counter handover)", () => {
     expect(readyQueue.map((g) => g.orderId)).toEqual([id]);
     expect(readyQueue[0]!.status).toBe("settled");
 
-    // Hand it over. NON-FISCAL — markCollected writes only collected_at (no sale/fiscal record/tender/huella).
+    // Hand it over. NON-FISCAL — markCollected writes only collected_at (no sale/fiscal record/tender/hash).
     await markCollected({ db: suite.db }, cfg, id);
     expect(await collectedAtSet(id)).toBe(true);
     expect(await asVenue((tx) => listStationQueue(tx, station))).toEqual([]);

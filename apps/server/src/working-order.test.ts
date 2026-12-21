@@ -168,7 +168,7 @@ describe("getHeldOrder", () => {
         invoiceType: "F1",
         recipient: {
           taxId: "B12345674",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -201,7 +201,7 @@ describe("getHeldOrder", () => {
           taxId: "AB-09",
           identifierType: "passport",
           identifierCountryCode: "FR",
-          legalName: "Cliente SL",
+          legalName: "Customer SL",
           address: "2 Main Street, 28013 Madrid, Madrid",
           countryCode: "ES",
         },
@@ -219,7 +219,7 @@ describe("getHeldOrder", () => {
         taxId: "AB-09",
         identifierType: "passport",
         identifierCountryCode: "FR",
-        legalName: "Cliente SL",
+        legalName: "Customer SL",
         address: "2 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       });
@@ -437,9 +437,9 @@ describe("getHeldOrder", () => {
       const list = await menu.createExtraList(
         tx,
         {
-          name: "Jamones staff",
-          customerName: { [CONTENT_LANGUAGE]: "Jamones customer" },
-          kitchenName: "Jamones kitchen",
+          name: "Hams staff",
+          customerName: { [CONTENT_LANGUAGE]: "Hams customer" },
+          kitchenName: "Hams kitchen",
           minPicks: 0,
           maxPicks: 3,
           active: true,
@@ -1315,12 +1315,12 @@ describe("updateHeldOrder", () => {
         },
       ]);
 
-      // Catalan text for everything the default-language change asks for, then the change itself.
+      // Fill the Catalan entries required to switch the default language.
       await withTransaction(db, async (tx) => {
-        await tx.execute(sql`update units set name = json_set(name, '$.ca', 'Unitat')`);
-        await tx.execute(sql`update sections set names = json_set(names, '$.ca', 'Secció')`);
+        await tx.execute(sql`update units set name = json_set(name, '$.ca', 'CA unit')`);
+        await tx.execute(sql`update sections set names = json_set(names, '$.ca', 'CA section')`);
         await tx.execute(
-          sql`update products set customer_name = json_set(customer_name, '$.ca', 'Producte') where customer_name is not null`,
+          sql`update products set customer_name = json_set(customer_name, '$.ca', 'CA product') where customer_name is not null`,
         );
         await menu.writeContentLanguages(tx, {
           defaultLanguage: "ca",
@@ -2398,7 +2398,7 @@ describe("basket-wide modifier resolution (perf)", () => {
           productId: coffeeId,
           quantity: "1",
           options: [answer],
-          note: "con sal",
+          note: "with salt",
         },
       ],
     });
@@ -2410,7 +2410,7 @@ describe("basket-wide modifier resolution (perf)", () => {
       .select({ note: workingOrderLines.note })
       .from(workingOrderLines)
       .where(and(eq(workingOrderLines.workingOrderId, id), isNull(workingOrderLines.parentLineId)));
-    expect(stored).toEqual([{ note: "con sal" }]);
+    expect(stored).toEqual([{ note: "with salt" }]);
   });
 
   it("reads the zone's offers once for an edit that re-checks a stored answer and prices a new line", async () => {
@@ -2991,13 +2991,13 @@ describe("a variant is sold as the product it is", () => {
     { staffName: "\t", customerName: null, frozen: "", printed: "\t" },
     {
       staffName: "125 ml",
-      customerName: { [CONTENT_LANGUAGE]: "Copa pequeña", "en-GB": "Small glass" },
-      frozen: "Copa pequeña",
-      printed: "Copa pequeña",
+      customerName: { [CONTENT_LANGUAGE]: "ES small glass", "en-GB": "Small glass" },
+      frozen: "ES small glass",
+      printed: "ES small glass",
     },
     {
       staffName: "125 ml",
-      customerName: { [CONTENT_LANGUAGE]: "  ", "fr-FR": "FR small verre" },
+      customerName: { [CONTENT_LANGUAGE]: "  ", "fr-FR": "FR small glass" },
       frozen: "125 ml",
       printed: "125 ml",
     },

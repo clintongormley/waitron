@@ -1837,7 +1837,7 @@ function movedSlip(station: string, orderLine: string, from: string, to: string,
 
 /**
  * Grill (Burger, Tarta) and Pastry (Flan), each with its own printer, Pastry printing held work
- * when `holdPaper` and Grill when `grillHoldPaper`. A party at Mesa 5: Bill 1 keeps a fired water line and the held Flan; Bill 2 has a fired
+ * when `holdPaper` and Grill when `grillHoldPaper`. A party at Table 5: Bill 1 keeps a fired water line and the held Flan; Bill 2 has a fired
  * Burger and the held Tarta. Flan and Tarta share held group G, the party's third, so a copy at a
  * new party (fired group 1, copy 2) never shares G's number.
  */
@@ -1867,7 +1867,7 @@ async function paperTable(
 
   await inTx(v, (tx) => setStationPrinting(tx, { printHeldWork: holdPaper }, [pastry]));
   await inTx(v, (tx) => setStationPrinting(tx, { printHeldWork: grillHoldPaper }, [grill]));
-  const label = `Mesa 5 (${n})`;
+  const label = `Table 5 (${n})`;
   const seated = await seat(v, await v.table(label));
   await inTx(v, (tx) =>
     placeGroups(tx, v.cfg, seated.partyId, {
@@ -2003,7 +2003,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
   it("A803 waiting copy: the MOVED slip lists only the moved dishes, the held ones under HOLD with the copy's group", async () => {
     const t = await paperTable(true);
-    const table8 = `Mesa 8 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
     const noticesBefore = new Set(
       (await movedNotices([t.bill1, t.bill2])).map((notice) => notice.id),
     );
@@ -2031,7 +2031,7 @@ describe("A803 waiting copy: kitchen paper", () => {
   it("A803 waiting copy: the move prints no HOLD ticket and no HOLD CHANGED slip", async () => {
     const t = await paperTable(true);
 
-    const { marks } = await moveBill2(t, `Mesa 8 (${t.n})`);
+    const { marks } = await moveBill2(t, `Table 8 (${t.n})`);
 
     const atMove = [
       ...(await printed(t.grill.printer)).slice(marks.grill),
@@ -2047,7 +2047,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
   it("A803 waiting copy: the copy's later FIRE lists only the moved dish, marked FIRE, and the source's only the staying one", async () => {
     const t = await paperTable(true);
-    const table8 = `Mesa 8 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
     const { partyId, copyId } = await moveBill2(t, table8);
     await answerNoAllergies(partyId);
     const before = {
@@ -2083,7 +2083,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       for (const job of before) expect(now.get(job.id)).toEqual(job.payload);
     };
 
-    const { partyId, copyId } = await moveBill2(t, `Mesa 8 (${t.n})`);
+    const { partyId, copyId } = await moveBill2(t, `Table 8 (${t.n})`);
     await unchanged();
     await answerNoAllergies(partyId);
     await fire(partyId, copyId);
@@ -2096,7 +2096,7 @@ describe("A803 waiting copy: kitchen paper", () => {
   it("A803 waiting copy: a held group whose HOLD ticket never printed adds nothing under HOLD", async () => {
     const t = await paperTable(false);
     expect((await groupRow(t.g)).holdPrintedAt).toBeNull();
-    const table8 = `Mesa 8 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
 
     const { partyId, copyId, marks } = await moveBill2(t, table8);
 
@@ -2116,7 +2116,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
   it("A803 waiting copy: Split a table: the leaving bill's MOVED slip lists its held dish under HOLD", async () => {
     const t = await paperTable(true);
-    const table8 = `Mesa 8 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
     const tableId = await v.table(table8);
     const joining = { operatorId: OPERATOR, expectedPartyRevision: await revisionOf(v, t.partyId) };
     await inTx(v, (tx) => joinTables(tx, v.cfg, t.partyId, tableId, joining));
@@ -2146,7 +2146,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
   it("A803 split: what the kitchen is told: a loose held dish on HOLD paper prints under HOLD with its copy's number", async () => {
     const t = await paperTable(true);
-    const table8 = `Mesa 8 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
     const tableId = await v.table(table8);
     const joining = { operatorId: OPERATOR, expectedPartyRevision: await revisionOf(v, t.partyId) };
     await inTx(v, (tx) => joinTables(tx, v.cfg, t.partyId, tableId, joining));
@@ -2181,7 +2181,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       movedSlip(
         t.grill.name,
         `${words.order} ${fromNumber} -> ${toNumber}`,
-        `Mesa 5 (${t.n}), Mesa 8 (${t.n})`,
+        `Table 5 (${t.n}), Table 8 (${t.n})`,
         table8,
         ["1 × BURG", words.hold, `${words.group} 2 · DESSERTS`, "1 × TARTA"],
       ),
@@ -2200,8 +2200,8 @@ describe("A803 waiting copy: kitchen paper", () => {
 
   it("A803 waiting copy: moving the bill again: the second MOVED slip lists the held dish under HOLD with its group's number at the third table", async () => {
     const t = await paperTable(true);
-    const table8 = `Mesa 8 (${t.n})`;
-    const table9 = `Mesa 9 (${t.n})`;
+    const table8 = `Table 8 (${t.n})`;
+    const table9 = `Table 9 (${t.n})`;
     const third = await v.table(table9);
     // A group already there makes the copy number 3 here against 2 at the second table, so a slip
     // printing the number the dish left behind cannot pass.
@@ -2306,7 +2306,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     it("A1327: moved to a free table, the MOVED slip lists the waiting tarta under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
 
       const { partyId, marks } = await moveBill2(t, table8);
 
@@ -2326,7 +2326,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     it("A1327: moved to a table another party holds, the MOVED slip lists the waiting tarta under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
-      const label = `Mesa 8 (${t.n})`;
+      const label = `Table 8 (${t.n})`;
       const tableId = await v.table(label);
       await orderForParty(v, (await seat(v, tableId)).partyId, ["Water"]);
 
@@ -2348,7 +2348,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     it("A1327: a waiting tarta whose HOLD paper printed only at another station is left off the slip and released with no FIRE mark", async () => {
       const t = await waitingTable(false);
       expect(await holdStationsOf(t.g)).toEqual([t.pastry.id]);
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
 
       const { partyId, marks } = await moveBill2(t, table8);
 
@@ -2365,7 +2365,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       const t = await paperTable(false);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
       await fire(t.partyId, t.g);
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
 
       const { partyId, marks } = await moveBill2(t, table8);
 
@@ -2381,7 +2381,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     it("A1327: with Grill waiting for the pass, a fired dish and a dish of a still-held group print on the slip as before", async () => {
       const t = await paperTable(true);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
 
       const { copyId, marks } = await moveBill2(t, table8);
 
@@ -2399,8 +2399,8 @@ describe("A803 waiting copy: kitchen paper", () => {
     it("A1327: a held copy fired at the second table and moved again lists the waiting tarta under HOLD and its release prints FIRE", async () => {
       const t = await paperTable(true);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
-      const table8 = `Mesa 8 (${t.n})`;
-      const table9 = `Mesa 9 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
+      const table9 = `Table 9 (${t.n})`;
       const first = await moveBill2(t, table8);
       await answerNoAllergies(first.partyId);
       await fire(first.partyId, first.copyId);
@@ -2445,7 +2445,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       );
       expect((await kitchenItemOf(second!.id)).requestedAt).not.toBeNull();
       expect((await kitchenItemOf(third!.id)).firedAt).toBeNull();
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
       const { partyId } = await moveBill2(t, table8);
       await answerNoAllergies(partyId);
 
@@ -3035,7 +3035,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           requestedAt: expect.any(String),
           firedAt: null,
         });
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
       const noticesBefore = new Set((await movedNotices([t.bill2])).map((notice) => notice.id));
       const moved = await moveBill2(t, table8);
       expect((await lineOf(t.bill2, "Flan")).groupId).toBe(moved.copyId);
@@ -3104,12 +3104,12 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    /** Joins a new Mesa 8 to the party and splits it off with `selection`; returns the slip mark. */
+    /** Joins a new Table 8 to the party and splits it off with `selection`; returns the slip mark. */
     async function splitOff(
       t: Awaited<ReturnType<typeof paperTable>>,
       selection: { wholeBillIds: string[]; loose: { billId: string; lineIds: string[] }[] },
     ) {
-      const table8 = `Mesa 8 (${t.n})`;
+      const table8 = `Table 8 (${t.n})`;
       const tableId = await v.table(table8);
       const joining = {
         operatorId: OPERATOR,
@@ -3186,7 +3186,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         movedSlip(
           t.grill.name,
           `${words.order} ${fromNumber} -> ${toNumber}`,
-          `Mesa 5 (${t.n}), Mesa 8 (${t.n})`,
+          `Table 5 (${t.n}), Table 8 (${t.n})`,
           table8,
           [words.hold, `${words.group} 1 · DESSERTS`, "1 × TARTA"],
         ),
@@ -3270,7 +3270,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     it("A1327: combined into the party at the table it moves to, the waiting tarta keeps its group, is listed under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
-      const label = `Mesa 8 (${t.n})`;
+      const label = `Table 8 (${t.n})`;
       const tableId = await v.table(label);
       const other = await seat(v, tableId);
       await orderForParty(v, other.partyId, ["Water"]);
@@ -3412,7 +3412,7 @@ describe("A803 waiting copy: races", () => {
     task,
   }) => {
     const t = await paperTable(true);
-    const labels = { left: `Mesa 8 (${t.n})`, right: `Mesa 9 (${t.n})` };
+    const labels = { left: `Table 8 (${t.n})`, right: `Table 9 (${t.n})` };
     const tables = { left: await v.table(labels.left), right: await v.table(labels.right) };
     const marks = {
       grill: (await printed(t.grill.printer)).length,
@@ -3470,7 +3470,7 @@ describe("A803 waiting copy: races", () => {
       task,
     }) => {
       const t = await paperTable(true);
-      const label = `Mesa 8 (${t.n})`;
+      const label = `Table 8 (${t.n})`;
       const tableId = await v.table(label);
       const marks = {
         grill: (await printed(t.grill.printer)).length,

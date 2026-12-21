@@ -296,7 +296,7 @@ describe("payment slip printer layout", () => {
 
   it("separates each amount from the euro sign with a space", () => {
     const amounts = printedLines(formatPaymentSlip(input)).filter((line) => line.includes("€"));
-    expect(amounts).toHaveLength(3); // Importe, Propina, Cobrado
+    expect(amounts).toHaveLength(3);
     for (const line of amounts) expect(line).toMatch(/\d €$/u);
   });
 
@@ -308,7 +308,7 @@ describe("payment slip printer layout", () => {
     const lines = printedLines(
       formatPaymentSlip({
         ...input,
-        issuer: { venueName: "Charcutería y Bodega La Buena Mesa", nif: "B12345678" },
+        issuer: { venueName: "Delicatessen and Wine Shop The Oak", nif: "B12345678" },
         orderLabel: "Terrace back row table",
         printer,
       }),

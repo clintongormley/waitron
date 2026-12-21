@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /** The dot-size sweep in packages/printing/src/layout.test.ts covers these grid sizes. */
 const SWEPT = { min: 37, max: 77 };
 
-function alta(
+function recordInput(
   overrides: Pick<AltaInput, "IDEmisorFactura" | "NumSerieFactura" | "ImporteTotal">,
 ): AltaInput {
   return {
@@ -14,7 +14,7 @@ function alta(
     FechaExpedicionFactura: new Date("2026-09-14T00:00:00+02:00"),
     NombreRazonEmisor: "Waitron SL",
     TipoFactura: "F2",
-    DescripcionOperacion: "Venta",
+    DescripcionOperacion: "Sale",
     Desglose: [
       {
         ClaveRegimen: "01",
@@ -72,7 +72,7 @@ describe("the grid sizes a real receipt QR can have", () => {
     ],
   ] as const)("%s", (_label, environment, nif, series, amount, squares) => {
     const record = buildAltaRecord(
-      alta({ IDEmisorFactura: nif, NumSerieFactura: series, ImporteTotal: amount }),
+      recordInput({ IDEmisorFactura: nif, NumSerieFactura: series, ImporteTotal: amount }),
     );
     expect(validate(record).filter((issue) => issue.severity === "error")).toEqual([]);
     const size = qrModules(buildQrPayload(record, environment)).length;
@@ -92,7 +92,7 @@ describe("the grid sizes a real receipt QR can have", () => {
    */
   it("bounds the grid size above: the longest accepted link, forced through byte mode", () => {
     const record = buildAltaRecord(
-      alta({
+      recordInput({
         IDEmisorFactura: "B12345674",
         NumSerieFactura: "/".repeat(60),
         ImporteTotal: "-123456789012.34",

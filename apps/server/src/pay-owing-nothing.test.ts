@@ -45,7 +45,7 @@ import "./errors.js";
 // only as checks on that. Driven over HTTP against a venue that files real Veri*Factu records;
 // every case makes its own bill.
 let venue: BillVenue;
-/** A counter zone where an order pays before the kitchen sees it, offering the free Agua too. */
+/** A counter zone where an order pays before the kitchen sees it, offering the free Water too. */
 let counter: ZoneOffers;
 let freeWaterId: string;
 
@@ -62,9 +62,9 @@ useVenueDb({
         .where(eq(categories.name, "Platos"));
       const water = await createProduct(tx, {
         categoryId: category!.id,
-        name: "Agua",
-        customerName: { [venue.cfg.locale]: "Agua del grifo" },
-        kitchenName: "AGUA",
+        name: "Water",
+        customerName: { [venue.cfg.locale]: "Tap water" },
+        kitchenName: "TAP WATER",
         pricingUnit: "each",
         unitPrice: "0.00",
       });
@@ -282,7 +282,7 @@ describe("the card reader on a bill whose every line was given away", () => {
 
   it("leaves a party's unsent dish unsent in a zone that sends before payment, where the same dish with no party is sent once", async () => {
     const ticketZone = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra ticket" })];
+      const [zone] = [await seedZone(tx, { name: "Drinks bar ticket" })];
       const offered = await offerProducts(tx, {
         zone: { zoneId: zone!.id },
         orderStart: "counter",
@@ -313,7 +313,7 @@ describe("the card reader on a bill whose every line was given away", () => {
     }
     await inTx(venue, async (tx) => {
       const table = await createTable(tx, {
-        label: "Mesa ticket",
+        label: "Table ticket",
         zoneId: venue.zoneId,
       });
       await moveBill(

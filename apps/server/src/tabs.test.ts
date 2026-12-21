@@ -110,7 +110,7 @@ interface Seeded {
 async function setupVenue(): Promise<Seeded> {
   await withTransaction(db, (tx) => ensureOperator(tx, OPERATOR));
   await seedVenue(db, {
-    name: "Barra",
+    name: "Drinks bar",
     invoiceLocales: [LOCALE],
   });
   await seedLegacySellingUnits(db);
@@ -141,7 +141,7 @@ async function setupVenue(): Promise<Seeded> {
     });
     const waterProduct = await createProduct(tx, {
       categoryId: drinks.id,
-      name: "Agua",
+      name: "Water",
       pricingUnit: "each",
       unitPrice: "2.00",
     });
@@ -501,7 +501,7 @@ describe("addTabRound per-line note (non-fiscal)", () => {
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
-        { menuItemId: coffeeOffer, quantity: "1", note: "  sin sal  " },
+        { menuItemId: coffeeOffer, quantity: "1", note: "  no salt  " },
       ]),
     );
 
@@ -509,13 +509,13 @@ describe("addTabRound per-line note (non-fiscal)", () => {
       .select({ id: workingOrderLines.id, note: workingOrderLines.note })
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, tabId));
-    expect(line!.note).toBe("sin sal");
+    expect(line!.note).toBe("no salt");
 
     const [item] = await db
       .select({ note: ticketItems.note })
       .from(ticketItems)
       .where(eq(ticketItems.workingOrderLineId, line!.id));
-    expect(item!.note).toBe("sin sal");
+    expect(item!.note).toBe("no salt");
   });
 
   it("stores NULL for an absent note and for a whitespace-only note", async () => {
@@ -819,9 +819,9 @@ describe("readTabLines", () => {
 
   it("carries each line's course + fired/held state for the tab's waiter-fire", async () => {
     const { cfg, coffeeId, waterId, tableId, coffeeOffer, waterOffer } = await setupVenue();
-    const entrantes = await asApp((tx) => createCourse(tx, { name: "Entrantes", displayOrder: 0 }));
-    const desserts = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 1 }));
-    await asApp((tx) => setProductCourse(tx, coffeeId, entrantes.id));
+    const starters = await asApp((tx) => createCourse(tx, { name: "Starters", displayOrder: 0 }));
+    const desserts = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 1 }));
+    await asApp((tx) => setProductCourse(tx, coffeeId, starters.id));
     await asApp((tx) => setProductCourse(tx, waterId, desserts.id));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
@@ -836,10 +836,10 @@ describe("readTabLines", () => {
     const coffeeLine = lines.find((l) => l.productId === coffeeId)!;
     const waterLine = lines.find((l) => l.productId === waterId)!;
     // The earliest course fires on send; a later one is held.
-    expect(coffeeLine.courseId).toBe(entrantes.id);
+    expect(coffeeLine.courseId).toBe(starters.id);
     expect(coffeeLine.firedAt).not.toBeNull();
     expect(waterLine.courseId).toBe(desserts.id);
-    expect(waterLine.course).toEqual({ id: desserts.id, name: "Postres", displayOrder: 1 });
+    expect(waterLine.course).toEqual({ id: desserts.id, name: "Desserts", displayOrder: 1 });
     expect(waterLine.firedAt).toBeNull();
     // Held versus fired is `firedAt`: a held line has a ticket item too, still "queued".
     expect(coffeeLine.state).toBe("queued");
@@ -960,7 +960,7 @@ describe("readTabLines", () => {
         {
           menuItemId: coffeeOffer,
           quantity: "1",
-          note: "sin azúcar",
+          note: "no sugar",
           extras: [{ listId: extraListId, picks: [{ productId: waterId, quantity: 1 }] }],
         },
       ]),
@@ -970,7 +970,7 @@ describe("readTabLines", () => {
     const parent = lines.find((l) => l.productId === coffeeId)!;
     const child = lines.find((l) => l.productId === waterId)!;
     expect(parent).toMatchObject({
-      note: "sin azúcar",
+      note: "no sugar",
       listId: null,
       menuItemId: coffeeOffer,
       parentProductId: null,
@@ -1166,7 +1166,7 @@ describe("listTablesWithState (occupancy)", () => {
   it("reports pendingToServe (unserved tab lines), 0 for a free table, and carries zoneId", async () => {
     const { cfg, coffeeMenuItemId, waterMenuItemId, menuId, categoryId, tableId } =
       await setupVenue();
-    const zone = await asApp((tx) => createZone(tx, { name: "Comedor" }));
+    const zone = await asApp((tx) => createZone(tx, { name: "Dining room" }));
     await asApp(async (tx) => {
       // Through the table definition: `departments.id` and `.created_at` are `$defaultFn` generators.
       const [department] = await tx
@@ -1265,7 +1265,7 @@ describe("addTabRound ring-time course resolution (override ?? product default ?
     // Bread's `courseId: null` is the same as no override: it is null because it has no default.
     const { cfg, coffeeId: steak, waterId: bread, tableId, offerFor } = await setupVenue();
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
-    const c = await asApp((tx) => createCourse(tx, { name: "Principales", displayOrder: 1 }));
+    const c = await asApp((tx) => createCourse(tx, { name: "Main courses", displayOrder: 1 }));
     await asApp((tx) => setProductCourse(tx, steak, c.id));
     const o = await asApp((tx) =>
       addTabRoundWith(tx, cfg, tabId, [
@@ -1280,8 +1280,8 @@ describe("addTabRound ring-time course resolution (override ?? product default ?
   it("a non-null line override WINS over the product's default course", async () => {
     const { cfg, coffeeId: prod, tableId, offerFor } = await setupVenue();
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
-    const def = await asApp((tx) => createCourse(tx, { name: "Entrantes", displayOrder: 0 }));
-    const override = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 2 }));
+    const def = await asApp((tx) => createCourse(tx, { name: "Starters", displayOrder: 0 }));
+    const override = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 2 }));
     await asApp((tx) => setProductCourse(tx, prod, def.id));
     const o = await asApp((tx) =>
       addTabRoundWith(tx, cfg, tabId, [line(offerFor(prod), { courseId: override.id })]),
@@ -1400,14 +1400,14 @@ describe("sent_at: when a line is sent, and what the kitchen was asked to make",
       [coffeeId, true],
       [waterId, true],
     ]);
-    // The ticket's quantity is a count of thousandths off the column: two cafés.
+    // The ticket's quantity is a count of thousandths off the column: two coffees.
     expect(state.map((line) => line.ticket?.quantity ?? null)).toEqual([2000, null]);
   });
 
   it("stamps neither held dish until selected line release, then both", async () => {
     const { cfg, tableId, waterId, coffeeOffer, waterOffer } = await setupVenue();
     await routeToNoPreparation(waterId);
-    const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+    const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
@@ -1451,7 +1451,7 @@ describe("sent_at: when a line is sent, and what the kitchen was asked to make",
   it("stamps a held course's no-route line when its routed line is sent by sendLines", async () => {
     const { cfg, tableId, waterId, coffeeOffer, waterOffer } = await setupVenue();
     await routeToNoPreparation(waterId);
-    const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+    const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
@@ -1468,7 +1468,7 @@ describe("sent_at: when a line is sent, and what the kitchen was asked to make",
   it("sending everything held stamps a held no-route line even when nothing routed is held beside it", async () => {
     const { cfg, tableId, waterId, waterOffer } = await setupVenue();
     await routeToNoPreparation(waterId);
-    const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+    const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
@@ -1486,7 +1486,7 @@ describe("sent_at: when a line is sent, and what the kitchen was asked to make",
   it("sending one held line of a course stamps the course's no-route line only once nothing routed in it is still held", async () => {
     const { cfg, tableId, waterId, coffeeOffer, waterOffer } = await setupVenue();
     await routeToNoPreparation(waterId);
-    const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+    const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
@@ -1643,7 +1643,7 @@ describe("corrections to sent work reach the kitchen as notices, printer or not"
     // The three names differ, so the notice is seen to carry the one a cook reads.
     await db.execute(sql`
       update products
-      set kitchen_name = 'ES coffee de cocina', customer_name = ${JSON.stringify({ es: "ES coffee del cliente" })}
+      set kitchen_name = 'ES kitchen coffee', customer_name = ${JSON.stringify({ es: "ES customer coffee" })}
       where id = ${coffeeId}`);
     await withTransaction(db, republishMenus);
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
@@ -1656,7 +1656,7 @@ describe("corrections to sent work reach the kitchen as notices, printer or not"
     expect(await linesOf(tabId)).toEqual([]);
     // The notice keeps the line's name after the line is gone.
     expect(await noticesAt(ticket.stationId)).toEqual([
-      { kind: "void", lineName: "ES coffee de cocina", quantity: "1.000", wasStarted: true },
+      { kind: "void", lineName: "ES kitchen coffee", quantity: "1.000", wasStarted: true },
     ]);
     // This venue's station has no printer: the notice is the only correction.
     expect(await db.select({ id: printJobs.id }).from(printJobs)).toEqual([]);
@@ -1693,7 +1693,7 @@ describe("corrections to sent work reach the kitchen as notices, printer or not"
 
     await asApp((tx) => cancelLine(tx, cfg, tabId, 1, "1"));
 
-    // The café at 1.50 for two dishes, and its extra at 0.50, two per dish, for four: each column
+    // The coffee at 1.50 for two dishes, and its extra at 0.50, two per dish, for four: each column
     // in its own scale, quantities in thousandths and money in cents.
     expect(await linesOf(tabId)).toEqual([
       expect.objectContaining({ lineNo: 1, quantity: 2000, lineTotal: 300 }),
@@ -1877,7 +1877,7 @@ describe("recorded lines can be sent after sold out but not archival", () => {
   it("refuses selected held line release when its extra was archived", async () => {
     const { cfg, tableId, coffeeId, waterId, coffeeOffer } = await setupVenue();
     const listId = await asApp((tx) => attachExtras(tx, coffeeId, waterId));
-    const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+    const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
     const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
     await asApp((tx) =>
       addTabRound(tx, cfg, tabId, [
@@ -1948,7 +1948,7 @@ async function ticketRow(tabId: string, lineNo: number) {
   return row ?? null;
 }
 
-/** A tab with `quantity` cafés fired to the default station (one line under `addGroupedTabRound`). */
+/** A tab with `quantity` coffees fired to the default station (one line under `addGroupedTabRound`). */
 async function tabWithFiredCoffee(quantity = "1", add = addTabRound) {
   const venue = await setupVenue();
   const { cfg, tableId, coffeeOffer } = venue;
@@ -2025,7 +2025,7 @@ describe("editing a line the kitchen has and has not started", () => {
       ),
     );
 
-    // The first café at the 1.50 it was sold at; the second at today's 1.75.
+    // The first coffee at the 1.50 it was sold at; the second at today's 1.75.
     expect(await linesOf(tabId)).toEqual([
       expect.objectContaining({ lineNo: 1, quantity: 1000, lineTotal: 150 }),
       expect.objectContaining({ lineNo: 2, quantity: 1000, lineTotal: 175 }),
@@ -2627,7 +2627,7 @@ describe("editing a line the kitchen has and has not started", () => {
         cfg,
         tabId,
         1,
-        { portionLineNos: [], note: "tibio", quantity: "2" },
+        { portionLineNos: [], note: "lukewarm", quantity: "2" },
         await revisionOf(tabId),
         OPERATOR,
       ),
@@ -2642,7 +2642,7 @@ describe("editing a line the kitchen has and has not started", () => {
     ]);
     for (const lineNo of [1, 2]) {
       const item = await ticketRow(tabId, lineNo);
-      expect(item).toMatchObject({ note: "tibio", quantity: 1000 });
+      expect(item).toMatchObject({ note: "lukewarm", quantity: 1000 });
       expect(item!.firedAt).not.toBeNull();
     }
     expect((await ticketRow(tabId, 1))!.id).not.toBe(ticket.id);
@@ -2691,7 +2691,7 @@ describe("editing a line the kitchen has and has not started", () => {
         OPERATOR,
       ),
     );
-    // The stored café and its extra as sold; the second café new, its extra at today's 0.80.
+    // The stored coffee and its extra as sold; the second coffee new, its extra at today's 0.80.
     expect(await linesOf(tabId)).toEqual([
       expect.objectContaining({ lineNo: 1, parentLineId: null, lineTotal: 150 }),
       expect.objectContaining({ lineNo: 2, lineTotal: 50 }),
@@ -2838,7 +2838,7 @@ describe("editing a line the kitchen has and has not started", () => {
   });
 
   describe("one save changes every dish of a sent row, and only raises its count", () => {
-    /** A tab opened with two identical cafés, sent, at lines 1 and 2, each its own portion. */
+    /** A tab opened with two identical coffees, sent, at lines 1 and 2, each its own portion. */
     async function tabWithTwoSentCoffees() {
       const venue = await setupVenue();
       const { cfg, tableId, coffeeOffer } = venue;
@@ -2954,7 +2954,7 @@ describe("editing a line the kitchen has and has not started", () => {
       const { cfg, tableId, coffeeId, waterId, coffeeOffer, waterOffer } = await setupVenue();
       const listId = await asApp((tx) => attachExtras(tx, coffeeId, waterId));
       const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
-      // 1 and 2 the row's cafés; 3 a water; 4 a café with an extra at 5; 6 a café with a note.
+      // 1 and 2 the row's coffees; 3 a water; 4 a coffee with an extra at 5; 6 a coffee with a note.
       await asApp((tx) =>
         addTabRound(tx, cfg, tabId, [
           { menuItemId: coffeeOffer, quantity: "1" },
@@ -3078,8 +3078,8 @@ async function firedByLine(orderId: string): Promise<[number, boolean | null][]>
 async function tabWithFiredMains() {
   const venue = await setupVenue();
   const { cfg, coffeeId, waterId, tableId, coffeeOffer, waterOffer } = venue;
-  const starters = await asApp((tx) => createCourse(tx, { name: "Entrantes", displayOrder: 1 }));
-  const mains = await asApp((tx) => createCourse(tx, { name: "Principales", displayOrder: 2 }));
+  const starters = await asApp((tx) => createCourse(tx, { name: "Starters", displayOrder: 1 }));
+  const mains = await asApp((tx) => createCourse(tx, { name: "Main courses", displayOrder: 2 }));
   await asApp((tx) => setProductCourse(tx, waterId, starters.id));
   await asApp((tx) => setProductCourse(tx, coffeeId, mains.id));
   const { tabId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
@@ -3102,7 +3102,7 @@ async function tabWithFiredMains() {
   return { ...venue, tabId, waterLineId: water!.id, coffeeLineId: coffeeLine!.id };
 }
 
-/** A tab whose only round was held: one café, with a held ticket item and nothing sent. */
+/** A tab whose only round was held: one coffee, with a held ticket item and nothing sent. */
 async function tabWithHeldCoffee() {
   const venue = await setupVenue();
   const { cfg, tableId, coffeeOffer } = venue;
@@ -3154,7 +3154,7 @@ describe("new work an edit adds reaches the kitchen as a round's would", () => {
         cfg,
         tabId,
         2,
-        { portionLineNos: [], note: "tibio", quantity: "2" },
+        { portionLineNos: [], note: "lukewarm", quantity: "2" },
         await revisionOf(tabId),
         OPERATOR,
       ),
@@ -3175,7 +3175,12 @@ describe("new work an edit adds reaches the kitchen as a round's would", () => {
       operatorId: OPERATOR,
       lines: [
         { workingOrderLineId: waterLineId, menuItemId: waterOffer, quantity: "1" },
-        { workingOrderLineId: coffeeLineId, menuItemId: coffeeOffer, quantity: "1", note: "tibio" },
+        {
+          workingOrderLineId: coffeeLineId,
+          menuItemId: coffeeOffer,
+          quantity: "1",
+          note: "lukewarm",
+        },
         { menuItemId: coffeeOffer, quantity: "1" },
       ],
       revision: await revisionOf(tabId),
@@ -3233,12 +3238,12 @@ describe("new work an edit adds reaches the kitchen as a round's would", () => {
   });
 });
 
-/** Two open bills of one party: `tabId` with a café line of 3 and a held one in a course,
- * `otherId` with one café line. */
+/** Two open bills of one party: `tabId` with a coffee line of 3 and a held one in a course,
+ * `otherId` with one coffee line. */
 async function twoTabs() {
   const venue = await setupVenue();
   const { cfg, tableId, coffeeOffer } = venue;
-  const course = await asApp((tx) => createCourse(tx, { name: "Postres", displayOrder: 3 }));
+  const course = await asApp((tx) => createCourse(tx, { name: "Desserts", displayOrder: 3 }));
   const { tabId, partyId } = await asApp((tx) => openPartyTab(tx, cfg, { tableId }));
   const otherId: string = randomUUID();
   await asApp(async (tx) => {
@@ -3261,7 +3266,7 @@ async function twoTabs() {
 }
 type Tabs = Awaited<ReturnType<typeof twoTabs>>;
 
-/** A party's tab at a table of its own, with 3 cafés fired. */
+/** A party's tab at a table of its own, with 3 coffees fired. */
 async function partyTab(add = addTabRound) {
   const venue = await setupVenue();
   const { cfg, tableId, coffeeOffer } = venue;
@@ -3333,7 +3338,7 @@ describe("every write to an open order's lines counts on its revision, a served 
         { workingOrderLineId: lines[0]!.id, menuItemId: coffeeOffer, quantity: "3" },
         { workingOrderLineId: lines[1]!.id, menuItemId: coffeeOffer, quantity: "1" },
       ],
-      label: "Ventana",
+      label: "Window",
       revision: copy,
     });
 
@@ -3342,7 +3347,7 @@ describe("every write to an open order's lines counts on its revision, a served 
       .select({ label: workingOrders.label })
       .from(workingOrders)
       .where(eq(workingOrders.id, tabId));
-    expect(order!.label).toBe("Ventana");
+    expect(order!.label).toBe("Window");
   });
 });
 
@@ -3493,8 +3498,8 @@ describe("the kitchen screen and the expo board are told which lines were sold i
         });
       await dish("Croquette", null, "1.50");
       await dish("Gilda", seededEach!.id, "2.00");
-      await dish("Pulpo", kg!.id, "40.00");
-      await dish("Almendras", gram!.id, "0.05");
+      await dish("Octopus", kg!.id, "40.00");
+      await dish("Almonds", gram!.id, "0.05");
       await dish("Bread", lookalike!.id, "1.00");
       return (await offerProducts(tx, { zone: "tables" })).offerFor;
     });
@@ -3508,8 +3513,8 @@ describe("the kitchen screen and the expo board are told which lines were sold i
       addGroupedTabRound(tx, cfg, tabId, [
         { menuItemId: offerFor(productIds.get("Croquette")!), quantity: "2" },
         { menuItemId: offerFor(productIds.get("Gilda")!), quantity: "2" },
-        { menuItemId: offerFor(productIds.get("Pulpo")!), quantity: "0.5" },
-        { menuItemId: offerFor(productIds.get("Almendras")!), quantity: "200" },
+        { menuItemId: offerFor(productIds.get("Octopus")!), quantity: "0.5" },
+        { menuItemId: offerFor(productIds.get("Almonds")!), quantity: "200" },
         { menuItemId: offerFor(productIds.get("Bread")!), quantity: "2" },
       ]),
     );
@@ -3524,8 +3529,8 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     expect(group!.items.map((item) => [item.name, item.soldInEach])).toEqual([
       ["Croquette", true],
       ["Gilda", true],
-      ["Pulpo", false],
-      ["Almendras", false],
+      ["Octopus", false],
+      ["Almonds", false],
       ["Bread", false],
     ]);
   });
@@ -3537,8 +3542,8 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     expect(items.map((item) => [item.name, item.soldInEach])).toEqual([
       ["Croquette", true],
       ["Gilda", true],
-      ["Pulpo", false],
-      ["Almendras", false],
+      ["Octopus", false],
+      ["Almonds", false],
       ["Bread", false],
     ]);
   });
@@ -3554,8 +3559,8 @@ describe("the kitchen screen and the expo board are told which lines were sold i
     const notices = await asApp((tx) => listStationNotices(tx, stationId));
     expect(notices.map((notice) => [notice.kind, notice.lineName, notice.soldInEach])).toEqual([
       ["void", "Bread", false],
-      ["void", "Almendras", false],
-      ["void", "Pulpo", false],
+      ["void", "Almonds", false],
+      ["void", "Octopus", false],
       ["void", "Gilda", true],
       ["void", "Croquette", true],
     ]);

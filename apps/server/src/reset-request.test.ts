@@ -99,7 +99,7 @@ const BUNDLE: MirrorBundle = {
     nodeId: PRIMARY_NODE_ID,
   },
   taxpayer: { country: "ES", taxId: "80000001K" },
-  primaryNode: { name: "Caja 1", filingModule: "fiscal-verifactu", taxModule: null },
+  primaryNode: { name: "Box 1", filingModule: "fiscal-verifactu", taxModule: null },
   environment: "preproduction",
   boxHostname: "waitron.local",
   boxCaPem: MAIN_AUTHORITY.caCertPem,
@@ -675,7 +675,7 @@ describe("runStagedReset", () => {
         const store = await openVenueDatabase(box.venueDir);
         try {
           await seedVenueSettings(store.venue, {
-            name: "Sala principal",
+            name: "Main room",
             invoiceLocales: ["es-ES"],
           });
           await seedBusinessDay(store.venue, {});

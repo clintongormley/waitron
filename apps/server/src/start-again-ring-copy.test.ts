@@ -60,7 +60,7 @@ const SUMUP = {
 const BUNDLE: Omit<MirrorBundle, "reservedIdentity"> = {
   designated: { nodeId: PRIMARY_NODE_ID },
   taxpayer: { country: "ES", taxId: "80000001K" },
-  primaryNode: { name: "Caja 1", filingModule: "fiscal-verifactu", taxModule: null },
+  primaryNode: { name: "Box 1", filingModule: "fiscal-verifactu", taxModule: null },
   environment: "preproduction",
   boxHostname: "waitron.local",
   boxCaPem: MAIN_AUTHORITY.caCertPem,

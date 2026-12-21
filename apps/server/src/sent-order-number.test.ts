@@ -13,6 +13,7 @@ import { moveBill } from "./testing/move-bill-fixture.js";
 
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import {
+  BEER,
   OPERATOR,
   billRow,
   commandFor,
@@ -33,7 +34,7 @@ import "./errors.js";
 // ticket_items.sent_order_number: the number of the order a dish the kitchen had seen left.
 let v: PartyVenue;
 let cheese: { listId: string; productId: string };
-/** The tables zone's offers, made again once the Caña offers a Cheese extra. */
+/** The tables zone's offers, made again once the beer offers a Cheese extra. */
 let offers: ZoneOffers;
 let madeHereCfg: PartyVenue["cfg"];
 useVenueDb({
@@ -43,15 +44,15 @@ useVenueDb({
   setup: async (db) => {
     v = await setupPartyVenue(db);
     const { listId, productIds } = await inTx(v, (tx) =>
-      addExtras(tx, v.cfg, v.productId("Caña"), [
-        { name: "Cheese", customerName: "Queso extra", kitchenName: "QUESO", maxQuantity: 2 },
+      addExtras(tx, v.cfg, v.productId(BEER), [
+        { name: "Cheese", customerName: "Extra cheese", kitchenName: "ADD CHEESE", maxQuantity: 2 },
       ]),
     );
     cheese = { listId, productId: productIds[0]! };
     // At a station of its own, the Cheese has a kitchen item of its own rather than riding on the
-    // Caña's.
+    // beer's.
     const cheeseStation = await inTx(v, async (tx) => {
-      const { id: stationId } = await createStation(tx, { name: "Quesos" });
+      const { id: stationId } = await createStation(tx, { name: "Cheeses" });
       await setRoutingCell(
         tx,
         { row: { kind: "product", productId: cheese.productId }, zoneId: null },
@@ -230,7 +231,7 @@ async function holdTicketPrinted(billId: string) {
 
 describe("the order number a moved dish was sent under", () => {
   it("is recorded on a merged bill's sent dishes, and the first one is kept through a second merge", async () => {
-    const { partyId, bills } = await party("Mesa sent 1", 3);
+    const { partyId, bills } = await party("Table sent 1", 3);
     const [b26, b27, b28] = bills as [string, string, string];
     await send(partyId, b27, [{ name: "Paella" }], "fire");
     await send(partyId, b28, [{ name: "Burger" }], "fire");
@@ -251,7 +252,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is recorded on the part of a sent line transferred, not on the part kept", async () => {
-    const { partyId, bills } = await party("Mesa sent 2", 2);
+    const { partyId, bills } = await party("Table sent 2", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b28, [{ name: "Burger", quantity: "3" }], "fire", v.cfg, "grouped");
     const n28 = await numberOf(b28);
@@ -263,7 +264,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("keeps the first number when part of an already moved dish moves on", async () => {
-    const { partyId, bills } = await party("Mesa sent 3", 3);
+    const { partyId, bills } = await party("Table sent 3", 3);
     const [b26, b27, b28] = bills as [string, string, string];
     await send(partyId, b28, [{ name: "Burger", quantity: "2" }], "fire", v.cfg, "grouped");
     const n28 = await numberOf(b28);
@@ -276,7 +277,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is recorded on the dishes a split puts on a new bill, whole lines and parts", async () => {
-    const { partyId, bills } = await party("Mesa sent 4", 1);
+    const { partyId, bills } = await party("Table sent 4", 1);
     const [b28] = bills as [string];
     await send(
       partyId,
@@ -310,7 +311,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is not recorded on a held dish whose HOLD ticket never printed", async () => {
-    const { partyId, bills } = await party("Mesa sent 5", 3);
+    const { partyId, bills } = await party("Table sent 5", 3);
     const [b26, b27, b28] = bills as [string, string, string];
     await send(
       partyId,
@@ -332,7 +333,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is recorded on a held dish whose HOLD ticket printed", async () => {
-    const { partyId, bills } = await party("Mesa sent 6", 3);
+    const { partyId, bills } = await party("Table sent 6", 3);
     const [b26, b27, b28] = bills as [string, string, string];
     await send(
       partyId,
@@ -356,7 +357,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is not recorded when part of a sent line is split off within its own order", async () => {
-    const { bills } = await party("Mesa sent 7", 1);
+    const { bills } = await party("Table sent 7", 1);
     const [b28] = bills as [string];
     const partyId = (await billRow(v, b28)).partyId!;
     await send(partyId, b28, [{ name: "Burger", quantity: "2" }], "fire", v.cfg, "grouped");
@@ -373,34 +374,27 @@ describe("the order number a moved dish was sent under", () => {
   // A part of a dish with extras cannot move to another bill (`tab.transfer_modifier_line`), so
   // extras change order only as whole lines.
   it("is recorded on a moved dish's extras too", async () => {
-    const { partyId, bills } = await party("Mesa sent 8", 3);
+    const { partyId, bills } = await party("Table sent 8", 3);
     const [b26, b27, b28] = bills as [string, string, string];
-    await send(
-      partyId,
-      b28,
-      [{ name: "Caña", quantity: "2", cheese: 1 }],
-      "fire",
-      v.cfg,
-      "grouped",
-    );
-    await send(partyId, b27, [{ name: "Caña", cheese: 1 }], "fire");
+    await send(partyId, b28, [{ name: BEER, quantity: "2", cheese: 1 }], "fire", v.cfg, "grouped");
+    await send(partyId, b27, [{ name: BEER, cheese: 1 }], "fire");
     const n27 = await numberOf(b27);
     const n28 = await numberOf(b28);
 
-    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, "Caña") }]);
+    await transfer(partyId, b28, b27, [{ lineNo: lineOf(b28, BEER) }]);
     await merge(partyId, b26, b27);
 
     expect(kitchenItems(b26)).toEqual([
-      { name: "Caña", quantity: 1000, sent: n27 },
+      { name: BEER, quantity: 1000, sent: n27 },
       { name: "Cheese", quantity: 1000, sent: n27 },
-      { name: "Caña", quantity: 2000, sent: n28 },
+      { name: BEER, quantity: 2000, sent: n28 },
       { name: "Cheese", quantity: 2000, sent: n28 },
     ]);
   });
 
   // A made-here item is never printed and no kitchen screen shows it, so it has no kitchen paper.
   it("is not recorded on a made-here item when its bill merges", async () => {
-    const { partyId, bills } = await party("Mesa sent 10", 2);
+    const { partyId, bills } = await party("Table sent 10", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b28, [{ name: "Burger" }], "fire");
     await send(partyId, b28, [{ name: "Red wine bottle" }], "fire", madeHereCfg);
@@ -416,7 +410,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is not recorded on the part of a made-here line transferred", async () => {
-    const { partyId, bills } = await party("Mesa sent 11", 2);
+    const { partyId, bills } = await party("Table sent 11", 2);
     const [b27, b28] = bills as [string, string];
     await send(
       partyId,
@@ -435,7 +429,7 @@ describe("the order number a moved dish was sent under", () => {
   });
 
   it("is recorded as the counter order's number when a sent counter order moved to a table is merged into its bill", async () => {
-    const movedTable = await v.table("Mesa sent 9");
+    const movedTable = await v.table("Table sent 9");
     const { partyId, tabId } = await seat(v, movedTable);
     await send(partyId, tabId, [{ name: "Paella" }], "fire");
     const counter = await counterOrder(v, "Burger");
@@ -494,13 +488,13 @@ describe("the order number a moved dish was sent under", () => {
 
 describe("the order number an edited dish was sent under", () => {
   it("is kept when a moved dish is edited and sent again", async () => {
-    const { partyId, bills } = await party("Mesa edit 1", 2);
+    const { partyId, bills } = await party("Table edit 1", 2);
     const [b27, b28] = bills as [string, string];
     await send(partyId, b28, [{ name: "Burger" }], "fire");
     const n28 = await numberOf(b28);
     await merge(partyId, b27, b28);
 
-    await editNote(b27, "Burger", "sin cebolla");
+    await editNote(b27, "Burger", "no onion");
 
     expect(kitchenItems(b27)).toEqual([{ name: "Burger", quantity: 1000, sent: n28 }]);
     const former = await inTx(v, (tx) => readFormerNumbers(tx, [b27]));
@@ -508,37 +502,37 @@ describe("the order number an edited dish was sent under", () => {
   });
 
   it("is kept on the extras of a moved dish that is edited", async () => {
-    const { partyId, bills } = await party("Mesa edit 2", 2);
+    const { partyId, bills } = await party("Table edit 2", 2);
     const [b27, b28] = bills as [string, string];
-    await send(partyId, b28, [{ name: "Caña", cheese: 1 }], "fire");
+    await send(partyId, b28, [{ name: BEER, cheese: 1 }], "fire");
     const n28 = await numberOf(b28);
     await merge(partyId, b27, b28);
 
-    await editNote(b27, "Caña", "bien fría");
+    await editNote(b27, BEER, "extra cold");
 
     expect(kitchenItems(b27)).toEqual([
-      { name: "Caña", quantity: 1000, sent: n28 },
+      { name: BEER, quantity: 1000, sent: n28 },
       { name: "Cheese", quantity: 1000, sent: n28 },
     ]);
   });
 
   it("is not given to an edited dish that never moved", async () => {
-    const { partyId, bills } = await party("Mesa edit 3", 1);
+    const { partyId, bills } = await party("Table edit 3", 1);
     const [b28] = bills as [string];
     await send(partyId, b28, [{ name: "Burger" }], "fire");
 
-    await editNote(b28, "Burger", "sin cebolla");
+    await editNote(b28, "Burger", "no onion");
 
     expect(kitchenItems(b28)).toEqual([{ name: "Burger", quantity: 1000, sent: null }]);
   });
 
   it("stays the first number when an edited moved dish moves again", async () => {
-    const { partyId, bills } = await party("Mesa edit 4", 3);
+    const { partyId, bills } = await party("Table edit 4", 3);
     const [b26, b27, b28] = bills as [string, string, string];
     await send(partyId, b28, [{ name: "Burger" }], "fire");
     const n28 = await numberOf(b28);
     await merge(partyId, b27, b28);
-    await editNote(b27, "Burger", "sin cebolla");
+    await editNote(b27, "Burger", "no onion");
 
     await merge(partyId, b26, b27);
 
@@ -546,38 +540,38 @@ describe("the order number an edited dish was sent under", () => {
   });
 
   it("is kept on a sent extra when the editing device makes extras at that station on the spot", async () => {
-    const { partyId, bills } = await party("Mesa edit 5", 2);
+    const { partyId, bills } = await party("Table edit 5", 2);
     const [b27, b28] = bills as [string, string];
-    await send(partyId, b28, [{ name: "Caña", cheese: 1 }], "fire");
+    await send(partyId, b28, [{ name: BEER, cheese: 1 }], "fire");
     const n28 = await numberOf(b28);
     await merge(partyId, b27, b28);
     expect(madeHereOf(b27, "Cheese")).toEqual([false]);
 
-    await editNote(b27, "Caña", "bien fría", madeHereCfg);
+    await editNote(b27, BEER, "extra cold", madeHereCfg);
 
-    expect(madeHereOf(b27, "Caña")).toEqual([false]);
+    expect(madeHereOf(b27, BEER)).toEqual([false]);
     expect(madeHereOf(b27, "Cheese")).toEqual([false]);
     expect(kitchenItems(b27)).toEqual([
-      { name: "Caña", quantity: 1000, sent: n28 },
+      { name: BEER, quantity: 1000, sent: n28 },
       { name: "Cheese", quantity: 1000, sent: n28 },
     ]);
   });
 
   it("is not given to a new extra that the editing device makes on the spot", async () => {
-    const { partyId, bills } = await party("Mesa edit 6", 2);
+    const { partyId, bills } = await party("Table edit 6", 2);
     const [b27, b28] = bills as [string, string];
-    await send(partyId, b28, [{ name: "Caña" }], "fire");
+    await send(partyId, b28, [{ name: BEER }], "fire");
     const n28 = await numberOf(b28);
     await merge(partyId, b27, b28);
 
-    await editNote(b27, "Caña", "bien fría", madeHereCfg, [
+    await editNote(b27, BEER, "extra cold", madeHereCfg, [
       { listId: cheese.listId, picks: [{ productId: cheese.productId, quantity: 1 }] },
     ]);
 
-    expect(madeHereOf(b27, "Caña")).toEqual([false]);
+    expect(madeHereOf(b27, BEER)).toEqual([false]);
     expect(madeHereOf(b27, "Cheese")).toEqual([true]);
     expect(kitchenItems(b27)).toEqual([
-      { name: "Caña", quantity: 1000, sent: n28 },
+      { name: BEER, quantity: 1000, sent: n28 },
       { name: "Cheese", quantity: 1000, sent: null },
     ]);
   });

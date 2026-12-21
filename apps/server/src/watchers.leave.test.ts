@@ -56,7 +56,7 @@ describe("what takes a paid table bill's dishes off today's kitchen screens", ()
     const v = await setupPartyVenue(suite.db);
     const stationId = await kitchenStationId(v);
     await seedSessionDevice(suite.db);
-    const { partyId, tabId } = await seat(v, await v.table("Mesa 1"));
+    const { partyId, tabId } = await seat(v, await v.table("Table 1"));
     await orderForParty(v, partyId, ["Burger"], tabId);
     await pay(v, tabId, "12.00");
 
@@ -77,7 +77,7 @@ describe("what takes a paid table bill's dishes off today's kitchen screens", ()
     const v = await setupPartyVenue(suite.db);
     const stationId = await kitchenStationId(v);
     await seedSessionDevice(suite.db);
-    const { partyId, tabId } = await seat(v, await v.table("Mesa 2"));
+    const { partyId, tabId } = await seat(v, await v.table("Table 2"));
     await orderForParty(v, partyId, ["Burger"], tabId);
     await takeBillPayment(
       { admission: testTradingAdmission(), db: v.db, backend: v.backend, clock: v.clock },
