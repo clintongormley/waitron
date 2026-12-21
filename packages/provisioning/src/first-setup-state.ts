@@ -579,7 +579,6 @@ export function createFirstSetupStore(options: {
           case "edit":
             if (
               state.status !== "claimed" ||
-              state.frozen.configurationImport ||
               state.frozen.modules.some((module) => module.request !== null)
             )
               conflict();

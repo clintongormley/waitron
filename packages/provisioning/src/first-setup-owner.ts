@@ -52,6 +52,8 @@ export interface PublicFirstSetupState {
   status: FirstSetupState["status"];
   consumptionIntent: boolean;
   environment: FirstSetupFrozen["environment"];
+  configurationImport?: true;
+  newTaxpayer?: boolean;
   venue: Omit<VenueRequest, "admin"> & {
     admin: Omit<VenueRequest["admin"], "pinHash" | "passwordHash">;
   };
@@ -95,6 +97,10 @@ export function publicFirstSetupState(state: FirstSetupState): PublicFirstSetupS
     status: state.status,
     consumptionIntent: state.consumptionIntent,
     environment: state.frozen.environment,
+    ...(state.frozen.configurationImport && {
+      configurationImport: true as const,
+      newTaxpayer: state.frozen.configurationImport.newTaxpayer,
+    }),
     venue: structuredClone({ ...state.frozen.request, admin }),
     modules: state.frozen.modules.map(({ module, version }) => ({ module, version })),
   };
@@ -209,7 +215,8 @@ export function createFirstSetupOwner(options: OwnerOptions) {
       if (edit && prior) {
         if (
           prior.environment !== frozen.environment ||
-          frozen.configurationImport ||
+          prior.configurationImport?.digest !== frozen.configurationImport?.digest ||
+          prior.configurationImport?.newTaxpayer !== frozen.configurationImport?.newTaxpayer ||
           prior.request.fiscalTerritory !== request.fiscalTerritory ||
           prior.modules.length !== frozen.modules.length ||
           prior.modules.some(

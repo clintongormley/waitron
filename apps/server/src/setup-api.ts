@@ -113,8 +113,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
           ) {
             await assertNoStartAgainDeletion(deps.firstFiscal.roots.venueDir);
             const state = await deps.firstFiscal.owner.authorize(firstFiscalOwner(c));
-            if (state.status !== "claimed" || state.frozen.configurationImport)
-              throw new AppError("setup.attempt_conflict", {});
+            if (state.status !== "claimed") throw new AppError("setup.attempt_conflict", {});
           } else await firstSetup.assertOtherAllowed();
           await next();
           return c.res;

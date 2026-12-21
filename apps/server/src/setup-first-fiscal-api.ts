@@ -486,13 +486,7 @@ export function mountSetupFirstFiscalApi(
       if (edit && (await host.store.read()) === null)
         throw new AppError("setup.attempt_conflict", {});
       const current = edit && (await host.owner.authorize(edit));
-      if (
-        current &&
-        (body.configurationImport ||
-          current.frozen.configurationImport ||
-          current.status !== "claimed")
-      )
-        throw new AppError("setup.attempt_conflict", {});
+      if (current && current.status !== "claimed") throw new AppError("setup.attempt_conflict", {});
       const cloudSignIn =
         deps.devMode === true && deps.environment === "preproduction"
           ? deps.cloudSignIn
@@ -530,13 +524,16 @@ export function mountSetupFirstFiscalApi(
       const { pinHash: _, passwordHash: __, ...normalized } = venue.admin;
       void _;
       void __;
+      const intent = {
+        configurationImport: body.configurationImport === true,
+        newTaxpayer: body.newTaxpayer === true,
+      };
       const result = heldAdmin
-        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue }, edit)
+        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue, ...intent }, edit)
         : await host.owner.claimFirstSetup({
             environment,
             request: { ...venue, admin: { ...normalized, password, pin } },
-            configurationImport: body.configurationImport === true,
-            newTaxpayer: body.newTaxpayer === true,
+            ...intent,
           });
       if (edit) {
         host.evidence.invalidate(edit.attemptId);
