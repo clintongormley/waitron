@@ -3547,6 +3547,7 @@ export class TillApp extends LitElement {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
+      billPaying: () => app.billPaying,
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -6744,7 +6745,7 @@ export class TillApp extends LitElement {
         @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() => this.#opening.findBill()}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
-        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#wholePay.openFoundPay(event.detail.workingOrderId, event.detail.check)}
+        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#opening.openFoundPay(event.detail.workingOrderId, event.detail.check)}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => this.#opening.closeWindow(event.detail)}
         @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}

@@ -148,6 +148,7 @@ export class TillFindBillDialog extends LitElement {
 
   @property({ attribute: false }) bill: BillLookupRow | null = null;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) sending = false;
   @property({ type: Boolean }) unconfirmed = false;
   /** Pay's card on the bill may have been charged: Defer payment and Reopen bill are greyed until
    * the reader answers a Charge. */
@@ -429,7 +430,14 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #openPlaces(): void {
-    if (!this.isConnected || !this.active || this.busy || this.unconfirmed || this.cardUnanswered)
+    if (
+      !this.isConnected ||
+      !this.active ||
+      this.busy ||
+      this.sending ||
+      this.unconfirmed ||
+      this.cardUnanswered
+    )
       return;
     this.choosingPlace = true;
     this.shownReopenRefusal = null;
@@ -513,9 +521,9 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("deferred_close.title")}
-                      .disabled=${this.busy || this.cardUnanswered}
+                      .disabled=${this.busy || this.sending || this.cardUnanswered}
                       @click=${() => {
-                        if (!this.cardUnanswered) this.#back({ deferred: true });
+                        if (!this.sending && !this.cardUnanswered) this.#back({ deferred: true });
                       }}
                       ><wt-icon slot="leading" name="card-clock"></wt-icon
                     ></wt-choice-tile>`
@@ -529,7 +537,7 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("split.action")}
-                      .disabled=${this.busy || this.unconfirmed || this.cardUnanswered}
+                      .disabled=${this.busy || this.sending || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#openPlaces()}
                       ><wt-icon slot="leading" name="menu-map"></wt-icon
                     ></wt-choice-tile>`

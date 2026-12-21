@@ -34,6 +34,7 @@ import {
   reviewItems,
   shell,
   skipGuestBill,
+  splitAmong,
   stubApi,
   tableOrder,
   takeBillPaymentFromDialog,
@@ -907,20 +908,21 @@ it("Pay asked for a bill other than the window's does not open", async () => {
   expect(pay(el)).toBeNull();
 });
 
+const unconfirmedClock: StaffNotice = {
+  owner: "box-clock",
+  key: "clock.unconfirmed",
+  code: "clock.unconfirmed",
+  severity: "error",
+  params: { agreed: 1, cause: "start" },
+};
+
 it("Pay does not open while the box waits for its time to be confirmed, and the paused notice shows instead", async () => {
-  const UNCONFIRMED: StaffNotice = {
-    owner: "box-clock",
-    key: "clock.unconfirmed",
-    code: "clock.unconfirmed",
-    severity: "error",
-    params: { agreed: 1, cause: "start" },
-  };
   let notices: StaffNotice[] = [];
   const getDeviceEquipment = vi.fn(async () => ({ roles: [], notices }));
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => void vi.useRealTimers());
   const { el } = await findBill([], {}, { getDeviceEquipment });
-  notices = [UNCONFIRMED];
+  notices = [unconfirmedClock];
   await vi.advanceTimersByTimeAsync(15_000);
   await flush(el);
 
@@ -3841,3 +3843,65 @@ it.each(
     );
   },
 );
+
+it("Find a bill retries a lost cash share on S/101 with the same submission id", async () => {
+  await pageAt(1280, 800);
+  onTestFinished(resetPage);
+  let notices: StaffNotice[] = [];
+  const getDeviceEquipment = vi.fn(async () => ({ roles: [], notices }));
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => void vi.useRealTimers());
+  const row = { ...found, total: "120.00", stillOwed: "120.00" };
+  const balance = { ...owing, total: row.total, outstanding: row.total };
+  const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const getFindBill = vi.fn().mockResolvedValue({ ...row, collectionStatus: null });
+  const { el } = await findBill(
+    [],
+    { capabilities: [...readerTill.capabilities, "take-orders", "close-deferred"] },
+    {
+      listOnly: true,
+      getDeviceEquipment,
+      getFindBill,
+      listBills: vi.fn().mockResolvedValue(listPage([row])),
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
+      takeBillPayment,
+    },
+  );
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  await splitAmong(el, 2);
+  await type(el, "tendered", "60");
+  await takeBillPaymentFromDialog(el);
+  await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+  const original = takeBillPayment.mock.calls[0]![1];
+  expect(original).toMatchObject({ method: "cash", shareOf: 2, submissionId: expect.any(String) });
+  getFindBill.mockResolvedValue({
+    ...row,
+    partyClosed: true,
+    close: {
+      revision: 8,
+      total: row.total,
+      invoiceType: "F2",
+      recipient: null,
+      receiptLanguage: "en",
+    },
+  });
+  await closeBillPay(el);
+  notices = [unconfirmedClock];
+  await vi.advanceTimersByTimeAsync(15_000);
+  await flush(el);
+  await reopen(el);
+  for (const selector of ["[data-close-deferred]", "[data-reopen-bill]"]) {
+    expect(
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(selector)
+        ?.disabled,
+    ).toBe(true);
+  }
+  const sends = takeBillPayment.mock.calls.length;
+  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+  await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+  expect(windowOf(el)?.behindPay).toBe(true);
+  await press(el, "[data-pay-confirm]");
+  await expect.poll(() => takeBillPayment.mock.calls[sends]?.[1]).toEqual(original);
+});

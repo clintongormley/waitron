@@ -428,16 +428,20 @@ export class BillPaymentChecks {
 
   #billPays = 0;
 
+  billPaymentSending(billId: string): boolean {
+    return this.host.paymentsOut.has(billId);
+  }
+
   billPaymentHeld(billId: string): boolean {
     return (
       this.host.unansweredPayments.get(billId)?.unconfirmed === true ||
-      this.host.paymentsOut.has(billId)
+      this.billPaymentSending(billId)
     );
   }
 
   holdRefusal(billId: string): StringKey | null {
     if (!this.billPaymentHeld(billId)) return null;
-    if (this.host.paymentsOut.has(billId)) return "bill_pay.sending";
+    if (this.billPaymentSending(billId)) return "bill_pay.sending";
     return this.host.handheldMode
       ? "bill_pay.unconfirmed_elsewhere_handheld"
       : "bill_pay.unconfirmed_elsewhere";
