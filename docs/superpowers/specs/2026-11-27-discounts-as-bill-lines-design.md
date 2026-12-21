@@ -269,8 +269,8 @@ transferred to a new bill, the 10% discount goes with them").
     Discard: the shares go (the Pizza ends at 8.10). On a move of some dishes the old bill keeps
     all of an amount; on a merge the merged bill's own amount is dropped. On Discard, a share of
     an amount that a dish carries from an earlier move, or that the merged bill holds, goes back
-    into that amount while a bill not cancelled still holds it. No answer counts as Discard; the
-    till does not ask yet.
+    into that amount while a bill not cancelled still holds it. With no answer, the box refuses
+    `bill.original_discounts_choice_required` and the till asks.
   - A bill closed, discarded or cancelled gives its shares of another bill's amount back into that
     amount while a bill not cancelled still holds it.
   - A discount given on the dish itself always moves with it, whatever the answer.
