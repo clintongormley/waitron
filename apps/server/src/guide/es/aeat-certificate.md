@@ -6,7 +6,6 @@ contraseña que usaste al exportarlo. Demo y Preparación no piden este certific
 ## Revisa los datos del local {#venue-details}
 
 Si empiezas desde cero en modo real en España, elige el certificado antes de introducir los
-Si has importado una configuración, pulsa **Volver** en la prueba fiscal para cambiar el certificado y repite la prueba.
 datos del local. Revisa el NIF que figura en el certificado y corrige el nombre legal si hace
 falta. Ese nombre aparece en los recibos. Para cambiar el NIF del certificado, vuelve atrás y
 elige el certificado del negocio que estás configurando.
@@ -27,6 +26,7 @@ cifrado moderno. Las instrucciones de exportación están en la pantalla del cer
 Si un archivo exportado desde un Mac sigue rechazado y el certificado también está instalado en Firefox, expórtalo desde Firefox.
 
 Si empiezas desde cero, la prueba fiscal se ejecuta al configurar el servidor. Si la AEAT rechaza el certificado, pulsa **Editar** junto al certificado en la página de revisión y elige otro archivo.
+Si has importado una configuración, pulsa **Volver** en la prueba fiscal para cambiar el certificado y repite la prueba.
 
 Si el archivo es de otro NIF, elige el certificado del local. Si el NIF del local es el incorrecto,
 pulsa **Volver** y corrígelo. Si la configuración dice que los datos están fijados, pulsa
