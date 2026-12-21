@@ -109,6 +109,7 @@ export const QUERY_DEPENDENCIES = {
   listPrinterStationNames: ["kitchen_stations"],
   listPagePrinters: ["printers", "print_agents"],
   listPagePrinterSummaries: ["printers", "print_jobs"],
+  getVenuePrinters: ["settings.venue_printers"],
   getPagePrinterDeleteImpact: ["printers", "invoice_deliveries", "devices", "device_profiles"],
   getPrinterDeleteImpact: [
     "printers",

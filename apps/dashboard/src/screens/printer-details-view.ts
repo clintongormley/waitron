@@ -9,6 +9,7 @@ import type {
   Printer,
   PrinterProfileOffer,
   PrinterStationName,
+  VenuePrinters,
 } from "../api/printing-api.js";
 import { transportName } from "../i18n/domain.js";
 import { holderText } from "../i18n/equipment.js";
@@ -112,6 +113,8 @@ interface PrinterDetails {
   usageRead: ReadonlySet<"profiles" | "stations">;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
+  /** Unread, or not readable by this person, when undefined. */
+  venuePrinters?: Pick<VenuePrinters, "receiptPrinterId" | "invoicePrinterId">;
   reach: string;
   lastPrintAgent?: Pick<PrintAgentRow, "name" | "onThisBox">;
   lastPrintAt: string | null;
@@ -249,6 +252,7 @@ function renderOfficeDetails(
           .filter((offer) => offer.pagePrinterId === row.id && offer.roles.includes("invoice"))
           .map((offer) => ({ ...offer, roles: ["invoice"] })),
         [],
+        row.id,
       )}
       ${detailsSection({
         id: "printer-details-connection",
@@ -331,6 +335,7 @@ function renderReceiptDetails(
         details,
         details.profiles.filter((offer) => offer.printerId === p.id),
         details.stations.filter((station) => station.printerId === p.id),
+        p.id,
       )}
       ${detailsSection({
         id: "printer-details-connection",
@@ -353,6 +358,7 @@ function renderPrints(
   details: PrinterDetails,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
+  printerId: string,
 ): TemplateResult {
   const link = (allowed: boolean, href: string, name: string) =>
     allowed ? html`<a href=${href}>${name}</a>` : name;
@@ -405,6 +411,16 @@ function renderPrints(
       dataTest: `printer-prints-${role}`,
     });
   }
+  for (const [field, label, role] of [
+    ["receiptPrinterId", "printers.prints_venue_receipts", "receipt"],
+    ["invoicePrinterId", "printers.prints_venue_invoices", "invoice"],
+  ] as const)
+    if (details.venuePrinters?.[field] === printerId)
+      rows.push({
+        label: t(label),
+        value: t("printers.prints_booking_payments"),
+        dataTest: `printer-prints-venue-${role}`,
+      });
   return detailsSection({
     id: "printer-details-used-by",
     heading: t("printers.list_prints"),

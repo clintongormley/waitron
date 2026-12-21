@@ -433,6 +433,9 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listPrinterStationNames: vi.fn().mockResolvedValue([]),
     listPagePrinters: vi.fn().mockResolvedValue([] as PagePrinterRow[]),
     listPagePrinterSummaries: vi.fn().mockResolvedValue([]),
+    getVenuePrinters: vi
+      .fn()
+      .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
     registerPagePrinter: vi.fn().mockResolvedValue({ id: "pp9", outcome: "created" }),
     ...overrides,
   } as unknown as DashboardApi;

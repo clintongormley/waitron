@@ -299,6 +299,62 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(2);
   });
 
+  const BAR = { kind: "print", printer: "Bar receipts" } as const;
+  const OFFICE = { kind: "print", printer: "Office" } as const;
+  const quietLines = (el: BookingsScreen) =>
+    [...openDialog(el)!.querySelectorAll("p.quiet")].map((p) => p.textContent!.trim());
+
+  it.each([
+    [[{ ...S4, correctiveGoes: BAR }], ["The corrected receipt prints on Bar receipts."]],
+    [[{ ...FULL, correctiveGoes: OFFICE }], ["The corrected invoice prints on Office."]],
+    [
+      [
+        { ...S4, correctiveGoes: BAR },
+        { ...ADVANCE, correctiveGoes: BAR },
+      ],
+      ["The corrected receipt prints on Bar receipts."],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: BAR },
+        { ...FULL, correctiveGoes: OFFICE },
+      ],
+      ["The corrected receipt prints on Bar receipts.", "The corrected invoice prints on Office."],
+    ],
+    [
+      [{ ...S4, correctiveGoes: BAR }, ADVANCE],
+      [
+        "The corrected receipt prints on Bar receipts.",
+        "The corrected receipt is in Find a bill on the till.",
+      ],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...FULL, correctiveGoes: OFFICE },
+      ],
+      ["The corrected invoice prints on Office.", "The guest is emailed a corrected receipt."],
+    ],
+  ])(
+    "says on which printer a corrected document prints, one line per way (%#)",
+    async (payments, lines) => {
+      const el = await mount(stubApi([{ ...ACME, payments }]));
+      await click(el, "cancel-bk-acme");
+      expect(quietLines(el)).toEqual(lines);
+    },
+  );
+
+  it("names the printer in the person's language", async () => {
+    setLocale("es");
+    try {
+      const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: BAR }] }]));
+      await click(el, "no-show-bk-acme");
+      expect(quietLines(el)).toEqual(["El ticket corregido se imprime en Bar receipts."]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it.each(["no-show-bk-acme", "cancel-bk-acme"])(
     "%s says nothing about sending the money back outside Waitron",
     async (opener) => {

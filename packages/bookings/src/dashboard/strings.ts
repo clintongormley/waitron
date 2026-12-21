@@ -122,6 +122,8 @@ const en = {
   "payment.quiet_emailed_both": "The guest is emailed a corrected receipt and a corrected invoice.",
   "payment.quiet_find_bill_both":
     "The corrected receipt and invoice are in Find a bill on the till.",
+  "payment.quiet_prints_ticket": "The corrected receipt prints on {printer}.",
+  "payment.quiet_prints_full": "The corrected invoice prints on {printer}.",
   "payment.keep": "Keep {amount}",
   "payment.cash_refund": "Cash refund {amount}",
   "payment.not_sent_ticket": "Corrected receipt: not sent",
@@ -250,6 +252,8 @@ const es: Record<keyof typeof en, string> = {
     "Se envía al cliente un ticket corregido y una factura corregida por correo.",
   "payment.quiet_find_bill_both":
     "El ticket y la factura corregidos están en Buscar cuenta, en el TPV.",
+  "payment.quiet_prints_ticket": "El ticket corregido se imprime en {printer}.",
+  "payment.quiet_prints_full": "La factura corregida se imprime en {printer}.",
   "payment.keep": "Quedarse con {amount}",
   "payment.cash_refund": "Devolver {amount} en efectivo",
   "payment.state_kept": "Se queda en el restaurante",
@@ -376,6 +380,8 @@ const gl: Record<keyof typeof en, string> = {
     "Envíase ao cliente un tícket corrixido e unha factura corrixida por correo.",
   "payment.quiet_find_bill_both":
     "O tícket e a factura corrixidos están en Busca unha conta, no TPV.",
+  "payment.quiet_prints_ticket": "O tícket corrixido imprímese en {printer}.",
+  "payment.quiet_prints_full": "A factura corrixida imprímese en {printer}.",
   "payment.keep": "Quedar con {amount}",
   "payment.cash_refund": "Devolver {amount} en efectivo",
   "payment.state_kept": "Queda no restaurante",
@@ -470,6 +476,8 @@ const ca = {
     "S’envia al client un tiquet corregit i una factura corregida per correu electrònic.",
   "payment.quiet_find_bill_both":
     "El tiquet i la factura corregits són a «Cerca un compte», al TPV.",
+  "payment.quiet_prints_ticket": "El tiquet corregit s’imprimeix a {printer}.",
+  "payment.quiet_prints_full": "La factura corregida s’imprimeix a {printer}.",
   "payment.keep": "Quedar-se {amount}",
   "payment.cash_refund": "Retornar {amount} en efectiu",
   "payment.not_sent_ticket": "Tiquet corregit: sense enviar",
@@ -536,6 +544,8 @@ const valencia = {
   "payment.quiet_find_bill_full": "La factura corregida és a «Busca un compte», al TPV.",
   "payment.quiet_find_bill_both":
     "El tiquet i la factura corregits són a «Busca un compte», al TPV.",
+  "payment.quiet_prints_ticket": "El tiquet corregit s’imprimix en {printer}.",
+  "payment.quiet_prints_full": "La factura corregida s’imprimix en {printer}.",
   "invoice.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
   "invoice.identifier_required":
     "La factura completa requerix un NIF espanyol o el tipus, el país emissor i el número del document.",

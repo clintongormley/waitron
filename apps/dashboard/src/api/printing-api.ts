@@ -199,6 +199,12 @@ export interface PagePrinterRow {
   agentId: string | null;
   agentName: string | null;
 }
+/** The venue's own receipt and invoice printers, a printer id each or none. */
+export interface VenuePrinters {
+  receiptPrinterId: string | null;
+  invoicePrinterId: string | null;
+  revision: number;
+}
 export interface PagePrinterJobSummary {
   id: string;
   pendingJobs: number;
@@ -418,6 +424,12 @@ export class PrintingApi extends BackupApi {
 
   listPagePrinterSummaries(): Promise<PagePrinterJobSummary[]> {
     return this.#request("/management-api/page-printers?jobSummary=1", "GET");
+  }
+  getVenuePrinters(): Promise<VenuePrinters> {
+    return this.#request("/management-api/venue-printers", "GET");
+  }
+  saveVenuePrinters(body: VenuePrinters): Promise<VenuePrinters> {
+    return this.#request("/management-api/venue-printers", "PUT", body);
   }
   /** Adds the printer, enables the disabled one at that queue, or moves the active one to this agent. */
   registerPagePrinter(

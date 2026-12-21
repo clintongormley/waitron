@@ -1560,3 +1560,8 @@ it.each([
     observed.unsubscribe();
   }
 });
+
+it("reads the venue's printers again when that setting changes", () => {
+  const query = dashboardQuery(new DashboardApi(), "getVenuePrinters", []);
+  expect(query.dependencies).toEqual([{ type: "settings.venue_printers" }]);
+});

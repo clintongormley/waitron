@@ -128,11 +128,25 @@ function promisesEmail(payments: readonly BookingPayment[]): boolean {
   return payments.every((p) => p.correctiveGoes === "email");
 }
 
-/** How the corrected documents reach the guest. */
-function quietLine(payments: readonly BookingPayment[]): string {
-  const kind = documentsKind(payments);
-  if (promisesEmail(payments)) return t(`payment.quiet_emailed_${kind}`);
-  return t(`payment.quiet_find_bill_${kind}`);
+/** How the corrected documents reach the guest: one line per venue printer they print on, then,
+ * for the rest, emailed only when every one of them is. */
+function quietLines(payments: readonly BookingPayment[]): string[] {
+  const printers = new Map<string, BookingPayment[]>();
+  const rest: BookingPayment[] = [];
+  for (const payment of payments) {
+    const goes = payment.correctiveGoes;
+    if (typeof goes === "object" && goes !== null)
+      printers.set(goes.printer, [...(printers.get(goes.printer) ?? []), payment]);
+    else rest.push(payment);
+  }
+  const allFull = (group: readonly BookingPayment[]) => group.every((p) => p.kind === "full");
+  const lines = [...printers].map(([printer, group]) =>
+    tf(allFull(group) ? "payment.quiet_prints_full" : "payment.quiet_prints_ticket", { printer }),
+  );
+  if (rest.length === 0) return lines;
+  const kind = documentsKind(rest);
+  if (promisesEmail(rest)) return [...lines, t(`payment.quiet_emailed_${kind}`)];
+  return [...lines, t(`payment.quiet_find_bill_${kind}`)];
 }
 
 /** The words for the correctives `answer` says could not be emailed, when the confirmation
@@ -339,7 +353,7 @@ export class BookingPaymentActions extends LitElement {
       }}
     >
       <p>${paidLine(waiting, name)}</p>
-      <p class="quiet">${quietLine(waiting)}</p>
+      ${quietLines(waiting).map((line) => html`<p class="quiet">${line}</p>`)}
       <div class="answers">
         ${this.#choice("keep", tf("payment.keep", { amount }))}
         ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}

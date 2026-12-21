@@ -114,6 +114,7 @@ import {
   type EquipmentLabelWindow,
 } from "../widgets/equipment-label-menu.js";
 import "../widgets/print-job-reprint-dialog.js";
+import "./venue-printers-box.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deleteAgentCopy, printerDeleteCopy } from "../widgets/printer-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
@@ -206,6 +207,7 @@ import type {
   PrinterAddressProbe,
   PrinterProfileOffer,
   PrinterStationName,
+  VenuePrinters,
 } from "../api/printing-api.js";
 import type { JoinRequestRow, PairingModeState } from "../api/devices-api.js";
 
@@ -465,6 +467,7 @@ export class PrintersScreen extends LitElement {
   @state() private agents: PrintAgentRow[] = [];
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
+  @state() private venuePrinters?: VenuePrinters;
   @state() private pagePrinterSummaries = new Map<string, PagePrinterJobSummary>();
   /** `#pagePrinterReads` when the live query last delivered, so a one-off read begun earlier is dropped. */
   #pagePrinterLiveAt = 0;
@@ -1168,6 +1171,9 @@ export class PrintersScreen extends LitElement {
       this.#queries.watch("listPagePrinterSummaries", [], (rows) => {
         this.pagePrinterSummaries = new Map(rows.map((row) => [row.id, row]));
       }),
+      ...(this.canManage
+        ? [this.#queries.watch("getVenuePrinters", [], (doc) => void (this.venuePrinters = doc))]
+        : []),
       this.#queries.watch("pairingMode", [], (pairing) => {
         this.pairing = pairing;
       }),
@@ -3262,6 +3268,7 @@ export class PrintersScreen extends LitElement {
                         usageRead: this.#usageAnswering,
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
+                        venuePrinters: this.venuePrinters,
                         reach:
                           p?.transport === "cloud_poll"
                             ? t("printers.connection_direct")
@@ -3755,6 +3762,12 @@ export class PrintersScreen extends LitElement {
     const unread = rows.length === 0 ? this.#tabFailure("printers") : undefined;
     return html`<section class="printer-list">
       ${this.#renderTabRefreshError("printers", unread)}
+      <dashboard-venue-printers
+        .api=${this.api}
+        .saved=${this.venuePrinters}
+        .printers=${this.printers}
+        .pagePrinters=${this.pagePrinters}
+      ></dashboard-venue-printers>
       ${renderPrinterAttention(
         rows,
         attentionOnly
