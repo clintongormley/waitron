@@ -132,7 +132,9 @@ for (const locale of ["en-GB", "es-ES"]) {
               ),
             );
             await vi.waitFor(() =>
-              expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull(),
+              expect(
+                el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"),
+              ).not.toBeNull(),
             );
             expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
             expect(
