@@ -127,7 +127,7 @@ unha impresora no mesmo enderezo e Waitron recupera o seu rexistro.
 
 Se **Impresora portátil** está activado, escolle **Etiqueta QR…** no menú da fila e pega
 a etiqueta na impresora. O persoal escanéaa para recoller a impresora. En Chrome nun móbil
-Android, **Adhesivo NFC…** permite gravar un adhesivo ao que poden achegar o móbil no seu lugar.
+Android, **Adhesivo NFC…** permite gravar un adhesivo ao que poden achegar o móbil en vez de escanear a etiqueta.
 
 Se non se carga a lista de impresoras, escolle **Téntao de novo**. Aínda podes imprimir
 a etiqueta desde este ordenador.

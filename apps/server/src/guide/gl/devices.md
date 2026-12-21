@@ -14,8 +14,8 @@ Se xa confirmaches o número desta solicitude, **Emparella** lévate directament
 
 ## Se non coincide ningún número {#no-matching-number}
 
-Compara as opcións co número da pantalla do propio dispositivo. Se abriches outra
-solicitude, escolle **Atrás** e abre a que teña o nome correcto. Se o dispositivo
+Compara as opcións co número da pantalla do propio dispositivo. Se abriches a
+solicitude equivocada, escolle **Atrás** e abre a que teña o nome correcto. Se o dispositivo
 non amosa ningún deses números, escolle **Rexeita**. Pode que non sexa o teu dispositivo.
 Para volver solicitalo, escolle **Comeza de novo** no dispositivo e usa o novo número que amosa.
 

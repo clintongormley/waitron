@@ -20,7 +20,7 @@ Escolle **Todas as categorías** para ver todos os módulos opcionais.
 Se configuraches o local desde cero con Pagamentos activado, as propinas están activadas,
 tamén en Demostración. Para cambialo, abre **Axustes do local → Local** e busca **Pagamentos**.
 Cambia **Ofrece propinas no punto de venda** e escolle **Garda**. Coas propinas activadas,
-introduce ata tres porcentaxes en **Propinas suxeridas**. As iniciais son 5 %, 10 % e 15 %.
+introduce ata tres porcentaxes en **Propinas suxeridas**. As iniciais son 5 %, 10 % e 15 %.
 Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentaxe.
 O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
 quedan gardadas para a próxima vez.
@@ -52,7 +52,7 @@ o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactiv
 
 Se o servidor principal falla varias veces ao iniciar, a páxina de recuperación permite
 desactivar Reservas e volver iniciar o servidor. Abre o enderezo seguro e introduce
-o contrasinal dunha conta de administración activa. En castelán, escolle
+o contrasinal dunha conta de administración activa. Se a páxina aparece en castelán, escolle
 **Desactivar Reservas y volver a arrancar** ou **Parar** para deixalo como está.
 En inglés, as opcións son **Switch Bookings off and start again** e **Stop**.
 Un administrador sen contrasinal non pode usar esta opción de recuperación.
@@ -111,7 +111,7 @@ ou enviar por correo unha corrección de factura
 En **Descarga para a asesoría (XLSX)**, en **Vendas e cobramentos**, mira a fila da rectificación
 en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 
-- O que conservaches sen IVE figura en **Retenido como indemnización (EUR)** en castelán
+- O que conservaches, sen o IVE, figura en **Retenido como indemnización (EUR)** en castelán
   ou **Kept as compensation (EUR)** en inglés.
 - O IVE dese importe figura en **IVA que el cliente podría reclamar (EUR)** ou
   **VAT the customer could ask back (EUR)**.

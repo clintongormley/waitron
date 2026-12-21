@@ -11,7 +11,7 @@ a sesión se remata antes.
 ## Configura un servidor de correo {#set-up}
 
 Fóra de Demostración, abre **Sistema → Correo electrónico**. Co permiso **Xestiona servidores**
-(que ten por defecto quen administra o sistema), escolle **Configura o servidor de correo**
+(o rol Administrador teno por defecto), escolle **Configura o servidor de correo**
 ou **Cambia o servidor de correo**, introduce os axustes do provedor e envía unha proba antes de
 gardar. Se cambias un servidor con autenticación, volve introducir os datos de acceso.
 Waitron nunca amosa o contrasinal gardado. Para abrir **Correo electrónico** precisas
@@ -174,7 +174,7 @@ axustes para ese enderezo.
 
 ## Retira un servidor de correo {#remove}
 
-Con **Xestiona servidores** (por defecto para quen administra o sistema), escolle
+Con **Xestiona servidores** (o rol Administrador teno por defecto), escolle
 **Retira o servidor de correo**, le a confirmación e escolle **Retira**. **Cancela** conserva
 os axustes. Ao retirar o servidor tamén borras os datos de acceso gardados. Se volves
 configuralo, introdúceos de novo.

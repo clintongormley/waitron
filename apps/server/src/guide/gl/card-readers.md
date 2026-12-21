@@ -1,7 +1,7 @@
 # Lectores de tarxetas
 
 Abre **Lectores de tarxetas** en **Equipamento** para ver todos os lectores e se funcionan.
-Un punto ámbar na columna **Batería** indica que queda un 20 % ou menos de carga. Pon a cargar
+Un punto ámbar na columna **Batería** indica que queda un 20 % ou menos de carga. Pon a cargar
 ese lector. Se falta a porcentaxe, comproba a carga no propio lector.
 
 Se as dúas listas perden a conexión co servidor, **Téntao de novo** volve cargar á vez
