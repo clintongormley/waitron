@@ -33,8 +33,9 @@ export interface InvoiceCorrectionView {
   correctiveSaleId: string | null;
   /** The filed corrective, when it is a full invoice's and the box could read it. */
   corrective?: SentCorrective;
-  /** How the receipts a correction's filing printed stand; absent when each went by an email that
-   * did not fail or names a customer's tax number, or the box could not read them. */
+  /** How the receipts a correction's filing printed stand; absent until it is filed, when each has
+   * an email delivery that has not failed or is addressed to a named customer, or when the box could
+   * not read them. */
   receiptPrint?: CorrectionReceiptPrint;
   legs: TenderRefundView[];
   fileNow:

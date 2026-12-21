@@ -74,8 +74,8 @@ export interface GiveBackOutcome {
     /** The corrective this correction filed is one Find a bill lists as a cancellation
      * (`cancelsWhatItCorrects`). */
     cancellation?: true;
-    /** How the receipts its filing printed stand, once it is filed; absent when each one went by an
-     * email that has not failed or names a customer's tax number, or reading them failed. */
+    /** How the receipts its filing printed stand, once it is filed; absent when each one has an email
+     * delivery that has not failed or is addressed to a named customer, or reading them failed. */
     receiptPrint?: CorrectionReceiptPrint;
     /** What this press itself gave back of its correction in cash, when it did: `amount` is the
      * whole correction, which another press may have finished or ended since. */
