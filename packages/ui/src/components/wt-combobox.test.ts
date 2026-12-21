@@ -5265,8 +5265,8 @@ test("a closed field keeps the name's first word and an ellipsis beside its trai
   }
 });
 
-test("at the Hardware dialog's phone width, Spanish trailing text goes under a whole short name", async () => {
-  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+test("at the Hardware dialog's phone width, trailing text goes under a whole short name", async () => {
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
     { value: "bar", label: "Back bar", trailing: "receipt paper · deactivated" },
   ]);
   const { value, trailing, trigger, chevron } = closedParts(el);
@@ -5312,9 +5312,9 @@ function wrappedWhole(trailing: HTMLElement, text: string): boolean {
   );
 }
 
-test("at the Hardware dialog's phone width, Spanish trailing text too wide for its own line wraps between words, every word shown", async () => {
+test("at the Hardware dialog's phone width, trailing text too wide for its own line wraps between words, every word shown", async () => {
   const status = "receipt paper · deactivated";
-  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
     { value: "bar", label: "Back bar", trailing: status },
   ]);
   await setLineWidth(el, Math.ceil(trailingWidth(closedParts(el).trailing)) - 2);
@@ -5348,7 +5348,7 @@ function visibleLines(el: HTMLElement): { text: string; left: number; right: num
 
 test("trailing text wrapped under the name starts its next part on a new line at its left edge, with no separator at either line's end or start", async () => {
   const status = "receipt paper · deactivated";
-  const el = await mountWith('<wt-combobox label="Impresora" value="bar"></wt-combobox>', [
+  const el = await mountWith('<wt-combobox label="Printer" value="bar"></wt-combobox>', [
     { value: "bar", label: "Back bar", trailing: status },
   ]);
   const { trailing } = closedParts(el);
@@ -5628,7 +5628,7 @@ test("an open row's trailing text wrapped onto two lines shows no separator at e
   expect(trailing.textContent).toBe(options[1]!.trailing);
 });
 
-test("a narrow open row wraps its name rather than break a Spanish trailing word, while both longest words fit", async () => {
+test("a narrow open row wraps its name rather than break a trailing word, while both longest words fit", async () => {
   const [width, height] = [window.innerWidth, window.innerHeight];
   onTestFinished(() => page.viewport(width, height));
   const options = [

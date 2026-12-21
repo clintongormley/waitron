@@ -154,7 +154,7 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
       .insert(personStaffRoles)
       .values({ personId: admin!.id, staffRoleId: await ensureFixtureJobRole(tx) });
     const cat = await createMenu(tx, { name: `Party menu ${venue.nodeId}` });
-    const category = await createCategory(tx, { name: "Platos" });
+    const category = await createCategory(tx, { name: "Dishes" });
     for (const product of MENU) {
       await createProduct(tx, {
         categoryId: category.id,
