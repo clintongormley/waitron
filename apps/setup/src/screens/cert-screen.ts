@@ -1,3 +1,6 @@
+import { getVenueSetupCountryPack } from "@waitron/country-packs";
+import type { CertificateIdentity } from "../api/client.js";
+import type { FirstSetupState } from "../api/first-setup-types.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -70,6 +73,49 @@ export function certificateRefusalText(refusal: CertificateRefusal) {
     certificateTaxId: refusal.certificateTaxId ?? "",
     taxId: refusal.taxId ?? "",
   });
+}
+
+export function certificateVenue(
+  draft: DeepPartial<ProvisionBody["venue"]> | undefined,
+  identity: CertificateIdentity,
+  previous: CertificateIdentity | undefined,
+  held: FirstSetupState | undefined,
+  replacing: boolean,
+  editing: boolean,
+) {
+  const venue = { ...draft };
+  if (identity.taxId !== null) {
+    const validated = getVenueSetupCountryPack("ES")?.taxIdentifier?.validate(identity.taxId);
+    if (!validated?.valid)
+      throw {
+        code: "setup.certificate_refused",
+        params: { field: "pfxBase64", reason: "invalid_tax_id" },
+      };
+    identity.taxId = validated.normalized;
+    if (held?.configurationImport && !held.newTaxpayer && held.venue.taxId !== identity.taxId)
+      throw {
+        code: "setup.certificate_refused",
+        params: {
+          field: "pfxBase64",
+          reason: "other_taxpayer",
+          certificateTaxId: identity.taxId,
+          taxId: held.venue.taxId,
+        },
+      };
+  }
+  const sameReplacementTaxId =
+    (replacing || (editing && !previous)) &&
+    identity.taxId !== null &&
+    venue.taxId === identity.taxId;
+  const sameIdentity =
+    previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
+  if (identity.taxId !== null) venue.taxId = identity.taxId;
+  else if (previous?.taxId) delete venue.taxId;
+  if (!sameIdentity && !sameReplacementTaxId) {
+    if (identity.legalName) venue.legalName = identity.legalName;
+    else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
+  }
+  return venue;
 }
 
 interface CertificateForm {
@@ -324,17 +370,10 @@ export class SetupCertScreen extends LitElement {
         if (!(await inspect(aeatCert, current)) || !current()) return;
       } catch (error) {
         if (!current()) return;
-        const { code, params } = (error ?? {}) as Partial<ApiError>;
-        this.inspectionRefusal =
-          code === "setup.certificate_refused" && typeof params?.reason === "string"
-            ? {
-                field:
-                  params.field === "passphrase" || params.field === "pfxBase64"
-                    ? params.field
-                    : "body",
-                reason: params.reason,
-              }
-            : { field: "body", reason: "unavailable" };
+        this.inspectionRefusal = certificateRefusal(error) ?? {
+          field: "body",
+          reason: "unavailable",
+        };
         this.feedback.newRefusal();
         void this.feedback.focus(this.shadowRoot!);
         return;

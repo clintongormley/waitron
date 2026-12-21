@@ -7,6 +7,8 @@ export interface FirstSetupOwner {
   capability: string;
 }
 export interface FirstSetupState {
+  configurationImport?: true;
+  newTaxpayer?: boolean;
   attemptId: string;
   nodeId: string;
   administratorId: string;
