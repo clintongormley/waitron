@@ -35,10 +35,11 @@ export const tableOrderLoadingStyles = [
     }
 
     .loading-screen:not([data-embedded]) {
-      min-block-size: 100dvh;
+      min-block-size: 100%;
     }
 
     .loading-screen:has(> .loading-foot):not([data-embedded]) {
+      min-block-size: 100dvh;
       padding-block-end: 0;
     }
 

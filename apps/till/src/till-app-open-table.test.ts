@@ -1,5 +1,5 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { chooseRoom } from "../test/floor-navigation.js";
+import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -2065,6 +2065,34 @@ describe("A768 the order screen shows at once", () => {
     expect(api.getTabLines).not.toHaveBeenCalled();
     expect(api.listDrafts).not.toHaveBeenCalled();
     expect(opening(el)).toBe(false);
+  });
+
+  it.each([
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ])("Tables can be tapped while loading at %i × %i", async (width, height) => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, height);
+      const offers = deferred<ZoneOffers>();
+      const { el, host } = await mountApp({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
+        getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+        listZoneOffers: vi.fn(() => offers.promise),
+        smallScreen: width < 1000,
+      });
+      host.id = "app";
+      await onFloor(el);
+      emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+      await flush(el);
+      expect(tableOrder(el)!.loading).toBe(true);
+      await navigate(el, "Tables");
+      await waitForTableExit(el);
+      expect(floor(el)).not.toBeNull();
+    } finally {
+      await page.viewport(...priorViewport);
+    }
   });
 
   it("leaving the loading order tab for another tab abandons the open", async () => {

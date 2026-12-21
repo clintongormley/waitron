@@ -335,8 +335,6 @@ export class TillScreenBodies {
     return this.options.deviceSettings().emptyZoneView(handheld);
   }
 
-  /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
-   * the user with no way out. */
   drillBody(message: unknown): TemplateResult | typeof nothing {
     switch (this.options.drill()?.kind) {
       case "find-bill":
