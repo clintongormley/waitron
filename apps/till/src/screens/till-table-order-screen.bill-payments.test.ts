@@ -550,16 +550,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(el.shadowRoot!.querySelector("[data-table-menu]")?.getAttribute("sheet-heading")).toBe(
       `Bill 1 · ${money("5.00")} overpaid`,
     );
-    expect(el.shadowRoot!.querySelector("[data-overpaid] p:not([data-closes-bill])")).toBeNull();
-    const note = getComputedStyle(el.shadowRoot!.querySelector("[data-closes-bill]")!);
-    expect([note.textAlign, note.fontSize, note.marginBlockStart]).toEqual([
-      "center",
-      "12px",
-      "12px",
-    ]);
-    expect(text(el.shadowRoot!.querySelector("[data-overpaid] [data-closes-bill]"))).toBe(
-      `Either one closes Bill 1 at ${money("10.00")}.`,
-    );
+    expect(el.shadowRoot!.querySelector("[data-overpaid] p")).toBeNull();
     expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(el.shadowRoot!.querySelector("[data-keep-as-tip]"))).toBe(
       `Keep ${money("5.00")} as tip`,

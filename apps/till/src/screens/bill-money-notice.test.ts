@@ -162,67 +162,35 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-overpaid] [role=status]")).toBeNull();
   });
 
-  it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
-    const paid = balance({ payments: [card("15.00")] });
-    overpaid({ balance: paid, closeLabel: "Bill 1" });
-    expect(text(host.querySelector("[data-closes-bill]"))).toBe(
-      `Either one closes Bill 1 at ${money("10.00")}.`,
-    );
-    overpaid({ balance: paid });
-    expect(host.querySelector("[data-closes-bill]")).toBeNull();
-  });
-
-  it("explains that either action closes a cash bill", () => {
+  it.each([false, true])("offers Keep when one refund falls short (advance %s)", (advance) => {
     overpaid({
-      balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
-      closeLabel: "Bill 1",
+      balance: balance({
+        payments: [
+          paymentOf({ applied: "3.00", tendered: "3.00" }),
+          {
+            ...card("12.00"),
+            ...(advance ? { hasTicket: true as const, left: "12.00", tipLeft: "0.00" } : {}),
+          },
+        ],
+      }),
     });
-    expect(host.querySelector("[data-give-back]")).not.toBeNull();
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
-    expect(text(host.querySelector("[data-closes-bill]"))).toBe(
-      `Either one closes Bill 1 at ${money("10.00")}.`,
-    );
   });
-
-  it.each([false, true])(
-    "omits the promise when one refund falls short (advance %s)",
-    (advance) => {
-      overpaid({
-        closeLabel: "Bill 1",
-        balance: balance({
-          payments: [
-            paymentOf({ applied: "3.00", tendered: "3.00" }),
-            {
-              ...card("12.00"),
-              ...(advance ? { hasTicket: true as const, left: "12.00", tipLeft: "0.00" } : {}),
-            },
-          ],
-        }),
-      });
-      expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
-      expect(host.querySelector("[data-closes-bill]")).toBeNull();
-    },
-  );
 
   it("hides Keep on a settled bill with an overpayment", () => {
-    overpaid({ balance: balance({ status: "settled" }), closeLabel: "Bill 1" });
+    overpaid({ balance: balance({ status: "settled" }) });
     expect(host.querySelector("[data-overpaid]")).not.toBeNull();
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
-    expect(host.querySelector("[data-closes-bill]")).toBeNull();
   });
 
-  it("explains that either action closes a mixed bill", () => {
+  it("offers both choices for a mixed bill", () => {
     overpaid({
       balance: balance({
         payments: [card("3.00"), paymentOf({ id: "cash-1", applied: "12.00", tendered: "12.00" })],
       }),
-      closeLabel: "Bill 1",
     });
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
-    expect(text(host.querySelector("[data-closes-bill]"))).toBe(
-      `Either one closes Bill 1 at ${money("10.00")}.`,
-    );
   });
 
   it("shows a disabled Refund and the waiting message while a card refund is pending", () => {

@@ -20,7 +20,6 @@ export const galicianCorrections = {
   "bill_refund.card_digits": "Tarxeta rematada en {last4}",
   "bill_refund.choose_payment": "Devolve outro pagamento",
   "bill_refund.close": "Pecha a devolución",
-  "bill_refund.closes": "Con calquera das dúas opcións, {bill} péchase cun total de {total}.",
   "bill_refund.continue": "Devolve {amount}",
   "bill_refund.counter_order": "o pedido",
   "bill_refund.done_card": "Devolvéronse {amount} á tarxeta.",

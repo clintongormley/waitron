@@ -17,7 +17,7 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { countedPaid } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
+import { liveRefundPayments, liveRefundRefusal } from "./till-bill-refund.js";
 
 /** The embedded tender uses the bill's stored total so it never reprices sent dishes. */
 export class TabPayStore extends WorkingOrderStore {
@@ -67,7 +67,6 @@ interface BillOrderTotals {
   /** Null while the box prices the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
   refundOutcome?: string;
-  closeLabel?: string;
   takesPayment: boolean;
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
@@ -153,12 +152,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     notice.takesPayment && balance.status !== "settled" && !refundPending
       ? notice.onKeepAsTip
       : undefined;
-  const closes =
-    notice.closeLabel !== undefined &&
-    !notice.busy &&
-    keep !== undefined &&
-    first !== undefined &&
-    refundSuggested(balance, first) === excess;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
@@ -185,8 +178,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   onKeepAsTip: keep,
                 })
           }
-          ${reason ? html`<p role="status">${reason}</p>` : nothing}
-          ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
+          ${reason ? html`<p role="status">${reason}</p>` : nothing}`
         : nothing
     }
     ${history}
@@ -301,12 +293,6 @@ export const billMoneyNoticeStyles = css`
   .bill-order-totals p {
     color: var(--wt-color-text-muted);
     margin: 0 0 var(--wt-space-2);
-  }
-
-  .bill-order-totals [data-closes-bill] {
-    text-align: center;
-    font-size: var(--wt-font-size-sm);
-    margin-block-start: var(--wt-space-3);
   }
 
   .bill-order-totals .bill-money-actions {

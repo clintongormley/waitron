@@ -9,11 +9,10 @@ import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { billGross } from "../state/adjust-target.js";
 import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
-  billLabel,
   canCloseRefundedZeroBill,
   overpaidOf,
   owing,
@@ -297,14 +296,6 @@ export class TableOrderPaySummary {
     return billOrderTotals({
       balance,
       draftTotal: this.#draftBillTotal(draft, balance),
-      closeLabel:
-        this.options.shownBill &&
-        !this.options.shownBill.invoiceNumber &&
-        !this.billHasUnsent() &&
-        !this.screen.billPaymentHeld &&
-        !this.screen.paymentConfirmation
-          ? fill(t("bill_refund.table_bill"), { bill: billLabel(this.options.shownBill) })
-          : undefined,
       refundOutcome: this.screen.refundOutcome,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       takesPayment: this.screen.takesPayment,

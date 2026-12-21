@@ -258,8 +258,6 @@ export const catalanCorrections = {
   "bill_refund.choose_payment": "Retorna un altre pagament",
   "bill_refund.card_digits": "Targeta acabada en {last4}",
   "bill_refund.close": "Tanca la devolució",
-  "bill_refund.closes":
-    "Amb qualsevol de les dues opcions, {bill} es tanca amb un total de {total}.",
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",
   "bill_refund.payment_time": "Pagament de {amount} · {time}",
