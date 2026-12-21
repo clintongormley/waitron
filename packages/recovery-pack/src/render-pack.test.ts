@@ -409,7 +409,7 @@ describe("the Spanish pack's other wording", () => {
     const es = (parts: PackPart[]) => renderRecoveryPack(input({ locale: "es", parts }));
     const failed = await rendered(
       await es([
-        { kind: "bucket", state: "failed", failure: { what: "Falló.", todo: "Reintenta." } },
+        { kind: "bucket", state: "failed", failure: { what: "Failed.", todo: "Try again." } },
       ]),
     );
     expect(failed[1]!.text).toContain("Copia continua: no se pudo generar");

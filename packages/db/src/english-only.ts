@@ -10,6 +10,7 @@ import { DASHBOARD_WIDGET_KEEPS } from "./english-only-dashboard-widgets-keeps.j
 import { SERVER_BOOT_KEEPS } from "./english-only-server-boot-keeps.js";
 import { SERVER_TILL_KEEPS } from "./english-only-server-till-keeps.js";
 import { SETUP_KEEPS } from "./english-only-setup-keeps.js";
+import { PACKAGE_FIXTURE_KEEPS } from "./english-only-small-packages-keeps.js";
 import { TILL_SCREEN_KEEPS } from "./english-only-till-screens-keeps.js";
 
 const SPAIN_PACKAGES: ReadonlySet<string> = new Set([
@@ -197,6 +198,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   ...DASHBOARD_WIDGET_KEEPS,
   ...SERVER_BOOT_KEEPS,
   ...SETUP_KEEPS,
+  ...PACKAGE_FIXTURE_KEEPS,
   ...TILL_SCREEN_KEEPS,
   "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
     reason: "Spanish booking validation messages",

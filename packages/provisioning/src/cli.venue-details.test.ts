@@ -18,11 +18,11 @@ const fields = {
   country: "ES",
   "tax-id": "B12345678",
   "legal-name": "Issuer SL",
-  "taxpayer-domicile": "Calle Fiscal 8, 28013 Madrid",
+  "taxpayer-domicile": "8 Tax Street, 28013 Madrid",
   "venue-name": "Venue",
   territory: "ES-common",
   locale: "es-ES",
-  "address-line1": "Calle Mayor 1",
+  "address-line1": "1 High Street",
   "address-line2": "Floor 2",
   "postal-code": "28001",
   city: "Madrid",
@@ -97,10 +97,10 @@ it("saves the time zone of the province", async () => {
 
 it.each<[string, Partial<typeof fields>]>([
   ["venue-name", { "venue-name": "Another venue" }],
-  ["address-line1", { "address-line1": "Calle Nueva 2" }],
+  ["address-line1", { "address-line1": "2 New Street" }],
   ["address-line2", { "address-line2": "Upper floor" }],
   ["postal-code", { "postal-code": "28014" }],
-  ["city", { city: "Alcalá de Henares" }],
+  ["city", { city: "Getafe" }],
   ["province and its postcode", { province: "Sevilla", "postal-code": "41001" }],
   ["day-cutover", { "day-cutover": "04:30" }],
 ])(

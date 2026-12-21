@@ -48,10 +48,10 @@ function request(taxId = "B12345674", adminEmail = "owner@example.test"): VenueR
     country: "ES",
     taxId,
     legalName: "Deli SL",
-    name: "Mostrador",
+    name: "Counter",
     fiscalTerritory: "ES-common",
     invoiceLocales: ["es-ES"],
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "1 High Street",
     addressLine2: null,
     postalCode: "28013",
     city: "Madrid",
@@ -72,7 +72,7 @@ function request(taxId = "B12345674", adminEmail = "owner@example.test"): VenueR
 /** A well-formed sale — the reconciled figures from `write-path-fixtures.ts`'s `saleInput`. */
 function saleInput(ids: { deviceId: string; nodeId: string; seriesId: string }): RecordSaleInput {
   return {
-    operationDescription: "venta en establecimiento",
+    operationDescription: "Sale on premises",
     origin: deviceOrigin(ids.deviceId),
     nodeId: brandNodeId(ids.nodeId),
     seriesId: brandSeriesId(ids.seriesId),
@@ -82,8 +82,8 @@ function saleInput(ids: { deviceId: string; nodeId: string; seriesId: string }):
     lines: [
       {
         lineNo: 1,
-        name: "Café solo",
-        descriptions: { "es-ES": "Café solo" },
+        name: "Espresso",
+        descriptions: { "es-ES": "Espresso" },
         quantity: "2",
         unitPrice: "5.00",
         vatRate: "21.00",

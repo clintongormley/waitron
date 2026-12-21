@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 371;
+const STILL_TO_CLEAN_COUNT = 355;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -537,6 +537,7 @@ describe("the lists", () => {
       "apps/till/src/till-app-table-service.test.ts",
       "apps/till/src/till-app.a11y.test.ts",
       "apps/till/src/till-app.test.ts",
+      "packages/adjustments/src/dashboard/reasons-screen.test.ts",
       "packages/bookings/src/dashboard/booking-form.validation.test.ts",
       "packages/country-packs/src/registry.test.ts",
       "packages/country-packs/src/starter-languages.test.ts",
@@ -545,6 +546,7 @@ describe("the lists", () => {
       "packages/dashboard-kit/src/table-strings.test.ts",
       "packages/db/src/configuration-transfer.test.ts",
       "packages/db/src/table-short-names.test.ts",
+      "packages/handover/src/envelope.test.ts",
       "packages/identity/src/fold.test.ts",
       "packages/identity/src/passkey-providers.ts",
       "packages/identity/src/persons.accented-case.test.ts",
@@ -573,6 +575,18 @@ describe("the lists", () => {
       "packages/printing/src/escpos.test.ts",
       "packages/printing/src/raster-text.test.ts",
       "packages/printing/src/text.test.ts",
+      "packages/provisioning/src/backup-archive.test.ts",
+      "packages/provisioning/src/configuration-transfer.content-languages.test.ts",
+      "packages/provisioning/src/fingerprint-refusal.test.ts",
+      "packages/provisioning/src/first-setup-empty-database.test.ts",
+      "packages/provisioning/src/first-setup-runtime.test.ts",
+      "packages/provisioning/src/fiscal-readiness-runner.test.ts",
+      "packages/provisioning/src/module-preparation-state.test.ts",
+      "packages/provisioning/src/throwaway-allocation.test.ts",
+      "packages/provisioning/src/venue-apply.e2e.test.ts",
+      "packages/provisioning/src/venue-operation.fiscal.test.ts",
+      "packages/provisioning/test/allocated-venue.ts",
+      "packages/recovery-pack/src/render-pack.test.ts",
       "packages/shared/src/capitalise.test.ts",
       "packages/shared/src/compare-label-sort.test.ts",
       "packages/shared/src/compare-labels.test.ts",

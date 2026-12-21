@@ -145,8 +145,8 @@ describe("backup archive", () => {
   });
 
   it("roundtrips a non-ASCII entry name", () => {
-    const entries = [{ name: "menú/café-☕.jpg", bytes: Buffer.from([1, 2, 3]) }];
+    const entries = [{ name: "menu/coffee-☕.jpg", bytes: Buffer.from([1, 2, 3]) }];
     const out = unpackArchive(packArchive(entries));
-    expect(out[0].name).toBe("menú/café-☕.jpg");
+    expect(out[0].name).toBe("menu/coffee-☕.jpg");
   });
 });

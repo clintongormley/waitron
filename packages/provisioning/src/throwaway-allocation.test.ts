@@ -22,10 +22,10 @@ function request(identity: { taxId: string; legalName: string }): VenueRequest {
   return {
     country: "ES",
     ...identity,
-    name: "Casa Real",
+    name: "Royal House",
     fiscalTerritory: "ES-common",
     invoiceLocales: ["es-ES"],
-    addressLine1: "Calle Mayor 1",
+    addressLine1: "1 High Street",
     addressLine2: null,
     postalCode: "28013",
     city: "Madrid",

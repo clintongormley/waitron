@@ -38,7 +38,7 @@ const request: VenueRequest = {
   name: "Restaurant",
   fiscalTerritory: "ES-common",
   invoiceLocales: ["es-ES"],
-  addressLine1: "Calle Mayor 1",
+  addressLine1: "1 High Street",
   addressLine2: null,
   postalCode: "28013",
   city: "Madrid",

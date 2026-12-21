@@ -141,13 +141,13 @@ it("returns saved rejection details without authorising activation", async () =>
     await stateDir(),
     async () => ({
       status: "rejected",
-      rejections: [{ code: "1161", message: "Importe total incorrecto" }],
+      rejections: [{ code: "1161", message: "Incorrect total amount" }],
     }),
     evidenceKey,
   );
   await expect(store.run(input)).resolves.toEqual({
     status: "rejected",
-    rejections: [{ code: "1161", message: "Importe total incorrecto" }],
+    rejections: [{ code: "1161", message: "Incorrect total amount" }],
   });
   await expect(store.assertReady(input)).rejects.toMatchObject({
     code: "setup.fiscal_test_required",
