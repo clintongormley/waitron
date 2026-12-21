@@ -3774,11 +3774,11 @@ describe("the product list as a tree", () => {
     for (const name of ["folder-color", "category-toggle", "drag-items"])
       el.addEventListener(name, (event) => sent.push([name, (event as CustomEvent).detail]));
     const button = (id: string) =>
-      root.querySelector<HTMLButtonElement>(
-        `tr[data-row-key="folder:${id}"] [data-test="color-${id}"]`,
+      root.querySelector<HTMLAnchorElement>(
+        `tr[data-row-key="folder:${id}"] a[data-test="color-${id}"]`,
       )!;
     const chip = (id: string) => button(id).querySelector<HTMLElement>('[part~="color-swatch"]')!;
-    expect(button("d").getAttribute("part")).toBe("swatch-button");
+    expect(button("d").getAttribute("part")).toBe("swatch-button media-link");
     expect(button("d").getAttribute("aria-label")).toBe(
       t("folders.edit_color").replace("{name}", "Drinks"),
     );
@@ -5917,6 +5917,58 @@ describe("a category row's leading slot", () => {
         expect(rect.right).toBeLessThanOrEqual(box.getBoundingClientRect().left);
         expect(rect.height).toBeCloseTo(row.getBoundingClientRect().height, 0);
         expect(box.querySelector(':scope > [slot="end"]')).toBeNull();
+      }),
+  );
+
+  it.each(
+    [1280, 390].flatMap((width) => [true, false].map((reordering) => ({ width, reordering }))),
+  )(
+    "a category's colour square links to its colour window; Ctrl-click leaves it to the browser; a plain click sends folder-color once and does not open the row ($width px, reordering: $reordering)",
+    ({ width, reordering }) =>
+      atWidth(width, async () => {
+        const { el, root, table } = await mountTree({
+          reordering,
+          selecting: reordering,
+          addressCategoryId: "other/branch",
+        });
+        const sent: unknown[] = [];
+        for (const name of ["folder-color", "category-toggle", "wt-selection-change"])
+          el.addEventListener(name, (event) => sent.push([name, (event as CustomEvent).detail]));
+        const row = root.querySelector('tr[data-row-key="folder:d"]')!;
+        const link = row.querySelector<HTMLAnchorElement>('a[data-test="color-d"]')!;
+        expect(link?.getAttribute("href")).toBe("/products/folder-color/d/category/other%2Fbranch");
+        expect(link.getAttribute("aria-label")).toBe(
+          t("folders.edit_color").replace("{name}", "Drinks"),
+        );
+        // In Select mode the row is dragged, never the link's address.
+        expect(link.draggable).toBe(!reordering);
+
+        const leftToBrowser: boolean[] = [];
+        const stopNewTab = (event: Event) => {
+          leftToBrowser.push(!event.defaultPrevented);
+          event.preventDefault();
+        };
+        window.addEventListener("click", stopNewTab);
+        onTestFinished(() => window.removeEventListener("click", stopNewTab));
+        for (const key of ["ctrlKey", "metaKey"])
+          link.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+              [key]: true,
+            }),
+          );
+        await table.updateComplete;
+        expect(leftToBrowser).toEqual([true, true]);
+        expect(sent).toEqual([]);
+
+        await userEvent.click(link);
+        await table.updateComplete;
+        expect(sent).toEqual([["folder-color", { folderId: "d" }]]);
+        expect(leftToBrowser).toEqual([true, true, false]);
+        expect(row.querySelector('[aria-expanded="true"]')).toBeNull();
+        expect(row.getAttribute("aria-expanded")).not.toBe("true");
       }),
   );
 

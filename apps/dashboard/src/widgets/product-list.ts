@@ -942,21 +942,7 @@ export class ProductList extends LitElement {
     }
     return {
       title: html`<strong>${name}</strong>${routing}`,
-      end: html`<span part="phone-tree-media"
-        >${
-          folder
-            ? this.#swatchButton(folder.id, name, this.#folderColor(folder), "folder-color", {
-                folderId: folder.id,
-              })
-            : this.#swatchButton(
-                ROOT_KEY,
-                name,
-                { color: this.defaultColor, inheritedFrom: undefined },
-                "root-color",
-                {},
-              )
-        }</span
-      >`,
+      end: html`<span part="phone-tree-media">${this.#colorSquare(folder)}</span>`,
       detail: searchRoot ? this.#searchPath(row) : nothing,
       disclosure,
     };
@@ -1337,13 +1323,7 @@ export class ProductList extends LitElement {
         if (row.kind === "root") {
           if (column.key === "name")
             return html`<span part="folder-cell"
-              >${this.#swatchButton(
-                ROOT_KEY,
-                t("folders.all_products"),
-                { color: this.defaultColor, inheritedFrom: undefined },
-                "root-color",
-                {},
-              )}<span part="folder-name"
+              >${this.#colorSquare()}<span part="folder-name"
                 ><span
                   ><strong>${t("folders.all_products")}</strong
                   ><span part="count" data-test="count-root"
@@ -1372,13 +1352,7 @@ export class ProductList extends LitElement {
                 ? html`${this.#nameFrame(folder.parentId)}${this.#nameBox()}<span part="name-after"
                       >${after}</span
                     >`
-                : html`${this.#swatchButton(
-                      folder.id,
-                      folder.name,
-                      this.#folderColor(folder),
-                      "folder-color",
-                      { folderId: folder.id },
-                    )}<span part="folder-name"
+                : html`${this.#colorSquare(folder)}<span part="folder-name"
                       ><span part=${context.searchRoot ? "search-name-line" : nothing}
                         ><span><strong>${folder.name}</strong>${after}</span
                         >${context.searchRoot ? this.#searchPath(row) : nothing}</span
@@ -1483,31 +1457,42 @@ export class ProductList extends LitElement {
       : { color: folder.color, inheritedFrom: undefined };
   }
 
-  #swatchButton(
-    key: string,
-    name: string,
-    { color, inheritedFrom }: ShownColor,
-    event: string,
-    detail: unknown,
-  ) {
+  #colorSquare(folder?: CategorySummary) {
+    const { color, inheritedFrom } = folder
+      ? this.#folderColor(folder)
+      : { color: this.defaultColor, inheritedFrom: undefined };
+    const name = folder?.name ?? t("folders.all_products");
     const inherited = inheritedFrom !== undefined && isCalendarColour(color);
+    const label = inherited
+      ? fill("folders.edit_color_inherited", { name, from: inheritedFrom })
+      : fill("folders.edit_color", { name });
+    const chip = swatchChip(color, inherited);
     return html`<span part="folder-frame"
-      ><button
-        part="swatch-button"
-        type="button"
-        data-test=${`color-${key}`}
-        aria-label=${
-          inherited
-            ? fill("folders.edit_color_inherited", { name, from: inheritedFrom })
-            : fill("folders.edit_color", { name })
-        }
-        @click=${(clicked: Event) => {
-          clicked.stopPropagation();
-          this.#send(event, detail);
-        }}
-      >
-        ${swatchChip(color, inherited)}
-      </button></span
+      >${
+        folder
+          ? itemEditLink({
+              test: `color-${folder.id}`,
+              href: productsPath("folder-color", folder.id, this.addressCategoryId),
+              disabled: false,
+              swatchLabel: label,
+              // In Select mode the row is dragged, never the link's address.
+              ...(this.reordering && { draggable: false }),
+              content: chip,
+              open: () => this.#send("folder-color", { folderId: folder.id }),
+            })
+          : html`<button
+              part="swatch-button"
+              type="button"
+              data-test=${`color-${ROOT_KEY}`}
+              aria-label=${label}
+              @click=${(clicked: Event) => {
+                clicked.stopPropagation();
+                this.#send("root-color", {});
+              }}
+            >
+              ${chip}
+            </button>`
+      }</span
     >`;
   }
 

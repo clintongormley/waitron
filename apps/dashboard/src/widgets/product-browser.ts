@@ -147,6 +147,8 @@ export class ProductBrowser extends LitElement {
   @state() private hiddenSave: { id: string; name: string } | null = null;
   @property({ attribute: false }) renameId: string | null = null;
   @property({ attribute: false }) changeRename?: (id: string, open: boolean) => void;
+  @property({ attribute: false }) colorId: string | null = null;
+  @property({ attribute: false }) changeColor?: (id: string, open: boolean) => void;
   @state() private nameDraft: CategoryNameDraft | null = null;
   @state() private nameError = "";
   /** The colour chosen in the open name box; undefined until one is. */
@@ -257,13 +259,18 @@ export class ProductBrowser extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     const target = this.renameId;
     const current = this.nameDraft?.kind === "rename" ? this.nameDraft.categoryId : null;
-    if (changed.has("renameId") && target !== current) {
+    // Opening a colour window clears the Rename address, but a refused name keeps its box.
+    const keepName = target === null && this.colorId !== null;
+    if (changed.has("renameId") && target !== current && !keepName) {
       this.nameError = "";
       this.nameDraft = target === null ? null : { kind: "rename", categoryId: target };
     }
+    const colorOpen = this.colorTarget?.kind === "row" ? this.colorTarget.category.id : null;
+    if (changed.has("colorId") && this.colorId !== colorOpen) this.#openColor(this.colorId);
     if (
       this.view === "list" &&
       ((changed.has("renameId") && target !== null) ||
+        (changed.has("colorId") && this.colorId !== null) ||
         (changed.has("categoryId") && this.categoryId !== null))
     ) {
       this.#setView("tree");
@@ -967,15 +974,31 @@ export class ProductBrowser extends LitElement {
     if (this.colorBusy) return;
     this.colorBusy = true;
     this.colorErrors = {};
+    let saved = false;
     try {
       if (target.kind === "default") await this.api.saveMenuDefaultColor(color);
       else await this.api.updateCategory(target.category.id, { color });
-      if (this.colorTarget === target) this.colorTarget = null;
+      saved = true;
     } catch (error) {
       this.colorErrors = categoryRefusalErrors(error, null);
     } finally {
       this.colorBusy = false;
     }
+    if (saved && this.colorTarget === target) await this.#closeColor();
+  }
+  #openColor(id: string | null): void {
+    const category = this.categories.find((category) => category.id === id);
+    this.colorErrors = {};
+    this.colorTarget = category ? { kind: "row", category } : null;
+  }
+  async #closeColor(): Promise<void> {
+    const target = this.colorTarget;
+    this.colorTarget = null;
+    if (target?.kind !== "row") return;
+    // The form drops its draft as it renders closed; until then, a new address asks about it.
+    await this.updateComplete;
+    await this.renderRoot.querySelector("dashboard-category-color-form")?.updateComplete;
+    this.changeColor?.(target.category.id, false);
   }
   #resetSelection(): void {
     this.#availability.dismissBatchNotice(true);
@@ -1091,10 +1114,8 @@ export class ProductBrowser extends LitElement {
         }}
         @folder-color=${(event: CustomEvent<{ folderId: string }>) => {
           event.stopPropagation();
-          const category = this.categories.find(({ id }) => id === event.detail.folderId);
-          if (!category) return;
-          this.colorErrors = {};
-          this.colorTarget = { kind: "row", category };
+          this.#openColor(event.detail.folderId);
+          this.changeColor?.(event.detail.folderId, true);
         }}
         @root-color=${(event: Event) => {
           event.stopPropagation();
@@ -1216,7 +1237,7 @@ export class ProductBrowser extends LitElement {
         }}
         @wt-cancel=${(event: Event) => {
           event.stopPropagation();
-          this.colorTarget = null;
+          void this.#closeColor();
         }}
       ></dashboard-category-color-form>`;
   }

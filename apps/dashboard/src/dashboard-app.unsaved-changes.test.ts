@@ -4,11 +4,14 @@ import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
+import { LiveData } from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi, MenuPreview, Product } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
+import type { CategorySummary } from "./api/catalog-api.js";
+import { codeMessage } from "./i18n/codes.js";
 import { DashboardApp } from "./dashboard-app.js";
 import {
   menuProduct,
@@ -2085,6 +2088,131 @@ describe("Products browser history", () => {
     expect(location.pathname).toBe("/products/folder-color/drinks");
     m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-products]")!.click();
     await expect.poll(() => location.pathname).toBe("/products");
+  });
+
+  describe("a category's colour window", () => {
+    const drinks = { id: "drinks", name: "Drinks", parentId: null, color: null };
+    async function changedColour(address: string, options: Partial<DashboardApi> = {}) {
+      localStorage.setItem("waitron.products.view", "tree");
+      const m = await onProducts(address, { listCategories: async () => [drinks], ...options });
+      const browser = m.products().shadowRoot!.querySelector("dashboard-product-browser")!;
+      const form = browser.shadowRoot!.querySelector("dashboard-category-color-form")!;
+      if (!address.includes("folder-color"))
+        browser
+          .shadowRoot!.querySelector("dashboard-product-list")!
+          .shadowRoot!.querySelector("wt-data-table")!
+          .shadowRoot!.querySelector<HTMLElement>('[data-test="color-drinks"]')!
+          .click();
+      await expect.poll(() => form.open).toBe(true);
+      expect(location.pathname).toBe("/products/folder-color/drinks");
+      await form.updateComplete;
+      const chooser = form.shadowRoot!.querySelector("wt-colour-chooser")!;
+      chooser.show();
+      chooser.shadowRoot!.querySelector<HTMLElement>('[data-value="blue"]')!.click();
+      await form.updateComplete;
+      let asked = 0;
+      const questions = new MutationObserver(() => {
+        if (m.question.open) asked++;
+      });
+      questions.observe(m.question.shadowRoot!, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+      onTestFinished(() => questions.disconnect());
+      return { ...m, form, chooser, asked: () => asked };
+    }
+
+    it("Back with a changed colour asks once", async () => {
+      const m = await changedColour("/products");
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "keep");
+      expect(m.form.open).toBe(true);
+      expect(m.chooser.value).toBe("blue");
+      expect(location.pathname).toBe("/products/folder-color/drinks");
+
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "discard");
+      await expect.poll(() => location.pathname).toBe("/products");
+      await expect.poll(() => m.form.open).toBe(false);
+      expect(m.question.open).toBe(false);
+    });
+
+    it("Save on a fresh colour address clears the address and asks nothing", async () => {
+      const updateCategory = vi.fn().mockResolvedValue({ ...drinks, color: "blue" });
+      const m = await changedColour("/products/folder-color/drinks", { updateCategory });
+      m.form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+      await expect.poll(() => m.form.open).toBe(false);
+      await expect.poll(() => location.pathname).toBe("/products");
+      expect(updateCategory).toHaveBeenCalledExactlyOnceWith("drinks", { color: "blue" });
+      expect(m.asked()).toBe(0);
+    });
+
+    it("a category deleted elsewhere leaves an open colour window as it is, and asks nothing", async () => {
+      const liveData = new LiveData();
+      const listCategories = vi.fn().mockResolvedValue([drinks]);
+      const m = await changedColour("/products/folder-color/drinks", { liveData, listCategories });
+      listCategories.mockResolvedValue([]);
+      liveData.invalidate([{ type: "categories" }]);
+      const browser = () => m.products().shadowRoot!.querySelector("dashboard-product-browser")!;
+      await expect.poll(() => browser().categories).toEqual([]);
+      await m.products().updateComplete;
+      await m.form.updateComplete;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(m.form.open).toBe(true);
+      expect(m.form.heading).toBe("Colour of Drinks");
+      expect(m.chooser.value).toBe("blue");
+      expect(location.pathname).toBe("/products/folder-color/drinks");
+      expect(m.asked()).toBe(0);
+      expect(browser().shadowRoot!.querySelector('[slot="row-refusal"] wt-banner')).toBeNull();
+    });
+
+    it.each(["refused", "saved"])(
+      "a rename %s behind another category's colour window keeps or closes its box as it does alone",
+      async (outcome) => {
+        localStorage.setItem("waitron.products.view", "tree");
+        const save = deferred<CategorySummary>();
+        const updateCategory = vi.fn().mockReturnValue(save.promise);
+        const m = await onProducts("/products/rename-folder/drinks", {
+          listCategories: async () => [drinks, { ...drinks, id: "food", name: "Food" }],
+          updateCategory,
+        });
+        const browser = m.products().shadowRoot!.querySelector("dashboard-product-browser")!;
+        const form = browser.shadowRoot!.querySelector("dashboard-category-color-form")!;
+        const table = browser
+          .shadowRoot!.querySelector("dashboard-product-list")!
+          .shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+        const box = () => table.querySelector<WtInput>('wt-input[name="category-name"]');
+        await expect.poll(() => box() !== null && table.activeElement === box()).toBe(true);
+        await userEvent.keyboard("Food");
+        await userEvent.click(table.querySelector<HTMLElement>('[data-test="color-food"]')!);
+        await expect.poll(() => form.open).toBe(true);
+        expect(updateCategory).toHaveBeenCalledExactlyOnceWith("drinks", { name: "Food" });
+        expect(box()?.value).toBe("Food");
+        if (outcome === "saved") {
+          save.resolve({ ...drinks, name: "Food" });
+          await expect.poll(box).toBeNull();
+        } else {
+          save.reject({
+            code: "category.name_taken",
+            params: { field: "name", name: "Food" },
+            status: 409,
+          });
+          await expect.poll(() => box()?.error).toBe(codeMessage("category.name_taken"));
+        }
+        expect(form.open).toBe(true);
+        expect(form.heading).toBe("Colour of Food");
+        expect(location.pathname).toBe("/products/folder-color/food");
+
+        form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+        await expect.poll(() => location.pathname).toBe("/products");
+        await expect.poll(() => form.open).toBe(false);
+        await browser.updateComplete;
+        expect(box()?.value).toBe(outcome === "saved" ? undefined : "Food");
+      },
+    );
   });
 
   async function editBurger(m: Awaited<ReturnType<typeof onProducts>>) {
