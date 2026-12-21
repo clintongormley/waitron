@@ -126,7 +126,7 @@ declare module "@waitron/shared" {
     "service_zone.offer_not_allowed": {
       zoneId: string;
       menuItemId: string;
-      reason?: "missing" | "ambiguous" | "allergens" | "extra";
+      reason?: "missing" | "ambiguous" | "allergens" | "extra" | "set_menu";
       extraId?: string;
     };
     "service_zone.mode_incompatible": {

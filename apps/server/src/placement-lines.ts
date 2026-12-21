@@ -65,7 +65,7 @@ export async function placementLines(
         throw new AppError("service_zone.offer_not_allowed", {
           zoneId,
           menuItemId: input.menuItemId,
-          reason: match,
+          reason: dish.setMenuId ? "set_menu" : match,
         });
       if ("missingExtra" in match)
         throw new AppError("service_zone.offer_not_allowed", {

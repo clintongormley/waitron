@@ -295,13 +295,15 @@ export class OrderDestination extends LitElement {
           return;
         }
         const key =
-          e.reason === "ambiguous"
-            ? "floor.destination_ambiguous"
-            : e.reason === "allergens"
-              ? "floor.destination_allergens"
-              : tableId
-                ? "floor.destination_missing"
-                : "floor.counter_missing";
+          e.reason === "set_menu"
+            ? "floor.destination_set_menu"
+            : e.reason === "ambiguous"
+              ? "floor.destination_ambiguous"
+              : e.reason === "allergens"
+                ? "floor.destination_allergens"
+                : tableId
+                  ? "floor.destination_missing"
+                  : "floor.counter_missing";
         this.refusal = fill(t(key), { dish: lineProductName(line.product) });
       } else if (e.code === "line_recall.discounted")
         this.refusal = t("floor.destination_discount");

@@ -1,3 +1,5 @@
+import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
@@ -1165,6 +1167,32 @@ describe("move a counter order into a party", () => {
     ).rejects.toMatchObject({
       code: "service_zone.offer_not_allowed",
       params: { zoneId, menuItemId, reason: "ambiguous" },
+    });
+    expect(await snapshot([], [id], [])).toEqual(before);
+  });
+
+  it("explains why a dish stays parked even when the table offers the same set menu", async () => {
+    const tableId = await v.table("Daily lunch");
+    const id = randomUUID();
+    const zoneId = v.tables.zoneId;
+    const { menuItemId, menuId, versionId } = await inTx(v, (tx) =>
+      setMenuOnFullMenu(tx, v.tables.menuId, v.productId("Paella")),
+    );
+    const lines = [{ menuItemId, menuVersionId: versionId, setMenuId: menuId, quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId,
+      lines: parseSetMenuWireLines(lines),
+    });
+    const before = await snapshot([], [id], []);
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({
+      code: "service_zone.offer_not_allowed",
+      params: { zoneId, menuItemId, reason: "set_menu" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
   });

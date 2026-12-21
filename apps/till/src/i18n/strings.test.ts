@@ -224,6 +224,7 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       "discount_check.gone_other",
       "discount_check.gone_set_menu",
       "discount_check.target_set_menu",
+      "floor.destination_set_menu",
       "set_menu.folders",
       "set_menu.in_menu",
       "set_menu.many",

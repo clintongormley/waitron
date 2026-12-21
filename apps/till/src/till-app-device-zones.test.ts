@@ -3062,6 +3062,13 @@ describe("a handheld's zones", () => {
       expect(screen.store.lines).toHaveLength(held || pair ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
       if (kind === "till") {
+        moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason: "set_menu" });
+        await page.getByRole("button", { name: "No guests", exact: true }).click();
+        await vi.waitFor(() =>
+          expect(
+            page.getByText("Coffee is part of a set menu and can't be moved.").query(),
+          ).toBeTruthy(),
+        );
         screen.store.lines[0]!.extras = [
           { listId: "milk", productId: "oat", name: "Oat milk", price: "0.50", quantity: 1 },
         ];
