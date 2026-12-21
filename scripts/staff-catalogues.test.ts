@@ -411,7 +411,7 @@ function tillTableChangeText(strings: Partial<Record<string, string>> = {}): Str
 
 const tillTableChangeCodes = Object.fromEntries(
   Object.entries(tillCodeTables.CODE_MESSAGES).filter(([code]) =>
-    /^(copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$/.test(
+    /^(copied_bill|group|line_recall)\.|^bill\.(payments_received|not_empty|last_bill|merge_invoice_choice_required|original_discounts_choice_required|other_party|all_items_chosen|pay_or_remove_before_move)$/.test(
       code,
     ),
   ),

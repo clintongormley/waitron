@@ -8,7 +8,7 @@ import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
-import { es } from "./i18n/strings.js";
+import { catalogues, es } from "./i18n/strings.js";
 import {
   cleanupWidgets,
   expectActionsSideBySide,
@@ -1907,4 +1907,141 @@ describe("a copied bill still awaiting its answer", () => {
       expect(copiedSheet(el)).toBeNull();
     },
   );
+});
+
+describe("moving dishes into a bill with a whole-bill percentage", () => {
+  const unanswered = {
+    code: "bill.original_discounts_choice_required",
+    status: 409,
+    workingOrderId: "wo-4",
+    intoWorkingOrderId: "bill-1",
+    percentBp: 1000,
+  };
+  const question = (el: TillApp) =>
+    el.shadowRoot!.querySelector<HTMLElement & { heading: string }>("[data-original-discounts]");
+  const buttonTexts = (el: TillApp) =>
+    [...question(el)!.querySelectorAll<HTMLElement>("wt-button")].map((b) => b.textContent!.trim());
+  const answerButton = (el: TillApp, answer: "keep" | "discard") =>
+    question(el)!.querySelector<HTMLElement & { variant: string }>(
+      `[data-original-discounts-answer="${answer}"]`,
+    )!;
+
+  async function moveToBill2(
+    move = vi.fn().mockRejectedValueOnce(unanswered).mockResolvedValue({ billId: "bill-1" }),
+    overrides: Record<string, unknown> = {},
+  ) {
+    const { el, order } = await open({ moveDishes: move, ...overrides });
+    const root = order.shadowRoot!;
+    const menu = root.querySelector<HTMLElement>("[data-table-menu]")!;
+    await openTableMenu(order);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
+    const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker")!;
+    await vi.waitFor(() => expect(picker()).not.toBeNull());
+    await picker().updateComplete;
+    await userEvent.click(
+      quantityButton(picker().shadowRoot!.querySelector('[data-pick="line-1"]')!),
+    );
+    await userEvent.click(root.querySelector<HTMLElement>('[data-move-dishes-to="bill-1"]')!);
+    const confirm = () => root.querySelector<HTMLElement>("[data-move-dishes-confirm]");
+    const label = confirm()!.textContent!.trim();
+    await userEvent.click(confirm()!);
+    await flush(el, 6);
+    return { el, order, root, move, confirm, label };
+  }
+
+  it("asks Keep or Discard, naming both bills and the percentage, before moving", async () => {
+    const { el, move } = await moveToBill2();
+    await vi.waitFor(() => expect(question(el)).not.toBeNull());
+
+    expect(question(el)!.heading).toBe("Original discounts");
+    const text = question(el)!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain(
+      "One or more items from Bill 1 are discounted, but Bill 2 has 10% off the whole bill already.",
+    );
+    expect(text).toContain("Keep or Discard the original discounts?");
+    expect(buttonTexts(el)).toEqual(["Do not move", "Keep", "Discard"]);
+    expect(answerButton(el, "discard").variant).toBe("primary");
+    expect(answerButton(el, "keep").variant).toBe("secondary");
+    expect(move).toHaveBeenCalledOnce();
+    expect(bannerText(el)).toBe("");
+  });
+
+  it.each(["keep", "discard"] as const)("%s moves again with that answer", async (answer) => {
+    const { el, move } = await moveToBill2();
+
+    answerButton(el, answer).click();
+    await flush(el, 6);
+
+    expect(question(el)).toBeNull();
+    expect(move).toHaveBeenCalledTimes(2);
+    expect(move.mock.calls[1]).toEqual([...move.mock.calls[0]!.slice(0, 4), undefined, answer]);
+  });
+
+  it.each(["cancel", "close"])(
+    "%s moves nothing and shows Move dishes again with the dish picked",
+    async (how) => {
+      const { el, root, move, confirm, label } = await moveToBill2();
+
+      if (how === "cancel")
+        question(el)!.querySelector<HTMLElement>("[data-merge-cancel]")!.click();
+      else question(el)!.dispatchEvent(new CustomEvent("wt-close"));
+      await flush(el, 6);
+
+      expect(question(el)).toBeNull();
+      expect(move).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(root.querySelector("[data-move-dishes]")).not.toBeNull());
+      expect(confirm()!.textContent!.trim()).toBe(label);
+    },
+  );
+
+  it("writes the percentage the Spanish way in Spanish", async () => {
+    const { el } = await moveToBill2();
+    try {
+      setLocale("es");
+      await flush(el);
+      const text = question(el)!.textContent!.replace(/\s+/g, " ");
+      expect(text).toContain(" 10 % ");
+      expect(text).toContain(es["table.original_discounts_question"]);
+      expect(buttonTexts(el)).toEqual([
+        es["table.move_invoice_cancel"],
+        es["table.original_discounts_keep"],
+        es["table.original_discounts_discard"],
+      ]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("uses Valencian's own Keep and question in Valencian", async () => {
+    const { el } = await moveToBill2();
+    const valencian = catalogues["ca-ES-valencia"]!;
+    try {
+      setLocale("ca-ES-valencia");
+      await flush(el);
+      expect(question(el)!.textContent).toContain(valencian["table.original_discounts_question"]);
+      expect(answerButton(el, "keep").textContent!.trim()).toBe(
+        valencian["table.original_discounts_keep"],
+      );
+      setLocale("ca-ES");
+      await flush(el);
+      expect(answerButton(el, "keep").textContent!.trim()).not.toBe(
+        valencian["table.original_discounts_keep"],
+      );
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("says the bills have changed when the receiving bill is gone on the read again", async () => {
+    let bills = twoBills();
+    const move = vi.fn(async () => {
+      bills = [bill("wo-4", 1)];
+      throw unanswered;
+    });
+    const { el } = await moveToBill2(move, { getPartyBills: vi.fn(async () => bills) });
+
+    expect(question(el)).toBeNull();
+    expect(bannerText(el)).toContain("The bills have changed.");
+    expect(move).toHaveBeenCalledOnce();
+  });
 });

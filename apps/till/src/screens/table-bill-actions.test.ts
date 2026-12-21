@@ -447,7 +447,9 @@ describe("TableBillActions merging two bills", () => {
     expect(mergeBills).not.toHaveBeenCalled();
 
     moveOn();
-    await host.mergeInvoiceAsk!.answer("from");
+    const asked = host.mergeInvoiceAsk!;
+    if (asked.kind === "original-discounts") throw new Error("expected the invoice question");
+    await asked.answer("from");
 
     expect(host.ownBillsChange).not.toHaveBeenCalled();
     expect(mergeBills).not.toHaveBeenCalled();

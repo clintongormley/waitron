@@ -770,6 +770,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Han canviat les dades de facturació dels comptes.",
     "gl-ES": "Cambiaron os datos de facturación das contas.",
   },
+  "bill.original_discounts_choice_required": {
+    en: "The bills have changed.",
+    es: "Las cuentas han cambiado.",
+    "ca-ES": "Els comptes han canviat.",
+    "gl-ES": "As contas cambiaron.",
+  },
   "working_order.not_placed": {
     en: "This bill is no longer waiting for payment",
     es: "Esta cuenta ya no está pendiente de cobro",

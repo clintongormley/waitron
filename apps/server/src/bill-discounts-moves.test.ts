@@ -373,14 +373,6 @@ describe("a whole-bill discount when dishes move to a bill that already exists",
       return bills;
     }
 
-    it("takes only the bill's 10% off a 9.00 Pizza when the waiter discards it: 8.10 beside the Burger's 10.80", async () => {
-      const { partyId, billId, line, other } = await bothDiscounted();
-
-      await move(partyId, billId, other, [line.Pizza!], "discard");
-
-      expect(await shown(other)).toEqual({ total: "18.90", takes: 210, held: [tenPercent] });
-    });
-
     it("drops the Pizza's share when the waiter discards it: 8.10 beside the Burger's 10.80", async () => {
       const { partyId, billId, line, other } = await bothDiscounted();
 

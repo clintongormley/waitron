@@ -12742,6 +12742,66 @@ describe("till-app: merging a bill set for a full invoice", () => {
     expect(banner(el)!.textContent).toContain("The bills' invoice details have changed.");
     expect(api.mergeBills).toHaveBeenCalledOnce();
   });
+
+  describe("into a bill with a whole-bill percentage", () => {
+    const unanswered = {
+      code: "bill.original_discounts_choice_required",
+      status: 409,
+      workingOrderId: "wo-check",
+      intoWorkingOrderId: "wo-4",
+      percentBp: 1000,
+    };
+    const asked = (el: TillApp) =>
+      el.shadowRoot!.querySelector<WtDialog & HTMLElement>("[data-original-discounts]");
+    const pressAnswer = async (el: TillApp, selector: string) => {
+      asked(el)!.querySelector<HTMLElement>(selector)!.click();
+      await flush(el);
+    };
+    const refusedOnce = () =>
+      vi.fn().mockRejectedValueOnce(unanswered).mockResolvedValue(undefined);
+
+    it("asks Keep or Discard and merges again with Discard", async () => {
+      const el = await mergeCheckInto([tabBill, checkBill], { mergeBills: refusedOnce() });
+
+      expect(asked(el)!.textContent).toContain(
+        "One or more items from Bill 2 are discounted, but Bill 1 has 10% off the whole bill already.",
+      );
+      expect(
+        [...asked(el)!.querySelectorAll<HTMLElement>("wt-button")].map((b) =>
+          b.textContent!.trim(),
+        ),
+      ).toEqual(["Do not merge", "Keep", "Discard"]);
+      await pressAnswer(el, '[data-original-discounts-answer="discard"]');
+
+      expect(asked(el)).toBeNull();
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits],
+        ["wo-4", "wo-check", mergeEdits, undefined, "discard"],
+      ]);
+    });
+
+    it("Do not merge closes the question and merges nothing more", async () => {
+      const el = await mergeCheckInto([tabBill, checkBill], { mergeBills: refusedOnce() });
+
+      await pressAnswer(el, "[data-merge-cancel]");
+
+      expect(asked(el)).toBeNull();
+      expect(api.mergeBills).toHaveBeenCalledOnce();
+    });
+
+    it("sends both answers when a merge needs the invoice answer and Keep", async () => {
+      const el = await mergeCheckInto([tabBill, acmeCheck], { mergeBills: refusedOnce() });
+      const choice = { keep: "from", into: null, from: { taxId: "B11111111" } };
+
+      await press(el, '[data-merge-keep="from"]');
+      await pressAnswer(el, '[data-original-discounts-answer="keep"]');
+
+      expect(vi.mocked(api.mergeBills).mock.calls).toEqual([
+        ["wo-4", "wo-check", mergeEdits, choice],
+        ["wo-4", "wo-check", mergeEdits, choice, "keep"],
+      ]);
+    });
+  });
 });
 
 describe("till-app: moving every dish off a bill set for a full invoice", () => {

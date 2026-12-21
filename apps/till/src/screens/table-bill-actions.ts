@@ -31,12 +31,14 @@ import type {
   TableParty,
   PartyBill,
   MergeInvoiceChoice,
+  OriginalDiscounts,
   TableActionResult,
   MoveBillResult,
 } from "../api/floor-api.js";
 import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { mergeInvoiceChoice, mergeInvoiceQuestion } from "../state/merge-invoice.js";
+import { askOriginalDiscounts } from "../state/original-discounts.js";
 import type {
   MergeInvoiceAsk,
   OwnBillsHold,
@@ -554,7 +556,11 @@ export class TableBillActions {
     return { source, destination, expectedEdits, target };
   }
 
-  async onMergeBills(event: Event, choice?: MergeInvoiceChoice): Promise<void> {
+  async onMergeBills(
+    event: Event,
+    choice?: MergeInvoiceChoice,
+    originalDiscounts?: OriginalDiscounts,
+  ): Promise<void> {
     const { fromBillId } = (event as CustomEvent<{ fromBillId: string }>).detail;
     if (this.host.activeTabId === undefined) return;
     this.host.errorKey = undefined;
@@ -563,12 +569,23 @@ export class TableBillActions {
     if (choice === undefined && this.#askMergeInvoice(event, asked, this.host.partyBills)) return;
     const revisions = { ...asked.revisions, expectedEdits: asked.expectedEdits };
     try {
-      if (choice === undefined) await asked.api.mergeBills(asked.billId, fromBillId, revisions);
+      if (originalDiscounts !== undefined)
+        await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice, originalDiscounts);
+      else if (choice === undefined)
+        await asked.api.mergeBills(asked.billId, fromBillId, revisions);
       else await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
     } catch (error) {
       if (!this.host.billCompositionCurrent(asked)) return;
       if (this.host.copiedBills.refused(error, asked.billId)) return;
       if (this.conflicts.offerBillEditConflicts(error, asked)) return;
+      const asking = askOriginalDiscounts(this.host, error, {
+        verb: "merge",
+        read: async () => (await this.host.loadPartyBills()).bills,
+        current: () => this.host.billCompositionCurrent(asked),
+        resend: (answer) =>
+          this.host.ownBillsChange(() => this.onMergeBills(event, choice, answer)),
+      });
+      if (await asking) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
         const read = await this.host.loadPartyBills();
         if (!this.host.billCompositionCurrent(asked)) return;
@@ -657,10 +674,13 @@ export class TableBillActions {
     return true;
   }
 
-  async answerMergeInvoice(keep: "into" | "from" | null): Promise<void> {
+  async answerMergeInvoice(keep: "into" | "from" | OriginalDiscounts | null): Promise<void> {
     const pending = this.host.mergeInvoiceAsk;
     this.host.mergeInvoiceAsk = null;
-    if (pending !== null && keep !== null) await pending.answer(keep);
+    if (pending?.kind === "original-discounts") {
+      if (keep === "keep" || keep === "discard") await pending.answer(keep);
+      else pending.cancel();
+    } else if (pending != null && (keep === "into" || keep === "from")) await pending.answer(keep);
   }
 
   async onMoveDishesOpen(event: Event): Promise<void> {
@@ -698,6 +718,7 @@ export class TableBillActions {
     event: Event,
     confirmed?: BillComposition,
     choice?: MergeInvoiceChoice,
+    originalDiscounts?: OriginalDiscounts,
   ): Promise<void> {
     const detail = (event as CustomEvent<MoveDishesDetail>).detail;
     const { lineIds, toBillId, review } = detail;
@@ -738,10 +759,17 @@ export class TableBillActions {
     if (!this.host.billCompositionUnchanged(asked)) return;
     this.host.errorKey = undefined;
     try {
-      const moved = await writeDishMove(asked, detail, relocation, choice, {
-        show: this.host.presentLateSend,
-        current: () => this.host.billCompositionUnchanged(asked),
-      });
+      const moved = await writeDishMove(
+        asked,
+        detail,
+        relocation,
+        choice,
+        {
+          show: this.host.presentLateSend,
+          current: () => this.host.billCompositionUnchanged(asked),
+        },
+        originalDiscounts,
+      );
       if (moved === undefined || !this.host.billCompositionCurrent(asked)) return;
       if (toBillId === null && relocation == null) this.host.chooseBill(moved.billId);
       if (moved.invoice !== undefined) {
@@ -760,6 +788,15 @@ export class TableBillActions {
       if (checking) return void (await checking);
       if (this.conflicts.offerBillEditConflicts(error, asked, relocation ?? undefined, review))
         return;
+      const asking = askOriginalDiscounts(this.host, error, {
+        verb: "move",
+        read: async () => (await this.host.loadLinesAndBills())[1].bills,
+        current: () => this.host.billCompositionCurrent(asked),
+        resend: (answer) =>
+          this.host.ownBillsChange(() => this.onMoveDishes(event, asked, choice, answer)),
+        cancel: () => review?.(),
+      });
+      if (await asking) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
         // A refusal without a choice can identify an emptied bill the till could not infer from frozen set menus.
         const [, read] = await this.host.loadLinesAndBills();

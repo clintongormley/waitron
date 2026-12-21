@@ -2147,6 +2147,12 @@ export const en = {
   "table.move_invoice_action": "Move and invoice {name}",
   "table.move_invoice_cancel": "Do not move",
   "table.move_invoice_changed": "The bills' invoice details have changed.",
+  "table.original_discounts_title": "Original discounts",
+  "table.original_discounts_text":
+    "One or more items from {from} are discounted, but {into} has {percent} off the whole bill already.",
+  "table.original_discounts_question": "Keep or Discard the original discounts?",
+  "table.original_discounts_keep": "Keep",
+  "table.original_discounts_discard": "Discard",
   "table.split_quantity": "Quantity",
   "line.quantity_invalid": "The amount must be over 0 and fit this dish’s unit.",
   "line.amount": "Amount",
@@ -5306,6 +5312,12 @@ export const es: Record<StringKey, string> = {
   "table.move_invoice_action": "Mover y facturar a {name}",
   "table.move_invoice_cancel": "No mover",
   "table.move_invoice_changed": "Los datos de factura de las cuentas han cambiado.",
+  "table.original_discounts_title": "Descuentos originales",
+  "table.original_discounts_text":
+    "Uno o más artículos de la {fromInText} tienen descuento, pero la {intoInText} ya tiene un {percent} de descuento en toda la cuenta.",
+  "table.original_discounts_question": "¿Mantener o descartar los descuentos originales?",
+  "table.original_discounts_keep": "Mantener",
+  "table.original_discounts_discard": "Descartar",
   "table.split_quantity": "Cantidad",
   "line.quantity_invalid":
     "La cantidad debe ser mayor que 0 y ajustarse a la unidad de este plato.",
