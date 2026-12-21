@@ -427,7 +427,10 @@ describe("closing a booking that holds a waiting payment", () => {
     try {
       const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: BAR }] }]));
       await click(el, "no-show-bk-acme");
-      expect(quietLines(el)).toEqual(["El ticket corregido se imprime en Bar receipts."]);
+      const { es, en } = BOOKINGS_STRINGS;
+      const line = es["payment.quiet_prints_ticket"].replace("{printer}", "Bar receipts");
+      expect(quietLines(el)).toEqual([line]);
+      expect(line).not.toBe(en["payment.quiet_prints_ticket"].replace("{printer}", "Bar receipts"));
     } finally {
       setLocale("en");
     }
@@ -442,10 +445,13 @@ describe("closing a booking that holds a waiting payment", () => {
       await click(el, "no-show-bk-acme");
       const es = BOOKINGS_STRINGS.es;
       expect(quietLines(el)).toEqual([
-        es["payment.quiet_prints_ticket_a"].replace("{printer}", "Bar receipts"),
-        es["payment.quiet_find_bill_ticket_a"],
+        es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
+        es["payment.quiet_find_bill_ticket_shared"],
       ]);
-      expect(quietLines(el)[0]).toBe("Un ticket corregido se imprime en Bar receipts.");
+      expect(es["payment.quiet_prints_ticket_shared"]).not.toBe(es["payment.quiet_prints_ticket"]);
+      expect(es["payment.quiet_find_bill_ticket_shared"]).not.toBe(
+        es["payment.quiet_find_bill_ticket"],
+      );
     } finally {
       setLocale("en");
     }

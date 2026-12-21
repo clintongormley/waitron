@@ -151,12 +151,12 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
   // A kind named by more than one line is more than one document, so its lines say "a", not "the".
   const many = (kind: BookingPayment["kind"]) => lineKinds.filter((k) => k === kind).length > 1;
   const lines = ways.map(({ printer, kind }) =>
-    tf(`payment.quiet_prints_${kind}${many(kind) ? "_a" : ""}`, { printer }),
+    tf(`payment.quiet_prints_${kind}${many(kind) ? "_shared" : ""}`, { printer }),
   );
   if (emailed.length > 0) lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}`));
   if (findBill.length > 0) {
     const shared = kindsOf(findBill).some(many);
-    lines.push(t(`payment.quiet_find_bill_${documentsKind(findBill)}${shared ? "_a" : ""}`));
+    lines.push(t(`payment.quiet_find_bill_${documentsKind(findBill)}${shared ? "_shared" : ""}`));
   }
   return lines;
 }
