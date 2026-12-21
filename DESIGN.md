@@ -698,8 +698,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `12 min ago`, `1 h 15 min ago`, `3 days ago`; Spanish: `hace 12 min`, `hace 1 h 15 min`,
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
   `wt-relative-time`. In its first minute a waiting pairing request says
-  `Asked a few seconds ago` or `Solicitó hace unos segundos`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 13 Dec 2026 (#5888): on the till's floor and a table's order screen a lateness label and Check the table's time say how long, with no "ago": `Late 12 min`, `Check the table 14 min`; every other floor job keeps "ago", and a small map table keeps `9′`.
+  `Asked a few seconds ago` or `Solicitó hace unos segundos`. On an order, at a table and on the
+  Counter, a sent course, round or dish says `Fired just now`, `Sent just now` or `Ready just now`
+  for its first minute (Spanish: `Marchado ahora`, `Enviado ahora`, `Listo ahora`), never
+  `0 min ago`; from one minute it says `Fired 1 min ago`, `Sent 1 min ago` or `Ready 1 min ago`.
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 13 Dec 2026 (#5888): on the till's floor and a table's order screen a lateness label and Check the table's time say how long, with no "ago": `Late 12 min`, `Check the table 14 min`; every other floor job keeps "ago", and a small map table keeps `9′`. Exception, 9 Dec 2026: "just now" in the first minute after Fired, in the order screen spec the owner approved (`2026-12-09-phone-order-screen-quieter-design.md` §8.3). The watcher, not the owner, confirmed it as an exception to "ago" (21 Dec 2026 03:13) and extended it to the Counter's Sent, under §10 of the same spec, and to Ready (21 Dec 2026 03:26, #6651).
 
 ### Durations
 
