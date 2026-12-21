@@ -224,7 +224,8 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    `partial-corrective.ts`; for a full invoice, `readShownCorrectiveDelivery` with the same
    "can email now" check), returned on each waiting payment of the read as `correctiveGoes:
    "email" | "none"` (plus `"print"` if the answer adds printing). With several payments, the
-   emailed line shows only when every one is emailed; otherwise the not-emailed line. Buttons: **Cancel** («Cancelar»,
+   emailed line shows only when every one is emailed; otherwise the not-emailed line (21 Dec: piece
+   5a-p item 5 replaces this with one line per way, email included). Buttons: **Cancel** («Cancelar»,
    dismisses; was Stop) · **Keep {amount}** · **Cash refund {amount}** («Quedarse con …»,
    «Devolver … en efectivo»). Both money answers are outlined, none teal (owner, answer 3: teal only
    when there is one). Cancel stays in the main group so `choicesBesideClose` keeps it first. No
