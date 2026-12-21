@@ -43,7 +43,7 @@ function fixture(): MenuDocument {
     { lager: "Counter lager", juice: "Counter juice" },
     "Frozen lunch",
   );
-  doc.offers.mi!.customerName = { es: "Cerveza fría", en: "Cold beer" };
+  doc.offers.mi!.customerName = { es: "Chilled beer", en: "Cold beer" };
   doc.offers.mi!.image = mediaTestReference("lager.webp");
   doc.offers.juice!.color = "sky";
   doc.offers.juice!.customerName = null;
@@ -101,13 +101,13 @@ it("shows only frozen members in document order, with collapsible nested section
 
 it("shows the published menu title in the selected customer language", async () => {
   const doc = fixture();
-  doc.menuNames = { es: "Carta del mediodía" };
+  doc.menuNames = { es: "Lunchtime menu" };
   const el = await mount(doc);
   const rootName = () => row(el, "root")?.querySelector('[data-test="root-name"]');
   expect(rootName()?.textContent).toBe("Frozen lunch");
   el.view = { kind: "customer", language: "es" };
   await settle(el);
-  expect(rootName()?.textContent).toBe("Carta del mediodía");
+  expect(rootName()?.textContent).toBe("Lunchtime menu");
   expect(rootName()?.getAttribute("lang")).toBe("es");
 });
 
@@ -118,7 +118,7 @@ it("shows a placed set menu with the price and name saved in its frozen terms", 
     daily: {
       name: "Daily special",
       courses: {},
-      terms: { names: { es: "Menú del día" }, price: "24.00", lines: [] },
+      terms: { names: { es: "Menu of the day" }, price: "24.00", lines: [] },
       changedAt: "2026-11-25T10:00:00Z",
       root: { members: [] },
       offers: {},
@@ -128,7 +128,7 @@ it("shows a placed set menu with the price and name saved in its frozen terms", 
   el.view = { kind: "customer", language: "es" };
   await settle(el);
   const set = row(el, "set-menu:daily");
-  expect(set?.querySelector('[data-test="name"]')?.textContent).toBe("Menú del día");
+  expect(set?.querySelector('[data-test="name"]')?.textContent).toBe("Menu of the day");
   expect(set?.querySelector('[data-test="price"]')?.textContent?.trim()).toBe("€24.00");
 });
 
@@ -192,13 +192,13 @@ it("switches the frozen names with requested, default and staff fallbacks visibl
   el.view = { kind: "customer", language: "en" };
   await settle(el);
   expect(row(el, "drinks/beer/mi")!.textContent).toContain("Cold beer");
-  expect(row(el, "drinks")!.textContent).toContain("Counter drinks para clientes");
+  expect(row(el, "drinks")!.textContent).toContain("Counter drinks for diners");
   expect(row(el, "drinks")!.textContent).toContain("No English name");
   expect(row(el, "juice")!.textContent).toContain("Counter juice");
   expect(row(el, "juice")!.textContent).toContain("No English name");
   el.view = { kind: "customer", language: "es" };
   await settle(el);
-  expect(row(el, "drinks/beer/mi")!.textContent).toContain("Cerveza fría");
+  expect(row(el, "drinks/beer/mi")!.textContent).toContain("Chilled beer");
   expect(row(el, "drinks")!.textContent).not.toContain("No Spanish name");
 });
 
@@ -268,7 +268,7 @@ it("names section toggles with the content language drawn in their row", async (
   el.view = { kind: "customer", language: "es" };
   await settle(el);
   expect(row(el, "drinks")!.querySelector(".row-activate")!.getAttribute("aria-label")).toBe(
-    "Show what is in Counter drinks para clientes",
+    "Show what is in Counter drinks for diners",
   );
 });
 
@@ -429,7 +429,7 @@ it.each(
     const document = fixture();
     document.offers.mi!.customerName = {
       en: "Cold beer to share with the whole table",
-      es: "Cerveza bien fría para compartir con toda la mesa",
+      es: "Very cold beer to share with everyone around the whole table",
     };
     const el = await mount(document, theme);
     el.view = { kind: "customer", language: locale === "en" ? "en" : "es" };
@@ -622,7 +622,7 @@ it("tags translated names with their actual language and clears inherited langua
 it("uses the phone name column for a short product name without reserving absent row actions", async () => {
   await page.viewport(390, 844);
   const doc = fixture();
-  doc.offers.mi!.customerName = { es: "Patatas bravas" };
+  doc.offers.mi!.customerName = { es: "Spicy potatoes" };
   const el = await mount(doc);
   el.style.width = "310px";
   el.view = { kind: "customer", language: "es" };

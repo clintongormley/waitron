@@ -425,7 +425,7 @@ export function documentSection(
     kind: "section",
     sectionId,
     internalName,
-    names: { es: `${internalName} para clientes` },
+    names: { es: `${internalName} for diners` },
     image: null,
     color: null,
     members,
@@ -477,7 +477,7 @@ function frozenOffer(
     unitPrice: "3.00",
     menuName,
     name,
-    customerName: { es: `${name} para clientes` },
+    customerName: { es: `${name} for diners` },
     kitchenName: `${name.toUpperCase()} KITCHEN`,
     unit: {
       staffName: "Staff unit",

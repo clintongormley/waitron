@@ -349,7 +349,7 @@ const PACK_UP_TO_DATE: RecoveryPackStatus = {
   latest: {
     number: 1,
     madeAt: "2026-10-12T10:00:00.000Z",
-    madeByName: "Marta Puig",
+    madeByName: "Mary Price",
   },
   masterKey: { name: "2026-10-12 · QZJV", pack: 1 },
 };

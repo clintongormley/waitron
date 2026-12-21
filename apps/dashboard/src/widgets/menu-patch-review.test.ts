@@ -284,12 +284,12 @@ it("words a translated field once per language whose text changed", () => {
         {
           target: soup,
           field: "customerName",
-          value: { en: "Daily soup", es: "Soup para clientes", "es-DO": "Sopa del día" },
+          value: { en: "Daily soup", es: "Soup for diners", "es-DO": "Soup of the day" },
         },
         {
           target: { kind: "section", sectionId: "sec-starters" },
           field: "names",
-          value: { en: "", es: "Entrantes" },
+          value: { en: "", es: "First plates" },
         },
         { target: soup, field: "description", value: { en: "Hot", es: "" } },
       ],
@@ -297,8 +297,8 @@ it("words a translated field once per language whose text changed", () => {
     ),
   ).toEqual([
     "Soup: Customer-facing name · English: (empty) → Daily soup",
-    "Soup: Customer-facing name · Spanish (Dominican Republic): (empty) → Sopa del día",
-    "Starters: Customer-facing name · Spanish: Starters para clientes → Entrantes",
+    "Soup: Customer-facing name · Spanish (Dominican Republic): (empty) → Soup of the day",
+    "Starters: Customer-facing name · Spanish: Starters for diners → First plates",
     "Soup: Description · English: (empty) → Hot",
   ]);
 });
@@ -308,12 +308,12 @@ it("reads a content language a change holds no text in as blank", () => {
     changeLines(lunch(), [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
   ).toEqual(["Soup: Description · English: (empty) → Hot"]);
   const stored = lunch();
-  stored.offers["mi-soup"]!.description = { en: "Old", es: "Vieja" };
+  stored.offers["mi-soup"]!.description = { en: "Old", es: "Stale" };
   expect(
     changeLines(stored, [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
   ).toEqual([
     "Soup: Description · English: Old → Hot",
-    "Soup: Description · Spanish: Vieja → (empty)",
+    "Soup: Description · Spanish: Stale → (empty)",
   ]);
 });
 
@@ -323,7 +323,7 @@ it("never words a change to a name language every copy's folder fixes", () => {
     MenuDocument["root"]["members"][number],
     { kind: "section" }
   >;
-  starters.names = { en: "Fixed English", es: "Entrantes" };
+  starters.names = { en: "Fixed English", es: "First plates" };
   starters.fixed = { names: { en: "Fixed English" } };
   expect(
     changeLines(
@@ -332,12 +332,12 @@ it("never words a change to a name language every copy's folder fixes", () => {
         {
           target: { kind: "section", sectionId: "sec-starters" },
           field: "names",
-          value: { en: "New English", es: "Para empezar" },
+          value: { en: "New English", es: "To start" },
         },
       ],
       languages,
     ),
-  ).toEqual(["Starters: Customer-facing name · Spanish: Entrantes → Para empezar"]);
+  ).toEqual(["Starters: Customer-facing name · Spanish: First plates → To start"]);
 });
 
 it("words a picture as added, replaced or removed", () => {

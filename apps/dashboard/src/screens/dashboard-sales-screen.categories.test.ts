@@ -104,7 +104,7 @@ const report: CategorySalesDto = {
           children: [
             node({
               kind: "category",
-              id: "c-croquetas",
+              id: "c-croquettes",
               name: "House croquettes",
               depth: 2,
               gross: "20.00",
@@ -484,7 +484,7 @@ describe("dashboard-sales-screen — category report", () => {
   it("shows no path for No category, Not recorded or what sits under Not recorded", async () => {
     const el = await mount(stubApi());
     const cells = [...categoryRoot(el).querySelectorAll<HTMLElement>('tbody [part="tree-cell"]')];
-    // Rows 7 to 10: Sin categoría, No registrada, Categoría desconocida, Old tapas.
+    // Rows 7 to 10: No category, Not recorded, Category unknown, Old tapas.
     for (const cell of cells.slice(7)) {
       expect(cell.querySelector('[part="category-path"]')).toBeNull();
     }

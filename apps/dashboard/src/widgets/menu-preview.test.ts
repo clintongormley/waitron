@@ -1030,9 +1030,9 @@ it("shows the whole menu the publish would make live, read-only, under its own h
   await tree.updateComplete;
   expect(tree.document).toBe(DOCUMENT);
   expect(tree.view).toEqual({ kind: "customer", language: "es" });
-  expect(await topNames(tree)).toEqual(["Burger para clientes", "Drinks para clientes"]);
+  expect(await topNames(tree)).toEqual(["Burger for diners", "Drinks for diners"]);
   expect(tree.shadowRoot!.querySelector("[data-test^='edit-']")).toBeNull();
-  expect((await topNames(tree)).join(" ")).toContain("para clientes");
+  expect((await topNames(tree)).join(" ")).toContain("for diners");
   expect((await topNames(tree)).join(" ")).not.toContain("KITCHEN");
 });
 
@@ -1050,7 +1050,7 @@ it("still shows the whole menu, as it is live, when there is nothing to publish"
   await tree.updateComplete;
   expect(tree.document).toBe(DOCUMENT);
   expect(tree.view).toEqual({ kind: "customer", language: "es" });
-  expect(await topNames(tree)).toEqual(["Burger para clientes", "Drinks para clientes"]);
+  expect(await topNames(tree)).toEqual(["Burger for diners", "Drinks for diners"]);
 });
 
 it("shows a never-published menu whole, as its first publish would make it live", async () => {
@@ -1061,7 +1061,7 @@ it("shows a never-published menu whole, as its first publish would make it live"
   expect(text(q(el, '[data-test="document"] h2'))).toBe("The menu as it will be published");
   const tree = documentView(el);
   await tree.updateComplete;
-  expect(await topNames(tree)).toEqual(["Burger para clientes", "Drinks para clientes"]);
+  expect(await topNames(tree)).toEqual(["Burger for diners", "Drinks for diners"]);
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("names the whole-menu view in %s", async (locale) => {
@@ -1139,10 +1139,10 @@ it("puts one blocker card above the phone selector and labels the disputed price
     picker.getBoundingClientRect().top,
   );
   const tree = documentView(el);
-  expect(await topNames(tree)).toContain("Burger para clientes");
+  expect(await topNames(tree)).toContain("Burger for diners");
   const table = tree.shadowRoot!.querySelector("wt-data-table")!;
   const burger = [...table.shadowRoot!.querySelectorAll('[data-test="name"]')].find(
-    (name) => text(name) === "Burger para clientes",
+    (name) => text(name) === "Burger for diners",
   )!;
   expect(text(burger.closest('[part~="preview-row"]')!.querySelector('[data-test="price"]'))).toBe(
     "Price clash",
@@ -1188,12 +1188,17 @@ it.each([
 );
 
 it.each([
-  ["en", "Counter bar menu: shown as a folder or directly", "this menu", "Bebidas: shown directly"],
+  [
+    "en",
+    "Counter bar menu: shown as a folder or directly",
+    "this menu",
+    "Bar drinks: shown directly",
+  ],
   [
     "es-ES",
     "Counter bar menu: mostrada como carpeta o directamente",
     "esta carta",
-    "Bebidas: se muestra directamente",
+    "Bar drinks: se muestra directamente",
   ],
 ])(
   "names an include switched between a folder and its sections, and draws it in place, in %s",
@@ -1208,7 +1213,7 @@ it.each([
           kind: "section",
           sectionId: "s-bar",
           internalName: "Counter bar menu",
-          names: { en: "Drinks", es: "Bebidas" },
+          names: { en: "Drinks", es: "Bar drinks" },
           image: null,
           color: null,
           includedMenu: { id: "menu-bar", name: "Bar list" },
@@ -1244,7 +1249,7 @@ it.each([
     const table = view.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     const row = table.shadowRoot!.querySelector('tr[data-row-key="s-bar"]')!;
-    expect(row.textContent).toContain("Bebidas");
+    expect(row.textContent).toContain("Bar drinks");
     row.querySelector<HTMLButtonElement>(".row-activate")!.click();
     await table.updateComplete;
     expect(table.shadowRoot!.querySelector('tr[data-row-key="s-bar/s-cold"]')).not.toBeNull();

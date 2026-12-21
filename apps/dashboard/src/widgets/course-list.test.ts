@@ -580,11 +580,11 @@ describe("renaming", () => {
     const api = stubApi();
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "  Entrées  ");
+    await typeName(el, "  Small plates  ");
     await press(el, "Enter");
     await settle(el);
     expect(api.updateCourse).toHaveBeenCalledTimes(1);
-    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
+    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Small plates" });
     expect(api.listCourses).toHaveBeenCalledTimes(2);
     expect(field(el)).toBeNull();
     expect(el.shadowRoot!.activeElement).toBe(rowLink(el, "c1"));
@@ -594,7 +594,7 @@ describe("renaming", () => {
     const api = stubApi();
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     const event = new KeyboardEvent("keydown", {
       key: "Enter",
       bubbles: true,
@@ -609,7 +609,7 @@ describe("renaming", () => {
     expect(event.defaultPrevented).toBe(false);
     await press(el, "Enter");
     await settle(el);
-    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
+    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Small plates" });
   });
 
   it("saves a changed name when focus leaves the field", async () => {
@@ -723,7 +723,7 @@ describe("renaming", () => {
     const api = stubApi({ updateCourse });
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     await press(el, "Enter");
     await press(el, "Enter");
     leaveField(el);
@@ -769,7 +769,7 @@ describe("renaming", () => {
     );
     const { el } = await mount(stubApi({ updateCourse }));
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     leaveField(el);
     await openRename(el, "c2");
     reject({ code: "course.name_taken" });
@@ -788,12 +788,12 @@ describe("renaming", () => {
     );
     const { el } = await mount(stubApi({ updateCourse }));
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     leaveField(el);
     await openRename(el, "c2");
     resolve();
     await settle(el);
-    expect(updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
+    expect(updateCourse).toHaveBeenCalledWith("c1", { name: "Small plates" });
     expect(field(el)!.closest("tr")!.getAttribute("data-course")).toBe("c2");
     expect(el.shadowRoot!.activeElement).toBe(field(el));
   });
@@ -853,10 +853,10 @@ describe("adding", () => {
     const api = stubApi();
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     q(el, '[data-test="add-course"]')!.click();
     await settle(el);
-    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
+    expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Small plates" });
     expect(field(el)?.closest("tr")!.getAttribute("data-course")).toBe("new");
   });
 
@@ -1192,7 +1192,7 @@ describe("settling", () => {
     const api = stubApi({ updateCourse });
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     await press(el, "Enter");
     await settle(el);
     el.remove();
@@ -1335,7 +1335,7 @@ describe("reordering", () => {
     });
     const { el } = await mount(api);
     await openRename(el, "c1");
-    await typeName(el, "Entrées");
+    await typeName(el, "Small plates");
     await press(el, "Enter");
     q(el, '[data-test="drag-c3"]')!.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
@@ -1350,7 +1350,7 @@ describe("reordering", () => {
     await settle(el);
     expect(updateCourse).toHaveBeenCalledTimes(2);
     expect(rowIds(el)).toEqual(["c1", "c3", "c2"]);
-    expect(courseName(el, "c1")!.textContent!.trim()).toBe("Entrées");
+    expect(courseName(el, "c1")!.textContent!.trim()).toBe("Small plates");
   });
 
   it("keeps rows moved while a rename was saved where they were put when the rename's refresh lands", async () => {
@@ -2210,14 +2210,14 @@ it("saves and clears a customer translation without sending a staff name change"
   };
   vi.mocked(api.listCourses).mockResolvedValueOnce(
     COURSES.map((course) =>
-      course.id === "c1" ? { ...course, customerNames: { es: "Entrantes" } } : course,
+      course.id === "c1" ? { ...course, customerNames: { es: "First plates" } } : course,
     ),
   );
-  await saveSpanish(await open(), "", "  Entrantes  ");
+  await saveSpanish(await open(), "", "  First plates  ");
   expect(api.updateCourse).toHaveBeenNthCalledWith(1, "c1", {
-    customerNames: { es: "Entrantes" },
+    customerNames: { es: "First plates" },
   });
-  await saveSpanish(await open(), "Entrantes", "");
+  await saveSpanish(await open(), "First plates", "");
   expect(api.updateCourse).toHaveBeenNthCalledWith(2, "c1", { customerNames: {} });
   expect(courseName(el, "c1")?.textContent).toContain("Starters");
 });

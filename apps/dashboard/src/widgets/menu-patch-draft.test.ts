@@ -257,11 +257,11 @@ describe("MenuPatchDraft", () => {
 
   it("compares translated wording by language, not by key order", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa" };
+    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup" };
     const draft = new MenuPatchDraft(document, languages);
-    draft.set({ target: soup, field: "customerName", value: { en: "Soup", es: "Caldo" } });
+    draft.set({ target: soup, field: "customerName", value: { en: "Soup", es: "Clear soup" } });
     expect(draft.changed(soup)).toBe(true);
-    draft.set({ target: soup, field: "customerName", value: { es: "Sopa", en: "Soup" } });
+    draft.set({ target: soup, field: "customerName", value: { es: "House soup", en: "Soup" } });
     expect(draft.changes()).toEqual([]);
   });
 
@@ -276,7 +276,7 @@ describe("MenuPatchDraft", () => {
     draft.set({ target: toppings, field: "name", value: "Add-ons" });
     draft.set({ target: cheese, field: "price", value: "1.50" });
     draft.set({ target: hot, field: "kitchenName", value: "HOT" });
-    draft.set({ target: starters, field: "names", value: { en: "Starters", es: "Entrantes" } });
+    draft.set({ target: starters, field: "names", value: { en: "Starters", es: "First plates" } });
     expect(draft.changes()).toHaveLength(4);
     for (const target of [toppings, cheese, hot, starters])
       expect(draft.changed(target)).toBe(true);
@@ -286,7 +286,7 @@ describe("MenuPatchDraft", () => {
       false,
     );
     expect(draft.changed({ kind: "section", sectionId: "sec-mains" })).toBe(false);
-    draft.set({ target: starters, field: "names", value: { es: "Starters para clientes" } });
+    draft.set({ target: starters, field: "names", value: { es: "Starters for diners" } });
     expect(draft.changed(starters)).toBe(false);
   });
 
@@ -300,12 +300,12 @@ describe("MenuPatchDraft", () => {
 
   it("keeps wording that changes a switched-off language, which the patch refuses", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Soupe" };
+    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Soup (fr)" };
     const draft = new MenuPatchDraft(document, languages);
     const change = {
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Sopa", fr: "Bouillon" },
+      value: { en: "Soup", es: "House soup", fr: "Broth (fr)" },
     };
     draft.set(change);
     expect(draft.changes()).toEqual([change]);
@@ -383,54 +383,54 @@ describe("MenuPatchDraft", () => {
 
   it("on rebase lets go without counting text in a switched-off language the person left as it was, and keeps the rest of its change", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Soupe" };
+    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Soup (fr)" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Caldo", fr: "Soupe" },
+      value: { en: "Soup", es: "Clear soup", fr: "Soup (fr)" },
     });
     draft.set({ target: salad, field: "price", value: "5.00" });
     const next = lunch();
-    next.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Potage" };
+    next.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Pottage (fr)" };
     expect(draft.rebase(next)).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "customerName", value: { en: "Soup", es: "Caldo" } },
+      { target: soup, field: "customerName", value: { en: "Soup", es: "Clear soup" } },
       { target: salad, field: "price", value: "5.00" },
     ]);
   });
 
   it("on rebase counts text typed in a switched-off language that it lets go, and keeps the rest of its change", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Soupe" };
+    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Soup (fr)" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Caldo", fr: "Bouillon" },
+      value: { en: "Soup", es: "Clear soup", fr: "Broth (fr)" },
     });
     draft.set({ target: salad, field: "price", value: "5.00" });
     const next = lunch();
-    next.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Potage" };
+    next.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Pottage (fr)" };
     expect(draft.rebase(next)).toEqual({
       dropped: 0,
       trimmed: ["offer:mi-soup/customerName"],
       fixed: [],
     });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "customerName", value: { en: "Soup", es: "Caldo" } },
+      { target: soup, field: "customerName", value: { en: "Soup", es: "Clear soup" } },
       { target: salad, field: "price", value: "5.00" },
     ]);
   });
 
   it("on rebase removes a change typed only in a switched-off language, counting it as text let go rather than dropped", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "Sopa", fr: "Soupe" };
+    document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup", fr: "Soup (fr)" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Sopa", fr: "Bouillon" },
+      value: { en: "Soup", es: "House soup", fr: "Broth (fr)" },
     });
     expect(draft.rebase(document)).toEqual({
       dropped: 0,
@@ -442,12 +442,12 @@ describe("MenuPatchDraft", () => {
 
   it("on rebase sends the stored text in a language switched off and back on, counting nothing", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "Old soup", es: "Sopa nueva" },
+      value: { en: "Old soup", es: "Newly made soup" },
     });
     expect(draft.rebase(document, { defaultLanguage: "es", languages: ["es"] })).toEqual({
       dropped: 0,
@@ -455,22 +455,22 @@ describe("MenuPatchDraft", () => {
       fixed: [],
     });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { es: "Sopa nueva" } },
+      { target: soup, field: "description", value: { es: "Newly made soup" } },
     ]);
     expect(draft.rebase(document, languages)).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "Old soup", es: "Sopa nueva" } },
+      { target: soup, field: "description", value: { en: "Old soup", es: "Newly made soup" } },
     ]);
   });
 
   it("on rebase counts new wording let go in a switched-off language, and sends the stored text once it is back", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja" };
+    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "New soup", es: "Sopa nueva" },
+      value: { en: "New soup", es: "Newly made soup" },
     });
     expect(draft.rebase(document, { defaultLanguage: "es", languages: ["es"] })).toEqual({
       dropped: 0,
@@ -479,7 +479,7 @@ describe("MenuPatchDraft", () => {
     });
     expect(draft.rebase(document, languages)).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "Old soup", es: "Sopa nueva" } },
+      { target: soup, field: "description", value: { en: "Old soup", es: "Newly made soup" } },
     ]);
   });
 
@@ -489,30 +489,30 @@ describe("MenuPatchDraft", () => {
       document.offers["mi-soup"]!.description = { en, es };
       return document;
     };
-    const draft = new MenuPatchDraft(description("Old soup", "Sopa vieja"), languages);
+    const draft = new MenuPatchDraft(description("Old soup", "Stale soup"), languages);
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "New soup", es: "Sopa vieja" },
+      value: { en: "New soup", es: "Stale soup" },
     });
-    expect(draft.rebase(description("Other soup", "Sopa de otro"))).toEqual({
+    expect(draft.rebase(description("Other soup", "Rival soup"))).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
     });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa de otro" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } },
     ]);
-    expect(draft.rebase(description("Other soup", "Sopa cinco"))).toEqual({
+    expect(draft.rebase(description("Other soup", "Fifth soup"))).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
     });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa cinco" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Fifth soup" } },
     ]);
     expect(
-      draft.rebase(description("Other soup", "Sopa cinco"), {
+      draft.rebase(description("Other soup", "Fifth soup"), {
         defaultLanguage: "en",
         languages: ["en"],
       }),
@@ -528,13 +528,13 @@ describe("MenuPatchDraft", () => {
       document.offers["mi-soup"]!.description = { en, es };
       return document;
     };
-    const draft = new MenuPatchDraft(description("Old soup", "Sopa vieja"), languages);
+    const draft = new MenuPatchDraft(description("Old soup", "Stale soup"), languages);
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "Old soup", es: "Sopa nueva" },
+      value: { en: "Old soup", es: "Newly made soup" },
     });
-    expect(draft.rebase(description("Other soup", "Sopa nueva"))).toEqual({
+    expect(draft.rebase(description("Other soup", "Newly made soup"))).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
@@ -544,12 +544,12 @@ describe("MenuPatchDraft", () => {
 
   it("on rebase sends a language switched on with its stored text, or blank when it has none", () => {
     const document = lunch();
-    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Sopa vieja", fr: "Vieille" };
+    document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup", fr: "Aged (fr)" };
     const draft = new MenuPatchDraft(document, languages);
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "Old soup", es: "Sopa nueva" },
+      value: { en: "Old soup", es: "Newly made soup" },
     });
     draft.set({ target: salad, field: "description", value: { en: "Fresh", es: "" } });
     const withFrenchAndItalian = { defaultLanguage: "en", languages: ["en", "es", "fr", "it"] };
@@ -562,7 +562,7 @@ describe("MenuPatchDraft", () => {
       {
         target: soup,
         field: "description",
-        value: { en: "Old soup", es: "Sopa nueva", fr: "Vieille", it: "" },
+        value: { en: "Old soup", es: "Newly made soup", fr: "Aged (fr)", it: "" },
       },
       { target: salad, field: "description", value: { en: "Fresh", es: "", fr: "", it: "" } },
     ]);
@@ -577,12 +577,12 @@ describe("MenuPatchDraft", () => {
       MenuDocument["root"]["members"][number],
       { kind: "section" }
     >[];
-    plain!.names = { en: "Drinks", es: "Bebidas" };
-    folder!.names = { en: "Drinks", es: "Copas" };
-    folder!.fixed = { names: { es: "Copas" } };
+    plain!.names = { en: "Drinks", es: "Soft drinks" };
+    folder!.names = { en: "Drinks", es: "Glasses" };
+    folder!.fixed = { names: { es: "Glasses" } };
     const target = { kind: "section", sectionId: "sec-drinks" } as const;
     const draft = new MenuPatchDraft(document, languages);
-    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Bebidas" } });
+    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Soft drinks" } });
     expect(draft.rebase(document, { defaultLanguage: "en", languages: ["en"] })).toEqual({
       dropped: 0,
       trimmed: [],
@@ -606,13 +606,13 @@ describe("MenuPatchDraft", () => {
         MenuDocument["root"]["members"][number],
         { kind: "section" }
       >;
-      drinks.names = { en: "Bar", es: "Bebidas" };
+      drinks.names = { en: "Bar", es: "Soft drinks" };
       drinks.fixed = { names: { en: "Bar" } };
       return document;
     };
     const target = { kind: "section", sectionId: "sec-drinks" } as const;
     const draft = new MenuPatchDraft(fixedNames(), languages);
-    draft.set({ target, field: "names", value: { en: "Bar", es: "Copas" } });
+    draft.set({ target, field: "names", value: { en: "Bar", es: "Glasses" } });
     expect(draft.changes()).toHaveLength(1);
     expect(draft.rebase(fixedNames(), languages)).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toHaveLength(1);
@@ -631,13 +631,13 @@ describe("MenuPatchDraft", () => {
         MenuDocument["root"]["members"][number],
         { kind: "section" }
       >;
-      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Bebidas" };
+      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Soft drinks" };
       if (fixed) drinks.fixed = { names: { en: "Bar" } };
       return document;
     };
     const target = { kind: "section", sectionId: "sec-drinks" } as const;
     const draft = new MenuPatchDraft(drinksWith(false), languages);
-    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Bebidas" } });
+    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Soft drinks" } });
     draft.set({
       target: { kind: "section", sectionId: "sec-drinks" },
       field: "internalName",
@@ -646,11 +646,11 @@ describe("MenuPatchDraft", () => {
     expect(draft.changes()).toHaveLength(2);
     expect(draft.rebase(drinksWith(true))).toEqual({ dropped: 1, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([{ target, field: "internalName", value: "Bar drinks" }]);
-    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Copas" } });
+    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Glasses" } });
     expect(draft.changes()).toContainEqual({
       target,
       field: "names",
-      value: { en: "Bar", es: "Copas" },
+      value: { en: "Bar", es: "Glasses" },
     });
     // The fixed language already holds the live text, so nothing typed is lost.
     expect(draft.rebase(drinksWith(true))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
@@ -663,20 +663,20 @@ describe("MenuPatchDraft", () => {
         MenuDocument["root"]["members"][number],
         { kind: "section" }
       >;
-      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Bebidas" };
+      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Soft drinks" };
       if (fixed) drinks.fixed = { names: { en: "Bar" } };
       return document;
     };
     const target = { kind: "section", sectionId: "sec-drinks" } as const;
     const draft = new MenuPatchDraft(drinksWith(false), languages);
-    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Copas" } });
+    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Glasses" } });
     expect(draft.rebase(drinksWith(true))).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: ["section:sec-drinks/names"],
     });
     expect(draft.changes()).toEqual([
-      { target, field: "names", value: { en: "Bar", es: "Copas" } },
+      { target, field: "names", value: { en: "Bar", es: "Glasses" } },
     ]);
   });
 
@@ -689,16 +689,16 @@ describe("MenuPatchDraft", () => {
   const englishOnly: ContentLanguages = { defaultLanguage: "en", languages: ["en"] };
 
   it("on rebase keeps text typed over an older version through a newer one holding the same text and a later one changing it", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa mia" } });
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Own soup" } });
     const typed = [
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa mia" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Own soup" } },
     ];
-    expect(draft.rebase(soupIn("Sopa mia"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
+    expect(draft.rebase(soupIn("Own soup"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual(typed);
-    expect(draft.rebase(soupIn("Sopa de otro"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
+    expect(draft.rebase(soupIn("Rival soup"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual(typed);
-    expect(draft.rebase(soupIn("Sopa de otro"), englishOnly)).toEqual({
+    expect(draft.rebase(soupIn("Rival soup"), englishOnly)).toEqual({
       dropped: 0,
       trimmed: ["offer:mi-soup/description"],
       fixed: [],
@@ -706,36 +706,36 @@ describe("MenuPatchDraft", () => {
   });
 
   it("on rebase moves a language typed back to the text it was typed over onto a newer version's", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa mia" } });
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } });
-    expect(draft.rebase(soupIn("Sopa de otro"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Own soup" } });
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } });
+    expect(draft.rebase(soupIn("Rival soup"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa de otro" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } },
     ]);
   });
 
   it("follows a held field's untouched languages onto a newer version and keeps what it was typed over once staged", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
     const long = "x".repeat(5000);
     draft.hold(soup, "description");
     expect(draft.changes()).toEqual([]);
-    expect(draft.rebase(soupIn("Sopa de otro"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
-    expect(draft.follow(soup, "description", { en: long, es: "Sopa vieja" })).toEqual({
-      value: { en: long, es: "Sopa de otro" },
+    expect(draft.rebase(soupIn("Rival soup"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
+    expect(draft.follow(soup, "description", { en: long, es: "Stale soup" })).toEqual({
+      value: { en: long, es: "Rival soup" },
       lost: false,
       fixed: false,
     });
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "New soup", es: "Sopa de otro" },
+      value: { en: "New soup", es: "Rival soup" },
     });
-    expect(draft.rebase(soupIn("Sopa cinco"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
+    expect(draft.rebase(soupIn("Fifth soup"))).toEqual({ dropped: 0, trimmed: [], fixed: [] });
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa cinco" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Fifth soup" } },
     ]);
-    expect(draft.rebase(soupIn("Sopa cinco"), englishOnly)).toEqual({
+    expect(draft.rebase(soupIn("Fifth soup"), englishOnly)).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
@@ -743,14 +743,14 @@ describe("MenuPatchDraft", () => {
   });
 
   it("follows a held field's typed text in a removed language out, saying it was typed", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
     draft.hold(soup, "description");
-    expect(draft.rebase(soupIn("Sopa vieja"), englishOnly)).toEqual({
+    expect(draft.rebase(soupIn("Stale soup"), englishOnly)).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
     });
-    expect(draft.follow(soup, "description", { en: "x", es: "Sopa mia" })).toEqual({
+    expect(draft.follow(soup, "description", { en: "x", es: "Own soup" })).toEqual({
       value: { en: "x" },
       lost: true,
       fixed: false,
@@ -758,33 +758,33 @@ describe("MenuPatchDraft", () => {
   });
 
   it("forgets what a field was typed over once its change is cleared", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
     draft.hold(soup, "description");
     draft.clear(soup, "description");
-    draft.rebase(soupIn("Sopa de otro"));
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } });
-    draft.rebase(soupIn("Sopa cinco"));
+    draft.rebase(soupIn("Rival soup"));
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } });
+    draft.rebase(soupIn("Fifth soup"));
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } },
     ]);
   });
 
   it("forgets what a field was typed over once it is typed back to the live text", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa mia" } });
-    draft.set({ target: soup, field: "description", value: { en: "Old soup", es: "Sopa vieja" } });
-    draft.rebase(soupIn("Sopa de otro"));
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } });
-    draft.rebase(soupIn("Sopa cinco"));
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Own soup" } });
+    draft.set({ target: soup, field: "description", value: { en: "Old soup", es: "Stale soup" } });
+    draft.rebase(soupIn("Rival soup"));
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } });
+    draft.rebase(soupIn("Fifth soup"));
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "New soup", es: "Sopa vieja" } },
+      { target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } },
     ]);
   });
 
   it("on rebase forgets what a change was typed over once a newer version holds it", () => {
-    const draft = new MenuPatchDraft(soupIn("Sopa vieja"), languages);
-    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Sopa mia" } });
-    expect(draft.rebase(soupIn("Sopa mia", "New soup"))).toEqual({
+    const draft = new MenuPatchDraft(soupIn("Stale soup"), languages);
+    draft.set({ target: soup, field: "description", value: { en: "New soup", es: "Own soup" } });
+    expect(draft.rebase(soupIn("Own soup", "New soup"))).toEqual({
       dropped: 0,
       trimmed: [],
       fixed: [],
@@ -793,11 +793,11 @@ describe("MenuPatchDraft", () => {
     draft.set({
       target: soup,
       field: "description",
-      value: { en: "Newer soup", es: "Sopa vieja" },
+      value: { en: "Newer soup", es: "Stale soup" },
     });
-    draft.rebase(soupIn("Sopa cinco", "New soup"));
+    draft.rebase(soupIn("Fifth soup", "New soup"));
     expect(draft.changes()).toEqual([
-      { target: soup, field: "description", value: { en: "Newer soup", es: "Sopa vieja" } },
+      { target: soup, field: "description", value: { en: "Newer soup", es: "Stale soup" } },
     ]);
   });
 
@@ -809,18 +809,18 @@ describe("MenuPatchDraft", () => {
       if (!kept) variants.pop();
       return document;
     };
-    const draft = new MenuPatchDraft(bowlNamed("Cuenco"), languages);
-    draft.set({ target: bowl, field: "customerName", value: { en: "Bowl", es: "Tazon" } });
-    expect(draft.rebase(bowlNamed("Cuenco", false))).toEqual({
+    const draft = new MenuPatchDraft(bowlNamed("Dish"), languages);
+    draft.set({ target: bowl, field: "customerName", value: { en: "Bowl", es: "Tureen" } });
+    expect(draft.rebase(bowlNamed("Dish", false))).toEqual({
       dropped: 1,
       trimmed: [],
       fixed: [],
     });
-    draft.rebase(bowlNamed("Tazon"));
-    draft.set({ target: bowl, field: "customerName", value: { en: "Big bowl", es: "Cuenco" } });
-    draft.rebase(bowlNamed("Cuenco hondo"));
+    draft.rebase(bowlNamed("Tureen"));
+    draft.set({ target: bowl, field: "customerName", value: { en: "Big bowl", es: "Dish" } });
+    draft.rebase(bowlNamed("Deep dish"));
     expect(draft.changes()).toEqual([
-      { target: bowl, field: "customerName", value: { en: "Big bowl", es: "Cuenco" } },
+      { target: bowl, field: "customerName", value: { en: "Big bowl", es: "Dish" } },
     ]);
   });
 
@@ -831,7 +831,7 @@ describe("MenuPatchDraft", () => {
         MenuDocument["root"]["members"][number],
         { kind: "section" }
       >;
-      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Bebidas" };
+      drinks.names = { en: fixed ? "Bar" : "Drinks", es: "Soft drinks" };
       if (fixed) drinks.fixed = { names: { en: "Bar" } };
       return document;
     };
@@ -859,13 +859,13 @@ describe("MenuPatchDraft", () => {
         MenuDocument["root"]["members"][number],
         { kind: "section" }
       >;
-      drinks.names = { en, es: "Bebidas" };
+      drinks.names = { en, es: "Soft drinks" };
       if (fixed) drinks.fixed = { names: { en } };
       return document;
     };
     const target = { kind: "section", sectionId: "sec-drinks" } as const;
     const draft = new MenuPatchDraft(drinksWith("Drinks", false), languages);
-    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Copas" } });
+    draft.set({ target, field: "names", value: { en: "Refreshments", es: "Glasses" } });
     expect(draft.rebase(drinksWith("Bar", true))).toEqual({
       dropped: 0,
       trimmed: [],
@@ -877,7 +877,7 @@ describe("MenuPatchDraft", () => {
       fixed: [],
     });
     expect(draft.changes()).toEqual([
-      { target, field: "names", value: { en: "Beverages", es: "Copas" } },
+      { target, field: "names", value: { en: "Beverages", es: "Glasses" } },
     ]);
   });
 });
