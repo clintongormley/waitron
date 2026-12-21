@@ -1,5 +1,9 @@
 # A2092 · When a card reader gives no answer
 
+**21 December update.** Lane P’s `2026-12-16-card-no-answer/NOTES.md` line 3
+records the owner’s “Yes, build it” on 17 December at 09:39 for A2093 frames
+10–14 and 20–23. This settles the earlier references to waiting for approval.
+
 ## What the owner decided on 16 December
 
 **When the reader gives up, you choose whether to take another payment or count the card

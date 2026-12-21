@@ -1,5 +1,9 @@
 # A2092 · A card payment with no answer
 
+**21 December update.** Lane P’s `2026-12-16-card-no-answer/NOTES.md` line 3
+records the owner’s “Yes, build it” on 17 December at 09:39 for A2093 frames
+10–14 and 20–23. This settles the earlier references to waiting for approval.
+
 ## Reuse search
 
 - `git diff 482dde1058f6 7b4f2114ee` (main merge base to #6178). Restart on main.
@@ -196,38 +200,53 @@ files:
 
 ### 3c · Card results and late answers · 21 December
 
-**About 200 product lines and 150 test lines.** The watcher assigned frames
-10–14 and the late-answer screens to 3c. Lane P reviews the complete set at
-390/1024, English/Spanish, light/dark. The owner lands this payment change.
-
 **Reuse search.** Searched for `pendingRows`, `countedPaid`, `receiptLine`,
 `settlementForPaidBill`, `readFindBill` and `card.not_charged`. Keep the
 [Current drawings](../../../DESIGN.md#current-drawings) for Pay and Paid,
 with Lane P’s `2026-12-16-card-no-answer/` frames 10–14 (owner, 17 December at 09:39, NOTES.md line 3).
 
-- Put frame 10’s red warning, including the card amount and tip, above the
-  replacement actions in `bill-pay-entry.ts`. Keep a newer refusal visible.
-- Reuse `till-paid-screen` and its receipt details for Paid with Pending,
-  without a tick. Use `pendingRows()` and **Check again** on the cash
-  replacement result. A late answer clears the waiting row and shows the
-  confirmed payment, the shortfall or **Overpaid** as appropriate.
-- **Watcher clearance, 06:39.** Add one optional amount to `readFindBill`’s
-  single-bill reply using the failed counted-card condition in
-  `box-staff-notices.ts:356`. Show frame 14’s warning in Find a bill only
-  while that card amount is still owed. No second balance read. Keep payment, receipt
-  and list behaviour unchanged.
+**Proposed scope after review, awaiting watcher clearance.** Include direct
+Counter and the shared Pay row. Count the five local frame 10 edits in the
+estimate. Leave the part choices in 4. Lane P checks 10–14 at 390 and 1024
+in English and Spanish, both themes. The owner lands this payment change.
 
-**Failing tests first.** `till-app-bill-payments.test.ts` checks
-the pending receipt without a tick, checking the original card after cash
-without charging again and both late outcomes. `bill-payments.card.test.ts`
-checks the optional amount after a counted card fails and its removal after
-collection. `till-app-find-bill-pay.test.ts` checks the frame 10 warning, the frame 14 warning on reopening
-and its absence after an ordinary decline leaving the same amount owed.
+- Show the red warning with tip above replacement actions unless a newer refusal
+  takes priority. Use the settlement document’s Paid view for first display and
+  reopening. Reuse its receipt status and `pendingRows()`. Keep the pending card
+  separate from received money. Leave Counter handover and release rules unchanged.
+- Give the visible result its own balance and Check again for the original card
+  after Pay closes. Extend the pending watch to reread while that result is open.
+  Stop on close. A counted card becomes confirmed or leaves a balance to collect
+  in Find a bill. After cash, clear the unanswered row on decline or show the
+  existing Overpaid view on a late charge.
+- Watcher, 06:39 on 21 December. Carry one optional failed card amount from
+  `readFindBill` through collection, table Pay and Counter reopening. Share
+  the failed counted-card condition with `box-staff-notices.ts:356`. Show the
+  original amount including tip separately from the remaining debt while the
+  bill still owes money. Keep the list, payment and receipt behaviour unchanged.
+  No second balance read on opening.
+
+**Tests first.** In `bill-payments.card.test.ts` distinguish a failed counted
+card with tip from an ordinary or replaced decline at equal debt. Check partial
+and final collection. Till Find a bill tests cover the warning on collection
+and reopening after €80 paid and €40 failed on table and Counter. Bill payment
+and Counter tests cover warning priority, the pending receipt, a check after
+cash without charging again and late answers including an unprompted refresh.
+
+Design rule change: Paid shows no tick while a card counted as paid awaits an answer.
 
 Land-check:
-product: 160-220
-tests: 120-170
+product: 350-450
+tests: 250-350
 files:
+- apps/server/src/box-staff-notices.ts
+- apps/till/src/api/find-bill-api.ts
+- apps/till/src/screens/found-bill-reopen.ts
+- apps/till/src/state/pending-card-watch.ts
+- apps/till/src/state/counter-owed.ts
+- apps/till/src/till-app-counter-*.test.ts
+- apps/till/src/widgets/tender-pay-pending.ts
+- docs/superpowers/specs/2026-12-16-a2092-card-no-answer.md
 - apps/server/src/bill-payments.card.test.ts
 - apps/server/src/find-bill-bills.ts
 - apps/server/src/find-bill-types.ts
