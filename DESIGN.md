@@ -2205,19 +2205,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **Where an order nobody places goes, and Which counter?** (A2084 §5.7, §5.9; frames `o4` 10 and
     12): Menu, Pay and parking put a new order in the device's starting zone, or else its first
     selected zone, whether a dining room or a counter ("the default zone, whichever that is, not
-    necessarily a counter", owner, 20 Dec 2026 10:19). Until dishes can be matched across menus
-    (A2110 6d), a device with exactly one counter starts the order at that counter. Under Where does
-    it go?, A name uses the counter the order started at, or the device's only counter, without
-    asking. An order started in a dining room on a device with several counters asks **Which
-    counter?** («¿Qué mostrador?») under Name for collection, a question label like the check's
-    others over side-by-side `wt-choice-tile`s that start unpicked, and Send stays pale until one is
-    chosen. When the chosen counter changes a price, the order opens there for review: the amber
-    band "Placed at {counter}. Check before sending." directly under the order's title on phone and
-    wide screens, the old price struck through beside the new one, and a second Send sends it. A
-    dish the counter does not sell stops the move with "{dish} is not on this counter's menu."
-    («{dish} no está en la carta de este mostrador.») on the red line. The owner's words cover the
-    default zone; the rest is the watcher's split, 20 Dec 2026 10:46 and 12:07, and lane P's reads of
-    #6611, not owner decisions beyond the frames.
+    necessarily a counter", owner, 20 Dec 2026 10:19). An order started in a dining room stays on
+    the room's menu, even when the device has only one counter; **A name** shows that counter. A tap
+    on Menu uses the counter saved in the device's settings only while that setting is shown, which
+    needs two or more counters. Under Where does it go?, A name uses the counter the order started
+    at, or the device's only counter, without asking. An order started in a dining room on a device
+    with several counters asks **Which counter?** («¿Qué mostrador?») under Name for collection, a
+    question label like the check's others over side-by-side `wt-choice-tile`s that start unpicked,
+    and Send stays pale until one is chosen. When the chosen counter changes a price, the order
+    opens there for review: the amber band "Placed at {counter}. Check before sending." directly
+    under the order's title on phone and wide screens, the old price struck through beside the new
+    one, and a second Send sends it. When the order goes to a table or a counter, a dish whose own
+    menu entry is still on the menus there keeps that entry, even if it has sold out, its period has
+    ended or its allergens were corrected, and the usual checks there apply. Only when that entry is
+    absent is the dish matched to another: the one available entry there for the same product and
+    variant. A dish picked from a set menu is never matched. The move is refused on the red line,
+    and the dishes stay as they were, when a dish is part of a set menu, has no match ("{dish} is
+    not on this counter's menu.", «{dish} no está en la carta de este mostrador.», or "this
+    table's"), has more than one, has an extra the matching dish does not offer, or lists different
+    allergens there; each has its own sentence, and the missing-extra one names the extra, the dish
+    and the table's or counter's menu. While the moved order is being checked, two dishes matched to
+    one entry whose prices changed stay on separate rows, each with its own old price struck through
+    (A2110 6d, #6659). The owner's words cover the default zone; the rest is the watcher's, 20 Dec
+    2026 10:46, 12:07 and 16:28 and 21 Dec 2026 04:08, 04:31 and 04:46, and lane P's reads of #6611
+    and #6659, not owner decisions beyond the frames.
   - **Zone list and All zones** (`c4`): All zones first, then the seating areas under Seating and
     the counters under Counters (the labels only when the device has both). A seating area's
     alert is only a dot in its most urgent alert's colour; a counter row says only "2 ready",
