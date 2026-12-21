@@ -42,7 +42,8 @@ F's path. Sizes are estimates from the task lists, not counts.
 
 5b was split on 2026-12-21 (lane N's 5b revision, cleared by the watcher at 17:34): **5b-w** adds
 the workbook's three columns alone; **5b-v**, recording the VAT handed back, is held for the
-adviser's Q9 and the owner. Task 7 below says what of the 5b row and bullet is no longer true.
+adviser's Q9 and the owner. Task 7 below says what of the 5b row and bullet, of the bullets marked
+(5b) below, and of K1's workbook line is no longer true.
 
 **5a-ii's additions are the watcher's, not the owner's.** The whole Give back on the ⋮ menu, booked
 to completed and the Complete button came from the watcher's clearance of 6 Dec 04:51, not from the
@@ -431,7 +432,7 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
   it (`transaction-receipt-api.ts:307-330`, READ); read, not run, so Task 2 tests it (Q6).
 - **VAT given back has no method** (5b). Waitron records only that and how much; cash taken from a
   drawer is a Cash out there, as any cash removed is (`apps/server/src/drawer-api.ts:93`, READ). The
-  adviser's question on keeping the €3.64 stays open (`2026-11-19-adviser-advances.md:549-552`, READ).
+  adviser's question on keeping the €3.64 stays open (`2026-11-19-adviser-advances.md:549-552`, READ; on 2026-12-21 it is at `:573-576`).
 - **Money given back is read only by the workbook** (5b). The takings report keeps the payment's
   `other` tender on the day it was recorded (`packages/reporting/src/cash-up.ts:102-112`, READ) and
   nothing takes it out when it goes back by transfer; the takings report stays as it is (Q7).
@@ -463,7 +464,8 @@ the till's Take off write or read it. `packages/module/src/module.ts` is near it
 
 - **K1 no-show, ticket.** Ana López, 2 guests, 14/12/2026; payment ticket S/4 €40.00 (36.36 + 3.64).
   No-show: SR/7, R5 by differences, −40.00 (−36.36, −3.64) naming S/4; outcome `kept` 40.00.
-  Workbook SR/7: kept 40.00, VAT 3.64; after Give back the VAT, 0.00.
+  Workbook SR/7: kept 40.00, VAT 3.64; after Give back the VAT, 0.00. (2026-12-21: as built in
+  5b-w, kept 36.36 and VAT 3.64; nothing gives the VAT back yet. See Task 7.)
 - **K2 the difference first, then no-show** (5c). K5 as a ticket, difference refunded; then No-show
   on the booking: nothing filed for S/4, which a bill took off.
 - **K3 full invoice, cancelled and kept.** Acme SL's F/3 €1,000.00 (909.09 + 90.91), emailed to
@@ -674,7 +676,8 @@ task and the revision differ, the revision won; the text below it is the plan as
   corrective's first line. A kept payment reads its amount less the VAT its corrective took off,
   and that VAT: K1 reads 36.36 and 3.64, not "kept 40.00, VAT 3.64".
 - `accountant-export.test.ts`'s heading checks changed: they pin the heading tail and its count,
-  which three new columns cannot leave alone.
+  which three new columns cannot leave alone. The file also gained one case: a corrective's figures
+  sit on its first VAT line only.
 - Held as 5b-v, for the adviser's Q9 (now at `2026-11-19-adviser-advances.md:573-576`, not
   `:549-552`) and the owner: the VAT button. D8 asks for the report, not the record. If it is built,
   it uses one code, `advance.vat_not_owed` (neither `advance.nothing_kept` nor

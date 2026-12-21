@@ -275,7 +275,9 @@ beside them and must be answered before the PR lands.
    the address its deposit invoice went to. The accountant workbook lists the corrective with the
    money kept (€40) and the VAT the customer could ask back (€3.64). If the customer asks for the
    €3.64, staff give it back and record it on the booking. **Give it back** on a cancelled booking
-   records that the transfer was returned and files the corrective.
+   records that the transfer was returned and files the corrective. (2026-12-21: the workbook as
+   built shows €36.36 kept, and recording the €3.64 given back is held; see
+   [the piece 5 plan](2026-12-05-adviser-advances-piece5.md), Task 7.)
 
 ### Changes to what is sent to AEAT (for your approval)
 
@@ -767,6 +769,7 @@ prints it (21:00).
 5. **A no-show.** A €40 deposit ticket (36.36 + 3.64); the booking is marked no-show; corrective
    R5 of −36.36 and −3.64, naming the deposit ticket. The accountant workbook's row for it shows
    kept 40.00 and VAT the customer could ask back 3.64; once given back on request, 0.00.
+   (2026-12-21: as built, kept 36.36 and VAT 3.64; nothing records the VAT given back yet.)
 6. **What is left rounds to nothing (D11).** A €30.05 meal at 10% (27.32 + 2.73) and a €30.00
    advance (27.27 + 2.73). Subtracting gives base 0.05 and VAT 0.00, which AEAT's sign rule refuses
    (0.05 × 10% rounds to 0.01), so what is left is worked out from its gross: the rest's record
