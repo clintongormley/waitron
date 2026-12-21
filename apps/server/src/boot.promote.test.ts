@@ -229,12 +229,12 @@ async function seedFiscalWork(): Promise<{ recordIds: string[] }> {
 /** A raw statement reaches no column mapper, so the `incidencia` flag arrives as 1 or 0. */
 async function readSubmission(
   recordId: string,
-): Promise<{ estado: string; intentos: number; incidencia: boolean }> {
+): Promise<{ state: string; attempts: number; incident: boolean }> {
   const rows = await appDb.execute<{ estado: string; intentos: number; incidencia: number }>(
     sql`select estado, intentos, incidencia from verifactu_submissions where registro_id = ${recordId}`,
   );
   const row = rows.rows[0]!;
-  return { estado: row.estado, intentos: row.intentos, incidencia: row.incidencia === 1 };
+  return { state: row.estado, attempts: row.intentos, incident: row.incidencia === 1 };
 }
 
 const TIMINGS = { minTickMs: 250, maxTickMs: 1_000, skipRetryMs: 250 };
@@ -261,9 +261,9 @@ describe("boot as a local secondary", () => {
 
       expect(server.promoteMirrorToPrimary).toBeUndefined();
       expect(await readSubmission(recordIds[0]!)).toEqual({
-        estado: "pendiente",
-        intentos: 0,
-        incidencia: false,
+        state: "pendiente",
+        attempts: 0,
+        incident: false,
       });
       const staffA = await fetch(`${base}/api/staff`);
       expect(staffA.status).toBe(200);
@@ -283,9 +283,9 @@ describe("boot as a local secondary", () => {
     try {
       await waitForPass(primary.health);
       expect(await readSubmission(recordIds[0]!)).toEqual({
-        estado: "pendiente",
-        intentos: 1,
-        incidencia: true,
+        state: "pendiente",
+        attempts: 1,
+        incident: true,
       });
     } finally {
       await primary.close();

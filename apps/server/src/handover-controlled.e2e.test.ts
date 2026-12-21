@@ -156,21 +156,21 @@ const outside = vi.hoisted(() => ({
   submits: [] as {
     venueFile: string;
     recordIds: string[];
-    idSistemaInformatico: string[];
-    numeroInstalacion: string[];
+    softwareIds: string[];
+    installationNumbers: string[];
   }[],
   holdSubmit: null as Promise<void> | null,
   /** Every cancellation AEAT was sent, by whichever box sent it. */
-  anulaciones: [] as { venueFile: string; record: unknown }[],
+  cancellations: [] as { venueFile: string; record: unknown }[],
   /** AEAT's answer to each record, in the order the answers came back. */
   answers: [] as {
     venueFile: string;
     recordId: string | undefined;
-    codigo: number | undefined;
-    duplicado: string | undefined;
+    errorCode: number | undefined;
+    duplicateState: string | undefined;
   }[],
   /** Every lookup a box made of what AEAT holds, by the invoice it asked about. */
-  lookups: [] as { venueFile: string; numSerieFactura: string | undefined }[],
+  lookups: [] as { venueFile: string; invoiceNumber: string | undefined }[],
   fake: null as unknown,
 }));
 
@@ -216,20 +216,22 @@ vi.mock("@waitron/module", async (importOriginal) => {
         const client = {
           ...fake,
           submit: async (...submitted: Parameters<typeof fake.submit>) => {
-            const altas = submitted[1].flatMap((record) =>
+            const registrations = submitted[1].flatMap((record) =>
               "RegistroAlta" in record ? [record.RegistroAlta] : [],
             );
             outside.submits.push({
               venueFile,
-              recordIds: altas.map((alta) => alta.RefExterna!),
-              idSistemaInformatico: altas.map(
-                (alta) => alta.SistemaInformatico.IdSistemaInformatico,
+              recordIds: registrations.map((registration) => registration.RefExterna!),
+              softwareIds: registrations.map(
+                (registration) => registration.SistemaInformatico.IdSistemaInformatico,
               ),
-              numeroInstalacion: altas.map((alta) => alta.SistemaInformatico.NumeroInstalacion),
+              installationNumbers: registrations.map(
+                (registration) => registration.SistemaInformatico.NumeroInstalacion,
+              ),
             });
             for (const record of submitted[1])
               if ("RegistroAnulacion" in record)
-                outside.anulaciones.push({ venueFile, record: record.RegistroAnulacion });
+                outside.cancellations.push({ venueFile, record: record.RegistroAnulacion });
             const hold = outside.holdSubmit;
             outside.holdSubmit = null;
             if (hold !== null) await hold;
@@ -238,13 +240,13 @@ vi.mock("@waitron/module", async (importOriginal) => {
               outside.answers.push({
                 venueFile,
                 recordId: line.RefExterna,
-                codigo: line.CodigoErrorRegistro,
-                duplicado: line.RegistroDuplicado?.EstadoRegistroDuplicado,
+                errorCode: line.CodigoErrorRegistro,
+                duplicateState: line.RegistroDuplicado?.EstadoRegistroDuplicado,
               });
             return answer;
           },
           consultar: (...asked: Parameters<typeof fake.consultar>) => {
-            outside.lookups.push({ venueFile, numSerieFactura: asked[1].NumSerieFactura });
+            outside.lookups.push({ venueFile, invoiceNumber: asked[1].NumSerieFactura });
             return fake.consultar(...asked);
           },
         };
@@ -1519,7 +1521,7 @@ interface InheritedSeen {
   collect: Attempt | null;
   tabStatusAfterPay: string | undefined;
   tabSale: { id: string; node_id: string; code: string; invoice_number: number }[];
-  tabSaleRecord: { id: string; node_id: string; estado?: string }[];
+  tabSaleRecord: { id: string; node_id: string; filingState?: string }[];
   newOrder: Attempt;
   m1Orders: { id: string; node_id: string; order_number: number; status: string }[];
   m2Orders: { id: string; node_id: string; order_number: number; status: string }[];
@@ -1528,7 +1530,7 @@ interface InheritedSeen {
   dailyClose: Attempt;
   refundSaleNode: string | null;
   refundTargetFiling: string | undefined;
-  refundedInvoice: { emisor: string; serie: string; fecha: string } | null;
+  refundedInvoice: { issuer: string; number: string; date: string } | null;
   refund: Attempt | null;
   refundRows: { node_id: string; state: string }[];
   correctiveRecords: {
@@ -1539,7 +1541,7 @@ interface InheritedSeen {
     corrects: unknown;
   }[];
   m1RecordsAroundRefund: { before: number; after: number };
-  voidedInvoice: { serie: string; emisor: string; fecha: string } | null;
+  voidedInvoice: { number: string; issuer: string; date: string } | null;
   m2SifId: string | null;
   voidSaleNode: string | null;
   voided: { ok: true; fiscal: unknown } | { ok: false; error: ReturnType<typeof caught> } | null;
@@ -1548,7 +1550,7 @@ interface InheritedSeen {
     node_id: string;
     sif_id: string;
     tipo_registro: string;
-    estado?: string;
+    filingState?: string;
   }[];
   voidHeard: { venueFile: string; record: unknown }[];
   m2SellingAfterVoidRestart: boolean | null;
@@ -1701,7 +1703,7 @@ async function inheritedWork(
         m2.venueFile,
         "select id, node_id from verifactu_records where sale_id = ?",
         tabSale[0]?.id ?? "",
-      ).map((row) => ({ ...row, estado: filingStateOf(m2.venueFile, row.id) })),
+      ).map((row) => ({ ...row, filingState: filingStateOf(m2.venueFile, row.id) })),
     [],
   );
 
@@ -1888,7 +1890,7 @@ async function inheritedWork(
   let voided: InheritedSeen["voided"] = null;
   let voidRecords: InheritedSeen["voidRecords"] = [];
   let m2SellingAfterVoidRestart: boolean | null = null;
-  const heardBefore = outside.anulaciones.length;
+  const heardBefore = outside.cancellations.length;
   if (voidTarget !== undefined) {
     try {
       await m2.server!.close();
@@ -1953,7 +1955,7 @@ async function inheritedWork(
           m2.venueFile,
           "select id, node_id, sif_id, tipo_registro from verifactu_records where sale_id = ? and tipo_registro = 'anulacion'",
           voidTarget.sale_id,
-        ).map((row) => ({ ...row, estado: filingStateOf(m2.venueFile, row.id) })),
+        ).map((row) => ({ ...row, filingState: filingStateOf(m2.venueFile, row.id) })),
       [],
     );
   }
@@ -1982,9 +1984,9 @@ async function inheritedWork(
       refundTarget === undefined
         ? null
         : {
-            emisor: refundTarget.id_emisor_factura,
-            serie: refundTarget.num_serie_factura,
-            fecha: refundTarget.fecha_expedicion_factura,
+            issuer: refundTarget.id_emisor_factura,
+            number: refundTarget.num_serie_factura,
+            date: refundTarget.fecha_expedicion_factura,
           },
     refund,
     refundRows,
@@ -1994,15 +1996,15 @@ async function inheritedWork(
       voidTarget === undefined
         ? null
         : {
-            serie: voidTarget.num_serie_factura,
-            emisor: voidTarget.id_emisor_factura,
-            fecha: voidTarget.fecha_expedicion_factura,
+            number: voidTarget.num_serie_factura,
+            issuer: voidTarget.id_emisor_factura,
+            date: voidTarget.fecha_expedicion_factura,
           },
     m2SifId: m2Sif?.sif_id ?? null,
     voidSaleNode: voidTarget?.node_id ?? null,
     voided,
     voidRecords,
-    voidHeard: outside.anulaciones.slice(heardBefore),
+    voidHeard: outside.cancellations.slice(heardBefore),
     m2SellingAfterVoidRestart,
     stageErrors: errors,
   };
@@ -2013,14 +2015,14 @@ interface Resent {
   sent: HeardBatch[];
   answers: (typeof outside.answers)[number][];
   lookups: (typeof outside.lookups)[number][];
-  estado: string | undefined;
+  filingState: string | undefined;
   cases: { cause: string }[];
 }
 
 /** What the re-filing stage saw, and M2's records and invoice numbers on each side of it. */
 interface RefilingSeen {
   m1Batch: HeardBatch;
-  numSerieFactura: string;
+  invoiceNumber: string;
   settled: Resent;
   annulled: Resent;
   records: { before: string[]; after: string[] };
@@ -2063,7 +2065,7 @@ async function resendAfterRestart(boxes: Boxes, recordId: string): Promise<Resen
     sent: outside.submits.slice(from.sent).filter((batch) => batch.recordIds.includes(recordId)),
     answers: outside.answers.slice(from.answers).filter((line) => line.recordId === recordId),
     lookups: outside.lookups.slice(from.lookups),
-    estado: filingStateOf(m2.venueFile, recordId),
+    filingState: filingStateOf(m2.venueFile, recordId),
     cases: readRows(
       m2.venueFile,
       "select case_cause as cause from verifactu_submissions where registro_id = ? and case_opened_at is not null",
@@ -2083,7 +2085,7 @@ async function refileInherited(boxes: Boxes, stepdown: StepdownSeen): Promise<Re
   const m1Batch = outside.submits.find(
     (batch) => batch.venueFile === m1.venueFile && batch.recordIds.includes(recordId),
   )!;
-  const [{ num_serie_factura: numSerieFactura }] = readRows<{ num_serie_factura: string }>(
+  const [{ num_serie_factura: invoiceNumber }] = readRows<{ num_serie_factura: string }>(
     m2.venueFile,
     "select num_serie_factura from verifactu_records where id = ?",
     recordId,
@@ -2107,7 +2109,7 @@ async function refileInherited(boxes: Boxes, stepdown: StepdownSeen): Promise<Re
 
   return {
     m1Batch,
-    numSerieFactura,
+    invoiceNumber,
     settled,
     annulled,
     records,
@@ -2358,29 +2360,29 @@ describe("a controlled handover between two boxes, simulated in one process", ()
   it("M2 files the inherited record under M1's identity and both new invoices under its own", () => {
     const { b, run, on } = sold();
     const m1Batch = on.heard.find((batch) => batch.venueFile === b.m1.venueFile)!;
-    const m1Identity = m1Batch.numeroInstalacion[0]!;
+    const m1Identity = m1Batch.installationNumbers[0]!;
     expect(m1Identity).not.toBe(on.selected.identity);
     const heard = on.heard.filter((batch) => batch.venueFile === b.m2.venueFile);
-    expect(heard.filter((batch) => batch.numeroInstalacion[0] === m1Identity)).toEqual([
+    expect(heard.filter((batch) => batch.installationNumbers[0] === m1Identity)).toEqual([
       {
         venueFile: b.m2.venueFile,
         recordIds: [run.records.waiting],
-        idSistemaInformatico: m1Batch.idSistemaInformatico,
-        numeroInstalacion: [m1Identity],
+        softwareIds: m1Batch.softwareIds,
+        installationNumbers: [m1Identity],
       },
     ]);
-    expect(heard.filter((batch) => batch.numeroInstalacion[0] !== m1Identity)).toEqual([
+    expect(heard.filter((batch) => batch.installationNumbers[0] !== m1Identity)).toEqual([
       {
         venueFile: b.m2.venueFile,
         recordIds: [on.cardSale[0]!.record_id],
-        idSistemaInformatico: [on.selected.softwareId],
-        numeroInstalacion: [on.selected.identity],
+        softwareIds: [on.selected.softwareId],
+        installationNumbers: [on.selected.identity],
       },
       {
         venueFile: b.m2.venueFile,
         recordIds: [on.ownRecord],
-        idSistemaInformatico: [on.selected.softwareId],
-        numeroInstalacion: [on.selected.identity],
+        softwareIds: [on.selected.softwareId],
+        installationNumbers: [on.selected.identity],
       },
     ]);
     expect(on.ownRecordFiling).toBe("aceptado");
@@ -2394,23 +2396,23 @@ describe("a controlled handover between two boxes, simulated in one process", ()
       {
         venueFile: b.m2.venueFile,
         recordIds: [run.records.inFlight],
-        idSistemaInformatico: again.m1Batch.idSistemaInformatico,
-        numeroInstalacion: again.m1Batch.numeroInstalacion,
+        softwareIds: again.m1Batch.softwareIds,
+        installationNumbers: again.m1Batch.installationNumbers,
       },
     ]);
     expect(settled.answers).toEqual([
       {
         venueFile: b.m2.venueFile,
         recordId: run.records.inFlight,
-        codigo: 3000,
-        duplicado: "Correcta",
+        errorCode: 3000,
+        duplicateState: "Correcta",
       },
     ]);
     expect(settled.lookups).toContainEqual({
       venueFile: b.m2.venueFile,
-      numSerieFactura: again.numSerieFactura,
+      invoiceNumber: again.invoiceNumber,
     });
-    expect(settled.estado).toBe("aceptado");
+    expect(settled.filingState).toBe("aceptado");
     expect(settled.cases).toEqual([]);
     expect(again.records.after).toEqual(again.records.before);
     expect(again.invoiceNumbers.after).toEqual(again.invoiceNumbers.before);
@@ -2423,19 +2425,19 @@ describe("a controlled handover between two boxes, simulated in one process", ()
       {
         venueFile: b.m2.venueFile,
         recordIds: [run.records.inFlight],
-        idSistemaInformatico: again.m1Batch.idSistemaInformatico,
-        numeroInstalacion: again.m1Batch.numeroInstalacion,
+        softwareIds: again.m1Batch.softwareIds,
+        installationNumbers: again.m1Batch.installationNumbers,
       },
     ]);
     expect(annulled.answers).toEqual([
       {
         venueFile: b.m2.venueFile,
         recordId: run.records.inFlight,
-        codigo: 3000,
-        duplicado: "Anulada",
+        errorCode: 3000,
+        duplicateState: "Anulada",
       },
     ]);
-    expect(annulled.estado).toBe("rechazado");
+    expect(annulled.filingState).toBe("rechazado");
     expect(annulled.cases).toEqual([{ cause: "fiscal.duplicado_anulado" }]);
   });
 
@@ -2501,7 +2503,7 @@ describe("a controlled handover between two boxes, simulated in one process", ()
     expect(after.afterOffFiling).toBe("aceptado");
     expect(after.heard.at(-1)).toMatchObject({
       recordIds: [after.afterOffRecord],
-      numeroInstalacion: [on.selected.identity],
+      installationNumbers: [on.selected.identity],
     });
   });
 
@@ -2567,7 +2569,7 @@ describe("a controlled handover between two boxes, simulated in one process", ()
     expect(w.tabSale).toHaveLength(1);
     expect(w.tabSale[0]!.node_id).toBe(b.m2.nodeId);
     expect(w.tabSale[0]!.code).toBe(`A-${on.selected.identity}`);
-    expect(w.tabSaleRecord).toMatchObject([{ node_id: b.m2.nodeId, estado: "aceptado" }]);
+    expect(w.tabSaleRecord).toMatchObject([{ node_id: b.m2.nodeId, filingState: "aceptado" }]);
   });
 
   it("M2's next order number is above every number given out, and none repeats", () => {
@@ -2599,9 +2601,9 @@ describe("a controlled handover between two boxes, simulated in one process", ()
         corrects: {
           IDFacturaRectificada: [
             {
-              IDEmisorFactura: w.refundedInvoice?.emisor,
-              NumSerieFactura: w.refundedInvoice?.serie,
-              FechaExpedicionFactura: w.refundedInvoice && toAeatDate(w.refundedInvoice.fecha),
+              IDEmisorFactura: w.refundedInvoice?.issuer,
+              NumSerieFactura: w.refundedInvoice?.number,
+              FechaExpedicionFactura: w.refundedInvoice && toAeatDate(w.refundedInvoice.date),
             },
           ],
         },
@@ -2618,14 +2620,14 @@ describe("a controlled handover between two boxes, simulated in one process", ()
     const [record] = w.voidRecords;
     expect(record!.node_id).toBe(b.m2.nodeId);
     expect(record!.sif_id).toBe(w.m2SifId);
-    expect(record!.estado).toBe("aceptado");
+    expect(record!.filingState).toBe("aceptado");
     expect(w.voidHeard).toHaveLength(1);
     expect(w.voidHeard[0]!.record).toMatchObject({
       SistemaInformatico: { NumeroInstalacion: on.selected.identity },
       IDFactura: {
-        IDEmisorFacturaAnulada: w.voidedInvoice?.emisor,
-        NumSerieFacturaAnulada: w.voidedInvoice?.serie,
-        FechaExpedicionFacturaAnulada: w.voidedInvoice && toAeatDate(w.voidedInvoice.fecha),
+        IDEmisorFacturaAnulada: w.voidedInvoice?.issuer,
+        NumSerieFacturaAnulada: w.voidedInvoice?.number,
+        FechaExpedicionFacturaAnulada: w.voidedInvoice && toAeatDate(w.voidedInvoice.date),
       },
     });
   });

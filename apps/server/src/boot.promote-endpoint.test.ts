@@ -83,7 +83,7 @@ const TILL_ENV = {
 };
 
 const MIRROR_ORIGIN_NODE_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const MIRROR_NUMERO_INSTALACION = 7;
+const MIRROR_INSTALLATION_NUMBER = 7;
 
 let migrationsRoot: string;
 // Separate venue directories, so neither deployment's stamps leak into the other.
@@ -164,7 +164,7 @@ async function seedMirrorIdentity(db: Database, node: NodeDatabase): Promise<{ n
           "fiscal-verifactu": {
             nif,
             idSistemaInformatico: "W1",
-            numeroInstalacion: MIRROR_NUMERO_INSTALACION,
+            numeroInstalacion: MIRROR_INSTALLATION_NUMBER,
           },
         },
         series: [{ code: "FA-7", purpose: "standard" }],

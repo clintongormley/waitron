@@ -70,7 +70,7 @@ const COLD_RESTORE_NOTICE =
 
 describe("waitron-restore restore <file>, end to end", () => {
   const VAULT_KEY = Buffer.alloc(32, 5).toString("base64");
-  const HUELLA = "A".repeat(64);
+  const RECORD_HASH = "A".repeat(64);
   const DAMAGED_LINE =
     "restore failed: the backup file is damaged, or was changed after it was made; choose another backup";
   const DISK_FULL_LINE =
@@ -219,7 +219,7 @@ describe("waitron-restore restore <file>, end to end", () => {
       fechaExpedicionFactura: "2026-07-20",
       nombreRazonEmisor: "Archive source",
       tipoFactura: "F2",
-      descripcionOperacion: "Venta",
+      descripcionOperacion: "Sale",
       desglose: [],
       cuotaTotal: "12.35",
       importeTotal: "123.45",
@@ -228,7 +228,7 @@ describe("waitron-restore restore <file>, end to end", () => {
       fechaHoraHusoGenRegistro: new Date("2026-07-20T19:20:30+01:00"),
       offsetMinutos: 60,
       tipoHuella: "01",
-      huella: HUELLA,
+      huella: RECORD_HASH,
     });
   }
 
@@ -508,7 +508,7 @@ describe("waitron-restore restore <file>, end to end", () => {
     const expectedChain = await readChain(suite.db, chainKey);
     const expectedHead = await suite.db.transaction((tx) => readChainHead(tx, chainKey));
     expect(expectedChain.map((e) => e.sequenceNo)).toEqual([1, 2]);
-    expect(await chainHead(suite.db)).toEqual({ ultimaHuella: HUELLA, secuencia: 1 });
+    expect(await chainHead(suite.db)).toEqual({ ultimaHuella: RECORD_HASH, secuencia: 1 });
     expect(await seriesOfNode(suite.db)).toEqual([
       { code: "FA", retired: false, next: 5 },
       { code: "FF", retired: false, next: 1 },

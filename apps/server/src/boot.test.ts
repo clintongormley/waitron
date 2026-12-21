@@ -3114,11 +3114,11 @@ describe("startServer, against a migrated venue directory", () => {
       },
       producerNif: TEST_PRODUCER.WAITRON_PRODUCER_TAX_ID,
     });
-    const [registroId] = seeded.registroIds;
+    const [recordId] = seeded.registroIds;
     const claimedAt = new Date(Date.now() - 1_000).toISOString();
     await sharedDb.execute(sql`
       update verifactu_submissions set estado = 'enviando', intentos = 1, enviado_en = ${claimedAt}
-      where registro_id = ${registroId}
+      where registro_id = ${recordId}
     `);
 
     try {
@@ -3134,7 +3134,7 @@ describe("startServer, against a migrated venue directory", () => {
           expect(server.health.readJobs?.()["fiscal.drain"]?.lastRunAt).toEqual(expect.any(String)),
         );
         const rows = await sharedDb.execute<{ estado: string; incidencia: number }>(
-          sql`select estado, incidencia from verifactu_submissions where registro_id = ${registroId}`,
+          sql`select estado, incidencia from verifactu_submissions where registro_id = ${recordId}`,
         );
         expect(rows.rows).toEqual([{ estado: "pendiente", incidencia: 1 }]);
       } finally {
@@ -3158,8 +3158,8 @@ describe("startServer, against a migrated venue directory", () => {
     try {
       await seedTradingVenue(db);
       ({ menuId, queued } = await withTransaction(db, async (tx) => {
-        const menu = await createMenu(tx, { name: "Carta" });
-        const food = await createCategory(tx, { name: "Comida" });
+        const menu = await createMenu(tx, { name: "Menu" });
+        const food = await createCategory(tx, { name: "Food" });
         const soup = await createProduct(tx, {
           categoryId: food.id,
           name: "Soup",

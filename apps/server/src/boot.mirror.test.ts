@@ -530,7 +530,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     // A node that is not the singleton primary must never file to AEAT under a chain it does not
     // own. The job runs the real drain with a client resolver that records any attempt to file.
 
-    // A pending envío this node must NOT submit.
+    // A pending submission this node must NOT submit.
     const seeded = await seedFiscalRegistro(db.mirror, {
       ids: {
         nodeId: TILL_ENV.WAITRON_NODE_ID,
@@ -571,7 +571,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     const role = (await readNodeMode(stores.mirror.node, TILL_ENV.WAITRON_NODE_ID)).singletonRole;
     expect(role).toBe("secondary");
 
-    // An hour ahead, so the seeded envío is unambiguously due for the primary control below.
+    // An hour ahead, so the seeded submission is unambiguously due for the primary control below.
     const drainAt = new Date(Date.now() + 3_600_000);
 
     const ctx = { now: drainAt, signal: new AbortController().signal };

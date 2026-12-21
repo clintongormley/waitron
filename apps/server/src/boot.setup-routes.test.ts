@@ -3268,7 +3268,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           newTaxpayer: true,
           venue: {
             ...body,
-            legalName: "Nueva Empresa SL",
+            legalName: "New Company SL",
             taxpayerDomicile: "Calle Nueva 3, 28013 Madrid",
 
             seriesCode: "B",
@@ -3320,7 +3320,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         {
           country: "ES",
           tax_id: NEW_TAX_ID,
-          legal_name: "Nueva Empresa SL",
+          legal_name: "New Company SL",
           taxpayer_domicile: "Calle Nueva 3, 28013 Madrid",
         },
       ]);
