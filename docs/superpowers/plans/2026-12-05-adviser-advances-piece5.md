@@ -241,6 +241,13 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    Cancel answer 200 `{"correctives":[{saleId,emailed}]}` instead of 204._
    _Changed 21 Dec 2026 (watcher, questions.md 09:24; built in 5a-p): that notice no longer floats;
    it takes its own space between the date picker and the list and pushes the rows down._
+   _Changed 21 Dec 2026 (owner, 17:54, built in 5a-p): the emailed line reads "The corrected
+   receipt will be emailed to the customer." (invoice: "The corrected invoice …"; both: "The
+   corrected receipt and invoice …"; "A corrected receipt will be emailed to the customer." when
+   another line names the same kind); the Find a bill line is gone, and a corrective going neither
+   by email nor to a printer gets no line. The notice names each document by its own number and the
+   guest: "Corrected receipt R/7 for Acme SL: not sent" («Ticket corregido R/7 de Acme SL: sin
+   enviar»), and No-show and Cancel answer `{"correctives":[{saleId,invoiceNumber,emailed}]}`._
 4. **The payment's row.** First line names the kind: "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026" /
    "Advance payment: …". Second line, when not waiting: "Kept by the restaurant", "Refunded in cash ·
    {date}", "Used on {table}'s bill" / "Used on a bill" (Spanish without gender agreement, NOTES
@@ -825,14 +832,14 @@ Searches run on main at 61f95850d7 (read-only helper plus my own reads):
    will print. With several waiting payments that go different ways, one line per way, email and Find a bill
    included (21 Dec: 5a-i showed the emailed line only when every one was emailed; 5a-p replaces that). When the same kind
    of document is in more than one line, the printing and Find a bill lines start with "A" ("A corrected receipt prints on
-   {printer}.", "A corrected receipt is in Find a bill on the till.") (21 Dec, lane P's read 1 of #6674). The bookings read's `correctiveGoes` (typed in
+   {printer}.", "A corrected receipt is in Find a bill on the till.") (21 Dec, lane P's read 1 of #6674). _Changed 21 Dec 2026 (owner, 17:54): the Find a bill line is gone and the emailed line takes the "A" form too; see item 3 of the dialogs above._ The bookings read's `correctiveGoes` (typed in
    `packages/module/src/booking-seats.ts:42`) gains `"print"` with the printer's name, and the read
    refreshes when the venue choice changes (live subscription). Lane P pictures the changed line.
 6. **When none is set** (or the chosen printer is deleted): nothing prints. The receipt or correction is
    recorded as not delivered (`recordReceiptUndelivered`, `receipt-undelivered.ts:17`), so the Dashboard
    lists it until it is printed or emailed; a full invoice's is recorded as unsent by `sendFiledInvoice`.
    The No-show/Cancel quiet line keeps "The corrected receipt is in Find a bill on the till." when no other line names a
-   receipt; Record a
+   receipt (_changed 21 Dec 2026, owner, 17:54: no line at all_); Record a
    payment shows nothing new. Nothing refuses the recording or the Keep. (See question 2.)
 7. **The Printers page (look change, needs a drawing first).** On the Printers tab, above the list, a small
    box "Venue printers", a new widget file (`printers-screen.ts` is at 5,234 of its 5,250-line cap), with

@@ -73,6 +73,8 @@ export interface CreditBookingAdvancesRequest {
 export interface CreditedAdvance {
   saleId: string;
   correctiveSaleId: string;
+  /** The corrective's own invoice number, such as `R/7`. */
+  invoiceNumber: string;
   /** An email of the corrective is on its way; false when none was sent or it could not go. */
   emailed: boolean;
 }

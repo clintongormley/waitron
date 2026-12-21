@@ -368,9 +368,11 @@ export interface BookingCloser {
   deposit?: "keep" | "give_back";
 }
 
-/** A payment a close credited, and whether an email of its corrective is on its way. */
+/** A payment a close credited, its corrective's invoice number, and whether an email of that
+ * corrective is on its way. */
 export interface ClosedPayment {
   saleId: string;
+  invoiceNumber: string;
   emailed: boolean;
 }
 
@@ -395,7 +397,7 @@ async function closeWithPayments(
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
   });
-  return credited.map(({ saleId, emailed }) => ({ saleId, emailed }));
+  return credited.map(({ saleId, invoiceNumber, emailed }) => ({ saleId, invoiceNumber, emailed }));
 }
 
 /** The choice for the payments `by` names, required when it names any. */

@@ -50,7 +50,7 @@ import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
-import { t, bookingStatusName, type BookingsKey } from "./strings.js";
+import { t, bookingStatusName } from "./strings.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
@@ -62,7 +62,9 @@ import {
   asksBeforeClosing,
   closeBooking,
   type CloseAction,
+  notSentText,
   type BookingClosedDetail,
+  type NotSent,
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
@@ -158,7 +160,7 @@ export class BookingsScreen extends LitElement {
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
   /** A close's corrective the confirmation said is emailed that could not go. */
-  @state() private closeNotice: BookingsKey | null = null;
+  @state() private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
   @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
@@ -893,7 +895,7 @@ export class BookingsScreen extends LitElement {
               ? this.#listRefusal.render(refusal, t("action.close"))
               : this.closeNotice &&
                 html`<div class="close-notice">
-                  ${this.#listRefusal.render(t(this.closeNotice), t("action.close"))}
+                  ${this.#listRefusal.render(notSentText(this.closeNotice), t("action.close"))}
                 </div>`
           }
           <div class="list">

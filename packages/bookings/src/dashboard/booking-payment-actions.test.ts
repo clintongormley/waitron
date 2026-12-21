@@ -54,6 +54,12 @@ const ACME: Booking = {
 };
 
 const NOTHING_CREDITED: CloseAnswer = { correctives: [] };
+/** The number each corrective is filed under, as core answers it. */
+const CORRECTIVE_NUMBER: Record<string, string> = {
+  "sale-s4": "R/7",
+  "sale-f2": "FR/3",
+  "sale-s6": "R/8",
+};
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
@@ -267,31 +273,45 @@ describe("closing a booking that holds a waiting payment", () => {
   const FULL: BookingPayment = { ...ADVANCE, kind: "full", invoiceNumber: "F/2" };
 
   it.each([
-    [[{ ...S4, correctiveGoes: "email" as const }], "The guest is emailed a corrected receipt."],
-    [[{ ...FULL, correctiveGoes: "email" as const }], "The guest is emailed a corrected invoice."],
-    [[S4], "The corrected receipt is in Find a bill on the till."],
-    [[FULL], "The corrected invoice is in Find a bill on the till."],
+    [
+      [{ ...S4, correctiveGoes: "email" as const }],
+      "The corrected receipt will be emailed to the customer.",
+    ],
+    [
+      [{ ...FULL, correctiveGoes: "email" as const }],
+      "The corrected invoice will be emailed to the customer.",
+    ],
     [
       [
         { ...S4, correctiveGoes: "email" as const },
         { ...ADVANCE, correctiveGoes: "email" as const },
       ],
-      "The guest is emailed a corrected receipt.",
+      "The corrected receipt will be emailed to the customer.",
     ],
     [
       [
         { ...S4, correctiveGoes: "email" as const },
         { ...FULL, correctiveGoes: "email" as const },
       ],
-      "The guest is emailed a corrected receipt and a corrected invoice.",
+      "The corrected receipt and invoice will be emailed to the customer.",
     ],
-    [[S4, FULL], "The corrected receipt and invoice are in Find a bill on the till."],
   ])("says once how the corrected document reaches the guest (%#)", async (payments, line) => {
     const el = await mount(stubApi([{ ...ACME, payments }]));
     await click(el, "no-show-bk-acme");
     expect(quiet(el)).toBe(line);
     expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(2);
   });
+
+  it.each([[[S4]], [[FULL]], [[S4, FULL]]])(
+    "says nothing of a corrected document that neither prints nor is emailed (%#)",
+    async (payments) => {
+      const el = await mount(stubApi([{ ...ACME, payments }]));
+      await click(el, "no-show-bk-acme");
+      expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(1);
+      expect(quiet(el)).toBeUndefined();
+      expect(openDialog(el)!.textContent).not.toContain("Find a bill");
+    },
+  );
 
   const BAR = { kind: "print", printer: "Bar receipts" } as const;
   const OFFICE = { kind: "print", printer: "Office" } as const;
@@ -335,43 +355,37 @@ describe("closing a booking that holds a waiting payment", () => {
         "The corrected invoice prints on Bar receipts.",
       ],
     ],
-    [
-      [{ ...S4, correctiveGoes: BAR }, ADVANCE],
-      [
-        "A corrected receipt prints on Bar receipts.",
-        "A corrected receipt is in Find a bill on the till.",
-      ],
-    ],
+    [[{ ...S4, correctiveGoes: BAR }, ADVANCE], ["The corrected receipt prints on Bar receipts."]],
     [
       [
         { ...S4, correctiveGoes: "email" as const },
         { ...FULL, correctiveGoes: OFFICE },
       ],
-      ["The corrected invoice prints on Office.", "The guest is emailed a corrected receipt."],
+      [
+        "The corrected invoice prints on Office.",
+        "The corrected receipt will be emailed to the customer.",
+      ],
     ],
     [
       [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
-      [
-        "The guest is emailed a corrected receipt.",
-        "A corrected receipt is in Find a bill on the till.",
-      ],
+      ["The corrected receipt will be emailed to the customer."],
     ],
     [
       [
         { ...S4, correctiveGoes: BAR },
         { ...ADVANCE, correctiveGoes: "email" as const },
       ],
-      ["A corrected receipt prints on Bar receipts.", "The guest is emailed a corrected receipt."],
+      [
+        "A corrected receipt prints on Bar receipts.",
+        "A corrected receipt will be emailed to the customer.",
+      ],
     ],
     [
       [
         { ...FULL, correctiveGoes: OFFICE },
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      [
-        "A corrected invoice prints on Office.",
-        "A corrected invoice is in Find a bill on the till.",
-      ],
+      ["The corrected invoice prints on Office."],
     ],
     [
       [
@@ -379,10 +393,7 @@ describe("closing a booking that holds a waiting payment", () => {
         ADVANCE,
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      [
-        "A corrected receipt prints on Bar receipts.",
-        "A corrected receipt and a corrected invoice are in Find a bill on the till.",
-      ],
+      ["The corrected receipt prints on Bar receipts."],
     ],
     [
       [
@@ -390,17 +401,11 @@ describe("closing a booking that holds a waiting payment", () => {
         ADVANCE,
         { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
       ],
-      [
-        "A corrected invoice prints on Office.",
-        "A corrected receipt and a corrected invoice are in Find a bill on the till.",
-      ],
+      ["The corrected invoice prints on Office."],
     ],
     [
       [{ ...S4, correctiveGoes: "email" as const }, FULL],
-      [
-        "The guest is emailed a corrected receipt.",
-        "The corrected invoice is in Find a bill on the till.",
-      ],
+      ["The corrected receipt will be emailed to the customer."],
     ],
     [
       [
@@ -410,8 +415,30 @@ describe("closing a booking that holds a waiting payment", () => {
       ],
       [
         "The corrected invoice prints on Office.",
-        "The guest is emailed a corrected receipt.",
-        "A corrected receipt is in Find a bill on the till.",
+        "The corrected receipt will be emailed to the customer.",
+      ],
+    ],
+    [
+      [
+        { ...FULL, correctiveGoes: OFFICE },
+        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: "email" as const },
+      ],
+      [
+        "A corrected invoice prints on Office.",
+        "A corrected invoice will be emailed to the customer.",
+      ],
+    ],
+    [
+      [
+        { ...S4, correctiveGoes: BAR },
+        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: OFFICE },
+        { ...ADVANCE, correctiveGoes: "email" as const },
+        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: "email" as const },
+      ],
+      [
+        "A corrected receipt prints on Bar receipts.",
+        "A corrected invoice prints on Office.",
+        "A corrected receipt and a corrected invoice will be emailed to the customer.",
       ],
     ],
   ])(
@@ -437,21 +464,44 @@ describe("closing a booking that holds a waiting payment", () => {
     }
   });
 
+  it("says the emailed corrected document in the person's language", async () => {
+    setLocale("es");
+    try {
+      const el = await mount(
+        stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: "email" as const }] }]),
+      );
+      await click(el, "no-show-bk-acme");
+      const { es, en } = BOOKINGS_STRINGS;
+      expect(quietLines(el)).toEqual([es["payment.quiet_emailed_ticket"]]);
+      expect(es["payment.quiet_emailed_ticket"]).not.toBe(en["payment.quiet_emailed_ticket"]);
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it("says a corrected document in the person's language when its kind goes more than one way", async () => {
     setLocale("es");
     try {
       const el = await mount(
-        stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: BAR }, ADVANCE] }]),
+        stubApi([
+          {
+            ...ACME,
+            payments: [
+              { ...S4, correctiveGoes: BAR },
+              { ...ADVANCE, correctiveGoes: "email" as const },
+            ],
+          },
+        ]),
       );
       await click(el, "no-show-bk-acme");
       const es = BOOKINGS_STRINGS.es;
       expect(quietLines(el)).toEqual([
         es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
-        es["payment.quiet_find_bill_ticket_shared"],
+        es["payment.quiet_emailed_ticket_shared"],
       ]);
       expect(es["payment.quiet_prints_ticket_shared"]).not.toBe(es["payment.quiet_prints_ticket"]);
-      expect(es["payment.quiet_find_bill_ticket_shared"]).not.toBe(
-        es["payment.quiet_find_bill_ticket"],
+      expect(es["payment.quiet_emailed_ticket_shared"]).not.toBe(
+        es["payment.quiet_emailed_ticket"],
       );
     } finally {
       setLocale("en");
@@ -872,10 +922,19 @@ describe("a corrective the confirmation said is emailed", () => {
   }
 
   it.each([
-    [[EMAILED_S4], ["sale-s4"], "Corrected receipt: not sent"],
-    [[EMAILED_F2], ["sale-f2"], "Corrected invoice: not sent"],
-    [[EMAILED_S4, EMAILED_F2], ["sale-s4", "sale-f2"], "Corrected receipt and invoice: not sent"],
-    [[EMAILED_S4, EMAILED_F2], ["sale-f2"], "Corrected invoice: not sent"],
+    [[EMAILED_S4], ["sale-s4"], "Corrected receipt R/7 for Acme SL: not sent"],
+    [[EMAILED_F2], ["sale-f2"], "Corrected invoice FR/3 for Acme SL: not sent"],
+    [
+      [EMAILED_S4, EMAILED_F2],
+      ["sale-s4", "sale-f2"],
+      "Corrected receipt R/7 and corrected invoice FR/3 for Acme SL: not sent",
+    ],
+    [[EMAILED_S4, EMAILED_F2], ["sale-f2"], "Corrected invoice FR/3 for Acme SL: not sent"],
+    [
+      [EMAILED_S4, { ...EMAILED_S4, saleId: "sale-s6", documentSaleId: "sale-s6" }],
+      ["sale-s4", "sale-s6"],
+      "Corrected receipt R/7 and corrected receipt R/8 for Acme SL: not sent",
+    ],
   ])(
     "that could not go is shown not sent on the list once the close went through (%#)",
     async (payments, notSent, words) => {
@@ -884,6 +943,7 @@ describe("a corrective the confirmation said is emailed", () => {
         {
           correctives: payments.map(({ saleId }) => ({
             saleId,
+            invoiceNumber: CORRECTIVE_NUMBER[saleId]!,
             emailed: !notSent.includes(saleId),
           })),
         },
@@ -899,7 +959,7 @@ describe("a corrective the confirmation said is emailed", () => {
       await page.viewport(width, 900);
       const el = await closeWith(
         [EMAILED_S4],
-        { correctives: [{ saleId: "sale-s4", emailed: false }] },
+        { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }] },
         "Keep €40.00",
         width === 390,
       );
@@ -911,7 +971,7 @@ describe("a corrective the confirmation said is emailed", () => {
               .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="bk-acme"]')!
           : root.querySelector<HTMLElement>("[data-test=row]")!;
       const notice = listRefusal(el)!;
-      expect(notice.message).toBe("Corrected receipt: not sent");
+      expect(notice.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
       const rowTop = firstRow().getBoundingClientRect().top;
       expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(rowTop);
       await page.getByRole("button", { name: "Close" }).click();
@@ -934,9 +994,9 @@ describe("a corrective the confirmation said is emailed", () => {
       }));
       const late: Booking = { ...ACME, bookingTime: "23:30:00", payments: [EMAILED_S4] };
       const api = stubApi([...others, late], {
-        markNoShow: vi
-          .fn()
-          .mockResolvedValue({ correctives: [{ saleId: "sale-s4", emailed: false }] }),
+        markNoShow: vi.fn().mockResolvedValue({
+          correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }],
+        }),
       });
       // The dashboard shell's `.main` and `.body` in apps/dashboard/src/dashboard-app.ts.
       const main = document.createElement("div");
@@ -978,7 +1038,7 @@ describe("a corrective the confirmation said is emailed", () => {
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
       await flush(el);
       const notice = listRefusal(el)!;
-      expect(notice.message).toBe("Corrected receipt: not sent");
+      expect(notice.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
       expect(main.scrollTop).toBeGreaterThan(0);
       const close = notice.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!;
       const seen = main.getBoundingClientRect();
@@ -999,7 +1059,11 @@ describe("a corrective the confirmation said is emailed", () => {
   };
 
   it.each([
-    [[PRINTED_S4, EMAILED_F2], ["sale-s4", "sale-f2"], "Corrected invoice: not sent"],
+    [
+      [PRINTED_S4, EMAILED_F2],
+      ["sale-s4", "sale-f2"],
+      "Corrected invoice FR/3 for Acme SL: not sent",
+    ],
     [[PRINTED_S4, EMAILED_F2], ["sale-s4"], undefined],
     [[PRINTED_S4, PRINTED_F2], ["sale-s4", "sale-f2"], undefined],
   ])(
@@ -1010,6 +1074,7 @@ describe("a corrective the confirmation said is emailed", () => {
         {
           correctives: payments.map(({ saleId }) => ({
             saleId,
+            invoiceNumber: CORRECTIVE_NUMBER[saleId]!,
             emailed: !notEmailed.includes(saleId),
           })),
         },
@@ -1041,7 +1106,7 @@ describe("a corrective the confirmation said is emailed", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith("2026-12-15"));
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
-    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(3));
     await flush(el);
@@ -1064,7 +1129,7 @@ describe("a corrective the confirmation said is emailed", () => {
       new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
     );
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith("2026-12-15"));
-    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     read([{ ...ACME, id: "bk-other", contactName: "Other Guest", payments: [] }]);
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
@@ -1092,44 +1157,46 @@ describe("a corrective the confirmation said is emailed", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: first } }));
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(first));
-    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
-    await vi.waitFor(() => expect(listRefusal(el)?.message).toBe("Corrected invoice: not sent"));
+    await vi.waitFor(() =>
+      expect(listRefusal(el)?.message).toBe("Corrected invoice FR/3 for Acme SL: not sent"),
+    );
   });
 
   it("that went shows nothing on the list", async () => {
     const el = await closeWith(
       [EMAILED_S4],
-      { correctives: [{ saleId: "sale-s4", emailed: true }] },
+      { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: true }] },
       "Keep €40.00",
     );
     expect(listRefusal(el)).toBeNull();
   });
 
-  it("is not what a Find a bill corrective was said to be, so one not emailed shows nothing", async () => {
+  it("is not what a corrective going nowhere was said to be, so one not emailed shows nothing", async () => {
     const el = await closeWith(
       [S4],
-      { correctives: [{ saleId: "sale-s4", emailed: false }] },
+      { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }] },
       "Keep €40.00",
     );
     expect(listRefusal(el)).toBeNull();
   });
 
-  it("names only the correctives the confirmation said are emailed, not one it said is in Find a bill", async () => {
+  it("names only the correctives the confirmation said are emailed, not one going nowhere", async () => {
     const el = await closeWith(
       [S4, EMAILED_F2],
       {
         correctives: [
-          { saleId: "sale-s4", emailed: false },
-          { saleId: "sale-f2", emailed: false },
+          { saleId: "sale-s4", invoiceNumber: "R/7", emailed: false },
+          { saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false },
         ],
       },
       "Keep €80.00",
     );
-    expect(listRefusal(el)?.message).toBe("Corrected invoice: not sent");
+    expect(listRefusal(el)?.message).toBe("Corrected invoice FR/3 for Acme SL: not sent");
   });
 
-  const FIND_BILL_S6: BookingPayment = {
+  const NOWHERE_S6: BookingPayment = {
     ...S4,
     saleId: "sale-s6",
     documentSaleId: "sale-s6",
@@ -1138,17 +1205,18 @@ describe("a corrective the confirmation said is emailed", () => {
   };
 
   it.each([
-    [["sale-s4", "sale-f2", "sale-s6"], "Corrected receipt: not sent"],
+    [["sale-s4", "sale-f2", "sale-s6"], "Corrected receipt R/7 for Acme SL: not sent"],
     [["sale-f2", "sale-s6"], undefined],
   ])(
-    "beside one that prints and one in Find a bill, only the emailed one is shown not sent (%#)",
+    "beside one that prints and one going nowhere, only the emailed one is shown not sent (%#)",
     async (notEmailed, words) => {
-      const payments = [EMAILED_S4, PRINTED_F2, FIND_BILL_S6];
+      const payments = [EMAILED_S4, PRINTED_F2, NOWHERE_S6];
       const el = await closeWith(
         payments,
         {
           correctives: payments.map(({ saleId }) => ({
             saleId,
+            invoiceNumber: CORRECTIVE_NUMBER[saleId]!,
             emailed: !notEmailed.includes(saleId),
           })),
         },
@@ -1164,13 +1232,35 @@ describe("a corrective the confirmation said is emailed", () => {
       [EMAILED_S4, EMAILED_F2],
       {
         correctives: [
-          { saleId: "sale-s4", emailed: false },
-          { saleId: "sale-f2", emailed: false },
+          { saleId: "sale-s4", invoiceNumber: "R/7", emailed: false },
+          { saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false },
         ],
       },
       `Quedarse con ${formatMoney("80.00", "es")}`,
     );
-    expect(listRefusal(el)?.message).toBe(BOOKINGS_STRINGS.es["payment.not_sent_both"]);
+    const es = BOOKINGS_STRINGS.es;
+    const documents = [
+      es["payment.not_sent_ticket"].replace("{number}", "R/7"),
+      es["payment.not_sent_full"].replace("{number}", "FR/3"),
+    ].join(" y ");
+    const words = es["payment.not_sent"]
+      .replace("{documents}", documents)
+      .replace("{name}", "Acme SL");
+    expect(listRefusal(el)?.message).toBe(words.charAt(0).toUpperCase() + words.slice(1));
+    expect(listRefusal(el)?.message).toMatch(/^Ticket .* R\/7 y .* FR\/3 .*Acme SL: sin enviar$/);
+  });
+
+  it("not sent is said again in the language the dashboard changes to", async () => {
+    const el = await closeWith(
+      [EMAILED_S4],
+      { correctives: [{ saleId: "sale-s4", invoiceNumber: "R/7", emailed: false }] },
+      "Keep €40.00",
+    );
+    expect(listRefusal(el)?.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
+    setLocale("es");
+    await expect
+      .poll(() => listRefusal(el)?.message)
+      .toBe("Ticket corregido R/7 de Acme SL: sin enviar");
   });
 });
 
@@ -1416,16 +1506,18 @@ describe("signing in for a permission the choice was refused", () => {
     cleanupWidgets();
 
     const api = stubApi([], {
-      cancelBooking: vi
-        .fn()
-        .mockResolvedValue({ correctives: [{ saleId: "sale-f2", emailed: false }] }),
+      cancelBooking: vi.fn().mockResolvedValue({
+        correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }],
+      }),
     });
     const after = await mount(
       api,
       continuation("signed-in", () => carried),
     );
     await vi.waitFor(() => expect(api.cancelBooking).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(listRefusal(after)?.message).toBe("Corrected invoice: not sent"));
+    await vi.waitFor(() =>
+      expect(listRefusal(after)?.message).toBe("Corrected invoice FR/3 for Acme SL: not sent"),
+    );
   });
 
   it("without the in-place sign-in the choices stay and a press sends again", async () => {

@@ -940,7 +940,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "keep",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(filings).toEqual(["withIssuance"]);
     expect(core.credited).toEqual([
       {
@@ -982,18 +984,20 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
   );
 
   it.each(["cancel", "no-show"])(
-    "%s answers whether each corrective's email went, as core reports it",
+    "%s answers each corrective's number and whether its email went, as core reports them",
     async (verb) => {
       const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
       const credit = core.bookingAdvances.creditBookingAdvances;
       core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
-        (await credit(tx, req)).map((each) => ({ ...each, emailed: true }));
+        (await credit(tx, req)).map((each) => ({ ...each, invoiceNumber: "FR/9", emailed: true }));
       const res = await send(app, "POST", `/management-api/bookings/${id}/${verb}`, managerCookie, {
         payments,
         deposit: "keep",
       });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: true }] });
+      expect(await res.json()).toEqual({
+        correctives: [{ saleId, invoiceNumber: "FR/9", emailed: true }],
+      });
     },
   );
 
@@ -1005,7 +1009,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "give_back",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(core.credited).toEqual([
       {
         saleIds: [saleId],
@@ -1026,7 +1032,9 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       deposit: "give_back",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ correctives: [{ saleId, emailed: false }] });
+    expect(await res.json()).toEqual({
+      correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
+    });
     expect(core.credited).toMatchObject([{ saleIds: [saleId], outcome: "given_back" }]);
     expect(core.credited).toMatchObject([
       { authz: { managementSessionId: sessionOf(managerCookie) }, personId: managerId },

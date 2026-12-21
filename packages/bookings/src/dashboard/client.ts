@@ -61,7 +61,8 @@ export interface ConfirmedPayment {
 /** A No-show's or Cancel's answer: each payment it credited, and whether an email of its corrective
  * is on its way. */
 export interface CloseAnswer {
-  correctives: { saleId: string; emailed: boolean }[];
+  /** Each corrective the close filed, by the payment it corrects, with its own invoice number. */
+  correctives: { saleId: string; invoiceNumber: string; emailed: boolean }[];
 }
 
 export interface BookingPaymentInput {

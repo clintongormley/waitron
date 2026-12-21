@@ -4,7 +4,15 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { compareDecimal, decimal, formatMoney, sumDecimals, type Decimal } from "@waitron/shared";
+import {
+  capitaliseFirst,
+  compareDecimal,
+  conjunctionList,
+  decimal,
+  formatMoney,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -13,7 +21,7 @@ import {
   signInInPlace,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { t, tf, type BookingsKey } from "./strings.js";
+import { t, tf } from "./strings.js";
 import type {
   Booking,
   BookingApi,
@@ -29,9 +37,28 @@ export interface ClosingBooking {
   action: CloseAction;
 }
 
+/** The correctives a close could not email, by their own numbers, for the guest `name`. */
+export interface NotSent {
+  documents: { kind: BookingPayment["kind"]; number: string }[];
+  name: string;
+}
+
 export interface BookingClosedDetail {
-  notice: BookingsKey | null;
+  notice: NotSent | null;
   date: string;
+}
+
+/** The words for `notSent` in the person's language, such as "Corrected receipt R/7 for Acme SL:
+ * not sent". */
+export function notSentText(notSent: NotSent): string {
+  const locale = currentLocale();
+  const documents = notSent.documents.map(({ kind, number }) =>
+    tf(`payment.not_sent_${kind}`, { number }),
+  );
+  return capitaliseFirst(
+    tf("payment.not_sent", { documents: conjunctionList(documents, locale), name: notSent.name }),
+    locale,
+  );
 }
 
 const FROM: Record<CloseAction, readonly Booking["status"][]> = {
@@ -130,16 +157,15 @@ function printsOn(payment: BookingPayment): string | null {
 }
 
 /** How the corrected documents reach the guest: one line per venue printer and kind of document
- * printed there, then one for those emailed and one for those in Find a bill. */
+ * printed there, then one for those emailed; one going neither way gets no line. */
 function quietLines(payments: readonly BookingPayment[]): string[] {
   const printers = new Map<string, Set<BookingPayment["kind"]>>();
   const emailed: BookingPayment[] = [];
-  const findBill: BookingPayment[] = [];
   for (const payment of payments) {
     const printer = printsOn(payment);
     if (printer !== null)
       printers.set(printer, (printers.get(printer) ?? new Set()).add(payment.kind));
-    else (payment.correctiveGoes === "email" ? emailed : findBill).push(payment);
+    else if (payment.correctiveGoes === "email") emailed.push(payment);
   }
   const ways = [...printers].flatMap(([printer, kinds]) =>
     (["ticket", "full"] as const)
@@ -147,36 +173,41 @@ function quietLines(payments: readonly BookingPayment[]): string[] {
       .map((kind) => ({ printer, kind })),
   );
   const kindsOf = (group: readonly BookingPayment[]) => [...new Set(group.map((p) => p.kind))];
-  const lineKinds = [...ways.map(({ kind }) => kind), ...kindsOf(emailed), ...kindsOf(findBill)];
+  const lineKinds = [...ways.map(({ kind }) => kind), ...kindsOf(emailed)];
   // A kind named by more than one line is more than one document, so its lines say "a", not "the".
   const many = (kind: BookingPayment["kind"]) => lineKinds.filter((k) => k === kind).length > 1;
   const lines = ways.map(({ printer, kind }) =>
     tf(`payment.quiet_prints_${kind}${many(kind) ? "_shared" : ""}`, { printer }),
   );
-  if (emailed.length > 0) lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}`));
-  if (findBill.length > 0) {
-    const shared = kindsOf(findBill).some(many);
-    lines.push(t(`payment.quiet_find_bill_${documentsKind(findBill)}${shared ? "_shared" : ""}`));
+  if (emailed.length > 0) {
+    const shared = kindsOf(emailed).some(many);
+    lines.push(t(`payment.quiet_emailed_${documentsKind(emailed)}${shared ? "_shared" : ""}`));
   }
   return lines;
 }
 
-/** The words for the correctives `answer` says could not be emailed, among those the confirmation
- * showing `waiting` said are emailed; null otherwise. */
-function notSentKey(
+/** The correctives `answer` says could not be emailed, among those the confirmation showing
+ * `waiting` said are emailed, for the guest `name`; null when there is none. */
+function notSentOf(
   waiting: readonly BookingPayment[],
   answer: CloseAnswer,
-): `payment.not_sent_${"ticket" | "full" | "both"}` | null {
-  const notEmailed = new Set(answer.correctives.flatMap((c) => (c.emailed ? [] : [c.saleId])));
-  const notSent = waiting.filter((p) => p.correctiveGoes === "email" && notEmailed.has(p.saleId));
-  return notSent.length === 0 ? null : `payment.not_sent_${documentsKind(notSent)}`;
+  name: string,
+): NotSent | null {
+  const notEmailed = new Map(
+    answer.correctives.flatMap((c) => (c.emailed ? [] : [[c.saleId, c.invoiceNumber] as const])),
+  );
+  const documents = waiting.flatMap((p) => {
+    const number = notEmailed.get(p.saleId);
+    return p.correctiveGoes === "email" && number !== undefined ? [{ kind: p.kind, number }] : [];
+  });
+  return documents.length === 0 ? null : { documents, name };
 }
 
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
  * request itself and answers with one of these events:
- * - `booking-closed` when the close went through, carrying `notice` (the words for a corrective
- *   it said is emailed that could not go, or null) and `date` (the day the screen showed when
+ * - `booking-closed` when the close went through, carrying `notice` (the correctives it said are
+ *   emailed that could not go, or null) and `date` (the day the screen showed when
  *   the close opened or was resumed);
  * - `booking-close-refused` with the error, while it stays open;
  * - `booking-close-dropped` with the refusal's code, before closing itself because no payment is
@@ -295,7 +326,7 @@ export class BookingPaymentActions extends LitElement {
       const answer = await sendChoice(this.api, active.action, choice, booking);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
-        notice: notSentKey(waiting, answer),
+        notice: notSentOf(waiting, answer, booking.contactName),
         date: this.#from,
       };
       this.#emit("booking-closed", closed);
