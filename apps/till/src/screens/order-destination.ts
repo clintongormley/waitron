@@ -66,6 +66,19 @@ export class OrderDestination extends LitElement {
       wt-step-sheet:not([modal])::part(rows) {
         padding-inline: var(--wt-space-4);
       }
+      wt-step-sheet:has(> :is([data-row-choice], wt-answer-row))::part(rows) {
+        padding-inline: 0;
+      }
+      wt-step-sheet:has(> :is([data-row-choice], wt-answer-row))
+        > :not([data-row-choice], wt-answer-row) {
+        margin-inline: var(--wt-space-4);
+      }
+      wt-answer-row {
+        --wt-menu-row-padding-start: var(--wt-space-4);
+      }
+      wt-step-sheet > :is([data-row-choice], wt-answer-row) + .form-message {
+        width: auto;
+      }
       wt-step-sheet::part(layer) {
         inset-inline: var(--start) var(--end);
         --wt-row-actions-sheet-inline-inset: 0px;
@@ -334,10 +347,13 @@ export class OrderDestination extends LitElement {
         send();
         return;
       }
-    } catch {
+    } catch (error) {
       if (this.floor === floor) {
         this.named = undefined;
-        this.refusal ||= t("place.error");
+        this.refusal ||=
+          (error as { code?: string })?.code === "working_order.not_placed"
+            ? bill.name + " — " + codeMessage("tab.not_open")
+            : t("place.error");
       }
     }
     o.setPlacing(false);
@@ -346,7 +362,7 @@ export class OrderDestination extends LitElement {
   #priceStep({ bill, lines, send }: NonNullable<OrderDestination["named"]>) {
     return html`<wt-banner
         tone="warning"
-        .message=${fill(t("floor.destination_check"), { place: bill.name })}
+        .message=${fill(t("floor.named_check"), { name: bill.name })}
       ></wt-banner>
       <div class="order-lines">
         ${lines.map((line, index) => draftRow({ line, index, price: draftLinePrice(line), nutrition: nothing, extraNutrition: () => undefined, lastAdded: false, opened: false, dragging: false, plain: true, disabled: true, open: () => {} }))}
@@ -575,7 +591,13 @@ export class OrderDestination extends LitElement {
         this.named = undefined;
         this.query = undefined;
         this.choosingBill = false;
-        this.refusal = e?.code ? codeMessage(e.code) : t("place.error");
+        const reason =
+          e?.code === "line_recall.discounted"
+            ? t(named ? "floor.named_discount" : "floor.destination_discount")
+            : e?.code
+              ? codeMessage(e.code)
+              : t("place.error");
+        this.refusal = e?.code ? (named?.bill.name ?? selected?.name) + " — " + reason : reason;
         return;
       }
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
@@ -778,6 +800,7 @@ export class OrderDestination extends LitElement {
       style=${styleMap({ ...orderSheetPlacement(insets), "--start": insets.start + "px", "--end": insets.end + "px" })}
       @wt-step-sheet-dismiss=${() => (this.floor = undefined)}
       @wt-step-sheet-back=${() => {
+        this.refusal = "";
         if (this.named) {
           this.floor = undefined;
           this.named = undefined;
@@ -822,8 +845,19 @@ export class OrderDestination extends LitElement {
                   ${countText(newOrderItems(store.lines), "table.move_dishes_count", "table.move_dishes_count_one")}
                   · ${formatMoney(store.total, currentLocale())}
                 </p>
-                ${this.refusal ? formMessage(this.refusal) : nothing}
-                ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
+                ${
+                  this.seating
+                    ? partyActionRow(
+                        "table",
+                        "floor.destination_table",
+                        countText(free, "floor.home_free_count", "floor.home_free_one"),
+                        () => {
+                          this.refusal = "";
+                          this.query = "";
+                        },
+                      )
+                    : nothing
+                }
                 ${
                   this.bills
                     ? partyActionRow(
@@ -835,6 +869,7 @@ export class OrderDestination extends LitElement {
                           "floor.destination_open_one",
                         ),
                         () => {
+                          this.refusal = "";
                           this.choosingBill = true;
                           this.query = "";
                         },
@@ -851,7 +886,8 @@ export class OrderDestination extends LitElement {
                         () => this.#collection(counter?.id),
                       )
                     : nothing
-                }`
+                }
+                ${formMessage(this.refusal)}`
       }
     </wt-step-sheet>`;
   }

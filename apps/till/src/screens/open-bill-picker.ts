@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatDayLength, formatMoney, searchBy } from "@waitron/shared";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-answer-row.js";
@@ -49,7 +50,8 @@ export type OpenBills = Awaited<ReturnType<typeof openBills>>;
 export type OpenBill = OpenBills[number];
 export function billPicker(bills: OpenBills, query: string, choose: (bill: OpenBill) => void) {
   const rows = searchBy(query, bills, (bill) => bill.name);
-  if (!rows.length) return html`<p>${t("floor.no_open_bills")}</p>`;
+  if (!rows.length)
+    return emptyReadMessage(t(bills.length ? "find_page.none" : "floor.no_open_bills"));
   return rows.map((bill) => {
     const { order, name, place } = bill;
     const age = formatDayLength(

@@ -1553,13 +1553,29 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     );
     await page.elementLocator(sheet).getByRole("searchbox", { name: "Find a bill" }).fill("sam");
     await vi.waitFor(() => expect(names()).toEqual(["Sam"]));
+    await page.elementLocator(sheet).getByRole("searchbox").fill("zzz");
+    await expect
+      .element(page.elementLocator(sheet).getByRole("status"))
+      .toHaveTextContent("No results");
     await page.elementLocator(sheet).getByRole("button", { name: "Back" }).click();
     await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
     expect(screen.store.unplaced).toBe(true);
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it.each(["changed", "invoice", "lost", "allergy", "sold", "missing", "unpaid", "unread"])(
+  const namedOrderPlacementCases = [
+    "closed",
+    "discount",
+    "changed",
+    "invoice",
+    "lost",
+    "allergy",
+    "sold",
+    "missing",
+    "unpaid",
+    "unread",
+  ];
+  it.each(namedOrderPlacementCases)(
     "open bill picker sends to a named order (%s)",
     async (kind) => {
       const sam = {
@@ -1579,6 +1595,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         .mockRejectedValueOnce({ code: "menu.version_changed" })
         .mockResolvedValue({ partyId: null, billId: "sam" });
       const invoice = invoiceOf("7.00");
+      if (kind === "discount")
+        moveBill.mockReset().mockRejectedValue({ code: "line_recall.discounted" });
       if (kind === "allergy")
         moveBill.mockReset().mockRejectedValue({ code: "bill.allergy_answered" });
       if (kind === "invoice")
@@ -1605,7 +1623,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         retrievePlacedOrder: vi.fn().mockResolvedValue({
           ...sam,
           revision: 7,
-          canAddRound: true,
+          canAddRound: kind !== "closed",
           discounts: [],
           kitchenNote: {
             scope: { workingOrderId: "sam" },
@@ -1647,6 +1665,23 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       }
       const sheet = page.elementLocator(el.shadowRoot!.querySelector("till-order-destination")!);
       await sheet.getByText("Sam", { exact: true }).click();
+      if (kind === "closed" || kind === "discount") {
+        const message =
+          kind === "closed"
+            ? "Sam — That bill is no longer open."
+            : "Sam — Moving this order would lose a dish discount.";
+        await vi.waitFor(() => expect(sheet.getByText(message).query()).toBeTruthy());
+        if (kind === "closed") {
+          expect(moveBill).not.toHaveBeenCalled();
+          await sheet.getByRole("button", { name: "Back" }).click();
+          await expect.element(sheet.getByText("A name", { exact: true })).toBeVisible();
+        } else {
+          await sheet.getByText("An open bill", { exact: true }).click();
+          await expect.element(sheet.getByRole("searchbox")).toBeVisible();
+        }
+        expect(sheet.getByText(message).query()).toBeNull();
+        return;
+      }
       if (kind === "sold")
         return vi.waitFor(() =>
           expect(sheet.getByText("Coffee is not available").query()).toBeTruthy(),
@@ -1667,7 +1702,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       }
       if (kind === "allergy") {
         await vi.waitFor(() =>
-          expect(sheet.getByText("This order already has an allergy answer.").query()).toBeTruthy(),
+          expect(
+            sheet.getByText("Sam — This order already has an allergy answer.").query(),
+          ).toBeTruthy(),
         );
         expect(screen.store.id).toBe(source);
         expect(sheet.getByText("A name", { exact: true }).query()).toBeTruthy();
@@ -1685,7 +1722,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         return;
       }
       await vi.waitFor(() =>
-        expect(sheet.getByText("Placed at Sam. Check before sending.").query()).toBeTruthy(),
+        expect(sheet.getByText("Order for Sam. Check before sending.").query()).toBeTruthy(),
       );
       await expect.element(sheet.getByRole("button", { name: "Pay", exact: true })).toBeDisabled();
       expect(sheet.getByText("€2.00", { exact: true }).query()).toBeTruthy();
@@ -2933,7 +2970,18 @@ describe("a handheld's zones", () => {
     };
   }
 
-  it.each(["cancel", "ok", "price", "paid", "sent", "draft", "stale", "missing", "lost"])(
+  it.each([
+    "cancel",
+    "ok",
+    "price",
+    "paid",
+    "sent",
+    "draft",
+    "stale",
+    "missing",
+    "lost",
+    "discount",
+  ])(
     "open bill picker takes over only on acceptance and sends just the new coffee (%s)",
     async (kind) => {
       const checkCourse = kind === "sent" || kind === "draft";
@@ -3020,6 +3068,7 @@ describe("a handheld's zones", () => {
         }
         if (kind === "missing")
           throw { code: "service_zone.offer_not_allowed", menuItemId: "coffee-offer" };
+        if (kind === "discount") throw { code: "line_recall.discounted" };
         if (kind === "paid") throw { code: "bill.unsent_dishes" };
         const edit = drafts.edit(billId);
         if (edit.editorId !== "person") throw { code: "draft.taken_over", conflicts: [edit] };
@@ -3060,6 +3109,14 @@ describe("a handheld's zones", () => {
         );
         return;
       }
+      if (kind === "discount")
+        return vi.waitFor(() =>
+          expect(
+            page
+              .getByText("T1 · Bill 2 — Moving this order to a table would lose a dish discount.")
+              .query(),
+          ).toBeTruthy(),
+        );
       if (kind === "lost") {
         await vi.waitFor(() =>
           expect(
@@ -3084,7 +3141,9 @@ describe("a handheld's zones", () => {
       if (kind === "cancel" || kind === "paid") {
         if (kind === "paid") {
           await vi.waitFor(() =>
-            expect(page.getByText("This bill still has unsent dishes.").query()).toBeTruthy(),
+            expect(
+              page.getByText("T1 · Bill 2 — This bill still has unsent dishes.").query(),
+            ).toBeTruthy(),
           );
           expect(page.getByText("A table", { exact: true }).query()).toBeTruthy();
         } else
