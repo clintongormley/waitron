@@ -284,7 +284,7 @@ prémer **Desa** una sola vegada per a tot el perfil.
 En un perfil de caixa, tria la [zona inicial](table-service.md#device-zones) a **On dona servei**.
 A **Què pot fer**, tria la pantalla de cuina i les estacions o zones que abasta. Fes servir
 **Pantalla inicial** per triar la primera pantalla. Per donar sortida a les comandes i marcar-les com a preparades des d’un passe, activa
-**Permet donar sortida a les comandes i marcar-les com a preparades** i **Marca els plats com a preparats**.
+**Marca les comandes com a preparades i envia els ordres de plat pendents del passe** i **Marca els plats com a preparats**.
 
 En un perfil de cuina, obre **Pantalla de cuina**. Tria la pantalla i les estacions o zones que
 abasta. Tria les accions per a **Estació** o **Passe** a **Què pot fer**.
