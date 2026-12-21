@@ -453,6 +453,10 @@ export class MenusScreen extends LitElement {
       ((!this.statusFiltered && this.statuses === null && !this.statusesError) ||
         (this.menuPeriodUsage !== undefined && this.periodUses === undefined)),
   );
+  readonly #headingRead = new FirstListRead(
+    this,
+    () => this.menuId !== null && this.status === null && !this.statusError,
+  );
   readonly #structureRead = new FirstListRead(
     this,
     () =>
@@ -2834,7 +2838,9 @@ export class MenusScreen extends LitElement {
         ? codeMessage("menu.reset_required")
         : t("menus.status_error")
       : this.status === null
-        ? t("menus.status_loading")
+        ? this.#headingRead.view === "quiet"
+          ? nothing
+          : menuEditorNamePlaceholder
         : liveWords(this.status, this.now);
     return html`<span class="live" data-test="menu-status">${words}</span>${
         !this.statusError && this.status?.state === "changed"
@@ -3317,6 +3323,14 @@ export class MenusScreen extends LitElement {
           ? this.#renderPublicationActions(menuId, name)
           : this.#renderReviewAction(),
     })}
+    ${
+      this.#headingRead.view === "waiting" &&
+      this.#structureRead.view !== "waiting" &&
+      this.#homeRead.view !== "waiting" &&
+      this.#homePreviewRead.view !== "waiting"
+        ? firstReadNotice(this.#headingRead.view, readStateCopy(currentLocale()), undefined, true)
+        : nothing
+    }
     ${this.#renderLoadState()} ${this.#structureSave.dropNotice()}
     ${this.#renderFullMenuEditor(menuId, name)}
     ${
