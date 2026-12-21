@@ -1,5 +1,5 @@
 import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
@@ -687,7 +687,7 @@ describe("a corrective the confirmation said is emailed", () => {
     },
   );
 
-  it("that could not go is not shown on another day's list the screen moved to before the answer came", async () => {
+  it("that could not go is not shown on another day's list the browser went Back to before the answer came", async () => {
     let answer!: (value: CloseAnswer) => void;
     const markNoShow = vi.fn(() => new Promise<CloseAnswer>((resolve) => (answer = resolve)));
     const other: Booking = {
@@ -703,9 +703,11 @@ describe("a corrective the confirmation said is emailed", () => {
     await press(el, "Keep €40.00");
     expect(markNoShow).toHaveBeenCalledOnce();
     vi.mocked(api.listBookings).mockResolvedValue([other]);
-    el.shadowRoot!.querySelector("[data-test=booking-date-picker]")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
-    );
+    const previous = { state: history.state, href: location.href };
+    onTestFinished(() => history.replaceState(previous.state, "", previous.href));
+    history.replaceState(null, "", "/bookings/date/2026-12-15/booking/bk-other");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith("2026-12-15"));
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
     answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
@@ -736,6 +738,31 @@ describe("a corrective the confirmation said is emailed", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
     await flush(el);
     expect(listRefusal(el)?.message).toBeUndefined();
+  });
+
+  it("that could not go is shown on the first day's list the screen came back to before the answer came", async () => {
+    let answer!: (value: CloseAnswer) => void;
+    const markNoShow = vi.fn(() => new Promise<CloseAnswer>((resolve) => (answer = resolve)));
+    const api = stubApi([{ ...ACME, payments: [EMAILED_F2] }], { markNoShow });
+    const el = await mount(api);
+    const picker = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+      "[data-test=booking-date-picker]",
+    )!;
+    const first = picker.value;
+    await click(el, "no-show-bk-acme");
+    await press(el, "Keep €40.00");
+    vi.mocked(api.listBookings)
+      .mockResolvedValueOnce([
+        { ...ACME, id: "bk-other", contactName: "Other Guest", payments: [] },
+      ])
+      .mockImplementation(() => new Promise(() => {}));
+    picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }));
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: first } }));
+    await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(first));
+    answer({ correctives: [{ saleId: "sale-f2", emailed: false }] });
+    await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+    await vi.waitFor(() => expect(listRefusal(el)?.message).toBe("Corrected invoice: not sent"));
   });
 
   it("that went shows nothing on the list", async () => {
@@ -1000,6 +1027,44 @@ describe("signing in for a permission the choice was refused", () => {
     );
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     expect(openDialog(after)).toBeNull();
+  });
+
+  it("the screen that replaces it after the sign-in says a corrected invoice it said is emailed was not sent", async () => {
+    let carried: unknown;
+    const first = continuation("signed-in", () => undefined);
+    first.signIn.mockImplementation(async ({ handOver }) => {
+      carried = handOver?.value;
+      return "signed-in";
+    });
+    const emailed: BookingPayment = {
+      ...S4,
+      saleId: "sale-f2",
+      documentSaleId: "sale-f2",
+      invoiceNumber: "F/2",
+      kind: "full",
+      correctiveGoes: "email",
+    };
+    const refused = stubApi([{ ...ACME, bookingDate: "2099-01-01", payments: [emailed] }], {
+      cancelBooking: vi.fn().mockRejectedValue(refusal),
+    });
+    const before = await mount(refused, first);
+    await click(before, "cancel-bk-acme");
+    await press(before, "Cash refund €40.00");
+    await press(before, "Keep €40.00");
+    expect(carried).toBeDefined();
+    cleanupWidgets();
+
+    const api = stubApi([], {
+      cancelBooking: vi
+        .fn()
+        .mockResolvedValue({ correctives: [{ saleId: "sale-f2", emailed: false }] }),
+    });
+    const after = await mount(
+      api,
+      continuation("signed-in", () => carried),
+    );
+    await vi.waitFor(() => expect(api.cancelBooking).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(listRefusal(after)?.message).toBe("Corrected invoice: not sent"));
   });
 
   it("without the in-place sign-in the choices stay and a press sends again", async () => {

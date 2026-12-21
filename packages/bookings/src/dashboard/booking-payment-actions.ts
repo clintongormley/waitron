@@ -31,7 +31,7 @@ export interface ClosingBooking {
 
 export interface BookingClosedDetail {
   notice: BookingsKey | null;
-  bookingId: string;
+  date: string;
 }
 
 const FROM: Record<CloseAction, readonly Booking["status"][]> = {
@@ -149,10 +149,14 @@ function notSentKey(
 
 /**
  * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
- * request itself and answers `booking-closed`, with the words for a corrective it said is emailed
- * that could not go, or null, and the closed booking's id, or `booking-close-refused` with the error while it
- * stays open; `wt-close` when the person stops or it closes itself; before closing itself because no
- * payment is left to confirm, `booking-close-dropped` with the refusal's code.
+ * request itself and answers with one of these events:
+ * - `booking-closed` when the close went through, carrying `notice` (the words for a corrective
+ *   it said is emailed that could not go, or null) and `date` (the day the screen showed when
+ *   the close opened or was resumed);
+ * - `booking-close-refused` with the error, while it stays open;
+ * - `booking-close-dropped` with the refusal's code, before closing itself because no payment is
+ *   left to confirm;
+ * - `wt-close` when the person stops or it closes itself.
  */
 @customElement("dashboard-booking-payment-actions")
 export class BookingPaymentActions extends LitElement {
@@ -182,6 +186,8 @@ export class BookingPaymentActions extends LitElement {
   /** The screen's list, read again after a refusal that the payments changed. */
   @property({ attribute: false }) bookings: readonly Booking[] = [];
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  /** The day the screen shows. */
+  @property({ attribute: false }) date = "";
   @state() private sending: Choice | null = null;
   @state() private error = "";
   /** The permission a refusal named, which the next press signs in for before it sends. */
@@ -194,6 +200,8 @@ export class BookingPaymentActions extends LitElement {
   /** Drawn while the dialog closes, after `closing` is cleared. */
   #shown: ClosingBooking | null = null;
   #paymentsChanged = false;
+  /** The day the screen showed when this close opened or was resumed. */
+  #from = "";
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("closing")) {
@@ -201,7 +209,10 @@ export class BookingPaymentActions extends LitElement {
       this.refused = null;
       this.reread = null;
       this.#paymentsChanged = false;
-      if (this.closing) this.#shown = this.closing;
+      if (this.closing) {
+        this.#shown = this.closing;
+        this.#from = this.date;
+      }
     }
     if (changed.has("bookings") && this.#paymentsChanged) this.#takeReread();
     if (changed.has("permissionContinuation") && this.permissionContinuation)
@@ -249,7 +260,7 @@ export class BookingPaymentActions extends LitElement {
           booking.payments.filter((p) => p.waiting),
           answer,
         ),
-        bookingId: booking.id,
+        date: this.#from,
       };
       this.#emit("booking-closed", closed);
     } catch (error) {
@@ -283,7 +294,10 @@ export class BookingPaymentActions extends LitElement {
   #resume(carried: unknown): void {
     if (carried === undefined) return;
     const { closing, choice } = carried as CarriedChoice;
-    if (this.closing === null) this.#shown = this.resumed = closing;
+    if (this.closing === null) {
+      this.#shown = this.resumed = closing;
+      this.#from = this.date;
+    }
     void this.#send(choice);
   }
 

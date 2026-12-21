@@ -243,10 +243,6 @@ export class BookingsScreen extends LitElement {
     return this.#reload();
   }
 
-  #showing(bookingId: string): boolean {
-    return this.bookingsDate === this.date && this.bookings.some((b) => b.id === bookingId);
-  }
-
   #rereadIfBookingChanged(error: unknown): void {
     const code = codeOf(error);
     if (code === "booking.invalid_transition" || code === "booking.payments_changed")
@@ -935,11 +931,12 @@ export class BookingsScreen extends LitElement {
       <dashboard-booking-payment-actions
         .api=${this.api}
         .closing=${this.closing}
+        .date=${this.date}
         .bookings=${this.bookings}
         .permissionContinuation=${this.permissionContinuation}
         @booking-closed=${(e: CustomEvent<BookingClosedDetail>) => {
           this.closing = null;
-          this.closeNotice = this.#showing(e.detail.bookingId) ? e.detail.notice : null;
+          this.closeNotice = e.detail.date === this.date ? e.detail.notice : null;
           void this.#reload();
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
