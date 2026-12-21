@@ -690,11 +690,7 @@ export class SetupApi {
     cloudSignInTab?: string,
   ): Promise<ProvisionResult> {
     return this.#request<ProvisionResult>("/setup-api/provision", "POST", body, {
-      ...(locale === undefined ? {} : { "accept-language": locale }),
-      ...(recoveryPackLocale === undefined
-        ? {}
-        : { "x-waitron-recovery-pack-locale": recoveryPackLocale }),
-      ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+      ...provisionHeaders(locale, recoveryPackLocale, cloudSignInTab),
     });
   }
 
@@ -1122,8 +1118,7 @@ export class SetupApi {
   ): Promise<ProvisionResult> {
     return this.#request("/setup-api/provision", "POST", body, {
       ...firstSetupHeaders(owner),
-      ...(locale === undefined ? {} : { "accept-language": locale }),
-      ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+      ...provisionHeaders(locale, locale, cloudSignInTab),
     });
   }
 
@@ -1154,4 +1149,14 @@ export class SetupApi {
     const text = await res.text();
     return (text === "" ? undefined : JSON.parse(text)) as T;
   }
+}
+
+function provisionHeaders(locale?: string, recoveryPackLocale?: string, cloudSignInTab?: string) {
+  return {
+    ...(locale === undefined ? {} : { "accept-language": locale }),
+    ...(recoveryPackLocale === undefined
+      ? {}
+      : { "x-waitron-recovery-pack-locale": recoveryPackLocale }),
+    ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+  };
 }
