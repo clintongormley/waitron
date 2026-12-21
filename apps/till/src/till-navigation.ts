@@ -29,6 +29,7 @@ import {
   pageStep,
   isPayChild,
   noFoundDocument,
+  noTable,
   opensOverPay,
   retireDocumentStep,
   retiredStepTarget,
@@ -46,7 +47,6 @@ import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app
 
 const noPayment = { "till-payment": null };
 const noWindow = { [windowKey]: null };
-const noTable = { "till-table": null, "till-bill": null, "till-pane": null, ...noWindow };
 const noCollect = { "till-collect": null };
 const noView = { "till-view": null, "till-station": null };
 const noOrder = { ...noTable, ...noCollect, ...noPayment, ...noFoundDocument };
@@ -947,7 +947,7 @@ export class TillNavigation {
 
   #restoreFoundDocument(from: RoutePosition | undefined, to: Position | undefined): boolean {
     if (this.retireFoundDocument()) {
-      this.restoreDestination();
+      if (!this.tableAddress()) this.restoreDestination();
       return true;
     }
     const step = from && historyStepAt(this.#steps, from, from.route);
@@ -956,7 +956,7 @@ export class TillNavigation {
     if (to?.epoch !== step.epoch || to.index !== step.parent) return false;
     const table = this.tableAddress();
     if (table) {
-      this.popDrill();
+      this.screen.setDrill(this.screen.handheld() ? undefined : { kind: "table-order" });
       this.screen.restoreTable({ ...table, fromReceipt: true });
       this.#windowSteps.traversed();
     } else this.screen.setDrill({ kind: "find-bill" });

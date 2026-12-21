@@ -17,7 +17,7 @@ import type { ReadBills } from "../till-app-helpers.js";
 import type { TableAddress, TillNavigation } from "../till-navigation.js";
 import { writeWithClosedZone, type LateSendPrompt } from "../widgets/late-send-prompts.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
-import { owing, shownBills } from "./bill-state.js";
+import { owing } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import { placeDraftLines, type DraftPlacement } from "./draft-place.js";
 import type { DraftSync, RetainedDraftCandidate } from "./draft-sync.js";
@@ -560,11 +560,10 @@ export class TillTableOpening {
           address == null ? undefined : await this.host.loadPartyBills(undefined, false);
         if (address != null) {
           if (left() || session !== this.host.operatorSession()) return;
-          const bills = addressedBills?.bills ?? [];
-          const eligible = address.fromReceipt ? shownBills(bills) : bills.filter(owing);
-          const addressed = eligible.some((bill) => bill.workingOrderId === address.billId)
+          const bills = addressedBills?.bills?.filter(owing) ?? [];
+          const addressed = bills.some((bill) => bill.workingOrderId === address.billId)
             ? address.billId
-            : reopenedTo(this.host.reopenedByItems(), address.billId, bills.filter(owing));
+            : reopenedTo(this.host.reopenedByItems(), address.billId, bills);
           if (addressed === undefined) {
             this.replaceInvalidTable();
             return;

@@ -1,5 +1,5 @@
 import { changeView } from "../test/customer-change-screen.js";
-import { pressBack } from "../test/window-back.js";
+import { pressBack, pressForward } from "../test/window-back.js";
 import { attempt, made } from "../test/full-invoice-app.js";
 import {
   fill as fillCustomer,
@@ -1912,22 +1912,46 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
     expect(tableOrder(el)).toBeNull();
   });
 
-  it("one browser Back from a paid receipt on the phone returns to the bill", async () => {
-    const { el, order, ticket } = await paidReceipt({ smallScreen: true });
-    const address = location.pathname;
-    await chooseInvoiceFromTableMenu(order);
-    await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
-    await expect.poll(() => location.pathname).toContain("/document/open");
-    await pressBack(el);
-    await expect.poll(() => ticket()).toBeNull();
-    expect(location.pathname).toBe(address);
-    expect(tableOrder(el).orderId).toBe("wo-4");
-  });
+  it.each([true, false])(
+    "Back then Forward from a paid receipt keeps the bill, phone %s",
+    async (smallScreen) => {
+      const { el, order, ticket } = await paidReceipt({ smallScreen });
+      const address = location.pathname;
+      await chooseInvoiceFromTableMenu(order);
+      await expect.poll(() => ticket()?.saleId).toBe("receipt-1");
+      await expect.poll(() => location.pathname).toContain("/document/open");
+      await pressBack(el);
+      await expect.poll(() => ticket()).toBeNull();
+      expect(location.pathname).toBe(address);
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+      await pressForward(el);
+      await expect.poll(() => location.pathname).toBe(address);
+      expect(ticket()).toBeNull();
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
+    },
+  );
 
-  it.each([false, true])(
-    "keeps a bill paid if the paid receipt refresh fails, replaced elsewhere %s",
-    async (elsewhere) => {
-      const { el, order, ticket, getPartyBills, paid } = await paidReceipt({ smallScreen: true });
+  it.each([true, false])(
+    "signing out on a paid receipt clears the table address, phone %s",
+    async (smallScreen) => {
+      const { el, order } = await paidReceipt({ smallScreen });
+      await chooseInvoiceFromTableMenu(order);
+      await expect.poll(() => location.pathname).toContain("/document/open");
+      await pressBack(el, () => emit(shell(el), "logout"));
+      await expect.poll(() => lock(el)).toBeTruthy();
+      await expect.poll(() => location.pathname).not.toContain("/table/");
+      expect(location.pathname).not.toContain("/bill/");
+    },
+  );
+
+  it.each([
+    [false, false],
+    [false, true],
+    [true, true],
+  ])(
+    "keeps a bill paid if the paid receipt refresh fails, replaced elsewhere %s phone %s",
+    async (elsewhere, smallScreen) => {
+      const { el, order, ticket, getPartyBills, paid } = await paidReceipt({ smallScreen });
       if (elsewhere)
         vi.mocked(api.getBillBalance).mockResolvedValue(
           balanceOf({ saleId: "old", reissued: true }),

@@ -1,6 +1,12 @@
 export const foundDocumentKey = "till-found-document";
 /** How many windows are open over the page shown, each with its own history step. */
 export const windowKey = "till-window";
+export const noTable = {
+  "till-table": null,
+  "till-bill": null,
+  "till-pane": null,
+  [windowKey]: null,
+};
 export const windowStep = /\/window\/\d+$/;
 /** The address of the page shown, without the steps of any windows open over it. */
 export function pageAddress(): string {
@@ -136,12 +142,12 @@ export function clearDocumentParentAfterBack(
   activeTab: () => string | undefined,
   navigation: { writeUrl(changes: Record<string, string | null>, replace: boolean): void },
 ): void {
-  // Locking is synchronous. When Back reaches the list underneath, replace it with the signed-out address.
+  // Locking is synchronous. When Back reaches the page underneath, replace it with the signed-out address.
   window.addEventListener(
     "popstate",
     () =>
       navigation.writeUrl(
-        { "till-tab": activeTab() ?? null, "till-view": null, "till-zone": null },
+        { "till-tab": activeTab() ?? null, "till-view": null, "till-zone": null, ...noTable },
         true,
       ),
     { once: true },
