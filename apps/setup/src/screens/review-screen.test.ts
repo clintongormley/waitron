@@ -137,13 +137,11 @@ const GROUP_EXPLANATIONS = {
   "en-GB": [
     "These details identify the legal business on invoices and tax records.",
     "These details describe the place where sales are made and receipts are issued.",
-    "These settings control invoice numbering and the details printed on invoices.",
     "This account signs in to manage the venue after setup.",
   ],
   "es-ES": [
     "Estos datos identifican al negocio en las facturas y los registros fiscales.",
     "Estos datos describen el lugar donde se hacen las ventas y se emiten los recibos.",
-    "Estos ajustes controlan la numeración y los datos que aparecen en las facturas.",
     "Con esta cuenta iniciarás sesión para gestionar el local después de configurarlo.",
   ],
 } as const;
@@ -168,7 +166,7 @@ describe("setup-review-screen's explanations", () => {
       });
       host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
       const groups = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]")];
-      expect(groups).toHaveLength(4);
+      expect(groups).toHaveLength(3);
       groups.forEach((group, index) => {
         const heading = group.querySelector("h2")!;
         expect(group.getAttribute("aria-labelledby")).toBe(heading.id);
@@ -308,27 +306,24 @@ describe("setup-review-screen", () => {
     expect(groups.map((group) => group.getAttribute("data-group"))).toEqual([
       "business",
       "venue",
-      "invoicing",
       "account",
     ]);
     expect(groups.map((group) => group.querySelector("h2")?.textContent?.trim())).toEqual([
       "Business",
       "Venue",
-      "Invoicing",
       "Your account",
     ]);
     expect(q(el, "[data-test=summary-legalName]")!.closest("[data-group]")).toBe(groups[0]);
     expect(q(el, "[data-test=summary-invoiceLocales]")!.closest("[data-group]")).toBe(groups[1]);
-    expect(q(el, "[data-test=summary-seriesCode]")!.closest("[data-group]")).toBe(groups[2]);
-    expect(q(el, "[data-test=summary-admin-email]")!.closest("[data-group]")).toBe(groups[3]);
+    expect(q(el, "[data-test=summary-admin-email]")!.closest("[data-group]")).toBe(groups[2]);
     const destinations: string[] = [];
     host.addEventListener("setup-goto", (event) =>
       destinations.push((event as CustomEvent<{ screen: string }>).detail.screen),
     );
     for (const group of groups) group.querySelector<HTMLElement>("[data-test=edit]")!.click();
-    expect(destinations).toEqual(["venue", "venue", "venue", "admin"]);
-    expect(groups[2].querySelector<HTMLElement>("[data-test=edit-cert]")).not.toBeNull();
-    groups[2].querySelector<HTMLElement>("[data-test=edit-cert]")!.click();
+    expect(destinations).toEqual(["venue", "venue", "admin"]);
+    expect(groups[0].querySelector<HTMLElement>("[data-test=edit-cert]")).not.toBeNull();
+    groups[0].querySelector<HTMLElement>("[data-test=edit-cert]")!.click();
     expect(destinations.at(-1)).toBe("cert");
   });
 
@@ -372,7 +367,6 @@ describe("setup-review-screen", () => {
     const groupHelp = [
       "These details identify the legal business on invoices and tax records.",
       "These details describe the place where sales are made and receipts are issued.",
-      "These settings control invoice numbering and the details printed on invoices.",
       "This account signs in to manage the venue after setup.",
     ];
     const groups = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]");
@@ -382,8 +376,6 @@ describe("setup-review-screen", () => {
     const rowHelp = [
       ["summary-invoiceLocales", "Receipts use this language for their fixed words."],
       ["summary-dayCutover", "Sales after this time belong to the next business day."],
-      ["summary-seriesCode", "Every invoice number starts with this: FS-000001, FS-000002…"],
-      ["summary-correctiveSeriesCode", "Correctives use this separate numbering series."],
       [
         "summary-cert",
         "The certificate lets Waitron submit live invoice records to the tax agency.",
@@ -419,30 +411,17 @@ describe("setup-review-screen", () => {
     expect(text(el, "[data-test=summary-legalName]")).toBe("Sunny Deli SL");
     expect(text(el, "[data-test=summary-taxpayerDomicile]")).toBe("Tax Road 8, 28013 Madrid");
     expect(text(el, "[data-test=summary-name]")).toBe("Main Street");
-    expect(text(el, "[data-test=summary-seriesCode]")).toBe("FA");
-    expect(text(el, "[data-test=summary-fullSeriesCode]")).toBe("FF");
-    expect(text(el, "[data-test=summary-correctiveSeriesCode]")).toBe("RF");
-    expect(text(el, "[data-test=summary-fullCorrectiveSeriesCode]")).toBe("FX");
     expect(text(el, "[data-test=summary-admin-name]")).toBe("Alba Ramos");
     expect(text(el, "[data-test=summary-admin]")).toBe("Alba");
     expect(text(el, "[data-test=summary-admin-email]")).toBe("alba@example.com");
   });
 
-  it("lists the series standard, full, corrective, full corrective, each beside its label", async () => {
+  it("keeps series off Review and ends Business with the certificate", async () => {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: fullDraft(),
     });
-    const rows = [...el.shadowRoot!.querySelectorAll("[data-test$=eriesCode]")].map((value) => [
-      value.getAttribute("data-test"),
-      value.closest("dd")?.previousElementSibling?.textContent?.trim(),
-      value.textContent,
-    ]);
-    expect(rows).toEqual([
-      ["summary-seriesCode", "Series for simplified invoices (tickets)", "FA"],
-      ["summary-fullSeriesCode", "Series for full invoices", "FF"],
-      ["summary-correctiveSeriesCode", "Series for corrective receipts", "RF"],
-      ["summary-fullCorrectiveSeriesCode", "Series for corrective invoices", "FX"],
-    ]);
+    expect(el.shadowRoot!.textContent).not.toMatch(/series/i);
+    expect(q(el, "[data-group=business] dd:last-child [data-test=summary-cert]")).not.toBeNull();
   });
 
   it("shows the certificate as attached, and NEVER renders any secret value", async () => {
@@ -567,14 +546,8 @@ describe("setup-review-screen in Spanish", () => {
       dt.textContent?.replace(dt.querySelector("wt-help-tooltip")?.textContent ?? "", "").trim(),
     );
     expect(labels).toContain("Razón social");
-    expect(labels).toEqual(
-      expect.arrayContaining([
-        "Serie de facturas simplificadas (tickets)",
-        "Serie de facturas completas",
-        "Serie de tickets rectificativos",
-        "Serie de facturas rectificativas",
-      ]),
-    );
+    expect(labels).toContain("Certificado de la AEAT");
+    expect(labels.join(" ")).not.toMatch(/serie/i);
     expect(text(el, "[data-test=summary-cert]")).toBe("adjunto");
     expect(text(el, "[data-test=provision]")).toBe("Configurar este servidor");
     expect(text(el, "[data-test=back]")).toBe("Volver");
