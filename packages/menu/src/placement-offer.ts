@@ -36,27 +36,32 @@ export function placementOffer(
   variantId: string | null,
   extras: readonly Extra[],
   offers: readonly Offer[],
-  orderableVersions: ReadonlyMap<string, string>,
+  versions: ReadonlyMap<string, string>,
+  orderable: Pick<ReadonlySet<string>, "has"> = versions,
 ) {
+  const original = offers.find((offer) => offer.id === source.id && versions.has(offer.menuId));
+  if (original) return { menuItemId: original.id, menuVersionId: versions.get(original.menuId)! };
   const variant = (offer: Offer | FrozenOffer) =>
     offer.variants.find((entry) => entry.id === variantId);
   const candidates = offers.filter(
     (offer) =>
       offer.productId === source.productId &&
       offer.available &&
-      orderableVersions.has(offer.menuId) &&
+      orderable.has(offer.menuId) &&
       (variantId === null ||
         offer.variants.some((entry) => entry.id === variantId && entry.available)),
   );
-  const original = candidates.find((offer) => offer.id === source.id);
-  if (!original && candidates.length > 1) return "ambiguous";
-  const match = original ?? candidates[0];
+  if (candidates.length > 1) return "ambiguous";
+  const match = candidates[0];
   if (!match) return "missing";
+  for (const extra of extras) {
+    if (extraAllergens(match, extra) === undefined) return { missingExtra: extra.productId };
+  }
   if (
     declarations(source.allergens) !== declarations(match.allergens) ||
     declarations(variant(source)?.allergens) !== declarations(variant(match)?.allergens) ||
     extras.some((extra) => extraAllergens(source, extra) !== extraAllergens(match, extra))
   )
     return "allergens";
-  return { menuItemId: match.id, menuVersionId: orderableVersions.get(match.menuId)! };
+  return { menuItemId: match.id, menuVersionId: versions.get(match.menuId)! };
 }

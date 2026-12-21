@@ -1169,7 +1169,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
       listZoneOffers: vi.fn(async (id: string) => (id === "room" ? room : zoneOffers(id))),
     });
     expect(counter(el)).toBeNull();
-    el.startNewOrder();
+    await navigate(el, "Menu");
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
     expect(api.listZoneOffers).toHaveBeenCalledWith("room");
     expect(counter(el)!.products[0]?.name).toBe("Soup");
@@ -1249,10 +1249,10 @@ it.each([
     await expect
       .poll(() => counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility())
       .toBe(true);
-    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+    expect(counter(el)?.selectedServiceZoneId).toBe(start);
     expect(counter(el)?.store.unplaced).toBe(true);
     expect(api.listZoneOffers).toHaveBeenCalledTimes(reads + 1);
-    expect(api.listZoneOffers).toHaveBeenLastCalledWith("bar");
+    expect(api.listZoneOffers).toHaveBeenLastCalledWith(start);
   } finally {
     await resetPage();
   }
@@ -1528,11 +1528,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         } else if (!start) {
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
-          expect(screen.store.lines[0]?.placementReview?.before).toEqual(decimal("2.00"));
+          if (scenario === "lost") {
+            expect(screen.store.lines[0]?.placementReview?.before).toBeUndefined();
+          } else {
+            expect(screen.store.lines[0]?.placementReview?.before?.product.unitPrice).toEqual(
+              decimal("2.00"),
+            );
+          }
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
-          expect(screen.selectedMenuId).toBe("other");
+          expect(screen.selectedMenuId).toBe(scenario === "lost" ? "menu" : "other");
           const menu = screen.shadowRoot!.querySelector("till-menu-browser")!;
           await expect
             .element(page.elementLocator(menu).getByText("Coffee", { exact: true }))
@@ -2814,6 +2820,7 @@ describe("a handheld's zones", () => {
     "changed quantity",
     "other menu",
     "late repriced",
+    "two repriced",
     "pay first",
     "pay first repriced",
   ];
@@ -2823,7 +2830,8 @@ describe("a handheld's zones", () => {
       const held = kind === "held";
       const changed = kind === "changed quantity";
       const payFirst = kind.startsWith("pay first");
-      const cross = kind === "other menu" || kind === "late repriced";
+      const pair = kind === "two repriced";
+      const cross = pair || kind === "other menu" || kind === "late repriced";
       const repriced = kind.endsWith("repriced");
       const phone = kind.startsWith("phone");
       if (kind !== "phone-portrait") {
@@ -2856,6 +2864,16 @@ describe("a handheld's zones", () => {
         },
         tableIn("T2", zone),
       ]);
+      if (pair) {
+        const offers = zoneOffers(zone);
+        offers.offers.push({
+          ...offers.offers[0]!,
+          id: "second",
+          unitPrice: "4.00",
+          grossPrice: "4.00",
+        });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       if (changed) {
         const offers = zoneOffers(zone);
         Object.assign(offers.offers[0]!, { unitPrice: "0.00", grossPrice: "0.00" });
@@ -2868,12 +2886,17 @@ describe("a handheld's zones", () => {
       expect(counter(el)!.products.length).toBeGreaterThan(0);
       const screen = counter(el)!;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (pair)
+        screen.store.addProduct(
+          { ...screen.products[0]!, menuItemId: "second", unitPrice: "4.00" },
+          "1",
+        );
       if (held) {
         screen.store.addProduct(screen.products[0]!, "1");
         for (const [i, id] of ["first", "later"].entries())
           screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
       }
-      if (cross) api.listZoneOffers.mockResolvedValue(otherMenu(zone, "2.00"));
+      if (cross) api.listZoneOffers.mockResolvedValue(otherMenu(zone, pair ? "3.00" : "2.00"));
       else if (repriced) {
         const offers = zoneOffers(zone);
         Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
@@ -2920,7 +2943,11 @@ describe("a handheld's zones", () => {
       await page
         .elementLocator(el.shadowRoot!.querySelector("till-order-destination")!)
         .getByRole("button", {
-          name: skip ? "No guests" : payFirst || (repriced && !cross) || held ? "Seat" : "Send 1",
+          name: skip
+            ? "No guests"
+            : payFirst || (repriced && (!cross || pair)) || held
+              ? "Seat"
+              : "Send 1",
           exact: true,
         })
         .click();
@@ -2935,14 +2962,39 @@ describe("a handheld's zones", () => {
           placement: {
             revision: 0,
             guestCount: skip ? null : 3,
-            lines: Array.from({ length: held ? 2 : 1 }, () =>
-              expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" }),
+            lines: Array.from({ length: held || pair ? 2 : 1 }, (_, i) =>
+              expect.objectContaining({
+                menuItemId: pair && i ? "second" : "coffee-offer",
+                quantity: "1",
+              }),
             ),
           },
         },
       );
-      expect(screen.store.lines).toHaveLength(held ? 2 : 1);
+      expect(screen.store.lines).toHaveLength(held || pair ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
+      if (kind === "till") {
+        screen.store.lines[0]!.extras = [
+          { listId: "milk", productId: "oat", name: "Oat milk", price: "0.50", quantity: 1 },
+        ];
+        moveBill.mockRejectedValueOnce({
+          code,
+          menuItemId: "coffee-offer",
+          reason: "extra",
+          extraId: "oat",
+        });
+        await page.getByRole("button", { name: "No guests", exact: true }).click();
+        await vi.waitFor(() =>
+          expect(page.getByText("Oat milk is not available on this menu.").query()).toBeTruthy(),
+        );
+        expect(
+          page
+            .getByRole("button", { name: "No guests", exact: true })
+            .element()
+            .getBoundingClientRect().bottom,
+        ).toBeLessThanOrEqual(window.innerHeight);
+        delete screen.store.lines[0]!.extras;
+      }
       if (kind === "till" || skip) {
         const reason = skip ? "ambiguous" : "allergens";
         const message = skip
@@ -2996,17 +3048,24 @@ describe("a handheld's zones", () => {
           billId: id,
           draftId: null,
           revision: 0,
-          lines: cross
-            ? [
-                {
-                  ...placement.lines[0],
-                  menuItemId: "other-coffee",
-                  menuVersionId: kind === "late repriced" ? "v3" : "v2",
-                },
-              ]
-            : changed
-              ? [{ ...placement.lines[0], quantity: "2" }]
-              : placement.lines,
+          lines: pair
+            ? placement.lines.map((line: object) => ({
+                ...line,
+                menuItemId: "other-coffee",
+                menuVersionId: "v2",
+                noMerge: true,
+              }))
+            : cross
+              ? [
+                  {
+                    ...placement.lines[0],
+                    menuItemId: "other-coffee",
+                    menuVersionId: kind === "late repriced" ? "v3" : "v2",
+                  },
+                ]
+              : changed
+                ? [{ ...placement.lines[0], quantity: "2" }]
+                : placement.lines,
         });
         api.getTablesState.mockImplementation(async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
@@ -3054,6 +3113,13 @@ describe("a handheld's zones", () => {
         expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe(
           cross ? "other-coffee" : "coffee-offer",
         );
+        if (pair) {
+          expect(
+            moved.draftStore?.lines.map((line) => line.placementReview?.before?.product.unitPrice),
+          ).toEqual(["2.00", "4.00"]);
+          expect(page.getByText("Room price").all()).toHaveLength(2);
+          return;
+        }
         if (repriced) {
           const reason = page.getByText("Room price").element();
           expect.soft(getComputedStyle(reason).fontWeight).toBe("400");

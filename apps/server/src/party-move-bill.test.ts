@@ -1,3 +1,4 @@
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { updateProduct } from "@waitron/menu";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -43,6 +44,7 @@ import { createOpenOrder, parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
+  BEER,
   OPERATOR,
   activeTablesOf,
   billRow,
@@ -1083,7 +1085,7 @@ describe("move a counter order into a party", () => {
 
   it("uses the counter offer and price for a room dish on another menu", async () => {
     const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Tarta", "12.00");
+    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Burger", "10.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1099,7 +1101,7 @@ describe("move a counter order into a party", () => {
       { partyId: null, otherPartyId: null, placement },
     );
     expect(await lineRows(id)).toMatchObject([
-      { menuItemId: v.counterItem("Tarta"), unitPriceGross: 1500 },
+      { menuItemId: v.counterItem("Burger"), unitPriceGross: 1200 },
     ]);
     expect(await ticketsOf(id)).toEqual([]);
   });
@@ -1107,7 +1109,10 @@ describe("move a counter order into a party", () => {
   it("seats a counter dish under the table menu entry without sending it", async () => {
     const id = randomUUID();
     const tableId = await v.table("Another menu");
-    const lines = [{ menuItemId: counterBeer, quantity: "1" }];
+    const lines = [counterBeer, v.counterItem(BEER)].map((menuItemId) => ({
+      menuItemId,
+      quantity: "1",
+    }));
     await parkOrder({ db: v.db }, v.cfg, {
       id,
       unplaced: true,
@@ -1118,14 +1123,21 @@ describe("move a counter order into a party", () => {
     const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
     const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
     expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
-      { billId: id, lines: [{ menuItemId: v.item("Caña"), menuVersionId: expect.any(String) }] },
+      {
+        billId: id,
+        lines: lines.map(() => ({
+          menuItemId: v.item(BEER),
+          menuVersionId: expect.any(String),
+          noMerge: true,
+        })),
+      },
     ]);
     expect(await ticketsOf(id)).toEqual([]);
   });
 
   it("keeps a room order parked when two counter offers match", async () => {
     const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, "Caña", "2.00");
+    const menuItemId = await pricedInZone(v, v.tables.zoneId, BEER, "2.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1144,6 +1156,28 @@ describe("move a counter order into a party", () => {
       params: { zoneId, menuItemId, reason: "ambiguous" },
     });
     expect(await snapshot([], [id], [])).toEqual(before);
+  });
+
+  it("seats the original entry after a correction to its published allergens", async () => {
+    const tableId = await v.table("Same menu");
+    const id = randomUUID();
+    const lines = [{ menuItemId: v.item("Red wine bottle"), quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.tables.zoneId,
+      lines,
+    });
+    await inTx(v, async (tx) => {
+      await updateProduct(tx, v.productId("Red wine bottle"), { allergens: { milk: {} } });
+      await publishWorkingMenu(tx, v.tables.menuId);
+    });
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    const result = await move(id, { tableId }, { partyId: null, otherPartyId: null, placement });
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId: v.item("Red wine bottle") }] },
+    ]);
   });
 
   it("keeps the table free and the basket parked when published allergens differ", async () => {

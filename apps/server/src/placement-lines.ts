@@ -19,9 +19,9 @@ export async function placementLines(
   ticks: AllergyLineTick[],
 ) {
   const { menus, offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
-  const versions = new Map(
-    menus.filter((menu) => menu.orderable).map((menu) => [menu.id, menu.versionId]),
-  );
+  const versions = new Map(menus.map((menu) => [menu.id, menu.versionId]));
+  const orderable = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.id));
+  const sources = new Map<string, Set<string>>();
   const documents = await readRecordedDocuments(
     tx,
     parked.flatMap((dish) => dish.menuVersionId ?? []),
@@ -59,7 +59,7 @@ export async function placementLines(
       }));
       const match =
         source && source.productId === sold.productId && !dish.setMenuId
-          ? placementOffer(source, sold.variantId, extras, offers, versions)
+          ? placementOffer(source, sold.variantId, extras, offers, versions, orderable)
           : "missing";
       if (typeof match === "string")
         throw new AppError("service_zone.offer_not_allowed", {
@@ -67,6 +67,15 @@ export async function placementLines(
           menuItemId: input.menuItemId,
           reason: match,
         });
+      if ("missingExtra" in match)
+        throw new AppError("service_zone.offer_not_allowed", {
+          zoneId,
+          menuItemId: input.menuItemId,
+          reason: "extra",
+          extraId: match.missingExtra,
+        });
+      const entries = sources.get(match.menuItemId) ?? new Set<string>();
+      sources.set(match.menuItemId, entries.add(input.menuItemId));
       requireDishSelection(dish, input, choices.get(match.menuItemId) ?? []);
       remaining -= decimalToThousandths(dish.quantity);
       if (remaining < 0) throw mismatch();
@@ -81,5 +90,7 @@ export async function placementLines(
     }
   }
   if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
+  // Different source entries can have different prices to show side by side after seating.
+  for (const line of draftLines) if (sources.get(line.menuItemId)!.size > 1) line.noMerge = true;
   return { draftLines, assignments };
 }

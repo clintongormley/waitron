@@ -4,7 +4,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
-import { baseStyles, formMessage } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { fill, countText, currentLocale, t } from "../i18n/t.js";
 import { newOrderItems } from "../state/new-order-count.js";
@@ -40,6 +40,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 export class OrderDestination extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     tableWarningBandStyles,
     ...firstReadNoticeStyles,
     actionChoiceStyles,
@@ -106,11 +107,9 @@ export class OrderDestination extends LitElement {
     return lines;
   }
 
-  #sameDish(was: OrderLine, line: OrderLine, review = false) {
+  #sameDish(was: OrderLine, line: OrderLine) {
     const original = toDraftLineInput(was);
     const current = toDraftLineInput(line);
-    // A republish prevents automatic Send but can still explain the new price.
-    if (review) original.menuVersionId = current.menuVersionId;
     return (
       compareDecimal(decimal(was.quantity), decimal(line.quantity)) === 0 &&
       lineKey(original) === lineKey(current)
@@ -139,7 +138,7 @@ export class OrderDestination extends LitElement {
     const menus = this.options.menuOffers;
     const offers = new ZoneOfferIndex();
     offers.load(await menus.readZoneOffers(zoneId));
-    const versions = new Map([...offers.versions].filter(([id]) => offers.selectable.has(id)));
+    const versions = offers.versions;
     const before: OrderLine[] = [];
     const after: OrderLine[] = [];
     for (const line of lines) {
@@ -151,8 +150,14 @@ export class OrderDestination extends LitElement {
         line.extras ?? [],
         offers.live,
         versions,
+        offers.selectable,
       );
-      if (typeof match === "string" || lineBlock(line, offers.byId.get(match.menuItemId))) return;
+      if (
+        typeof match === "string" ||
+        "missingExtra" in match ||
+        lineBlock(line, offers.byId.get(match.menuItemId))
+      )
+        return;
       // Compare the same selling identity on both sides while keeping the original price.
       before.push({ ...line, product: { ...line.product, ...match } });
       after.push(
@@ -273,9 +278,18 @@ export class OrderDestination extends LitElement {
       }
     } catch (error) {
       if (!current()) return;
-      const e = error as { code?: string; menuItemId?: string; reason?: string };
+      const e = error as { code?: string; menuItemId?: string; reason?: string; extraId?: string };
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
       if (e.code === "service_zone.offer_not_allowed" && line) {
+        if (e.reason === "extra") {
+          const extra = store.lines
+            .flatMap((l) => l.extras ?? [])
+            .find((x) => x.productId === e.extraId);
+          this.refusal = extra
+            ? fill(t("floor.destination_extra"), { extra: extra.name })
+            : t("place.error");
+          return;
+        }
         const key =
           e.reason === "ambiguous"
             ? "floor.destination_ambiguous"
@@ -333,10 +347,18 @@ export class OrderDestination extends LitElement {
     for (const [i, line] of lines.entries()) {
       const was = placed[i];
       line.placementReview = { place, zone };
-      if (was && this.#sameDish(was, line, true)) {
-        const before = draftLinePrice(was);
-        if (compareDecimal(before, draftLinePrice(line)) !== 0) line.placementReview.before = was;
-      }
+      if (!was) continue;
+      // A republish prevents automatic Send, but the row compares prices under the reopened version.
+      const before = {
+        ...was,
+        noMerge: line.noMerge,
+        product: { ...was.product, menuVersionId: line.product.menuVersionId },
+      };
+      if (
+        this.#sameDish(before, line) &&
+        compareDecimal(draftLinePrice(before), draftLinePrice(line)) !== 0
+      )
+        line.placementReview.before = before;
     }
   }
 
@@ -426,7 +448,11 @@ export class OrderDestination extends LitElement {
         if (!moved || !(await this.collected(zoneId, moved.id))) return;
         const before = moved.preview?.before ?? placed;
         const zone = counters.find((c) => c.id === zoneId)!.name;
-        if (!moved.recovered && moved.preview?.immediate && this.#unchanged(before, o.store.lines)) {
+        if (
+          !moved.recovered &&
+          moved.preview?.immediate &&
+          this.#unchanged(before, o.store.lines)
+        ) {
           await this.placement.place();
           return;
         }

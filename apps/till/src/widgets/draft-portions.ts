@@ -31,6 +31,7 @@ export function groupDraftPortions(
     const split = line.noMerge === true;
     const key =
       line.workingOrderLineId !== undefined ||
+      line.placementReview?.before !== undefined ||
       marked(line) ||
       (split && Number(line.quantity) !== 1)
         ? null

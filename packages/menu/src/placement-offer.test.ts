@@ -73,6 +73,9 @@ it("compares only chosen extras and ignores the order of declared kinds", () => 
   const original = { ...source, offeredModifiers: extras(["wheat", "rye"]) };
   const chosen = [{ listId: "sides", productId: "bread" }];
   const changed = { ...other, offeredModifiers: extras(["wheat"]) };
+  expect(placementOffer(original, null, chosen, [other], versions)).toEqual({
+    missingExtra: "bread",
+  });
   expect(placementOffer(original, null, chosen, [changed], versions)).toBe("allergens");
   expect(placementOffer(original, null, [], [changed], versions)).toEqual({
     menuItemId: "other",
@@ -81,6 +84,30 @@ it("compares only chosen extras and ignores the order of declared kinds", () => 
   const reordered = { ...other, offeredModifiers: extras(["rye", "wheat"]) };
   expect(placementOffer(original, null, chosen, [reordered], versions)).toEqual({
     menuItemId: "other",
+    menuVersionId: "v2",
+  });
+});
+
+it.each([
+  ["table Burger sold out", false, true],
+  ["table Salad at 14:02", true, false],
+  ["table Toast at 14:02", true, false],
+  ["table Salad at 13:58", true, true],
+  ["counter cake sold out", false, true],
+  ["counter Salad at 14:02", true, false],
+] as const)("keeps the original entry for the destination checks: %s", (_, available, open) => {
+  const item = { ...source, available };
+  expect(
+    placementOffer(
+      source,
+      null,
+      [],
+      [other, item],
+      versions,
+      open ? new Set(["lunch"]) : new Set(),
+    ),
+  ).toEqual({
+    menuItemId: source.id,
     menuVersionId: "v2",
   });
 });

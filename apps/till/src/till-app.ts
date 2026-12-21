@@ -3048,7 +3048,8 @@ export class TillApp extends LitElement {
     const initialDrill = this.drill;
     if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined) {
       const menu = !offerLoadFailed && !invalidTable && !this.#startingScreen;
-      if (menu && this.#deviceSettings.orderStart().start === "menu") this.startNewOrder();
+      const { start, counter } = this.#deviceSettings.orderStart();
+      if (menu && start === "menu") this.startNewOrder(counter);
       else this.#openStartingScreen();
     }
     const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
@@ -3148,7 +3149,7 @@ export class TillApp extends LitElement {
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
-  startNewOrder(counter = this.#deviceSettings.orderStart().counter): void {
+  startNewOrder(counter = this.#deviceSettings.orderStart().savedCounter): void {
     const zone = counter ?? deviceZones.newOrderZone(this.#deviceNavigation());
     if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
   }
