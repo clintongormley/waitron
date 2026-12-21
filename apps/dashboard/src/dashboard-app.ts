@@ -2699,7 +2699,7 @@ export class DashboardApp extends LitElement {
           );
         case "products":
           return this.#url.write(
-            { dashboard: destination, "rename-folder": null },
+            { dashboard: destination, "rename-folder": null, "folder-color": null },
             false,
             removeQuery,
           );

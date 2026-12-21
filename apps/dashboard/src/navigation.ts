@@ -43,7 +43,7 @@ export function productAddress(productId: string, categoryId: string | null = nu
 }
 
 export function productsPath(
-  kind: "product" | "rename-folder",
+  kind: "product" | "rename-folder" | "folder-color",
   id: string,
   categoryId: string | null,
 ) {
@@ -147,6 +147,7 @@ export const dashboardPath: UrlPathConfig = {
       product: "product",
       editor: "editor",
       "rename-folder": "rename-folder",
+      "folder-color": "folder-color",
       category: "category",
       "edit-variant": "edit-variant",
     },

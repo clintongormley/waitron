@@ -2078,6 +2078,15 @@ describe("Products browser history", () => {
     await expect.poll(() => location.pathname).toBe("/products");
   });
 
+  it("clears a category's colour address when selecting Products again", async () => {
+    const m = await onProducts("/products/folder-color/drinks", {
+      listCategories: async () => [{ id: "drinks", name: "Drinks", parentId: null, color: null }],
+    });
+    expect(location.pathname).toBe("/products/folder-color/drinks");
+    m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-products]")!.click();
+    await expect.poll(() => location.pathname).toBe("/products");
+  });
+
   async function editBurger(m: Awaited<ReturnType<typeof onProducts>>) {
     m.products()
       .shadowRoot!.querySelector("dashboard-product-browser")!
