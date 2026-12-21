@@ -20,6 +20,7 @@ import {
   rowActionTail,
 } from "@waitron/ui";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -300,6 +301,14 @@ export class BookingsScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (this.isConnected && !this.formOpen) this.renderRoot.querySelector("h1")?.focus();
     });
+  }
+
+  /** The row's button a dialog hands focus back to is gone once the list read after it no longer
+   * offers that action. */
+  async #headingIfFocusLost(read: Promise<void>): Promise<void> {
+    await read;
+    await this.updateComplete;
+    if (deepActiveElement() === document.body) this.#focusHeading();
   }
 
   #restoreAddress(): void {
@@ -938,12 +947,12 @@ export class BookingsScreen extends LitElement {
         @booking-closed=${(e: CustomEvent<BookingClosedDetail>) => {
           this.closing = null;
           this.closeNotice = e.detail.date === this.date ? e.detail.notice : null;
-          void this.#reload();
+          void this.#headingIfFocusLost(this.#reload());
         }}
         @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
         @booking-close-dropped=${(e: CustomEvent<BookingDroppedDetail>) => {
           this.errorKey = e.detail.code;
-          if (e.detail.reread) void this.#reload();
+          if (e.detail.reread) void this.#headingIfFocusLost(this.#reload());
         }}
         @wt-close=${() => (this.closing = null)}
       ></dashboard-booking-payment-actions>
