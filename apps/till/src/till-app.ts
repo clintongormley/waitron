@@ -6870,7 +6870,7 @@ export class TillApp extends LitElement {
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
-        @start-new-order=${() => this.startNewOrder(this.#deviceSettings.orderStart().counter ?? this.#deviceNavigation()?.counterZoneIds[0])}
+        @start-new-order=${() => this.startNewOrder()}
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >

@@ -1118,7 +1118,7 @@ it.each([
   "opens Menu on the starting counter or first selected counter (start %s)",
   async (start, expected) => {
     const { el, api } = await mount(selection(["bar", "shop"], start));
-    el.startNewOrder();
+    await navigate(el, "Menu");
     await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
     const screen = counter(el)!;
     expect(screen.selectedServiceZoneId).toBe(expected);
@@ -1440,7 +1440,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         {},
         ["payment.take"],
       );
-      el.startNewOrder();
+      await navigate(el, "Menu");
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(start ?? "room");
       expect(api.listZoneOffers).toHaveBeenCalledWith(start ?? "room");
