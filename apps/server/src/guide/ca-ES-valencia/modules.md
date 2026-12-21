@@ -88,8 +88,7 @@ Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que 
 Al mòbil, tria el número del document al menú de la fila de la reserva.
 
 Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
-**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client i, quan el tiquet o la
-factura corregits s’envien per correu o s’imprimixen, com li arriben. Tria **Quedar-se** l’import
+**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
 per a conservar els diners, o **Retornar** l’import **en efectiu** per a registrar-lo com a retornat
 en efectiu. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Arrere** al diàleg el tanca i deixa la reserva com estava.

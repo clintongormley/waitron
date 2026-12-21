@@ -159,7 +159,6 @@ export class BookingsScreen extends LitElement {
   @state() private seatingId: string | null = null;
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
-  /** A close's corrective the confirmation said is emailed that could not go. */
   @state() private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
   @state() private tableRefusal: TableRefusal | null = null;

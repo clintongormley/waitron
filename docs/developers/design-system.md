@@ -972,10 +972,10 @@ What each element sends, and what its code does not show at a glance:
   stripe or bottom border. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap it, give the wrapper
-  `display: contents` and `--wt-floating-refusal-position: static`, and put any gap on the box inside
-  the wrapper, as Bookings does for its not-sent notice; without `display: contents` the box scrolls
-  out of view with the list instead of staying at its top. On the till, `RefusalBox` places it above the
+  the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap the `ListRefusalActions` box, give the wrapper
+  `display: contents` and `--wt-floating-refusal-position: static`, and put any gap on its `.list-refusal` box,
+  as Bookings does for its not-sent notice; without `display: contents` that sticky box is held inside a wrapper
+  of its own height and scrolls away with the list. On the till, `RefusalBox` places it above the
   Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback

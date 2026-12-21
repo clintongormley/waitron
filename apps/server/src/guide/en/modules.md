@@ -81,10 +81,9 @@ Choose **Email** to send the receipt or invoice to the address you enter. On a p
 document by number in the booking's row menu.
 
 When a booking holds a payment no bill has taken off yet, **No-show** and **Cancel** each open a
-dialog that says what the guest paid and, when the corrected receipt or invoice is emailed or
-printed, how it reaches them. Choose **Keep** to keep the money, or **Cash refund** to record it as
-refunded in cash. Either way, Waitron corrects the payment's receipt or invoice to zero straight
-away. **Back** in the dialog closes it and leaves the booking as it was.
+dialog that says what the guest paid. Choose **Keep** to keep the money, or **Cash refund** to
+record it as refunded in cash. Either way, Waitron corrects the payment's receipt or invoice to zero
+straight away. **Back** in the dialog closes it and leaves the booking as it was.
 
 On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
