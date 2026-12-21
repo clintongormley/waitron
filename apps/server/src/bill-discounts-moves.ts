@@ -23,6 +23,7 @@ import {
 } from "@waitron/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { refusalOrderName } from "./current-order-label.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 
@@ -573,7 +574,8 @@ async function giveBackInto(tx: Transaction, givenBack: readonly AmountGivenBack
 }
 
 /** The first whole-bill amount, on any bill, up the chain of rows `id` was shared from, and the
- * bill holding it; null when there is none. */
+ * bill holding it; null when there is none or that bill was cancelled, as its discounts go when it
+ * ends. */
 async function wholeBillAmountAbove(
   tx: Transaction,
   id: string,
@@ -590,7 +592,8 @@ async function wholeBillAmountAbove(
       })
       .from(billDiscounts)
       .where(eq(billDiscounts.id, at));
-    if (isWholeBillAmount(row!)) return { id: at, billId: row!.billId! };
+    if (isWholeBillAmount(row!))
+      return (await isCancelled(tx, row!.billId!)) ? null : { id: at, billId: row!.billId! };
     at = row!.sharedFrom;
   }
   return null;

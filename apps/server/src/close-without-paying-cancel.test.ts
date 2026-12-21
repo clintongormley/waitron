@@ -6,7 +6,14 @@ import {
   computeAdjustmentReport,
   createAdjustmentReason,
 } from "@waitron/adjustments";
-import { adjustments, orderAmendments, printJobs, saleSettlements, sales } from "@waitron/db";
+import {
+  adjustments,
+  orderAmendments,
+  printJobs,
+  refunds,
+  saleSettlements,
+  sales,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   filedInvoiceOf,
@@ -32,7 +39,7 @@ import {
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
-import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { billRefundFields, takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
@@ -56,7 +63,7 @@ import {
   specRows,
 } from "./testing/set-menu-spec-fixture.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
+import { discountRowsHeldOn, holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
 import { sendAsTill } from "./testing/signed-in-till.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { setStationPrinting } from "./testing/station-printing.js";
@@ -737,9 +744,13 @@ describe("cancelling it", () => {
     await refuses(bill, await requestFor(bill), changed);
   });
 
-  it("gives a cancelled bill's share of 10.00 off back to the bill still holding the 10.00", async () => {
+  let giver: DiscountGiver | undefined;
+
+  /** The Soup and Burger bill holding 10.00 off, and the bill its Soup moved to, holding the
+   * Soup's 3.33 of it. */
+  async function tenEurosOffAndTheSoupMoved() {
     const bill = await nothingServed();
-    const giver = await inTx(venue, async (tx) => {
+    giver ??= await inTx(venue, async (tx) => {
       const reason = await createAdjustmentReason(tx, {
         name: "Guest complaint",
         names: { en: "Guest complaint", es: "Queja" },
@@ -752,7 +763,7 @@ describe("cancelling it", () => {
       return { reasonId: { complaint: reason.id }, staffId: venue.operator.personId };
     });
     await inTx(venue, (tx) =>
-      holdDiscount(tx, giver, {
+      holdDiscount(tx, giver!, {
         workingOrderId: bill.tabId,
         action: "discount_amount",
         percentBp: null,
@@ -764,15 +775,64 @@ describe("cancelling it", () => {
     const soupBill = await inTx(venue, (tx) =>
       moveDishes(tx, venue.cfg, bill.tabId, null, [soup.id], command),
     );
-    const total = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
     // The Burger 12.00 less its 6.67 of the 10.00.
     expect(String(await total(bill.tabId))).toBe("5.33");
+    return { bill, soupBill: { tabId: soupBill.billId, partyId: bill.partyId } };
+  }
 
-    const cancelling = { tabId: soupBill.billId, partyId: bill.partyId };
-    const answer = await post(cancelling, await requestFor(cancelling));
+  const total = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+
+  const amountsHeldOn = (billId: string) =>
+    inTx(venue, (tx) => discountRowsHeldOn(tx, billId)).then((rows) =>
+      rows.map(({ amount }) => amount),
+    );
+
+  it("gives a cancelled bill's share of 10.00 off back to the bill still holding the 10.00", async () => {
+    const { bill, soupBill } = await tenEurosOffAndTheSoupMoved();
+
+    const answer = await post(soupBill, await requestFor(soupBill));
     expect(answer).toEqual({ status: 200, body: { state: "open", departures: [] } });
 
-    expect(await statusOf(venue, soupBill.billId)).toBe("abandoned");
+    expect(await statusOf(venue, soupBill.tabId)).toBe("abandoned");
     expect(String(await total(bill.tabId))).toBe("2.00");
   });
+
+  it.each([false, true])(
+    "gives nothing back into a bill cancelled and waiting for its money to go back, a refund of it pending: %s",
+    async (refundPending) => {
+      const { bill, soupBill } = await tenEurosOffAndTheSoupMoved();
+      await payCash(bill, "5.00");
+      expect(await post(bill, await requestFor(bill))).toEqual({
+        status: 200,
+        body: { state: "open", departures: [] },
+      });
+      expect(await statusOf(venue, bill.tabId)).toBe("open");
+      if (refundPending) {
+        const [payment] = await paymentsOf(venue, bill.tabId);
+        await inTx(venue, (tx) =>
+          tx.insert(refunds).values({
+            billPaymentId: payment!.id,
+            ...billRefundFields(tx, venue.cfg.nodeId, payment!.id),
+            submissionId: crypto.randomUUID(),
+            fingerprint: "f",
+            appliedAmount: 500,
+            reason: "r",
+            authorizedBy: venue.operator.personId,
+            requestedBy: venue.operator.personId,
+            source: venue.cfg.origin.source,
+            deviceId: venue.cfg.origin.deviceId,
+            state: "pending",
+          }),
+        );
+      }
+      const revision = (await billRow(venue, bill.tabId)).revision;
+
+      const answer = await post(soupBill, await requestFor(soupBill));
+
+      expect(answer).toEqual({ status: 200, body: { state: "open", departures: [] } });
+      expect(await statusOf(venue, soupBill.tabId)).toBe("abandoned");
+      expect(await amountsHeldOn(bill.tabId)).toEqual([667]);
+      expect((await billRow(venue, bill.tabId)).revision).toBe(revision);
+    },
+  );
 });

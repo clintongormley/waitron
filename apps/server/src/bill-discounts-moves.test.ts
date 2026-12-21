@@ -18,6 +18,7 @@ import { storedOrderTotal } from "./stored-order-lines.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import type { OriginalDiscounts } from "./bill-discounts-moves.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { abandonHeldOrder } from "./testing/order-writer-fixture.js";
 import { holdDiscount, discountRowsHeldOn, discountsHeldOn } from "./testing/bill-discounts.js";
 import {
   billWith,
@@ -718,7 +719,7 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
   });
 
   it.each(
-    (["closed", "cancelled"] as const).flatMap((ending) =>
+    (["closed", "discarded", "cancelled"] as const).flatMap((ending) =>
       ([undefined, "keep"] as const).map((answer) => [ending, answer] as const),
     ),
   )(
@@ -730,18 +731,20 @@ describe("a whole-bill discount when dishes move on after an earlier move", () =
       const two = await move(partyId, billId, null, [line.Soup!]);
       await move(partyId, billId, two, [line.Steak!, line.Salad!]);
       const sent = await command(partyId);
-      await inTx(venue, async (tx) => {
-        if (ending === "cancelled") {
-          await endCancelledBill(tx, venue.cfg, { billId, partyId }, undefined);
-          return;
-        }
-        await closeEmptyBill(tx, venue.cfg, billId, {
-          ...sent,
-          partyId,
-          expectedEdits: [await readBillEditState(tx, billId)],
-          admission: testTradingAdmission(),
+      if (ending === "discarded") await abandonHeldOrder({ db: venue.db }, venue.cfg, billId);
+      else
+        await inTx(venue, async (tx) => {
+          if (ending === "cancelled") {
+            await endCancelledBill(tx, venue.cfg, { billId, partyId }, undefined);
+            return;
+          }
+          await closeEmptyBill(tx, venue.cfg, billId, {
+            ...sent,
+            partyId,
+            expectedEdits: [await readBillEditState(tx, billId)],
+            admission: testTradingAdmission(),
+          });
         });
-      });
 
       await move(partyId, one, two, [line.Pizza!], originalDiscounts);
 
@@ -1209,6 +1212,21 @@ describe("merging a bill holding a whole-bill discount into one holding its own"
       held: [onBill(tenEuros)],
     });
     expect(await revisionOf(billId)).toBe(revision + 1);
+    expect(await discountsHeldOn(venue, newBill)).toEqual([]);
+  });
+
+  it("gives a discarded bill's 3.00 share of 10.00 off back to the bill holding the 10.00 once its dishes moved into a bill holding 10%, as Close this bill does", async () => {
+    const { partyId, billId, line, other, newBill } = await threeEurosOnANewBill();
+    await move(partyId, newBill, other, [line.Pizza!, line.Soup!]);
+    expect((await shown(billId)).total).toBe("28.00");
+
+    await abandonHeldOrder({ db: venue.db }, venue.cfg, newBill);
+
+    expect(await shown(billId)).toEqual({
+      total: "25.00",
+      takes: 1000,
+      held: [onBill(tenEuros)],
+    });
     expect(await discountsHeldOn(venue, newBill)).toEqual([]);
   });
 
