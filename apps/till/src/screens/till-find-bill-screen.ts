@@ -4,7 +4,8 @@ import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
-import { tipSheet } from "./find-tip-sheet.js";
+import type { RefundSubmission } from "../state/bill-payment.js";
+import { tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
@@ -152,6 +153,17 @@ export class TillFindBillScreen extends LitElement {
       .retained-transactions:has(> [data-list-error]) > [data-transactions] {
         opacity: var(--wt-opacity-disabled);
       }
+      .tip-permission {
+        text-align: center;
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+        margin: 0;
+      }
+      [data-tip] wt-menu-row {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        margin-block-start: var(--wt-space-2);
+      }
       .more {
         padding-block-end: var(--wt-space-4);
       }
@@ -163,6 +175,7 @@ export class TillFindBillScreen extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) permissions: string[] = [];
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) active = false;
   @property({ type: Boolean }) busy = false;
@@ -193,22 +206,40 @@ export class TillFindBillScreen extends LitElement {
     row: TransactionRow;
     timeZone: string;
     balance?: BillBalance;
+    refund?: TipRefund;
     error?: FailedReadView;
   };
+  #retryTip: { submission: RefundSubmission | null } = { submission: null };
   #tipRead?: AbortController;
-
   #closeTip() {
     this.#tipRead?.abort();
     this.tip = undefined;
   }
 
-  async #openTip(row: TransactionRow, timeZone: string) {
+  async #openTip(row: TransactionRow, timeZone: string, refusal?: string) {
     this.#closeTip();
     const { signal } = (this.#tipRead = new AbortController());
     this.tip = { row, timeZone };
     try {
       const balance = await this.api.getBillBalance(row.workingOrderId!, { signal });
-      if (!signal.aborted) this.tip = { row, timeZone, balance };
+      if (signal.aborted) return;
+      const refund = new TipRefund(
+        this,
+        this.api,
+        this.permissions,
+        this.#retryTip,
+        row.workingOrderId!,
+        signal,
+        async (refusal) => {
+          await this.#reread();
+          if (signal.aborted) return;
+          const updated = this.rows.find((r) => r.transactionId === row.transactionId);
+          if (!updated) return this.#closeTip();
+          await this.#openTip(updated, timeZone, refusal);
+        },
+        refusal,
+      );
+      this.tip = { row, timeZone, balance, refund };
     } catch (error) {
       if (!signal.aborted)
         this.tip = { row, timeZone, error: failedTillRead(error, "bill_pay.balance_unavailable") };

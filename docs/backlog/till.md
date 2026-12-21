@@ -24,11 +24,11 @@ holder's PIN only when the person lacks it. The till offers the cash choice for 
 refund windows, including an open correction.
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
 overpaid. Offer Refund and Keep as tip when cancelling. Find a bill needs
-the next-morning review. The server still needs to connect refunds to the
+the next-morning review of bills closed with the overpayment still undecided. The server still needs to connect refunds to the
 [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
 and deliver both receipts. Finish still needs the two-payment refund. Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
-Owner, 20 December 2026: List bills kept as tips under the Overpaid filter as Tip rows.
+Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash or to the card from there the next morning, and a cash refund of a kept tip needs Give cash refunds
 whatever the day. [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
 Remove the last-dish and below-advance refusals. PR 4c

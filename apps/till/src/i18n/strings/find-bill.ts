@@ -51,6 +51,9 @@ export const catalanFindBill = {
   "find_page.corrective": "Correcció o abonament",
   "find_page.refund": "Devolució",
   "find_page.kept_by": "Deixat de propina per {name}",
+  "find_page.kept_at_table": "Deixat de propina a la taula per {name}",
+  "find_page.tip_permission":
+    "Per retornar diners en efectiu cal el permís Fes devolucions en efectiu o el PIN d’algú que el tingui.",
   "find_page.staff_chip": "{staff}, tria la persona",
   "find_page.kind_chip": "{kind}, tria el tipus",
   "find_page.refunds_under_way": "{n} devolucions en curs",
@@ -203,6 +206,8 @@ export const catalanFindBill = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFindBill = {
+  "find_page.tip_permission":
+    "Per a retornar diners en efectiu cal el permís Fes devolucions en efectiu o el PIN d’algú que el tinga.",
   "find_bill.receipt_gone": "Este tiquet ja no està disponible.",
   "find_page.today": "Hui",
   "find_bill.kind": "Busca",

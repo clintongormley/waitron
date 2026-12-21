@@ -197,6 +197,9 @@ export const en = {
   "refund_ack.load_failed": "The refund acknowledgment could not be opened.",
   "find_page.refund": "Refund",
   "find_page.kept_by": "Kept as tip by {name}",
+  "find_page.kept_at_table": "Kept as tip at the table by {name}",
+  "find_page.tip_permission":
+    "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
 
   "tender_refund.refresh_failed":
     "The refund was recorded, but the payment balances could not be refreshed.",
@@ -3355,6 +3358,9 @@ export const es: Record<StringKey, string> = {
   "refund_ack.load_failed": "No se pudo abrir el justificante de devolución.",
   "find_page.refund": "Devolución",
   "find_page.kept_by": "Dejado de propina por {name}",
+  "find_page.kept_at_table": "Dejado de propina en la mesa por {name}",
+  "find_page.tip_permission":
+    "Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga.",
   "tender_refund.refresh_failed":
     "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
   "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",

@@ -545,6 +545,8 @@ it("opens a Tip with the original payment and both sides of a cash reversal", as
   ])
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
+  expect(text).not.toContain("Refund €");
+  expect(text).toContain("Kept as tip at the table by Ana");
   await userEvent.click(sheet()!.querySelector<HTMLElement>("wt-button")!);
   await vi.waitFor(() => expect(sheet()).toBeNull());
 });
@@ -3870,3 +3872,135 @@ it("moves keyboard focus to the screen's heading once the retried search choices
     expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
   );
 });
+
+it.each(["cash", "card", "manual", "approval", "retry", "lost"])(
+  "refunds only the remaining kept shares grouped by payment (%s)",
+  async (mode) => {
+    const destination = mode === "manual" || mode === "card" ? "card" : "cash";
+    const retrying = mode === "retry" || mode === "lost";
+    let failed = false;
+    const keptAt = "2026-12-01T21:41:00Z";
+    const share = (paymentId: string, refundable: string) => ({
+      paymentId,
+      amount: refundable,
+      refundable,
+      pending: "0.00",
+      keptAt,
+      keptBy: "Ana",
+      refunds: [],
+    });
+    const tip = transactionRow({
+      type: "tip",
+      transactionId: "tip:order",
+      workingOrderId: "order",
+      amount: "6.00",
+      keptTips: [
+        share("cash", "3.00"),
+        share("card", "1.50"),
+        share("card", "0.50"),
+        { ...share("pending", "0.00"), amount: "1.00", pending: "1.00" },
+      ],
+    });
+    const { el, fetcher } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname.startsWith("/api/adjustment-approvers"))
+          return json([{ personId: "manager", displayName: "Sam" }]);
+        if (pathname.endsWith("/payments"))
+          return json({
+            total: "10.00",
+            received: "10.00",
+            status: "settled",
+            payments: ["cash", "card", "pending"].map((id) => ({
+              id,
+              method: id === "cash" ? "cash" : "card",
+              entry: id === "cash" ? null : mode === "manual" ? "manual" : "reader",
+              state: "received",
+              refundNeeds:
+                mode === "approval"
+                  ? { inCash: "sale.refund", tipInCash: "sale.refund" }
+                  : undefined,
+              applied: id === "card" ? "10.00" : "0.00",
+              tip: id === "cash" ? "3.00" : id === "card" ? "2.00" : "1.00",
+              receivedAt: keptAt,
+            })),
+          });
+        if (retrying && pathname.endsWith("/card/refunds") && !failed) {
+          failed = true;
+          tip.keptTips![0]!.refundable = "0.00";
+          if (mode === "lost") throw new TypeError("disconnected");
+          return json({ refund: { state: "failed" } });
+        }
+        if (pathname.endsWith("/refunds")) return json({ refund: { state: "completed" } });
+        return json({ ...listPage([tip]), dates: resolvedDates });
+      }),
+    );
+    await ready(el);
+    await userEvent.click(row(el, "tip:order"));
+    const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";
+    expect(words(sheet())).toContain(
+      "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
+    );
+    expect(words(sheet())).toContain(label);
+    await userEvent.click(
+      [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
+    );
+    if (mode === "manual") {
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-terminal]")).toBeTruthy());
+      const record = () => sheet()!.querySelector<HTMLElement>("[data-record]")!;
+      await userEvent.click(record());
+      expect(sheet()!.querySelector("[data-terminal-error]")).toBeTruthy();
+      sheet()!
+        .querySelector("wt-switch")!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+      await el.updateComplete;
+      await userEvent.click(record());
+    }
+    if (mode === "approval") {
+      const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+      await vi.waitFor(() => expect(approval()).toBeTruthy());
+      expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
+        0,
+      );
+      approval()!.dispatchEvent(
+        new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+      );
+    }
+    if (retrying) {
+      const retry = () =>
+        [...sheet()!.querySelectorAll("wt-button")].find(
+          (b) => words(b) === "Refund €2.00 in cash",
+        );
+      await vi.waitFor(() => expect(retry()).toBeTruthy());
+      await userEvent.click(retry()!);
+    }
+    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(retrying ? 3 : 2));
+    const payouts = fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith("/refunds"))
+      .map(([url, init]) => ({
+        payment: String(url).split("/").at(-2),
+        ...(JSON.parse(String(init?.body)) as Record<string, unknown>),
+      }));
+    if (mode === "approval")
+      for (const payout of payouts)
+        expect(payout).toMatchObject({ override: { personId: "manager", pin: "1234" } });
+    if (mode === "lost") expect(payouts[2]).toEqual(payouts[1]);
+    if (mode === "manual") expect(payouts[0]).toHaveProperty("manualConfirmed", true);
+    expect(payouts.map((p) => p.payment)).toEqual(
+      retrying ? ["cash", "card", "card"] : destination === "cash" ? ["cash", "card"] : ["card"],
+    );
+    expect(payouts.at(-1)).toMatchObject({
+      appliedAmount: "0.00",
+      tipAmount: "2.00",
+      submissionId: expect.any(String),
+    });
+    expect(payouts.at(-1)).toHaveProperty("payment", "card");
+    if (destination === "cash") {
+      expect(payouts[0]).toMatchObject({ appliedAmount: "0.00", tipAmount: "3.00" });
+      expect(payouts[1]).toHaveProperty("cashInstead", true);
+    } else expect(payouts[0]).not.toHaveProperty("cashInstead");
+  },
+);
