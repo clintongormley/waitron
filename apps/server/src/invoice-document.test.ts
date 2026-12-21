@@ -111,7 +111,7 @@ async function issue(
       .where(eq(invoiceSeries.purpose, full ? "full" : "standard"));
     return recordSale(tx, backend, {
       ...(receipt === undefined ? {} : { receipt: { ...receipt, guestCount: null } }),
-      operationDescription: "Restaurante",
+      operationDescription: "Restaurant",
       origin: jobOrigin("operator_script"),
       nodeId: venue.cfg.nodeId,
       seriesId: seriesId(series!.id),
@@ -127,9 +127,9 @@ async function issue(
         {
           lineNo: 4,
           name: "Staff meat",
-          descriptions: { "es-ES": "Carne guardada" },
+          descriptions: { "es-ES": "Saved meat" },
           variantName: "Staff portion",
-          variantDescriptions: { "es-ES": "Ración guardada" },
+          variantDescriptions: { "es-ES": "Saved portion" },
           quantity: "0.250",
           priceQuantity: "1.000",
           unitName: { "es-ES": "kg" },
@@ -144,7 +144,7 @@ async function issue(
           lineNo: 9,
           parentLineNo: 4,
           name: "Staff extra",
-          descriptions: { "es-ES": "Extra guardado" },
+          descriptions: { "es-ES": "Saved extra" },
           quantity: "1",
           unitPrice: "1.39",
           vatRate: "10",
@@ -197,7 +197,7 @@ describe("stored invoice document projection", () => {
     });
     expect(document.result.lines).toEqual([
       {
-        descriptions: { "es-ES": "Carne guardada (Ración guardada)" },
+        descriptions: { "es-ES": "Saved meat (Saved portion)" },
         optionSnapshots: [],
         quantity: "0.25",
         unitName: { "es-ES": "kg" },
@@ -216,7 +216,7 @@ describe("stored invoice document projection", () => {
         adjustments: [{ kind: "discount", amount: "1.21" }],
       },
       {
-        descriptions: { "es-ES": "Extra guardado" },
+        descriptions: { "es-ES": "Saved extra" },
         optionSnapshots: [],
         quantity: "1",
         unitName: null,
@@ -479,7 +479,7 @@ describe("stored invoice document projection", () => {
       .where(eq(invoiceSeries.purpose, "full"));
     const sale = await withTransaction(suite.db, (tx) =>
       recordSale(tx, backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: jobOrigin("operator_script"),
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),
@@ -491,7 +491,7 @@ describe("stored invoice document projection", () => {
           {
             lineNo: 1,
             name: "Staff name",
-            descriptions: { "es-ES": "Nombre guardado" },
+            descriptions: { "es-ES": "Saved name" },
             quantity: "1",
             unitPrice: "1.00",
             vatRate: "0",
@@ -506,7 +506,7 @@ describe("stored invoice document projection", () => {
     const document = await read(backend, sale.saleId);
     expect(document.result.lines).toEqual([
       {
-        descriptions: { "es-ES": "Nombre guardado" },
+        descriptions: { "es-ES": "Saved name" },
         optionSnapshots: [],
         quantity: "1",
         unitName: null,
@@ -528,7 +528,7 @@ describe("stored invoice document projection", () => {
       .where(eq(invoiceSeries.purpose, "full"));
     const sale = await withTransaction(suite.db, (tx) =>
       recordSale(tx, backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: jobOrigin("operator_script"),
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),
@@ -541,7 +541,7 @@ describe("stored invoice document projection", () => {
           {
             lineNo: 1,
             name: "Staff name",
-            descriptions: { "es-ES": "Nombre guardado" },
+            descriptions: { "es-ES": "Saved name" },
             quantity: "1",
             unitPrice: "10.00",
             vatRate: "21",
@@ -567,7 +567,7 @@ describe("stored invoice document projection", () => {
       .where(eq(invoiceSeries.purpose, "full"));
     const sale = await withTransaction(suite.db, (tx) =>
       recordSale(tx, backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: jobOrigin("operator_script"),
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),
@@ -580,7 +580,7 @@ describe("stored invoice document projection", () => {
           {
             lineNo: 1,
             name: "Staff name",
-            descriptions: { "es-ES": "Nombre guardado" },
+            descriptions: { "es-ES": "Saved name" },
             quantity: "1",
             unitPrice: "10.00",
             vatRate: "21",
@@ -590,7 +590,7 @@ describe("stored invoice document projection", () => {
           {
             lineNo: 2,
             name: "Advance",
-            descriptions: { "es-ES": "Anticipo" },
+            descriptions: { "es-ES": "Advance" },
             quantity: "1",
             unitPrice: "-5.00",
             vatRate: "21",
@@ -878,7 +878,7 @@ describe("A4 invoice of a sale filed in a chosen receipt language", () => {
         .from(invoiceSeries)
         .where(eq(invoiceSeries.purpose, "full"));
       return recordSale(tx, backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: jobOrigin("operator_script"),
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),
@@ -2107,7 +2107,7 @@ describe("a correction's receipts", () => {
       });
       const file = fullInvoice ? seedReceiptCorrectionByDifferences : recordCorrection;
       const { saleId } = await file(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),
@@ -2265,7 +2265,7 @@ describe("a restatement's emailed copy", () => {
         pin: PINS.manager,
       });
       const { saleId } = await recordCorrection(tx, venue.backend, {
-        operationDescription: "Restaurante",
+        operationDescription: "Restaurant",
         origin: venue.cfg.origin,
         nodeId: venue.cfg.nodeId,
         seriesId: seriesId(series!.id),

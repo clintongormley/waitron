@@ -25,7 +25,7 @@ describe("the full invoice's recipient fields, checked on Use full invoice", () 
     );
 
     await fill(el, "taxId", "12345678Z");
-    await fill(el, "legalName", "Ana García");
+    await fill(el, "legalName", "Ana Garcia");
     await fill(el, "address", "1 Main Street");
     await fill(el, "postalCode", "28013");
     await fill(el, "locality", "Madrid");
@@ -131,7 +131,7 @@ function sendSwitch(el: TillInvoiceDetailsScreen) {
 async function fillValid(el: TillInvoiceDetailsScreen) {
   for (const [name, value] of [
     ["taxId", "12345678Z"],
-    ["legalName", "Ana García"],
+    ["legalName", "Ana Garcia"],
     ["address", "1 Main Street"],
     ["postalCode", "28013"],
     ["locality", "Madrid"],
@@ -142,7 +142,7 @@ async function fillValid(el: TillInvoiceDetailsScreen) {
 
 const anaGarcia = {
   taxId: "12345678Z",
-  legalName: "Ana García",
+  legalName: "Ana Garcia",
   address: "1 Main Street, 28013 Madrid, Madrid",
   countryCode: "ES",
 } as const;

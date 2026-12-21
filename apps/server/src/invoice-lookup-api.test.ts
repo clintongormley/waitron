@@ -42,18 +42,18 @@ const suite = useVenueDb({
           counterpartyTaxId: "B12345674",
           counterpartyLegalName: name,
           counterpartyCountryCode: "ES",
-          counterpartyAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+          counterpartyAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
         });
       });
     };
     await add("LOOKUP-A", 12, "Old invoice SL", "2026-10-01T10:00:00.000Z");
     await add("LOOKUP-F", 12, "Other series SL", "2026-10-02T10:00:00.000Z");
     await add("LOOKUP-A", 112, "Unrelated SL", "2026-10-03T10:00:00.000Z");
-    await add("LOOKUP-A", 13, "Calle 12 Catering", "2026-10-04T10:00:00.000Z");
+    await add("LOOKUP-A", 13, "Street 12 Catering", "2026-10-04T10:00:00.000Z");
     await add("LOOKUP-A", 14, "12 Club", "2026-10-05T10:00:00.000Z");
     await add("LOOKUP-A", 15, "12th Avenue", "2026-10-06T10:00:00.000Z");
     for (let index = 0; index < 21; index++) {
-      await add("LOOKUP-F", 30 + index, "Calle 12 Catering", "2026-10-07T10:00:00.000Z");
+      await add("LOOKUP-F", 30 + index, "Street 12 Catering", "2026-10-07T10:00:00.000Z");
     }
   },
 });
@@ -120,7 +120,7 @@ describe("full invoice number lookup", () => {
   });
 
   it("retains every-word accent folding and match order for non-numeric text", async () => {
-    expect((await lookup("catering calle")).map((row) => row.invoiceNumber)).toEqual([
+    expect((await lookup("catering street")).map((row) => row.invoiceNumber)).toEqual([
       ...Array.from({ length: 20 }, (_, index) => `LOOKUP-F/${50 - index}`),
     ]);
     expect((await lookup("óld invoice")).map((row) => row.invoiceNumber)).toEqual(["LOOKUP-A/12"]);
@@ -135,7 +135,7 @@ describe("full invoice number lookup", () => {
         jobs: await tx.select().from(printJobs),
       }));
     const before = await snapshot();
-    for (const q of ["12", "LOOKUP-A/12", "catering calle"]) await lookup(q);
+    for (const q of ["12", "LOOKUP-A/12", "catering street"]) await lookup(q);
     expect(await snapshot()).toEqual(before);
   });
 });

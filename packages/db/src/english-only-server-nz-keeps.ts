@@ -11,6 +11,10 @@ export const SERVER_NZ_KEEPS = {
     reason: "Spanish caption for the tax QR code",
     findings: 1,
   },
+  "apps/server/src/party-move-bill.test.ts": {
+    reason: "Spanish order label on printed move slips",
+    findings: 3,
+  },
   "apps/server/src/payment-slip.test.ts": {
     reason: "Spanish and Catalan payment slip labels and invoice wording",
     findings: 15,
@@ -24,6 +28,10 @@ export const SERVER_NZ_KEEPS = {
     findings: 6,
   },
   "apps/server/src/promote.test.ts": { reason: IDENTITY, findings: 8 },
+  "apps/server/src/provision-seed-order.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 12,
+  },
   "apps/server/src/qr-link-range.test.ts": {
     reason: "AEAT record fields and Veri*Factu record builder names",
     findings: 53,
@@ -79,6 +87,10 @@ export const SERVER_NZ_KEEPS = {
   "apps/server/src/waiting-page.test.ts": {
     reason: "Spanish waiting page headings and message",
     findings: 5,
+  },
+  "apps/server/src/till-api.test.ts": {
+    reason: "AEAT invoice number field in a filing refusal",
+    findings: 2,
   },
   "apps/server/src/workforce-api.test.ts": {
     reason: "workforce-es agreement table and missing agreement error code",

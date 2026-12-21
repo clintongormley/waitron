@@ -184,10 +184,10 @@ it.each(["en", "es"] as const)(
           .getByRole("button", { name: /Discard changes|Descartar cambios/, exact: true })
           .click();
       for (const [key, value] of Object.entries({
-        firstNames: "Elena",
+        firstNames: "Helen",
         lastNames: "Example",
-        displayName: "Elena",
-        email: "elena@example.test",
+        displayName: "Helen",
+        email: "helen@example.test",
         password: "SYNTHETIC-owner-password",
         pin: "4826",
       }))
@@ -202,9 +202,9 @@ it.each(["en", "es"] as const)(
       await click("setup-cert-screen [data-test=next]");
       for (const [key, value] of Object.entries({
         taxId: "50000000R",
-        legalName: "Olivo SL",
-        name: "Olivo",
-        addressLine1: "Mayor 1",
+        legalName: "Olive SL",
+        name: "Olive",
+        addressLine1: "1 Main Street",
         postalCode: "28001",
         city: "Madrid",
       }))

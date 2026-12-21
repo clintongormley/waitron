@@ -20,9 +20,27 @@ export const TILL_WIDGETS_KEEPS = {
     reason: "the till's own Spanish refusal for the simplified-invoice limit",
     findings: 3,
   },
+  "apps/till/src/widgets/finish-table-dialog.a11y.test.ts": {
+    reason: "the till's own Spanish finish-table wording",
+    findings: 4,
+  },
   "apps/till/src/widgets/floor-zone-menu.test.ts": {
     reason: "the till's own Spanish floor-reset and spare-table wording",
     findings: 6,
+  },
+  "apps/till/src/widgets/invoice-details-screen.address-lookup.test.ts": {
+    reason:
+      "official province and town names the address check accepts, and an accented street the till must keep",
+    findings: 9,
+  },
+  "apps/till/src/widgets/invoice-details-screen.saving.test.ts": {
+    reason:
+      "the till's own Spanish invoice delivery labels and an accented name the save must keep",
+    findings: 6,
+  },
+  "apps/till/src/widgets/invoice-email-dialog.test.ts": {
+    reason: "the till's own Spanish and Galician email-copy heading",
+    findings: 2,
   },
   "apps/till/src/widgets/late-send-dialog.test.ts": {
     reason:

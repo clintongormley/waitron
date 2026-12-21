@@ -2,6 +2,14 @@ const wording = "checks translated till screen wording";
 
 export const TILL_SCREEN_KEEPS = {
   "apps/till/src/screens/service-periods.a11y.test.ts": { reason: wording, findings: 3 },
+  "apps/till/src/screens/till-enrol-screen.test.ts": {
+    reason: "the theme chooser's Spanish label",
+    findings: 1,
+  },
+  "apps/till/src/screens/till-find-bill-screen.test.ts": {
+    reason: "Spanish and Galician find-a-bill wording",
+    findings: 33,
+  },
   "apps/till/src/screens/till-floor-screen.a11y.test.ts": { reason: wording, findings: 3 },
   "apps/till/src/screens/till-floor-screen.layout.test.ts": { reason: wording, findings: 2 },
   "apps/till/src/screens/till-floor-screen.needs-moving.test.ts": { reason: wording, findings: 11 },
@@ -14,6 +22,7 @@ export const TILL_SCREEN_KEEPS = {
   "apps/till/src/screens/till-floor-screen.today.test.ts": { reason: wording, findings: 5 },
   "apps/till/src/screens/till-lock-screen.test.ts": { reason: wording, findings: 7 },
   "apps/till/src/screens/till-pass-screen.fire.test.ts": { reason: wording, findings: 1 },
+  "apps/till/src/screens/till-pass-screen.levers.test.ts": { reason: wording, findings: 6 },
   "apps/till/src/screens/till-pass-screen.test.ts": {
     reason: "Spanish pass messages and wrapping of demo station names",
     findings: 8,

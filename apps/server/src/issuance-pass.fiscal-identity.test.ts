@@ -105,11 +105,11 @@ async function fileOneSale(db: Database) {
       {
         country: "ES",
         taxId: NIF,
-        legalName: "Bar Clasificado SL",
-        name: "Sala principal",
+        legalName: "Harbour Bar SL",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
+        addressLine1: "1 Main Street",
         addressLine2: null,
         postalCode: "28013",
         city: "Madrid",
@@ -150,13 +150,13 @@ async function fileOneSale(db: Database) {
       createProduct(tx, {
         categoryId,
         name: `${name} staff`,
-        customerName: { es: `${name} cliente` },
-        kitchenName: `${name} cocina`,
+        customerName: { es: `${name} customer` },
+        kitchenName: `${name} kitchen`,
         pricingUnit: "each",
         unitPrice,
       });
     const negroni = await product("Negroni", cocktails.id, "9.00");
-    const ice = await product("Hielo", extrasCategory.id, "1.00");
+    const ice = await product("Ice", extrasCategory.id, "1.00");
     const extras = await createExtraList(
       tx,
       {

@@ -780,7 +780,7 @@ describe("zone-offer menu routes", () => {
           unitPrice: "2.50",
           category: "Drinks",
           allergens: null,
-          // No override → the cautious "unknown" profile (see Agua mineral above).
+          // No override → the cautious "unknown" profile.
           diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
           dietOverride: null,
           dietaryDeclarations: [],
@@ -812,7 +812,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     ["stale", "working_order.out_of_date", 409, "Ana"],
     ["closed", "working_order.not_open", 409, "Ana"],
     // A rename goes through while paying; one that changes nothing is still refused.
-    ["paying", "order.payment_in_flight", 409, "Mesa 7"],
+    ["paying", "order.payment_in_flight", 409, "Table 7"],
   ])(
     "refuses a %s held label save without changing the order",
     async (state, code, status, label) => {
@@ -823,7 +823,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
       await park(app, cookie, {
         id,
         lines: [{ menuItemId: waterOfferId, quantity: "2" }],
-        label: "Mesa 7",
+        label: "Table 7",
       });
       if (state === "closed")
         await suite.db.execute(
@@ -852,7 +852,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "2" }],
-      label: "Mesa 7",
+      label: "Table 7",
     });
     const paymentId = await seedPendingCardPayment(suite.db, id);
     const response = await app.request(`/api/working-orders/${id}/label`, {
@@ -879,7 +879,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "2" }],
-      label: "Mesa 7",
+      label: "Table 7",
     });
     const before = await (
       await app.request(`/api/working-orders/${id}`, { headers: { cookie } })
@@ -972,7 +972,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     const res = await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "2" }],
-      label: "Mesa 4",
+      label: "Table 4",
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { id: string; orderNumber: number };
@@ -1106,7 +1106,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     const parked = await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "2" }],
-      label: "Mesa 7",
+      label: "Table 7",
     });
     const { orderNumber } = (await parked.json()) as { orderNumber: number };
 
@@ -1126,7 +1126,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
       expect.objectContaining({
         id,
         orderNumber,
-        label: "Mesa 7",
+        label: "Table 7",
         counts: expect.objectContaining({ ordered: 2 }),
         total: "3.50",
       }),
@@ -1150,7 +1150,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     expect(await got.json()).toMatchObject({
       id,
       orderNumber,
-      label: "Mesa 7",
+      label: "Table 7",
       lines: [waterLine, waterLine],
     });
 
@@ -1162,7 +1162,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
       body: JSON.stringify({
         dining: "eat_in",
         lines: [{ menuItemId: waterOfferId, quantity: "5" }],
-        label: "Mesa 7 bis",
+        label: "Table 7B",
         revision: 0,
       }),
     });
@@ -1174,7 +1174,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
     expect(afterPut).toMatchObject({
       id,
       orderNumber,
-      label: "Mesa 7 bis",
+      label: "Table 7B",
       lines: Array.from({ length: 5 }, () => waterLine),
     });
 
@@ -1283,7 +1283,7 @@ describe("/api/working-orders/:id/place (send-to-prep placing)", () => {
     await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "1" }],
-      label: "Mesa 2",
+      label: "Table 2",
     });
 
     const placed = await app.request(`/api/working-orders/${id}/place`, {
@@ -1380,7 +1380,7 @@ describe("station-display operate routes", () => {
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));
     const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
-    const id = await placeFired(app, cookie, "Mesa 8");
+    const id = await placeFired(app, cookie, "Table 8");
 
     // 1. List stations → the seeded default "Cocina".
     const kitchenStation = await defaultStation(app, cookie);
@@ -1419,7 +1419,7 @@ describe("station-display operate routes", () => {
       }[];
     };
     const group = groups1.find((g) => g.orderId === id)!;
-    expect(group).toMatchObject({ label: "Mesa 8" });
+    expect(group).toMatchObject({ label: "Table 8" });
     expect(group.items).toHaveLength(1);
     expect(group.items[0]!.state).toBe("queued");
     const itemId = group.items[0]!.id;
@@ -1706,7 +1706,7 @@ describe("station-display operate routes", () => {
     await park(app, cookie, {
       id,
       lines: [{ menuItemId: waterOfferId, quantity: "1" }],
-      label: "Mesa 3",
+      label: "Table 3",
     });
     // A unit label its product does not have, so the notice can only carry it by copying the line's.
     await withTransaction(suite.db, (tx) =>
@@ -1754,7 +1754,7 @@ describe("station-display operate routes", () => {
     expect(notice).toMatchObject({
       kind: "void",
       wasStarted: true,
-      orderLabel: expect.stringContaining("Mesa 3"),
+      orderLabel: expect.stringContaining("Table 3"),
       unitName: { "es-ES": "kg" },
     });
     const ack = await app.request(`/api/kitchen-notices/${notice!.id}/acknowledge`, {
@@ -1861,10 +1861,7 @@ describe("/api/zones + served route + /api/tables/state occupancy fields", () =>
     mountTillApi(app, deps(suite.db), collect([]));
     const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
 
-    // Seed one active floor zone in the till's own venue. `GET /api/zones` must read it back, and
-    // the table-create must accept it, so those two paths — not this insert — are under test. This
-    // is the only zone-seeding test in the suite, so "Comedor" cannot collide.
-    const zoneRow = await seedZone(suite.db, { name: "Comedor" });
+    const zoneRow = await seedZone(suite.db, { name: "Dining area" });
     const zoneId = zoneRow!.id;
     const [department] = await suite.db
       .insert(departments)
@@ -1913,10 +1910,10 @@ describe("/api/zones + served route + /api/tables/state occupancy fields", () =>
       displayOrder: number;
       active: boolean;
     }[];
-    expect(zones.map((z) => z.name)).toContain("Comedor");
+    expect(zones.map((z) => z.name)).toContain("Dining area");
     expect(zones).toContainEqual({
       id: zoneId,
-      name: "Comedor",
+      name: "Dining area",
       displayOrder: 0,
       active: true,
       closed: false,
@@ -2112,8 +2109,8 @@ async function modifierOfferFixture() {
     const cheese = await createProduct(tx, {
       categoryId: null,
       name: `Cheese staff ${fixture}`,
-      customerName: { [defaultLanguage]: "Queso customer" },
-      kitchenName: "Queso kitchen",
+      customerName: { [defaultLanguage]: "Cheese customer" },
+      kitchenName: "Cheese kitchen",
       pricingUnit: "each",
       unitPrice: "9.00",
     });
@@ -2133,7 +2130,7 @@ async function modifierOfferFixture() {
     const secondExtrasList = await createExtraList(
       tx,
       {
-        name: "Extras sin publicar",
+        name: "Unpublished extras",
         customerName: null,
         kitchenName: null,
         minPicks: 0,
@@ -2147,21 +2144,21 @@ async function modifierOfferFixture() {
       tx,
       {
         name: "Preparation staff",
-        customerName: { [defaultLanguage]: "Preparación customer" },
-        kitchenName: "Preparación kitchen",
+        customerName: { [defaultLanguage]: "Preparation customer" },
+        kitchenName: "Preparation kitchen",
         defaultLabelId: null,
         active: true,
         labels: [
           {
             name: "Cold staff",
-            customerName: { [defaultLanguage]: "Frío customer" },
-            kitchenName: "Frío kitchen",
+            customerName: { [defaultLanguage]: "Cold customer" },
+            kitchenName: "Cold kitchen",
             available: true,
           },
           {
             name: "Hot staff",
-            customerName: { [defaultLanguage]: "Caliente customer" },
-            kitchenName: "Caliente kitchen",
+            customerName: { [defaultLanguage]: "Hot customer" },
+            kitchenName: "Hot kitchen",
             available: true,
           },
         ],
@@ -2197,11 +2194,11 @@ async function modifierOfferFixture() {
     {
       listId: data.prepList.id,
       listName: { [language]: "Preparation staff" },
-      listCustomerName: { [language]: "Preparación customer" },
-      listKitchenName: "Preparación kitchen",
+      listCustomerName: { [language]: "Preparation customer" },
+      listKitchenName: "Preparation kitchen",
       labelName: { [language]: "Cold staff" },
-      labelCustomerName: { [language]: "Frío customer" },
-      labelKitchenName: "Frío kitchen",
+      labelCustomerName: { [language]: "Cold customer" },
+      labelKitchenName: "Cold kitchen",
     },
   ];
   /** The child line as the held-order read hands it back: the list's price, per-dish picks, and
@@ -2210,8 +2207,8 @@ async function modifierOfferFixture() {
     {
       productId: data.cheese.id,
       name: `Cheese staff ${fixture}`,
-      descriptions: { "es-ES": "Queso customer" },
-      kitchenName: "Queso kitchen",
+      descriptions: { "es-ES": "Cheese customer" },
+      kitchenName: "Cheese kitchen",
       price: "0.35",
       quantity: 2,
       listId: data.extrasList.id,
@@ -2313,7 +2310,7 @@ describe("canonical modifier HTTP serialization", () => {
         tx,
         f.prepList.id,
         {
-          name: "Nombre nuevo",
+          name: "New name",
           customerName: null,
           kitchenName: null,
           defaultLabelId: null,

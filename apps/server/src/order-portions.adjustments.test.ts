@@ -322,7 +322,7 @@ async function outcomeOf(billId: string) {
   const printed = printedLines(
     formatReceipt({
       result,
-      issuer: { venueName: "Ajustes SL", nif: "62000003K" },
+      issuer: { venueName: "Adjustments Ltd", nif: "62000003K" },
       receipt: {},
       invoiceLocale: "es-ES",
       printer: { paperWidth: "80mm", resolution: "180dpi" },
@@ -710,7 +710,7 @@ async function invoiceOf(billId: string) {
       invoiceType: "F1",
       recipient: {
         taxId: "B12345674",
-        legalName: "Cliente SL",
+        legalName: "Customer Ltd",
         address: "Calle Mayor 2, 28013 Madrid, Madrid",
         countryCode: "ES",
       },

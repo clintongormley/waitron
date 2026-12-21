@@ -141,8 +141,8 @@ describe("F1 accepted recipient identity", () => {
       // Read the persisted record rather than validating an independently rebuilt input.
       sql`select * from verifactu_records where id = ${ref.recordId}`,
     );
-    const registro = fromRegistroRow(decodeRegistroRow(rows[0]!)) as RegistroAlta;
-    expect(validate(registro, { now: issuedAt })).toEqual([]);
+    const filedRecord = fromRegistroRow(decodeRegistroRow(rows[0]!)) as RegistroAlta;
+    expect(validate(filedRecord, { now: issuedAt })).toEqual([]);
     expect(
       await withTransaction(suite.db, (tx) => backend.checkIntegrity(tx, seeded.nodeId)),
     ).toEqual({ ok: true, checked: 1, issues: [] });

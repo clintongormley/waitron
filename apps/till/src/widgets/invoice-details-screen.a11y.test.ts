@@ -46,7 +46,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
         ...(withPrinter
           ? {
               deliveryOptions: {
-                printers: [{ id: "pp-1", name: "HP Oficina", kind: "a4", own: "invoice" }],
+                printers: [{ id: "pp-1", name: "Office HP", kind: "a4", own: "invoice" }],
                 emailAvailable: withEmail,
                 emailNeedsReceiptContact: state === "email-needs-contact",
               },
@@ -94,7 +94,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
       if (state === "delivery-email")
         await userEvent.fill(
           page.elementLocator(email.shadowRoot!.querySelector("input")!),
-          "ana@ejemplo.com",
+          "ana@example.com",
         );
       else {
         el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
@@ -119,7 +119,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
       expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
     }
     if (state === "field-refusal") {
-      el.refusal = "Revisa el nombre del cliente";
+      el.refusal = "Check the customer's name";
       el.refusalField = "legalName";
       await el.updateComplete;
     }
