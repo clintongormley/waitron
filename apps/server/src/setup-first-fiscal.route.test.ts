@@ -658,7 +658,7 @@ it("the node-key reply names the master key and carries no box key, on a repeat 
   expect(await (await stageKey()).json()).toEqual(staged);
 });
 
-it("Live setup writes backup key 1 from the master key it shows, with N = 1 and its id; a reissue replaces it", async () => {
+it("Live setup writes backup key 1 from the master key it shows, with N = 1 and its id", async () => {
   const f = await fixture();
   expect(f.claimed.status).toBe(200);
   const { comparisonId, reconfirmation } = await f.settle();
@@ -696,21 +696,6 @@ it("Live setup writes backup key 1 from the master key it shows, with N = 1 and 
   ).json();
   expect(again.masterKey).toBe(staged.masterKey);
   expect(await held()).toEqual(keyOne(staged));
-  const socket = new TLSSocket(new Socket());
-  try {
-    const reissued = await f.post(
-      "/setup-api/first-setup/node-key-reissue",
-      { password: PASSWORD },
-      f.headers(state),
-      { incoming: { socket } },
-    );
-    expect(reissued.status).toBe(200);
-    const reissuedKey = await reissued.json();
-    expect(reissuedKey.masterKey).not.toBe(staged.masterKey);
-    expect(await held()).toEqual(keyOne(reissuedKey));
-  } finally {
-    socket.destroy();
-  }
 });
 
 it("imports only the frozen hour and demands a freshly confirmed kept recovery document", async () => {

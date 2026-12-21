@@ -349,39 +349,6 @@ export function mountSetupFirstFiscalApi(
         });
       });
     });
-  app.post(`${root}/node-key-reissue`, (c) =>
-    boundary(c, log, async () => {
-      if (!isSecure(c)) throw new AppError("setup.owner_required", {});
-      const owner = firstFiscalOwner(c);
-      await host.owner.authorize(owner);
-      const body = exact(await readFirstFiscalBody(c), ["password"]);
-      const reconfirmation = await host.owner.reconfirm(
-        owner,
-        text(body.password),
-        "node-key-reissue",
-      );
-      return host.coordinator.run(async (hold) => {
-        const state = await host.owner.authorize(owner);
-        host.assertSelection(state);
-        const { stage, masterKey, masterKeyName } = await host.keys.reissueInitialNodeKey(
-          owner,
-          reconfirmation,
-          hold,
-        );
-        await writeStagedBackupKey(
-          host.roots.stateDir,
-          { masterKey, masterKeyName },
-          stage.masterKeyPublicKey,
-        );
-        host.evidence.invalidate(owner.attemptId);
-        return c.json({
-          stage: { stageId: stage.stageId, nodeId: stage.nodeId, name: stage.masterKeyName },
-          masterKey,
-          masterKeyName,
-        });
-      });
-    }),
-  );
   for (const action of [
     "node-key",
     "document",
