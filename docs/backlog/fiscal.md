@@ -16,7 +16,8 @@ print receipts, or has no receipt printer, is neither printed nor emailed, unles
 receipts"). The end-of-day close, and an unpaid departure or a Close without paying recorded on a
 device that cannot print, list their bill as not delivered instead of printing it on the department's
 receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
-adds it, and a receipt's replacement must then try it before the issuing till's current printer
+adds it (whether the venue's receipt printer, chosen on the Printers page, serves instead is an open
+question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement must then try it before the issuing till's current printer
 (`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
 Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
 (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
@@ -183,8 +184,8 @@ moves no money); a take-off is final, and a refund of it is refused `bill.refund
 the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
 €0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
 booking whose payment is still waiting file the corrective that takes it to zero, recorded in
-`advance_outcomes` as kept or given back. Record a payment's receipt, and No-show's or Cancel's
-correction of a payment whose receipt was not emailed, print on the venue's receipt or invoice
+`advance_outcomes` as kept or given back. Record a payment's receipt or full invoice, and the correction No-show or Cancel files for a
+payment whose receipt or invoice was not emailed, print on the venue's receipt or invoice
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and they are recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Piece 5 still owes giving the difference back

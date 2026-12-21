@@ -188,7 +188,7 @@ it("saves None as no printer", async () => {
 });
 
 it.each([
-  ["printer.not_found", "That printer no longer exists"],
+  ["printer.not_found", "That printer no longer exists."],
   ["settings.out_of_date", "These settings changed elsewhere."],
   ["management.request_invalid", "The request contains invalid information."],
 ])("says what failed when the save is refused (%s), keeping the choice", async (code, words) => {
