@@ -55,13 +55,12 @@ export class InitialSetupScreen extends LitElement {
   @property() locale = "en-GB";
   @state() private moduleScreens: HTMLElement[] = [];
   @state() private unavailable = true;
-  @state() private proof?: "block-use" | "activation" | "node-key-reissue";
+  @state() private proof?: "block-use" | "activation";
   @state() private password = "";
   @state() private attempted = false;
   @state() private recovery = false;
   @state() private ready = new Set<string>();
   #generation = 0;
-  #draftRevision = 0;
   #resolve?: (value: string) => void;
   #reject?: (reason: unknown) => void;
   #scope?: DraftScope<string>;
@@ -144,30 +143,6 @@ export class InitialSetupScreen extends LitElement {
           const api: InitialSetupActions = {
             beforeSelection: this.flow?.beforeSelection,
             selectionFailed: this.flow?.selectionFailed,
-            reissueNodeKey: () =>
-              run(async () => {
-                const password = await this.#password("node-key-reissue");
-                current();
-                return this.session.reissueNodeKey(module, password);
-              }),
-            stageNodeKey: () =>
-              run(async () => {
-                const password = await this.#password("block-use");
-                current();
-                return this.session.stageNodeKey(module, password);
-              }),
-            registerRecoveryDocument: (value) =>
-              run(() => this.session.registerRecoveryDocument(module, value)),
-            confirmRecoveryDocument: (value) =>
-              run(async () => {
-                const revision = this.#draftRevision;
-                const password = await this.#password("activation");
-                current();
-                await this.session.confirmRecoveryDocument(module, value, password);
-                current();
-                if (revision !== this.#draftRevision) return;
-                this.ready = new Set([...this.ready, module]);
-              }),
             preparation: (proposal) => run(() => this.session.preparation(module, proposal)),
             candidates: (proposal, proof) =>
               run(async () => {
@@ -202,7 +177,7 @@ export class InitialSetupScreen extends LitElement {
           return contribution.create({ locale: this.locale, request: state, api });
         });
   }
-  async #password(purpose: "block-use" | "activation" | "node-key-reissue"): Promise<string> {
+  async #password(purpose: "block-use" | "activation"): Promise<string> {
     if (this.proof) throw { code: "setup.attempt_conflict" };
     this.password = "";
     this.attempted = false;
@@ -252,7 +227,6 @@ export class InitialSetupScreen extends LitElement {
           ? html`<p role="alert">${t.unavailable}</p>`
           : html`<section
               @initial-setup-changed=${() => {
-                ++this.#draftRevision;
                 this.ready = new Set();
               }}
             >
@@ -273,9 +247,7 @@ export class InitialSetupScreen extends LitElement {
         this.proof
           ? html`<section aria-label=${t.proof}>
               <h2>${t.proof}</h2>
-              <p>
-                ${this.proof === "block-use" ? t.block : this.proof === "node-key-reissue" ? t.reissue : t.activation}
-              </p>
+              <p>${this.proof === "block-use" ? t.block : t.activation}</p>
               <wt-input
                 data-test="owner-password"
                 name="setup-administrator-password"

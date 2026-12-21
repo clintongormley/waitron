@@ -1145,32 +1145,6 @@ describe("module preparation in the owned tab", () => {
     ]);
     expect(session.recoveryRequired).toBe(true);
   });
-  it.each([
-    ["registered", "recovery-document"],
-    ["kept", "recovery-document-kept"],
-  ])("refuses a recovery document the box did not report as %s", async (_, route) => {
-    const { session, requests } = create((path) =>
-      ends(path, "claim")
-        ? claim()
-        : ends(path, "reconfirm")
-          ? json({ reconfirmation: "proof" })
-          : json({ accepted: false }),
-    );
-    await session.open();
-    await session.claim(venue);
-    const reference = {
-      stageId: "stage",
-      inputDigest: "a".repeat(64),
-      bindingDigest: "b".repeat(64),
-      documentDigest: "c".repeat(64),
-    };
-    await expect(
-      route === "recovery-document"
-        ? session.registerRecoveryDocument("example-module", { ...reference, statement: {} })
-        : session.confirmRecoveryDocument("example-module", reference, "administrator password"),
-    ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
-    expect(requests.at(-1)!.path).toBe(`/setup-api/first-setup/${route}`);
-  });
   it("sends no confirmation after the tab's session is disposed during its password check", async () => {
     const reconfirmed = deferred<Response>(),
       started = deferred<void>();
