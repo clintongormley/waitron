@@ -11,6 +11,7 @@ import {
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
+import { applyTokens } from "@waitron/ui";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
@@ -917,6 +918,74 @@ describe("a corrective the confirmation said is emailed", () => {
       await flush(el);
       expect(listRefusal(el)).toBeNull();
       expect(firstRow().getBoundingClientRect().top).toBeLessThan(rowTop);
+    },
+  );
+
+  it.each([390, 1280])(
+    "at %i px the not-sent notice stays in view after closing a booking low on a scrolled list",
+    async (width) => {
+      await page.viewport(width, 900);
+      const others: Booking[] = Array.from({ length: 19 }, (_, i) => ({
+        ...ACME,
+        id: `bk-${i}`,
+        contactName: `Guest ${i}`,
+        bookingTime: `${String(12 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}:00`,
+        payments: [],
+      }));
+      const late: Booking = { ...ACME, bookingTime: "23:30:00", payments: [EMAILED_S4] };
+      const api = stubApi([...others, late], {
+        markNoShow: vi
+          .fn()
+          .mockResolvedValue({ correctives: [{ saleId: "sale-s4", emailed: false }] }),
+      });
+      // The dashboard shell's `.main` and `.body` in apps/dashboard/src/dashboard-app.ts.
+      const main = document.createElement("div");
+      main.style.cssText =
+        "height: 100vh; overflow-y: auto; container-type: size; --wt-table-max: calc(100cqb - 32px)";
+      const body = document.createElement("div");
+      body.style.padding = "16px";
+      main.append(body);
+      document.body.append(main);
+      onTestFinished(() => main.remove());
+      applyTokens(main);
+      const el = document.createElement("dashboard-bookings-screen") as BookingsScreen;
+      Object.assign(el, { api });
+      body.append(el);
+      await flush(el);
+      await flush(el);
+
+      const table = el.shadowRoot!.querySelector("wt-data-table");
+      const inner = table?.shadowRoot!.querySelector<HTMLElement>(".scroll");
+      for (const scroller of [main, inner])
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      await flush(el);
+      if (width === 390) {
+        await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
+        await page.getByRole("button", { name: "No-show", exact: true }).click();
+        await flush(el);
+      } else {
+        await userEvent.click(
+          el.shadowRoot!.querySelector<HTMLElement>('[data-test="no-show-bk-acme"]')!,
+        );
+        await flush(el);
+      }
+      await press(el, "Keep €40.00");
+      await vi.waitFor(() => expect(openDialog(el)).toBeNull());
+      await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
+      await flush(el);
+
+      for (const scroller of [main, inner])
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+      await flush(el);
+      const notice = listRefusal(el)!;
+      expect(notice.message).toBe("Corrected receipt: not sent");
+      expect(main.scrollTop).toBeGreaterThan(0);
+      const close = notice.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!;
+      const seen = main.getBoundingClientRect();
+      for (const box of [notice.getBoundingClientRect(), close.getBoundingClientRect()]) {
+        expect(box.top).toBeGreaterThanOrEqual(Math.max(seen.top, 0));
+        expect(box.bottom).toBeLessThanOrEqual(Math.min(seen.bottom, window.innerHeight));
+      }
     },
   );
 

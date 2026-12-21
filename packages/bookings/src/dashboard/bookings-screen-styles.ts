@@ -24,6 +24,9 @@ export const bookingsScreenStyles = css`
   }
   .close-notice {
     --wt-floating-refusal-position: static;
+    display: contents;
+  }
+  .close-notice > .list-refusal {
     margin-bottom: var(--wt-space-4);
   }
   .list {
