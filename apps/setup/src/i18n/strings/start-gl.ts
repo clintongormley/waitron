@@ -223,6 +223,4 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "server_fields.taxpayer_domicile": "Introduce o domicilio fiscal completo do negocio.",
   "server_fields.day_cutover":
     "Iso non é unha hora do día. Introduce unha entre as 00:00 e as 23:59, por exemplo as 04:00.",
-  "server_fields.series_code":
-    "Usa só letras, números e os caracteres / _ . e - (ata 21 caracteres).",
 };

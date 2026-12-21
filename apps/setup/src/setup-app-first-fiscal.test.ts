@@ -201,6 +201,28 @@ it("paints the first owner's secure connection link with the brand text colour",
   expect(getComputedStyle(link).color).toBe("rgb(7, 8, 9)");
 });
 
+it("returns to editable details after confirming an internal code refusal left no claim", async () => {
+  let refused = false;
+  const { app, requests } = await mount({
+    intercept(path) {
+      if (path.endsWith("/claim") && !refused) {
+        refused = true;
+        return Response.json(
+          { error: { code: "setup.request_invalid", params: { field: "fullSeriesCode" } } },
+          { status: 400 },
+        );
+      }
+    },
+  });
+  await liveVenue(app);
+  await expect.poll(() => claims(requests)).toHaveLength(1);
+  const form = await screen(app, "venue");
+  expect(form).toHaveProperty("errorMessage", "The box rejected the details.");
+  emit(app, "setup-advance");
+  await screen(app, "cert");
+  expect(claims(requests)).toHaveLength(2);
+});
+
 it("sends a venue detail the claim refuses back under the field it names, and Next claims again", async () => {
   let refusals = 0;
   const { app, requests } = await mount({

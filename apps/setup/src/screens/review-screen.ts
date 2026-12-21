@@ -198,6 +198,7 @@ export class SetupReviewScreen extends LitElement {
                         class="row-edit"
                         variant="ghost"
                         data-test="edit-cert"
+                        aria-label=${`${t("review.edit")} ${t("review.cert")}`}
                         @click=${() => dispatchSetupGoto(this, "cert")}
                         >${t("review.edit")}</wt-button
                       >
