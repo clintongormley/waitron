@@ -1110,7 +1110,10 @@ receiving party's next numbers. To put two bills together, open the bill that sh
 other and choose **Merge bills**. The receiving bill can have taken a part payment; the bill you
 add must have no payments. If the bill you add is set for a full invoice to a customer the
 receiving bill does not name, the till asks first: choose the customer the merged bill is invoiced
-to, or **Do not merge**. If you move the table's last bill away, the till stays at the table with a
+to, or **Do not merge**. If the bill you add has discounted dishes and the receiving bill already
+has a percentage off the whole bill, the till asks first: **Keep** leaves their discounts on and
+takes the percentage off on top, **Discard** takes their discounts off so only the receiving bill's
+percentage applies, and **Do not merge** changes nothing. If you move the table's last bill away, the till stays at the table with a
 fresh empty bill.
 
 If unsent orders block **Join tables**, **Move to another table**, **Move this bill** or **Merge bills**,
@@ -1344,9 +1347,15 @@ is left, the bill is paid in full and its invoice is issued.
 If a bill is set for a full invoice and you move every dish to a bill that does not name the same
 customer, the till asks first: choose the customer the dishes are invoiced to, or **Do not move**.
 
-If the move is refused because a card payment or refund is
-still going through on the bill you chose, or because that bill was presented or paid in the
-meantime, the till names that bill before the reason, such as **Bill 2: This bill is closed**. If
+If the dishes you move are discounted and the bill you chose already has a percentage off the whole
+bill, the till asks first: **Keep** leaves their discounts on and takes the percentage off on top,
+**Discard** takes their discounts off so only that bill's percentage applies, and **Do not move**
+changes nothing.
+
+If the move is refused because of the bill you chose or another bill, for example a card payment or
+refund still going through on it, or the bill you chose being presented or paid in the meantime, the
+till names that bill before the reason, such as **Bill 2: This bill is closed**, or **Another bill**
+when it is at another table. If
 someone else has unsent dishes on either bill, choose **Take over draft** in the message.
 Choose **Review** to check your dishes and destination, then choose **Move** again.
 
