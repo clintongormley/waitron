@@ -252,6 +252,18 @@ describe("closing a booking that holds a waiting payment", () => {
       ],
       "The guest is emailed a corrected receipt.",
     ],
+    [
+      [
+        { ...S4, correctiveGoes: "email" as const },
+        { ...FULL, correctiveGoes: "email" as const },
+      ],
+      "The guest is emailed a corrected receipt and a corrected invoice.",
+    ],
+    [[S4, FULL], "The corrected receipt and invoice are in Find a bill on the till."],
+    [
+      [{ ...S4, correctiveGoes: "email" as const }, FULL],
+      "The corrected receipt and invoice are in Find a bill on the till.",
+    ],
   ])("says once how the corrected document reaches the guest (%#)", async (payments, line) => {
     const el = await mount(stubApi([{ ...ACME, payments }]));
     await click(el, "no-show-bk-acme");

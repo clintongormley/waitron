@@ -91,12 +91,18 @@ function paidLine(payments: readonly BookingPayment[], name: string, amount: str
   return tf(key, { name, amount });
 }
 
+/** Which corrected documents the payments make: receipts, invoices, or both. */
+function documentsKind(payments: readonly BookingPayment[]): "ticket" | "full" | "both" {
+  const kinds = new Set(payments.map((p) => p.kind));
+  return kinds.size > 1 ? "both" : kinds.has("full") ? "full" : "ticket";
+}
+
 /** How the corrected documents reach the guest: emailed only when every one is. */
 function quietLine(payments: readonly BookingPayment[]): string {
-  const full = payments.every((p) => p.kind === "full");
+  const kind = documentsKind(payments);
   if (payments.every((p) => p.correctiveGoes === "email"))
-    return t(full ? "payment.quiet_emailed_full" : "payment.quiet_emailed_ticket");
-  return t(full ? "payment.quiet_find_bill_full" : "payment.quiet_find_bill_ticket");
+    return t(`payment.quiet_emailed_${kind}`);
+  return t(`payment.quiet_find_bill_${kind}`);
 }
 
 /**
