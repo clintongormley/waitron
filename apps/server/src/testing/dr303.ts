@@ -4,7 +4,7 @@ import type { Decimal } from "@waitron/shared";
 // serializer's own `formatNumericField` (nor any `@waitron/reporting` import), so a bug in that
 // serializer cannot mask itself.
 
-/** Box 27's fixed 0-based byte offset + length on página 1. */
+/** Box 27's fixed 0-based byte offset + length on page 1. */
 export const BOX_27 = { offset: 1023, len: 17 } as const;
 
 /**

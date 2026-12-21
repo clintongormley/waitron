@@ -186,6 +186,154 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "checks translated venue details and the normalized spelling of an accented name",
     findings: 18,
   },
+  "apps/server/scripts/cloud-translation-vectors.ts": {
+    reason: "Catalan and Spanish house style in the shared Cloud translation examples",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/allocation.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
+  "apps/server/scripts/demo-seed/data-set.test.ts": {
+    reason: "translated demo menu, department and counter names",
+    findings: 8,
+  },
+  "apps/server/scripts/demo-seed/seed-floor.test.ts": {
+    reason: "seeded Spanish floor style and department name",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed-menus.test.ts": {
+    reason: "Spanish menu descriptions and serving labels from the demo",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed-names.test.ts": {
+    reason: "regional product and province names in the demo",
+    findings: 4,
+  },
+  "apps/server/scripts/demo-seed/seed-option-lists.test.ts": {
+    reason: "Spanish customer prompt in the option list",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/seed-sales.dated.test.ts": {
+    reason: "Spanish operation description in the dated demo sale",
+    findings: 1,
+  },
+  "apps/server/scripts/demo-seed/seed-sales.golden.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 51,
+  },
+  "apps/server/scripts/demo-seed/seed-sales.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 5,
+  },
+  "apps/server/scripts/demo-seed/seed.integration.test.ts": {
+    reason: "Spanish table label and side selection prompt in the demo",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed.regional.test.ts": {
+    reason: "regional dish name in the seeded menu",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/seed.test.ts": {
+    reason: "official holiday and province names",
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/testing/madrid-semantics.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 2,
+  },
+  "apps/server/scripts/demo-seed/testing/spanish-practice-sales.golden.json": {
+    reason: "Spanish practice sale records compared against the fixed Madrid reference",
+    findings: 1953,
+  },
+  "apps/server/scripts/dev-setup.test.ts": {
+    reason: "Veri*Factu issuer column and regional demo dish",
+    findings: 5,
+  },
+  "apps/server/scripts/fingerprint-refusal.test.ts": {
+    reason: "Veri*Factu record builder, fingerprint and date fields",
+    findings: 9,
+  },
+  "apps/server/scripts/receipt-look.test.ts": {
+    reason: "printed Spanish invoice heading",
+    findings: 1,
+  },
+  "apps/server/scripts/restore-allocation.test.ts": {
+    reason: "Veri*Factu registration and installation fields",
+    findings: 4,
+  },
+  "apps/server/scripts/throwaway-venue.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
+  "apps/server/src/testing/deferred-close-fixture.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 10,
+  },
+  "apps/server/src/testing/dormant-contract.ts": {
+    reason: "Veri*Factu software and installation identifiers",
+    findings: 4,
+  },
+  "apps/server/src/testing/order-venue.ts": {
+    reason: "loose sale label checked by the order and transaction receipt suites",
+    findings: 2,
+  },
+  "apps/server/src/testing/party-venue.ts": {
+    reason: "beer lookup key used by party and device tests and its Spanish receipt name",
+    findings: 2,
+  },
+  "apps/server/src/testing/venue-fixtures.ts": {
+    reason: "Spanish default operation description used by the venue fixtures",
+    findings: 1,
+  },
+  "apps/server/src/testing/zone-process-child.ts": {
+    reason: "Veri*Factu row decoding, record fields and fingerprint check",
+    findings: 18,
+  },
+  "apps/server/test/account-email-output.ts": {
+    reason: "exact Spanish account email subjects, plain text and HTML",
+    findings: 9,
+  },
+  "apps/server/test/attendance-export-fixture.ts": {
+    reason: "Spanish attendance report text and multibyte names in exported documents",
+    findings: 12,
+  },
+  "apps/server/test/cloud-translation-vector.json": {
+    reason: "signed translation examples shared with Cloud",
+    findings: 4,
+  },
+  "apps/server/test/hour-recovery-host.ts": {
+    reason: "Veri*Factu records, submission states and fingerprints after recovery",
+    findings: 16,
+  },
+  "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
+    reason: "Spanish booking validation messages",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/alert-messages.test.ts": {
+    reason: "translated alert fallback and localised time zone names",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/date-format.test.ts": {
+    reason: "Spanish dates and Spanish and Catalan time zone names",
+    findings: 3,
+  },
+  "packages/dashboard-kit/src/table-strings.test.ts": {
+    reason: "Spanish empty table message and locale fallback",
+    findings: 3,
+  },
+  "packages/layouts/src/theme-store.test.ts": {
+    reason: "accented case folding and Unicode normalisation of layout names",
+    findings: 5,
+  },
+  "packages/module/src/personal-data.test.ts": {
+    reason: "non-ASCII export filename rejection",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-combobox.test.ts": {
+    reason: "accent-insensitive search and Spanish alphabetical order",
+    findings: 14,
+  },
   "apps/server/src/upgrade-sale.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 3,

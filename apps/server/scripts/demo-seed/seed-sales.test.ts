@@ -51,26 +51,26 @@ const suite = useVenueDb({
 const PRODUCTS: SeedSalesProduct[] = [
   {
     id: "p-general",
-    name: "Solomillo",
-    customerName: { [LOCALE]: "Solomillo" },
+    name: "Sirloin",
+    customerName: { [LOCALE]: "Sirloin" },
     unitPrice: "18.50",
   },
   {
     id: "p-reduced",
-    name: "Pan de la casa",
-    customerName: { [LOCALE]: "Pan de la casa" },
+    name: "House bread",
+    customerName: { [LOCALE]: "House bread" },
     unitPrice: "2.40",
   },
   {
     id: "p-super",
-    name: "Leche",
-    customerName: { [LOCALE]: "Leche" },
+    name: "Milk",
+    customerName: { [LOCALE]: "Milk" },
     unitPrice: "1.30",
   },
   {
     id: "p-zero",
-    name: "Agua",
-    customerName: { [LOCALE]: "Agua" },
+    name: "Water",
+    customerName: { [LOCALE]: "Water" },
     unitPrice: "1.00",
   },
 ];
@@ -80,16 +80,16 @@ const PRODUCTS: SeedSalesProduct[] = [
 const CENT_SPLIT_PRODUCTS: SeedSalesProduct[] = [
   {
     id: "p-reduced-split",
-    name: "Tostada",
-    customerName: { [LOCALE]: "Tostada" },
+    name: "Toast",
+    customerName: { [LOCALE]: "Toast" },
     unitPrice: "5.00",
   },
 ];
 const CENT_SPLIT_DELI_PRODUCTS: SeedSalesDeliProduct[] = [
   {
     id: "p-general-split",
-    name: "Refresco",
-    customerName: { [LOCALE]: "Refresco" },
+    name: "Soft drink",
+    customerName: { [LOCALE]: "Soft drink" },
     unitPrice: "2.10",
     takeawayVatRate: "21.00",
   },
@@ -106,8 +106,8 @@ const DELI_PRODUCTS: SeedSalesDeliProduct[] = [
   },
   {
     id: "p-deli-ham",
-    name: "Jamón",
-    customerName: { [LOCALE]: "Jamón" },
+    name: "Ham",
+    customerName: { [LOCALE]: "Ham" },
     unitPrice: "12.00",
     takeawayVatRate: "10.00",
   },
@@ -382,8 +382,8 @@ describe("seedSales", () => {
     };
     const ham: SeedSalesDeliProduct = {
       id: "p-ham",
-      name: "Jamón",
-      customerName: { [LOCALE]: "Jamón" },
+      name: "Ham",
+      customerName: { [LOCALE]: "Ham" },
       unitPrice: "12.00",
       takeawayVatRate: "10.00",
     };
@@ -400,11 +400,11 @@ describe("seedSales", () => {
         .select({ saleId: saleLines.saleId, name: saleLines.name, vatRate: saleLines.vatRate })
         .from(saleLines),
     );
-    const deliSales = new Set(lines.filter((line) => line.name === "Jamón").map((l) => l.saleId));
+    const deliSales = new Set(lines.filter((line) => line.name === "Ham").map((l) => l.saleId));
     expect(deliSales.size).toBeGreaterThan(0);
     const rateOf = (line: (typeof lines)[number]) => Number(line.vatRate);
-    expect(lines.filter((line) => line.name === "Jamón").map(rateOf)).toEqual(
-      lines.filter((line) => line.name === "Jamón").map(() => 1000),
+    expect(lines.filter((line) => line.name === "Ham").map(rateOf)).toEqual(
+      lines.filter((line) => line.name === "Ham").map(() => 1000),
     );
     const colaInDeli = lines.filter((line) => line.name === "Cola" && deliSales.has(line.saleId));
     expect(colaInDeli.length).toBeGreaterThan(0);

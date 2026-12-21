@@ -245,7 +245,6 @@ describe("demo data sets", () => {
         required: ["ca-ES-valencia", "es"],
       },
     ],
-    // A Coruña
     ["15", { defaultLanguage: "gl", languages: ["gl", "es", "en"], required: ["gl", "es"] }],
   ])("gives a demo in %s these content languages", (area, expected) => {
     expect(demoContentLanguages({ country: "ES", area })).toEqual(expected);

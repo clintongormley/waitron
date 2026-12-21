@@ -518,7 +518,7 @@ export async function pricedInZone(
   price: string,
 ): Promise<string> {
   return inTx(v, async (tx) => {
-    const menu = await createMenu(tx, { name: `Precios ${randomUUID().slice(0, 8)}` });
+    const menu = await createMenu(tx, { name: `Prices ${randomUUID().slice(0, 8)}` });
     const offer = await addProductToMenu(tx, {
       menuId: menu.id,
       productId: v.productId(productName),
