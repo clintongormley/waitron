@@ -44,3 +44,23 @@ it("applies the current permission to a station with no saved choice", () => {
   expect(choices.resolve(scope, [station], false)[0]?.role).toBe("watch");
   expect(choices.resolve(scope, [station], true)[0]?.role).toBe("control");
 });
+
+it("keeps a visible station when all remaining stations were switched off", () => {
+  const settings = new StationScreenSettings();
+  settings.resolve(null, [station, prep], true);
+  settings.choose("prep", "off");
+  expect(settings.resolve(null, [prep], false)).toEqual([{ station: prep, role: "watch" }]);
+  expect(settings.resolve(null, [station, prep], true).map(({ role }) => role)).toEqual([
+    "control",
+    "off",
+  ]);
+});
+
+it("falls back to station permissions when saved choices are not a list", () => {
+  const key = kitchenDeviceStorageKey("stationSettings", scope)!;
+  onTestFinished(() => localStorage.removeItem(key));
+  localStorage.setItem(key, "{}");
+  expect(new StationScreenSettings().resolve(scope, [station], false)).toEqual([
+    { station, role: "watch" },
+  ]);
+});

@@ -461,6 +461,24 @@ it("keeps the folded count on the dish sheet and lets Options remove and restore
   ]);
 });
 
+it("adds a portion to a folded group without changing the following dish", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.addProduct(flan, "1");
+  await el.updateComplete;
+  await userEvent.click(fold(el)!);
+  await userEvent.click(familyRow(el)!);
+  const basket = familyRow(el)!.closest("till-basket")!;
+  const stepper = basket.querySelector<WtStepper>("[data-draft-open] wt-stepper")!;
+  await userEvent.click(stepper.renderRoot.querySelector<HTMLElement>('[data-step="1"]')!);
+  expect(draft.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+    ["Beer", "1"],
+    ["Beer", "1"],
+    ["Beer", "1"],
+    ["Beer", "1"],
+    ["Flan", "1"],
+  ]);
+});
+
 it("keeps the quantity sheet with the remaining dish when a folded group drops to one", async () => {
   const { el } = await mount();
   const draft = store(el);

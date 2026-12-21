@@ -2625,6 +2625,75 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("reads a booking removal for the named booking and time without a target table", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(null));
+    await new TillApi("", fetchStub).getMoveBooking("t4", "20:30", undefined, "b 1");
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/tables/t4/move-booking?time=20%3A30&takeOff=true&bookingId=b+1",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("reads the draft preview for the selected bill and forwards cancellation", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ lines: [] }));
+    const signal = new AbortController().signal;
+    await new TillApi("", fetchStub).getDraftPreview("p1", "b2", { signal });
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/parties/p1/bills/b2/draft-preview",
+      expect.objectContaining({ method: "GET", signal }),
+    );
+  });
+
+  it("posts a save-only Counter round with its submission and revision", async () => {
+    const saved = { id: "wo", status: "placed", revision: 3 };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(saved));
+    const request = {
+      saveOnly: true,
+      submissionId: "save",
+      revision: 2,
+      expectedEdit: null,
+      lines: [],
+    };
+    expect(await new TillApi("", fetchStub).sendCounterRound("wo", request)).toEqual(saved);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/working-orders/wo/rounds",
+      expect.objectContaining({ method: "POST", body: JSON.stringify(request) }),
+    );
+  });
+
+  it("keeps an empty control selection distinct from omitted stations and repeats watched IDs", async () => {
+    const fetchStub = vi.fn().mockResolvedValueOnce(jsonResponse({ stations: [] }));
+    await new TillApi("", fetchStub).getDeviceStationScreen({
+      control: [],
+      watch: ["hot", "cold"],
+    });
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/device/station-screen?control=&watch=hot&watch=cold",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("reads only the selected watch stations and returns the kitchen counts by station", async () => {
+    const board = {
+      board: { held: [], toFire: [], inProgress: [], ready: [], overview: [] },
+      stations: [],
+      zones: null,
+    };
+    const counts = { hot: 2, cold: 0 };
+    const fetchStub = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(board))
+      .mockResolvedValueOnce(jsonResponse(counts));
+    const api = new TillApi("", fetchStub);
+    const signal = new AbortController().signal;
+    expect(await api.getDeviceStationWatchBoard(["hot", "cold"], { signal })).toEqual(board);
+    expect(await api.getKitchenEntryCounts({ signal })).toEqual(counts);
+    expect(fetchStub.mock.calls.map(([url, init]) => [url, init.method, init.signal])).toEqual([
+      ["/api/device/station-watch-board?stationId=hot&stationId=cold", "GET", signal],
+      ["/api/kitchen/entry-counts", "GET", signal],
+    ]);
+  });
+
   it("getStationQueue and getDeviceStationScreen hand a caller's abort signal to fetch", async () => {
     const fetchStub = vi.fn<typeof fetch>(async () => jsonResponse({ items: [], notices: [] }));
     const api = new TillApi("", fetchStub);
