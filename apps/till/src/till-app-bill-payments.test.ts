@@ -1429,6 +1429,14 @@ describe("till-app: the three ways to pay part of a bill", () => {
         expect(
           text(result()!.shadowRoot!.querySelector('[slot="footer"] [slot="message"]')),
         ).toContain(t("first_read.failed"));
+        const later = "2026-12-16T19:19:00.000Z";
+        getBillBalance.mockResolvedValue({
+          ...balance,
+          payments: [{ ...earlier, readerCheckedAt: later }, paid],
+        });
+        stream.event("ready");
+        await expect.poll(() => text(warning)).toContain(clockTime(Date.parse(later)));
+        expect(result()!.shadowRoot!.textContent).toContain(t("first_read.failed"));
         check()!.click();
         await flush(el);
         expect(checkBillReaderPayment).toHaveBeenCalledWith(
@@ -1452,6 +1460,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         expect(text(result()!.querySelector('[role="status"]'))).toContain(
           "The earlier card of €125.00 was charged.",
         );
+        expect(text(result()!.querySelector('[role="status"]'))).toContain("tip €5.00");
       }
       const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
       await flush(el);
@@ -8601,6 +8610,11 @@ describe("till-app: a bill payment on the card reader", () => {
         await vi.waitFor(() => expect(printPaymentSlip).toHaveBeenCalledWith("wo-4", payment.id));
       } else if (state === "short") {
         expect(text(screen)).toContain("€30.00");
+        const line = screen.querySelector('[slot="result"]')!;
+        expect(getComputedStyle(line).textAlign).toBe("center");
+        expect(getComputedStyle(line).color).toBe(
+          getComputedStyle(screen.querySelector(".receipt-status")!).color,
+        );
         expect(text(screen.querySelector("[data-pay-outstanding]"))).toContain("€10.00");
       } else if (state === "covered") expect(text(screen)).not.toContain("still owed");
       else if (state === "tip") {

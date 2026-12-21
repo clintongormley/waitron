@@ -96,14 +96,18 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
   let active: EarlierCards | undefined;
   let stop: (() => void) | undefined;
   let generation = 0;
-  const state = { checking: null as string | null, failed: false, check: (id: string) => read(id) };
+  const state = {
+    checking: null as string | null,
+    failed: null as string | null,
+    check: (id: string) => read(id),
+  };
   function close() {
     generation++;
     stop?.();
     stop = undefined;
     active = undefined;
     state.checking = null;
-    state.failed = false;
+    state.failed = null;
   }
   async function read(id?: string) {
     const source = active;
@@ -113,6 +117,7 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
     const current = ++generation;
     if (id) {
       state.checking = id;
+      state.failed = null;
       host.requestUpdate();
     }
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -139,10 +144,11 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
         )
           source.counted = remaining.submissionId;
         source.onBalance?.(next);
-        state.failed = false;
-      } else if (id) state.failed = true;
+        if (state.failed && !waitingCards(source).some((p) => p.submissionId === state.failed))
+          state.failed = null;
+      } else if (id) state.failed = id;
     } catch {
-      if (current === generation && id) state.failed = true;
+      if (current === generation && id) state.failed = id;
     } finally {
       limit.done();
       if (current === generation) {

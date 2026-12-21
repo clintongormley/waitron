@@ -97,6 +97,7 @@ interface SettlementActions {
 type BillsStatus = "loading" | "ready" | "failed";
 
 export interface PaidTable {
+  backLabel?: string;
   table: string;
   bill: string;
   next?: PartyBill;

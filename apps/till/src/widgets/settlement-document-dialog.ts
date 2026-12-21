@@ -40,6 +40,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) earlierCards?: EarlierCards;
   readonly #earlier = followEarlierCards(this);
 
+  #lateCharge(amount: string, tip: string) {
+    return html`<p class="receipt-status">
+      ${fill(t("bill_pay.late_received"), { amount })}
+      ${tip === "0.00" ? nothing : html`<br />${fill(t("paid.items_tip"), { amount: formatMoney(tip, currentLocale()) })}`}
+    </p>`;
+  }
+
   #cardAnswer(checkAtFoot: boolean) {
     const cards = this.earlierCards;
     if (!cards) return nothing;
@@ -60,11 +67,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       <div slot="receipt" class="paid-receipt" role="status">
         ${balance.payments
           .filter((p) => p.state === "received" && cards.choices?.get(p.submissionId) === "replace")
-          .map(
-            (p) =>
-              html`<p class="receipt-status">
-                ${fill(t("bill_pay.late_received"), { amount: formatMoney(moneyPlus(p.applied, p.tip), currentLocale()) })}
-              </p>`,
+          .map((p) =>
+            this.#lateCharge(formatMoney(moneyPlus(p.applied, p.tip), currentLocale()), p.tip),
           )}
       </div>
       ${overpaidOf(balance) === null ? nothing : billPayBalance(balance)}
@@ -554,7 +558,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       : counter !== undefined
         ? t("paid.counter_back")
         : next === undefined
-          ? back
+          ? (this.paidTable?.backLabel ?? back)
           : fill(t("paid.pay_bill"), { bill: billLabel(next) });
     const tableBalance =
       next === undefined || continuingItems
@@ -602,8 +606,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
               </div>
             </wt-amount-block>`
           : failed || short
-            ? html`<div slot="result">
-                ${!failed ? fill(t("bill_pay.late_received"), { amount }) : nothing}
+            ? html`<div slot="result" class="paid-receipt">
+                ${!failed ? this.#lateCharge(amount, counted.tip) : nothing}
               </div>`
             : nothing
       }

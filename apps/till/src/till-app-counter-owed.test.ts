@@ -800,6 +800,15 @@ it.each(["decline", "charged", "unread", "covered"] as const)(
       const paid = result();
       expect(text(paid ?? null)).toContain("€60.52 by card");
       expect(text(paid!)).toContain(t("bill_pay.counted_pending"));
+      if (charged) {
+        setLocale("es");
+        el.requestUpdate();
+        await flush(el, 5);
+        expect(text(paid!.shadowRoot!.querySelector("[data-pay-next]"))).toBe(
+          t("paid.counter_back"),
+        );
+        setLocale("en");
+      }
       paid!.shadowRoot!.querySelector<HTMLElement>("[data-pay-rest]")!.click();
       await flush(el, 10);
       if (settles) {

@@ -393,7 +393,10 @@ export class TillPayViews {
       paidTable: {
         ...this.options.settlement().view(),
         ...(document.surface === "counter" && document.earlierCards?.counted
-          ? { table: t(document.found ? "find_bill.title" : "tab.counter") }
+          ? {
+              table: t(document.found ? "find_bill.title" : "tab.counter"),
+              backLabel: document.found ? undefined : t("paid.counter_back"),
+            }
           : {}),
       },
       counterPaid,
