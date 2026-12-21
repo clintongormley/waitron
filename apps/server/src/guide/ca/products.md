@@ -167,7 +167,8 @@ Els productes que has marcat tu s’eliminen amb qualsevol de les dues opcions.
 
 Tria el quadrat de color d’una categoria, tria un color de la paleta o **Hereta**, i tria **Desa**.
 Fes servir el quadrat del costat del nom quan afegeixes o canvies el nom d’una categoria. Tria el quadrat del costat de
-**Tots els productes** per definir el color per defecte del local.
+**Tots els productes** per definir el color per defecte del local. Per triar el color d’una categoria en una
+pestanya nova, fes Ctrl+clic al seu quadrat (Ordre+clic en un Mac).
 
 On es prepara el plat es decideix a la graella de rutes, a la pestanya **Rutes** d’**Estacions
 de preparació**. Decideix primer la fila del mateix producte, després la fila de la seva categoria i la de cada categoria
