@@ -7,7 +7,7 @@ import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { CounterListRefresh } from "./counter-list-refresh.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { FoundBillReopen } from "./found-bill-reopen.js";
-import { foundBillEdit, partPaidTableBill } from "../state/bill-edit.js";
+import { foundBillEdit, owingTableBill } from "../state/bill-edit.js";
 import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
 import type { CustomerChangeFlow } from "../customer-change-flow.js";
 import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
@@ -700,6 +700,7 @@ export class FoundBillOpening {
         restored.length > 0 ||
         row.collectionStatus !== null ||
         pending !== undefined ||
+        (row.pendingReader && h.readerOnly(row.workingOrderId)) ||
         (presentedWithoutCounter && !row.pendingReader)
       ) {
         if (pending === undefined && h.paymentsPaused()) return;
@@ -721,26 +722,22 @@ export class FoundBillOpening {
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }
-      if (row.pendingReader || partPaidTableBill(row)) {
+      if (row.pendingReader || owingTableBill(row)) {
+        const panel = row.pendingReader || row.state === "unpaid";
         await h
           .paymentChecks()
-          .openBillPaying(
-            row.pendingReader ? "whole" : "contribution",
-            [],
-            row.pendingReader ? undefined : row.stillOwed,
-            {
-              surface: "counter",
-              billId: row.workingOrderId,
-              visit: session,
-              printed: row.invoiceNumber !== null,
-              ...(row.pendingReader ? { counterPayPanel: true } : { startAtAmount: true }),
-              found: {
-                expectedEdit: foundBillEdit(row),
-                label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
-                invoice: row,
-              },
+          .openBillPaying(panel ? "whole" : "contribution", [], panel ? undefined : row.stillOwed, {
+            surface: "counter",
+            billId: row.workingOrderId,
+            visit: session,
+            printed: row.invoiceNumber !== null,
+            ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
+            found: {
+              expectedEdit: foundBillEdit(row),
+              label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+              invoice: row,
             },
-          );
+          });
         return;
       }
       if (row.partyId !== null) {

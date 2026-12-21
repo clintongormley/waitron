@@ -569,6 +569,8 @@ export class BillPaymentChecks {
         : this.host.copiedBills.goOn(billId, order.surface, here);
     if (going !== true && !(await going)) return null;
     if (this.billPaying !== null) return null;
+    // The amount keypad hides Check again. Only the balance tells us about a reserved share.
+    const waitForBalance = order.found && order.startAtAmount && !pending && !out;
     const open: BillPaying = {
       id: ++this.#billPays,
       openingRefund: liveRefund,
@@ -580,7 +582,7 @@ export class BillPaymentChecks {
               ?.invoiceNumber !== undefined
           : this.host.counterStoredInvoice()?.orderId === billId &&
             this.host.counterStoredInvoice()?.invoiced === true),
-      way,
+      way: waitForBalance ? "whole" : way,
       amount: amount ?? "",
       lines,
       balance: this.host.billBalance()?.workingOrderId === billId ? this.host.billBalance() : null,
@@ -604,7 +606,11 @@ export class BillPaymentChecks {
       const now = this.actions.billPayingNow(open.id);
       return now !== null && !now.busy && !this.billPayLocked(now);
     });
-    await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    const balance = await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    if (waitForBalance && balance?.reserved === "0.00") {
+      const now = this.actions.billPayingNow(open.id);
+      if (now?.balance === balance && !now.busy && !now.asked) this.billPaying = { ...now, way };
+    }
     return open;
   }
 }

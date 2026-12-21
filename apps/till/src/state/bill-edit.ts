@@ -38,14 +38,15 @@ export function foundBillEdit(row: {
   return expectedEditOf(row.edit);
 }
 
-/** Its table may be finished, so a printed table bill holding a payment is paid from Find a bill. */
-export function partPaidTableBill(
-  row: Pick<BillRow, "partyId" | "orderStatus" | "invoiceNumber" | "state">,
+/** A reader holding only part of the debt can leave an issued bill marked unpaid. */
+export function owingTableBill(
+  row: Pick<BillRow, "partyId" | "orderStatus" | "invoiceNumber" | "state" | "stillOwed">,
 ): boolean {
   return (
     row.partyId !== null &&
     row.orderStatus === "placed" &&
     row.invoiceNumber !== null &&
-    row.state === "part-paid"
+    row.stillOwed !== "0.00" &&
+    (row.state === "unpaid" || row.state === "part-paid")
   );
 }

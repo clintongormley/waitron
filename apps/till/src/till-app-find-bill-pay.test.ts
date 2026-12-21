@@ -10,6 +10,7 @@ import { page, userEvent } from "vitest/browser";
 import {
   billOf,
   cardPaymentOf,
+  cash,
   choosePayMethod,
   closeBillPay,
   dialog,
@@ -235,9 +236,14 @@ async function findBill(
   tillOver: Record<string, unknown> = {},
   {
     smallScreen = false,
+    listOnly = false,
     boxBalance,
     ...apiOver
-  }: Record<string, unknown> & { smallScreen?: boolean; boxBalance?: BillBalance } = {},
+  }: Record<string, unknown> & {
+    smallScreen?: boolean;
+    listOnly?: boolean;
+    boxBalance?: BillBalance;
+  } = {},
 ) {
   const { box, posts } = boxAnswering(answers, boxBalance);
   const api = stubApi({
@@ -259,7 +265,7 @@ async function findBill(
   await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
-  await reopen(el);
+  if (!listOnly) await reopen(el);
   return { el, api, posts };
 }
 
@@ -431,7 +437,7 @@ it("checks directly from the Find a bill window without sending a second charge"
 });
 
 it("a reader timeout marks the bill: the window, also once reopened from Find a bill, says the card reader did not answer, and the next Check again looks up the same submission", async () => {
-  const { el, posts } = await findBill([
+  const { el, api, posts } = await findBill([
     () => readerAnswer("timeout"),
     () => receivedCard("reader"),
   ]);
@@ -445,6 +451,11 @@ it("a reader timeout marks the bill: the window, also once reopened from Find a 
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
 
+  vi.mocked(api.getFindBill).mockResolvedValue({
+    ...found,
+    collectionStatus: null,
+    pendingReader: true,
+  });
   await reopen(el);
 
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
@@ -3270,6 +3281,76 @@ it.each([
       await vi.waitFor(() => expect(ticket(el)).toBeNull());
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeTruthy();
     }
+  },
+);
+
+it.each(["unpaid", "part-paid"] as const)(
+  "on a fresh till and after Back, a %s issued table bill with a pending reader share checks the original payment",
+  async (state) => {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.00", entry: "reader" });
+    const paid = state === "part-paid" ? "20.00" : "0.00";
+    const row = {
+      ...found,
+      state,
+      paid,
+      collectionStatus: null,
+      total: state === "part-paid" ? "140.00" : "120.00",
+      stillOwed: "120.00",
+    };
+    const balance = {
+      ...owing,
+      total: row.total,
+      received: paid,
+      reserved: "60.00",
+      outstanding: "60.00",
+      payments: [payment],
+    };
+    const checkBillReaderPayment = vi
+      .fn()
+      .mockResolvedValue({ outcome: "pending", payment, balance });
+    const takeBillPayment = vi.fn();
+    const previewBillPayment = vi.fn().mockResolvedValue(cash(balance.outstanding, "0.00"));
+    const { el, posts } = await findBill(
+      [],
+      {},
+      {
+        listOnly: true,
+        previewBillPayment,
+        getFindBill: vi.fn().mockResolvedValue(row),
+        listBills: vi.fn().mockResolvedValue(listPage([row])),
+        boxBalance: balance,
+        checkBillReaderPayment,
+        takeBillPayment,
+      },
+    );
+    const open = async () => {
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+      const check = () =>
+        dialog(el)?.shadowRoot?.querySelector<HTMLElement>("[data-check-pending]");
+      await vi.waitFor(() => expect(check()).toBeTruthy());
+      expect(previewBillPayment).toHaveBeenLastCalledWith(
+        row.workingOrderId,
+        expect.objectContaining({ kind: "share", shareOf: 1 }),
+        expect.anything(),
+      );
+      expect(
+        dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay-amount]")?.textContent?.trim(),
+      ).toBe(money("60.00"));
+      return check()!;
+    };
+    await open();
+    await closeBillPay(el);
+    (await open()).click();
+    await vi.waitFor(() =>
+      expect(checkBillReaderPayment).toHaveBeenCalledWith(
+        row.workingOrderId,
+        payment.submissionId,
+        expect.anything(),
+      ),
+    );
+    await flush(el);
+    expect(takeBillPayment).not.toHaveBeenCalled();
+    expect(posts).toEqual([]);
   },
 );
 
