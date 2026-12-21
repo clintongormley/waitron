@@ -110,6 +110,7 @@ export class OrderDestination extends LitElement {
   #sameDish(was: OrderLine, line: OrderLine) {
     const original = toDraftLineInput(was);
     const current = toDraftLineInput(line);
+    original.noMerge = current.noMerge;
     return (
       compareDecimal(decimal(was.quantity), decimal(line.quantity)) === 0 &&
       lineKey(original) === lineKey(current)
@@ -286,7 +287,10 @@ export class OrderDestination extends LitElement {
             .flatMap((l) => l.extras ?? [])
             .find((x) => x.productId === e.extraId);
           this.refusal = extra
-            ? fill(t("floor.destination_extra"), { extra: extra.name })
+            ? fill(t(tableId ? "floor.destination_extra" : "floor.counter_extra"), {
+                extra: extra.name,
+                dish: lineProductName(line.product),
+              })
             : t("place.error");
           return;
         }

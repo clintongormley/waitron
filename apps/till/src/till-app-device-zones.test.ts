@@ -1444,11 +1444,12 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
-  it.each(["room", "garden", null, "lost", "unplaced", "elsewhere"] as const)(
+  it.each(["room", "garden", "missing", null, "lost", "unplaced", "elsewhere"] as const)(
     "starts Menu in a room with multiple counters (start %s)",
     async (scenario) => {
       const refused = scenario === "unplaced" || scenario === "elsewhere";
-      const start = scenario === "lost" || refused ? null : scenario;
+      const start =
+        scenario === "lost" || refused ? null : scenario === "missing" ? "garden" : scenario;
       await pageAt(1180, 820);
       onTestFinished(resetPage);
       const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
@@ -1501,6 +1502,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           getTabLines: async () => ({ lines: [], revision: 1 }),
           moveBill,
         });
+        if (scenario === "garden") {
+          screen.store.lines[0]!.extras = [
+            { listId: "milk", productId: "oat", name: "Oat milk", price: "0.50", quantity: 1 },
+          ];
+          moveBill.mockRejectedValueOnce({
+            code,
+            menuItemId: "coffee-offer",
+            reason: "extra",
+            extraId: "oat",
+          });
+        }
         if (scenario === "lost" || refused)
           moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
         else if (!start) {
@@ -1545,7 +1557,15 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
             .toBeVisible();
           expect(screen.store.unplaced).toBe(false);
         } else {
-          expect(page.getByText("Coffee is not on this counter’s menu.").query()).toBeTruthy();
+          expect(
+            page
+              .getByText(
+                scenario === "garden"
+                  ? "Oat milk is not offered with Coffee on this counter’s menu."
+                  : "Coffee is not on this counter’s menu.",
+              )
+              .query(),
+          ).toBeTruthy();
           expect(screen.store.unplaced).toBe(true);
           await browserBack(el);
         }
@@ -2821,6 +2841,7 @@ describe("a handheld's zones", () => {
     "other menu",
     "late repriced",
     "two repriced",
+    "two equal",
     "pay first",
     "pay first repriced",
   ];
@@ -2830,7 +2851,8 @@ describe("a handheld's zones", () => {
       const held = kind === "held";
       const changed = kind === "changed quantity";
       const payFirst = kind.startsWith("pay first");
-      const pair = kind === "two repriced";
+      const pair = kind.startsWith("two ");
+      const secondPrice = kind === "two equal" ? "2.00" : "4.00";
       const cross = pair || kind === "other menu" || kind === "late repriced";
       const repriced = kind.endsWith("repriced");
       const phone = kind.startsWith("phone");
@@ -2869,8 +2891,8 @@ describe("a handheld's zones", () => {
         offers.offers.push({
           ...offers.offers[0]!,
           id: "second",
-          unitPrice: "4.00",
-          grossPrice: "4.00",
+          unitPrice: secondPrice,
+          grossPrice: secondPrice,
         });
         api.listZoneOffers.mockResolvedValue(offers);
       }
@@ -2888,7 +2910,7 @@ describe("a handheld's zones", () => {
       screen.store.addProduct(screen.products[0]!, "1");
       if (pair)
         screen.store.addProduct(
-          { ...screen.products[0]!, menuItemId: "second", unitPrice: "4.00" },
+          { ...screen.products[0]!, menuItemId: "second", unitPrice: secondPrice },
           "1",
         );
       if (held) {
@@ -2896,7 +2918,8 @@ describe("a handheld's zones", () => {
         for (const [i, id] of ["first", "later"].entries())
           screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
       }
-      if (cross) api.listZoneOffers.mockResolvedValue(otherMenu(zone, pair ? "3.00" : "2.00"));
+      if (cross)
+        api.listZoneOffers.mockResolvedValue(otherMenu(zone, pair && repriced ? "3.00" : "2.00"));
       else if (repriced) {
         const offers = zoneOffers(zone);
         Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
@@ -2947,7 +2970,9 @@ describe("a handheld's zones", () => {
             ? "No guests"
             : payFirst || (repriced && (!cross || pair)) || held
               ? "Seat"
-              : "Send 1",
+              : pair
+                ? "Send 2"
+                : "Send 1",
           exact: true,
         })
         .click();
@@ -2985,7 +3010,9 @@ describe("a handheld's zones", () => {
         });
         await page.getByRole("button", { name: "No guests", exact: true }).click();
         await vi.waitFor(() =>
-          expect(page.getByText("Oat milk is not available on this menu.").query()).toBeTruthy(),
+          expect(
+            page.getByText("Oat milk is not offered with Coffee on this table’s menu.").query(),
+          ).toBeTruthy(),
         );
         expect(
           page
@@ -3180,7 +3207,10 @@ describe("a handheld's zones", () => {
       expect(drafts.submitDraft.mock.calls[0]![0]).toBe(seated.party.id);
       expect(drafts.submitDraft.mock.calls[0]![2]).toMatchObject({
         groups: [
-          { release: "fire", lineIds: [expect.any(String)] },
+          {
+            release: "fire",
+            lineIds: pair ? [expect.any(String), expect.any(String)] : [expect.any(String)],
+          },
           ...(held ? [{ release: "hold", lineIds: [expect.any(String)] }] : []),
         ],
       });

@@ -202,7 +202,8 @@ export const catalanFloor = {
   "floor.destination_missing": "{dish} no és a la carta d’aquesta taula.",
   "floor.destination_ambiguous": "Hi ha diverses coincidències per a {dish} a la carta.",
   "floor.destination_allergens": "Les cartes indiquen al·lèrgens diferents per a {dish}.",
-  "floor.destination_extra": "{extra} no està disponible en aquesta carta.",
+  "floor.destination_extra": "{extra} no s’ofereix amb {dish} a la carta d’aquesta taula.",
+  "floor.counter_extra": "{extra} no s’ofereix amb {dish} a la carta d’aquest taulell.",
   "floor.job_collect": "Recull els plats que estan a punt",
   "floor.job_collect_short": "Recull",
   "floor.job_collect_from": "Recull a {station}",
@@ -356,6 +357,8 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "floor.destination_extra": "{extra} no s’oferix amb {dish} a la carta d’esta taula.",
+  "floor.counter_extra": "{extra} no s’oferix amb {dish} a la carta d’este taulell.",
   "copied_bill.body":
     "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després en el servidor anterior.",
   "copied_bill.paid": "Pagat en el servidor anterior",
@@ -587,7 +590,8 @@ export const galicianFloor = {
   "floor.destination_missing": "{dish} non está na carta desta mesa.",
   "floor.destination_ambiguous": "Hai varias coincidencias para {dish} na carta.",
   "floor.destination_allergens": "As cartas indican alérxenos distintos para {dish}.",
-  "floor.destination_extra": "{extra} non está dispoñible nesta carta.",
+  "floor.destination_extra": "{extra} non se ofrece con {dish} na carta desta mesa.",
+  "floor.counter_extra": "{extra} non se ofrece con {dish} na carta deste mostrador.",
   "floor.job_collect": "Recolle os pratos listos",
   "floor.job_collect_short": "Recolle pratos",
   "floor.job_collect_from": "Recolle en {station}",
