@@ -229,10 +229,24 @@ export const tillTicketViewStyles = css`
     height: var(--wt-till-receipt-qr-size);
   }
 
-  .new-sale {
-    display: block;
-    max-width: var(--wt-till-ticket-column-width);
-    margin: 0 auto;
+  :host(till-ticket-view:not([historical])) {
+    block-size: 100%;
+  }
+
+  .paid-ticket::part(body) {
+    grid-row: 2;
+    padding: var(--wt-space-2);
+  }
+
+  .paid-ticket > wt-foot-button-bar {
+    --receipt-edge: 0px;
+    --receipt-rows-width: min(100%, var(--wt-modal-compact-width));
+    --wt-foot-action-font-size: var(--wt-font-size-till-action);
+  }
+
+  .paid-ticket > wt-foot-button-bar[layout="row"] wt-button {
+    flex: 1;
+    inline-size: auto;
   }
 
   .receipt-actions {
@@ -323,31 +337,6 @@ export const tillTicketViewStyles = css`
     flex-direction: column;
     align-items: stretch;
     gap: var(--wt-space-2);
-  }
-
-  .document-choice {
-    display: contents;
-  }
-
-  /* Keep Back and the sale actions in place while the printer and original print answer. */
-  .document-choice[data-receipt] {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    block-size: calc(2 * var(--wt-tap-min) + var(--wt-space-2) + 7lh);
-    overflow: auto;
-    overflow-wrap: anywhere;
-  }
-
-  .document-choice[data-receipt][data-expanded] {
-    block-size: calc(
-      3 * var(--wt-tap-min) + var(--wt-field-height) + 4 * var(--wt-space-2) + 2 *
-        var(--wt-space-6) + 9lh
-    );
-  }
-
-  .document-choice[data-receipt] > * {
-    flex: none;
   }
 
   .receipt-actions wt-button {

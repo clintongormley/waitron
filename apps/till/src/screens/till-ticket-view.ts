@@ -1,3 +1,4 @@
+import { SidewaysFoot } from "../widgets/sideways-foot.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
@@ -33,6 +34,7 @@ import {
   printStatusShown,
   receiptScreenStyles,
   renderReceiptScreen,
+  paidTicketFoot,
   takenOffByNote,
   type EndLineParts,
   NO_END_PARTS,
@@ -113,7 +115,6 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) originalReceiptReadFailed = false;
   @property({ type: Boolean }) canPrintReceipt = true;
   @property({ type: Boolean }) canOpenDrawer = true;
-  /** A full invoice's delivery status; undefined until read. */
   @property({ attribute: false }) deliveries?: InvoiceDeliveryStatus | null;
   @property({ type: Boolean }) deliveriesReadFailed = false;
   @property({ type: Boolean }) deliveryBusy = false;
@@ -259,42 +260,26 @@ export class TillTicketView extends LitElement {
                       ${deliversAsFullInvoice(this.result) ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
                     `
                   : html`
-                      <div
-                        class="document-choice"
-                        ?data-receipt=${receipt}
-                        ?data-expanded=${this.invoicePrinterOpen}
-                      >
-                        ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
-                        ${
-                          receipt
-                            ? designation === null
-                              ? nothing
-                              : destination == null
-                                ? this.renderReceiptPrinterNote(designation)
-                                : html`<wt-button
-                                      data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                                      variant="secondary"
-                                      ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                                      @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
-                                      >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
-                                    >${this.renderReceiptPrinterNote(designation)}`
-                            : this.#showBillA4Printer
-                              ? nothing
-                              : this.renderInvoicePrint()
-                        }
-                      </div>
+                      ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
+                      ${
+                        receipt
+                          ? designation === null
+                            ? nothing
+                            : destination == null
+                              ? this.renderReceiptPrinterNote(designation)
+                              : html`<wt-button
+                                    data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                                    variant="secondary"
+                                    ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                                    @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
+                                    >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
+                                  >${this.renderReceiptPrinterNote(designation)}`
+                          : this.#showBillA4Printer
+                            ? nothing
+                            : this.renderInvoicePrint()
+                      }
                     `
               }
-              <wt-button
-                data-test="document-back"
-                variant="secondary"
-                @click=${() => {
-                  if (this.printDocument === null || !deliversAsFullInvoice(this.result))
-                    this.documentPrinterOpen = false;
-                  this.#leaveDocumentChoice();
-                }}
-                >${t("action.back")}</wt-button
-              >
             `
           : nothing
       }
@@ -553,7 +538,6 @@ export class TillTicketView extends LitElement {
     this.dispatchEvent(new CustomEvent("print-receipt", { bubbles: true, composed: true }));
   }
 
-  /** A no-sale drawer kick; `till-app` owns the call. */
   #openDrawer(): void {
     this.dispatchEvent(new CustomEvent("open-drawer", { bubbles: true, composed: true }));
   }
@@ -906,7 +890,6 @@ export class TillTicketView extends LitElement {
       : nothing;
   }
 
-  /** What the receipt carries beyond the paper: outside card facts and its delivery's state. */
   #receiptNotes(showPrintReprint: boolean) {
     return html`${outsidePaymentFacts(this.result)}
     ${
@@ -969,11 +952,13 @@ export class TillTicketView extends LitElement {
     });
   }
 
+  readonly #sideways = new SidewaysFoot(this, "data-new-sale");
+
   override render() {
     if (this.historical) return this.#renderFound();
     const r = this.result;
     const documentPrinter = this.#renderDocumentPrinter();
-    return html`
+    return html`<wt-full-screen-panel class="paid-ticket" .bodyLabel=${r.invoiceNumber}>
       ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
@@ -990,12 +975,20 @@ export class TillTicketView extends LitElement {
             ${t("action.reprint")}
           </wt-button>`,
         )}
-        ${this.renderDrawer()}
       </div>
-      <wt-button class="new-sale" variant="primary" size="lg" @click=${() => this.#newSale()}>
-        ${t("action.new_sale")}
-      </wt-button>
-    `;
+      ${paidTicketFoot(
+        this.#sideways.matches,
+        () => this.#newSale(),
+        this.renderDrawer(),
+        documentPrinter === nothing || !this.documentPrinterOpen
+          ? undefined
+          : () => {
+              if (this.printDocument === null || !deliversAsFullInvoice(this.result))
+                this.documentPrinterOpen = false;
+              this.#leaveDocumentChoice();
+            },
+      )}
+    </wt-full-screen-panel>`;
   }
 }
 

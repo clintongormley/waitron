@@ -1,3 +1,4 @@
+import { mainLast } from "../widgets/sideways-foot.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
@@ -50,6 +51,28 @@ export function deliveryRefusalLine(refusal?: { code?: string }) {
   const words =
     refusal.code === undefined ? t("invoice.delivery_error") : codeMessage(refusal.code);
   return formMessage(html`<span data-test="delivery-refused">${words}</span>`);
+}
+
+export function paidTicketFoot(
+  sideways: boolean,
+  newSale: () => void,
+  drawer: TemplateResult | typeof nothing,
+  back?: () => void,
+) {
+  return html`<wt-foot-button-bar slot="footer" layout=${sideways ? "row" : nothing}>
+    ${mainLast(
+      sideways,
+      html`<wt-button class="new-sale" data-new-sale variant="primary" size="lg" @click=${newSale}>
+        ${t("action.new_sale")}
+      </wt-button>`,
+      back
+        ? html`<wt-button data-test="document-back" variant="secondary" @click=${back}
+            >${t("action.back")}</wt-button
+          >`
+        : nothing,
+      drawer,
+    )}
+  </wt-foot-button-bar>`;
 }
 
 export function renderReceiptScreen(parts: {

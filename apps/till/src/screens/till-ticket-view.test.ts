@@ -2690,72 +2690,100 @@ describe("A790 recorded document then printer", () => {
   const noPrinter = (el: TillTicketView) => part(el, "receipt-no-printer")?.textContent?.trim();
   const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
 
-  it.each([390, 844, 1280])(
-    "keeps Paid actions still through printer replies at %i px",
-    async (width) => {
-      const previous = [innerWidth, innerHeight] as const;
-      await page.viewport(width, 844);
-      try {
-        const { el } = await mountChoice(
-          {
-            canOpenDrawer: true,
-            originalReceiptAvailable: false,
-            originalReceiptPrint: done,
-            receiptEquipment: undefined,
-            invoicePrinterLoading: true,
-          },
-          "F2",
-        );
-        await press(el, "document-print-toggle");
-        const positions = () =>
-          [
-            part(el, "document-back")!,
-            part(el, "open-drawer")!,
-            el.shadowRoot!.querySelector<HTMLElement>(".new-sale")!,
-          ].map((button) => button.getBoundingClientRect().top);
-        const before = positions();
-        const long = {
-          ...bar,
-          name: "Dining room beside the garden terrace and the main entrance",
-        };
-        const off = { ...long, available: false };
-        el.invoicePrinterLoading = false;
-        for (const [role, selector] of [
-          [roleOf("receipt", bar, [bar]), "[data-test=reprint]"],
-          [roleOf("receipt", long, [long]), "[data-test=reprint]"],
-          [roleOf("receipt", null, [bar]), "[data-test=receipt-no-printer]"],
-          [roleOf("receipt", off, []), "[data-test=receipt-printer-off]"],
-          [undefined, "[data-first-read-retry]"],
-        ] as const) {
-          el.receiptEquipment = role;
-          el.invoicePrinterReadFailed = !role;
+  for (const kind of ["F1", "F2"] as const)
+    it.each([
+      [390, 844],
+      [844, 390],
+      [844, 844],
+      [1280, 844],
+    ])(
+      `keeps Paid actions still through ${kind} printer replies at %i x %i`,
+      async (width, height) => {
+        const previous = [innerWidth, innerHeight] as const;
+        await page.viewport(width, height);
+        try {
+          const { el, host } = await mountChoice(
+            {
+              canOpenDrawer: true,
+              originalReceiptAvailable: false,
+              originalReceiptPrint: done,
+              receiptEquipment: undefined,
+              invoicePrinterLoading: true,
+            },
+            kind,
+          );
+          Object.assign(host.style, { position: "fixed", inset: "0" });
+          await press(el, "document-print-toggle");
+          if (kind === "F1") await press(el, "document-receipt");
+          const positions = () =>
+            [
+              part(el, "document-back")!,
+              part(el, "open-drawer")!,
+              el.shadowRoot!.querySelector<HTMLElement>(".new-sale")!,
+            ].map((button) => {
+              const rect = button.getBoundingClientRect();
+              expect.soft(rect.bottom).toBeLessThanOrEqual(height);
+              expect.soft(rect.top).toBeGreaterThanOrEqual(0);
+              return [rect.left, rect.top];
+            });
+          const before = positions();
+          const long = {
+            ...bar,
+            name: "Dining room beside the garden terrace and the main entrance",
+          };
+          const off = { ...long, available: false };
+          el.invoicePrinterLoading = false;
+          for (const [role, selector] of [
+            [roleOf("receipt", bar, [bar]), "[data-test=reprint]"],
+            [roleOf("receipt", long, [long]), "[data-test=reprint]"],
+            [roleOf("receipt", null, [bar]), "[data-test=receipt-no-printer]"],
+            [roleOf("receipt", off, []), "[data-test=receipt-printer-off]"],
+            [undefined, "[data-first-read-retry]"],
+          ] as const) {
+            el.receiptEquipment = role;
+            el.invoicePrinterReadFailed = !role;
+            await el.updateComplete;
+            const answer = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+            answer.scrollIntoView({ block: "center" });
+            const rect = answer.getBoundingClientRect();
+            expect(rect.height).toBeGreaterThan(0);
+            expect(
+              el
+                .shadowRoot!.elementFromPoint(rect.x + rect.width / 2, rect.bottom - 2)
+                ?.closest(selector),
+              selector,
+            ).toBe(answer);
+            expect.soft(positions(), selector).toEqual(before);
+          }
+          el.invoicePrinterReadFailed = false;
+          el.receiptEquipment = roleOf("receipt", bar, [bar]);
+          el.originalReceiptPrint = { status: "printing", jobId: "original", canRetry: false };
           await el.updateComplete;
-          const answer = el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-          const rect = answer.getBoundingClientRect();
-          expect(rect.height).toBeGreaterThan(0);
-          expect(
-            el
-              .shadowRoot!.elementFromPoint(rect.x + rect.width / 2, rect.bottom - 2)
-              ?.closest(selector),
-            selector,
-          ).toBe(answer);
-          expect.soft(positions(), selector).toEqual(before);
+          expect(part(el, "reprint")).toBeNull();
+          const printing = positions();
+          el.originalReceiptPrint = done;
+          await el.updateComplete;
+          expect(part(el, "reprint")).not.toBeNull();
+          expect.soft(positions()).toEqual(printing);
+          await press(el, "invoice-printer-toggle");
+          const copy = part(el, "reprint")!;
+          await userEvent.tab();
+          expect(el.shadowRoot!.activeElement).toBe(copy);
+          const control = copy.shadowRoot!.querySelector("button")!;
+          expect(getComputedStyle(control).outlineStyle).not.toBe("none");
+          const folded = positions();
+          el.originalReceiptPrint = { status: "printing", jobId: "original", canRetry: false };
+          await el.updateComplete;
+          expect.soft(positions()).toEqual(folded);
+          el.originalReceiptPrint = { status: "failed", jobId: "original", canRetry: true };
+          await el.updateComplete;
+          expect(part(el, "retry-receipt")).not.toBeNull();
+          expect(positions()).toEqual(folded);
+        } finally {
+          await page.viewport(...previous);
         }
-        el.invoicePrinterReadFailed = false;
-        el.receiptEquipment = roleOf("receipt", bar, [bar]);
-        el.originalReceiptPrint = { status: "printing", jobId: "original", canRetry: false };
-        await el.updateComplete;
-        expect(part(el, "reprint")).toBeNull();
-        const printing = positions();
-        el.originalReceiptPrint = done;
-        await el.updateComplete;
-        expect(part(el, "reprint")).not.toBeNull();
-        expect(positions()).toEqual(printing);
-      } finally {
-        await page.viewport(...previous);
-      }
-    },
-  );
+      },
+    );
 
   it.each([
     ["an F2 copy", "F2", done, "reprint", uiText("document.no_receipt_printer_assigned_copy")],
