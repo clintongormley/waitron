@@ -716,6 +716,10 @@ export class HoursApprovalQueue extends LitElement {
     return nothing;
   }
 
+  protected renderActionError() {
+    return this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing;
+  }
+
   override render(): TemplateResult | typeof nothing {
     this.#names = new Map(
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
@@ -750,8 +754,7 @@ export class HoursApprovalQueue extends LitElement {
             )
           : nothing
       }
-      ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
-      ${this.#recovery(this.readError !== "")}
+      ${this.renderActionError()} ${this.#recovery(this.readError !== "")}
       ${
         asked.length
           ? html`<section aria-labelledby="asked">

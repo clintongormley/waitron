@@ -458,6 +458,7 @@ it("keeps an unfinished clock-in with the requested clock-out and reports a refu
   await vi.waitFor(() =>
     expect(root.textContent).toContain("The box refused this change to the hours."),
   );
+  expect(alertText(f.el)).toBeUndefined();
   expect(reason.value).toBe("Manual clock-out");
   await expect.element(send).toBeEnabled();
 });
@@ -1019,6 +1020,12 @@ it("sends nothing and re-reads the queue when the day no longer holds the reques
       "No hours are waiting for your approval.",
     ),
   );
+  const banner = screen(f.el)!.shadowRoot!.querySelector(
+    'wt-banner[variant="floating-dismissible"]',
+  );
+  expect(banner?.textContent).toBe("These hours changed.");
+  await page.getByRole("button", { name: "Close message" }).click();
+  await vi.waitFor(() => expect(alertText(f.el)).toBeUndefined());
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 

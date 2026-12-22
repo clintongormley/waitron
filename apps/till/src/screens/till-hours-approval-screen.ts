@@ -23,6 +23,7 @@ import {
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
@@ -42,6 +43,7 @@ type RequestOptions = { signal: AbortSignal };
 export class TillHoursApprovalScreen extends HoursApprovalQueue {
   static override styles = [
     ...HoursApprovalQueue.styles,
+    ...localRefusalStyles,
     css`
       :host {
         block-size: 100%;
@@ -322,6 +324,21 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
           }}
         ></till-attendance-correction-dialog>`
       : nothing;
+  }
+
+  protected override renderActionError() {
+    if (this.editor || !this.actionError) return nothing;
+    return localRefusals(
+      refusalBox(
+        {
+          said: this.actionError,
+          close: () => {
+            this.actionError = "";
+          },
+        },
+        { resting: () => this },
+      ),
+    );
   }
 
   override render() {
