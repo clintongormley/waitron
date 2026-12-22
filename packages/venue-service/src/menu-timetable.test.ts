@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./service.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedPerson, seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -1735,6 +1736,28 @@ describe("the offers a zone lists at an instant", () => {
     );
     const fallback = await scoped((tx) => listZoneOffers(tx, unpublished.bar, { at }));
     expect(fallback.defaultMenuId).toBe(unpublished.menus.Drinks);
+  });
+
+  it("returns the zone's customer menu only during the running period", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const main = (time: string) =>
+        VENUE_SERVICE.resolveZoneMainMenu(tx, v.diningRoom, madrid(MONDAY, time));
+      expect(await main("13:00")).toBe(v.menus.Lunch);
+      expect(await main("17:00")).toBeNull();
+      expect(await main("19:00")).toBe(v.menus.Dinner);
+    });
+  });
+
+  it("keeps the customer menu when staff can open only their own menu", async () => {
+    const v = await timed({ unpublished: ["Lunch"] });
+    const at = madrid(MONDAY, "13:00");
+    await scoped(async (tx) => {
+      await updateMenuPeriod(tx, v.periods.noon, { staffMenuIds: [v.menus.Drinks] });
+      const offers = await listZoneOffers(tx, v.bar, { at });
+      expect(offers.defaultMenuId).toBe(v.menus.Drinks);
+      expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.bar, at)).toBe(v.menus.Lunch);
+    });
   });
 
   it("resolves the default among the menus a caller already found served", async () => {

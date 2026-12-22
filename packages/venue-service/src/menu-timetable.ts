@@ -373,14 +373,26 @@ export function servedDefault(
     : (servedMenuIds[0] ?? null);
 }
 
+async function zoneService(tx: Transaction, zoneId: string, at: Date): Promise<DepartmentService> {
+  const zone = await resolveZoneContext(tx, zoneId);
+  return resolveDepartmentService(tx, zone.departmentId, at);
+}
+
+export async function resolveZoneMainMenu(
+  tx: Transaction,
+  zoneId: string,
+  at: Date,
+): Promise<string | null> {
+  return (await zoneService(tx, zoneId, at)).customerMenuId;
+}
+
 export async function resolveDefaultMenu(
   tx: Transaction,
   zoneId: string,
   at: Date,
   servedMenuIds: readonly string[],
 ): Promise<string | null> {
-  const zone = await resolveZoneContext(tx, zoneId);
-  const service = await resolveDepartmentService(tx, zone.departmentId, at);
+  const service = await zoneService(tx, zoneId, at);
   return servedDefault(
     service.customerMenuId,
     servedMenuIds.filter((id) => service.orderableMenuIds.includes(id)),
