@@ -1,3 +1,4 @@
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -79,6 +80,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         const root = el.shadowRoot!;
         const dialog = root.querySelector("wt-step-sheet")!;
         await dialog.updateComplete;
+        await slidIn(slideOf(dialog).sheet);
         expect(root.querySelector("wt-step-sheet")!.nameDetail).toBe(
           locale === "en-GB" ? "4 dishes not served" : "4 platos sin servir",
         );
@@ -137,6 +139,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         dialog.shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
         await el.updateComplete;
         confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
+        await slidIn(slideOf(dialog).sheet);
         el.busy = true;
         await el.updateComplete;
         await expectNoA11yViolations(host);
@@ -209,6 +212,7 @@ for (const [theme, refunded] of [
       theme,
     );
     await el.updateComplete;
+    await slidIn(slideOf(el).sheet);
     expect(el.shadowRoot!.querySelectorAll("[data-removal]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-free]")!.textContent!.trim()).toBe(
       refunded

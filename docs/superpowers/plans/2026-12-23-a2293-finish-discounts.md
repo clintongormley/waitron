@@ -1,11 +1,15 @@
 # A2293 — Keep the paid price when Finish table cancels a dish
 
+This covers standalone dishes on paid bills. Cancelling a dish inside the Daily can still
+give a different amount or fail, and printed unpaid bills remain outside this fix.
+The watcher is queuing the menu cases separately (23 December, 00:22).
+
 ## Reuse search
 
 I searched for `regroupBills`, `frozenLinesOf`, `discountSpecLine`, `refundHandoff` and
 `getAnimations` in the server, orders-sales and till. Use the existing removal and closing
-correction, the set-menu venue and signed-in `specTillApp`, and the animation wait from
-`till-app-cancel-sheet.test.ts`. Keep the till's `cancelRefundShare` and the existing payment flow.
+correction, the set-menu venue and signed-in `specTillApp`, and `slidIn` and `slideOf` from
+`packages/ui/src/test-helpers.ts`. Keep the till's `cancelRefundShare` and the existing payment flow.
 
 ## Result and scope
 
@@ -33,10 +37,11 @@ the separate split-bill fault in Lane L's plan.
    (€17.67 or €17.76). Confirm the exception in the diagnostic before attributing it to that.
 2. In `apps/server/src/working-order-removal.ts`, check the removed rows before
    `deleteDishes` clears membership. For a settled bill reopened for editing, skip the
-   regroup after a whole removal only when every removed dish was outside a set menu.
+   regroup after a whole or partial removal only when every removed dish was outside a set menu.
    Use the open reopening's status before reopening. Apply this to single and grouped
-   removals without a Finish flag. Keep regrouping for menu members, unpaid orders and
-   partial removals. Check that reducing two Soups to one can form a menu, alongside
+   removals without a Finish flag and to the adjustment preview (watcher 00:22).
+   Test one Water served out of two and preview against saved cancellation. Keep regrouping
+   for menu members and unpaid orders. Check the existing partial Hake case in
    `set-menu-regroup-paths.test.ts` and `finish-party-service.test.ts`.
 3. Run the existing till `till-app-parties-closing.test.ts` and `widgets/finish-table-dialog.test.ts`
    cases for the chosen total and handoff. Check #6856 with the same quoted paid share.
