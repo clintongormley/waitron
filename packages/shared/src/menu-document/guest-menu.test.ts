@@ -93,10 +93,33 @@ it("identifies a one-tap offer only in an ordering menu", () => {
     maxQuantity: 4,
   });
   expect(order.ordering).toEqual({ edition: "lunch", maxQuantity: 4 });
-  expect(order.members).toMatchObject([{ offerId: "item", name: "Soup", unit: "" }]);
+  expect(order.members).toMatchObject([
+    {
+      menuItemId: "item",
+      productId: offer.productId,
+      dishId: offer.productId,
+      counted: true,
+      name: "Soup",
+      unit: "",
+    },
+  ]);
   expect(
     prepareGuestMenu(doc, config, "en", eachUnitId, "shareable").members[0],
-  ).not.toHaveProperty("offerId");
+  ).not.toHaveProperty("menuItemId");
+});
+
+it("distinguishes counted servings from measured units even with a printed unit", () => {
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  const byUnit = (measure: boolean) =>
+    prepareGuestMenu(
+      document({ ...offer, unit: { ...unit, measure } }),
+      config,
+      "en",
+      eachUnitId,
+      ordering,
+    ).members[0];
+  expect(byUnit(false)).toMatchObject({ unit: "ea", counted: true });
+  expect(byUnit(true)).toMatchObject({ unit: "ea", counted: false });
 });
 
 it("adds shareable ids only to dishes listed in the public menu", () => {

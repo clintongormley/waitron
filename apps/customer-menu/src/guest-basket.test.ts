@@ -1,12 +1,13 @@
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
 
 const soup = {
   kind: "product",
-  offerId: "soup",
+  menuItemId: "soup",
+  counted: true,
   name: "Soup",
   description: "",
   price: { min: "4.15", max: "4.15" },
@@ -22,7 +23,7 @@ const menu = {
   ...published().menu,
   members: [
     soup,
-    { ...soup, name: "Bread", offerId: "bread", price: { min: "1.00", max: "1.00" } },
+    { ...soup, name: "Bread", menuItemId: "bread", price: { min: "1.00", max: "1.00" } },
   ],
 };
 const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -42,6 +43,8 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   expect(button("Add Soup").query()).toBeNull();
   const traffic = vi.spyOn(window, "fetch");
   customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 10 } };
+  await customer.updateComplete;
+  expect(button("Add Soup").query()).toBeNull();
   customer.place = "Table 7";
   await customer.updateComplete;
   expect(customer.shadowRoot!.textContent).toContain("Table 7");
@@ -62,8 +65,7 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   expect(page.getByRole("button", { name: /View order/ }).query()).toBeNull();
 });
 
-it("retains quantities by offer when the guest changes language", async () => {
-  customer.menu = menu;
+it("retains quantities by offer across an in-place language change", async () => {
   const ordering = { edition: "dinner", maxQuantity: 2 };
   customer.menu = { ...menu, ordering };
   customer.place = "Garden";
@@ -96,13 +98,13 @@ it("offers no shortcut for weighted dishes, choices or shared links", async () =
     ...menu,
     ordering: { edition: "lunch", maxQuantity: 10 },
     members: [
-      { ...soup, unit: "kg" },
+      { ...soup, unit: "kg", counted: false },
       { ...soup, modifiers: [{ kind: "options", name: "Size", labels: ["Large"] }] },
       {
         ...soup,
         variants: [{ price: "1.00", name: "Small", unit: "", allergens: null, dietary: [] }],
       },
-      { ...soup, offerId: undefined, dishId: "public" },
+      { ...soup, menuItemId: undefined, dishId: "public" },
     ],
   };
   document.body.append(customer);
@@ -126,4 +128,122 @@ it("places the table below the venue on a wide menu and keeps search alongside",
   } finally {
     await page.viewport(...size);
   }
+});
+
+it("keeps the name and price clear of both controls under a large photo", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(1100, 800);
+    customer.menu = {
+      ...menu,
+      ordering: { edition: "lunch", maxQuantity: 4 },
+      members: [
+        {
+          ...soup,
+          image: "a".repeat(64) + ".webp",
+          description:
+            "A long description of the soup with roasted garlic mayonnaise and fresh herbs.",
+        },
+        menu.members[1]!,
+      ],
+    };
+    customer.photoSource = () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+    customer.place = "Table 7";
+    document.body.append(customer);
+    await customer.updateComplete;
+    const bounds = (selector: string) =>
+      customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    const clear = (selector: string) => {
+      const buttonBox = bounds(selector);
+      const text = bounds(".dish-heading");
+      return (
+        buttonBox.bottom <= text.top || buttonBox.top >= text.bottom || buttonBox.left >= text.right
+      );
+    };
+    expect(bounds(".dish + .dish .add-dish").top).toBeLessThan(
+      bounds(".dish + .dish .dish-heading").bottom,
+    );
+    expect.soft(clear(".add-dish")).toBe(true);
+    await button("Add Soup").click();
+    await button("Soup (1)").click();
+    expect(clear("wt-stepper")).toBe(true);
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
+it("returns to the same part of a long menu after checking the order", async () => {
+  customer.standalone = true;
+  customer.place = "Table 7";
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 4 },
+    members: Array.from({ length: 60 }, (_, i) => ({
+      ...soup,
+      name: "Soup " + i,
+      menuItemId: String(i),
+    })),
+  };
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Add Soup 44").click();
+  const top = scrollY;
+  expect(top).toBeGreaterThan(0);
+  await button("View order (1) €4.15").click();
+  const heading = page.getByRole("heading", { name: "Your order" });
+  await expect.element(heading).toBeVisible();
+  expect.soft(heading.element().tagName).toBe("H1");
+  expect.soft(customer.shadowRoot!.activeElement).toBe(heading.element());
+  await button("Back to menu").click();
+  expect(Math.abs(scrollY - top)).toBeLessThan(80);
+});
+
+it("counts a serving and restores focus when the last portion is removed", async () => {
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 4 },
+    members: [{ ...soup, unit: "srv", counted: true }],
+  };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(button("Add Soup").query()).not.toBeNull();
+  await button("Add Soup").click();
+  await button("Soup (1)").click();
+  await expect.poll(() => customer.shadowRoot!.activeElement?.localName).toBe("wt-stepper");
+  await button("Decrease Soup").click();
+  await expect
+    .poll(() => customer.shadowRoot!.activeElement?.getAttribute("aria-label"))
+    .toBe("Add Soup");
+});
+
+it("gives the order a Back step on a standalone menu", async () => {
+  const push = vi.spyOn(history, "pushState").mockImplementation(() => {});
+  customer.publicMenuPath = "/table/en";
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Add Soup").click();
+  await button("View order (1) €4.15").click();
+  expect(push).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.element(button("Soup (1)")).toBeVisible();
+});
+
+it("removes the plus for unknown allergens when the guest excludes fish", async () => {
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await expect.element(button("Add Soup")).toBeVisible();
+  await button("Allergies and diets").click();
+  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
+  await page.getByRole("option", { name: "Fish", exact: true }).click();
+  await userEvent.keyboard("{Escape}");
+  await button("Close").click();
+  await expect
+    .element(page.getByText(guestMenuWords("en", "en").text.noFilteredDishes!))
+    .toBeVisible();
+  expect(button("Add Soup").query()).toBeNull();
 });

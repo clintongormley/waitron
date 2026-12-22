@@ -16,7 +16,6 @@ type Dish = Extract<GuestMember, { kind: "product" }>;
 export class GuestBasket {
   readonly #counts = new Map<string, number>();
   #editing?: string;
-  #open = false;
 
   constructor(
     readonly edition: string,
@@ -28,14 +27,17 @@ export class GuestBasket {
     else {
       this.#counts.delete(id);
       this.#editing = undefined;
-      if (!this.#counts.size) this.#open = false;
     }
     this.refresh();
   }
 
-  view(menu: PublicGuestMenu, { text, language }: ReturnType<typeof guestMenuWords>) {
+  view(
+    openOrder: (event: MouseEvent) => void,
+    menu: PublicGuestMenu,
+    { text, language }: ReturnType<typeof guestMenuWords>,
+  ) {
     const lines = [...this.#counts].flatMap(([id, count]) => {
-      const dish = findGuestDish(menu.members, (d) => d.offerId === id);
+      const dish = findGuestDish(menu.members, (d) => d.menuItemId === id);
       return dish ? [{ id, count, dish, amount: grossOf(dish.price.min, String(count)) }] : [];
     });
     const money = (amount: string) => formatMoney(amount, menu.language);
@@ -50,19 +52,22 @@ export class GuestBasket {
         .increaseLabel=${(label: string) => text.increaseDish!.replace("{dish}", label)}
         @wt-change=${(event: CustomEvent<{ value: number }>) => {
           event.stopPropagation();
+          const row = (event.currentTarget as HTMLElement).closest(".dish, .order-line");
+          const order = row?.closest(".guest-order");
           this.#set(id, event.detail.value);
+          if (!event.detail.value)
+            requestAnimationFrame(() =>
+              (
+                order?.querySelector<HTMLElement>("wt-stepper") ??
+                row?.querySelector<HTMLElement>(".add-dish")
+              )?.focus({ preventScroll: true }),
+            );
         }}
       ></wt-stepper>`;
-    const toggle = () => {
-      this.#open = !this.#open;
-      this.#editing = undefined;
-      this.refresh();
-    };
     return {
-      open: this.#open && quantity > 0,
       control: (dish: Dish) => {
-        const id = dish.offerId;
-        if (!id || dish.variants.length || dish.modifiers.length || dish.unit) return nothing;
+        const id = dish.menuItemId;
+        if (!id || dish.variants.length || dish.modifiers.length || !dish.counted) return nothing;
         const count = this.#counts.get(id);
         if (count && id === this.#editing)
           return html`<span class="adjust">${stepper(id, dish.name, count)}</span>`;
@@ -71,42 +76,45 @@ export class GuestBasket {
           shape="round"
           variant=${count ? "primary" : "secondary"}
           aria-label=${count ? `${dish.name} (${count})` : text.addDish!.replace("{dish}", dish.name)}
-          @click=${() => {
+          @click=${(event: MouseEvent) => {
             this.#editing = count ? id : undefined;
-            if (count) this.refresh();
-            else this.#set(id, 1);
+            if (count) {
+              const row = (event.currentTarget as HTMLElement).closest(".dish");
+              this.refresh();
+              requestAnimationFrame(() =>
+                row?.querySelector<HTMLElement>("wt-stepper")?.focus({ preventScroll: true }),
+              );
+            } else this.#set(id, 1);
           }}
           >${count ?? "+"}</wt-button
         >`;
       },
       bar: quantity
         ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
-            <wt-button variant="primary" @click=${toggle}
+            <wt-button
+              variant="primary"
+              @click=${(event: MouseEvent) => {
+                this.#editing = undefined;
+                openOrder(event);
+              }}
               ><span class="order-summary"
                 ><span>${text.viewOrder} (${quantity})</span> <span>${total}</span></span
               ></wt-button
             >
           </wt-foot-button-bar>`
         : nothing,
-      order:
-        this.#open && quantity
-          ? html`<section class="guest-order">
-              <wt-button variant="ghost" lang=${language} @click=${toggle}
-                >${text.backToMenu}</wt-button
-              >
-              <h2 class="menu-title" lang=${language}>${text.yourOrder}</h2>
-              ${lines.map(
-                ({ id, count, dish, amount }) =>
-                  html`<div class="order-line">
-                    <strong>${dish.name}</strong><span>${money(amount)}</span>
-                    ${stepper(id, dish.name, count)}
-                  </div>`,
-              )}
-              <strong class="order-summary"
-                ><span lang=${language}>${text.orderTotal}</span>${total}</strong
-              >
-            </section>`
-          : nothing,
+      order: html`<section class="guest-order">
+        ${lines.map(
+          ({ id, count, dish, amount }) =>
+            html`<div class="order-line">
+              <strong>${dish.name}</strong><span>${money(amount)}</span>
+              ${stepper(id, dish.name, count)}
+            </div>`,
+        )}
+        <strong class="order-summary"
+          ><span lang=${language}>${text.orderTotal}</span>${total}</strong
+        >
+      </section>`,
     };
   }
 }

@@ -200,6 +200,7 @@ export const customerMenuPageStyles = [
       --wt-action-radius: var(--wt-radius-full);
     }
     .guest-order {
+      margin-block-start: var(--wt-space-4);
       display: grid;
       gap: var(--wt-space-4);
     }
@@ -428,6 +429,18 @@ export const customerMenuPageStyles = [
             44%
           );
         align-items: center;
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish:has(.add-dish, .adjust) {
+        align-self: start;
+        display: flex;
+        flex-direction: column;
+        grid-row: span 2;
+      }
+      :host([photos="large"]) .dish:has(.add-dish, .adjust) img {
+        order: -1;
+      }
+      :host([photos="large"]) .dish:has(.add-dish) > div {
+        padding-inline-end: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       header > strong {
         grid-column: 1;

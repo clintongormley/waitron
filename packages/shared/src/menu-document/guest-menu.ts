@@ -1,3 +1,4 @@
+import { takesExtras } from "../unit-extras.js";
 import type { ContentLanguages } from "../content-languages.js";
 import { matchLanguage } from "../language-match.js";
 import { ALLERGEN_CODES, type ProductAllergens } from "./allergens.js";
@@ -42,7 +43,9 @@ export type GuestMember =
   | (GuestDeclarations & {
       kind: "product";
       dishId?: string;
-      offerId?: string;
+      menuItemId?: string;
+      productId?: string;
+      counted?: boolean;
       name: string;
       description: string;
       image: string | null;
@@ -267,8 +270,14 @@ export function publicGuestMenu(
       return [
         {
           kind: "product",
-          ...(mode === "shareable" && { dishId: member.productId.toLowerCase() }),
-          ...(typeof mode === "object" && { offerId: member.menuItemId }),
+          ...((mode === "shareable" || typeof mode === "object") && {
+            dishId: member.productId.toLowerCase(),
+          }),
+          ...(typeof mode === "object" && {
+            menuItemId: member.menuItemId,
+            productId: member.productId,
+            counted: takesExtras(offer.unit),
+          }),
           name: text(offer.customerName, offer.name),
           description: text(offer.description, null),
           image: offer.image,

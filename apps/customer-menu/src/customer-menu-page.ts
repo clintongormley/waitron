@@ -37,8 +37,9 @@ registerIcons(NUTRITION_ICONS);
 type Words = ReturnType<typeof guestMenuWords>;
 type PageMember = { member: GuestMember; sectionId?: string };
 type MenuEntry = Exclude<GuestMember, { kind: "section" }>;
+type DetailMember = MenuEntry | { kind: "basket"; name: string };
 type OpenDetail = {
-  member: MenuEntry;
+  member: DetailMember;
   button?: HTMLElement;
   top: number;
   left: number;
@@ -393,7 +394,7 @@ export class CustomerMenuPage extends LitElement {
     } else if (this.detail) void this.#closeDetail(this.detail);
   };
 
-  #openDetail(member: MenuEntry, event: MouseEvent, path: string | undefined): void {
+  #openDetail(member: DetailMember, event: MouseEvent, path: string | undefined): void {
     const button = event.currentTarget as HTMLElement;
     if (path) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -401,14 +402,21 @@ export class CustomerMenuPage extends LitElement {
       event.preventDefault();
       history.pushState({ customerMenuDish: path }, "", path);
       this.#dishOpener = button;
-    } else if (this.publicMenuPath && member.kind === "set_menu") {
+    } else if (this.publicMenuPath && member.kind !== "product") {
       // No address of its own: the box and Cloud's gateway serve only menu and dish pages.
-      history.pushState({ customerMenuSetMenu: true }, "");
+      history.pushState(
+        member.kind === "basket" ? { customerMenuBasket: true } : { customerMenuSetMenu: true },
+        "",
+      );
     }
     void this.#showDetail(member, button, event.detail === 0);
   }
 
-  async #showDetail(member: MenuEntry, button?: HTMLElement, focusVisible = false): Promise<void> {
+  async #showDetail(
+    member: DetailMember,
+    button?: HTMLElement,
+    focusVisible = false,
+  ): Promise<void> {
     const scroller = this.#scroller();
     const detail = {
       member,
@@ -439,7 +447,10 @@ export class CustomerMenuPage extends LitElement {
         return;
       }
       history.replaceState(null, "", this.publicMenuPath);
-    } else if (this.publicMenuPath && history.state?.customerMenuSetMenu) {
+    } else if (
+      this.publicMenuPath &&
+      (history.state?.customerMenuSetMenu || history.state?.customerMenuBasket)
+    ) {
       history.back();
       return;
     }
@@ -501,6 +512,10 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override updated(): void {
+    const detail = this.detail;
+    if (detail?.member.kind === "basket" && !this.renderRoot.querySelector(".order-line")) {
+      queueMicrotask(() => this.#returnToMenu(detail));
+    }
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
     this.#jumpedAt = undefined;
@@ -584,7 +599,12 @@ export class CustomerMenuPage extends LitElement {
     else if (this.#basket?.edition !== menu.ordering.edition) {
       this.#basket = new GuestBasket(menu.ordering.edition, () => this.requestUpdate());
     }
-    const basket = this.#basket?.view(menu, words);
+    const basket = this.#basket?.view(
+      (event) =>
+        this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
+      menu,
+      words,
+    );
     const hasQuery = this.query.trim() !== "";
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
@@ -707,12 +727,11 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
+              ${detail.member.kind === "basket" ? html`<strong>${this.place}</strong>${basket?.order}` : detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
             </div>`
           : nothing
       }
-      ${basket?.order}
-      <div ?hidden=${detail !== undefined || basket?.open}>
+      <div ?hidden=${detail !== undefined}>
         <header>
           <div class="title-row">
             ${staticHtml`<${titleTag} class="menu-title" tabindex=${this.publicMenuPath ? "-1" : nothing}>${
