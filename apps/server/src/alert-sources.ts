@@ -1225,8 +1225,10 @@ export function overpaidBillAlertSource(): AlertSource {
           key: `bill.excess_refund:${row.payment}`,
           severity: "error",
           code: "bill.excess_refund",
+          screen: "orders",
           since: row.since,
           params: {
+            ...(row.receipt ? { receipt: true } : {}),
             invoice: formatInvoiceNumber(row.code, row.number),
             amount: centsToDecimal(row.excess),
           },

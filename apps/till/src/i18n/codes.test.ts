@@ -2229,3 +2229,9 @@ it.each([
     `Amb els menús de la taula, el total de la comanda quedaria ${formatMoney("6.00", locale)} ${below} ${formatMoney("20.00", locale)} ja pagats amb el seu propi tiquet o factura.`,
   );
 });
+
+it("does not imply the other box's refund succeeded", () => {
+  expect(codeMessage("tender.refunded_on_another_box", "en")).toBe(
+    "Another box recorded a refund of this payment, so it cannot be refunded here.",
+  );
+});

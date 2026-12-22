@@ -28,11 +28,18 @@ A1342 · Missing dishes prevent meal refunds. Staff may see an incorrect tip tot
 
 Test the reservation with emergency, controlled, local and failed refunds. Check one bill and one receipt route and manager acceptance. Name the emergency refusal and automatic storage above gross without manager acceptance in the PR.
 
+**Watcher update, 22 December at 12:32.** Find a bill shows the tip still held separately from the refund available. The refusal says “Another box recorded a refund of this payment, so it cannot be refunded here.” The alert distinguishes receipts from invoices and links to Orders.
+
 Land-check:
 product: 80-180
 tests: 200-540
 files:
 - apps/server/src/alert-sources.ts
+- apps/dashboard/src/i18n/alerts.test.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/screens/find-bill-row.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/server/src/find-bill-types.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/bill-balance.ts
 - apps/server/src/bill-refunds.ts

@@ -2299,3 +2299,10 @@ it("keeps Valencian invoice and printer wording together", () => {
   expect(alertMessage("invoice_delivery.uncertain", params, locale)).toContain("no haja arribat");
   expect(alertMessage("invoice_delivery.held", params, locale)).toContain("safata d’eixida");
 });
+
+it("names the document whose payment was over-refunded", () => {
+  const message = (receipt = false) =>
+    alertMessage("bill.excess_refund", { invoice: "A/12", amount: "10.00", receipt }, "en");
+  expect(message()).toContain("invoice A/12");
+  expect(message(true)).toContain("receipt A/12");
+});

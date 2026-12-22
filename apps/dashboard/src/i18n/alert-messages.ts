@@ -1162,8 +1162,20 @@ export const ALERT_MESSAGES: Readonly<
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",
     "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento da factura {invoice}.",
-    "ca-ES": "S’han tornat {amount:money} de més en un pagament de la factura {invoice}.",
-    "ca-ES-valencia": "S’han tornat {amount:money} de més en un pagament de la factura {invoice}.",
+    "ca-ES": "S’han retornat {amount:money} de més en un pagament de la factura {invoice}.",
+    "ca-ES-valencia":
+      "S’han retornat {amount:money} de més en un pagament de la factura {invoice}.",
+    variants: {
+      receipt: {
+        mode: "replace",
+        en: "Refunds on a payment for receipt {invoice} exceeded the payment by {amount:money}.",
+        es: "Se devolvieron {amount:money} de más en un pago del ticket {invoice}.",
+        "ca-ES": "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
+        "ca-ES-valencia":
+          "S’han retornat {amount:money} de més en un pagament del tiquet {invoice}.",
+        "gl-ES": "Devolvéronse {amount:money} de máis nun pagamento do tícket {invoice}.",
+      },
+    },
   },
   "bill.refund_due_open": {
     en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",

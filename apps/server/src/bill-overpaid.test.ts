@@ -1441,14 +1441,18 @@ it("records the returned kept tip on the reopened bill's original card tender", 
 
 async function emergencyRefund(payment: string, kept: boolean) {
   const source = await seedNode(venue.db);
-  const at = new Date().toISOString();
   await venue.db.execute(sql`insert into handover_activations
     (operation_id, scenario, source_node_id, destination_node_id, evidence, person_id, activated_at)
-    values (${randomUUID()}, 'emergency', ${source}, ${venue.cfg.nodeId}, '{}', ${venue.adminId}, ${at})`);
+    values (${randomUUID()}, 'emergency', ${source}, ${venue.cfg.nodeId}, '{}', ${venue.adminId}, ${new Date().toISOString()})`);
+  await returnedRefund(payment, source, kept ? 0 : 100, kept ? 100 : 0);
+}
+
+async function returnedRefund(payment: string, source: string, applied: number, tip = 0) {
+  const at = new Date().toISOString();
   await venue.db.execute(sql`insert into refunds
     (id, sale_id, tender_id, submission_id, fingerprint, applied_amount, tip_amount, kept_tip_amount, reason,
      authorized_by, requested_by, source, device_id, node_id, method, state, created_at, completed_at)
-    select ${randomUUID()}, sale_id, id, ${randomUUID()}, 'return', ${kept ? 0 : 100}, ${kept ? 100 : 0}, ${kept ? 100 : 0}, 'Return',
+    select ${randomUUID()}, sale_id, id, ${randomUUID()}, 'return', ${applied}, ${tip}, ${tip}, 'Return',
       ${venue.adminId}, ${venue.adminId}, 'device', ${venue.deviceId}, ${source}, 'cash', 'completed', ${at}, ${at}
     from tenders where bill_payment_id = ${payment}`);
 }
@@ -1479,7 +1483,7 @@ it("shows no refundable money on a payment partly refunded by the emergency sour
   const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
   const page = await inTx(venue, (tx) => readFindTransactions(tx, filter));
   expect(page.rows.find((row) => row.workingOrderId === tabId)?.keptTips).toMatchObject([
-    { amount: "10.00", refundable: "0.00", refunds: [{ amount: "1.00" }] },
+    { amount: "10.00", remaining: "9.00", refundable: "0.00", refunds: [{ amount: "1.00" }] },
   ]);
 });
 
@@ -1490,25 +1494,21 @@ it("alerts once for only the excess across refunds before and after settlement",
     status: 200,
   });
   await take(tabId, "cash", "15.00");
-  const at = new Date().toISOString();
   const source = await seedNode(venue.db);
-  const returned = (amount: number) =>
-    venue.db.execute(sql`insert into refunds
-    (id, sale_id, tender_id, submission_id, fingerprint, applied_amount, tip_amount, reason,
-     authorized_by, requested_by, source, device_id, node_id, method, state, created_at, completed_at)
-    select ${randomUUID()}, sale_id, id, ${randomUUID()}, 'return', ${amount}, 0, 'Return',
-      ${venue.adminId}, ${venue.adminId}, 'device', ${venue.deviceId}, ${source}, 'cash', 'completed', ${at}, ${at}
-    from tenders where bill_payment_id = ${payment}`);
   const alerts = () =>
     inTx(venue, async (tx) =>
       (await overpaidBillAlertSource().read({ tx, now: new Date() })).filter(
         (a) => a.key === "bill.excess_refund:" + payment,
       ),
     );
-  await returned(1500);
+  await returnedRefund(payment, source, 1500);
   expect(await alerts()).toEqual([]);
-  await returned(1000);
+  await returnedRefund(payment, source, 1000);
   expect(await alerts()).toMatchObject([
-    { code: "bill.excess_refund", params: { invoice: expect.any(String), amount: "10.00" } },
+    {
+      code: "bill.excess_refund",
+      screen: "orders",
+      params: { receipt: true, invoice: expect.any(String), amount: "10.00" },
+    },
   ]);
 });

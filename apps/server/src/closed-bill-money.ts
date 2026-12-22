@@ -204,13 +204,14 @@ export function paymentMove(payment: {
 export function excessRefunds(tx: Transaction) {
   return tx.all<{
     payment: string;
+    receipt: number;
     code: string;
     number: number;
     since: string;
     excess: number;
   }>(sql`
     select coalesce(p.id,t.id) as payment, i.code, s.invoice_number as number,
-      max(r.completed_at) as since,
+      s.counterparty_tax_id is null as receipt, max(r.completed_at) as since,
       sum(r.applied_amount + r.tip_amount) - coalesce(p.applied + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
           where b.bill_payment_id = p.id and b.state = 'completed'), 0) as excess

@@ -503,9 +503,6 @@ Waitron emails them that you changed it. You can set a PIN even when email is un
 
 ## Refund all or part of a payment {#refund-payment}
 
-After an emergency switch, you can’t refund a payment here if the previous box recorded
-a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
-
 When a bill's payment needs refunding, start with that payment so you can see how much remains
 available to refund.
 
@@ -534,6 +531,9 @@ again.
 
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
+
+After an emergency switch, you can’t refund a payment here if the previous box recorded
+a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
@@ -667,6 +667,9 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **Overpaid**. Refund some or all of the money the guest paid on top of the bill.
+
+After an emergency switch, you can’t refund a payment here if the previous box recorded
+a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
 
 On a table's receipt that took off payments with their own receipt or invoice, other than a booking's
 payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
