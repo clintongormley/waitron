@@ -1371,6 +1371,12 @@ export class FloorPlanEditor extends LitElement {
 
   override render() {
     const zones = this.#queries.anyFailure?.error;
+    const readPanel = (error: unknown, subject: string) =>
+      error === undefined
+        ? nothing
+        : html`<div class="read-error" data-load-error>
+            ${dashboardReadNotice(error, this.#retry, subject)}
+          </div>`;
     const failure = this.readError ?? zones;
     const save = saveActionState(this.#scope);
     const history = this.#history;
@@ -1472,27 +1478,14 @@ export class FloorPlanEditor extends LitElement {
           ${
             this.loadError !== null
               ? html`<div data-load-error>${formMessage(codeMessage(this.loadError))}</div>`
-              : failure === undefined
-                ? nothing
-                : html`
-                    ${
-                      this.readError !== undefined
-                        ? html`<div class="read-error" data-load-error>
-                            ${dashboardReadNotice(this.readError, this.#retry, t("floor_plan_editor.load_error"))}
-                          </div>`
-                        : nothing
-                    }
-                    ${
-                      zones !== undefined &&
-                      !(isUnreachableReadError(zones) && isUnreachableReadError(this.readError))
-                        ? html`<div class="read-error" data-load-error>
-                            ${dashboardReadNotice(zones, this.#retry, t("floor_plan_editor.zones_error"))}
-                          </div>`
-                        : nothing
-                    }
-                  `
+              : html`${readPanel(this.readError, t("floor_plan_editor.load_error"))}
+                ${
+                  isUnreachableReadError(zones) && isUnreachableReadError(this.readError)
+                    ? nothing
+                    : readPanel(zones, t("floor_plan_editor.zones_error"))
+                }`
           }
-          ${this.draft ? this.#body(this.draft) : this.loadError === null && failure === undefined ? this.#opening.render() : nothing}
+          ${this.draft ? this.#body(this.draft) : this.loadError === null && this.readError === undefined && zones === undefined ? this.#opening.render() : nothing}
         </div>
       </wt-modal>
     `;
