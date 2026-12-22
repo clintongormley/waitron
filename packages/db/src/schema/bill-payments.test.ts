@@ -120,6 +120,66 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     return row!.id;
   }
 
+  it("only a customer pays without a staff member, on an order with no device", async () => {
+    const origin = { source: "customer", deviceId: null } as const;
+    const order = await seedWorkingOrder(suite.db, {
+      ...origin,
+      nodeId,
+      orderNumber: 3,
+      status: "open",
+      openedAt: AT,
+    });
+    const payment = { ...origin, workingOrderId: order.id, requestedBy: null };
+    const id = await insertPayment(payment);
+    expect(
+      await suite.db
+        .select({ source: billPayments.source, requestedBy: billPayments.requestedBy })
+        .from(billPayments)
+        .where(eq(billPayments.id, id)),
+    ).toEqual([{ source: "customer", requestedBy: null }]);
+    for (const invalid of [
+      { ...payment, requestedBy: PERSON },
+      { ...DASHBOARD, requestedBy: null },
+    ]) {
+      const error = await captureError(() => insertPayment(invalid));
+      expect(checkFailed(error, "bill_payments_requester_ck")).toBe(true);
+    }
+  });
+
+  it.each(["failed", "received"] as const)(
+    "clears the original receipt address when %s, without allowing replacement",
+    async (state) => {
+      const receiptEmail = "guest@example.org";
+      const id = await insertPayment({
+        source: "customer",
+        deviceId: null,
+        requestedBy: null,
+        receiptEmail,
+      });
+      const read = () =>
+        suite.db
+          .select({ email: billPayments.receiptEmail })
+          .from(billPayments)
+          .where(eq(billPayments.id, id));
+      expect(await read()).toEqual([{ email: receiptEmail }]);
+      for (const change of ["receipt_email = 'other@example.org'", "receipt_email = null"]) {
+        const error = await captureError(() => updatePayment(id, change));
+        expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+      }
+      await updatePayment(id, `state = '${state}', ${state}_at = '${AT}', receipt_email = null`);
+      expect(await read()).toEqual([{ email: null }]);
+      const restore = await captureError(() =>
+        updatePayment(id, "receipt_email = 'guest@example.org'"),
+      );
+      expect(triggerRaised(restore, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+    },
+  );
+
+  it("refuses a customer receipt address on a staff payment", async () => {
+    const error = await captureError(() => insertPayment({ receiptEmail: "guest@example.org" }));
+    expect(checkFailed(error, "bill_payments_receipt_email_ck")).toBe(true);
+  });
+
   it("accepts origin dashboard with no device, and refuses it with one", async () => {
     const id = await insertPayment({ source: "dashboard", deviceId: null });
     const [row] = await suite.db

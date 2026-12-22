@@ -18,7 +18,7 @@ import {
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { type StagedInvoiceDelivery, workingOrders } from "./orders.js";
-import { originChecks, saleSourceColumn } from "./origin.js";
+import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
 
 export const billPaymentKind = enumType(["contribution", "share"]);
@@ -45,11 +45,11 @@ export const billPayments = table(
     tendered: money("tendered"),
     remainingAfter: money("remaining_after"),
     state: billPaymentState("state").notNull(),
-    requestedBy: id("requested_by").notNull(),
+    requestedBy: id("requested_by"),
     waiterFloatId: id("waiter_float_id").references(() => waiterFloats.id, {
       onDelete: "restrict",
     }),
-    source: saleSourceColumn("source").notNull(),
+    source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     receivedAt: tsString("received_at"),
@@ -64,6 +64,7 @@ export const billPayments = table(
     attestedBy: id("attested_by"),
     attestationNote: label("attestation_note"),
     /** The payer asked for their own receipt for this payment. */
+    receiptEmail: label("receipt_email"),
     ownReceipt: flag("own_receipt").notNull().default(false),
     /** The payer's own invoice choice, as `working_orders` stages one. Set only with `own_receipt`,
      * which requires the type: `F1` with the whole customer, `F2` with none. Never changed
@@ -105,6 +106,14 @@ export const billPayments = table(
     unique("bill_payments_submission_key").on(t.workingOrderId, t.submissionId),
     check("bill_payments_kind_ck", enumCheck(t.kind)),
     ...originChecks("bill_payments", t.source, t.deviceId),
+    check(
+      "bill_payments_requester_ck",
+      sql`(${t.source} = 'customer') = (${t.requestedBy} is null)`,
+    ),
+    check(
+      "bill_payments_receipt_email_ck",
+      sql`${t.receiptEmail} is null or (${t.source} = 'customer' and ${t.state} in ('pending', 'received'))`,
+    ),
     check("bill_payments_method_ck", enumCheck(t.method)),
     check("bill_payments_waiter_float_ck", sql`${t.waiterFloatId} is null or ${t.method} = 'cash'`),
     check("bill_payments_state_ck", enumCheck(t.state)),

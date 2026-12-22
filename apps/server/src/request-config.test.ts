@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deviceId, nodeId, decimal } from "@waitron/shared";
-import { requestCfg } from "./request-config.js";
+import { requestCfg, paymentStaffId } from "./request-config.js";
 import type { TradingContext } from "./trading-context.js";
 
 describe("requestCfg", () => {
@@ -16,4 +16,13 @@ describe("requestCfg", () => {
       origin: { source: "device", deviceId: device },
     });
   });
+});
+
+it("never substitutes a staff member for the customer on a bill payment", () => {
+  expect(paymentStaffId({ requestedBy: "cashier", source: "device", deviceId: "till" })).toBe(
+    "cashier",
+  );
+  expect(() => paymentStaffId({ requestedBy: null, source: "customer", deviceId: null })).toThrow(
+    expect.objectContaining({ code: "origin.invalid" }),
+  );
 });

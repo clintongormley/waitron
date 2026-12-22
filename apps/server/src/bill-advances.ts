@@ -1,3 +1,4 @@
+import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -162,7 +163,7 @@ export async function issueAdvance(
     lines: priced.lines,
     vatBreakdown: priced.vatBreakdown,
     clock: pinnedAt(clock, reading),
-    operatorId: payment.requestedBy,
+    operatorId: paymentStaffId(payment),
     settlement: { kind: "deferred" },
   });
   await settleSale(tx, {
@@ -197,7 +198,7 @@ export async function issueAdvance(
     const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
     await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
       printers: await saleReceiptLookup(tx, cfg, saleId, printers),
-      personId: payment.requestedBy,
+      personId: paymentStaffId(payment),
     });
   });
   return { saleId };

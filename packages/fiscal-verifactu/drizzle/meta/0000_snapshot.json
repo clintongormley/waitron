@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cfd9a66f-9865-414a-b020-5942acf33edd",
+  "id": "d92cd699-db11-4b8e-aab7-5ab9cea7959d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "declaraciones_responsables": {
@@ -944,7 +944,7 @@
       "checkConstraints": {
         "verifactu_records_source_ck": {
           "name": "verifactu_records_source_ck",
-          "value": "\"verifactu_records\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"verifactu_records\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')"
         },
         "verifactu_records_source_device_ck": {
           "name": "verifactu_records_source_device_ck",

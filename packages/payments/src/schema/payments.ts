@@ -14,7 +14,7 @@ import {
   nowIso,
   originChecks,
   persons,
-  saleSourceColumn,
+  customerSaleSourceColumn,
   sales,
   table,
   tsString,
@@ -52,7 +52,7 @@ export const payments = table(
     id: id("id").primaryKey().$defaultFn(newId),
     workingOrderId: id("working_order_id").notNull(),
     // The device that started the payment; a stuck payment's sale is filed under it.
-    source: saleSourceColumn("source").notNull(),
+    source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     // Null until the sale is written: the money moves first (`associatePaymentWithSale`).
     saleId: id("sale_id"),

@@ -10,7 +10,7 @@ import { findPaymentByBillPayment } from "@waitron/payments";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
-import { storedDeviceOrigin } from "./request-config.js";
+import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import { completeBillPayment, failBillPayment, issueHeldBill } from "./bill-payment-settlement.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
@@ -220,7 +220,7 @@ export async function settlePendingBillPayments(
                   deps,
                   { ...deps.cfg, origin: storedDeviceOrigin(payment) },
                   billId,
-                  payment.requestedBy,
+                  paymentStaffId(payment),
                 );
               }
             },

@@ -51,6 +51,7 @@ export type {
   IncidentOrigin,
   IncidentSource,
   JobOrigin,
+  OrderOrigin,
   JobSource,
   Origin,
   SaleOrigin,

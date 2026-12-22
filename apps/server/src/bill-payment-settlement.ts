@@ -72,7 +72,7 @@ import {
   printerLookup,
 } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
-import { storedDeviceOrigin } from "./request-config.js";
+import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
 import { latestAcceptance, earlier } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
@@ -696,7 +696,7 @@ export async function issueHeldBill(
     deps,
     completing === undefined ? cfg : { ...cfg, origin: storedDeviceOrigin(completing) },
     workingOrderId,
-    completing?.requestedBy ?? operatorId,
+    completing === undefined ? operatorId : paymentStaffId(completing),
     { moneyMoved: true, datedByLatestAcceptance: true, ...options },
   );
 }
@@ -724,7 +724,7 @@ export async function recordBillDrawerPayment(
     nodeId: cfg.nodeId,
     printerId: drawer.id,
     deviceId: cfg.origin.deviceId,
-    personId: payment.requestedBy,
+    personId: paymentStaffId(payment),
     recordedAt: payment.receivedAt!,
     kind: payment.method === "cash" ? "cash_payment" : "card_payment",
     amount: receivedBeforeTip(payment) + payment.tip,
@@ -832,7 +832,7 @@ export async function completeBillPayment(
     deps,
     takenAt,
     payment!.workingOrderId,
-    payment!.requestedBy,
+    paymentStaffId(payment!),
     {
       moneyMoved: true,
       paymentUnderWay: true,
@@ -932,7 +932,7 @@ async function issueHeldSource(
     deps,
     { ...cfg, origin: storedDeviceOrigin(payment) },
     sourceId,
-    payment.requestedBy,
+    paymentStaffId(payment),
     payment.state === "received" ? { paymentUnderWay: true } : {},
   );
 }
@@ -955,7 +955,7 @@ async function movedItemsBack(
       try {
         await withSentOrderOpen(tx, sourceId, async () => {
           await moveOrderLines(tx, cfg, billId, sourceId, undefined, {
-            actorId: failed.requestedBy,
+            actorId: paymentStaffId(failed),
             discounts: "undo",
           });
           await bumpRevision(tx, [sourceId, billId]);

@@ -26,7 +26,7 @@ import { menuItems } from "./menu/menu.js";
 import { menuVersions } from "./menu/publication.js";
 import { nodes } from "./nodes.js";
 import { orderGroups } from "./order-groups.js";
-import { originChecks, sourceColumn } from "./origin.js";
+import { originChecks, orderSourceColumn } from "./origin.js";
 import { persons } from "./identity/persons.js";
 import { parties } from "./parties.js";
 import { dining } from "./sale-rule-types.js";
@@ -76,7 +76,7 @@ export const workingOrders = table(
   "working_orders",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    source: sourceColumn("source").notNull(),
+    source: orderSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     // Nullable although `createOpenOrder` always sets it: a NULL node_id skips the FK check below,
     // leaving room for a future writer with no node to omit it.

@@ -23,7 +23,7 @@ import { billPayments } from "./bill-payments.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
-import { originChecks, saleSourceColumn } from "./origin.js";
+import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { workingOrders } from "./orders.js";
 import { invoiceSeries } from "./series.js";
 import { departments } from "./venue-service/service.js";
@@ -76,7 +76,7 @@ export const sales = table(
   "sales",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    source: saleSourceColumn("source").notNull(),
+    source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     seriesId: id("series_id")
       .notNull()

@@ -32,7 +32,7 @@ export interface DeviceRequestConfig extends TradingContext {
 }
 
 export interface SaleOriginConfig extends TradingContext {
-  origin: SaleOrigin;
+  origin: Extract<SaleOrigin, Origin>;
 }
 
 /** Whether `cfg`'s origin is a device. */

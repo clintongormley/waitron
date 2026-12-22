@@ -35,9 +35,10 @@ export type JobSource = Exclude<Source, "device">;
 export type DeviceOrigin = { readonly source: "device"; readonly deviceId: DeviceId };
 export type JobOrigin = { readonly source: JobSource; readonly deviceId: null };
 type CustomerOrigin = { readonly source: "customer"; readonly deviceId: null };
-export type Origin = DeviceOrigin | JobOrigin | CustomerOrigin;
+export type Origin = DeviceOrigin | JobOrigin;
+export type OrderOrigin = Origin | CustomerOrigin;
 export type BackupOrigin = { readonly source: "backup"; readonly deviceId: null };
-export type IncidentOrigin = Origin | BackupOrigin;
+export type IncidentOrigin = OrderOrigin | BackupOrigin;
 export type SaleOrigin =
   | DeviceOrigin
   | CustomerOrigin
@@ -57,7 +58,9 @@ export const backupOrigin = (): BackupOrigin => ({ source: "backup", deviceId: n
 
 const isSource = (value: string): value is Source => (SOURCES as readonly string[]).includes(value);
 
-export function readOrigin(source: string, deviceId: string | null): Origin {
+export function readOrigin(source: Source, deviceId: string | null): Origin;
+export function readOrigin(source: string, deviceId: string | null): OrderOrigin;
+export function readOrigin(source: string, deviceId: string | null): OrderOrigin {
   if (source === "customer" && deviceId === null) return { source, deviceId };
   if (isSource(source)) {
     if (source === "device" && deviceId !== null) return deviceOrigin(deviceId);
@@ -66,13 +69,18 @@ export function readOrigin(source: string, deviceId: string | null): Origin {
   throw new AppError("origin.invalid", { source, deviceId });
 }
 
-export function isSaleOrigin(origin: Origin): origin is SaleOrigin {
+export function isSaleOrigin(origin: OrderOrigin): origin is SaleOrigin {
   return (
     origin.source === "customer" || (SALE_SOURCES as readonly string[]).includes(origin.source)
   );
 }
 
 /** A sale table's stored source and optional device. */
+export function readSaleOrigin(
+  source: SaleSource,
+  deviceId: string | null,
+): Extract<SaleOrigin, Origin>;
+export function readSaleOrigin(source: string, deviceId: string | null): SaleOrigin;
 export function readSaleOrigin(source: string, deviceId: string | null): SaleOrigin {
   const origin = readOrigin(source, deviceId);
   if (isSaleOrigin(origin)) return origin;
