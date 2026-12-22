@@ -51,7 +51,7 @@ import { requireManagementSession } from "@waitron/server-kit";
 import { requirePeriod, requireRange } from "@waitron/server-kit";
 import type { PrintJobDocument } from "./print-job-document.js";
 import { formatCategorySalesPage } from "./category-sales-page.js";
-import { englishOrSpanish, outputLanguage } from "./i18n/output-language.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
 import { renderCorrectionsWorkbook, renderWrongVatRatesWorkbook } from "./corrections-report.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
@@ -498,12 +498,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             deps.venueLocale,
           );
           const language = outputLanguage(locale);
-          return renderDailyReportText(
-            tx,
-            input,
-            figures,
-            language === "gl-ES" ? language : englishOrSpanish(language),
-          );
+          return renderDailyReportText(tx, input, figures, language);
         }
         const { close, cash, topSellers, closureSummary, outsidePayments } = figures;
         const heldToGiveBack = await readHeldToGiveBack(tx, input);

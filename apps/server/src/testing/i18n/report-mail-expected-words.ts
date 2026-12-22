@@ -1,3 +1,16 @@
+export const expectedGalicianDailyReport = [
+  "Sala",
+  "Vendas e cobramentos · 2026-10-12",
+  "",
+  "Pagamentos recibidos  0,00\u00a0€",
+  "Pagamentos aprazados  0,00\u00a0€",
+  "Propinas  0,00\u00a0€",
+  "Contas pechadas  0 · 0,00\u00a0€",
+  "Total con IVE  1,50\u00a0€",
+  "",
+  "Descarga o informe completo en Vendas e cobramentos: https://box.test/sales/daily-report/2026-10-12",
+].join("\n");
+
 export const expectedDailyReport = [
   "Sala",
   "Vendes i cobraments · 2026-10-12",

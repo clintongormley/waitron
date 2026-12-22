@@ -189,6 +189,9 @@ importers:
       '@waitron/print-agent':
         specifier: workspace:*
         version: link:../../packages/print-agent
+      '@waitron/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       hono:
         specifier: ^5.0.3
         version: 5.0.3

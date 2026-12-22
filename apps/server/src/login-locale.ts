@@ -1,9 +1,9 @@
-import { parseAcceptLanguage } from "./accept-language.js";
 import {
   FALLBACK_LOCALE,
   SUPPORTED_LOCALE_CODES,
   isSupportedLocale,
   matchLocale,
+  parseAcceptLanguage,
   type SupportedLocale,
 } from "@waitron/shared";
 

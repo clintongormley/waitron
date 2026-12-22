@@ -306,30 +306,38 @@ describe("mountReportApi — /reports/daily-close", () => {
     expect((await get(app, path, { cookie: staffCookie })).status).toBe(403);
   });
 
-  it("downloads Galician daily totals once the venue language is supported", async () => {
-    regionalLocales.supported = true;
-    try {
-      const app = new Hono();
-      mountReportApi(
-        app,
-        {
-          db: suite.db,
-          cfg: { nodeId },
-          venueLocale: "gl-ES" as import("@waitron/shared").SupportedLocale,
-        },
-        noopLog,
-      );
-      const response = await get(
-        app,
-        `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`,
-      );
-      const text = await response.text();
-      expect(text).toContain("21 %  100,00");
-      expect(text).toContain(DAILY_REPORT_EMAIL_WORDS["gl-ES"].title);
-    } finally {
-      regionalLocales.supported = false;
-    }
-  });
+  it.each(["gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+    "downloads %s daily totals once the venue language is supported",
+    async (locale) => {
+      regionalLocales.supported = true;
+      try {
+        const app = new Hono();
+        mountReportApi(
+          app,
+          {
+            db: suite.db,
+            cfg: { nodeId },
+            venueLocale: locale as import("@waitron/shared").SupportedLocale,
+          },
+          noopLog,
+        );
+        const response = await get(
+          app,
+          `/management-api/reports/daily-close?businessDay=${DAY1}&download=true`,
+        );
+        const text = await response.text();
+        expect(text).toContain("21 %  100,00");
+        const words = DAILY_REPORT_EMAIL_WORDS[locale];
+        expect(text).toContain(words.title);
+        expect(text).toContain(words.vat);
+        expect(text).toContain(words.methods.cash + "  121,00");
+        expect(text).toContain(words.gross + "  121,00");
+        expect(text).toContain(words.topSellers);
+      } finally {
+        regionalLocales.supported = false;
+      }
+    },
+  );
 
   it("keeps returning the daily-close JSON when the file is turned off", async () => {
     const app = mountApp();

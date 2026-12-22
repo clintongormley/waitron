@@ -1,3 +1,36 @@
+const catalan = {
+  title: "Vendes i cobraments",
+  received: "Pagaments rebuts",
+  deferred: "Pagaments ajornats",
+  tips: "Propines",
+  billsClosed: "Comptes tancats",
+  gross: "Total amb IVA",
+  fullReport: "Descarrega l’informe complet de Vendes i cobraments:",
+  sales: "Vendes",
+  corrections: "Rectificatius",
+  voids: "Anul·lacions",
+  vat: "IVA per tipus",
+  rate: "Tipus",
+  otherOrigin: "Un altre origen",
+  outside: "Altres terminals de pagament",
+  refunded: "Retornat",
+  base: "Base imposable",
+  tax: "IVA",
+  noDepartment: "Sense assignar",
+  topSellers: "Més venuts",
+  drawerCloses: "Tancaments de calaix",
+  openFloats: "Fons de canvi del personal pendents",
+  drawerCounted: "Recompte",
+  drawerDifference: "Diferència",
+  methods: {
+    cash: "Efectiu",
+    card: "Targeta",
+    voucher: "Val",
+    deferred: "Ajornat",
+    other: "Altres",
+  },
+} as const;
+
 export const DAILY_REPORT_EMAIL_WORDS = {
   en: {
     title: "Sales & takings",
@@ -95,13 +128,6 @@ export const DAILY_REPORT_EMAIL_WORDS = {
       other: "Otro",
     },
   },
-  "ca-ES": {
-    title: "Vendes i cobraments",
-    received: "Pagaments rebuts",
-    deferred: "Pagaments ajornats",
-    tips: "Propines",
-    billsClosed: "Comptes tancats",
-    gross: "Total amb IVA",
-    fullReport: "Descarrega l’informe complet de Vendes i cobraments:",
-  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": catalan,
 } as const;
