@@ -30,7 +30,7 @@ import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { cardChargeLeft } from "./tender-refund-balance.js";
+import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -169,10 +169,40 @@ export interface BillBalance {
 interface RefundDestination {
   method: "cash" | "card";
   paymentId: string;
-  toCardPaymentId: string | null;
   maximum: Decimal;
   available: boolean;
   reason: { code: string } | null;
+}
+
+export function excessShares(received: PaymentMoney[], refunds: PaymentRefund[], excess: Decimal) {
+  // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
+  // received at the same instant first.
+  const newestFirst = [...received]
+    .reverse()
+    .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
+  let left = decimalToCents(excess);
+  if (!left) return [];
+  const available = newestFirst.map(({ row }) => {
+    const { applied } = refundableOf(
+      row,
+      refunds.filter((r) => r.paymentId === row.id),
+      undefined,
+    );
+    return { row, cents: decimalToCents(applied) };
+  });
+  // A single share can go back in one card refund.
+  const whole = available.find(({ cents }) => cents >= left);
+  if (whole) return [{ row: whole.row, cents: left }];
+
+  const moves: { row: PaymentRow; cents: number }[] = [];
+  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
+    if (left === 0) break;
+    const cents = Math.min(left, amount);
+    if (cents <= 0) continue;
+    moves.push({ row, cents });
+    left -= cents;
+  }
+  return moves;
 }
 
 async function refundDestinations(
@@ -197,40 +227,60 @@ async function refundDestinations(
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
-  const total = [...kept.values()].reduce((sum, amount) => sum + amount, 0);
-  const extra = decimalToCents(overpaid);
-  if (!total && !extra) return undefined;
-  const charges = new Map<string, number>();
+  if (!kept.size && overpaid === ZERO) return undefined;
+  const applied = new Map(
+    (undecided.length ? undecided : excessShares(sources, refunds, overpaid)).map(
+      ({ row, cents }) => [row.id, cents] as const,
+    ),
+  );
   for (const { row } of sources) {
     const card = cards.get(row.id);
-    if (card) charges.set(row.id, await cardChargeLeft(tx, row, card, refunds));
+    if (!card || (!applied.get(row.id) && !kept.get(row.id))) continue;
+    const available = refundableOf(
+      row,
+      refunds.filter((r) => r.paymentId === row.id),
+      undefined,
+    );
+    const [meal, tip] = await billCardRefundRemaining(
+      tx,
+      row,
+      card,
+      available.applied,
+      available.tip,
+    );
+    applied.set(row.id, Math.min(applied.get(row.id) ?? 0, decimalToCents(meal)));
+    kept.set(row.id, Math.min(kept.get(row.id) ?? 0, decimalToCents(tip)));
   }
-  function choices(balance: number, shares: Map<string, number>): RefundDestination[] {
-    if (!balance) return [];
-    // Cash may span several payments. A card press reserves just one source.
-    const [source] = [...shares].sort((a, b) => b[1] - a[1]);
-    if (!source || source[1] <= 0) return [];
-    const choice = (toCardPaymentId: string | null, cents: number): RefundDestination => ({
-      method: toCardPaymentId === null ? "cash" : "card",
-      paymentId: source[0],
-      toCardPaymentId,
-      maximum: centsToDecimal(cents),
-      available: true,
-      reason: null,
-    });
-    const result = [choice(null, balance)];
-    for (const [id, left] of charges) {
-      if (left > 0) result.push(choice(id, Math.min(left, balance, source[1])));
+  function choices(shares: Map<string, number>): RefundDestination[] {
+    const result: RefundDestination[] = [];
+    let total = 0;
+    let first: string | undefined;
+    for (const { row } of sources) {
+      const cents = shares.get(row.id) ?? 0;
+      if (cents <= 0) continue;
+      first ??= row.id;
+      total += cents;
+      if (row.method === "card")
+        result.push({
+          method: "card",
+          paymentId: row.id,
+          maximum: centsToDecimal(cents),
+          available: true,
+          reason: null,
+        });
     }
+    if (first)
+      result.unshift({
+        method: "cash",
+        paymentId: first,
+        maximum: centsToDecimal(total),
+        available: true,
+        reason: null,
+      });
     return result;
   }
-  const applied = new Map<string, number>();
-  if (undecided.length) {
-    for (const { row, cents } of undecided) applied.set(row.id, cents);
-  } else {
-    for (const { row, netApplied } of sources) applied.set(row.id, decimalToCents(netApplied));
-  }
-  return { overpaid: choices(extra, applied), keptTip: choices(total, kept) };
+  const destinations = { overpaid: choices(applied), keptTip: choices(kept) };
+  return destinations.overpaid.length || destinations.keptTip.length ? destinations : undefined;
 }
 
 /** The seats a balance reads booking payments waiting from, at `now`. */

@@ -174,24 +174,6 @@ describe("computeCashUp — settled-tender refunds", () => {
     },
   );
 
-  it("debits the card for a kept cash tip returned to a card", async () => {
-    await seedTenderRefund(suite.db, await target("cash"), {
-      applied: "0.00",
-      tip: "5.00",
-      state: "completed",
-      createdAt: DAY2,
-      at: DAY2,
-      payout: "card",
-    });
-    expect(await run()).toMatchObject({
-      tenderTotal: "-5.00",
-      tipTotal: "-5.00",
-      byOrigin: [
-        { cashTakings: "0.00", byMethod: [{ method: "card", amount: "-5.00", tip: "-5.00" }] },
-      ],
-    });
-  });
-
   it("counts cash returned against a paid receipt's card on the refund day", async () => {
     const other = { ...venue, ...(await seedNodeAndSeries(suite.db)) };
     await seedTenderRefund(suite.db, await target("card"), {

@@ -22,11 +22,10 @@ import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refundsOfPayments, undecidedPayments } from "./closed-bill-money.js";
-import { refundableOf, readBillBalance, type BillBalance } from "./bill-balance.js";
+import { excessShares, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import {
   type HeldMoney,
-  type PaymentRow,
   advancesTakenOff,
   readBillExcess,
   stillOwedOnIssuedBill,
@@ -175,32 +174,8 @@ export async function excessPayments(
     tx,
     received.map(({ row }) => row.id),
   );
-  // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
-  // received at the same instant first.
-  const newestFirst = received
-    .reverse()
-    .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
-  let left = decimalToCents(excess);
-  const available = newestFirst.map(({ row }) => {
-    const { applied } = refundableOf(
-      row,
-      refunds.filter((r) => r.paymentId === row.id),
-      undefined,
-    );
-    return { row, cents: decimalToCents(applied) };
-  });
-  // A single share can go back in one card refund.
-  const whole = available.find(({ cents }) => cents >= left);
-  if (whole) return [{ row: whole.row, cents: left }];
-
-  const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
-    if (left === 0) break;
-    const cents = Math.min(left, amount);
-    if (cents <= 0) continue;
-    moves.push({ row, cents });
-    left -= cents;
-  }
+  const moves = excessShares(received, refunds, excess);
+  const left = decimalToCents(excess) - moves.reduce((sum, move) => sum + move.cents, 0);
   // Money already receipted as an advance needs a correction before it can become a tip.
   if (left > 0)
     throw new AppError("bill.below_advances", {

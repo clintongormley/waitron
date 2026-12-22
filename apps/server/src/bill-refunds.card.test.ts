@@ -4,7 +4,6 @@ import { billRefundFields, seedCashWithTip } from "./testing/bill-payment-fixtur
 import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -181,8 +180,6 @@ async function pay(
 }
 
 interface RefundAsk {
-  keptTip?: true;
-  toCardPaymentId?: string;
   overpaid?: true;
   submissionId?: string;
   applied: string;
@@ -209,8 +206,6 @@ async function refund(billId: string, paymentId: string, ask: RefundAsk) {
       submissionId,
       appliedAmount: ask.applied,
       overpaid: ask.overpaid,
-      keptTip: ask.keptTip,
-      toCardPaymentId: ask.toCardPaymentId,
       tipAmount: ask.tip ?? "0.00",
       reason: REASON,
       ...(ask.withoutPin
@@ -3106,174 +3101,4 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   ]);
   expect(callsFor((await onlyRefundOf(card.id)).id)).toHaveLength(1);
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
-});
-
-it("routes the overpayment to the chosen card once and binds the choice on retry", async () => {
-  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const target = await pay(tabId, "card", "6.00");
-  const source = await pay(tabId, "card", "9.00");
-  expect(target.answer.status).toBe(200);
-  expect(source.answer.status).toBe(200);
-  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
-    status: 200,
-  });
-  const ask = { applied: "5.00", overpaid: true as const, toCardPaymentId: target.id };
-  const capabilities = venue.card.capabilities;
-  const previous = capabilities.partialRefund;
-  try {
-    capabilities.partialRefund = false;
-    expect((await refund(tabId, source.id, ask)).answer.json).toMatchObject({
-      code: "bill.refund_unsupported",
-    });
-    expect(await refundRowsOf(source.id)).toEqual([]);
-  } finally {
-    capabilities.partialRefund = previous;
-  }
-  const sent = await refund(tabId, source.id, ask);
-  expect(sent.answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
-  expect((await sent.again()).answer.status).toBe(200);
-  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 500 }]);
-  expect(providerRefundsOf(source.id)).toEqual([]);
-  expect(await onlyRefundOf(source.id)).toMatchObject({ appliedAmount: 500 });
-  const changed = await refund(tabId, source.id, {
-    applied: "5.00",
-    overpaid: true,
-    submissionId: sent.submissionId,
-  });
-  expect(changed.answer).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
-});
-
-async function settledKeepOnCash(method: "card" | "manual-card", small = false) {
-  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const target = await pay(tabId, method, small ? "3.00" : "6.00");
-  const source = await pay(tabId, "cash", small ? "12.00" : "9.00");
-  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).status).toBe(200);
-  const kept = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${tabId}/overpaid/keep-as-tip`,
-    { submissionId: randomUUID(), overpaid: "5.00" },
-  );
-  expect(kept.json).toMatchObject({ status: "settled" });
-  const ask = { applied: "0.00", tip: "5.00", keptTip: true as const };
-  return { tabId, target, source, ask };
-}
-
-it("reserves a settled Keep once on another card even when the reply is lost", async () => {
-  const { tabId, target, source, ask } = await settledKeepOnCash("card");
-  venue.card.scriptNextRefund({ made: "completed", answer: LOST });
-  const first = await refund(tabId, source.id, { ...ask, toCardPaymentId: target.id });
-  expect(first.answer.json).toMatchObject({ refund: { state: "pending" } });
-  expect(first.answer.json.balance).not.toHaveProperty("refundDestinations");
-  expect((await refund(tabId, source.id, ask)).answer.json.code).toBe("bill.refund_in_progress");
-  expect((await first.again()).answer.json).toMatchObject({ refund: { state: "completed" } });
-  expect(
-    (await refund(tabId, source.id, { ...ask, submissionId: first.submissionId })).answer.json,
-  ).toMatchObject({ code: "submission.id_reused" });
-  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 500 }]);
-  expect(await refundRowsOf(source.id)).toEqual([]);
-});
-
-it("records the settled Keep on the separate terminal only after confirmation", async () => {
-  const { tabId, target, source, ask } = await settledKeepOnCash("manual-card");
-  const card = { ...ask, toCardPaymentId: target.id };
-  expect((await refund(tabId, source.id, card)).answer.json).toMatchObject({
-    code: "management.request_invalid",
-    params: { field: "manualConfirmed" },
-  });
-  const first = await refund(tabId, source.id, { ...card, manualConfirmed: true });
-  expect(first.answer.json).toMatchObject({ refund: { state: "completed" } });
-  expect(
-    await venue.db.select().from(refunds).where(eq(refunds.submissionId, first.submissionId)),
-  ).toMatchObject([{ method: "card", manual: true, tipAmount: 500 }]);
-  expect((await first.again()).answer.status).toBe(200);
-  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 500 }]);
-});
-
-it("releases a settled Keep for cash after a failed card refund", async () => {
-  const { tabId, target, source, ask } = await settledKeepOnCash("card");
-  venue.card.scriptNextRefund({ made: "failed", answer: "made" });
-  const failed = await refund(tabId, source.id, { ...ask, toCardPaymentId: target.id });
-  expect(failed.answer.json).toMatchObject({ refund: { state: "failed" } });
-  const paid = await refund(tabId, source.id, ask);
-  expect(paid.answer.json).toMatchObject({ refund: { state: "completed" } });
-  expect(
-    await venue.db.select().from(refunds).where(eq(refunds.submissionId, paid.submissionId)),
-  ).toMatchObject([{ method: "cash", tipAmount: 500 }]);
-  expect((await failed.again()).answer.json).toMatchObject({ refund: { state: "failed" } });
-  expect((await refund(tabId, source.id, ask)).answer.json.code).toBe(
-    "bill.refund_exceeds_payment",
-  );
-});
-
-it("caps a settled Keep at the chosen charge and leaves only the unpaid part on the receipt", async () => {
-  const { tabId, target, source, ask } = await settledKeepOnCash("card", true);
-  const card = { ...ask, toCardPaymentId: target.id };
-  expect((await refund(tabId, source.id, card)).answer.json).toMatchObject({
-    code: "bill.refund_exceeds_payment",
-    params: { tip: "3.00" },
-  });
-  const part = await refund(tabId, source.id, { ...card, tip: "2.00" });
-  expect(part.answer.json).toMatchObject({ refund: { state: "completed" } });
-  expect((await refund(tabId, source.id, { ...card, tip: "2.00" })).answer.json).toMatchObject({
-    code: "bill.refund_exceeds_payment",
-    params: { tip: "1.00" },
-  });
-  const [sale] = await venue.db
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, tabId));
-  const left = await inTx(venue, (tx) => readRefundableTenders(tx, sale!.id));
-  expect(left).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ method: "card", appliedRemaining: "1.00" }),
-      expect.objectContaining({ method: "cash", appliedRemaining: "7.00", tipRemaining: "3.00" }),
-    ]),
-  );
-  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 200 }]);
-});
-
-it("counts cash instead and a second payment's return against the same card on a reopened bill", async () => {
-  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const target = await pay(tabId, "card", "6.00");
-  const source = await pay(tabId, "card", "14.00");
-  expect((await reopenInPlace(venue, tabId)).status).toBe(200);
-  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
-  const cash = await refund(tabId, target.id, {
-    applied: "2.00",
-    overpaid: true,
-    cashInstead: true,
-  });
-  expect(cash.answer.json).toMatchObject({
-    balance: {
-      overpaid: "8.00",
-      refundDestinations: {
-        overpaid: expect.arrayContaining([
-          expect.objectContaining({
-            paymentId: source.id,
-            toCardPaymentId: target.id,
-            maximum: "4.00",
-          }),
-        ]),
-      },
-    },
-  });
-  const ask = { overpaid: true as const, toCardPaymentId: target.id };
-  expect((await refund(tabId, source.id, { ...ask, applied: "4.01" })).answer.json).toMatchObject({
-    code: "bill.refund_exceeds_payment",
-  });
-  const paid = await refund(tabId, source.id, { ...ask, applied: "4.00" });
-  expect(paid.answer.json).toMatchObject({
-    refund: { state: "completed" },
-    balance: { overpaid: "4.00" },
-  });
-  const [sale] = await venue.db
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, tabId));
-  expect(await inTx(venue, (tx) => readRefundableTenders(tx, sale!.id))).toMatchObject([
-    { method: "card", appliedRemaining: "10.00" },
-  ]);
-  expect(providerRefundsOf(target.id)).toMatchObject([{ amount: 400 }]);
 });

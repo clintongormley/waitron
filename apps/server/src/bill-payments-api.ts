@@ -326,15 +326,6 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   }
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
-  if (
-    body.toCardPaymentId !== undefined &&
-    (typeof body.toCardPaymentId !== "string" ||
-      !isUuid(body.toCardPaymentId) ||
-      body.cashInstead === true ||
-      (body.keptTip === true) === (body.overpaid === true) ||
-      (body.overpaid === true && /[1-9]/.test(tipAmount)))
-  )
-    throw invalid("toCardPaymentId");
   if (body.keptTip !== undefined && body.keptTip !== true) throw invalid("keptTip");
   if (body.overpaid !== undefined && body.overpaid !== true) throw invalid("overpaid");
   return {
@@ -345,7 +336,6 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     ...(override === undefined ? {} : { override }),
     ...(body.manualConfirmed === undefined ? {} : { manualConfirmed: body.manualConfirmed }),
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
-    ...(body.toCardPaymentId === undefined ? {} : { toCardPaymentId: body.toCardPaymentId }),
     ...(body.keptTip === true ? { keptTip: true } : {}),
     ...(body.overpaid === true ? { overpaid: true } : {}),
   };
@@ -958,14 +948,7 @@ export function mountBillPaymentsApi(
       const paymentId = c.req.param("paymentId");
       const body = asObject(await readRawJsonBody<unknown>(c));
       const paid = await readRefundPayment(deps.db, id, paymentId);
-      const destination =
-        typeof body.toCardPaymentId === "string"
-          ? await readRefundPayment(deps.db, id, body.toCardPaymentId)
-          : paid;
-      assertTakesTender(
-        session.device,
-        body.cashInstead === true ? "cash" : refundTender(destination),
-      );
+      assertTakesTender(session.device, body.cashInstead === true ? "cash" : refundTender(paid));
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
       const saleCfg = sendingCfg(cfg, c, session.device);

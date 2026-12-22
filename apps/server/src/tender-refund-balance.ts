@@ -15,7 +15,6 @@ import {
   AppError,
   addDecimal,
   centsToDecimal,
-  decimalToCents,
   compareDecimal,
   decimal,
   subtractDecimal,
@@ -56,29 +55,6 @@ function subtractUnmatchedProviderReturns(
     subtractDecimal(applied, appliedExtra),
     maximum(ZERO, subtractDecimal(tip, subtractDecimal(extra, appliedExtra))),
   ];
-}
-
-export async function cardChargeLeft(
-  tx: Transaction,
-  original: BillAmount & { id: string },
-  capture: Pick<PaymentRow, "id" | "state" | "amount">,
-  returns: readonly (typeof refunds.$inferSelect & { paymentId: string })[],
-) {
-  if (capture.state !== "captured" && capture.state !== "partially_refunded") return 0;
-  const provider = await tx
-    .select({ amount: paymentRefunds.amount })
-    .from(paymentRefunds)
-    .where(and(eq(paymentRefunds.paymentId, capture.id), eq(paymentRefunds.state, "succeeded")));
-  const cash = returns
-    .filter((r) => r.paymentId === original.id && r.method === "cash" && r.state === "completed")
-    .reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
-  return Math.max(
-    0,
-    Math.min(
-      receivedBeforeTip(original) + original.tip,
-      decimalToCents(decimal(capture.amount)) - provider.reduce((sum, r) => sum + r.amount, 0),
-    ) - cash,
-  );
 }
 
 export async function billCardRefundRemaining(

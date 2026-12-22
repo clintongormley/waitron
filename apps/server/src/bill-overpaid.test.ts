@@ -2260,31 +2260,26 @@ it("returns part of a Keep and refuses a stale second request without spending o
   });
 });
 
-function destination(paymentId: string, toCardPaymentId: string | null, maximum: string) {
+function destination(paymentId: string, method: "cash" | "card", maximum: string) {
   return {
-    method: toCardPaymentId ? "card" : "cash",
+    method,
     paymentId,
-    toCardPaymentId,
     maximum,
     available: true,
     reason: null,
   };
 }
 
-it("offers the same kept 5.00 on either 12.00 card until one returns it", async () => {
+it("offers the kept 5.00 in cash or on the newer of two 12.00 cards", async () => {
   const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes", "Croquettes");
   for (let i = 0; i < 3; i++) expect((await sendDish(partyId, billId, coffee)).status).toBe(200);
-  const first = await take(billId, "card", "12.00");
+  await take(billId, "card", "12.00");
   const second = await take(billId, "card", "12.00");
   await payForCroquettes(partyId, billId);
   expect((await keepAsTip(billId, "5.00")).status).toBe(200);
   expect((await balanceOf(billId)).refundDestinations).toEqual({
     overpaid: [],
-    keptTip: [
-      destination(second, null, "5.00"),
-      destination(second, first, "5.00"),
-      destination(second, second, "5.00"),
-    ],
+    keptTip: [destination(second, "cash", "5.00"), destination(second, "card", "5.00")],
   });
   expect(
     (
@@ -2298,25 +2293,43 @@ it("offers the same kept 5.00 on either 12.00 card until one returns it", async 
   expect(await balanceOf(billId)).not.toHaveProperty("refundDestinations");
 });
 
-it("limits the smaller card to its unreturned charge before and after day close", async () => {
+it("offers the card holding the excess before and after day close", async () => {
   const { billId, paymentIds } = await overpaidBill("card", false, ["12.00", "3.00"]);
   const [large, small] = paymentIds;
   expect((await balanceOf(billId)).refundDestinations).toEqual({
     keptTip: [],
-    overpaid: [
-      destination(large!, null, "5.00"),
-      destination(large!, large!, "5.00"),
-      destination(large!, small!, "3.00"),
-    ],
+    overpaid: [destination(large!, "cash", "5.00"), destination(large!, "card", "5.00")],
   });
   expect((await giveBack(billId, small!, "2.00")).status).toBe(200);
   expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
   expect((await balanceOf(billId)).refundDestinations).toEqual({
     keptTip: [],
-    overpaid: [
-      destination(large!, null, "3.00"),
-      destination(large!, large!, "3.00"),
-      destination(large!, small!, "1.00"),
-    ],
+    overpaid: [destination(large!, "cash", "3.00"), destination(large!, "card", "3.00")],
   });
 });
+
+it.each(["cash", "card"] as const)(
+  "accepts the offered %s maximum after reopening and cancelling a dish",
+  async (method) => {
+    const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const older = await take(tabId, "card", "12.00");
+    const newer = await take(tabId, "card", "8.00");
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+    const balance = await balanceOf(tabId);
+    expect(older).not.toBe(newer);
+    expect(balance.refundDestinations).toEqual({
+      overpaid: [destination(older, "cash", "10.00"), destination(older, "card", "10.00")],
+      keptTip: [],
+    });
+    const result = await giveBack(tabId, older, "10.00", randomUUID(), {
+      overpaid: true,
+      asManager: true,
+      ...(method === "cash" ? { cashInstead: true as const } : {}),
+    });
+    expect(result.json).toMatchObject({
+      refund: { state: "completed" },
+      balance: { status: "settled", overpaid: "0.00" },
+    });
+  },
+);
