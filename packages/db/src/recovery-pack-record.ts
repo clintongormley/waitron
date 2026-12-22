@@ -20,7 +20,10 @@ export interface PackRecord {
   masterKeyPack: number;
 }
 
-const FIELDS = new Set(["number", "madeAt", "madeBy", "cloudQr", "masterKeyPack"]);
+// Setup can save the key even when drawing its PDF fails.
+type PackSettings = (PackRecord & { pending?: true }) | { pending: true };
+
+const FIELDS = new Set(["pending", "number", "madeAt", "madeBy", "cloudQr", "masterKeyPack"]);
 
 function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1;
@@ -32,18 +35,21 @@ function isIsoTime(value: unknown): value is string {
   return !Number.isNaN(time.getTime()) && time.toISOString() === value;
 }
 
-export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackRecord>({
+export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackSettings>({
   module: "recovery_pack",
   version: 1,
   // A pack describes the venue that printed it, never one set up from its export.
   transfers: false,
   defaults: () => ({ number: 0, madeAt: "", madeBy: null, cloudQr: false, masterKeyPack: 0 }),
   // An allow-list, so nothing secret can reach a backup through this document.
-  parse(input: unknown): SettingsParse<PackRecord> {
+  parse(input: unknown): SettingsParse<PackSettings> {
     if (typeof input !== "object" || input === null || Array.isArray(input))
       return { ok: false, field: "doc" };
     const value = input as Record<string, unknown>;
     for (const field of Object.keys(value)) if (!FIELDS.has(field)) return { ok: false, field };
+    if ("pending" in value && value.pending !== true) return { ok: false, field: "pending" };
+    if (value.pending && Object.keys(value).length === 1)
+      return { ok: true, doc: { pending: true } };
     const { number, madeAt, madeBy, cloudQr, masterKeyPack } = value;
     if (!isCount(number)) return { ok: false, field: "number" };
     if (!isIsoTime(madeAt)) return { ok: false, field: "madeAt" };
@@ -52,7 +58,8 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackRecord>({
     if (typeof cloudQr !== "boolean") return { ok: false, field: "cloudQr" };
     if (!isCount(masterKeyPack) || masterKeyPack > number)
       return { ok: false, field: "masterKeyPack" };
-    return { ok: true, doc: { number, madeAt, madeBy, cloudQr, masterKeyPack } };
+    const record = { number, madeAt, madeBy, cloudQr, masterKeyPack };
+    return { ok: true, doc: value.pending ? { ...record, pending: true } : record };
   },
 });
 
@@ -65,20 +72,26 @@ export async function readPackRecordForSave(
   db: Database | Transaction,
 ): Promise<{ record: PackRecord | null; revision: number }> {
   const saved = await readSettings(db, RECOVERY_PACK_SETTINGS);
-  return { record: saved.revision === 0 ? null : saved.doc, revision: saved.revision };
+  if (saved.revision === 0 || !("number" in saved.doc))
+    return { record: null, revision: saved.revision };
+  const { number, madeAt, madeBy, cloudQr, masterKeyPack } = saved.doc;
+  return { record: { number, madeAt, madeBy, cloudQr, masterKeyPack }, revision: saved.revision };
 }
 
 /** Refused with `settings.out_of_date` when the record changed since `revision` was read; with no
  * `revision`, replaces whatever is saved now. */
 export async function savePackRecord(
   tx: Transaction,
-  record: PackRecord,
+  record: PackRecord | { pending: true },
   revision?: number,
+  pending?: boolean,
 ): Promise<void> {
+  const saved = await readSettings(tx, RECOVERY_PACK_SETTINGS);
+  const keepPending = pending ?? saved.doc.pending;
   await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
-    doc: record,
-    expectedRevision: revision ?? (await readSettings(tx, RECOVERY_PACK_SETTINGS)).revision,
-    personId: record.madeBy,
+    doc: keepPending ? { ...record, pending: true } : record,
+    expectedRevision: revision ?? saved.revision,
+    personId: "madeBy" in record ? record.madeBy : null,
   });
 }
 

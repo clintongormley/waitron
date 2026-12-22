@@ -581,6 +581,13 @@ it.each([
       server = undefined;
       const db = new DatabaseSync(join(venueDir, "venue.db"), { readOnly: true });
       try {
+        expect(
+          db
+            .prepare(
+              "select json_extract(doc, '$.pending') as pending from settings where module = 'recovery_pack'",
+            )
+            .get(),
+        ).toEqual({ pending: 1 });
         const mail = db
           .prepare("select doc, updated_by as actor from settings where module = 'mail'")
           .get();

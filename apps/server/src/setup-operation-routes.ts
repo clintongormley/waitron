@@ -392,7 +392,7 @@ export function mountSetupOperationRoutes(
         }
         await deps.clearConfiguration?.();
         // Last venue.db write: a failure before it leaves no master_keys row.
-        madeMasterKey = await pack.save();
+        madeMasterKey = await pack.save(mode);
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
         await pack.retire();
       }

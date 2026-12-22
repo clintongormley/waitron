@@ -292,7 +292,7 @@ export async function publishCheckedFirstFiscal(
         });
         await deps.clearConfiguration?.();
         await stageBrowserBackupKey(host.roots.stateDir, pack.publicKey);
-        output.pack = await pack.save();
+        output.pack = await pack.save("live");
         await pack.retire();
       },
     },

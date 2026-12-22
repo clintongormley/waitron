@@ -39,6 +39,11 @@ the owner stopped: "this screen doesn't make sense. don't land". The tracing beh
 asked for recovery on this page. See [the password step](../plans/2026-12-22-a2158-clock-and-pack.md).
 The watcher separated the Dashboard prompt into A2260.
 
+**22 December 2026, A2260.** The owner chose “Yes, offer it” at 09:25 when asked whether
+Dashboard should offer a pack at administrator sign-in if you closed Setup without seeing it.
+This changes “nothing reported to the box” in step 9. On live setup, keep the offer pending
+until you download, print or copy the pack and the box verifies the current master key.
+
 Gone from first setup: the separate **Check fiscal readiness** page, the whole **Fiscal setup**
 page (its "Check this venue" list, tick and Proceed; its password and clock step; "We've created
 these invoice series:"; its recovery pack and Continue), and every series code, row or sentence on
