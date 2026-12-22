@@ -21,7 +21,7 @@ const base: TrustPageInput = {
   httpsUrl: "https://waitron.local",
   device: "linux",
 };
-it("underlines only the other language on the connection page", () =>
+it("underlines only the other languages on the connection page", () =>
   withPage(
     {},
     { ...base, connection: { state: "repair-required", trust: "retained", caAvailable: true } },
@@ -30,7 +30,7 @@ it("underlines only the other language on the connection page", () =>
         await page
           .locator(".box-languages a")
           .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine)),
-      ).toEqual(["none", "underline"]);
+      ).toEqual(["underline", "underline", "none", "underline"]);
     },
   ));
 

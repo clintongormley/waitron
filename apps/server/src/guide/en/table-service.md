@@ -474,7 +474,7 @@ or this setting.
 ## Trust the box before opening the till {#certificate-trust}
 
 The till's **Connect this device securely** page and the box's certificate guide use the language
-your browser prefers among English and Spanish, with English as the fallback. Choose **Show me how**
+your browser prefers among English, Spanish, Catalan and Valencian, with English as the fallback. Choose **Show me how**
 to open the guide, follow its steps to install the certificate and open the till again.
 
 If you have opened the till before and the box's certificate changes, you may see **Can't reach

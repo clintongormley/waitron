@@ -80,19 +80,7 @@ export const catalanServers = {
   "servers.self_reset_export": "Exporta primer la configuració des de",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per autoritzar el restabliment.",
-  "servers.self_reset_environment":
-    "Aquí només es poden restablir servidors en mode Demostració o Preparació.",
-  "servers.self_reset_local": "El servidor no es pot restablir des d’aquesta adreça.",
-  "servers.self_reset_joined":
-    "Aquest servidor no es pot restablir aquí perquè es va incorporar a un altre.",
-  "servers.self_reset_other_boxes":
-    "Aquest servidor no es pot restablir mentre tingui aquesta funció o estigui vinculat a altres servidors.",
   "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
-  "servers.self_reset_wait":
-    "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estigui a punt.",
-  "servers.self_reset_open": "Obre la configuració inicial",
-  "servers.self_reset_timeout":
-    "El servidor triga més del previst. Obre la configuració inicial per comprovar si ja està a punt.",
   "servers.reset_spare": "Esborra i treu del local",
   "servers.reset_asked":
     "S’ha sol·licitat l’esborrament. El servidor principal anterior s’esborrarà i sortirà del local quan es torni a encendre i es pugui connectar a aquest servidor. Després el podràs tornar a afegir com a servidor de reserva. Si ja s’ha esborrat manualment, tria «Treu del local».",
@@ -173,21 +161,9 @@ export const valencianServers = {
     "S’està esperant que el servidor principal anterior retorne els seus registres de facturació i les hores treballades",
   "servers.abandon_explanation":
     "Tria esta opció només si el servidor principal anterior no es tornarà a encendre amb les seues dades, per exemple perquè ja s’ha esborrat. El darrer traspàs deixa d’esperar els seus registres de facturació i les hores treballades. Els que va registrar després de la còpia amb què es va posar en marxa este servidor principal només estan en el servidor anterior. Si es torna a encendre abans que el tragues del local, encara els enviarà. Després d’un traspàs planificat no n’hi ha cap, perquè la còpia es va fer després que deixara de fer vendes.",
-  "servers.self_reset_environment":
-    "Ací només es poden restablir servidors en mode Demostració o Preparació.",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per a autoritzar el restabliment.",
-  "servers.self_reset_local": "El servidor no es pot restablir des d’esta adreça.",
-  "servers.self_reset_joined":
-    "Este servidor no es pot restablir ací perquè es va incorporar a un altre.",
-  "servers.self_reset_other_boxes":
-    "Este servidor no es pot restablir mentre tinga esta funció o estiga vinculat a altres servidors.",
   "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
-  "servers.self_reset_wait":
-    "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estiga a punt.",
-  "servers.self_reset_open": "Obri la configuració inicial",
-  "servers.self_reset_timeout":
-    "El servidor tarda més del previst. Obri la configuració inicial per a comprovar si ja està a punt.",
   "servers.reset_spare": "Esborra i trau del local",
   "servers.reset_asked":
     "S’ha sol·licitat l’esborrament. El servidor principal anterior s’esborrarà i eixirà del local quan es torne a encendre i es puga connectar a este servidor. Després el podràs tornar a afegir com a servidor de reserva. Si ja s’ha esborrat manualment, tria «Trau del local».",

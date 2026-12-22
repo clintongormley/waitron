@@ -283,8 +283,15 @@ describe("wt-language-chooser", () => {
     expect(options.map((option) => option.getAttribute("data-test"))).toEqual([
       "lang-es-ES",
       "lang-en-GB",
+      "lang-ca-ES",
+      "lang-ca-ES-valencia",
     ]);
-    expect(options.map((option) => option.textContent!.trim())).toEqual(["Español", "English"]);
+    expect(options.map((option) => option.textContent!.trim())).toEqual([
+      "Español",
+      "English",
+      "Català",
+      "Valencià",
+    ]);
   });
 
   it("names a language nobody has labelled by its code", async () => {
@@ -459,25 +466,24 @@ describe("wt-language-chooser", () => {
     ["ca-ES-valencia", "Valencià", "VA"],
     ["gl-ES", "Galego", "GL"],
     ["eu-ES", "Euskara", "EU"],
-  ])(
-    "names a staged %s on the trigger while keeping the offered choices",
-    async (active, label, short) => {
-      const el = await mountChooser({ active });
-      await triggerOf(el).updateComplete;
-      expect(nameOf(el)).toBe(label);
-      await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
-      expect(codeTextOf(el)).toBe(short);
-      expect(hiddenNameOf(el).textContent!.trim()).toBe(label);
+  ])("names %s on the trigger while keeping the offered choices", async (active, label, short) => {
+    const el = await mountChooser({ active });
+    await triggerOf(el).updateComplete;
+    expect(nameOf(el)).toBe(label);
+    await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
+    expect(codeTextOf(el)).toBe(short);
+    expect(hiddenNameOf(el).textContent!.trim()).toBe(label);
 
-      await open(el);
-      const options = menuOf(el)!.querySelectorAll('[role="menuitemradio"]');
-      expect([...options].map((option) => option.textContent!.trim())).toEqual([
-        "Español",
-        "English",
-      ]);
-      expect(nameOf(el)).toBe(label);
-    },
-  );
+    await open(el);
+    const options = menuOf(el)!.querySelectorAll('[role="menuitemradio"]');
+    expect([...options].map((option) => option.textContent!.trim())).toEqual([
+      "Español",
+      "English",
+      "Català",
+      "Valencià",
+    ]);
+    expect(nameOf(el)).toBe(label);
+  });
 
   it("uses the loaded option name for a staged language when available", async () => {
     const el = await mountChooser({
@@ -1231,8 +1237,42 @@ describe('wt-language-chooser layout="group"', () => {
     expect(choicesOf(el)).toHaveLength(2);
   });
 
-  it("makes each choice at least a tap target, the label first and every choice on the label's row at 320 px", async () => {
-    const el = await mountGroup({ active: "es-ES", label: "Language" });
+  it.each(["group", "segmented"] as const)(
+    "keeps all four language names in one %s row at 390 px",
+    async (layout) => {
+      const el = await mountGroup({ active: "ca-ES-valencia", label: "Idioma", layout });
+      host.style.width = "390px";
+      await el.updateComplete;
+      const choices = choicesOf(el);
+      expect(choices.map((button) => button.textContent!.trim())).toEqual([
+        "Español",
+        "English",
+        "Català",
+        "Valencià",
+      ]);
+      const bounds = host.getBoundingClientRect();
+      const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
+      for (const button of choices) {
+        const box = button.getBoundingClientRect();
+        expect(box.top).toBe(choices[0]!.getBoundingClientRect().top);
+        expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+        expect(box.right).toBeLessThanOrEqual(bounds.right);
+        expect(box.width).toBeGreaterThanOrEqual(tap);
+        expect(box.height).toBeGreaterThanOrEqual(tap);
+        expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+      }
+    },
+  );
+
+  it("with two languages, makes each choice at least a tap target, the label first and every choice on the label's row at 320 px", async () => {
+    const el = await mountGroup({
+      active: "es-ES",
+      label: "Language",
+      loadLocales: async () => [
+        { code: "es-ES", label: "Español" },
+        { code: "en-GB", label: "English" },
+      ],
+    });
     host.style.width = "320px";
     await el.updateComplete;
     const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));

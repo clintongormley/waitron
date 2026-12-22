@@ -5,15 +5,6 @@ import { expect, it, vi } from "vitest";
 import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
 
-vi.mock("@waitron/shared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@waitron/shared")>();
-  return {
-    ...actual,
-    isSupportedLocale: (locale: Parameters<typeof actual.isSupportedLocale>[0]) =>
-      locale === "ca-ES" || locale === "ca-ES-valencia" || actual.isSupportedLocale(locale),
-  };
-});
-
 it("links the whole Servers instruction when the main box has an HTTPS address", async () => {
   const app = new Hono();
   mountRemovedSparePage(app, {

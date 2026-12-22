@@ -495,7 +495,7 @@ de pagos, pero no los lectores ni este ajuste.
 ## Confía en el servidor antes de abrir la caja {#certificate-trust}
 
 La página de la caja **Conecta este dispositivo de forma segura** y la guía del certificado del
-servidor usan el idioma que prefiera tu navegador entre español e inglés. Si no reconoce ninguno,
+servidor usan el idioma que prefiera tu navegador entre español, inglés, catalán y valenciano. Si no reconoce ninguno,
 Waitron usa el inglés. Elige **Ver cómo hacerlo** para abrir la guía, sigue sus pasos para instalar
 el certificado y vuelve a abrir la caja.
 

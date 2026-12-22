@@ -194,7 +194,7 @@ describe("the server's working-time part", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  it.each(["gl-ES"] as const)(
     "refuses the own export in %s while the apps do not offer it",
     async (language) => {
       const response = await existingExportRequest(START, END, language);

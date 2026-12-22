@@ -15,8 +15,6 @@ vi.mock("@waitron/shared", async (importOriginal) => {
     ...actual.SUPPORTED_LOCALES,
     { code: "gl-ES", label: "Galego" },
     { code: "eu-ES", label: "Euskara" },
-    { code: "ca-ES", label: "Catalan" },
-    { code: "ca-ES-valencia", label: "Valencian" },
   ];
   return {
     ...actual,

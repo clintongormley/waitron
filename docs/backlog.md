@@ -754,67 +754,18 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
-- **Regional languages** (bundle of 2, size L, needs the owner). C125, the staff screens in every
-  official language, is off hold (owner, 2026-11-08). Basque sign-in and Tables are staged for till preview.
-  The shared waiting, retry and connection-failure
-  labels, the box’s startup waiting, standing-down, spare status, removed-spare and restore clock pages,
-  Dashboard Returned invoices, and Find a bill’s cancellation and refund labels are staged for Catalan and Valencian.
-  Dashboard Staff roles, staffing needs, the rota, Hours and approvals also have staged wording in both languages.
-  Trust, secure connection setup, Cloud sign-in returns, declaration errors and print agent setup
-  are staged in Catalan and Valencian. Print agent setup also has Galician wording.
-  Check browser preferences against the staff language list at release.
-  The Dashboard product list uses its translated loading message for screen readers. Add a device uses the waiting message beside the spinner.
-  Both languages also cover Dashboard Cancellations and discounts, Adjustment report and Bookings in preview.
-  On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
-  The till’s My schedule and Department transfers wording is also staged in both languages.
-  The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
-  opens Setup’s handover screen. Its waiting messages are staged in both languages.
-  Recheck the emergency-switch declaration against the final statement wording before release.
-  Failed-start messages, recovery choices and old-box workbook labels are staged in both languages.
-  In the Catalan and Valencian previews you can switch the language of a recovery refusal or result without submitting the form again.
-  Fiscal filing, the AEAT certificate and the offline custody tool have staged wording in both languages.
-  Public invoice conflict recovery, including clock comparison, is staged in both languages.
-  The public page follows the browser’s first supported language (English or Spanish until the release PR).
-  Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
-  The Data protection guide is staged in Catalan and Valencian for local preview.
-  Both languages have staged Devices, Card readers, Modules, Email, Appearance, Content and images, Modifiers, AEAT certificate, Fiscal filing, Invoices, Sales, Purchases, About Waitron, Servers, Box status, Backups, Restore, Printers, Products, Users (Staff), Opening hours, Time zone, Point of Sale notices and Table service guides, including the shared review and countdown for all three backup sources. Help links now open the matching guide in Catalan, Valencian and Galician previews. Staff language choices stay unchanged.
-  Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
-  password recovery and full-disk refusal wording. Both previews include Account settings,
-  email confirmation, authenticator setup and recovery codes.
-  Both previews include Cloud services, Email, receipt settings, Purchases, Handover intervals
-  and the list of bills from before a switch or restore.
-  Users list sorting by role and status is staged for Catalan, Valencian and Galician.
-  The till uses a supported browser language for its first connection message while it waits for the box.
-  The Catalan and Valencian previews include Calendar, opening hours, Periods, departments, zones, tables and the floor plan editor.
-  Both previews include the till’s Make now and counter send prompts and the Kitchen service guide.
-  Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
-  Check the shared restore clock window in both previews before enabling them.
-  Check the [public pages](superpowers/plans/2026-12-22-g-a2243-words.md) before release.
-  Galician wording is staged for Cloud sign-in returns, waiting, recovery, spare and restricted pages.
-  The Galician preview includes connection help, device certificate steps and declaration page messages.
-  All [Galician staff guides](superpowers/plans/2026-12-21-k-a2218-galician-guides.md) are available for local preview.
-  The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
-  The shared table controls now have Galician wording in preview. The Dashboard and till
-  previews include Catalan and Valencian time zone notices. The till also has printer errors in both languages.
-  Local attendance and monthly hours emails have staged Catalan and Valencian wording.
-  Full invoices in either language use it for the privacy notice through the venue’s mail server.
-  Local box alert emails have staged Catalan and Valencian wording.
-  Local account, security, role and certificate reminder emails are staged in Catalan, Valencian and Galician.
-  The accountant, tax-office, corrections and wrong-VAT-rates downloads, the printed category
-  sales page and drawer close ticket, and the working-time record, personal-data and copied bills
-  downloads have staged Catalan and Valencian wording; a downloaded problem report records either
-  language.
-  The daily close download and local daily report email have staged Catalan, Valencian and Galician wording.
-  The printer test page has staged Catalan, Valencian and Galician questions. The printed
-  category sales page and drawer close ticket also have Galician wording for preview.
+- **Regional languages (C125).** Staff can choose Catalan and Valencian in Setup, Dashboard
+  and the till. Help follows the selected language. Check [remaining wording and delivery](backlog/languages.md#bundle-regional-languages)
+  with speakers, on a box and on 58 and 80 mm paper. Cloud emails still use Spanish or English.
+  The offline custody tool has its own language choice. Demo names and hours workbook fields
+  still need separate checks.
   The Galician preview groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
   Adjustments, filing counts and alerts that group their numbers.
+  Before offering Galician, check the fifth till choice at phone width
+  and repeat the [release checks](backlog/languages.md) including the saved preference,
+  [emergency switch and till refusals](superpowers/plans/2026-12-22-g-a2259-languages.md).
   Check Galician grouping on real printers with an amount of at least 1 000 €.
-  The [Galician staff downloads and recovery pack cover](superpowers/plans/2026-12-22-g-a2064-exports.md)
-  are staged for preview. The Hours download needs Galician enabled on the server.
-  Complete the C125 release checks before offering Galician, including a reload with
-  Galician saved as the staff language. Check the [emergency switch and till refusals](superpowers/plans/2026-12-22-g-a2259-languages.md)
-  in the release build.
+  Keep Spanish suggested in Galicia. Basque sign-in and Tables remain in preview.
   [Detail](backlog/languages.md#bundle-regional-languages)
 
 

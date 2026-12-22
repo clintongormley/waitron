@@ -34,7 +34,7 @@ const previewLocales = ["ca-ES", "ca-ES-valencia"] as const;
 
 vi.mock("@waitron/shared", async (original) => {
   const shared = await original<typeof import("@waitron/shared")>();
-  const extra = ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
+  const extra = ["gl-ES", "eu-ES"];
   return {
     ...shared,
     SUPPORTED_LOCALE_CODES: [...shared.SUPPORTED_LOCALE_CODES, ...extra],

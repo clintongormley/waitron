@@ -467,7 +467,7 @@ ni este ajust.
 ## Confia en el servidor abans d’obrir la caixa {#certificate-trust}
 
 La pàgina de la caixa **Connecta este dispositiu de manera segura** i la guia del certificat del
-servidor utilitzen l’idioma que preferix el teu navegador entre l’anglés i l’espanyol, amb l’anglés
+servidor utilitzen l’idioma que preferix el teu navegador entre l’anglés, l’espanyol, el català i el valencià, amb l’anglés
 com a alternativa. Tria **Mostra’m com fer-ho** per a obrir la guia, seguix-ne els passos per a
 instal·lar el certificat i torna a obrir la caixa.
 

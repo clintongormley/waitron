@@ -12,7 +12,7 @@ describe("isSupportedLocale", () => {
   it("accepts the shipped codes and rejects others / nullish", () => {
     expect(isSupportedLocale("es-ES")).toBe(true);
     expect(isSupportedLocale("en-GB")).toBe(true);
-    expect(isSupportedLocale("ca-ES")).toBe(false);
+    expect(isSupportedLocale("gl-ES")).toBe(false);
     expect(isSupportedLocale(null)).toBe(false);
     expect(isSupportedLocale(undefined)).toBe(false);
   });
@@ -24,12 +24,12 @@ describe("assertSupportedLocale", () => {
   });
   it("throws locale.unsupported carrying the bad value", () => {
     try {
-      assertSupportedLocale("ca-ES");
+      assertSupportedLocale("gl-ES");
       expect.unreachable("should have thrown");
     } catch (err) {
       expect(err).toBeInstanceOf(AppError);
       expect((err as AppError).code).toBe("locale.unsupported");
-      expect((err as AppError).params).toEqual({ locale: "ca-ES" });
+      expect((err as AppError).params).toEqual({ locale: "gl-ES" });
     }
   });
 });
@@ -40,10 +40,10 @@ describe("resolveActiveLocale (person ?? venue, always supported)", () => {
   });
   it("null/unsupported personal choice falls to the (supported) venue default", () => {
     expect(resolveActiveLocale(null, "es-ES")).toBe("es-ES");
-    expect(resolveActiveLocale("ca-ES", "es-ES")).toBe("es-ES");
+    expect(resolveActiveLocale("gl-ES", "es-ES")).toBe("es-ES");
   });
   it("an unsupported venue default degrades to the English floor", () => {
-    expect(resolveActiveLocale(null, "ca-ES")).toBe("en-GB");
+    expect(resolveActiveLocale(null, "gl-ES")).toBe("en-GB");
   });
 });
 
@@ -51,9 +51,11 @@ it("SUPPORTED_LOCALES pins the shipped menu, codes and endonym labels", () => {
   expect([...SUPPORTED_LOCALES]).toEqual([
     { code: "es-ES", label: "Español" },
     { code: "en-GB", label: "English" },
+    { code: "ca-ES", label: "Català" },
+    { code: "ca-ES-valencia", label: "Valencià" },
   ]);
 });
 
 it("SUPPORTED_LOCALE_CODES matches the shipped menu set", () => {
-  expect([...SUPPORTED_LOCALE_CODES]).toEqual(["es-ES", "en-GB"]);
+  expect([...SUPPORTED_LOCALE_CODES]).toEqual(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia"]);
 });

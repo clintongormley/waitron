@@ -187,7 +187,7 @@ describe("package public surface (./index.js)", () => {
     expect(assertSupportedLocale("en-GB")).toBe("en-GB");
     expect(resolveActiveLocale("en-GB", "es-ES")).toBe("en-GB");
     expect(SUPPORTED_LOCALES).toBeDefined();
-    expect([...SUPPORTED_LOCALE_CODES]).toEqual(["es-ES", "en-GB"]);
+    expect([...SUPPORTED_LOCALE_CODES]).toEqual(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia"]);
     expect(FALLBACK_LOCALE).toBe("en-GB");
   });
 

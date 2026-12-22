@@ -542,7 +542,7 @@ exportar a configuración inclúese a política de pagamentos. Os lectores e est
 ## Confiar no servidor antes de abrir o punto de venda {#certificate-trust}
 
 A páxina **Conecta este dispositivo de forma segura** do punto de venda e a guía do certificado do servidor
-usan o idioma que prefira o navegador entre inglés e castelán. Se non prefire ningún dos dous,
+usan o idioma que prefira o navegador entre inglés, castelán, catalán e valenciano. Se non prefire ningún deles,
 úsase o inglés. Escolle **Amósame como facelo** para abrir a guía, segue os pasos para instalar o
 certificado e volve abrir o punto de venda.
 
