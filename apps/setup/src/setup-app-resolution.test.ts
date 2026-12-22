@@ -31,6 +31,7 @@ afterEach(async () => {
 async function mount(
   options: {
     inspection?: Partial<typeof inspection>;
+    completed?: boolean;
     /** False puts the box on its ordinary setup server, which serves no repair page. */
     resolution?: boolean;
     intercept?: NonNullable<Parameters<typeof wizardApi>[0]>["intercept"];
@@ -49,6 +50,10 @@ async function mount(
     },
   });
   const { el } = await mountWidget<SetupApp>("setup-app", { api: fixture.api });
+  if (options.completed) {
+    await expect.poll(() => q(el, "screen-done")).not.toBeNull();
+    return { app: el, ...fixture };
+  }
   await expect
     .poll(() =>
       el.shadowRoot!.querySelector("[data-test=screen-first-owner], [data-test=screen-cert]"),
@@ -491,6 +496,7 @@ it.each([
   async (status) => {
     saveHeldKey();
     const { app, requests } = await mount({
+      completed: status === "complete",
       intercept(path, _body, headers) {
         if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
           return Response.json({
@@ -499,17 +505,20 @@ it.each([
           });
       },
     });
-    await expect
-      .poll(() => app.shadowRoot!.textContent)
-      .toContain(
-        status === "complete"
-          ? "Setup is complete"
-          : status === "abandoned"
+    if (status === "complete") {
+      const done = q(app, "screen-done");
+      expect(done).toHaveProperty("replacementEmail", initial.venue.admin.email);
+      await expect.poll(() => done.shadowRoot!.textContent).toContain("Provisioning this box");
+    } else
+      await expect
+        .poll(() => app.shadowRoot!.textContent)
+        .toContain(
+          status === "abandoned"
             ? "attempt is abandoned"
             : status === "uncertain"
               ? shellEn["shell.first_setup.owner_required"]
               : initialOwnerStrings.en.interrupted,
-      );
+        );
     expect(q(app, "screen-cert")).toBeNull();
     expect(requests.some((r) => /\/(claim|provision)$/.test(r.path))).toBe(false);
   },
