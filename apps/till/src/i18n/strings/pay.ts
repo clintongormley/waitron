@@ -413,7 +413,7 @@ export const catalanPay = {
   "paid.pay_the_rest": "Cobra la resta\u00a0· {amount}",
   "paid.receipt_at_end": "Tiquet al final, amb el compte",
   "paid.receipt_failed": "No s’ha pogut imprimir el tiquet",
-  "paid.receipt_no_printer": "No hi ha cap impressora de tiquets seleccionada",
+  "paid.receipt_no_printer": "No hi ha cap impressora de tiquets assignada",
   "paid.receipt_not_sent": "Tiquet sense enviar",
   "paid.receipt_options": "Opcions del tiquet",
   "paid.receipt_printed": "Tiquet imprès a {printer}",

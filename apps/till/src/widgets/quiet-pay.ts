@@ -40,6 +40,10 @@ const quietPanelStyles = css`
     text-wrap: wrap;
   }
 
+  .receipt-way,
+  .receipt-unavailable {
+    margin-block-start: var(--wt-space-4);
+  }
   .receipt-way {
     display: grid;
     gap: var(--wt-space-2);
@@ -140,10 +144,16 @@ const quietPanelStyles = css`
     /* Charge and Cash share a row with the link beside them, and the foot's bottom padding
        matches its top, or the foot hides the last way to pay. */
     .quiet-pay-footer wt-foot-button-bar::part(footer) {
-      grid-auto-flow: column;
-      grid-template-columns: minmax(0, 2fr);
-      grid-auto-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
+    }
+
+    .quiet-pay-footer wt-foot-button-bar:has([slot="link"])::part(footer) {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .quiet-pay-footer wt-foot-button-bar > [slot="message"] {
+      grid-column: 1 / -1;
     }
 
     .quiet-pay-footer wt-foot-button-bar {

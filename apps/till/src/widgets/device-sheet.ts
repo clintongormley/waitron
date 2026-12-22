@@ -130,6 +130,26 @@ export class TillDeviceSheet extends LitElement {
         padding-bottom: calc(var(--wt-space-3) + env(safe-area-inset-bottom));
       }
 
+      wt-row-actions:has([data-printer-off])::part(trigger) {
+        display: flex;
+        align-items: center;
+        width: auto;
+        padding-inline: var(--wt-space-2);
+        gap: var(--wt-space-1);
+      }
+      [data-printer-off] {
+        position: relative;
+        display: flex;
+      }
+      [data-printer-off]::after {
+        content: "";
+        position: absolute;
+        inset: 45% -10%;
+        transform: rotate(-45deg);
+        background: var(--wt-color-danger);
+        box-shadow: 0 0 0 1px var(--wt-color-surface);
+      }
+
       .badge {
         width: var(--wt-space-3);
         height: var(--wt-space-3);
@@ -264,6 +284,7 @@ export class TillDeviceSheet extends LitElement {
   @property({ type: Boolean }) disabled = false;
   /** A printer cannot print the receipt now; marks the button. */
   @property({ type: Boolean }) badge = false;
+  @property({ type: Boolean }) noPrinter = false;
   /** The latest pick being saved, shown under its field. */
   @property({ attribute: false }) saving: { role: EquipmentRole; id: string } | null = null;
   /** Why a pick was refused, under the field it was made in. */
@@ -383,7 +404,10 @@ export class TillDeviceSheet extends LitElement {
     }));
     if (shown !== null && !role.choices.some((choice) => choice.id === shown.id))
       options.unshift(savedChoiceOption(role, shown));
-    const warning = row.role === "receipt" ? printerWarning(payPrinterOf(this.equipment)) : null;
+    const warning =
+      row.role === "receipt" && !this.noPrinter
+        ? printerWarning(payPrinterOf(this.equipment))
+        : null;
     const placeholder =
       row.role === "card_terminal"
         ? t("device_sheet.reader_placeholder")
@@ -554,13 +578,21 @@ export class TillDeviceSheet extends LitElement {
       panel
       bottom-sheet
       focus-sheet
-      label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
+      label=${t(this.badge || this.noPrinter ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
       ?data-open=${this.open}
       style=${styleMap(orderSheetPlacement({ start: this.panelInset, end: 0 }))}
       ?disabled=${this.disabled}
       @wt-row-actions-toggle=${this.#toggled}
     >
+      ${
+        this.noPrinter
+          ? html`<wt-icon slot="trigger" name="pay-contactless"></wt-icon>
+              <span slot="trigger" data-printer-off aria-hidden="true"
+                ><wt-icon name="printer"></wt-icon
+              ></span>`
+          : nothing
+      }
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
       <div class="content" data-keep-open>
         <div class="scroll">

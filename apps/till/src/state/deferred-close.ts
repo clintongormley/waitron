@@ -149,6 +149,7 @@ export function deferredCloseRequest(input: DeferredRequestInput): CloseDeferred
 /** The window asking before a bill is closed as a deferred payment: the bill row it shows, read
  * when it opened or again after a refusal, from which every confirm builds a new request. */
 export interface DeferredClosing {
+  onReceipt?: () => void;
   id: number;
   from: "bill" | "presented" | "counter" | "found";
   /** Find a bill's: the edit state the bill was read with, which every confirm sends. */
@@ -190,7 +191,15 @@ export async function sentClosure(
 export function openedDeferred(
   open: Pick<
     DeferredClosing,
-    "id" | "from" | "returnToCounterPay" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
+    | "id"
+    | "onReceipt"
+    | "from"
+    | "returnToCounterPay"
+    | "visit"
+    | "label"
+    | "bill"
+    | "expectedEdit"
+    | "selection"
   >,
 ): DeferredClosing {
   return {

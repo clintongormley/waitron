@@ -304,6 +304,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return undefined;
   }
 
+  protected override emailAction() {
+    return this.paid && this.result.invoiceType !== "F1"
+      ? (this.deliveries?.actions.email ?? null)
+      : super.emailAction();
+  }
+
   #closingText(state: "prints" | "switched-off" | "no-printer" | "not-allowed") {
     const email = this.emailAction() !== null;
     return state === "not-allowed"
@@ -410,7 +416,17 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
       return { text: t("paid.delivery_loading"), state: "pending" };
     const closing = this.#closingState();
-    if (closing === "no-printer") return { text: t("paid.receipt_no_printer") };
+    if (
+      closing === "no-printer" ||
+      (closing === null &&
+        !invoice &&
+        !this.deliveryRefusal &&
+        this.canPrintReceipt &&
+        !this.invoicePrinterReadFailed &&
+        !this.receiptEquipment?.resolved &&
+        this.receiptDesignation() === "original")
+    )
+      return { text: t("paid.receipt_no_printer") };
     if (closing === "prints")
       return {
         text: t(invoice ? "paid.invoice_options" : "paid.receipt_options"),
@@ -434,7 +450,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         state !== "done" &&
         state !== "pending" &&
-        (this.canPrintReceipt || this.receiptNeedsHandover)
+        (this.canPrintReceipt || this.receiptNeedsHandover || this.emailAction() !== null)
           ? html`<wt-button
               variant="link"
               class="receipt-status"
@@ -731,7 +747,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             : nothing
       }
       ${this.renderOriginalDelivery({ includeRetry: true, retryFirst: this.paidDelivery })}
-      ${renderOpenInvoiceEmailDialog(this)}
+      ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
     `;
   }
 

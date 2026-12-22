@@ -2,7 +2,7 @@ import { html, type TemplateResult } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import "./device-sheet.js";
 import type { DeviceSheetPick, SheetInvoicePrinter, TillDeviceSheet } from "./device-sheet.js";
-import { type PayEquipmentPick, type PayNotice, printerWarning } from "./pay-equipment.js";
+import { type PayEquipmentPick, type PayNotice } from "./pay-equipment.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
@@ -39,16 +39,16 @@ export function payDeviceSheet(
   disabled: boolean,
   toggled?: (open: boolean) => void,
 ): TemplateResult {
-  const badge =
-    host.capabilities.includes("print-receipt") &&
-    printerWarning(payPrinterOf(host.equipment)) !== null;
+  const printer = payPrinterOf(host.equipment);
+  const mayPrint = host.capabilities.includes("print-receipt");
   return html`<till-device-sheet
     slot="action"
     .panelInset=${host.panelInset}
     .equipment=${host.equipment}
     .capabilities=${host.capabilities}
     .disabled=${disabled}
-    .badge=${badge}
+    .badge=${mayPrint && printer.kind === "switched_off"}
+    .noPrinter=${!mayPrint || printer.kind === "unset" || printer.kind === "none_listed"}
     .saving=${host.equipmentSaving}
     .errors=${host.equipmentErrors}
     .notice=${host.notice}

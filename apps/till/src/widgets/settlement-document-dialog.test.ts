@@ -1383,7 +1383,7 @@ describe("delivery after payment", () => {
     );
 
     const status = () => el.shadowRoot!.querySelector("[data-paid-delivery]")?.textContent?.trim();
-    expect(status()).toBe("No receipt printer selected");
+    expect(status()).toBe("No receipt printer assigned");
     el.receiptEquipment = roleOf("receipt", bar, [bar]);
     await el.updateComplete;
     expect(status()).toBe("Receipt options");
@@ -2617,4 +2617,24 @@ describe("an earlier card with no answer", () => {
     expect(earlierCards.onBalance).not.toHaveBeenCalled();
     await expect.element(page.getByText(/has no answer yet/)).toBeVisible();
   });
+});
+
+it("offers email on Paid without print permission", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      ...closingProps("not-allowed", true),
+      paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+    },
+  );
+  const root = el.shadowRoot!;
+  const link = root.querySelector<HTMLElement>("[data-paid-delivery]");
+  expect(link).toBeTruthy();
+  link!.click();
+  await el.updateComplete;
+  expect(root.querySelector("[data-test=email-invoice]")).toBeTruthy();
+  expect(root.querySelector("[data-test=print-receipt]")).toBeNull();
+  el.emailOpen = true;
+  await el.updateComplete;
+  expect(root.querySelector("wt-invoice-email-dialog")).toBeTruthy();
 });

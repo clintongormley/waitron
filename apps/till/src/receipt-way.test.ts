@@ -5,6 +5,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TablePayQuoteRequest } from "./state/table-pay-quote.js";
 import {
+  closeBillPay,
+  emit,
+  shell,
+  lock,
+  openDialog,
+  openTable,
   balanceOf,
   cardPaymentOf,
   choosePayMethod,
@@ -106,8 +112,8 @@ it.each([true, false])(
   },
 );
 
-it.each(["sent", "lost", "refused"])(
-  "emails after Cash before Paid reads delivery, outside the payment (%s)",
+it.each(["sent", "lost", "refused", "print"])(
+  "uses the receipt choice after Cash before Paid reads delivery, outside the payment (%s)",
   async (answer) => {
     const lost = answer === "lost";
     resetBillPayDrafts();
@@ -147,12 +153,23 @@ it.each(["sent", "lost", "refused"])(
     });
     const root = dialog(el)!.shadowRoot!;
     await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
-    await userEvent.click(segmentedButton(root, ways, "email")!);
-    await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+    if (answer !== "print") {
+      await userEvent.click(segmentedButton(root, ways, "email")!);
+      await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+    }
     await takeCash(el, { tendered: "120" });
     await expect.poll(() => getReceiptEmailDeliveries.mock.calls.length).toBeGreaterThan(0);
     expect(JSON.stringify(takeBillPayment.mock.calls)).not.toContain("ana@example.org");
     expect(takeBillPayment).toHaveBeenCalledOnce();
+    if (answer === "print") {
+      expect(requestEmailDelivery).not.toHaveBeenCalled();
+      const paid = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
+      const link = () => paid.querySelector<HTMLElement>("[data-paid-delivery]");
+      await expect.poll(() => link()?.textContent).toContain("No receipt printer assigned");
+      await userEvent.click(link()!);
+      expect(paid.querySelector("[data-test=email-invoice]")).toBeTruthy();
+      return;
+    }
     expect(requestEmailDelivery).toHaveBeenCalledTimes(lost ? 2 : 1);
     expect(requestEmailDelivery.mock.calls[0]).toEqual([
       "wo-4",
@@ -298,3 +315,51 @@ it.each(["reader", "after Check again", "Other card machine", "after a decline"]
     );
   },
 );
+
+it.each(["close", "sign out"])("forgets the address on %s", async (action) => {
+  resetBillPayDrafts();
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+  });
+  const choose = async () => {
+    const root = dialog(el)!.shadowRoot!;
+    await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    return address(root)!.shadowRoot!.querySelector("input")!;
+  };
+  await userEvent.fill(await choose(), "ana@example.org");
+  if (action === "close") await closeBillPay(el);
+  else {
+    emit(shell(el), "logout");
+    await expect.poll(() => lock(el)).toBeTruthy();
+    await openTable(el, ["payment.take"], "p2");
+  }
+  await openDialog(el, "rest");
+  expect((await choose()).value).toBe("");
+});
+
+it("marks a missing printer and keeps the refusal above both landscape actions", async () => {
+  await page.viewport(844, 390);
+  const root = await pay({
+    capabilities: ["print-receipt"],
+    equipment: { roles: [roleOf("receipt", null, [])] },
+    refusal: { code: "declined" },
+  });
+  const bar = root.querySelector("wt-foot-button-bar")!;
+  const error = bar
+    .querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector("[data-error]")!
+    .getBoundingClientRect();
+  const cash = bar.querySelector("[data-quiet-pay-cash]")!.getBoundingClientRect();
+  expect(cash.top - error.bottom).toBeCloseTo(12, 0);
+  expect(error.width).toBeGreaterThan(cash.width);
+  const icons = root.querySelector("till-device-sheet")!.shadowRoot!;
+  const printer = icons.querySelector("[data-printer-off]")!.getBoundingClientRect();
+  const reader = icons.querySelector('wt-icon[name="pay-contactless"]')!.getBoundingClientRect();
+  expect(printer.left).toBeGreaterThan(reader.right);
+  expect(
+    root.querySelector(ways)!.getBoundingClientRect().top -
+      root.querySelector(".quiet-pay-ways")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(16, 0);
+});

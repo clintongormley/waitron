@@ -427,7 +427,7 @@ export const galicianPay = {
   "paid.pay_the_rest": "Cobra o resto\u00a0· {amount}",
   "paid.receipt_at_end": "Tícket ao final, coa conta",
   "paid.receipt_failed": "Non se puido imprimir o tícket",
-  "paid.receipt_no_printer": "Sen impresora de tíckets escollida",
+  "paid.receipt_no_printer": "Sen impresora de tíckets asignada",
   "paid.receipt_not_sent": "Tícket sen enviar",
   "paid.receipt_options": "Opcións do tícket",
   "paid.receipt_printed": "Tícket impreso en {printer}",

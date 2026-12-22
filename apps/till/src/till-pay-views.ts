@@ -67,17 +67,17 @@ export class TillPayViews {
       : { mayPrint: this.options.bill.mayPrintReceipt, emailAvailable };
   }
 
-  #confirm(open: BillPaying, event: Event) {
+  #receipt(open: BillPaying, event: Event, deferred = false) {
     const recipient = (event.currentTarget as TillBillPayDialog).delivery.recipient;
     const session = this.options.placement.operatorSession();
-    return this.options.payResults().onBillPayConfirm(event, () => {
+    return () => {
       if (
         recipient &&
-        this.options.billPaying?.id === open.id &&
+        (deferred || this.options.billPaying?.id === open.id) &&
         session === this.options.placement.operatorSession()
       )
         this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
-    });
+    };
   }
 
   renderBillPaying(): unknown {
@@ -281,10 +281,10 @@ export class TillPayViews {
               this.options.found.collectionBill()?.workingOrderId === open.billId &&
               this.options.paymentChecks().billPayLocked(open) &&
               !this.options.paymentChecks().billPaymentSending(open.billId))) &&
-          void this.#confirm(open, event)}
+          void results.onBillPayConfirm(event, this.#receipt(open, event))}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
-        @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}
+        @bill-pay-deferred=${(event: Event) => this.options.deferredClose().openFromBillPay(this.#receipt(open, event, true))}
         @bill-pay-close=${() => {
           if (
             this.options.billPaying?.id === open.id &&

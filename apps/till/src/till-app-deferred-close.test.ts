@@ -2,9 +2,10 @@ import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { invoiceScreen } from "../test/invoice-screen.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { TillApp } from "./till-app.js";
 import {
+  segmentedButton,
   cleanupWidgets,
   expectActionsSideBySide,
   expectActionsStacked,
@@ -1743,4 +1744,33 @@ it("reads nothing for the left order when Cancel follows a new Counter sale", as
   expect(closing(el)).toBeNull();
   expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(reads);
   expect(basket(el).lines).toEqual([]);
+});
+
+it("emails the receipt only after Defer payment from Pay succeeds", async () => {
+  const requestEmailDelivery = vi.fn().mockResolvedValue({});
+  const api = deferredApi({
+    requestEmailDelivery,
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  const root = payDialog(el)!.shadowRoot!;
+  const email = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+  await expect.poll(email).toBeTruthy();
+  await userEvent.click(email()!);
+  await userEvent.fill(
+    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+    "ana@example.org",
+  );
+  await press(el, "[data-pay-deferred]");
+  await confirm(el);
+  await expect.poll(() => documents(el)).toBeTruthy();
+  expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    "ana@example.org",
+    expect.any(String),
+  );
+  expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
 });
