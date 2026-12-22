@@ -1,5 +1,5 @@
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
-import { handBackGuestBill } from "../test/bill-pay-app.js";
+import { handBackGuestBill, invoiceOf } from "../test/bill-pay-app.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -732,6 +732,55 @@ describe("A768 the till follows the venue's setup revision", () => {
       );
     },
   );
+
+  describe.each(["Counter sale", "table bill"])("a %s's Paid window open at a restart", (paid) => {
+    const paidWindow = (el: TillApp) =>
+      el.shadowRoot!.querySelector("till-settlement-document-dialog");
+
+    async function paidThenRestarted() {
+      let person: () => { personId: string } | null = () => null;
+      const askedBy: (string | undefined)[] = [];
+      const overrides = {
+        recordSale: vi.fn().mockResolvedValue(invoiceOf("5.00")),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        namePersonFrom: (source: typeof person) => (person = source),
+        printReceipt: vi.fn(async () => void askedBy.push(person()?.personId)),
+      };
+      let el: TillApp;
+      let billId = "wo-4";
+      if (paid === "Counter sale") {
+        const basket = await counterBasket(overrides);
+        el = basket.el;
+        billId = basket.counter.store.id;
+        emit(basket.counter, "confirm-payment", { method: "cash", amount: "5" });
+      } else {
+        ({ el } = await mountApp(overrides));
+        emit(await openTable(el), "pay-tab", { method: "cash", amount: "5.00" });
+      }
+      await flush(el);
+      expect(paidWindow(el)).not.toBeNull();
+      emit(shell(el), "device-unauthorized");
+      await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+      await flush(el);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+      return { el, billId, askedBy };
+    }
+
+    it("asks once for the receipt still owed, as the next person, when they sign in", async () => {
+      const { el, billId, askedBy } = await paidThenRestarted();
+      await signIn(el, "p2", "Ben");
+      expect(paidWindow(el)).toBeNull();
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, { ifOwed: true });
+      expect(askedBy).toEqual(["p2"]);
+    });
+
+    it("stays open and asks for nothing when the same person signs back in", async () => {
+      const { el } = await paidThenRestarted();
+      await signIn(el);
+      expect(paidWindow(el)).not.toBeNull();
+      expect(api.printReceipt).not.toHaveBeenCalled();
+    });
+  });
 
   it("starts the clock controls after clearing the basket and removes them when disabled", async () => {
     const getClockState = vi.fn().mockResolvedValue(clockState());

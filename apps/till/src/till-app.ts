@@ -2826,11 +2826,13 @@ export class TillApp extends LitElement {
   async #onLoggedIn(event: Event): Promise<void> {
     this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
-    // A restart ends nobody's session, so that the same person can carry on.
-    if (this.operatorName !== "" && this.operatorPersonId !== signedIn.personId)
-      this.#endOperatorSession();
-    this.#languages.signIn(locale);
     this.#tabPerson = { personId: signedIn.personId };
+    // A restart ends nobody's session, so that the same person can carry on.
+    if (this.operatorName !== "" && this.operatorPersonId !== signedIn.personId) {
+      void this.#documentDelivery.askForOwedReceipt();
+      this.#endOperatorSession();
+    }
+    this.#languages.signIn(locale);
     this.dashboardEnrolled = signedIn.dashboardEnrolled;
     this.#restore.save(signedIn);
     await this.#enterSignedIn(signedIn);
