@@ -2747,13 +2747,9 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(summary.description).toContain(
       t("find_page.includes_tip").replace("{amount}", money("5.00")),
     );
-    const second = summary.label;
-    expect(second).toContain(
-      t("bill_pay.payment").replace("{n}", "2").replace("{method}", t("tender.card")),
-    );
-    expect(text(card)).toContain(`${t("bill_pay.applied")} ${money("30.00")}`);
-
-    expect(second).toContain(t("bill_pay.state_received"));
+    expect(summary.label).toBe(t("tender.card"));
+    expect(summary.description).toMatch(/tip\n/);
+    expect(text(card)).not.toContain(t("bill_pay.applied"));
     expect(row(el, "pay-1").querySelector("wt-menu-row")!.label).toContain(t("tender.cash"));
     expect(text(row(el, "pay-1"))).not.toContain(money("50.00"));
     expect(text(row(el, "pay-4"))).toContain(t("bill_pay.state_declined"));
@@ -2763,7 +2759,11 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     const el = await mount({ balance: balanceOf({ payments: [cardAtReader] }) });
 
     const said = text(row(el, "pay-3"));
-    expect(said).toContain(t("bill_pay.state_pending"));
+    const pending = row(el, "pay-3").querySelector("wt-menu-row")!;
+    expect(pending.label).toBe("Card · " + money("20.00"));
+    expect(pending.value).toBe("");
+    expect(pending.querySelector("wt-icon")!.getAttribute("name")).toBe("clock");
+    expect(said).toContain(t("bill_pay.refund_waiting"));
     expect(said).not.toMatch(SENDS_ELSEWHERE);
     expect(row(el, "pay-3").querySelector("[data-payment-refund]")).toBeNull();
   });
@@ -2797,8 +2797,10 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     ]);
     const returns = root(el).querySelectorAll("[data-payment-refunded]");
     expect(getComputedStyle(returns[1]!).borderTopWidth).toBe("1px");
-    expect(text(returns[1]!)).toContain("Did not go through");
-    expect(text(returns[2]!)).toContain("Waiting for the card provider");
+    expect(text(returns[1]!.querySelector("wt-menu-row"))).toContain("Did not go through");
+    expect(text(returns[2]!.querySelector("wt-menu-row"))).toContain(
+      "Waiting for the card provider",
+    );
   });
 
   it("offers Refund on each received payment with money left to give back, and says which it is", async () => {
@@ -4143,7 +4145,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
     );
     expect(text(warning)).not.toMatch(SENDS_ELSEWHERE);
     const said = text(root(el).querySelector(`[data-payment="${pendingCard.id}"]`));
-    expect(said).toContain(t("bill_pay.state_pending"));
+    expect(said).toContain(t("bill_pay.refund_waiting"));
     expect(said).not.toMatch(SENDS_ELSEWHERE);
   });
 
@@ -4159,7 +4161,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
 
     expect(root(el).querySelector("[data-pay-uncertain]")).toBeNull();
     const said = text(root(el).querySelector(`[data-payment="${pendingCard.id}"]`));
-    expect(said).toContain(t("bill_pay.state_pending"));
+    expect(said).toContain(t("bill_pay.refund_waiting"));
     expect(said).not.toMatch(SENDS_ELSEWHERE);
   });
 
@@ -4173,7 +4175,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
       t("bill_pay.card_pending").replace("{amount}", money("20.00")),
     );
     const said = text(root(el).querySelector(`[data-payment="${pendingCard.id}"]`));
-    expect(said).toContain(t("bill_pay.state_pending"));
+    expect(said).toContain(t("bill_pay.refund_waiting"));
     expect(said).not.toMatch(SENDS_ELSEWHERE);
   });
 
@@ -4885,9 +4887,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
     const el = await mount({ balance: advanceRow("0.00") });
 
     expect(root(el).querySelector("[data-payment-refund]")).toBeNull();
-    expect(text(root(el).querySelector("[data-payment]"))).toContain(
-      `${t("bill_pay.applied")} ${money("0.00")}`,
-    );
+    expect(text(root(el).querySelector("[data-payment]"))).not.toContain(t("bill_pay.applied"));
   });
 
   // A €30.00 part payment of which a correction gave €10.00 back.
@@ -4924,7 +4924,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
     expect(text(row.querySelector("[data-payment-ticket]"))).toBe(
       `Receipt A/12, 19 Nov 2026: ${money("30.00")} · VAT 10%: base ${money("27.27")}, VAT ${money("2.73")}`,
     );
-    expect(text(row)).toContain(`${t("bill_pay.applied")} ${money("20.00")}`);
+    expect(text(row)).not.toContain(t("bill_pay.applied"));
     expect(text(row.querySelector("[data-payment-taken-off]"))).toBe(
       t("bill_pay.taken_off_on").replace("{number}", "A/45"),
     );
@@ -4966,7 +4966,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
       `Refunded: ${money("20.00")}`,
     );
     expect(row.querySelector("[data-payment-given-back]")!.classList.contains("muted")).toBe(true);
-    expect(text(row)).toContain(`${t("bill_pay.applied")} ${money("30.00")}`);
+    expect(text(row)).not.toContain(t("bill_pay.applied"));
     expect(row.querySelector("[data-payment-refund]")!.getAttribute("aria-label")).toBe(
       t("bill_pay.refund_label")
         .replace("{n}", "1")
@@ -4999,9 +4999,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
   it("shows, and offers to refund, what a part correction left", async () => {
     const el = await mount({ balance: advanceRow("20.00") });
 
-    expect(text(root(el).querySelector("[data-payment]"))).toContain(
-      `${t("bill_pay.applied")} ${money("20.00")}`,
-    );
+    expect(text(root(el).querySelector("[data-payment]"))).not.toContain(t("bill_pay.applied"));
     expect(root(el).querySelector("[data-payment-refund]")!.getAttribute("aria-label")).toBe(
       t("bill_pay.refund_label")
         .replace("{n}", "1")

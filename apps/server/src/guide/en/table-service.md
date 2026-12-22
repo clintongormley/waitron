@@ -1879,7 +1879,7 @@ to the bill or the payments list beneath the window. Close the list or go Back a
 the bill or Counter order.
 Choose another payment if the guest asks. Once the bill's invoice has been issued, you can refund
 up to the extra. Before it is issued, if you enter more than the excess, choose a reason.
-Open **View payments** on the bill or Counter order to see each payment and open earlier refund acknowledgments.
+Open **View payments** on the bill or Counter order to see each payment, kept tip and refund and open earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.
 Use your browser’s Back button or gesture to return from **Refund** to **Pay**.

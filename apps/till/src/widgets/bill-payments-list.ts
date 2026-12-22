@@ -1,5 +1,6 @@
 import type { TillApi } from "../api/client.js";
-import { firstReadNotice } from "./first-read-notice.js";
+import { watchFirstRead, type FirstReadStage } from "../state/first-read.js";
+import { fieldLoading, firstReadNotice } from "./first-read-notice.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
@@ -58,7 +59,9 @@ export function paymentsOnlyView(
   return {
     body: payments,
     actions: html`<wt-form-actions slot="footer" .error=${error}>
-      <wt-button variant="secondary" @click=${close}>${t("bill_pay.close")}</wt-button>
+      <wt-button slot="cancel" variant="secondary" @click=${close}
+        >${t("bill_pay.close")}</wt-button
+      >
     </wt-form-actions>`,
   };
 }
@@ -130,17 +133,18 @@ export function alreadyRefundedRow(balance: BillBalance) {
     : nothing;
 }
 
+export function tipRow(balance: BillBalance) {
+  return hasTipHistory(balance)
+    ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
+    : nothing;
+}
+
 export function billPayBalance(balance: BillBalance | null): TemplateResult {
   if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
   const over = overpaidOf(balance);
   return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
     <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-    ${alreadyRefundedRow(balance)}
-    ${
-      hasTipHistory(balance)
-        ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
-        : nothing
-    }
+    ${alreadyRefundedRow(balance)} ${tipRow(balance)}
     <div data-pay-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
     ${
       reservedOf(balance) === null
@@ -151,10 +155,14 @@ export function billPayBalance(balance: BillBalance | null): TemplateResult {
     }
     ${
       over === null
-        ? html`<div data-pay-outstanding>
-            ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
+        ? compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0
+          ? nothing
+          : html`<div data-last data-pay-outstanding>
+              ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
+            </div>`
+        : html`<div data-last data-pay-overpaid>
+            ${billTotalPair(t("bill_pay.overpaid"), over)}
           </div>`
-        : html`<div data-pay-overpaid>${billTotalPair(t("bill_pay.overpaid"), over)}</div>`
     }
   </dl>`;
 }
@@ -322,7 +330,9 @@ function paymentRow(
       ${history} ${outsideCardSummary(payment)}
       ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
       ${
-        history && payment.state === "received"
+        history &&
+        (payment.state !== "pending" ||
+          (!payment.canChoose && payment.readerChoice !== "count-paid"))
           ? nothing
           : html`<span class="payment-head">
               ${history ? nothing : html`${paymentHeading(n, method)} · `}
@@ -347,13 +357,8 @@ function paymentRow(
             </p>`
       }
       ${
-        history && payment.state === "received"
-          ? payment.hasTicket ||
-            (payment.left !== undefined && payment.left !== payment.applied) ||
-            payment.tip !== "0.00" ||
-            (payment.held && payment.held !== "0.00")
-            ? html`<p>${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)}</p>`
-            : nothing
+        history
+          ? nothing
           : html`<p>
               ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
             </p>`
@@ -397,7 +402,7 @@ function paymentRow(
       canRefund
         ? html`<wt-button
             variant="secondary"
-            size="sm"
+            size="md"
             data-payment-refund=${payment.id}
             aria-label=${t("bill_pay.refund_label")
               .replace("{n}", String(n))
@@ -415,12 +420,23 @@ function paymentRow(
 export function closedBillHistory(api: TillApi, id: string | undefined) {
   if (!id) return;
   let bill: BillBalance | null | undefined;
+  let stage: FirstReadStage | "quiet" = "quiet";
   let retrying = false;
   let view: { requestUpdate(): void } | undefined;
   const read = async () => {
     retrying = bill === null;
     view?.requestUpdate();
-    bill = await api.getBillBalance(id).catch(() => null);
+    const stop = watchFirstRead((next) => {
+      stage = next;
+      view?.requestUpdate();
+    });
+    try {
+      bill = await api.getBillBalance(id);
+    } catch {
+      bill = null;
+    } finally {
+      stop();
+    }
     retrying = false;
     view?.requestUpdate();
   };
@@ -430,9 +446,12 @@ export function closedBillHistory(api: TillApi, id: string | undefined) {
     if (bill === null) {
       return firstReadNotice({ failed: "bill_pay.balance_unavailable" }, read, true, retrying);
     }
-    if (!bill?.payments.length) return html``;
+    if (bill === undefined) return fieldLoading(stage);
+    if (!bill.payments.length) return html``;
     return html`<section class="payments closed-history">
-      ${billPayBalance(bill)} ${paymentHistory(bill, bill.timeZone)}
+      ${billPayBalance(bill)}
+      <h3>${t("bill_pay.payments")}</h3>
+      ${paymentHistory(bill, bill.timeZone)}
     </section>`;
   };
 }
@@ -451,18 +470,21 @@ export function paymentHistory(
     label: string,
     value = "",
     note = "",
+    state?: "pending" | "failed" | "declined",
+    message?: string,
   ) {
     const when = formatRecentMinute(at, currentLocale(), { timeZone });
-    const description = [note, when, by && fill(t("find_page.history_by"), { name: by })]
+    const description = [when, by && fill(t("find_page.history_by"), { name: by })]
       .filter(Boolean)
       .join(" · ");
     return html`<wt-menu-row
       data-history
       .label=${label}
-      .description=${description}
+      .description=${state ? html`<slot name="state"></slot>${description}` : note ? note + "\n" + description : description}
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
+      ${state ? html`<span slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
     </wt-menu-row>`;
   }
   for (const [index, payment] of balance.payments.entries()) {
@@ -475,17 +497,22 @@ export function paymentHistory(
     const summary = entry(
       at,
       payment.by,
-      payment.method === "card" ? "card" : "cash",
-      host
-        ? [
-            paymentHeading(index + 1, label),
-            ...(payment.state === "received" ? [t("bill_pay.state_received")] : []),
-          ].join(" · ")
-        : label,
+      payment.state === "pending"
+        ? "clock"
+        : payment.method === "booking_advance"
+          ? "calendar"
+          : payment.method,
+      payment.state === "received" ? label : label + " · " + money(paymentTotal(payment)),
       payment.state === "received" ? money(paymentTotal(payment)) : "",
       payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
         ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
         : "",
+      payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
+        ? undefined
+        : payment.state,
+      payment.state === "declined" || payment.state === "failed"
+        ? t(PAYMENT_STATES[payment.state])
+        : undefined,
     );
     events.push({
       at,
@@ -532,23 +559,24 @@ export function paymentHistory(
       const waiting = refund.state === "pending";
       const summary = completed
         ? entry(at, refund.by, "undo", destination, "−" + amount)
-        : html`${entry(
-              at,
-              refund.by,
-              waiting ? "clock" : "undo",
-              fill(
-                t(
-                  cash
-                    ? "bill_pay.return_cash"
-                    : payment.cardLast4
-                      ? "bill_pay.return_digits"
-                      : "bill_pay.return_card",
-                ),
-                { amount, card: payment.cardLast4 ?? "" },
+        : entry(
+            at,
+            refund.by,
+            waiting ? "clock" : "undo",
+            fill(
+              t(
+                cash
+                  ? "bill_pay.return_cash"
+                  : payment.cardLast4
+                    ? "bill_pay.return_digits"
+                    : "bill_pay.return_card",
               ),
-            )}<small data-refund-state=${refund.state}
-              >${t(waiting ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</small
-            >`;
+              { amount, card: payment.cardLast4 ?? "" },
+            ),
+            "",
+            "",
+            waiting ? "pending" : "failed",
+          );
       events.push({
         at,
         row: host
@@ -558,7 +586,7 @@ export function paymentHistory(
                 completed
                   ? html`<wt-button
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       data-payment-refund-ack=${refund.id}
                       .disabled=${host.busy}
                       @click=${() => host.emit("bill-refund-acknowledgment", { refundId: refund.id })}

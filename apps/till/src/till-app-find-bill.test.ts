@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
 import { balanceOf, completedBillRefund, openCollectionPay } from "../test/bill-pay-app.js";
@@ -647,7 +648,12 @@ describe("A737 Find a bill page", () => {
     expect(pageOf(el)).toBeNull();
   });
   it("reads a refund strip receipt's own bill and retries a failed payment read", async () => {
-    const { getBillBalance } = completedBillRefund();
+    const fixture = completedBillRefund();
+    const gate = deferred<void>();
+    const getBillBalance = vi.fn(async (id: string) => {
+      await gate.promise;
+      return fixture.getBillBalance(id);
+    });
 
     const { el, view } = await open({
       getBillBalance,
@@ -656,7 +662,12 @@ describe("A737 Find a bill page", () => {
     emit(view, "find-refund-open", { saleId: "sale-1" });
     await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
     const root = ticket(el)!.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(root.querySelector(".field-loading wt-placeholder")).not.toBeNull(),
+    );
+    gate.resolve();
     await vi.waitFor(() => expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2));
+    expect(root.querySelector(".field-loading")).toBeNull();
     vi.mocked(getBillBalance).mockRejectedValueOnce(new Error("offline"));
     emit(el.shadowRoot!.querySelector("till-give-back-dialog")!, "give-back-close");
     await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
@@ -691,6 +702,8 @@ describe("A737 Find a bill page", () => {
       .poll(() => [...root.querySelectorAll("wt-menu-row")].map((row) => row.value))
       .toEqual([amount, "−" + amount]);
     const balance = root.querySelector("[data-pay-balance]")!;
+    expect(root.querySelector(".closed-history h3")?.textContent).toBe(t("bill_pay.payments"));
+    expect(balance.querySelector("[data-pay-outstanding]")).toBeNull();
     expect(getComputedStyle(balance).display).toBe("grid");
     expect
       .soft(balance.querySelector("dd")!.getBoundingClientRect().left)

@@ -514,6 +514,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
         return json({
           total: "46.00",
           received: "46.00",
+          outstanding: "0.00",
           tips: remaining,
           keeps: [{ at: keptAt, by: "Ana", amount: "4.00" }],
           status: "settled",
@@ -575,7 +576,7 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
   if (blocked || remaining === "0.00") expect(text).not.toContain("Refund €");
-  expect(words(sheet()?.querySelector("[data-tip-total]"))).toContain("€" + remaining);
+  expect(words(sheet()?.querySelector("[data-pay-tip-total]"))).toContain("€" + remaining);
   expect(text).toContain("receipt A/1043");
   await userEvent.click(
     [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === "Close")!,
@@ -3928,6 +3929,7 @@ it.each(tipActionCases)(
     const sent: string[] = [];
     const balance = () => ({
       total: "0.00",
+      outstanding: "0.00",
       tips: "2.00",
       keeps: [{ at: keptAt, by: "Ana", amount: "2.00" }],
       status: "settled",
@@ -4012,8 +4014,8 @@ it.each(tipActionCases)(
       expect(words(sheet()?.querySelector("dl"))).toContain("Tip €2.00 Paid €2.00");
       const pending = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
       expect(pending.label).toBe("Refund of €1.00 to card 4242");
-      expect(words(sheet())).toContain("Waiting for the card provider");
-      expect(pending.description).toMatch(/22:45 · by Pat$/);
+      expect(words(pending)).toContain("Waiting for the card provider");
+      expect(words(pending.shadowRoot!.querySelector("small"))).toMatch(/22:45 · by Pat$/);
       expect(pending.value).toBe("");
       readFailed = true;
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
@@ -4140,6 +4142,7 @@ it.each(tipRefundScenarios)(
           return json({
             total: "10.00",
             received: "10.00",
+            outstanding: "0.00",
             tips: mode === "ordinary" ? "11.00" : "5.00",
             keeps: [{ at: keptAt, by: "Ana", amount: "5.00" }],
             status: "settled",

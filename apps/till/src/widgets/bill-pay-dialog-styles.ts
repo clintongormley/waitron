@@ -16,37 +16,75 @@ import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
 export const historyStyles = css`
+  [data-history] {
+    --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
+  }
+  [data-history]::part(label) {
+    white-space: pre-line;
+  }
   [data-history]::part(trailing) {
     white-space: nowrap;
   }
 
-  [data-pay-payments] li:not(.payment),
+  [data-pay-payments] li,
   [data-history]:not([data-pay-payments] *) {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
   }
-
   [data-history]:not([data-pay-payments] *) {
     margin-block-start: var(--wt-space-2);
   }
-
-  [data-pay-payments] .payment-text [data-history] {
-    --wt-menu-row-padding-start: 0px;
-    --wt-menu-row-padding-end: 0px;
+  [data-pay-payments] li {
+    --history-inset: calc(
+      var(--wt-menu-row-padding-start) + var(--wt-font-size-lg) + var(--wt-menu-row-leading-gap)
+    );
+    display: block;
+    padding: 0;
   }
-
-  [data-pay-payments] [data-payment-refund-ack] {
-    margin: 0 var(--wt-space-3) var(--wt-space-2);
+  [data-pay-payments] li > wt-button,
+  [data-pay-payments] .payment-text > :not([data-history]) {
+    margin-inline: var(--history-inset) var(--wt-space-3);
+    margin-block-end: var(--wt-space-2);
   }
-
   [data-refund-state] {
     display: block;
     color: var(--wt-color-danger);
-    padding-inline: var(--wt-space-4);
   }
-
   [data-refund-state="pending"] {
     color: var(--wt-color-warning);
+  }
+
+  :is(.payments, [data-tip]) dl.balance {
+    display: grid;
+    grid-template-columns: 1fr;
+    margin: 0;
+    padding: 0;
+    border: none;
+    gap: 0;
+    font-size: var(--wt-font-size-md);
+  }
+  [data-tip] .bill-order-totals > p:first-child {
+    margin-block-end: var(--wt-space-4);
+  }
+  :is(.payments, [data-tip]) .balance div {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    padding-block: var(--wt-space-1);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  :is(.payments, [data-tip]) .balance dt {
+    font-size: inherit;
+    color: var(--wt-color-text-muted);
+  }
+  :is(.payments, [data-tip]) .balance [data-last] {
+    margin-block-start: var(--wt-space-1);
+    padding-block-start: var(--wt-space-2);
+    border-block-start: 1px solid var(--wt-color-border);
+    font-size: var(--wt-font-size-xl);
+  }
+  :is(.payments, [data-tip]) .balance [data-last] dt {
+    color: inherit;
   }
 `;
 
@@ -56,24 +94,9 @@ export const billBalanceStyles = css`
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-3);
   }
-
-  .payments .balance :is([data-pay-overpaid], [data-pay-outstanding]) {
-    font-size: var(--wt-font-size-xl);
-  }
-  .payments .balance :is([data-pay-overpaid], [data-pay-outstanding]) dt {
-    font-size: inherit;
-  }
-
-  .payments .balance {
-    grid-template-columns: 1fr;
-  }
-  .payments .balance div {
-    flex-direction: row;
-    justify-content: space-between;
-  }
-
-  [data-pay-payments] .payment-text {
-    flex-basis: 100%;
+  .closed-history h3 {
+    font-size: var(--wt-font-size-md);
+    margin-block: var(--wt-space-3) 0;
   }
 
   .balance {

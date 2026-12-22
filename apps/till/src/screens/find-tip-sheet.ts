@@ -15,10 +15,9 @@ import type { TransactionRow } from "../api/find-bill-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
-import { moneyPlus, paidOnBill } from "../state/bill-payment.js";
+import { moneyPlus } from "../state/bill-payment.js";
 import type { FailedReadView } from "../state/first-read.js";
-import { hasTipHistory, paymentHistory } from "../widgets/bill-payments-list.js";
-import { billTotalPair } from "../widgets/bill-total-pair.js";
+import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tipTitle } from "./find-bill-row.js";
@@ -495,20 +494,9 @@ export function tipSheet(
                   ? firstReadNotice(error, retry, true)
                   : !balance
                     ? loading
-                    : html` <dl>
-                          <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-                          ${
-                            !undecided || hasTipHistory(balance)
-                              ? html`<div data-tip-total>
-                                  ${billTotalPair(t("bill_pay.tip"), balance.tips)}
-                                </div>`
-                              : nothing
-                          }
-                          <div>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
-                          ${undecided ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), balance.overpaid!)}</div>` : nothing}
-                        </dl>
-                        ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}
-                        ${paymentHistory(balance, timeZone)}`
+                    : html`${billPayBalance(balance)}
+                      ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}
+                      ${paymentHistory(balance, timeZone)}`
               }
             </div>`)
       }
@@ -552,6 +540,7 @@ export function tipSheet(
 
 export const tipActionStyles = css`
   .tip-actions {
+    margin-block-start: var(--wt-space-1);
     display: grid;
     gap: var(--wt-space-2);
   }

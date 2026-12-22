@@ -460,7 +460,12 @@ export function refundableOf(
 export async function readBillBalance(
   tx: Transaction,
   workingOrderId: string,
-  { total, waiting, now }: { total?: Decimal; waiting?: WaitingSeats; now: Date | null },
+  {
+    total,
+    waiting,
+    now,
+    showTimeZone,
+  }: { showTimeZone?: boolean; total?: Decimal; waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
@@ -557,7 +562,15 @@ export async function readBillBalance(
           .from(saleReissues)
           .where(eq(saleReissues.originalSaleId, issued.saleId));
   const captureWarning = await findCaptureWarning(tx, { orderIds: [workingOrderId] });
-  const clock = held.length ? await readVenueClock(tx) : undefined;
+  const clock =
+    now !== null &&
+    held.some(
+      ({ row }) =>
+        showTimeZone ||
+        (row.receivedAt !== null && (row.method === "card" || row.method === "cash")),
+    )
+      ? await readVenueClock(tx)
+      : undefined;
   const earlierDay =
     now === null ? undefined : clock ? earlierBusinessDayCheck(clock, now) : () => false;
   const beingPaidOn = await itemsBeingPaidOn(tx, workingOrderId, order);
@@ -596,7 +609,7 @@ export async function readBillBalance(
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
-    ...(clock && { timeZone: clock.timeZone }),
+    ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
     payments: held.map((payment) =>
       toView(
@@ -648,7 +661,7 @@ async function itemsBeingPaidOn(
 export async function getBillBalance(
   deps: Pick<TillSaleDeps, "db">,
   workingOrderId: string,
-  at: { waiting?: WaitingSeats; now: Date | null },
+  at: { showTimeZone?: boolean; waiting?: WaitingSeats; now: Date | null },
 ): Promise<BillBalance> {
   return withTransaction(deps.db, (tx) => readBillBalance(tx, workingOrderId, at));
 }
