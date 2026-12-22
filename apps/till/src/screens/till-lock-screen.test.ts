@@ -2366,6 +2366,7 @@ describe("till-lock-screen", () => {
       const resting = getComputedStyle(checkAgain);
       const before = [resting.borderTopColor, resting.backgroundColor, resting.color];
       await userEvent.hover(checkAgain);
+      await expect.poll(() => checkAgain.matches(":hover")).toBe(true);
       const hovered = getComputedStyle(checkAgain);
       expect(hovered.borderTopColor).not.toBe(before[0]);
       expect(hovered.borderTopColor).toBe(tokenColour(panel, "--wt-color-danger"));

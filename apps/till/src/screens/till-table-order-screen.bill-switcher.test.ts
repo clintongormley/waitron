@@ -2,7 +2,7 @@ import { table4 } from "../../test/party-app-fixture.js";
 import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import {
   cleanupWidgets,
@@ -582,6 +582,7 @@ describe.each(["light", "dark"] as const)(
   "A803 switcher: the bill on screen in the %s theme",
   (theme) => {
     it("marks the current bill with a check and gives its row the same fill as other bills", async () => {
+      await commands.parkPointer();
       const { el } = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
         { products: [], lines: [], orderId: "wo-2", party: switcherParty, bills: three },
@@ -598,10 +599,18 @@ describe.each(["light", "dark"] as const)(
       expect(popup.matches(":popover-open")).toBe(true);
       const checked = host.querySelector<HTMLElement>('[data-switch-bill="wo-2"]')!;
       const other = '[data-switch-bill="wo-1"]';
+      await slidIn(actionSheetPart(host.shadowRoot!));
+      const resting = background(other);
       expect(getComputedStyle(checked).backgroundColor).toBe(background(other));
+      const hoverFilled = async (row: HTMLElement) => {
+        await expect.poll(() => row.matches(":hover")).toBe(true);
+        await expect.poll(() => getComputedStyle(row).backgroundColor).not.toBe(resting);
+      };
       await userEvent.hover(host.querySelector<HTMLElement>(other)!);
+      await hoverFilled(host.querySelector<HTMLElement>(other)!);
       const hover = background(other);
       await userEvent.hover(checked);
+      await hoverFilled(checked);
       expect(checked.matches(":hover")).toBe(true);
       expect(getComputedStyle(checked).backgroundColor).toBe(hover);
     });

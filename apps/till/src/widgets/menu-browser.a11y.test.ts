@@ -221,6 +221,7 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
         for (const tile of tiles) {
           const inner = tile.shadowRoot!.querySelector("button")!;
           await userEvent.hover(inner);
+          await expect.poll(() => inner.matches(":hover")).toBe(true);
           expect(inner.matches(":hover")).toBe(true);
           await expectNoA11yViolations(host);
         }

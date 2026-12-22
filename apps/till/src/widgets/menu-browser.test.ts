@@ -2716,10 +2716,12 @@ describe("till-menu-browser", () => {
       it("keeps hovered plain and painted tiles opaque", async () => {
         const el = await mountPainted(theme);
         await userEvent.hover(entry(el, "structure", "Bare"));
+        await expect.poll(() => inner(entry(el, "structure", "Bare")).matches(":hover")).toBe(true);
         const neutral = opacity(entry(el, "structure", "Bare"));
         const blue = entry(el, "structure", "Blue");
         const border = getComputedStyle(inner(blue)).borderTopColor;
         await userEvent.hover(blue);
+        await expect.poll(() => inner(blue).matches(":hover")).toBe(true);
         const blueHovered = opacity(blue);
         expect(getComputedStyle(inner(blue)).borderTopColor).toBe(ink(blue, ".name"));
         expect(getComputedStyle(inner(blue)).borderTopColor).not.toBe(border);
@@ -2727,6 +2729,7 @@ describe("till-menu-browser", () => {
         expect(blueHovered).toBe(neutral);
         expect(opacity(entry(el, "structure", "Bare"))).toBe(1);
         await userEvent.unhover(inner(blue));
+        await expect.poll(() => inner(blue).matches(":hover")).toBe(false);
         expect(getComputedStyle(inner(blue)).borderTopColor).toBe(border);
       });
 
@@ -2734,6 +2737,7 @@ describe("till-menu-browser", () => {
         const el = await mountPainted(theme);
         const tile = entry(el, "structure", "Blue gone");
         await userEvent.hover(tile);
+        await expect.poll(() => inner(tile).matches(":hover")).toBe(true);
         expect(getComputedStyle(inner(tile)).borderTopColor).toBe(
           token(el, "border-color", "var(--wt-color-border)"),
         );

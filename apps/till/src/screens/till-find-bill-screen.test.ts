@@ -2812,6 +2812,7 @@ it.each([
   await el.updateComplete;
   expect(button.disabled).toBe(true);
   await userEvent.hover(button, { force: true });
+  await expect.poll(() => button.matches(":hover")).toBe(true);
   expect(button.matches(":hover")).toBe(true);
   const style = getComputedStyle(button);
   expect([style.color, style.backgroundColor, style.cursor]).toEqual([
