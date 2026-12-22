@@ -23,7 +23,7 @@ import {
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { refusalStackStyles, refusalBox } from "../widgets/refusal-box.js";
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
@@ -43,10 +43,10 @@ type RequestOptions = { signal: AbortSignal };
 export class TillHoursApprovalScreen extends HoursApprovalQueue {
   static override styles = [
     ...HoursApprovalQueue.styles,
-    refusalStackStyles,
+    ...localRefusalStyles,
     css`
-      [data-refusal-stack] {
-        padding: var(--wt-space-2) var(--wt-space-3);
+      .screen {
+        padding-block-end: var(--board-messages, 0px);
       }
       :host {
         block-size: 100%;
@@ -335,8 +335,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
 
   #refusal() {
     if (this.editor || !this.actionError) return nothing;
-    return html`<div slot="footer" data-refusal-stack>
-      ${refusalBox(
+    return localRefusals(
+      refusalBox(
         {
           said: this.actionError,
           close: this.pending
@@ -346,8 +346,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
               },
         },
         { resting: () => this },
-      )}
-    </div>`;
+      ),
+    );
   }
 
   override render() {
@@ -362,7 +362,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
           <span slot="title" tabindex="-1" data-heading>${t("hours.approval")}</span>
         </wt-top-bar>
       </section>
-      ${super.render()} ${this.#refusal()} ${this.#renderEditor()}
+      <div class="screen">${super.render()} ${this.#refusal()}</div>
+      ${this.#renderEditor()}
     </wt-full-screen-panel>`;
   }
 }

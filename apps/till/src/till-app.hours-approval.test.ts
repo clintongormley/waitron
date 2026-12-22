@@ -757,6 +757,8 @@ it("retries an unanswered decision with the original command and revision", asyn
   f.sendAttendanceManagerCommand.mockRejectedValueOnce(new TypeError("Connection lost"));
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
+  const body = root.querySelector("wt-full-screen-panel")!.shadowRoot!.querySelector(".body")!;
+  const listHeight = body.clientHeight;
   await userEvent.click(root.querySelector<HTMLElement>("[data-approve-request]")!);
   const retry = () =>
     [...root.querySelectorAll("wt-button")].find(
@@ -769,7 +771,7 @@ it("retries an unanswered decision with the original command and revision", asyn
   ).toBe(true);
   const last = root.querySelector(".finished > :last-child")!;
   await vi.waitFor(() => {
-    const body = root.querySelector("wt-full-screen-panel")!.shadowRoot!.querySelector(".body")!;
+    expect(body.clientHeight).toBe(listHeight);
     body.scrollTop = body.scrollHeight;
     expect(last.getBoundingClientRect().bottom).toBeLessThan(
       root.querySelector("wt-banner.error")!.getBoundingClientRect().top,
