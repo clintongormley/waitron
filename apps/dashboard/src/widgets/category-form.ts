@@ -1,10 +1,9 @@
-import type { CalendarColour } from "@waitron/shared";
 import type { CategoryNameDraft } from "./product-list.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import type { DashboardApi, Product } from "../api/client.js";
-import { compareLabels } from "@waitron/shared";
+import { categoryColor, compareLabels, type CalendarColour } from "@waitron/shared";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function renamedCategory(draft: CategoryNameDraft | null, categories: CategorySummary[]) {
   return draft?.kind === "rename"
@@ -24,6 +23,39 @@ export function saveCategoryName(
   return draft.kind === "create"
     ? api.createCategory({ name, parentId: draft.parentId, ...colored })
     : api.updateCategory(draft.categoryId, { name, ...colored });
+}
+
+/** Whose colour the chooser is open for: a category's row, the name box, or All products' row. */
+export type ColorTarget =
+  { kind: "row"; category: CategorySummary } | { kind: "box" } | { kind: "default" };
+
+export function colorHeading(target: ColorTarget, renamed: CategorySummary | undefined): string {
+  const name =
+    target.kind === "row"
+      ? target.category.name
+      : target.kind === "default"
+        ? t("folders.all_products")
+        : renamed?.name;
+  return name === undefined
+    ? t("folders.new_color_heading")
+    : fill("folders.color_heading", { name });
+}
+
+export function chooserInheritedColor(
+  target: ColorTarget | null,
+  draft: CategoryNameDraft | null,
+  categories: CategorySummary[],
+  defaultColor: CalendarColour | null,
+): CalendarColour | null | undefined {
+  if (!target || target.kind === "default") return undefined;
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  const parent =
+    target.kind === "row"
+      ? (byId.get(target.category.id) ?? target.category).parentId
+      : draft?.kind === "create"
+        ? draft.parentId
+        : (renamedCategory(draft, categories)?.parentId ?? null);
+  return categoryColor(parent, byId, defaultColor);
 }
 
 export function byLabel(a: string, b: string): number {

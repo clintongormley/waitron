@@ -6,7 +6,13 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type { RoutingModel } from "@waitron/venue-service/routing";
-import { baseStyles, pageTitleStyles, setContentLanguages, UrlStateController } from "@waitron/ui";
+import {
+  baseStyles,
+  navigationGuardFor,
+  pageTitleStyles,
+  setContentLanguages,
+  UrlStateController,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi, ExtraList, OptionList, Product } from "../api/client.js";
@@ -171,20 +177,35 @@ export class ProductsScreen extends LitElement {
     dashboardPath,
   );
   readonly #rename = new ItemAddress(this.#url, "products", "rename-folder");
-  get #renameId() {
+  readonly #color = new ItemAddress(this.#url, "products", "folder-color");
+  #checkedColorId: string | null = null;
+  #readyId(address: ItemAddress) {
     return this.productsLoaded &&
       this.#url.read("product") === null &&
       this.#url.read("editor") !== "new"
-      ? this.#rename.id
+      ? address.id
       : null;
   }
 
   override updated(): void {
-    const id = this.#renameId;
-    if (id !== null && !this.categories.some((category) => category.id === id)) {
-      this.#rename.clear(id);
-      this.#showError("category.not_found");
-    }
+    this.#clearIfGone(this.#rename);
+    // Checked only as the address opens: clearing it under an open window would ask about its draft.
+    const colorId = this.#readyId(this.#color);
+    if (colorId === this.#checkedColorId) return;
+    this.#checkedColorId = colorId;
+    this.#clearIfGone(this.#color);
+  }
+
+  #clearIfGone(address: ItemAddress): void {
+    const id = this.#readyId(address);
+    if (id === null || this.categories.some((category) => category.id === id)) return;
+    address.clear(id);
+    this.#showError("category.not_found");
+  }
+
+  #clearRename(): void {
+    const id = this.#rename.id;
+    if (id !== null) this.#rename.clear(id);
   }
 
   readonly #history = new ProductsEditorHistory(this.#url);
@@ -434,8 +455,7 @@ export class ProductsScreen extends LitElement {
 
   #pushEditor(address: ProductsEditorAddress): void {
     // A blur save can finish after the editor opens. Back must return to the list.
-    const id = this.#rename.id;
-    if (id !== null) this.#rename.clear(id);
+    this.#clearRename();
     this.#history.push(address);
   }
 
@@ -594,6 +614,10 @@ export class ProductsScreen extends LitElement {
     else this.#closePlacement();
   }
 
+  blocksNavigation(): true | undefined {
+    return this.#browser()?.colorBusy || undefined;
+  }
+
   #browser() {
     return this.shadowRoot?.querySelector("dashboard-product-browser") ?? null;
   }
@@ -671,10 +695,20 @@ export class ProductsScreen extends LitElement {
         .tableLoading=${tableHidden && readError === null}
         .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error, t("products.load_error")), retry }}
         .api=${this.api}
-        .renameId=${this.#renameId}
+        .renameId=${this.#readyId(this.#rename)}
         .changeRename=${(id: string, open: boolean) => {
           if (open) this.#url.write({ "rename-folder": id }, true);
           else this.#rename.clear(id);
+        }}
+        .colorId=${this.#readyId(this.#color)}
+        .changeColor=${(id: string, open: boolean) => {
+          if (!open) {
+            // A Back the guard is holding leaves this address itself; closing it asks for a second Back.
+            if (!navigationGuardFor(window)?.hasPendingNavigation) void this.#color.close(id);
+            return;
+          }
+          this.#clearRename();
+          void this.#color.open(id);
         }}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {

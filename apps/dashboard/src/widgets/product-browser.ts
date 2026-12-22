@@ -1,4 +1,4 @@
-import { categoryColor, type CalendarColour } from "@waitron/shared";
+import type { CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -31,9 +31,12 @@ import {
   saveCategoryName,
   renamedCategory,
   categoryWithDescendants,
+  chooserInheritedColor,
+  colorHeading,
+  type ColorTarget,
 } from "./category-form.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -144,15 +147,14 @@ export class ProductBrowser extends LitElement {
   @state() private hiddenSave: { id: string; name: string } | null = null;
   @property({ attribute: false }) renameId: string | null = null;
   @property({ attribute: false }) changeRename?: (id: string, open: boolean) => void;
+  @property({ attribute: false }) colorId: string | null = null;
+  @property({ attribute: false }) changeColor?: (id: string, open: boolean) => void;
   @state() private nameDraft: CategoryNameDraft | null = null;
   @state() private nameError = "";
   /** The colour chosen in the open name box; undefined until one is. */
   @state() private nameColor: CalendarColour | null | undefined = undefined;
-  /** Whose colour the chooser is open for: a category's row, the name box, or All products' row. */
-  @state() private colorTarget:
-    { kind: "row"; category: CategorySummary } | { kind: "box" } | { kind: "default" } | null =
-    null;
-  @state() private colorBusy = false;
+  @state() private colorTarget: ColorTarget | null = null;
+  @state() colorBusy = false;
   @state() private colorErrors: Record<string, string> = {};
 
   @state() private selecting = false;
@@ -257,13 +259,18 @@ export class ProductBrowser extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     const target = this.renameId;
     const current = this.nameDraft?.kind === "rename" ? this.nameDraft.categoryId : null;
-    if (changed.has("renameId") && target !== current) {
+    // Opening a colour window clears the Rename address, but a refused name keeps its box.
+    const keepName = target === null && this.colorId !== null;
+    if (changed.has("renameId") && target !== current && !keepName) {
       this.nameError = "";
       this.nameDraft = target === null ? null : { kind: "rename", categoryId: target };
     }
+    const colorOpen = this.colorTarget?.kind === "row" ? this.colorTarget.category.id : null;
+    if (changed.has("colorId") && this.colorId !== colorOpen) this.#openColor(this.colorId);
     if (
       this.view === "list" &&
       ((changed.has("renameId") && target !== null) ||
+        (changed.has("colorId") && this.colorId !== null) ||
         (changed.has("categoryId") && this.categoryId !== null))
     ) {
       this.#setView("tree");
@@ -967,27 +974,31 @@ export class ProductBrowser extends LitElement {
     if (this.colorBusy) return;
     this.colorBusy = true;
     this.colorErrors = {};
+    let saved = false;
     try {
       if (target.kind === "default") await this.api.saveMenuDefaultColor(color);
       else await this.api.updateCategory(target.category.id, { color });
-      if (this.colorTarget === target) this.colorTarget = null;
+      saved = true;
     } catch (error) {
       this.colorErrors = categoryRefusalErrors(error, null);
     } finally {
       this.colorBusy = false;
     }
+    if (saved && this.colorTarget === target) await this.#closeColor();
   }
-  #colorHeading(renamed: CategorySummary | undefined): string {
+  #openColor(id: string | null): void {
+    const category = this.categories.find((category) => category.id === id);
+    this.colorErrors = {};
+    this.colorTarget = category ? { kind: "row", category } : null;
+  }
+  async #closeColor(): Promise<void> {
     const target = this.colorTarget;
-    const name =
-      target?.kind === "row"
-        ? target.category.name
-        : target?.kind === "default"
-          ? t("folders.all_products")
-          : renamed?.name;
-    return name === undefined
-      ? t("folders.new_color_heading")
-      : fill("folders.color_heading", { name });
+    this.colorTarget = null;
+    if (target?.kind !== "row") return;
+    // The form drops its draft as it renders closed; until then, a new address asks about it.
+    await this.updateComplete;
+    await this.renderRoot.querySelector("dashboard-category-color-form")?.updateComplete;
+    this.changeColor?.(target.category.id, false);
   }
   #resetSelection(): void {
     this.#availability.dismissBatchNotice(true);
@@ -1025,20 +1036,6 @@ export class ProductBrowser extends LitElement {
 
   get #hasRowsToActOn(): boolean {
     return !this.#emptyProducts || (this.view === "tree" && this.categories.length > 0);
-  }
-
-  #chooserInheritedColor(renamed: CategorySummary | undefined): CalendarColour | null | undefined {
-    const target = this.colorTarget;
-    if (!target || target.kind === "default") return undefined;
-    const categories = new Map(this.categories.map((category) => [category.id, category]));
-    const draft = this.nameDraft;
-    const parent =
-      target.kind === "row"
-        ? (categories.get(target.category.id) ?? target.category).parentId
-        : draft?.kind === "create"
-          ? draft.parentId
-          : (renamed?.parentId ?? null);
-    return categoryColor(parent, categories, this.defaultColor);
   }
 
   override render() {
@@ -1117,10 +1114,8 @@ export class ProductBrowser extends LitElement {
         }}
         @folder-color=${(event: CustomEvent<{ folderId: string }>) => {
           event.stopPropagation();
-          const category = this.categories.find(({ id }) => id === event.detail.folderId);
-          if (!category) return;
-          this.colorErrors = {};
-          this.colorTarget = { kind: "row", category };
+          this.#openColor(event.detail.folderId);
+          this.changeColor?.(event.detail.folderId, true);
         }}
         @root-color=${(event: Event) => {
           event.stopPropagation();
@@ -1217,7 +1212,7 @@ export class ProductBrowser extends LitElement {
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}
         .busy=${this.colorBusy}
-        heading=${this.colorTarget ? this.#colorHeading(renamed) : ""}
+        heading=${this.colorTarget ? colorHeading(this.colorTarget, renamed) : ""}
         .color=${
           this.colorTarget?.kind === "row"
             ? this.colorTarget.category.color
@@ -1225,7 +1220,12 @@ export class ProductBrowser extends LitElement {
               ? this.defaultColor
               : boxColor
         }
-        .inheritedColor=${this.#chooserInheritedColor(renamed)}
+        .inheritedColor=${chooserInheritedColor(
+          this.colorTarget,
+          this.nameDraft,
+          this.categories,
+          this.defaultColor,
+        )}
         .users=${menuColourUsers(
           this.categories,
           this.colorTarget?.kind === "row" ? this.colorTarget.category.id : renamed?.id,
@@ -1237,7 +1237,7 @@ export class ProductBrowser extends LitElement {
         }}
         @wt-cancel=${(event: Event) => {
           event.stopPropagation();
-          this.colorTarget = null;
+          void this.#closeColor();
         }}
       ></dashboard-category-color-form>`;
   }

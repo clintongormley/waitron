@@ -167,7 +167,8 @@ Products you ticked yourself are deleted with either choice.
 
 Choose a category's colour square, pick a named colour or **Inherit**, and choose **Save**.
 Use the square beside the name when you add or rename a category. Choose the square beside
-**All products** to set the venue's default colour.
+**All products** to set the venue's default colour. To choose a category's colour in a new tab,
+Ctrl-click its square (Cmd-click on a Mac).
 
 Where the dish is made is set in the routing grid, on the **Routes** tab of **Prep
 stations**. The product's own row decides first, then its category's row and each parent

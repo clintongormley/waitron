@@ -5,7 +5,7 @@ import { LitElement } from "lit";
 import { UrlStateController } from "@waitron/ui";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "./icons.js";
-import { dashboardPath } from "./navigation.js";
+import { dashboardPath, productsPath } from "./navigation.js";
 
 class NavigationHost extends LitElement {}
 customElements.define("test-dashboard-navigation-host", NavigationHost);
@@ -27,6 +27,22 @@ it("round-trips the folder Rename target separately from the open category", () 
   document.body.append(host);
   expect(url.read("rename-folder")).toBe("a/b");
   expect(url.read("category")).toBe("c/d");
+  url.write({ dashboard: "products" }, true);
+  expect(location.pathname).toBe(address);
+});
+
+it.each([
+  ["/products/folder-color/a%2Fb/category/c%2Fd", "c/d"],
+  ["/products/folder-color/a%2Fb", null],
+])("a category colour address survives a round trip: %s", (address, category) => {
+  expect(productsPath("folder-color", "a/b", category)).toBe(address);
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("folder-color")).toBe("a/b");
+  expect(url.read("category")).toBe(category);
   url.write({ dashboard: "products" }, true);
   expect(location.pathname).toBe(address);
 });

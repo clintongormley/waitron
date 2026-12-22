@@ -178,7 +178,8 @@ productos que hayas marcado se eliminan con cualquiera de las dos opciones.
 
 Elige el cuadrado de color de una categoría, selecciona un color de la paleta o **Heredar** y pulsa
 **Guardar**. Usa el cuadrado junto al nombre al añadir o renombrar una categoría. Elige el cuadrado
-junto a **Todos los productos** para fijar el color predeterminado del local.
+junto a **Todos los productos** para fijar el color predeterminado del local. Para elegir el color de
+una categoría en otra pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en su cuadrado.
 
 Dónde se prepara el plato se decide en la cuadrícula de rutas, en la pestaña **Rutas** de **Estaciones
 de preparación**. Decide primero la fila del propio producto, después la fila de su categoría y la de

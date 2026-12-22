@@ -2868,6 +2868,122 @@ describe("menu-screen", () => {
     expect(list(el).renameId).toBeNull();
   });
 
+  describe("a category's colour address", () => {
+    const child: CategorySummary = { id: "child", name: "Soup", parentId: "c1", color: "red" };
+    async function openAt(
+      address: string,
+      overrides: Partial<DashboardApi> = {},
+      view: "tree" | "list" = "tree",
+    ) {
+      const before = location.href;
+      onTestFinished(() => history.replaceState(null, "", before));
+      history.replaceState(null, "", address);
+      localStorage.setItem("waitron.products.view", view);
+      const guard = new NavigationGuard(window, {
+        isDirty: () => false,
+        request: async (proceed) => {
+          await proceed();
+          return "proceeded";
+        },
+      });
+      onTestFinished(() => guard.dispose());
+      const api = stubApi({
+        listCategories: vi.fn().mockResolvedValue([...categories, child]),
+        ...overrides,
+      });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      const table = await productTable(el);
+      const form = list(el).shadowRoot!.querySelector("dashboard-category-color-form")!;
+      const heading = () => (form.open ? form.heading : null);
+      const square = (id: string) =>
+        table.shadowRoot!.querySelector<HTMLElement>(`[data-test="color-${id}"]`)!;
+      const pick = async (color: string) => {
+        await form.updateComplete;
+        const chooser = form.shadowRoot!.querySelector("wt-colour-chooser")!;
+        chooser.show();
+        chooser.shadowRoot!.querySelector<HTMLElement>(`[data-value="${color}"]`)!.click();
+        await form.updateComplete;
+      };
+      const press = (test: "save" | "cancel") =>
+        form.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`)!.click();
+      return { el, api, table, form, heading, square, pick, press };
+    }
+    const colorOf = (name: string) => t("folders.color_heading").replace("{name}", name);
+
+    it.each(["", "/category/c1"])(
+      "a fresh colour address ending '%s' opens Tree with that category's window",
+      async (folder) => {
+        const m = await openAt(`/products/folder-color/child${folder}?dev=1#here`, {}, "list");
+        await expect.poll(m.heading).toBe(colorOf("Soup"));
+        expect(m.form.color).toBe("red");
+        await expect.poll(() => m.square("c1")).not.toBeNull();
+        expect(localStorage.getItem("waitron.products.view")).toBe("list");
+        m.press("cancel");
+        await expect
+          .poll(() => location.pathname + location.search + location.hash)
+          .toBe(`/products${folder}?dev=1#here`);
+        expect(m.heading()).toBeNull();
+      },
+    );
+
+    it.each(["Save", "Cancel", "Back"])(
+      "a click adds one history entry, and %s closes the window",
+      async (leave) => {
+        const updateCategory = vi.fn().mockResolvedValue({ ...categories[0]!, color: "blue" });
+        const m = await openAt("/products/category/c1", { updateCategory });
+        const push = vi.spyOn(history, "pushState");
+        onTestFinished(() => {
+          push.mockRestore();
+        });
+        await expect.poll(() => m.square("c1")).not.toBeNull();
+        m.square("c1").click();
+        await expect.poll(m.heading).toBe(colorOf("Appetizers"));
+        expect(location.pathname).toBe("/products/folder-color/c1/category/c1");
+        expect(push).toHaveBeenCalledOnce();
+        const back = vi.spyOn(history, "back");
+        onTestFinished(() => back.mockRestore());
+        if (leave === "Back") history.back();
+        else {
+          await m.pick("blue");
+          m.press(leave === "Save" ? "save" : "cancel");
+        }
+        await expect.poll(() => location.pathname).toBe("/products/category/c1");
+        await expect.poll(m.heading).toBeNull();
+        expect(back).toHaveBeenCalledOnce();
+        expect(push).toHaveBeenCalledOnce();
+        expect(updateCategory.mock.calls).toEqual(
+          leave === "Save" ? [["c1", { color: "blue" }]] : [],
+        );
+        if (leave === "Back") {
+          history.forward();
+          await expect.poll(m.heading).toBe(colorOf("Appetizers"));
+        }
+      },
+    );
+
+    it("a missing category clears the address and shows category.not_found", async () => {
+      const m = await openAt("/products/folder-color/gone/category/c1");
+      await expect.poll(() => pageRefusal(m.el)).toBe(codeMessage("category.not_found"));
+      expect(location.pathname).toBe("/products/category/c1");
+      expect(m.heading()).toBeNull();
+    });
+
+    it("keeps the colour address through failed loading, then opens its window after Retry", async () => {
+      const m = await openAt("/products/folder-color/c1", {
+        listCategories: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockResolvedValue(categories),
+      });
+      const retry = () => m.el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      await vi.waitFor(() => expect(retry()).not.toBeNull());
+      expect(location.pathname).toBe("/products/folder-color/c1");
+      expect(m.heading()).toBeNull();
+      retry()!.click();
+      await expect.poll(m.heading).toBe(colorOf("Appetizers"));
+    });
+  });
+
   function pageRefusal(el: ProductsScreen) {
     return list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       '[slot="row-refusal"] wt-banner[role=alert]',

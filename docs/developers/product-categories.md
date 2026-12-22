@@ -32,7 +32,7 @@ are not refused when a save leaves them as they are. A product's category is
 
 A category is named in the tree itself: Add category and a row's Rename open a box in place, which
 Enter or leaving the box saves, and Esc or a blank name cancels. A colour square sits before each
-category's name. Both the row and the name box show the category's own colour or the colour it
+category's name, or before its ⋮ menu at phone width. Both the row and the name box show the category's own colour or the colour it
 inherits from the nearest coloured category above it, then the venue's default. With neither, the
 square is an empty outline. Either square opens the colour chooser
 (`apps/dashboard/src/widgets/category-color-form.ts`). **Inherit** shows the colour the category
