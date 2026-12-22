@@ -1,3 +1,4 @@
+import { startVenueDay } from "./venue-day.js";
 import { ensureOperator } from "./cancel-line.js";
 import { testTradingAdmission } from "./trading-admission.js";
 import { addTabRound } from "./order-writer-fixture.js";
@@ -96,6 +97,7 @@ export interface PartyVenue {
 type HasDb = Pick<PartyVenue, "db">;
 
 export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
+  startVenueDay();
   const clock = systemClock();
   const backend = new VerifactuBackend({
     clock,

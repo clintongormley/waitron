@@ -1,3 +1,4 @@
+import { startVenueDay } from "./venue-day.js";
 import { personStaffRoles, persons } from "@waitron/db";
 import { ADJUSTMENTS_PERMISSIONS } from "@waitron/adjustments";
 import { registerModulePermissions } from "@waitron/identity";
@@ -172,6 +173,7 @@ export async function provisionBillVenue(
   } = {},
 ): Promise<BillVenue> {
   registerModulePermissions(ADJUSTMENTS_PERMISSIONS);
+  startVenueDay();
   const clock = systemClock();
   const backend = new VerifactuBackend({
     identity: options.identity,
