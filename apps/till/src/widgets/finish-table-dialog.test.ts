@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
+import type { FinishingTable } from "../state/bill-windows.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { panelBackButton, cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -50,7 +51,7 @@ function dish(lineId: string, stage: "held" | "fired" | "started" = "held"): Uns
 }
 type Dialog = LitElement & {
   panelInset: number;
-  dishes: UnservedDish[];
+  dishes: FinishingTable["dishes"];
   refunds: Record<string, string>;
   freeItems: Record<string, string[]>;
   refundAtTill: boolean;
