@@ -259,24 +259,30 @@ export class TillTicketView extends LitElement {
                       ${deliversAsFullInvoice(this.result) ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
                     `
                   : html`
-                      ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
-                      ${
-                        receipt
-                          ? designation === null
-                            ? nothing
-                            : destination == null
-                              ? this.renderReceiptPrinterNote(designation)
-                              : html`<wt-button
-                                    data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                                    variant="secondary"
-                                    ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                                    @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
-                                    >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
-                                  >${this.renderReceiptPrinterNote(designation)}`
-                          : this.#showBillA4Printer
-                            ? nothing
-                            : this.renderInvoicePrint()
-                      }
+                      <div
+                        class="document-choice"
+                        ?data-receipt=${receipt}
+                        ?data-expanded=${this.invoicePrinterOpen}
+                      >
+                        ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
+                        ${
+                          receipt
+                            ? designation === null
+                              ? nothing
+                              : destination == null
+                                ? this.renderReceiptPrinterNote(designation)
+                                : html`<wt-button
+                                      data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                                      variant="secondary"
+                                      ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                                      @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
+                                      >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
+                                    >${this.renderReceiptPrinterNote(designation)}`
+                            : this.#showBillA4Printer
+                              ? nothing
+                              : this.renderInvoicePrint()
+                        }
+                      </div>
                     `
               }
               <wt-button
