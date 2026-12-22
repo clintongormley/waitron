@@ -185,7 +185,7 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
   };
 }
 
-/** The id of the `index`th refund one part writes when it takes money from more than one cash
+/** The id of the `index`th refund one part writes when it takes money from more than one
  * payment: the till's own id first, then ids derived from it, so a resend finds every one. */
 export function partSubmissionId(submissionId: string, index: number): string {
   if (index === 0) return submissionId;

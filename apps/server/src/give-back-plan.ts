@@ -355,9 +355,7 @@ export function partRefunds(
   return rows;
 }
 
-/** The cash payments a give-back on the cash way takes its money from, in the order the write takes
- * it: the refund and extra's {@link partRefunds} from the receipt's own cash, then the correction's
- * leg from every paying sale's cash, its own first, from what those left. */
+/** Match the write order so approval covers the payments actually drawn on. */
 function cashDrawnFrom(
   saleId: string,
   cash: readonly PaymentTender[],
@@ -386,7 +384,7 @@ export async function cardSources(tx: Transaction, ids: readonly string[]) {
 }
 
 /** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
- * `cashTenderIds` are the cash payments it is taken from. */
+ * `cashTenderIds` names the payments drawn on for a cash payout. */
 export async function giveBackRefundOf(
   tx: Transaction,
   request: { way: string; cashInstead?: boolean },

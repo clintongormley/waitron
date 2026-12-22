@@ -111,7 +111,7 @@ function takenFrom<T extends { tenderId: string; appliedRemaining: string }>(
   ).legs.map((leg) => ({ payment: byTender.get(leg.tenderId)!, cents: leg.cents }));
 }
 
-/** The correction, its legs, the legs a repeat of `ask` wrote, the cash payments a first request
+/** The correction, its legs, the legs a repeat of `ask` wrote, the payments a first request
  * would take from, and the one refund rule's facts for the payout: as of `now`, or for a repeat as
  * of its first request, so whoever could make it can repeat it after the trading day changes. */
 async function readCashPayout(

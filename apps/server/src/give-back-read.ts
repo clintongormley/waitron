@@ -101,6 +101,7 @@ export interface GiveBackView {
   extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, Availability>;
+  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
 }
 
@@ -350,12 +351,22 @@ function waysOf(
   overpaid: number,
   combined = false,
 ): { way: GiveBackWay; here: WaitReason | null; overpaidHere: number }[] {
-  const cash = combined
+  let cash = combined
     ? receiptCashSources(
         refundable.filter((row) => row.saleId === ownSaleId),
         (row) => row.method,
       )
     : refundable.filter((tender) => tender.method === "cash");
+  if (combined) {
+    // The write fills payments in order. Only offer the part before a blocked card.
+    const blocked = cash.findIndex(
+      (row) =>
+        row.method === "card" &&
+        (cashRefusal?.code === "drawer.no_printer" || row.pendingRefundId !== null),
+    );
+    if (blocked > 0) cash = cash.slice(0, blocked);
+    if (cashRefusal?.code === "drawer.no_printer" && blocked > 0) cashRefusal = null;
+  }
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
     ...(combined ? [] : refundable)

@@ -2164,6 +2164,58 @@ describe("POST …/give-back in cash", () => {
     });
   });
 
+  it.each(["cash", "mixed", "pending"])(
+    "combined Cash keeps usable cash without relying on a card (%s)",
+    async (kind) => {
+      const b = await tab(FIVE);
+      const saleId = await pay(
+        b,
+        kind === "cash"
+          ? [{ cash: "34.00" }]
+          : [{ cash: "20.00" }, { reader: "14.00", tip: "1.00" }],
+      );
+      await cancel(b, "Paella", "1", true);
+      if (kind === "pending") {
+        venue.card.scriptNextRefund({
+          made: false,
+          answer: { kind: "uncertain", reason: "network" },
+        });
+        expect(
+          await plainRefund(saleId, await tenderOf(saleId, "card"), { tip: "1.00" }),
+        ).toMatchObject({ json: { state: "pending" } });
+      } else {
+        const device = eq(devices.id, venue.deviceId);
+        const [row] = await venue.db.select().from(devices).where(device);
+        await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+        onTestFinished(async () => {
+          await venue.db
+            .update(devices)
+            .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+            .where(device);
+        });
+      }
+      const response = await send(
+        venue.app,
+        adminCookie,
+        "GET",
+        `/api/transactions/${saleId}/give-back`,
+      );
+      const view = response.json as unknown as GiveBackView;
+      expect(view.refundDestinations.dishes[0]).toMatchObject({
+        way: "cash",
+        maximum: kind === "cash" ? "34.00" : "20.00",
+        available: true,
+      });
+      await gaveCash(
+        saleId,
+        ask("dishes", "18.50", {
+          cashInstead: true,
+          lineIds: [lineOf(view, "Paella").id],
+        }),
+      );
+    },
+  );
+
   it("combined Cash pays a single correction from cash first and then card only once", async () => {
     const b = await tab(["Paella", "Cheesecake", ["Croquetas", "4"], ["Bread", "3"]]);
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);

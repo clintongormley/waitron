@@ -658,7 +658,7 @@ export async function giveBack(
                     viaOverride: done.authorizedBy !== who.personId,
                   },
                   printers,
-                  cashInstead,
+                  refundOf.paidBy === "card" && refundOf.payout === "cash",
                 ),
             }
           : {},

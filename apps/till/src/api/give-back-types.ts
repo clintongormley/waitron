@@ -57,6 +57,7 @@ export interface GiveBackView {
   extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
+  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations?: Record<
     GiveBackPurpose,
     (GiveBackAvailability & { way: string; maximum: string })[]
