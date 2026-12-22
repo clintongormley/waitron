@@ -1,8 +1,8 @@
 # Servidores
 
-Abre o enderezo do servidor para entrar no panel ou engádelle `/app/` para abrir a caixa. Actualiza os marcadores da caixa e volve engadir o acceso directo á pantalla de inicio desde o enderezo novo. O navegador que xa rexistraches conserva o seu acceso como dispositivo.
+Abre o enderezo do servidor para entrar no panel ou engádelle `/app/` para abrir o punto de venda. Actualiza os marcadores do punto de venda e volve engadir o acceso directo á pantalla de inicio desde o enderezo novo. O navegador que xa rexistraches conserva o seu acceso como dispositivo.
 
-Nun móbil ou nunha tableta Android, a páxina pode indicar primeiro que non se atopa. Cando Chrome pregunte se pode acceder aos dispositivos da túa rede local, permítello. Unha VPN activa no dispositivo, como Google VPN, pode impedir que abra `waitron.local`. Desactiva a VPN nos dispositivos nos que usas a caixa.
+Nun móbil ou nunha tableta Android, a páxina pode indicar primeiro que non se atopa. Cando Chrome pregunte se pode acceder aos dispositivos da túa rede local, permítello. Unha VPN activa no dispositivo, como Google VPN, pode impedir que abra `waitron.local`. Desactiva a VPN nos dispositivos nos que usas o punto de venda.
 
 ## Cando abres o servidor de reserva {#spare}
 
@@ -41,7 +41,7 @@ Se o servidor de reserva ofrece **Restablece este servidor** despois dunha incor
 
 ## Imprime un código QR para cada servidor {#switch-label}
 
-O servidor dun restaurante novo ofrece o seu código QR en **Configuración completada** e o servidor de reserva ofréceo na súa propia páxina. Escolle **Imprime o código QR** e pégao nese servidor. Para volver imprimilo, abre **Sistema → Servidores** no principal, abre o menú da fila do servidor, escolle **Imprime o código QR** e despois **Imprime**. Se falla o principal, escanea o código QR do servidor de reserva con calquera caixa ou móbil da rede do local para abrir a súa [páxina de cambio](servers.md#emergency).
+O servidor dun restaurante novo ofrece o seu código QR en **Configuración completada** e o servidor de reserva ofréceo na súa propia páxina. Escolle **Imprime o código QR** e pégao nese servidor. Para volver imprimilo, abre **Sistema → Servidores** no principal, abre o menú da fila do servidor, escolle **Imprime o código QR** e despois **Imprime**. Se falla o principal, escanea o código QR do servidor de reserva con calquera punto de venda ou móbil da rede do local para abrir a súa [páxina de cambio](servers.md#emergency).
 
 ## Retira un servidor de reserva {#remove-a-spare}
 
@@ -63,11 +63,11 @@ Escribe a palabra que aparece, escolle **Restablece este servidor** e volve inic
 
 Usa un servidor de reserva que rematase de incorporarse a este local. Apaga o servidor principal anterior e manteno apagado, porque dous servidores principais en marcha poderían cobrar e enviar facturas por separado. O cambio non se pode desfacer.
 
-Se a pantalla do punto de venda se pon vermella, déixaa aberta. Cando o servidor principal volva responder, poderás continuar coa túa cesta. Se responde o servidor de reserva, escolle **Cambia ao servidor de reserva**. Inicia sesión no servidor de reserva cunha conta co permiso **Xestiona servidores** para facer o cambio. Cando o principal leva arredor de medio minuto sen responder, unha caixa, un móbil ou o panel que recargue o enderezo habitual do local tamén chega a esta páxina. Se o principal tarda máis duns 20 segundos en reiniciar, por exemplo durante unha actualización, tamén pode levar aquí un dispositivo que recargue a páxina. Se non querías facer o cambio, agarda a que o principal volva estar dispoñible e recarga. Desde calquera outro dispositivo, abre o enderezo HTTPS do servidor de reserva con `/handover/emergency` ao final, por exemplo `https://spare.example/handover/emergency`, ou escanea o seu [código QR](servers.md#switch-label).
+Se a pantalla do punto de venda se pon vermella, déixaa aberta. Cando o servidor principal volva responder, poderás continuar coa túa cesta. Se responde o servidor de reserva, escolle **Cambia ao servidor de reserva**. Inicia sesión no servidor de reserva cunha conta co permiso **Xestiona servidores** para facer o cambio. Cando o principal leva arredor de medio minuto sen responder, un punto de venda, un móbil ou o panel que recargue o enderezo habitual do local tamén chega a esta páxina. Se o principal tarda máis duns 20 segundos en reiniciar, por exemplo durante unha actualización, tamén pode levar aquí un dispositivo que recargue a páxina. Se non querías facer o cambio, agarda a que o principal volva estar dispoñible e recarga. Desde calquera outro dispositivo, abre o enderezo HTTPS do servidor de reserva con `/handover/emergency` ao final, por exemplo `https://spare.example/handover/emergency`, ou escanea o seu [código QR](servers.md#switch-label).
 
-A páxina comproba primeiro se o servidor principal responde ao teu dispositivo. Se responde, aparece **O servidor principal responde**. Escolle **Volve a Punto de venda** (**Volve** se non chegaches desde unha caixa) e continúa. Se aínda precisas trasladar o local, abre a sección **Aun así necesito pasar o local a este servidor** para ver o enlace a Servidores no principal e [facer o traspaso](servers.md#hand-over) desde alí. Se o principal está avariado, apágao e escolle **Comproba de novo**.
+A páxina comproba primeiro se o servidor principal responde ao teu dispositivo. Se responde, aparece **O servidor principal responde**. Escolle **Volve a Punto de venda** (**Volve** se non chegaches desde un punto de venda) e continúa. Se aínda precisas trasladar o local, abre a sección **Aun así necesito pasar o local a este servidor** para ver o enlace a Servidores no principal e [facer o traspaso](servers.md#hand-over) desde alí. Se o principal está avariado, apágao e escolle **Comproba de novo**.
 
-Se o principal non responde, a páxina explica que fai o cambio e, cando a reserva o sabe, canto tempo leva o principal sen responder. Comproba que o principal estea enchufado e co cable de rede conectado. Se volve funcionar, segue a usalo. Ata que escollas **Cambia a este servidor**, podes saír sen facer o cambio con **Volve a Punto de venda** (**Volve** se non chegaches desde unha caixa).
+Se o principal non responde, a páxina explica que fai o cambio e, cando a reserva o sabe, canto tempo leva o principal sen responder. Comproba que o principal estea enchufado e co cable de rede conectado. Se volve funcionar, segue a usalo. Ata que escollas **Cambia a este servidor**, podes saír sen facer o cambio con **Volve a Punto de venda** (**Volve** se non chegaches desde un punto de venda).
 
 Escolle **Comeza o cambio**. Introduce o correo electrónico dunha conta co rol de Administrador e escolle **Continúa**, ou escolle unha chave de acceso gardada que apareza no campo de correo. Se escribiches o correo, escolle **Usa a túa chave de acceso**, ou introduce o contrasinal e, se está configurado, o código actual do autenticador e escolle **Inicia sesión co contrasinal**. Escribe o contrasinal con coidado. Se é incorrecto, o servidor de reserva reiníciase e pon a copia ao día antes de deixarche volver intentalo.
 
@@ -83,7 +83,7 @@ Se a copia cambia antes de facer o cambio, a páxina volve a **Preparando o loca
 
 Unha vez que escolles **Cambia a este servidor**, podes atopar o cambio recargando a páxina ou abrindo o enderezo noutro dispositivo. Inicia sesión e escolle **Téntao de novo**. Se hai un traspaso controlado sen rematar, ofrece a súa propia páxina de progreso. Se a copia non se pode verificar co cambio gardado, para e conserva intactos os datos dos dous servidores.
 
-Cando o local arranca, **Este servidor leva agora o local** avísache de que non restablezas o servidor principal anterior, pois pode ter datos que este non ten. Cando volvas acendelo, enviará por si mesmo os rexistros de facturación e as horas traballadas e deixará de atender o local. Despois escolle [**Borra e retira**](servers.md#old-box-returns) na súa fila da páxina Servidores do panel deste servidor. Na caixa, se unha conta estaba aberta na copia, aparece [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala.
+Cando o local arranca, **Este servidor leva agora o local** avísache de que non restablezas o servidor principal anterior, pois pode ter datos que este non ten. Cando volvas acendelo, enviará por si mesmo os rexistros de facturación e as horas traballadas e deixará de atender o local. Despois escolle [**Borra e retira**](servers.md#old-box-returns) na súa fila da páxina Servidores do panel deste servidor. No punto de venda, se unha conta estaba aberta na copia, aparece [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala.
 
 Se o teu local ten aloxamento de emerxencia dispoñible, a pantalla vermella tamén ofrece **Inicia o local na nube**, mesmo sen servidor de reserva. A opción aparece na pantalla de inicio de sesión e pode vela todo o persoal. [Comproba o que precisas](servers.md#cloud-emergency) antes de abrila.
 
@@ -123,11 +123,11 @@ Se se perde unha resposta na páxina Servidores, mantén aberta a xanela e escol
 
 Usa o enderezo do servidor novo. Se a páxina do servidor anterior ofrece **Progreso**, ábreo para continuar o traspaso na reserva. Conserva o servidor anterior e os datos, co servidor acendido e conectado. Devolve automaticamente os seus rexistros de facturación e as horas traballadas ao novo servidor. Ata que cheguen, non podes volver traspasar o local ([máis información](servers.md#old-box-returns)).
 
-Na caixa, mantén aberta a pantalla. Pasará ao servidor principal cando este comece a vender.
+No punto de venda, mantén aberta a pantalla. Pasará ao servidor principal cando este comece a vender.
 
 ## Cando un servidor xa non leva o local {#handed-over}
 
-Se, ao abrir o enderezo dun servidor, a súa caixa ou o seu panel, ves unha páxina titulada **Este servidor xa non leva o local**, ese servidor deixou de atender o local. Non fai vendas nin envía nada á Axencia Tributaria. Usa **Abre o panel no novo servidor principal.** cando apareza na páxina, para ir ao servidor que leva o local.
+Se, ao abrir o enderezo dun servidor, o seu punto de venda ou o seu panel, ves unha páxina titulada **Este servidor xa non leva o local**, ese servidor deixou de atender o local. Non fai vendas nin envía nada á Axencia Tributaria. Usa **Abre o panel no novo servidor principal.** cando apareza na páxina, para ir ao servidor que leva o local.
 
 Cando fai falta que interveñas, a páxina tamén indica que facer. Mentres un [traspaso](servers.md#hand-over) estea sen rematar, tamén pode ofrecer **Progreso**. Úsao para rematar o traspaso na reserva.
 
@@ -159,7 +159,7 @@ Debaixo dos intervalos, **Facturas devoltas** amosa cada factura recibida por pr
 
 O seguimento comeza con esta función. Non se engaden as facturas que xa estaban nunha copia. Aínda que a lista estea baleira, pode haber devolucións anteriores. Para atopar unha conta facturada nos dous servidores, usa **Contas anteriores a un traspaso ou a unha restauración**, máis abaixo.
 
-**Contas anteriores a un traspaso ou a unha restauración** amosa cada conta que estaba aberta ou impresa na copia da que arrancou este servidor e como rematou. **Sen resposta aínda** significa que a caixa aínda pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) para esa conta. Respóndea na súa mesa. **Dúas facturas** significa que se cobrou a conta no servidor anterior e que este tamén emitiu unha factura por ela. Se este servidor tamén cobrou, a clientela pagou dúas veces. Devolve o pagamento rexistrado neste servidor ([como facelo](table-service.md#give-money-back)). Se podes exportar informes, **Descarga a folla de cálculo** garda a mesma lista para a túa asesoría.
+**Contas anteriores a un traspaso ou a unha restauración** amosa cada conta que estaba aberta ou impresa na copia da que arrancou este servidor e como rematou. **Sen resposta aínda** significa que o punto de venda aínda pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) para esa conta. Respóndea na súa mesa. **Dúas facturas** significa que se cobrou a conta no servidor anterior e que este tamén emitiu unha factura por ela. Se este servidor tamén cobrou, a clientela pagou dúas veces. Devolve o pagamento rexistrado neste servidor ([como facelo](table-service.md#give-money-back)). Se podes exportar informes, **Descarga a folla de cálculo** garda a mesma lista para a túa asesoría.
 
 O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Sigue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 
@@ -239,7 +239,7 @@ Se o arranque está desactivado, o plan Conectado non está activo ou falta un m
 
 Co permiso para xestionar servidores, a tarxeta tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. A tarxeta non inicia o local.
 
-Se o servidor principal deixa de responder, mantén a caixa aberta. Cando a pantalla vermella ofreza **Inicia o local na nube**, escolle esa opción para ver un código QR do enderezo de Cloud. Escanéao co móbil ou escolle **Abre aquí** para saír da caixa e abrilo neste navegador. **Pecha** volve á caixa.
+Se o servidor principal deixa de responder, mantén o punto de venda aberto. Cando a pantalla vermella ofreza **Inicia o local na nube**, escolle esa opción para ver un código QR do enderezo de Cloud. Escanéao co móbil ou escolle **Abre aquí** para saír do punto de venda e abrilo neste navegador. **Pecha** volve ao punto de venda.
 
 Ten á man a chave mestra (no paquete de recuperación), o contrasinal de Waitron e un código do autenticador ou de recuperación. Alí non funcionan as chaves de acceso. A opción permanece oculta ata que Cloud habilite o aloxamento de emerxencia para o teu local.
 
