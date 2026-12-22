@@ -744,7 +744,7 @@ it("Cancel after a lost answer reads the bill again instead of returning to Pay"
   expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
 });
 
-it("switches the button off while a card payment's outcome is unknown, saying what to do", async () => {
+it("keeps Check again and hides Defer when the box refuses to check a card payment", async () => {
   const api = deferredApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -771,11 +771,10 @@ it("switches the button off while a card payment's outcome is unknown, saying wh
   await press(el, "[data-demo-reader-captured]");
   await press(el, "[data-pay-confirm]");
   expectReaderChecks(api, 1);
-  const button = payDialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    "[data-pay-deferred]",
-  )!;
-  expect(button.disabled).toBe(true);
-  expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
+  const root = payDialog(el)!.shadowRoot!;
+  expect(root.querySelector("[data-pay-deferred]")).toBeNull();
+  expect(text(root.querySelector("[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+  expect(payDialog(el)!.confirmationLocked).toBe(true);
 });
 
 it("offers the close when Current orders could not be read", async () => {

@@ -345,13 +345,6 @@ const ROUTES: readonly Row[] = [
   ],
   [
     "POST",
-    `/api/working-orders/${id}/payments/${id}/check`,
-    "integrated-card-payment",
-    forbidden("pay"),
-    {},
-  ],
-  [
-    "POST",
     `/api/working-orders/${id}/payments/${id}/count-paid`,
     "integrated-card-payment",
     forbidden("pay"),
@@ -808,6 +801,12 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
 ];
 
 const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
+  {
+    proof: "matching request (source)",
+    actions: [],
+    basis: "Checking a payment needs no reader capability. See bill-payments-api.test.ts.",
+    routes: ["POST /api/working-orders/:id/payments/:submissionId/check"],
+  },
   {
     proof: "matching request (source)",
     actions: [],
