@@ -87,10 +87,7 @@ it.each([
     expect((await compose.mock.results[0]!.value).staffNotice).toEqual({
       class: "email_changed",
       displayName: "Corner Bistro",
-      locale:
-        locale === "gl-ES" || (locale ?? venueLocale).startsWith("ca-")
-          ? "en-GB"
-          : (locale ?? venueLocale),
+      locale: locale === "en-GB" ? "en-GB" : "es-ES",
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: { editorName: editor, at: "2026-11-13T12:00:00.000Z" },

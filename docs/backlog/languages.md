@@ -69,7 +69,8 @@ their full text.
   `/management-api/staff/page` sorts by displayed roles and statuses. Local invitations and role-change emails mark a built-in role when a custom role has the same name in the recipient’s language. Check the translated messages and exports.
   Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule. Both previews also cover cancellation and discount reasons, the adjustment report and Bookings.
   On the Modules screen, both previews cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
-  Before release, check regional Cloud templates and delivery with the provider. For all three regional languages, Cloud account notices request English. Cloud certificate reminders request Spanish at Spanish-language venues and English elsewhere.
+  Before release, check regional Cloud templates and delivery with the provider. For Catalan, Valencian and Galician preferences, account emails, security and role notices and certificate reminders request Spanish from Cloud at Spanish-language venues and English elsewhere. A Galician venue default would request English for these preferences.
+  Regional role-change templates need to distinguish a built-in role from a venue role with the same name. The box sends Cloud only the built-in key for that role.
   For Galician recipients, local attendance, monthly hours, box alerts and daily report emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for these four messages in all three regional languages.
   Full invoice emails in Galician still show the data protection notice in Spanish when included.
   Check the built-in role notice in Access roles and both administrator-role refusals.

@@ -79,7 +79,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(composed?.text).toContain(
       locale === "ca-ES" ? expected.password : expected.passwordValencia,
     );
-    expect(composed?.staffNotice?.locale).toBe("en-GB");
+    expect(composed?.staffNotice?.locale).toBe("es-ES");
   },
 );
 
@@ -184,7 +184,7 @@ it.each([
   "names the manager in %s over SMTP and in Cloud's signed notice",
   async (locale, subject, text) => {
     await queue("pin_changed_by_manager", locale, "Alex");
-    const { send, composed } = await deliver();
+    const { send, composed } = await deliver("es-ES");
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
       to: "original@example.test",
       subject,
@@ -193,7 +193,7 @@ it.each([
     expect(composed?.staffNotice).toEqual({
       class: "security_change",
       displayName: "Corner Bistro",
-      locale: locale === "gl-ES" || locale === "ca-ES-valencia" ? "en-GB" : locale,
+      locale: locale === "en-GB" ? "en-GB" : "es-ES",
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {

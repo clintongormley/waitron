@@ -1,3 +1,4 @@
+import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
@@ -46,7 +47,7 @@ export function emailChangedMail(deps: {
         staffNotice: {
           class: "email_changed",
           displayName: words.venue,
-          locale: cloudEmailLocale(words.locale),
+          locale: cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language),
           timeZone,
           expiresAt: mail.notAfter,
           facts: { editorName: cloudNoticeLabel(words.editorName), at: words.at },

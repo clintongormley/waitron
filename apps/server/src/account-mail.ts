@@ -1,3 +1,4 @@
+import { mailPreference } from "./manager-email-recipients.js";
 import type { KeyRing } from "@waitron/credentials";
 import {
   issueQueuedAccountAction,
@@ -63,7 +64,7 @@ export function accountActionMail(deps: {
           ...(issued.purpose === "pin_recovery" ? { purpose: issued.purpose } : {}),
           recipient: issued.email,
           displayName: issued.displayName,
-          locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
+          locale: cloudEmailLocale(mailPreference(deps.venueLocale, issued.locale).language),
           timeZone,
           expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt,
           code: issued.code,

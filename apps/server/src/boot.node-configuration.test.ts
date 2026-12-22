@@ -207,9 +207,9 @@ it.each([
     const server = await startServer(await environment(true));
     try {
       if (province === "Barcelona") {
-        expect(findAdministrativeArea(getCountryPack("ES")!, "Barcelona")?.defaultLocale).toBe(
-          "ca-ES",
-        );
+        expect(
+          findAdministrativeArea(getCountryPack("ES")!, "Barcelona")!.defaultLocale,
+        ).toBeUndefined();
       }
       const reply = await fetch(`http://127.0.0.1:${httpPort()}/api/till`);
       expect(reply.status).toBe(200);

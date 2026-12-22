@@ -66,18 +66,18 @@ describe("Spanish postcodes and provinces", () => {
   });
 
   it("records regional language preferences without changing the Spanish fallback", () => {
-    expect(SPAIN.administrativeAreas.find(({ code }) => code === "08")?.defaultLocale).toBe(
-      "ca-ES",
-    );
+    expect(
+      SPAIN.administrativeAreas.find((area) => area.code === "08")!.defaultLocale,
+    ).toBeUndefined();
     expect(SPAIN.administrativeAreas.find(({ code }) => code === "15")?.defaultLocale).toBe(
       "gl-ES",
     );
     expect(SPAIN.administrativeAreas.find(({ code }) => code === "48")?.defaultLocale).toBe(
       "eu-ES",
     );
-    expect(SPAIN.administrativeAreas.find(({ code }) => code === "03")?.defaultLocale).toBe(
-      "ca-ES",
-    );
+    expect(
+      SPAIN.administrativeAreas.find((area) => area.code === "03")!.defaultLocale,
+    ).toBeUndefined();
     expect(
       SPAIN.administrativeAreas.find(({ code }) => code === "31")?.defaultLocale,
     ).toBeUndefined();
@@ -683,7 +683,7 @@ it.each(["03", "12", "46"])("selects the Valencian demo only in province %s", (c
     dataSet: "casa-delgado-valencia",
     venueName: "Casa Delgado de l'Horta",
   });
-  expect(area.defaultLocale).toBe("ca-ES");
+  expect(area.defaultLocale).toBeUndefined();
   expect(area.defaultContentLocale).toBe("ca-ES-valencia");
   expect(area.fixedReceiptLocale).toBeUndefined();
 });

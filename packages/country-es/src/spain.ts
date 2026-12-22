@@ -101,7 +101,6 @@ const PROVINCES = [
   ["52", "Melilla"],
 ] as const;
 
-const CATALAN = new Set(["03", "07", "08", "12", "17", "25", "43", "46"]);
 const CATALONIA_PROVINCES = new Set(["08", "17", "25", "43"]);
 const VALENCIAN_PROVINCES = new Set(["03", "12", "46"]);
 const GALICIAN = new Set(["15", "27", "32", "36"]);
@@ -110,7 +109,6 @@ const BALEARIC_PROVINCES = new Set(["07"]);
 const NAVARRE_PROVINCES = new Set(["31"]);
 
 function localeFor(code: string): string | undefined {
-  if (CATALAN.has(code)) return "ca-ES";
   if (GALICIAN.has(code)) return "gl-ES";
   if (BASQUE.has(code)) return "eu-ES";
   return undefined;

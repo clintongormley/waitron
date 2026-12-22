@@ -140,13 +140,21 @@ describe("installed country packs", () => {
         fallback: "en-GB",
       }),
     ).toBe("es-ES");
+    const available = ["ca-ES", "ca-ES-valencia", "es-ES", "en-GB"];
+    for (const area of ["03", "07", "08", "12", "17", "25", "43", "46"]) {
+      expect(
+        resolveInstalledCountryLocale(available, { country: "ES", area, fallback: "en-GB" }),
+        area,
+      ).toBe("es-ES");
+    }
     expect(
-      resolveInstalledCountryLocale(["ca-ES", "es-ES", "en-GB"], {
+      resolveInstalledCountryLocale(available, {
         country: "ES",
-        area: "Barcelona",
+        area: "46",
+        override: "ca-ES-valencia",
         fallback: "en-GB",
       }),
-    ).toBe("ca-ES");
+    ).toBe("ca-ES-valencia");
     expect(resolveInstalledCountryLocale(["en-GB"], { country: "GB", fallback: "en-GB" })).toBe(
       "en-GB",
     );

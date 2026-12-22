@@ -1,3 +1,4 @@
+import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { formatAbsoluteTime, shownRoleName } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
@@ -62,7 +63,7 @@ export function roleMembershipMail(deps: {
         staffNotice: {
           class: "role_membership_changed",
           displayName: words.venue,
-          locale: cloudEmailLocale(words.locale),
+          locale: cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language),
           timeZone,
           expiresAt: mail.notAfter,
           facts: {
