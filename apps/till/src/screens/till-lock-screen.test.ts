@@ -961,6 +961,7 @@ describe("till-lock-screen", () => {
     const tillLanguage = vi.fn();
     el.addEventListener("wt-locale-selected", tillLanguage);
     await page.getByRole("button", { name: /^Language/ }).click();
+    await page.getByRole("button", { name: "English", exact: true }).click();
     await page.getByText("Spanish").click();
     await expect.element(page.getByRole("button", { name: "Cambiar PIN" })).toBeVisible();
     expect(requests).toContainEqual(["/api/session/locale", { locale: "es-ES" }]);
@@ -1559,7 +1560,13 @@ describe("till-lock-screen", () => {
       expect(trigger.left).toBeGreaterThanOrEqual(heading.right);
       expect(trigger.top + trigger.height / 2).toBeCloseTo(heading.top + heading.height / 2, 0);
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-      await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
+      await userEvent.click(
+        menu
+          .querySelector("wt-language-chooser")!
+          .shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!,
+      );
+      await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
       await expect.element(page.getByRole("radio", { name: "Dark" })).toBeVisible();
       await expect.element(page.getByRole("button", { name: t("about.title") })).toBeVisible();
       expect(menu.querySelector("[data-switch-device]")).toBeNull();
@@ -1625,7 +1632,12 @@ describe("till-lock-screen", () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     await userEvent.click(query(el, "wt-row-actions")!.shadowRoot!.querySelector("button")!);
-    await expect.element(page.getByRole("radio", { name: "English" })).toBeVisible();
+    await userEvent.click(
+      query(el, "wt-language-chooser")!.shadowRoot!.querySelector<HTMLElement>(
+        "[data-test=lang-trigger]",
+      )!,
+    );
+    await expect.element(page.getByRole("menuitemradio", { name: "English" })).toBeVisible();
     expect(api.getLocales).toHaveBeenCalledTimes(1);
   });
 

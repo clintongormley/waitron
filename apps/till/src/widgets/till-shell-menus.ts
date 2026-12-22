@@ -250,18 +250,11 @@ export function signInMenu(host: HTMLElement, api: TillApi, switchDevice?: () =>
   const emit = (type: string, detail?: unknown) => {
     host.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   };
-  return html`<wt-row-actions
-      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-        const menu = event.currentTarget as WtRowActions;
-        if (event.detail.open) menu.querySelector("wt-language-chooser")!.layout = "segmented";
-      }}
-      bottom-sheet
-      focus-sheet
-      label=${t("shell.more")}
-    >
+  return html`<wt-row-actions bottom-sheet focus-sheet label=${t("shell.more")}>
       ${screenMenuIcon}
       <wt-language-chooser
-        label=${t("shell.language")}
+        data-keep-open
+        @wt-locale-selected=${(event: Event) => (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true })}
         active=${currentLocale()}
         .loadLocales=${() => api.getLocales().then((r) => r.locales)}
       ></wt-language-chooser>

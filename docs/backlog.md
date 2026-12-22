@@ -755,15 +755,14 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
-- **Regional languages (C125).** Staff can choose Catalan and Valencian in Setup, Dashboard
+- **Regional languages (C125).** Staff can choose Catalan, Valencian and Galician in Setup, Dashboard
   and the till. Help follows the selected language. Check [remaining wording and delivery](backlog/languages.md#bundle-regional-languages)
   with speakers, on a box and on 58 and 80 mm paper. Cloud emails still use Spanish or English.
   The offline custody tool has its own language choice. Demo names and hours workbook fields
   still need separate checks.
-  The Galician preview groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
+  Galician groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
   Adjustments, filing counts and alerts that group their numbers.
-  Before offering Galician, check the fifth till choice at phone width
-  and repeat the [release checks](backlog/languages.md) including the saved preference,
+  Repeat the [release checks](backlog/languages.md) including the saved preference,
   [emergency switch and till refusals](superpowers/plans/2026-12-22-g-a2259-languages.md).
   Check Galician grouping on real printers with an amount of at least 1 000 €.
   Keep Spanish suggested in Galicia. Basque sign-in and Tables remain in preview.

@@ -1659,6 +1659,7 @@ Elige **Buscar cuenta o ticket** para buscar ventas o **Traspasos entre departam
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
 Abre **Más** y luego **Este dispositivo** para encontrar **Hardware** y **Tema**. Para elegir
 tu idioma, abre **Más**, elige tu nombre y luego elige **Idioma**.
+Toca el idioma actual y elige el tuyo en la lista.
 
 ## Atiende una zona cerrada {#closed-zone}
 

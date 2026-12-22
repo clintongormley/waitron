@@ -113,7 +113,7 @@ describe("starter languages", () => {
   });
 
   it("offers only the complete screen locales", () => {
-    expect(SUPPORTED_LOCALE_CODES).toEqual(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia"]);
+    expect(SUPPORTED_LOCALE_CODES).toEqual(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES"]);
   });
 });
 

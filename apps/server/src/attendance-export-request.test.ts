@@ -83,7 +83,7 @@ describe("working-time export selection", () => {
     ["audience", "all", "audience"],
     ["locale", "en-US", "locale"],
     ["locale", "ES", "locale"],
-    ["locale", "gl-ES", "locale"],
+    ["locale", "eu-ES", "locale"],
     ["locale", "ca", "locale"],
     ["locale", "ca-es", "locale"],
   ])("refuses %s=%s at %s", (key, value, field) => {

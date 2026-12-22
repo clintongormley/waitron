@@ -95,9 +95,10 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   await openTillMore(el, "you");
   const row = page.getByRole("button", { name: /^Language/ });
   await row.click();
-  const language = page.getByRole("radiogroup", { name: "Language", exact: true });
-  await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
-  const spanish = language.getByRole("radio", { name: "Spanish", exact: true }).element();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  const language = page.getByRole("menuitemradio");
+  await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
+  const spanish = page.getByRole("menuitemradio", { name: "Spanish", exact: true }).element();
   expect(spanish.checkVisibility()).toBe(true);
   const picked: unknown[] = [];
   el.addEventListener("wt-locale-selected", (event) => picked.push((event as CustomEvent).detail));

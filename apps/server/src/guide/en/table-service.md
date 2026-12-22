@@ -1573,6 +1573,7 @@ Use **End break** above the bottom bar when you're ready to return. Choose **Clo
 your day and confirm to clock out and log out.
 Open **More**, then **This device**, for **Hardware** and **Theme**. To choose your language,
 open **More**, choose your name, then choose **Language**.
+Tap the current language and choose yours from the list.
 
 ## Serve a closed zone {#closed-zone}
 

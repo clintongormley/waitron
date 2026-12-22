@@ -11,11 +11,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 
 vi.mock("@waitron/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/shared")>();
-  const locales = [
-    ...actual.SUPPORTED_LOCALES,
-    { code: "gl-ES", label: "Galego" },
-    { code: "eu-ES", label: "Euskara" },
-  ];
+  const locales = [...actual.SUPPORTED_LOCALES, { code: "eu-ES", label: "Euskara" }];
   return {
     ...actual,
     SUPPORTED_LOCALES: locales,

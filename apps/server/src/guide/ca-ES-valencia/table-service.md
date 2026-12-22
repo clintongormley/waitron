@@ -1687,6 +1687,7 @@ Fes servir **Acaba el descans** damunt de la barra inferior quan tornes. Tria **
 revisa la teua jornada i confirma per a fitxar l’eixida i tancar la sessió.
 Obri **Més** i després **Este dispositiu** per a trobar **Equipament** i **Tema**. Per a triar
 l’idioma, obri **Més**, tria el teu nom i després tria **Idioma**.
+Toca l’idioma actual i tria el teu en la llista.
 
 ## Atén una zona tancada {#closed-zone}
 

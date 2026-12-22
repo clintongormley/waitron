@@ -294,8 +294,6 @@ export class TillKitchenDeviceHeader extends LitElement {
         this.choices === "language"
           ? html`<div class="choices" data-keep-open>
               <wt-language-chooser
-                layout="group"
-                label=${t("shell.language")}
                 active=${locale}
                 .loadLocales=${this.board.controls.loadLocales}
                 @wt-locale-selected=${() => this.menu.hide({ restoreFocus: true })}

@@ -285,12 +285,14 @@ describe("wt-language-chooser", () => {
       "lang-en-GB",
       "lang-ca-ES",
       "lang-ca-ES-valencia",
+      "lang-gl-ES",
     ]);
     expect(options.map((option) => option.textContent!.trim())).toEqual([
       "Español",
       "English",
       "Català",
       "Valencià",
+      "Galego",
     ]);
   });
 
@@ -481,6 +483,7 @@ describe("wt-language-chooser", () => {
       "English",
       "Català",
       "Valencià",
+      "Galego",
     ]);
     expect(nameOf(el)).toBe(label);
   });
@@ -1243,7 +1246,17 @@ describe('wt-language-chooser layout="group"', () => {
     ["segmented", 320],
     ["segmented", 390],
   ] as const)("keeps all four language names in one %s row at %i px", async (layout, width) => {
-    const el = await mountGroup({ active: "ca-ES-valencia", label: "Idioma", layout });
+    const el = await mountGroup({
+      active: "ca-ES-valencia",
+      label: "Idioma",
+      layout,
+      loadLocales: async () => [
+        { code: "es-ES", label: "Español" },
+        { code: "en-GB", label: "English" },
+        { code: "ca-ES", label: "Català" },
+        { code: "ca-ES-valencia", label: "Valencià" },
+      ],
+    });
     host.style.width = width + "px";
     await el.updateComplete;
     const choices = choicesOf(el);

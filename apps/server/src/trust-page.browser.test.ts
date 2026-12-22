@@ -30,7 +30,7 @@ it("underlines only the other languages on the connection page", () =>
         await page
           .locator(".box-languages a")
           .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine)),
-      ).toEqual(["underline", "underline", "none", "underline"]);
+      ).toEqual(["underline", "underline", "none", "underline", "underline"]);
     },
   ));
 
