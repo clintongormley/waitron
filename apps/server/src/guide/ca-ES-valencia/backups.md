@@ -4,6 +4,8 @@ A **Còpies de seguretat**, al tauler, tria on vols guardar les còpies i prepar
 
 ## Paquet de recuperació {#recovery-pack}
 
+Si no vas guardar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Quan el tauler t’oferisca un paquet nou, tria **Crea una clau mestra nova**. Descarrega o imprimix el paquet o copia la clau. Si tries **Para**, la sessió es manté oberta i el tauler torna a oferir el paquet la pròxima vegada que un administrador inicie la sessió.
+
 Tria **Imprimix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimix el paquet de recuperació** i inicia la sessió quan se’t demane. Tria **Descarrega el PDF** o **Obri per a imprimir**. Guarda el paquet sota clau, fora del servidor.
 
 Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tindre accés, tria **Crea una clau mestra nova**. Descarrega o imprimix el paquet nou i tria **Continua**. Conserva tots els paquets anteriors mentre tingues alguna còpia que puga necessitar una d’estes claus.

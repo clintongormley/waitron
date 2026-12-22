@@ -1833,3 +1833,21 @@ it("refuses pack status when permission is removed during the Cloud read", async
   expect(response.status).toBe(403);
   expect((await codeOf(response)).code).toBe("authorization.not_permitted");
 });
+
+it("a sign-in offer cannot replace the key taken in another tab before make or confirm", async () => {
+  const f = fixture();
+  const current = await mintMasterKey(suite.db);
+  await withTransaction(suite.db, (tx) => savePackRecord(tx, { pending: true }));
+  const offer = () => f.make(true, {}, { locale: "en", newMasterKey: true, pendingOnly: true });
+  const made = await offer();
+  expect(made.status).toBe(200);
+  const used = await f.post("/api/backup/recovery-pack/used", { masterKey: current.secret });
+  expect(used.status).toBe(204);
+  for (const response of [await f.confirm(made), await offer()]) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "recovery.pack_invalid" } });
+  }
+  expect(await storedMasterKeys()).toHaveLength(1);
+  const manual = await f.make(true);
+  expect((await f.confirm(manual)).status).toBe(204);
+});

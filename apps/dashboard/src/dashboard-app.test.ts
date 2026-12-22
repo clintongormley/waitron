@@ -14032,3 +14032,85 @@ it("opts into native system text scaling where supported", () => {
   const page = new DOMParser().parseFromString(indexHtml, "text/html");
   expect(page.querySelector('meta[name="text-scale"]')?.getAttribute("content")).toBe("scale");
 });
+
+describe("the setup recovery pack at sign-in", () => {
+  async function enter(pending: boolean, permissions = ["system.manage", "venue.view"]) {
+    const api = stubApi({
+      getMe: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "management_session.required" })
+        .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
+      getSetupPackPending: vi.fn().mockResolvedValue({ pending }),
+      makeRecoveryPack: vi.fn().mockResolvedValue({
+        pdf: new Blob(["pack"]),
+        number: 2,
+        madeAt: "2026-12-22T09:00:00.000Z",
+        masterKey: { key: "sample key", name: "Key 2" },
+      }),
+      markRecoveryPackReceived: vi.fn().mockResolvedValue(undefined),
+      reportSetupPackUse: vi.fn().mockResolvedValue(true),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    emitLoggedIn(login(el)!);
+    await flush(el);
+    const dialog = () => el.shadowRoot!.querySelector("dashboard-recovery-pack-dialog");
+    return { api, el, dialog };
+  }
+
+  it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
+    const { api, el, dialog } = await enter(true);
+    await expect.poll(() => dialog()?.isOpen).toBe(true);
+    expect(dialog()!.shadowRoot!.querySelector("[data-test=intro]")!.textContent).toContain(
+      t("master_key_dialog.setup"),
+    );
+    dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
+    await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);
+    expect(overview(el)).toBeTruthy();
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
+    expect(api.logout).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session and shows the refusal without confirming a key", async () => {
+    const { api, el, dialog } = await enter(true);
+    vi.mocked(api.makeRecoveryPack).mockRejectedValue({
+      status: 403,
+      code: "management_session.proof_required",
+    });
+    await expect.poll(() => dialog()?.isOpen).toBe(true);
+    const root = dialog()!.shadowRoot!;
+    root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+    await expect.poll(() => root.querySelector("wt-form-actions")?.error).toBeTruthy();
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
+    expect(overview(el)).toBeTruthy();
+  });
+
+  it("reports Copy with the confirmed key and allows Continue", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const { api, dialog } = await enter(true);
+    await expect.poll(() => dialog()?.isOpen).toBe(true);
+    const root = dialog()!.shadowRoot!;
+    root.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+    await expect.poll(() => root.querySelector("wt-master-key-box")).not.toBeNull();
+    expect(api.makeRecoveryPack).toHaveBeenCalledWith(
+      expect.objectContaining({ newMasterKey: true, pendingOnly: true }),
+    );
+    root
+      .querySelector("wt-master-key-box")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=copy]")!
+      .click();
+    await expect.poll(() => root.querySelector("[data-test=key-continue]")).not.toBeNull();
+    expect(write).toHaveBeenCalledWith("sample key");
+    expect(api.reportSetupPackUse).toHaveBeenCalledWith("sample key");
+  });
+
+  it("skips a taken pack and never asks for a non-administrator", async () => {
+    const taken = await enter(false);
+    expect(taken.api.getSetupPackPending).toHaveBeenCalledOnce();
+    expect(taken.dialog()?.isOpen).toBeFalsy();
+    cleanupWidgets();
+    const staff = await enter(true, ["venue.view"]);
+    expect(overview(staff.el)).toBeTruthy();
+    expect(staff.api.getSetupPackPending).not.toHaveBeenCalled();
+  });
+});

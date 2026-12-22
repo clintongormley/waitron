@@ -1,3 +1,4 @@
+import { markPackUsed } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import {
   type DashboardRequest,
   type MadeRecoveryPack,
@@ -301,8 +302,16 @@ export class BackupApi extends CloudApi {
       { as: "blob" },
     );
   }
+  getSetupPackPending(): Promise<{ pending: boolean }> {
+    return this.#request("/api/backup/recovery-pack/pending", "POST", {}, { activity: "none" });
+  }
+  reportSetupPackUse(masterKey: string): Promise<boolean> {
+    return markPackUsed(masterKey);
+  }
   makeRecoveryPack(
-    body: { locale: PackCoverLocale } & ({ masterKey: string } | { newMasterKey: true }),
+    body: { locale: PackCoverLocale } & (
+      { masterKey: string } | { newMasterKey: true; pendingOnly?: true }
+    ),
   ): Promise<MadeRecoveryPack> {
     return makeRecoveryPack(this.#request, body);
   }

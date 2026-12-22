@@ -83,6 +83,13 @@ export class RecoveryPackDialog extends LitElement {
 
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
+  #setupOffer?: (key: string) => Promise<boolean>;
+  showSetupOffer(report: (key: string) => Promise<boolean>): void {
+    if (this.opened) return;
+    this.#setupOffer = report;
+    this.show(null, "master-key");
+  }
+
   @state() private kind: RecoveryPackDialogKind = "pack";
   @state() private busy = false;
   @state() private step: Step = "form";
@@ -122,7 +129,7 @@ export class RecoveryPackDialog extends LitElement {
    * Opens the dialog; `status` is the card's latest answer, which names the pack holding the key.
    */
   show(status: RecoveryPackStatus, kind?: RecoveryPackDialogKind): void;
-  show(status: RecoveryPackStatus | null, kind?: "pack"): void;
+  show(status: RecoveryPackStatus | null, kind?: "pack" | "master-key"): void;
   show(status: RecoveryPackStatus | null, kind: RecoveryPackDialogKind = "pack"): void {
     if (this.opened) return;
     this.#generation++;
@@ -187,6 +194,7 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.opened = false;
+    this.#setupOffer = undefined;
     this.busy = false;
     this.step = "form";
     this.refusal = "";
@@ -236,7 +244,13 @@ export class RecoveryPackDialog extends LitElement {
     this.#sent = true;
     try {
       made = await api.makeRecoveryPack(
-        newMasterKey ? { locale, newMasterKey: true } : { locale, masterKey: this.key },
+        newMasterKey
+          ? {
+              locale,
+              newMasterKey: true,
+              ...(this.#setupOffer ? { pendingOnly: true as const } : {}),
+            }
+          : { locale, masterKey: this.key },
       );
     } catch (error) {
       if (generation !== this.#generation) return;
@@ -443,9 +457,10 @@ export class RecoveryPackDialog extends LitElement {
     this.refusal = "";
   }
 
-  /** Copy does not count: the pack can hold more than the key. */
   #keyUsed(event: CustomEvent<MasterKeyUsedDetail>): void {
-    if (event.detail.action === "copy") return;
+    if (this.#setupOffer && this.shown) {
+      void this.#setupOffer(this.shown.key);
+    } else if (event.detail.action === "copy") return;
     this.used = true;
     this.#scope?.changed();
   }
@@ -465,7 +480,7 @@ export class RecoveryPackDialog extends LitElement {
     return html`<wt-dialog
       data-test="recovery-pack-dialog"
       heading=${t(
-        this.step === "shown" || this.step === "not-known"
+        this.#setupOffer || this.step === "shown" || this.step === "not-known"
           ? "master_key_shown.heading"
           : this.kind === "master-key"
             ? "master_key_dialog.heading"
@@ -489,7 +504,9 @@ export class RecoveryPackDialog extends LitElement {
     return html`<div ?hidden=${this.step !== "form"}>
         ${
           this.kind === "master-key"
-            ? html`<p data-test="intro">${t("master_key_dialog.text")}</p>`
+            ? html`<p data-test="intro">
+                ${t(this.#setupOffer ? "master_key_dialog.setup" : "master_key_dialog.text")}
+              </p>`
             : html`<p data-test="intro">
                   ${t(this.kind === "check" ? "backup_check.intro" : "recovery_pack_dialog.intro")}
                 </p>

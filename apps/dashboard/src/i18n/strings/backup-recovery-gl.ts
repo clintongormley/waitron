@@ -43,6 +43,8 @@ export const galicianBackupRecovery = {
   "backup_key_dialog.unconfirmed":
     "Gardouse a chave {number}, pero o servidor non puido confirmar que as copias de seguridade a usen.",
   "master_key_dialog.heading": "Queres crear unha chave mestra nova?",
+  "master_key_dialog.setup":
+    "O servidor non ten constancia de que se gardase o paquete de recuperación durante a configuración. Un paquete novo cambia a chave mestra. As copias anteriores seguen precisando a chave antiga.",
   "master_key_dialog.text":
     "Faino só se perdiches a chave mestra ou se puido vela alguén que non debería tela. As copias de seguridade anteriores aínda precisan a chave antiga. Conserva o paquete antigo e todos os anteriores mentres gardes copias que poidan precisar algunha desas chaves. A nova chave móstrase unha soa vez, nun novo paquete de recuperación.",
   "master_key_dialog.make": "Crea unha chave mestra nova",

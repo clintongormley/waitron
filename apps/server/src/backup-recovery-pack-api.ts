@@ -140,7 +140,9 @@ function requireSecurePackRequest(c: Context): void {
 }
 
 /** Print a new copy with the current master key, or make a new master key, which needs no old one. */
-type MakeRequest = { locale: PackCoverLocale } & ({ masterKey: string } | { newMasterKey: true });
+type MakeRequest = { locale: PackCoverLocale } & (
+  { masterKey: string } | { newMasterKey: true; pendingOnly?: true }
+);
 
 function makeRequest(body: unknown): MakeRequest {
   if (body === null || typeof body !== "object" || Array.isArray(body)) invalid("shape");
@@ -150,7 +152,9 @@ function makeRequest(body: unknown): MakeRequest {
     !isPackCoverLocale(fields.locale) ||
     !(
       (keys === "locale,masterKey" && typeof fields.masterKey === "string") ||
-      (keys === "locale,newMasterKey" && fields.newMasterKey === true)
+      ((keys === "locale,newMasterKey" ||
+        (keys === "locale,newMasterKey,pendingOnly" && fields.pendingOnly === true)) &&
+        fields.newMasterKey === true)
     )
   ) {
     invalid("shape");
@@ -206,6 +210,12 @@ async function makePack(
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
+  if (
+    "newMasterKey" in request &&
+    request.pendingOnly &&
+    !(await readSettings(tx, RECOVERY_PACK_SETTINGS)).doc.pending
+  )
+    invalid("unknown_pack");
   const masterKey =
     newMasterKey?.made ??
     (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
@@ -265,20 +275,23 @@ export function mountBackupRecoveryPackMakeApi(
     return makeRun(c, log, async () => {
       requireSecurePackRequest(c);
       const typed = await packKey(c);
+      // A receipt and a replacement must take turns even while confirmation writes the disk key.
       await typedKeyAdmission.withAdmission(() =>
-        withTransaction(deps.db, async (tx) => {
-          await checkTypedMasterKey(tx, typed);
-          const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
-          if (!doc.pending) return;
-          if (!("number" in doc)) return removePackRecord(tx);
-          const record = { ...doc };
-          delete record.pending;
-          await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
-            doc: record,
-            expectedRevision: revision,
-            personId: null,
-          });
-        }),
+        deps.turns(() =>
+          withTransaction(deps.db, async (tx) => {
+            await checkTypedMasterKey(tx, typed);
+            const { doc, revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
+            if (!doc.pending) return;
+            if (!("number" in doc)) return removePackRecord(tx);
+            const record = { ...doc };
+            delete record.pending;
+            await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
+              doc: record,
+              expectedRevision: revision,
+              personId: null,
+            });
+          }),
+        ),
       );
       return c.body(null, 204);
     });
@@ -342,6 +355,9 @@ export function mountBackupRecoveryPackMakeApi(
             holder.forget();
           } else {
             holder.hold({
+              ...("newMasterKey" in request && request.pendingOnly
+                ? { pendingOnly: true as const }
+                : {}),
               pack: pack.number,
               personId,
               name: newMasterKey.made.masterKeyName,
@@ -541,6 +557,10 @@ export function mountBackupRecoveryPackMakeApi(
       return backupsTake(confirmed.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
+    if (waiting.pendingOnly && !(await readSettings(deps.db, RECOVERY_PACK_SETTINGS)).doc.pending) {
+      holder.forget();
+      invalid("unknown_pack");
+    }
     const authorizeWaiting = async (tx: Transaction, touch: boolean) => {
       const { authorizedBy } = await authorizeManager(tx, {
         managementSessionId: token,

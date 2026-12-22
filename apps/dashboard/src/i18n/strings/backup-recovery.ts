@@ -5,6 +5,8 @@ export const catalanBackupRecovery = {
   "action.increase": "Augmenta {label}",
   "problem_report.title": "Informa d’un problema",
   "master_key_dialog.heading": "Vols crear una clau mestra nova?",
+  "master_key_dialog.setup":
+    "Al servidor no li consta que s’hagi desat el paquet de recuperació durant la configuració. Un paquet nou canvia la clau mestra. Les còpies anteriors encara necessiten la clau antiga.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tenir l’ha pogut veure. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.make": "Crea una clau mestra nova",
@@ -148,6 +150,8 @@ export const catalanBackupRecovery = {
 
 export const valencianBackupRecovery = {
   "action.decrease": "Reduïx {label}",
+  "master_key_dialog.setup":
+    "Al servidor no li consta que s’haja guardat el paquet de recuperació durant la configuració. Un paquet nou canvia la clau mestra. Les còpies anteriors encara necessiten la clau antiga.",
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
