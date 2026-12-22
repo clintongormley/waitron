@@ -428,7 +428,9 @@ describe("device-profiles-screen list mode", () => {
     ]);
     expect(table!.querySelector('wt-input[slot="toolbar-search"]')).not.toBeNull();
     const root = table!.shadowRoot!;
-    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Loading…");
+    const pending = () => root.querySelector('[data-test="profile-scope-p1"] wt-placeholder');
+    expect(pending()).toBeNull();
+    await expect.poll(pending).not.toBeNull();
     finishNames(scopeChoices);
     await flush(el);
     expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Every zone");
@@ -514,9 +516,11 @@ describe("device-profiles-screen list mode", () => {
     host.append(el);
     await flush(el);
     expect(inScreenOrRow(el, '[role="alert"]')).toBeNull();
-    expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
-      t("device_profiles.scope_loading"),
-    );
+    await expect
+      .poll(() =>
+        profileListRoot(el).querySelector('[data-test="profile-scope-p1"] wt-placeholder'),
+      )
+      .not.toBeNull();
     finishNames(scopeChoices);
     await flush(el);
     expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
@@ -569,7 +573,8 @@ describe("device-profiles-screen list mode", () => {
     );
     const root = profileListRoot(el);
     const scope = () => root.querySelector('[data-test="profile-scope-p2"]')!.textContent;
-    expect(scope()).toBe("Loading…");
+    const pending = () => root.querySelector('[data-test="profile-scope-p2"] wt-placeholder');
+    await expect.poll(pending).not.toBeNull();
     finishScreens([
       {
         profileId: kitchen.id,
@@ -580,7 +585,8 @@ describe("device-profiles-screen list mode", () => {
       },
     ]);
     await flush(el);
-    expect(scope()).toBe("Station: loading…\u00a0· Pass: every station, every zone");
+    expect(pending()).not.toBeNull();
+    expect(scope()).toBe("Station: \u00a0· Pass: every station, every zone");
     finishStations([grill]);
     await flush(el);
     expect(scope()).toBe("Station: Grill\u00a0· Pass: every station, every zone");
@@ -839,7 +845,13 @@ describe("device-profiles-screen list mode", () => {
       profileListRoot(el)
         .querySelector('[data-row-key="p1"] [part="profile-device-status"]')
         ?.textContent?.trim();
-    expect(usage()).toBe(t("device_profiles.scope_loading"));
+    await expect
+      .poll(() =>
+        profileListRoot(el).querySelector(
+          '[data-row-key="p1"] [part="profile-device-status"] wt-placeholder',
+        ),
+      )
+      .not.toBeNull();
     fail({ code: "connection.failed" });
     await expect.poll(usage).toBe(t("device_profiles.scope_unavailable"));
     listDevices.mockResolvedValue([]);
@@ -5534,7 +5546,9 @@ describe("a device profile's address", () => {
     history.replaceState(null, "", `/device-profiles/profile/p2/view/${tab}`);
     const el = await mount(stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(profiles[1]) }));
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain(t("device_profiles.setting_unavailable")),
+      expect(inScreenOrRow(el, '[data-error][role="alert"]')?.textContent).toContain(
+        t("device_profiles.setting_unavailable"),
+      ),
     );
     expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-target-cancel]")!.click();
