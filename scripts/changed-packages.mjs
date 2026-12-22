@@ -147,6 +147,7 @@ export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
             deploy: false,
             reason: "staff guides only",
           };
+      if (scope.kind === "global" || scope.packages.includes("@waitron/server")) return scope;
       return {
         ...scope,
         guides: true,

@@ -1374,7 +1374,7 @@ jobs:
         run: pnpm --filter @waitron/server typecheck
 
       - name: Check staff guides and certificate help
-        run: pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts
+        run: pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts src/boot.mirror-surface.test.ts src/boot.test.ts
 
   # apps/server, packed by measured duration
   # (`scripts/vitest-duration-sequencer.mjs`, table `apps/server/test-durations.json`) — the same

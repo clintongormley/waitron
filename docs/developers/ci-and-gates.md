@@ -17,10 +17,11 @@ export fails the pull request, but a behaviour break in a dependent shows up onl
 nightly or manual full run. To catch it before merging, run the affected dependents' tests
 locally.
 
-On a pull request, `test-guides` runs the server’s `src/guide-` suites and
-`src/setup-certificate.test.ts` for Markdown under `apps/server/src/guide/` and tests matching
+On a pull request, `test-guides` runs the server’s `src/guide-` suites, `src/setup-certificate.test.ts`,
+`src/boot.mirror-surface.test.ts` and `src/boot.test.ts` for Markdown under `apps/server/src/guide/` and tests matching
 `apps/server/src/guide-*.test.ts` directly under `src`. The classifier uses the remaining paths
-to select the usual jobs. Guides alone count as documentation. Lint and root guards still run,
+to select the usual jobs. When those jobs include the server suite, it covers the guides
+without a separate guide job. Guides alone count as documentation. Lint and root guards still run,
 and a changed guide test gets a server typecheck when workspace typechecks skip. A setup edit
 alongside guides keeps setup tests, both typechecks and the bundle. A till edit also selects
 the server suite. The final `ci` check requires a successful guide job when selected.

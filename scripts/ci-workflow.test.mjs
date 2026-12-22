@@ -9013,7 +9013,7 @@ describe("staff guide checks", () => {
       steps.some(
         (step) =>
           step.run ===
-          "pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts",
+          "pnpm --filter @waitron/server exec vitest run src/guide- src/setup-certificate.test.ts src/boot.mirror-surface.test.ts src/boot.test.ts",
       ),
     ).toBe(true);
     expect(steps.find((step) => step.run === "pnpm --filter @waitron/server typecheck").if).toBe(
@@ -9028,6 +9028,15 @@ describe("staff guide checks", () => {
     expect(enabled("test-server")).toBe(false);
     expect(enabled("test-server-stream")).toBe(false);
   });
+
+  it.each(["apps/server/src/guide-pages.ts", "unknown.txt"])(
+    "relies on server checks for guides alongside %s",
+    (other) => {
+      const { enabled } = selection([page, test, other]);
+      expect(enabled("test-server")).toBe(true);
+      expect(enabled("test-guides")).toBe(false);
+    },
+  );
 
   it("leaves main and full verification alone", () => {
     expect(selection([page], "push").outputs).toMatchObject({ code: "true", server: "false" });

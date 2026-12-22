@@ -1035,11 +1035,16 @@ describe("staff guide pull requests", () => {
     ["apps/server/src/guide/helper.ts", ["@waitron/server"]],
     ["apps/server/src/moved.md", ["@waitron/server"]],
   ])("keeps the normal readers of %s alongside guides", (other, packages) => {
-    expect(select(page, test, other)).toMatchObject({ kind: "packages", packages, guides: true });
+    const scope = select(page, test, other);
+    expect(scope).toMatchObject({ kind: "packages", packages });
+    if (packages.includes("@waitron/server")) expect(scope).not.toHaveProperty("guides");
+    else expect(scope.guides).toBe(true);
   });
 
   it("keeps unknown paths and an undetermined diff global", () => {
-    expect(select(page, "unknown.txt")).toMatchObject({ kind: "global", guides: true });
+    const scope = select(page, "unknown.txt");
+    expect(scope.kind).toBe("global");
+    expect(scope).not.toHaveProperty("guides");
     expect(select("")).toMatchObject({ kind: "global" });
   });
 });

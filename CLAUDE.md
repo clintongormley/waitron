@@ -125,7 +125,8 @@ Receipts moved on 2026-11-24 are in [ci-and-gates](docs/developers/ci-and-gates.
 - **PR CI runs scoped package tests without package-wide coverage; ordinary main pushes run no
   package tests in `ci.yml`; nightly, manual and release runs enforce `98/98/98/95` coverage.** A PR
   tests only the changed packages, not their dependents (owner, 2026-11-08, A1461); those are
-  typechecked on the PR and tested nightly. Root coverage remains on every run. Verify the current
+  typechecked on the PR and tested nightly. Staff guide Markdown and guide tests get focused checks
+  unless other paths already select the server suite. Root coverage remains on every run. Verify the current
   head's selected jobs, and the full run's coverage or merge jobs before claiming full coverage.
   Shard counts must not exceed the package's test-file count. Guard: `scripts/ci-workflow.test.mjs`,
   weaker than the rule.
