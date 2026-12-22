@@ -55,6 +55,7 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   await button("View order (3) €9.30").click();
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
   await expect.element(page.getByText("€8.30", { exact: true })).toBeVisible();
+  expect(customer.shadowRoot!.querySelector(".detail strong")?.textContent).toBe("Table 7");
   await button("Decrease Bread").click();
   await button("Back to menu").click();
   await button("View order (2) €8.30").click();
@@ -229,6 +230,15 @@ it("gives the order a Back step on a standalone menu", async () => {
   expect(push).toHaveBeenCalledTimes(1);
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.element(button("Soup (1)")).toBeVisible();
+  await button("View order (1) €4.15").click();
+  vi.spyOn(history, "state", "get").mockReturnValue(push.mock.calls[0]![0]);
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  await button("Decrease Soup").click();
+  customer.requestUpdate();
+  await customer.updateComplete;
+  expect(back).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.element(button("Add Soup")).toBeVisible();
 });
 
 it("removes the plus for unknown allergens when the guest excludes fish", async () => {

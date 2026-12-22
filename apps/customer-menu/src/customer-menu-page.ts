@@ -512,10 +512,6 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override updated(): void {
-    const detail = this.detail;
-    if (detail?.member.kind === "basket" && !this.renderRoot.querySelector(".order-line")) {
-      queueMicrotask(() => this.#returnToMenu(detail));
-    }
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
     this.#jumpedAt = undefined;
@@ -597,7 +593,10 @@ export class CustomerMenuPage extends LitElement {
     const words = guestMenuWords(menu.language, this.defaultLanguage);
     if (!this.place || !menu.ordering) this.#basket = undefined;
     else if (this.#basket?.edition !== menu.ordering.edition) {
-      this.#basket = new GuestBasket(menu.ordering.edition, () => this.requestUpdate());
+      this.#basket = new GuestBasket(menu.ordering.edition, (empty) => {
+        if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+        this.requestUpdate();
+      });
     }
     const basket = this.#basket?.view(
       (event) =>

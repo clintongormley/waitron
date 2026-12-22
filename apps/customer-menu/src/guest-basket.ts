@@ -19,7 +19,7 @@ export class GuestBasket {
 
   constructor(
     readonly edition: string,
-    private readonly refresh: () => void,
+    private readonly refresh: (empty?: boolean) => void,
   ) {}
 
   #set(id: string, count: number) {
@@ -28,7 +28,7 @@ export class GuestBasket {
       this.#counts.delete(id);
       this.#editing = undefined;
     }
-    this.refresh();
+    this.refresh(this.#counts.size === 0);
   }
 
   view(
