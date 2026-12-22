@@ -1318,7 +1318,9 @@ checks that it preserves the local mutation list and floor while disabling incre
 ### Mutation testing runs nightly at 00:23 UTC
 
 [A2258](../superpowers/plans/2026-12-22-a2258-ci-load.md) moves the start earlier to free machines for morning pull requests.
-Lane J checks the first night of the December trial. Judge performance only on healthy runs.
+Lane J records the first scheduled run after this change lands and the full CI finish time in its campaign log.
+Use the [timing checks](#inspect-duration-warnings-before-refreshing-the-table) to compare performance.
+The rollback thresholds apply even when a comparison is unreliable.
 For that first night, restore 05:00 UTC if mutation is still running at 08:00 Madrid
 or full CI finishes after 05:00 UTC. The schedule requests cancellation of a manual run still active on main
 with the packages input empty because they share a concurrency group.
@@ -1341,7 +1343,8 @@ median of 3 s (longest 188 s), and the 33 from 12:20 to 13:00 a median of 3 s (l
 That was why we chose 05:00 UTC in October. Over 6 to 11 October the account sat at 20 running jobs for 2.2% of
 the 05:00 UTC hour, the least of any hour, against 24.2% at 11:00 and 23.6% at 19:00; its jobs
 started a median of 3 s after creation (90th percentile 77 s). 03:00 was about as quiet
-(2.5%). The 2026-10-12
+(2.5%) but then held image-nightly. Full CI now owns the nightly smoke test. Stripe sandbox
+runs at 04:00 UTC and CodeQL at 01:37 UTC. The 2026-10-12
 scheduled run was created at 05:11.
 
 **Each shard checks for space when its turn arrives.** For a 16-slot pool,
