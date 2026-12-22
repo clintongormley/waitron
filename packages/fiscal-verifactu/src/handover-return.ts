@@ -248,20 +248,32 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
   return held(tx, table, id) ? id! : null;
 }
 
+function repeatedCash(tx: Transaction, row: ReturnRow) {
+  // A second card request can have its own provider key and pay out again.
+  return (
+    row.method === "cash" &&
+    row.state === "completed" &&
+    tx.all(sql`select 1 from refunds where sale_id = ${row.sale_id}
+      and submission_id = ${row.submission_id} and fingerprint = ${row.fingerprint}
+      and method = 'cash' and state = 'completed'`).length > 0
+  );
+}
+
+function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
+  const own = held(tx, table, row.id);
+  if (!own) return table === "refunds" && repeatedCash(tx, row);
+  const pending = table === "refunds" && row.state === "pending";
+  return (
+    canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
+  );
+}
+
 export async function inspectReturnedPayments(
   tx: Transaction,
   sourceNodeId: string,
   returned: ReturnedOriginals,
 ): Promise<ReturnDiscrepancy[]> {
-  const matches = (table: string, row: ReturnRow) => {
-    const ownRow = held(tx, table, row.id);
-    const pending = table === "refunds" && row.state === "pending";
-    return (
-      ownRow !== undefined &&
-      canonicalize(normalized(table, ownRow, pending)) ===
-        canonicalize(normalized(table, row, pending))
-    );
-  };
+  const matches = (table: string, row: ReturnRow) => matchesReturn(tx, table, row);
   const outstanding = (
     [
       ["verifactu_records", returned.records],
@@ -301,7 +313,13 @@ export async function inspectReturnedPayments(
       matches("sales", sale) &&
       records.length > 0 &&
       records.every((row) => matches("verifactu_records", row));
-    if (canonicalize(incoming) === canonicalize(own)) continue;
+    if (
+      canonicalize(incoming.tenders) === canonicalize(own.tenders) &&
+      canonicalize(incoming.settlements) === canonicalize(own.settlements) &&
+      incoming.refunds.length === own.refunds.length &&
+      incoming.refunds.every((row) => matches("refunds", row))
+    )
+      continue;
     const original = { sale: normalized("sales", sale), records };
     const eligible =
       originalsMatch &&
@@ -553,7 +571,7 @@ export async function receiveReturnedOriginals(
             });
         }
         for (const refund of returned.refunds.filter((row) => row.sale_id === sale.id)) {
-          if (!held(paymentTx, "refunds", refund.id)) {
+          if (!held(paymentTx, "refunds", refund.id) && !repeatedCash(paymentTx, refund)) {
             for (const id of refundStaffIds(refund))
               await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
             await insertRow(paymentTx, "refunds", refund);
@@ -693,18 +711,7 @@ export async function receiveReturnedOriginals(
         acceptedSales.has(String(row.sale_id))
       )
         continue;
-      const own = held(tx, table, row.id);
-      if (!own) {
-        missing = true;
-        continue;
-      }
-      const pendingRefund = table === "refunds" && row.state === "pending";
-      if (
-        canonicalize(normalized(table, own, pendingRefund)) ===
-        canonicalize(normalized(table, row, pendingRefund))
-      )
-        continue;
-      missing = true;
+      if (!matchesReturn(tx, table, row)) missing = true;
     }
   }
   return blocked.size
@@ -750,6 +757,8 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
     ];
     return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
   }
+  if (table === "refunds" && row.state === "completed")
+    return { ...row, completed_at: null, last_lookup_at: null };
   if (table === "sales") return { ...row, working_order_id: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")
