@@ -761,7 +761,7 @@ describe("Table and bill actions", () => {
           )
           .toBe(true);
         const unsent = floorSheet.shadowRoot!.querySelector<HTMLElement>("[data-unsent]")!;
-        expect(unsent.textContent).toContain("Maximiliana");
+        expect(unsent.textContent).toContain("Alexandra");
         expect(unsent.getBoundingClientRect().height).toBeGreaterThan(
           parseFloat(getComputedStyle(unsent).fontSize) * 1.8,
         );

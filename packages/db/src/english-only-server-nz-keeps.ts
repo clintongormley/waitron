@@ -204,7 +204,7 @@ export const SERVER_NZ_KEEPS = {
     findings: 102,
   },
   "apps/server/src/receipt-language.test.ts": {
-    reason: "Receipt language selection, translated units and Veri*Factu fields",
+    reason: "Receipt language selection, translated units and tax labels",
     findings: 61,
   },
   "apps/server/src/receipt-ticket.test.ts": {

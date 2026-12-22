@@ -12475,7 +12475,7 @@ describe("till-app: a part payer's own receipt", () => {
 
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ ownReceipt: true });
-    expect(paidScreen(el)?.receiptLine).toBe("Separate invoice sent to Bar");
+    expect(paidScreen(el)?.receiptLine).toBe("Separate invoice sent to Barra");
   });
 });
 
