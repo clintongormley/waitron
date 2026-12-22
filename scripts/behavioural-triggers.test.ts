@@ -122,6 +122,8 @@ const IMAGE_REFERENCE_TRIGGERS = [
  * this list is what notices.
  */
 const EXPECTED_TRIGGERS = [
+  "invoice_deliveries_customer_insert",
+  "invoice_deliveries_customer_update",
   "parties_last_bill_number_no_decrease",
   "payments_guard_update",
   "payments_no_delete",

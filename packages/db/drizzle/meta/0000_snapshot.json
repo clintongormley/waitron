@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b4b3caf5-9475-4f45-8a4e-7b6a19bdf275",
+  "id": "bcfc02ed-381e-4f73-9ea4-077b23a6a2f5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1772,7 +1772,7 @@
         },
         "working_orders_source_ck": {
           "name": "working_orders_source_ck",
-          "value": "\"working_orders\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')"
+          "value": "\"working_orders\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'customer')"
         },
         "working_orders_source_device_ck": {
           "name": "working_orders_source_device_ck",
@@ -9424,7 +9424,7 @@
           "name": "requested_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "waiter_float_id": {
@@ -9506,6 +9506,13 @@
         },
         "attestation_note": {
           "name": "attestation_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_email": {
+          "name": "receipt_email",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -9690,11 +9697,19 @@
         },
         "bill_payments_source_ck": {
           "name": "bill_payments_source_ck",
-          "value": "\"bill_payments\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"bill_payments\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')"
         },
         "bill_payments_source_device_ck": {
           "name": "bill_payments_source_device_ck",
           "value": "(\"bill_payments\".\"source\" = 'device') = (\"bill_payments\".\"device_id\" is not null)"
+        },
+        "bill_payments_requester_ck": {
+          "name": "bill_payments_requester_ck",
+          "value": "(\"bill_payments\".\"source\" = 'customer') = (\"bill_payments\".\"requested_by\" is null)"
+        },
+        "bill_payments_receipt_email_ck": {
+          "name": "bill_payments_receipt_email_ck",
+          "value": "\"bill_payments\".\"receipt_email\" is null or (\"bill_payments\".\"source\" = 'customer' and \"bill_payments\".\"state\" in ('pending', 'received'))"
         },
         "bill_payments_method_ck": {
           "name": "bill_payments_method_ck",
@@ -11410,9 +11425,17 @@
           "name": "sales_receipt_guest_count_recorded_ck",
           "value": "\"sales\".\"receipt_guest_count\" is null or \"sales\".\"receipt_trading_name\" is not null"
         },
+        "sales_customer_original_ck": {
+          "name": "sales_customer_original_ck",
+          "value": "\"sales\".\"source\" <> 'customer' or (\"sales\".\"corrects_sale_id\" is null and \"sales\".\"credits_sale_id\" is null)"
+        },
+        "sales_customer_operator_ck": {
+          "name": "sales_customer_operator_ck",
+          "value": "\"sales\".\"source\" <> 'customer' or \"sales\".\"operator_id\" is null"
+        },
         "sales_source_ck": {
           "name": "sales_source_ck",
-          "value": "\"sales\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"sales\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')"
         },
         "sales_source_device_ck": {
           "name": "sales_source_device_ck",
@@ -12192,7 +12215,7 @@
         },
         "incidents_source_ck": {
           "name": "incidents_source_ck",
-          "value": "\"incidents\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'backup')"
+          "value": "\"incidents\".\"source\" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'customer', 'backup')"
         },
         "incidents_source_device_ck": {
           "name": "incidents_source_device_ck",
@@ -12653,7 +12676,7 @@
         },
         "invoice_deliveries_person_ck": {
           "name": "invoice_deliveries_person_ck",
-          "value": "\"invoice_deliveries\".\"person_id\" is not null or \"invoice_deliveries\".\"medium\" = 'receipt'"
+          "value": "\"invoice_deliveries\".\"person_id\" is not null or \"invoice_deliveries\".\"medium\" = 'receipt'\n        or (\"invoice_deliveries\".\"medium\" = 'email' and \"invoice_deliveries\".\"designation\" = 'original'\n          and \"invoice_deliveries\".\"made_by_retry\" = 0)"
         },
         "invoice_deliveries_email_ck": {
           "name": "invoice_deliveries_email_ck",

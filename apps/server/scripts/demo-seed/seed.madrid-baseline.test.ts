@@ -3891,6 +3891,7 @@ for (const locale of ["en", "es"] as const) {
         ];
       }
       const billPayments = expected[phase].tables.bill_payments!;
+      billPayments.columns.find((column) => column.name === "requested_by")!.notnull = 0;
       billPayments.columns.splice(
         billPayments.columns.findIndex((column) => column.name === "tip") + 1,
         0,
@@ -3915,6 +3916,8 @@ for (const locale of ["en", "es"] as const) {
       for (const row of Object.values(billPayments.rows)) row.waiter_float_id = null;
       for (const [table, after, names] of [
         [expected[phase].tables.payments!, "reconcile_remediated_at", ["reader_dispatched_at"]],
+        [expected[phase].tables.payments!, "external_ref", ["checkout_id", "cancel_requested_at"]],
+        [billPayments, "attestation_note", ["receipt_email"]],
         [
           billPayments,
           "failed_at",

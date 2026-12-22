@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   billPayments,
@@ -40,6 +40,62 @@ beforeEach(async () => {
     })
     .returning({ id: payments.id });
   paymentId = row!.id;
+});
+
+it("keeps the hosted checkout, cancellation request and released payment claim across retries", async () => {
+  const db = suite.db;
+  const [attempt] = await db.select().from(payments).where(eq(payments.id, paymentId));
+  const values = {
+    workingOrderId: attempt!.workingOrderId,
+    source: "customer",
+    provider: "sumup",
+    amount: 1000,
+    state: "initiated",
+    paymentRef: "guest",
+  } as const;
+  const requestedBy = await seedPerson(db);
+  await expect(db.insert(payments).values({ ...values, requestedBy })).rejects.toThrow(
+    "payments_customer_requester_ck",
+  );
+  const [row] = await db.insert(payments).values(values).returning();
+  const update = (change: Partial<typeof payments.$inferInsert>) =>
+    db.update(payments).set(change).where(eq(payments.id, row!.id)).returning();
+  expect(row).toMatchObject({ checkoutId: null, cancelRequestedAt: null });
+  await update({ cancelRequestedAt: AT });
+  await update({ checkoutId: "checkout" });
+  await expect(
+    db.insert(payments).values({ ...values, paymentRef: "other", checkoutId: "checkout" }),
+  ).rejects.toThrow("UNIQUE constraint failed");
+  for (const change of [{ checkoutId: "other" }, { cancelRequestedAt: null }]) {
+    expect(triggerRaised(await captureError(() => update(change)), PAYMENT_CHANGE_REFUSAL)).toBe(
+      true,
+    );
+  }
+  const claim = {
+    state: "captured",
+    externalRef: "transaction",
+    reconcileRemediatedAt: AT,
+  } as const;
+  await expect(update(claim)).rejects.toThrow("payments_customer_claim_ck");
+  await update({
+    state: "failed",
+    resolutionOutcome: "failed",
+    resolvedAt: AT,
+    resolutionCancelledAtProvider: true,
+  });
+  const saleId = await seedSale(db, await seedWorkingOrder(db));
+  for (const change of [{ saleId }, { externalRef: null }]) {
+    await expect(update({ ...claim, ...change })).rejects.toThrow("payments_customer_claim_ck");
+  }
+  await expect(update(claim)).resolves.toMatchObject([
+    { ...claim, checkoutId: "checkout", cancelRequestedAt: AT, resolutionOutcome: "failed" },
+  ]);
+  expect(
+    triggerRaised(
+      await captureError(() => update({ externalRef: "other" })),
+      PAYMENT_CHANGE_REFUSAL,
+    ),
+  ).toBe(true);
 });
 
 describe("a payment's fixed columns", () => {

@@ -1,3 +1,40 @@
+CREATE TRIGGER invoice_deliveries_customer_insert
+BEFORE INSERT ON invoice_deliveries
+WHEN new.medium = 'email' AND new.person_id IS NULL
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE NOT EXISTS (
+    SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
+    WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
+      AND EXISTS (
+        SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND b.receipt_email = new.recipient)
+      AND NOT EXISTS (
+        SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+  ) AND new.generation = 1;
+  -- The payment address is cleared once the original is queued.
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE new.generation > 1 AND NOT EXISTS (
+    SELECT 1 FROM invoice_deliveries d WHERE d.sale_id = new.sale_id
+      AND d.generation = new.generation - 1 AND d.medium = 'email'
+      AND d.person_id IS NULL AND d.status = 'failed' AND d.recipient = new.recipient
+  );
+END;
+--> statement-breakpoint
+CREATE TRIGGER invoice_deliveries_customer_update
+BEFORE UPDATE ON invoice_deliveries
+WHEN ((new.medium = 'email' AND new.person_id IS NULL)
+    OR (old.medium = 'email' AND old.person_id IS NULL))
+  AND (old.medium IS NOT new.medium OR old.person_id IS NOT new.person_id
+    OR old.sale_id IS NOT new.sale_id OR old.recipient IS NOT new.recipient
+    OR old.generation IS NOT new.generation OR old.request_key IS NOT new.request_key
+    OR (old.status <> 'queued' AND new.status IN ('queued', 'sending') AND old.status <> new.status)
+    OR (old.status = 'sent' AND new.status <> 'sent'))
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck');
+END;
+--> statement-breakpoint
 CREATE TRIGGER activity_log_refuse_update
 BEFORE UPDATE ON activity_log
 FOR EACH ROW
@@ -107,6 +144,8 @@ BEGIN
     AND new.source IS old.source
     AND new.device_id IS old.device_id
     AND new.created_at IS old.created_at
+    AND (new.receipt_email IS old.receipt_email
+      OR (new.receipt_email IS NULL AND new.state IN ('received', 'failed')))
     AND new.own_receipt IS old.own_receipt
     AND new.recipient_tax_id IS old.recipient_tax_id
     AND new.recipient_legal_name IS old.recipient_legal_name

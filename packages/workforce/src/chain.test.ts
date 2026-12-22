@@ -438,6 +438,20 @@ describe("appendToChain commits the correction and capture content to the hash",
     expect(verifyChain(tampered)).toEqual({ ok: false, reason: "hash_mismatch", sequenceNo: 2 });
   });
 
+  it("refuses a customer as the source of a staff time entry", async () => {
+    const error = await captureError(() =>
+      suite.db.transaction((tx) =>
+        appendToChain(tx, key(), {
+          ...clockEvent(),
+          origin: { source: "customer", deviceId: null } as unknown as TimeEntryAppend["origin"],
+        }),
+      ),
+    );
+    expect(engineErrorMessage(error)).toBe(
+      "CHECK constraint failed: time_entries_captured_by_source_ck",
+    );
+  });
+
   it("refuses a device source that names no device", async () => {
     const error = await captureError(() =>
       suite.db.transaction((tx) =>

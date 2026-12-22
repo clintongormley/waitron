@@ -93,6 +93,7 @@ export { nodes } from "./schema/nodes.js";
 export {
   incidentSourceColumn,
   originChecks,
+  customerSaleSourceColumn,
   saleSourceColumn,
   sourceColumn,
 } from "./schema/origin.js";

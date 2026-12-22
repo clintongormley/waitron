@@ -13,7 +13,7 @@ import {
   now,
   originChecks,
   sales,
-  saleSourceColumn,
+  customerSaleSourceColumn,
   table,
   ts,
 } from "@waitron/db";
@@ -31,7 +31,7 @@ export const verifactuRecords = table(
       (): AnySQLiteColumn => verifactuRecords.id,
     ),
     // Where the sale came from: informational only and never hashed. The chain key is `node_id`.
-    source: saleSourceColumn("source").notNull(),
+    source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     // The node that owns this record's chain: the chain key.
     nodeId: id("node_id")

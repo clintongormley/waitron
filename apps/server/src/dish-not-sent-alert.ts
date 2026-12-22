@@ -11,7 +11,7 @@ import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { Logger } from "./logger.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { OrderOrigin } from "@waitron/shared";
 import "./errors.js";
 
 /** The dishes of a paid order that could not be sent. */
@@ -23,14 +23,14 @@ export interface DishesNotSent {
 
 /**
  * Record one alert for a paid sale whose dishes were not sent to the kitchen, naming each dish once
- * by its staff name and naming the device that took the payment. Keyed by the sale, since the
+ * by its staff name. Keyed by the sale, since the
  * incidents table keeps one open incident per source, device, code and sale. Called after the order
  * is settled, so it reads the label the sale froze. An alert the database refuses is logged under
  * its code instead.
  */
 export async function raiseDishesNotSent(
   tx: Transaction,
-  cfg: Pick<OriginConfig, "origin">,
+  cfg: { origin: OrderOrigin },
   saleId: string,
   workingOrderId: string,
   notSent: DishesNotSent,
@@ -57,7 +57,7 @@ const ALERT_REFUSALS = [...UNIQUE_VIOLATION, ...NOT_NULL_VIOLATION];
 
 async function recordDishesNotSent(
   tx: Transaction,
-  cfg: Pick<OriginConfig, "origin">,
+  cfg: { origin: OrderOrigin },
   saleId: string,
   workingOrderId: string,
   notSent: DishesNotSent,

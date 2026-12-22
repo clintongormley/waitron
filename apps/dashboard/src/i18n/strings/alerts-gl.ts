@@ -25,6 +25,7 @@ export const galicianAlerts = {
   "alerts.handled_by": "{time} por {person}",
   "alerts.someone": "alguén",
   "alerts.loading": "Cargando os avisos…",
+  "source.customer": "Cliente",
   "source.dashboard": DASHBOARD_NAMES.gl,
   "source.fiscal_filing": "Envío á AEAT",
   "source.payment_check": "Comprobación de pagamentos",

@@ -10,16 +10,16 @@ import type {
   ErrorParams,
   IncidentOrigin,
   IncidentSource,
-  Origin,
+  OrderOrigin,
   SaleId,
 } from "@waitron/shared";
 
 export class IssuanceRefusal<C extends ErrorCode = ErrorCode> extends AppError<C> {
-  declare readonly incident: { readonly origin: Origin; readonly detectedAt: Date };
+  declare readonly incident: { readonly origin: OrderOrigin; readonly detectedAt: Date };
 
   constructor(
     error: AppError<C>,
-    incident: { readonly origin: Origin; readonly detectedAt: Date },
+    incident: { readonly origin: OrderOrigin; readonly detectedAt: Date },
   ) {
     super(error.code, error.params as ErrorParams[C]);
     Object.defineProperty(this, "incident", { value: incident, enumerable: false });

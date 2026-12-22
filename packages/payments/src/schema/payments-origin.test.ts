@@ -34,6 +34,15 @@ describe("payments — the device that started it", () => {
     expect(engineErrorMessage(error)).toBe("CHECK constraint failed: payments_source_ck");
   });
 
+  it("stores a customer's payment without a device", async () => {
+    await insertPayment("customer", null, "pay_customer");
+    expect(
+      await suite.db
+        .select({ source: payments.source, deviceId: payments.deviceId })
+        .from(payments),
+    ).toEqual([{ source: "customer", deviceId: null }]);
+  });
+
   it("accepts origin dashboard with no device, and refuses it with one", async () => {
     const { workingOrderId, deviceId } = await seedWorkingOrder(suite.db, freshNif());
     const values = {

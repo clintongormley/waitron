@@ -504,6 +504,16 @@ describe("recordSale — operator attribution", () => {
   // produce it.
   const OPERATOR_ID = "11111111-1111-4111-8111-111111111111";
 
+  it("refuses a staff operator on a customer sale", async () => {
+    await seedPerson(suite.db, { id: OPERATOR_ID, displayName: "Sale operator" });
+    await expect(
+      run(new FakeFiscalBackend(suite.db), {
+        origin: { source: "customer", deviceId: null },
+        operatorId: OPERATOR_ID,
+      }),
+    ).rejects.toThrow("sales_customer_operator_ck");
+  });
+
   it("stamps input.operatorId onto sales.operator_id when supplied", async () => {
     await seedPerson(suite.db, { id: OPERATOR_ID, displayName: "Sale operator" });
     const { saleId } = await run(new FakeFiscalBackend(suite.db), { operatorId: OPERATOR_ID });
@@ -560,6 +570,35 @@ describe("recordSale — the order of operations", () => {
 });
 
 describe("recordSale — stored-predecessor and clock warnings", () => {
+  it("saves the customer's receipt and its clock warning together without a till", async () => {
+    const clock = fixedClock(() => ({
+      instant: BASE,
+      offsetMinutes: 60,
+      confident: false,
+      confidence: "degraded",
+      anchorAgeSeconds: 999,
+      warning: new AppError("clock.degraded", { deviceId, anchorAgeSeconds: 999 }),
+    }));
+    const { saleId } = await run(new FakeFiscalBackend(suite.db), {
+      origin: { source: "customer", deviceId: null },
+      clock,
+    });
+    expect(
+      await rows(sql`select s.source, s.device_id, s.operator_id, i.source as maker,
+      i.device_id as device, i.code from sales s join incidents i on i.sale_id = s.id
+      where s.id = ${saleId}`),
+    ).toEqual([
+      {
+        source: "customer",
+        device_id: null,
+        operator_id: null,
+        maker: "customer",
+        device: null,
+        code: "clock.degraded",
+      },
+    ]);
+  });
+
   it("completes the sale when chain verification fails", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const issue: IntegrityIssue = { code: "chain.verification_failed", params: { sequence: 4 } };

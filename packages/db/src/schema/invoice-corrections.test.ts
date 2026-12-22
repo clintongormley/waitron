@@ -125,6 +125,30 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
       .values({ invoiceCorrectionId, tenderRefundId, requestId: randomUUID(), ...values })
       .returning();
 
+  it("refuses a customer as the maker of a correction request or its corrective invoice", async () => {
+    const request = await captureError(() =>
+      open({ source: "customer" as "device", deviceId: null }),
+    );
+    expect(checkFailed(request, "invoice_corrections_source_ck")).toBe(true);
+    const [row] = await db.select().from(sales).where(eq(sales.id, correctiveSaleId));
+    for (const change of [
+      {},
+      { correctsSaleId: null, correctionReason: null, creditsSaleId: originalSaleId },
+    ]) {
+      const error = await captureError(() =>
+        db.insert(sales).values({
+          ...row!,
+          ...change,
+          id: randomUUID(),
+          invoiceNumber: 3,
+          source: "customer",
+          deviceId: null,
+        }),
+      );
+      expect(checkFailed(error, "sales_customer_original_ck")).toBe(true);
+    }
+  });
+
   it("accepts origin dashboard with no device, and refuses it with one", async () => {
     const error = await captureError(() => open({ source: "dashboard" }));
     expect(checkFailed(error, "invoice_corrections_source_device_ck")).toBe(true);

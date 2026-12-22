@@ -6,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billPayments,
   UNIQUE_VIOLATION,
   checkFailed,
   refusalOn,
@@ -22,7 +23,13 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNode, seedPerson, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  seedWorkingOrder,
+  seedNode,
+  seedPerson,
+  seedTaxpayer,
+  seedVenue,
+} from "@waitron/db/testing/seed.js";
 import {
   createPrinter,
   enqueuePrintJob,
@@ -31,7 +38,7 @@ import {
   MAX_DELIVERY_ATTEMPTS,
   PRINTER_DELETED,
 } from "@waitron/printing";
-import { recordSale } from "@waitron/core";
+import { recordSale, settleSale } from "@waitron/core";
 import { readPrivacyContact, savePrivacyContact } from "@waitron/provisioning";
 import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
 import type { FiledReceipt, FiscalBackend, TrustedClock } from "@waitron/fiscal";
@@ -93,7 +100,10 @@ const email = () => ({
   recipient: "customer@example.test",
 });
 
-async function issue(full = true) {
+async function issue(
+  full = true,
+  origin: Parameters<typeof recordSale>[2]["origin"] = jobOrigin("operator_script"),
+) {
   await seedPerson(suite.db, { id: "staff-one" });
   await seedTaxpayer(suite.db);
   await suite.db.update(taxpayer).set({ taxpayerDomicile: "Saved domicile" });
@@ -121,7 +131,7 @@ async function issue(full = true) {
   return withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, {
       operationDescription: "Sale on premises",
-      origin: jobOrigin("operator_script"),
+      origin,
       nodeId,
       seriesId: seriesId(series!.id),
       locale: "es-ES",
@@ -2466,6 +2476,82 @@ describe("invoice mail pass", () => {
       status: "cancelled",
     });
     expect((await rows())[0]).toMatchObject({ status: "queued" });
+  });
+
+  it("retries the customer's original email after a refused send and clearing the payment address", async () => {
+    const db = suite.db;
+    const origin = { source: "customer", deviceId: null } as const;
+    const { saleId } = await issue(false, origin);
+    const recipient = email().recipient;
+    await withTransaction(db, async (tx) => {
+      const order = await seedWorkingOrder(tx, origin);
+      const [payment] = await tx
+        .insert(billPayments)
+        .values({
+          ...origin,
+          workingOrderId: order.id,
+          submissionId: randomUUID(),
+          fingerprint: "order",
+          kind: "contribution",
+          method: "card",
+          applied: 100,
+          tip: 0,
+          state: "received",
+          receivedAt: start.toISOString(),
+          receiptEmail: recipient,
+        })
+        .returning();
+      await settleSale(tx, {
+        saleId,
+        tenders: [
+          {
+            billPaymentId: payment!.id,
+            method: "card",
+            amount: "1.00",
+            tipAmount: "0.00",
+            settledAt: start,
+          },
+        ],
+      });
+      const [delivery] = await tx
+        .insert(invoiceDeliveries)
+        .values({
+          saleId,
+          requestKey: randomUUID(),
+          generation: 1,
+          medium: "email",
+          designation: "original",
+          status: "sending",
+          recipient,
+        })
+        .returning();
+      await tx
+        .update(billPayments)
+        .set({ receiptEmail: null })
+        .where(eq(billPayments.id, payment!.id));
+      await settleInvoiceEmail(
+        tx,
+        delivery!,
+        1,
+        { status: "failed", failureCode: "transport_failed" },
+        start,
+      );
+    });
+    const sent: string[] = [];
+    await runInvoiceMailPass({
+      db,
+      now: () => new Date(start.getTime() + 5000),
+      readDocument: documentFor,
+      send: async (message) => {
+        sent.push(message.recipient);
+        return { status: "sent" };
+      },
+    });
+    expect(sent).toEqual([recipient]);
+    expect(await rows()).toMatchObject([
+      { status: "failed" },
+      { status: "sent", designation: "original", person_id: null },
+    ]);
   });
 
   it("records a certain refusal and claims its scheduled retry only when due", async () => {

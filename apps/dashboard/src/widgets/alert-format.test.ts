@@ -83,6 +83,14 @@ it("reads the incident id only from an event key", () => {
   expect(incidentIdOf({ key: "backup.disabled:local", kind: "ongoing" })).toBeNull();
 });
 
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "names a customer without a till in %s",
+  (locale) => {
+    setLocale(locale);
+    expect(sourceLabel({ source: "customer", deviceId: null })).toBe(t("orders.detail.customer"));
+  },
+);
+
 it("names a device alert by its device and a job alert by its source, in the chosen language", () => {
   setLocale("en-GB");
   expect(sourceLabel({ source: "device", deviceId: "d1", deviceName: "Till 1" })).toBe("Till 1");

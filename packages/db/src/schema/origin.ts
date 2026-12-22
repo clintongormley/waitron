@@ -6,6 +6,8 @@ import { enumCheck, enumType } from "./columns.js";
 
 export const sourceColumn = enumType(SOURCES);
 export const saleSourceColumn = enumType(SALE_SOURCES);
+export const orderSourceColumn = enumType([...SOURCES, "customer"] as const);
+export const customerSaleSourceColumn = enumType([...SALE_SOURCES, "customer"] as const);
 export const incidentSourceColumn = enumType(INCIDENT_SOURCES);
 
 /**

@@ -1,4 +1,11 @@
-import type { CutoverChange, Decimal, DeviceId, NodeId, Source, TimingBand } from "@waitron/shared";
+import type {
+  CutoverChange,
+  Decimal,
+  DeviceId,
+  NodeId,
+  OrderOrigin,
+  TimingBand,
+} from "@waitron/shared";
 import type { LiquidationPeriod } from "./period.js";
 import type { VatMovementKind } from "./vat-movements.js";
 
@@ -192,16 +199,15 @@ export interface TenderMethodLine {
   /** The tip portion of {@link TenderMethodLine.amount}, net of tips given back. */
   tip: Decimal;
 }
-/** The money one device took, or one job source such as the Demo seed with no device. */
 export interface OriginCashUp {
-  source: Source;
+  source: OrderOrigin["source"];
   deviceId: DeviceId | null;
   byMethod: TenderMethodLine[];
   /** The cash line's amount (net cash, tips included, possibly negative); 0.00 with no cash line. */
   cashTakings: Decimal;
 }
 export interface CashUp {
-  /** One row per device, plus one per job source with takings; the totals sum every row. */
+  /** One row per device and one per source with no device. */
   byOrigin: OriginCashUp[];
   tenderTotal: Decimal;
   tipTotal: Decimal;

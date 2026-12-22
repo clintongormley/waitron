@@ -1,3 +1,4 @@
+import { paymentStaffId } from "./request-config.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
@@ -781,7 +782,7 @@ async function captureBillPaymentAttendance(
   await attendance(tx, {
     source: "bill-payment",
     key: payment.id,
-    personId: payment.requestedBy,
+    personId: paymentStaffId(payment),
     kind: "payment",
     at: requested.at,
     offsetMinutes: 0,

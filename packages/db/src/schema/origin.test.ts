@@ -60,6 +60,19 @@ describe("originChecks", () => {
     expect(() => insert.run("payment_check", null)).toThrow(/sale_origin_probe_source_ck/);
   });
 
+  it("keeps customer out of staff and job sources and refund and correction sources", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec(ddl(probe));
+    db.exec(ddl(saleProbe));
+    expect(() => db.exec("insert into origin_probe values ('customer', null)")).toThrow(
+      /origin_probe_source_ck/,
+    );
+    expect(() => db.exec("insert into sale_origin_probe values ('customer', null)")).toThrow(
+      /sale_origin_probe_source_ck/,
+    );
+    db.close();
+  });
+
   it("only an incident table accepts the backup job", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(ddl(probe));

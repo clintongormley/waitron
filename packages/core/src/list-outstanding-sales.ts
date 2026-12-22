@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { correctivesOf } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { addDecimal, rawCentsToDecimal, readOrigin, saleId as brandSaleId } from "@waitron/shared";
-import type { Decimal, Origin, SaleId } from "@waitron/shared";
+import type { Decimal, OrderOrigin, SaleId } from "@waitron/shared";
 
 /**
  * A sale issued (invoice printed, chained, filed) but not yet paid. `amountDue` is the printed
@@ -14,7 +14,7 @@ export interface OutstandingSale {
   invoiceNumber: number;
   issuedAt: string;
   /** The device the sale was rung on, or the job source that recorded it. */
-  origin: Origin;
+  origin: OrderOrigin;
   /** The printed invoice total. */
   total: Decimal;
   /** Signed sum of the correctives `correctivesOf` lists; "0.00" when none. */

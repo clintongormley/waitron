@@ -259,7 +259,7 @@ CREATE TABLE `working_orders` (
 	CONSTRAINT "working_orders_service_mode_ck" CHECK("working_orders"."service_mode" is null or "working_orders"."service_mode" in ('table_tab','prepay','ticket_then_pay')),
 	CONSTRAINT "working_orders_service_context_ck" CHECK(("working_orders"."zone_id" is null and "working_orders"."department_id" is null and "working_orders"."service_mode" is null)
         or ("working_orders"."zone_id" is not null and "working_orders"."department_id" is not null and "working_orders"."service_mode" is not null)),
-	CONSTRAINT "working_orders_source_ck" CHECK("working_orders"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
+	CONSTRAINT "working_orders_source_ck" CHECK("working_orders"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'customer')),
 	CONSTRAINT "working_orders_source_device_ck" CHECK(("working_orders"."source" = 'device') = ("working_orders"."device_id" is not null)),
 	CONSTRAINT "working_orders_settled_at_ck" CHECK(("working_orders"."status" = 'settled') = ("working_orders"."settled_at" is not null))
 );
@@ -1455,7 +1455,7 @@ CREATE TABLE `bill_payments` (
 	`tendered` integer,
 	`remaining_after` integer,
 	`state` text NOT NULL,
-	`requested_by` text NOT NULL,
+	`requested_by` text,
 	`waiter_float_id` text,
 	`source` text NOT NULL,
 	`device_id` text,
@@ -1468,6 +1468,7 @@ CREATE TABLE `bill_payments` (
 	`reader_checked_at` text,
 	`attested_by` text,
 	`attestation_note` text,
+	`receipt_email` text,
 	`own_receipt` integer DEFAULT false NOT NULL,
 	`invoice_type` text,
 	`recipient_tax_id` text,
@@ -1485,8 +1486,10 @@ CREATE TABLE `bill_payments` (
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`attested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_payments_kind_ck" CHECK("bill_payments"."kind" in ('contribution', 'share')),
-	CONSTRAINT "bill_payments_source_ck" CHECK("bill_payments"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "bill_payments_source_ck" CHECK("bill_payments"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')),
 	CONSTRAINT "bill_payments_source_device_ck" CHECK(("bill_payments"."source" = 'device') = ("bill_payments"."device_id" is not null)),
+	CONSTRAINT "bill_payments_requester_ck" CHECK(("bill_payments"."source" = 'customer') = ("bill_payments"."requested_by" is null)),
+	CONSTRAINT "bill_payments_receipt_email_ck" CHECK("bill_payments"."receipt_email" is null or ("bill_payments"."source" = 'customer' and "bill_payments"."state" in ('pending', 'received'))),
 	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card', 'booking_advance')),
 	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
@@ -1733,7 +1736,9 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_receipt_header_ck" CHECK(("sales"."receipt_trading_name" is null) = ("sales"."receipt_prints_trading_name" is null)
         and ("sales"."receipt_department_id" is null or "sales"."receipt_trading_name" is not null)),
 	CONSTRAINT "sales_receipt_guest_count_recorded_ck" CHECK("sales"."receipt_guest_count" is null or "sales"."receipt_trading_name" is not null),
-	CONSTRAINT "sales_source_ck" CHECK("sales"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
+	CONSTRAINT "sales_customer_original_ck" CHECK("sales"."source" <> 'customer' or ("sales"."corrects_sale_id" is null and "sales"."credits_sale_id" is null)),
+	CONSTRAINT "sales_customer_operator_ck" CHECK("sales"."source" <> 'customer' or "sales"."operator_id" is null),
+	CONSTRAINT "sales_source_ck" CHECK("sales"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')),
 	CONSTRAINT "sales_source_device_ck" CHECK(("sales"."source" = 'device') = ("sales"."device_id" is not null))
 );
 --> statement-breakpoint
@@ -1844,7 +1849,7 @@ CREATE TABLE `incidents` (
 	FOREIGN KEY (`acknowledged_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "incidents_severity_ck" CHECK("incidents"."severity" in ('warning', 'error')),
 	CONSTRAINT "incidents_code_ck" CHECK("incidents"."code" <> ''),
-	CONSTRAINT "incidents_source_ck" CHECK("incidents"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'backup')),
+	CONSTRAINT "incidents_source_ck" CHECK("incidents"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return', 'customer', 'backup')),
 	CONSTRAINT "incidents_source_device_ck" CHECK(("incidents"."source" = 'device') = ("incidents"."device_id" is not null))
 );
 --> statement-breakpoint
@@ -1917,7 +1922,9 @@ CREATE TABLE `invoice_deliveries` (
 	CONSTRAINT "invoice_deliveries_designation_ck" CHECK("invoice_deliveries"."designation" in ('original', 'duplicate')),
 	CONSTRAINT "invoice_deliveries_status_ck" CHECK("invoice_deliveries"."status" in ('queued', 'sending', 'sent', 'failed', 'unknown')),
 	CONSTRAINT "invoice_deliveries_generation_ck" CHECK("invoice_deliveries"."generation" > 0),
-	CONSTRAINT "invoice_deliveries_person_ck" CHECK("invoice_deliveries"."person_id" is not null or "invoice_deliveries"."medium" = 'receipt'),
+	CONSTRAINT "invoice_deliveries_person_ck" CHECK("invoice_deliveries"."person_id" is not null or "invoice_deliveries"."medium" = 'receipt'
+        or ("invoice_deliveries"."medium" = 'email' and "invoice_deliveries"."designation" = 'original'
+          and "invoice_deliveries"."made_by_retry" = 0)),
 	CONSTRAINT "invoice_deliveries_email_ck" CHECK(("invoice_deliveries"."medium" = 'email') = ("invoice_deliveries"."recipient" is not null))
 );
 --> statement-breakpoint
@@ -3199,6 +3206,43 @@ CREATE UNIQUE INDEX `outgoing_mail_seq_uq` ON `outgoing_mail` (`seq`);--> statem
 CREATE INDEX `outgoing_mail_claim_token_idx` ON `outgoing_mail` (`claim_token`);--> statement-breakpoint
 CREATE INDEX `outgoing_mail_due_idx` ON `outgoing_mail` (`status`,`next_attempt_at`,`queued_at`,`seq`);
 --> statement-breakpoint
+CREATE TRIGGER invoice_deliveries_customer_insert
+BEFORE INSERT ON invoice_deliveries
+WHEN new.medium = 'email' AND new.person_id IS NULL
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE NOT EXISTS (
+    SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
+    WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
+      AND EXISTS (
+        SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND b.receipt_email = new.recipient)
+      AND NOT EXISTS (
+        SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
+        WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+  ) AND new.generation = 1;
+  -- The payment address is cleared once the original is queued.
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
+  WHERE new.generation > 1 AND NOT EXISTS (
+    SELECT 1 FROM invoice_deliveries d WHERE d.sale_id = new.sale_id
+      AND d.generation = new.generation - 1 AND d.medium = 'email'
+      AND d.person_id IS NULL AND d.status = 'failed' AND d.recipient = new.recipient
+  );
+END;
+--> statement-breakpoint
+CREATE TRIGGER invoice_deliveries_customer_update
+BEFORE UPDATE ON invoice_deliveries
+WHEN ((new.medium = 'email' AND new.person_id IS NULL)
+    OR (old.medium = 'email' AND old.person_id IS NULL))
+  AND (old.medium IS NOT new.medium OR old.person_id IS NOT new.person_id
+    OR old.sale_id IS NOT new.sale_id OR old.recipient IS NOT new.recipient
+    OR old.generation IS NOT new.generation OR old.request_key IS NOT new.request_key
+    OR (old.status <> 'queued' AND new.status IN ('queued', 'sending') AND old.status <> new.status)
+    OR (old.status = 'sent' AND new.status <> 'sent'))
+BEGIN
+  SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck');
+END;
+--> statement-breakpoint
 CREATE TRIGGER activity_log_refuse_update
 BEFORE UPDATE ON activity_log
 FOR EACH ROW
@@ -3308,6 +3352,8 @@ BEGIN
     AND new.source IS old.source
     AND new.device_id IS old.device_id
     AND new.created_at IS old.created_at
+    AND (new.receipt_email IS old.receipt_email
+      OR (new.receipt_email IS NULL AND new.state IN ('received', 'failed')))
     AND new.own_receipt IS old.own_receipt
     AND new.recipient_tax_id IS old.recipient_tax_id
     AND new.recipient_legal_name IS old.recipient_legal_name
