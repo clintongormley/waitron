@@ -1,3 +1,5 @@
+import { basqueSignInAndShell } from "./strings/sign-in-eu.js";
+import { basqueFloor } from "./strings/floor-eu.js";
 import { DASHBOARD_NAMES, dietName, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { enBoxTimeWords, esBoxTimeWords } from "@waitron/ui/src/i18n/box-time.js";
 import {
@@ -32,6 +34,7 @@ import {
 } from "./strings/schedule-and-transfers.js";
 import {
   catalanTableAllergies,
+  basqueTableAllergies,
   galicianTableAllergies,
   valencianTableAllergies,
 } from "./strings/table-allergies.js";
@@ -6367,6 +6370,9 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   es,
   "es-ES": es,
   "eu-ES": {
+    ...basqueSignInAndShell,
+    ...basqueFloor,
+    ...basqueTableAllergies,
     "bill_pay.late_received": "Txartelarekin egindako aurreko ordainketa ({amount}) ondo egin da.",
     "bill_pay.late_not_charged":
       "Txartelarekin egindako aurreko ordainketa ({amount}) baztertu da.",

@@ -6,12 +6,17 @@ import {
   PORTIONS_AT_ONCE,
   type RegionalStaffText,
 } from "@waitron/shared";
-import { catalanTableAllergies, galicianTableAllergies } from "./strings/table-allergies.js";
+import {
+  basqueTableAllergies,
+  catalanTableAllergies,
+  galicianTableAllergies,
+} from "./strings/table-allergies.js";
 import { catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale, t } from "./t.js";
 
 const JOIN_RETRY = {
+  "eu-ES": "Waitron zerbitzariak ezin du eskaera hau onartu une honetan.",
   en: "The box can't take this request right now.",
   es: "El servidor no puede aceptar esta solicitud ahora mismo.",
   "ca-ES": "El servidor no pot acceptar aquesta sol·licitud ara mateix.",
@@ -76,18 +81,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este servidor xa non é o principal e non pode facer o rexistro.",
   },
   "allergy.unanswered": {
+    "eu-ES": basqueTableAllergies["allergy.unanswered"],
     en: en["allergy.unanswered"],
     es: es["allergy.unanswered"],
     "ca-ES": catalanTableAllergies["allergy.unanswered"],
     "gl-ES": galicianTableAllergies["allergy.unanswered"],
   },
   "allergy.out_of_date": {
+    "eu-ES": basqueTableAllergies["allergy.stale"],
     en: en["allergy.stale"],
     es: es["allergy.stale"],
     "ca-ES": catalanTableAllergies["allergy.stale"],
     "gl-ES": galicianTableAllergies["allergy.stale"],
   },
   "allergy.invalid": {
+    "eu-ES": basqueTableAllergies["allergy.invalid"],
     en: en["allergy.invalid"],
     es: es["allergy.invalid"],
     "ca-ES": catalanTableAllergies["allergy.invalid"],
@@ -127,6 +135,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se puido completar a acción. A pantalla actualizouse.",
   },
   "device_zones.invalid": {
+    "eu-ES": "Gailuak erakutsiko dituen eremuak edo horien arteko hasierako eremua falta dira.",
     en: "Choose the zones this device shows and a starting zone from that list.",
     es: "Elige las zonas que muestra este dispositivo y una zona inicial de esa lista.",
     "ca-ES": "La selecció de zones o la zona que s’obre primer no és vàlida.",
@@ -134,6 +143,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A selección de zonas ou a zona que se abre primeiro non é válida.",
   },
   "device_zones.changed": {
+    "eu-ES": "Aukeratutako eremuak aldatu dira.",
     en: "These zone choices changed.",
     es: "Estas selecciones de zonas han cambiado.",
     "ca-ES": "La selecció de zones ha canviat.",
@@ -146,6 +156,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": `Pódense engadir como máximo ${PORTIONS_AT_ONCE} porcións dun mesmo prato á vez.`,
   },
   "party.not_found": {
+    "eu-ES": "Ezin izan da mahaiko eskaera aurkitu.",
     en: "The table order could not be found.",
     es: "No se ha encontrado el pedido de la mesa.",
     "ca-ES": "No s’ha trobat la comanda de la taula.",
@@ -371,6 +382,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Outra persoa cambiou este pedido.",
   },
   "party.out_of_date": {
+    "eu-ES": "Beste norbaitek mahai hau aldatu du.",
     en: "Someone else changed this table.",
     es: "Otra persona ha cambiado esta mesa.",
     "ca-ES": "Una altra persona ha modificat aquesta taula.",
@@ -378,6 +390,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Outra persoa modificou esta mesa.",
   },
   "party.not_open": {
+    "eu-ES": "Mahaia aldatu egin da ireki zenuenetik.",
     en: "This table has changed since you opened it.",
     es: "Esta mesa ha cambiado desde que la abriste.",
     "ca-ES": "Aquesta taula ha canviat des que l’has oberta.",
@@ -385,6 +398,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta mesa cambiou desde que a abriches.",
   },
   "party.bill_outstanding": {
+    "eu-ES": "Mahai honetako kontu bat ordaindu gabe dago oraindik.",
     en: "A bill for this table is still unpaid.",
     es: "Hay una cuenta de esta mesa sin pagar.",
     "ca-ES": "Encara hi ha un compte d’aquesta taula per pagar.",
@@ -392,6 +406,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Aínda queda unha conta desta mesa por pagar.",
   },
   "tab.already_open": {
+    "eu-ES": "Beste talde bat eserita dago mahai honetan.",
     en: "Another party is already seated at this table",
     es: "Ya hay clientes sentados en esta mesa",
     "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula",
@@ -399,6 +414,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Xa hai outro grupo sentado nesta mesa",
   },
   "booking.table_off_layout": {
+    "eu-ES": "Mahai hori ez dago erreserbaren orduko planoan.",
     en: "That table isn't on the plan at the time of the booking.",
     es: "Esa mesa no está en el plano a la hora de la reserva.",
     "ca-ES": "Aquesta taula no és al plànol a l’hora de la reserva.",
@@ -406,6 +422,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa non está no plano á hora da reserva.",
   },
   "booking.invalid_transition": {
+    "eu-ES": "Erreserba hori ez dago jada erabilgarri mahai honetan.",
     en: "This booking is no longer available at this table.",
     es: "Esta reserva ya no está disponible en esta mesa.",
     "ca-ES": "Aquesta reserva ja no està disponible en aquesta taula.",
@@ -413,6 +430,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta reserva xa non está dispoñible nesta mesa.",
   },
   "table.needs_clearing": {
+    "eu-ES": "Mahai hori garbitu behar da.",
     en: "That table needs clearing",
     es: "Esa mesa está por recoger",
     "ca-ES": "Aquesta taula està per recollir",
@@ -420,6 +438,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa está por recoller",
   },
   "table.needs_moving": {
+    "eu-ES": "Mahai hori mugitu behar da.",
     en: "That table needs moving",
     es: "Esa mesa está por mover",
     "ca-ES": "Aquesta taula està per moure",
@@ -428,6 +447,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
 
   "table.booked": {
+    "eu-ES": "Mahai horrek erreserba du.",
     en: "That table has a booking.",
     es: "Esa mesa tiene una reserva.",
     "ca-ES": "Aquesta taula té una reserva.",
@@ -435,6 +455,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa ten unha reserva.",
   },
   "table.fixed": {
+    "eu-ES": "Mahai hori finkoa da.",
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
     "ca-ES": "Aquesta taula és fixa",
@@ -442,6 +463,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa é fixa",
   },
   "table.merged": {
+    "eu-ES": "Mahai hori beste batekin elkartuta dago.",
     en: "That table is joined to another.",
     es: "Esa mesa está unida a otra.",
     "ca-ES": "Aquesta taula està unida a una altra.",
@@ -449,6 +471,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa está xunta con outra.",
   },
   "table.label_taken": {
+    "eu-ES": "Beste mahai batek badu izen hori.",
     en: "Another table already has that name",
     es: "Otra mesa ya tiene ese nombre",
     "ca-ES": "Ja hi ha una altra taula amb aquest nom",
@@ -456,6 +479,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Xa hai outra mesa con ese nome",
   },
   "table.taken_off": {
+    "eu-ES": "Mahai hori gaurko planotik kenduta dago.",
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
     "ca-ES": "Aquesta taula s’ha retirat del plànol d’avui.",
@@ -463,6 +487,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa está retirada do plano de hoxe.",
   },
   "table.delivery_other_zone": {
+    "eu-ES": "Mahai hori beste eremu batean dago.",
     en: "That table is in another zone.",
     es: "Esa mesa está en otra zona.",
     "ca-ES": "Aquesta taula és en una altra zona.",
@@ -470,12 +495,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa está noutra zona.",
   },
   "floor_today.out_of_date": {
+    "eu-ES": "Mahaiak aldatu dira.",
     en: "The tables have changed.",
     es: "Las mesas han cambiado.",
     "ca-ES": "Les taules han canviat.",
     "gl-ES": "As mesas cambiaron.",
   },
   "floor_today.layout_changed": {
+    "eu-ES": "Banaketa aldatu da.",
     en: "The layout has changed.",
     es: "El plano ha cambiado.",
     "ca-ES": "El plànol ha canviat.",
@@ -483,12 +510,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
 
   "merge.seats_required": {
+    "eu-ES": "Elkartutako mahaien eserleku kopurua falta da.",
     en: "The number of seats for the joined tables is missing.",
     es: "Falta el número de plazas de las mesas unidas.",
     "ca-ES": "Falta el nombre de places de les taules unides.",
     "gl-ES": "Falta o número de prazas das mesas xuntas.",
   },
   "merge.member_invalid": {
+    "eu-ES": "Mahai hori jada ez dago mahai hauekin elkartuta.",
     en: "That table is no longer joined to these tables",
     es: "Esa mesa ya no está unida a estas mesas",
     "ca-ES": "Aquesta taula ja no està unida a aquestes taules",
@@ -496,18 +525,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa xa non está xunta con estas mesas",
   },
   "merge.split_all": {
+    "eu-ES": "Multzoko mahai guztiak hautatuta daude.",
     en: "Every table in the group is selected.",
     es: "Están seleccionadas todas las mesas del grupo.",
     "ca-ES": "S’han seleccionat totes les taules del grup.",
     "gl-ES": "Están seleccionadas todas as mesas do grupo.",
   },
   "merge.strands_party": {
+    "eu-ES": "Horrela bereiziz gero, mahaikide batzuk mahairik gabe geratuko lirateke.",
     en: "This split would leave some guests without a table.",
     es: "Esta separación dejaría a algunos clientes sin mesa.",
     "ca-ES": "Si se separen, alguns comensals es quedaran sense taula.",
     "gl-ES": "Esta separación deixaría algúns comensais sen mesa.",
   },
   "table.not_on_today_plan": {
+    "eu-ES": "Mahai hori ez dago gaurko planoan.",
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
     "ca-ES": "Aquesta taula no és al plànol d’avui",
@@ -515,6 +547,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa non está no plano de hoxe",
   },
   "table.delivery_pending": {
+    "eu-ES": "Janaria mahai horretara bidean da.",
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
     "ca-ES": "Hi ha plats de camí cap a aquesta taula",
@@ -522,6 +555,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Hai pratos de camiño a esa mesa",
   },
   "table.open_delivery_order": {
+    "eu-ES": "Talde honek eskaera irekia du dagoeneko.",
     en: "This group already has an open order.",
     es: "Este grupo ya tiene un pedido abierto.",
     "ca-ES": "Aquest grup ja té una comanda oberta.",
@@ -529,6 +563,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este grupo xa ten un pedido aberto.",
   },
   "table.not_found": {
+    "eu-ES": "Mahai hori jada ez da existitzen.",
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
     "ca-ES": "Aquesta taula ja no existeix",
@@ -536,6 +571,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa xa non existe",
   },
   "table.inactive": {
+    "eu-ES": "Mahai hori jada ez da erabiltzen.",
     en: "That table is no longer in use.",
     es: "Esa mesa ya no está en uso.",
     "ca-ES": "Aquesta taula ja no s’utilitza.",
@@ -543,6 +579,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa xa non está en uso.",
   },
   "table.already_in_party": {
+    "eu-ES": "Mahaikide horiek badute dagoeneko mahai hori.",
     en: "Those guests already have that table.",
     es: "Esa mesa ya es de estos clientes.",
     "ca-ES": "Aquests comensals ja tenen aquesta taula.",
@@ -557,18 +594,21 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O prato xa non está nesta conta",
   },
   "service_zone.join_mismatch": {
+    "eu-ES": "Mahai horiek eremu desberdinetan daude eta ezin dira elkartu.",
     en: "Those tables are in different zones, so they cannot be joined",
     es: "Esas mesas están en zonas distintas, así que no se pueden unir",
     "ca-ES": "Les taules són en zones diferents i no es poden unir",
     "gl-ES": "As mesas están en zonas distintas e non se poden xuntar",
   },
   "service_zone.closed": {
+    "eu-ES": "Eremu hori itxita dago orain eta ezin da eskaera berririk egin bertan.",
     en: "That zone is closed now, so nothing new can be ordered there.",
     es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo.",
     "ca-ES": "La zona està tancada i no s’hi poden fer comandes noves.",
     "gl-ES": "A zona está pechada e non admite pedidos novos.",
   },
   "service_zone.not_allowed": {
+    "eu-ES": "Gailu honen profilak ez du eremu horretan lan egiten.",
     en: "This device's profile does not work in that area.",
     es: "El perfil de este dispositivo no trabaja en esa zona.",
     "ca-ES": "El perfil d’aquest dispositiu no pot operar en aquesta zona.",
@@ -576,6 +616,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O perfil deste dispositivo non permite operar nesa zona.",
   },
   "device_profile.no_service_zone": {
+    "eu-ES": "Gailu honen profilak ez du eskaerak hartzeko eremurik.",
     en: "This device's profile has no area it can take orders in.",
     es: "El perfil de este dispositivo no tiene ninguna zona en la que tomar pedidos.",
     "ca-ES": "El perfil d’aquest dispositiu no té cap zona on pugui prendre comandes.",
@@ -583,6 +624,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O perfil deste dispositivo non ten ningunha zona onde tomar pedidos.",
   },
   "service_zone.mode_incompatible": {
+    "eu-ES": "Mahai hori mahaikideak esertzen ez diren eremu batean dago.",
     en: "That table is in an area that does not seat guests.",
     es: "Esa mesa está en una zona sin servicio de mesa.",
     "ca-ES": "Aquesta taula és en una zona sense servei de taula.",
@@ -590,6 +632,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esa mesa está nunha zona sen servizo de mesa.",
   },
   "table.not_shared": {
+    "eu-ES": "Mahaikide hauen mahai bakarra da eta ezin da bereizi.",
     en: "This is the only table these guests have, so it cannot be split off",
     es: "Es la única mesa de estos clientes, así que no se puede separar",
     "ca-ES": "És l’única taula d’aquests comensals i no es pot separar",
@@ -597,6 +640,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "É a única mesa destes comensais e non se pode separar",
   },
   "table.not_joined": {
+    "eu-ES": "Mahai hori ez da mahaikide hauetakoena.",
     en: "That table is not one of these guests' tables.",
     es: "Esa mesa no es de estos clientes.",
     "ca-ES": "Aquesta taula no és d’aquests comensals.",
@@ -666,6 +710,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta solicitude non coincide coa que se enviou antes.",
   },
   "draft.taken_over": {
+    "eu-ES": "Eskaera hau beste norbaitena da.",
     en: "This order belongs to someone else.",
     es: "Este pedido es de otra persona.",
     "ca-ES": "Aquesta comanda és d’una altra persona.",
@@ -679,6 +724,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O pedido xa se enviou.",
   },
   "draft.out_of_date": {
+    "eu-ES": "Eskaera hau aldatu egin da ireki zenuenetik.",
     en: "This order has changed since you opened it.",
     es: "Este pedido ha cambiado desde que lo abriste.",
     "ca-ES": "Aquesta comanda ha canviat des que l’has oberta.",
@@ -1466,6 +1512,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O importe supera o que queda por devolver deste pagamento con tarxeta.",
   },
   "authorization.not_permitted": {
+    "eu-ES": "Ez duzu hori egiteko baimenik.",
     en: "You don't have permission to do that.",
     es: "No tienes permiso para hacer eso.",
     "ca-ES": "No tens permís per fer-ho.",
@@ -1815,6 +1862,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Este dispositivo non pode usar esa estación. Pode que se movese o prato ou que cambiasen as estacións do dispositivo.",
   },
   "device.forbidden_action": {
+    "eu-ES": "Gailu honen profilak ez du hori baimentzen.",
     en: "This device's profile doesn't allow that.",
     es: "El perfil de este dispositivo no lo permite.",
     "ca-ES": "El perfil d’aquest dispositiu no permet aquesta acció.",
@@ -1836,6 +1884,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este dispositivo xa non mostra esa pantalla.",
   },
   "device.pairing_closed": {
+    "eu-ES": "Une honetan ez da gailu berririk onartzen.",
     en: "New devices aren't being accepted right now.",
     es: "Ahora mismo no se aceptan dispositivos nuevos.",
     "ca-ES": "Ara mateix no s’accepten dispositius nous.",
@@ -1845,6 +1894,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "device.join_full": JOIN_RETRY,
   "device.join_stale": JOIN_RETRY,
   "till.origin_refused": {
+    "eu-ES": "Orri honek ezin du salmenta-puntuko terminala aldatu.",
     en: "This page cannot change the till.",
     es: "Esta página no puede hacer cambios en la caja.",
     "ca-ES": "Aquesta pàgina no pot fer canvis al punt de venda.",
@@ -1852,6 +1902,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta páxina non pode facer cambios no punto de venda.",
   },
   "device.unauthorized": {
+    "eu-ES": "Ezin izan da gailu hau egiaztatu ekintza honetarako.",
     en: "This device could not be verified for this action.",
     es: "No se ha podido verificar este dispositivo para esta acción.",
     "ca-ES": "No s’ha pogut verificar aquest dispositiu per a aquesta acció.",
@@ -1900,6 +1951,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Outro dispositivo está a cobrar con tarxeta nese lector.",
   },
   "device_profile.not_approved": {
+    "eu-ES": "Gailu honek ezin du dagoeneko profil horretara aldatu.",
     en: "This device can no longer switch to that profile.",
     es: "Este dispositivo ya no puede cambiar a ese perfil.",
     "ca-ES": "Aquest dispositiu ja no pot canviar a aquest perfil.",
@@ -1907,6 +1959,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este dispositivo xa non pode cambiar a ese perfil.",
   },
   "device_profile.not_admitted": {
+    "eu-ES": "Ezin duzu profil horretan saioa hasi.",
     en: "You can't sign in on that profile.",
     es: "No puedes iniciar sesión con ese perfil.",
     "ca-ES": "No pots iniciar la sessió amb aquest perfil.",
@@ -1948,6 +2001,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este dispositivo non cobra en efectivo.",
   },
   "device.name_taken": {
+    "eu-ES": "Hemengo gailu aktibo batek badu dagoeneko izen hori.",
     en: "An active device here already has that name.",
     es: "Ya hay un dispositivo activo con ese nombre aquí.",
     "ca-ES": "Ja hi ha un dispositiu actiu amb aquest nom.",
@@ -1955,6 +2009,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Xa hai un dispositivo activo con ese nome.",
   },
   "session.required": {
+    "eu-ES": "Zure txandako saioa amaitu da.",
     en: "Your shift session has ended.",
     es: "Tu sesión ha terminado.",
     "ca-ES": "La teva sessió s’ha tancat.",
@@ -1962,6 +2017,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A túa sesión rematou.",
   },
   "management.request_invalid": {
+    "eu-ES": "Ezin izan da inprimakia onartu.",
     en: "The form could not be accepted.",
     es: "No se pudo aceptar el formulario.",
     "ca-ES": "No s’ha pogut acceptar el formulari.",
@@ -1975,6 +2031,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   // Its "Tell a manager" is the owner's stated exception to never sending the person elsewhere: a
   // waiter at a stopped till has no step of their own (2026-11-06, A1384).
   "storage.disk_full": {
+    "eu-ES": "Ez da gorde. Waitron zerbitzariak ez du lekurik diskoan.",
     en: "Not saved: the box is out of disk space. Tell a manager.",
     es: "No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.",
     "ca-ES": "No s’ha desat perquè el servidor no té espai al disc. Avisa un responsable.",
@@ -2044,6 +2101,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": galicianRecovery["server.waiting_sales"],
   },
   "server.internal": {
+    "eu-ES": "Eskaerak huts egin du, saiatu berriro.",
     en: "Request unsuccessful, please try again.",
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "ca-ES": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",

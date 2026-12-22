@@ -459,3 +459,13 @@ it("uses the Valencian wording for an overpaid order at handover", () => {
     "En esta comanda s’han pagat {amount} de més.",
   );
 });
+
+it("reads Basque pairing instructions and the PIN refusal", () => {
+  expect(t("device.join_submit", "eu-ES")).toBe("Eskatu parekatzea");
+  expect(t("device.join_name_hint", "eu-ES")).toContain("«Eskatu parekatzea»");
+  expect(t("pin.invalid", "eu-ES")).toBe("PINa ez da zuzena.");
+  expect(t("pin_recovery.forgot", "eu-ES")).toBe("PINa ahaztu duzu?");
+  expect(codeMessage("device.unauthorized", "eu-ES")).toBe(
+    "Ezin izan da gailu hau egiaztatu ekintza honetarako.",
+  );
+});

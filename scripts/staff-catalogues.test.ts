@@ -783,20 +783,23 @@ it("explains the blocked zone change in English, Spanish, Catalan and Valencian"
   );
 });
 
-it("covers the Galician till shell help with translated labels and valid text", () => {
-  const keys = [
-    "help.label",
-    "help.badge_label",
-    "help.guide_link",
-    "help.guide_title",
-    "help.guide_close",
-  ] as const;
-  const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
-  for (const key of keys) {
-    expect(galician[key], key).not.toBe(tillHelpEnglish[key]);
-  }
-  checkWords(tillHelpEnglish, galician);
-});
+it.each(["gl-ES", "eu-ES"])(
+  "covers the %s till shell help with translated labels and valid text",
+  (locale) => {
+    const keys = [
+      "help.label",
+      "help.badge_label",
+      "help.guide_link",
+      "help.guide_title",
+      "help.guide_close",
+    ] as const;
+    const translated = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, locale)]));
+    for (const key of keys) {
+      expect(translated[key], key).not.toBe(tillHelpEnglish[key]);
+    }
+    checkWords(tillHelpEnglish, translated);
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "translates order-entry and kitchen help in %s",
@@ -1509,6 +1512,26 @@ const topics: {
     name: "Galician till Counter refusals",
     english: localizedCodeText(tillCounterChangeCodes, "en"),
     base: localizedCodeText(tillCounterChangeCodes, "gl-ES"),
+  },
+  {
+    name: "Basque till Tables",
+    english: tillTables(tillEnglish),
+    base: tillTables(tillCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque till Tables refusals",
+    english: localizedCodeText(tillTableCodes, "en"),
+    base: localizedCodeText(tillTableCodes, "eu-ES"),
+  },
+  {
+    name: "Basque till sign-in, pairing and shell",
+    english: tillSignInAndShell(tillEnglish, /^device\.paired_/),
+    base: tillSignInAndShell(tillCatalogues["eu-ES"], /^device\.paired_/),
+  },
+  {
+    name: "Basque till sign-in and pairing refusals",
+    english: localizedCodeText(Object.fromEntries(tillSignInCodes), "en"),
+    base: localizedCodeText(Object.fromEntries(tillSignInCodes), "eu-ES"),
   },
   {
     name: "Galician till Tables",
@@ -3000,8 +3023,11 @@ function dashboardProducts(strings: Strings): Strings {
 }
 
 function localizedCodeText(
-  messages: Record<string, Partial<Record<"en" | "ca-ES" | "ca-ES-valencia" | "gl-ES", string>>>,
-  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES",
+  messages: Record<
+    string,
+    Partial<Record<"en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES", string>>
+  >,
+  locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES",
 ): Strings {
   return Object.fromEntries(
     Object.entries(messages).flatMap(([code, words]) =>

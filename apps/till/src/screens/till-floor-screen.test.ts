@@ -503,6 +503,7 @@ describe("till-floor-screen", () => {
     ["ca-ES", "Aquesta zona no té taules"],
     ["ca-ES-valencia", "Esta zona no té taules"],
     ["gl-ES", "Esta zona non ten mesas"],
+    ["eu-ES", "Eremu honetan ez dago mahairik"],
   ])("names an empty zone in %s", async (locale, emptyMessage) => {
     const previous = currentLocale();
     setLocale(locale);
