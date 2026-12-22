@@ -746,7 +746,14 @@ it("keeps a worker’s requested missing time available for the manager to fill"
 });
 
 it("retries an unanswered decision with the original command and revision", async () => {
-  const f = await manager({ items: [requested], finishedDays: [] });
+  const f = await manager({
+    items: [requested],
+    finishedDays: Array.from({ length: 14 }, (_, index) => ({
+      ...other,
+      date: "2026-10-" + (10 + index),
+      times: [...times],
+    })),
+  });
   f.sendAttendanceManagerCommand.mockRejectedValueOnce(new TypeError("Connection lost"));
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
@@ -756,9 +763,18 @@ it("retries an unanswered decision with the original command and revision", asyn
       (button) => button.textContent?.trim() === "Retry response",
     );
   await vi.waitFor(() => expect(retry()?.disabled).toBe(false));
+  expect(root.querySelector("wt-banner.error")?.getAttribute("close-label")).toBe("");
   expect(
     root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-request]")?.disabled,
   ).toBe(true);
+  const last = root.querySelector(".finished > :last-child")!;
+  await vi.waitFor(() => {
+    const body = root.querySelector("wt-full-screen-panel")!.shadowRoot!.querySelector(".body")!;
+    body.scrollTop = body.scrollHeight;
+    expect(last.getBoundingClientRect().bottom).toBeLessThan(
+      root.querySelector("wt-banner.error")!.getBoundingClientRect().top,
+    );
+  });
   await userEvent.click(retry()!);
   await vi.waitFor(() => expect(retry()).toBeUndefined());
   expect(f.sendAttendanceManagerCommand).toHaveBeenCalledTimes(2);
@@ -957,6 +973,9 @@ it("labels the loading shapes until Hours approvals answers, then shows the shar
           ?.getAttribute("aria-label"),
       )
       .toBe("Reading the hours to approve…");
+    expect(
+      screen(f.el)!.shadowRoot!.querySelector(".read-list-shapes + .first-read-notice"),
+    ).not.toBeNull();
   } finally {
     held.resolve(queue);
   }

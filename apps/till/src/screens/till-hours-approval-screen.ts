@@ -23,7 +23,7 @@ import {
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
+import { refusalStackStyles, refusalBox } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
@@ -43,8 +43,11 @@ type RequestOptions = { signal: AbortSignal };
 export class TillHoursApprovalScreen extends HoursApprovalQueue {
   static override styles = [
     ...HoursApprovalQueue.styles,
-    ...localRefusalStyles,
+    refusalStackStyles,
     css`
+      [data-refusal-stack] {
+        padding: var(--wt-space-2) var(--wt-space-3);
+      }
       :host {
         block-size: 100%;
       }
@@ -326,19 +329,25 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       : nothing;
   }
 
-  protected override renderActionError() {
+  protected override renderActionError(): typeof nothing {
+    return nothing;
+  }
+
+  #refusal() {
     if (this.editor || !this.actionError) return nothing;
-    return localRefusals(
-      refusalBox(
+    return html`<div slot="footer" data-refusal-stack>
+      ${refusalBox(
         {
           said: this.actionError,
-          close: () => {
-            this.actionError = "";
-          },
+          close: this.pending
+            ? undefined
+            : () => {
+                this.actionError = "";
+              },
         },
         { resting: () => this },
-      ),
-    );
+      )}
+    </div>`;
   }
 
   override render() {
@@ -353,7 +362,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
           <span slot="title" tabindex="-1" data-heading>${t("hours.approval")}</span>
         </wt-top-bar>
       </section>
-      ${super.render()} ${this.#renderEditor()}
+      ${super.render()} ${this.#refusal()} ${this.#renderEditor()}
     </wt-full-screen-panel>`;
   }
 }

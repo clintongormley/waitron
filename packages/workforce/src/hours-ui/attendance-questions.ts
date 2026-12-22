@@ -115,7 +115,7 @@ export class AttendanceQuestions extends LitElement {
 
   readonly #pending = new FirstListRead(
     this,
-    () => this.reading && !this.leaving && !this.error && !this.readError,
+    () => this.reading && !this.inbox && !this.leaving && !this.error && !this.readError,
     { locale: () => this.locale },
   );
   #moved = new MovedItems();
@@ -191,8 +191,8 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.error ? formMessage(this.error) : this.reading && !this.leaving && !failure ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>${this.#pending.render()}</div>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.retryRead ?? (() => this.#emit(null, "retry-attendance")), true, this.busy || this.reading || this.leaving) : nothing}
+      ${this.inDialog && this.error ? formMessage(this.error) : this.reading && !this.inbox && !this.leaving && !failure ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>${this.#pending.render()}</div>` : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.leaving ? () => undefined : (this.retryRead ?? (() => this.#emit(null, "retry-attendance"))), true, !this.leaving && (this.busy || this.reading)) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
     </div>`;
     return html`
@@ -201,6 +201,7 @@ export class AttendanceQuestions extends LitElement {
         this.inDialog && !this.canRetry && !checkResponse
           ? nothing
           : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
+              ${this.inDialog ? nothing : formMessage(this.error, "message")}
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
               ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retryRead(event)}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${

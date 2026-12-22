@@ -871,9 +871,10 @@ describe("attendance questions before work", () => {
     el.error = "Hours could not be read";
     el.canRetryRead = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-error][role=alert]")!.textContent).toBe(
-      "Hours could not be read",
-    );
+    expect(
+      el.shadowRoot!.querySelector("wt-foot-button-bar > [slot=message][data-error][role=alert]")!
+        .textContent,
+    ).toBe("Hours could not be read");
     await userEvent.click(button(el, "[data-retry]"));
     expect(canceled).toHaveLength(1);
     expect(retried).toHaveLength(1);
@@ -923,8 +924,20 @@ describe("attendance questions before work", () => {
     button(el, "[data-cancel]").click();
     button(el, "[data-confirm]").click();
     expect([canceled, confirms]).toEqual([[], []]);
+    el.readError = { message: "Failed to read", unreachable: false };
+    const retry = vi.fn();
+    el.retryRead = retry;
+    await el.updateComplete;
+    const again = button(el, "[data-first-read-retry]");
+    expect(again.hasAttribute("loading")).toBe(false);
+    again.click();
+    expect(retry).not.toHaveBeenCalled();
+    el.readError = undefined;
     el.leaving = false;
     el.reading = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+    el.inbox = null;
     await el.updateComplete;
     const pending = el.shadowRoot!.querySelector("[role=status]")!;
     expect(pending.getAttribute("aria-label")).toBe("Reading your hours…");

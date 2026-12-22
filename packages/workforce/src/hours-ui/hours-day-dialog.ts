@@ -510,7 +510,7 @@ export class HoursDayDialog extends LitElement {
                 this.busy || this.reading,
               )}
             </div>`
-          : this.error
+          : this.dashboard && this.error
             ? formMessage(this.error)
             : nothing
       }
@@ -616,7 +616,9 @@ export class HoursDayDialog extends LitElement {
               ${
                 (this.error && !readFailure) || this.canRetry || fixable
                   ? html`<section slot="footer">
-                      <wt-foot-button-bar>${actions}</wt-foot-button-bar>
+                      <wt-foot-button-bar
+                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}</wt-foot-button-bar
+                      >
                     </section>`
                   : nothing
               }

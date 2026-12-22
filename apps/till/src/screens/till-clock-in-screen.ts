@@ -260,7 +260,7 @@ export class TillClockInScreen extends LitElement {
               )
             : !this.error && this.reading
               ? html`<div role="status" aria-label=${t("clock.reading")}>
-                  ${this.#pendingRead.render()}
+                  ${firstReadNotice(this.#pendingRead.view, readStateCopy(currentLocale()), undefined, true)}
                 </div>`
               : nothing
         }

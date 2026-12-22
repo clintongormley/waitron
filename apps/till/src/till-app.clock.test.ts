@@ -453,13 +453,15 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     f.api.getClockState.mockReturnValueOnce(deferred<TillClockState>().promise);
     await signInWithoutLoginReply(f);
-    await vi.waitFor(() =>
-      expect(
-        clockPage(f.el)?.shadowRoot?.querySelector(
-          `[role="status"][aria-label="${t("clock.reading")}"] wt-placeholder`,
-        ),
-      ).toBeTruthy(),
-    );
+    const root = clockPage(f.el)!.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector('[data-stage="waiting"]'), { timeout: 8000 })
+      .toBeTruthy();
+    expect(root.querySelector(`[role="status"][aria-label="${t("clock.reading")}"]`)).toBeTruthy();
+    expect(root.querySelector("wt-placeholder")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-clock-in]")?.disabled,
+    ).toBe(true);
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);

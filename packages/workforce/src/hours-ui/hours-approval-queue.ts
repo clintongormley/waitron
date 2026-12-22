@@ -738,9 +738,12 @@ export class HoursApprovalQueue extends LitElement {
       ${
         this.firstRead === "quiet"
           ? nothing
-          : html`<div class="first-content-read">
-              ${this.dashboard ? listReadShapes() : html`<div role="status" aria-label=${this.#t("hours.approvals_reading")}>${listReadShapes()}</div>`}
-              ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
+          : html`<div
+              class="first-content-read"
+              role=${this.dashboard ? nothing : "status"}
+              aria-label=${this.dashboard ? nothing : this.#t("hours.approvals_reading")}
+            >
+              ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
             </div>`
       }
       ${

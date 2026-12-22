@@ -220,6 +220,7 @@ describe("till attendance at sign-in and Clock in", () => {
           ?.textContent?.trim(),
       ).toBe(words);
     });
+    expect(open.shadowRoot!.querySelector('[data-stage="unreachable"]')).not.toBeNull();
     expect(open.shadowRoot!.textContent).not.toContain("WiFi");
     expect(retry()).not.toBeNull();
     expect(banner()).toBeNull();
