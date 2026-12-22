@@ -288,7 +288,7 @@ export const CORRECTIONS_REPORT_WORDS = {
       "nov.",
       "dec.",
     ],
-    wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
+    wrongPercent: (rate: string) => `${rate.replace(".", ",")}\u00a0%`,
     wrongRates: (rates: readonly string[]) =>
       listed(
         rates.map((rate) => `o ${rate}`),
