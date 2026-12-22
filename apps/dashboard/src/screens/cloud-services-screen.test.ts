@@ -948,7 +948,7 @@ it("keeps an action's connection failure when the status read's failure recovers
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   reachable = false;
   api.liveData.refresh();
-  await expect.poll(() => cloudError(el)).not.toBeNull();
+  await expect.poll(() => retryRead(el)).not.toBeNull();
   click(el, "check");
   await flush(el);
   reachable = true;
@@ -1025,7 +1025,7 @@ it("does not move focus to a failure of a status read made in the background", a
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   reachable = false;
   api.liveData.refresh();
-  await expect.poll(() => cloudError(el)).not.toBeNull();
+  await expect.poll(() => retryRead(el)).not.toBeNull();
   await flush(el);
   expect(el.shadowRoot!.activeElement).toBeNull();
 });
@@ -1694,4 +1694,33 @@ it("shows slow Cloud details and retries a shared outage without rereading succe
   retryRead(el)!.click();
   await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
   expect(calls.sort()).toEqual(["billing", "emergency", "people", "status"]);
+});
+
+it("focuses a refused action when the background status read also fails", async () => {
+  let failing = false;
+  let finish!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const api = new DashboardApi("", async (url) => {
+    if (isStatus(url)) {
+      if (failing) throw new TypeError("offline");
+      return Response.json(awaitingCloud);
+    }
+    await wait;
+    return Response.json({ error: { code: "cloud.busy", params: {} } }, { status: 409 });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  click(el, "check");
+  failing = true;
+  api.liveData.refresh();
+  try {
+    await expect.poll(() => retryRead(el)).not.toBeNull();
+  } finally {
+    finish();
+  }
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.textContent?.trim())
+    .toBe(codeMessage("cloud.busy"));
 });

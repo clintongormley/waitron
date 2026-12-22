@@ -344,11 +344,16 @@ it("spaces Print the recovery pack and Open Cloud account apart as an action row
 });
 
 it("names each failed Cloud read separately when the box answers", async () => {
-  const api = new DashboardApi("", async (url) =>
-    String(url).endsWith("/status")
-      ? Response.json(status)
-      : Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 }),
-  );
+  let hold = false;
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const api = new DashboardApi("", async (url) => {
+    if (String(url).endsWith("/status")) return Response.json(status);
+    if (hold && String(url).endsWith("/billing")) await wait;
+    return Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 });
+  });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
     api,
     canManageEmergency: true,
@@ -365,4 +370,15 @@ it("names each failed Cloud read separately when the box answers", async () => {
       "Who can start could not be loaded.",
     ]),
   );
+  const [plan, emergency] =
+    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  hold = true;
+  plan!.click();
+  try {
+    await el.updateComplete;
+    expect(plan!.loading).toBe(true);
+    expect(emergency!.loading).toBe(false);
+  } finally {
+    release();
+  }
 });

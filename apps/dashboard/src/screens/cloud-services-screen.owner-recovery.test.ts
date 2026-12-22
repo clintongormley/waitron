@@ -426,3 +426,19 @@ it("offers only venue instructions through remote staff access", async () => {
   expect(f.find("recovery-load")).toBeNull();
   expect(f.calls).toEqual([]);
 });
+
+it("brings the page retry into focus when Load recovery requests loses the box", async () => {
+  const f = await fixture();
+  f.answer(async () => {
+    throw new TypeError("offline");
+  });
+  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
+  await userEvent.click(f.find("recovery-load"));
+  await expect
+    .poll(() =>
+      f.el.shadowRoot!.activeElement?.matches(
+        "h1 + [data-first-read-failed] [data-first-read-retry]",
+      ),
+    )
+    .toBe(true);
+});

@@ -298,9 +298,19 @@ export class CloudServicesScreen extends LitElement {
                 id="recovery-load"
                 variant="primary"
                 .disabled=${this.recoveryBusy}
-                @click=${() => {
+                @click=${async () => {
                   this.recoveryNotice = undefined;
-                  void this.#loadRecovery();
+                  await this.#loadRecovery();
+                  await this.updateComplete;
+                  if (
+                    this.recoveryReadError &&
+                    dashboardReadError(this.recoveryReadError.error).unreachable
+                  )
+                    this.shadowRoot
+                      ?.querySelector<HTMLElement>(
+                        "h1 + [data-first-read-failed] [data-first-read-retry]",
+                      )
+                      ?.focus();
                 }}
                 >${t("cloud.recovery_load")}</wt-button
               >
@@ -442,7 +452,6 @@ export class CloudServicesScreen extends LitElement {
     () =>
       !!this.#emergencyKey && this.canManageEmergency && !this.emergencyPeople && !this.peopleError,
   );
-  @state() private retryingDetails = false;
   #detailNotice(name?: "status" | "recovery" | "billing" | "emergency" | "people") {
     const key = this.#emergencyKey;
     const reads = {
@@ -473,17 +482,9 @@ export class CloudServicesScreen extends LitElement {
     if (!failure) return nothing;
     return dashboardReadNotice(
       failure.error,
-      async () => {
-        this.retryingDetails = true;
-        try {
-          if (!name) await Promise.all(offline.map(([, , load]) => load()));
-          else await retry();
-        } finally {
-          this.retryingDetails = false;
-        }
-      },
+      () => (name ? retry() : Promise.all(offline.map(([, , load]) => load()))),
       subject,
-      this.retryingDetails || (name === "recovery" && this.recoveryBusy),
+      name === "recovery" && this.recoveryBusy,
     );
   }
   #stopEmergency() {
@@ -1041,8 +1042,7 @@ export class CloudServicesScreen extends LitElement {
     const error = this.error || s.replacementError;
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
-      ${this.readError ? html`<div data-test="cloud-error" tabindex="-1">${this.#detailNotice("status")}</div>` : nothing}
-      ${checking ? nothing : this.#errorLine(error)}
+      ${this.#detailNotice("status")} ${checking ? nothing : this.#errorLine(error)}
       ${
         !s.configured
           ? html`<p>${t("cloud.not_configured")}</p>`
