@@ -119,7 +119,7 @@ const quietPanelStyles = css`
       align-items: start;
     }
 
-    /* The columns scroll together: the amount stays in view while the other column scrolls. */
+    /* With receipt controls below the amount, both must scroll clear of the foot. */
     .quiet-pay-content > wt-amount-block {
       position: sticky;
       inset-block-start: 0;
@@ -131,6 +131,9 @@ const quietPanelStyles = css`
       grid-row: 1 / span 2;
     }
 
+    .quiet-pay-content:has(> .beside-receipt) {
+      grid-template-rows: max-content 1fr;
+    }
     .quiet-pay-content:has(> .beside-receipt) > wt-amount-block {
       position: static;
     }
@@ -178,6 +181,10 @@ const quietPanelStyles = css`
       --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     }
 
+    .quiet-pay-footer wt-foot-button-bar .pay-links wt-button {
+      flex: 0 1 auto;
+      --wt-button-padding-inline: var(--wt-space-2);
+    }
     .quiet-pay-footer wt-foot-button-bar wt-button {
       flex: 1 1 0;
     }
@@ -444,7 +451,7 @@ export function quietTenderActions(
       ? nothing
       : html`<wt-button
           data-quiet-pay-manual
-          slot=${manual.primary || (defer && defer !== nothing) ? nothing : "link"}
+          slot=${manual.primary || defer !== undefined ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
           .loading=${busy && manual.primary === true}
           .disabled=${busy || manual.disabled === true}
@@ -491,7 +498,7 @@ export function quietTenderActions(
         >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
     >${message ?? nothing}${mainLast(row, main, cashButton)}${
-      defer && defer !== nothing
+      (defer && defer !== nothing) || (defer !== undefined && manual && !manual.primary)
         ? html`<div slot="link" class="pay-links">
             ${manual?.primary ? nothing : manualButton}${defer}
           </div>`

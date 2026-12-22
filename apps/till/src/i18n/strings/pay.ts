@@ -529,6 +529,8 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "paid.receipt_active": "Este tiquet ja està pendent d’entrega.",
+  "paid.receipt_unavailable": "Este servidor no pot enviar el tiquet per correu.",
   "bill_pay.card_in_progress_ask":
     "En este compte hi ha un pagament amb targeta en curs. En vols cobrar un altre?",
   "device_sheet.caption": "Escaneja el QR de l’adhesiu · repetix si cal",

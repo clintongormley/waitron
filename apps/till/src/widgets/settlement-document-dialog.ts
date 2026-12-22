@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { failedReadPanel } from "./first-read-notice.js";
-import { deliveryWords } from "../screens/ticket-delivery.js";
+import { deliveryWords, deliversAsFullInvoice } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
@@ -375,7 +375,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
     );
     const receipt = this.originalReceiptPrint;
-    const invoice = this.result.invoiceType === "F1";
+    const invoice = deliversAsFullInvoice(this.result);
     const printed = (printer?: string) =>
       printer === undefined
         ? t(invoice ? "paid.invoice_printed_unnamed" : "paid.receipt_printed_unnamed")
@@ -388,6 +388,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     if (receipt?.status === "done") return { text: printed(receipt.printerName), state: "done" };
     const current = this.deliveries?.current;
     if (current?.designation === "original") {
+      if (!invoice && current.medium === "email" && current.status === "failed")
+        return { text: t("paid.receipt_not_sent"), state: "failed" };
       const text = deliveryWords(current, false, false, !invoice);
       if (text !== undefined) {
         const status = current.status;
@@ -415,6 +417,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     }
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
       return { text: t("paid.delivery_loading"), state: "pending" };
+    if (!invoice && this.deliveryRefusal?.code === "invoice_delivery.active")
+      return { text: t("paid.receipt_active") };
     if (!invoice && this.deliveryRefusal)
       return { text: t("paid.receipt_not_sent"), state: "failed" };
     const closing = this.#closingState();

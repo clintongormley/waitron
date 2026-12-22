@@ -1369,6 +1369,7 @@ describe("delivery after payment", () => {
   }
 
   it.each([
+    ["failed", "Receipt not sent"],
     ["sending", "Sending the receipt."],
     ["sent", "Receipt sent by email."],
   ] as const)("names the receipt when email is %s", async (status, words) => {
@@ -1393,6 +1394,11 @@ describe("delivery after payment", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=delivery-refused]")?.textContent).toContain(
       "This receipt can't be emailed from this box.",
+    );
+    el.deliveryRefusal = {};
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=delivery-refused]")?.textContent).toBe(
+      "Receipt not sent",
     );
   });
 

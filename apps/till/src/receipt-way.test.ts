@@ -1,6 +1,7 @@
+import { cardRefusal } from "./state/bill-payment.js";
 import { deferred } from "../test/clock-app.js";
 import { openTablePay } from "../test/invoice-choice-requests-app.js";
-import { takeCash } from "../test/cash-pay.js";
+import { pressCashFoot, takeCash } from "../test/cash-pay.js";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -98,6 +99,9 @@ it("asks only for the address where printing is forbidden", async () => {
   expect(root.querySelector(ways)).toBeNull();
   expect(address(root)?.shadowRoot?.textContent).toContain("Email for the receipt");
   expect(invoice(root)).toBeTruthy();
+  expect(
+    root.querySelector("till-device-sheet")!.shadowRoot!.querySelector("[data-printer-off]"),
+  ).toBeNull();
   expect(address(root)?.hasAttribute("required")).toBe(false);
   await userEvent.click(root.querySelector<HTMLElement>("[data-quiet-pay-cash]")!);
   await expect.poll(() => root.querySelector("[data-cash-pay]")).toBeTruthy();
@@ -194,7 +198,9 @@ it.each(["sent", "lost", "refused", "print"])(
     if (answer === "refused") {
       const paid = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
       const delivery = () => paid.querySelector<HTMLElement>("[data-paid-delivery]");
-      await expect.poll(() => delivery()?.textContent).toContain("Receipt not sent");
+      await expect
+        .poll(() => delivery()?.textContent)
+        .toContain("This receipt is already waiting for delivery.");
       await userEvent.click(delivery()!);
       await expect
         .poll(() => paid.querySelector("[data-test=delivery-refused]")?.textContent)
@@ -204,16 +210,26 @@ it.each(["sent", "lost", "refused", "print"])(
   },
 );
 
-it.each(["bill.allocation_changed", "another bill"])(
-  "forgets the guest's receipt address after %s",
+it.each(["bill.allocation_changed", "payment_failed", "card_network", "another bill"] as const)(
+  "keeps the address only for the same bill after a refusal or switch (%s)",
   async (reason) => {
     const root = await pay();
     const sheet = root.host as TillBillPayDialog;
     await userEvent.click(segmentedButton(root, ways, "email")!);
     await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
     if (reason === "another bill") sheet.balance = balanceOf({ workingOrderId: "wo-5" });
-    else sheet.refusal = { code: reason };
+    else
+      sheet.refusal =
+        reason === "payment_failed"
+          ? cardRefusal("failed", true)
+          : reason === "card_network"
+            ? cardRefusal("network_unavailable", false)
+            : { code: reason };
     await sheet.updateComplete;
+    if (reason !== "another bill") {
+      expect(address(root)?.shadowRoot?.querySelector("input")?.value).toBe("ana@example.org");
+      return;
+    }
     expect(segmentedButton(root, ways, "print")?.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(segmentedButton(root, ways, "email")!);
     expect(address(root)!.shadowRoot!.querySelector("input")!.value).toBe("");
@@ -405,7 +421,15 @@ it.each(["settled balance", "refused Cash"])(
     const requestEmailDelivery = vi.fn().mockResolvedValue({});
     const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
     const takeBillPayment = vi.fn(async (_id: string, request: { submissionId: string }) => {
-      if (reason === "refused Cash") throw { code: "storage.disk_full", status: 409 };
+      if (reason === "refused Cash") {
+        if (takeBillPayment.mock.calls.length === 1)
+          throw { code: "storage.disk_full", status: 409 };
+        return takenOf(
+          { applied: "120.00", tendered: "120.00", change: "0.00" },
+          { status: "settled", received: "120.00" },
+          invoiceOf("120.00"),
+        );
+      }
       const payment = paymentOf({
         submissionId: request.submissionId,
         applied: "120.00",
@@ -436,12 +460,13 @@ it.each(["settled balance", "refused Cash"])(
     await takeCash(el, { tendered: "120" });
     if (reason === "refused Cash") {
       await expect.poll(() => dialog(el)?.refusal?.code).toBe("storage.disk_full");
-      expect(segmentedButton(root, ways, "print")?.getAttribute("aria-checked")).toBe("true");
-      return;
+      expect(root.querySelector("[data-cash-pay]")).toBeTruthy();
+      await pressCashFoot(dialog(el)!);
     }
     await expect
       .poll(() => getReceiptPrintStatus.mock.calls.length, { timeout: 10000 })
       .toBeGreaterThan(0);
+    await expect.poll(() => requestEmailDelivery.mock.calls.length).toBe(1);
     expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
       "wo-4",
       "ana@example.org",
@@ -553,4 +578,39 @@ it("tries the options read once more after a lost reply", async () => {
   });
   await expect.poll(() => segmentedButton(dialog(el)!.shadowRoot!, ways, "email")).toBeTruthy();
   expect(options).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the cursor in the address when turning the phone", async () => {
+  const root = await pay();
+  await userEvent.click(segmentedButton(root, ways, "email")!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana");
+  await page.viewport(844, 390);
+  await expect
+    .poll(() => root.querySelector(ways)!.getBoundingClientRect().right)
+    .toBeLessThan(430);
+  expect(address(root)?.shadowRoot?.activeElement?.tagName).toBe("INPUT");
+});
+it("keeps the other card button focused when Defer becomes available", async () => {
+  const root = await pay({ takesManualCard: true });
+  const button = root.querySelector<HTMLElement>("[data-quiet-pay-manual]")!;
+  button.focus();
+  expect(root.activeElement).toBe(button);
+  const sheet = root.host as TillBillPayDialog;
+  sheet.deferredOffered = { state: "offered" };
+  await sheet.updateComplete;
+  expect(root.activeElement).toBe(button);
+});
+
+it("keeps the sideways links on one line and the bar still when Email opens", async () => {
+  await page.viewport(844, 390);
+  const root = await pay({ takesManualCard: true, deferredOffered: { state: "offered" } });
+  const top = () => root.querySelector(ways)!.getBoundingClientRect().top;
+  const before = top();
+  await userEvent.click(segmentedButton(root, ways, "email")!);
+  expect.soft(top()).toBeCloseTo(before, 0);
+  for (const button of root.querySelectorAll(".pay-links wt-button")) {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    expect.soft(range.getClientRects().length).toBe(1);
+  }
 });

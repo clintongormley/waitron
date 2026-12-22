@@ -46,20 +46,6 @@ export class PayDelivery {
       : undefined;
   }
 
-  refused() {
-    if (
-      this.pay.refusal?.code === "declined" ||
-      this.pay.refusal?.code === "unread" ||
-      !this.pay.refusal ||
-      this.pay.confirmationLocked ||
-      this.pay.taken?.pending
-    )
-      return false;
-    const chosen = !!this.recipient;
-    this.clear();
-    return chosen;
-  }
-
   get visible() {
     return this.#mode !== "hidden";
   }

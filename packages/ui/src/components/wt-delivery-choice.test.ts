@@ -10,11 +10,12 @@ afterEach(cleanup);
 it.each(["light", "dark"] as const)("offers email without a printer list in %s", async (theme) => {
   const root = await mountThemed("<div></div>", theme);
   const choose = vi.fn();
-  const draw = (medium: string) =>
+  const draw = (medium: string, emailOptional = false) =>
     render(
       deliveryChoice({
         labels,
         medium,
+        emailOptional,
         email: "ana@example.org",
         emailError: "",
         showWays: true,
@@ -36,4 +37,7 @@ it.each(["light", "dark"] as const)("offers email without a printer list in %s",
   expect(input.value).toBe("ana@example.org");
   expect(input.required).toBe(true);
   await expectNoA11yViolations(host);
+  draw("email", true);
+  await input.updateComplete;
+  expect(input.required).toBe(false);
 });

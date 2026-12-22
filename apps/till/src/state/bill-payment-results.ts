@@ -708,7 +708,6 @@ export class BillPaymentResults {
   }
 
   #paymentSends = new Map<string, number>();
-
   async #showSettledTicket(
     billId: string,
     open: BillPaying,
@@ -808,6 +807,7 @@ export class BillPaymentResults {
       open.expectedEdit,
       quote?.revisions ?? (open.surface === "table" ? this.app.billRevisions() : {}),
     );
+    // A tap while the card is out can change the phone’s reader before the answer.
     const ready = this.app.handheldMode()
       ? readyPayReader(this.app.deviceEquipment(), this.app.fixedPayReader())
       : null;
@@ -823,7 +823,7 @@ export class BillPaymentResults {
     const keyed = submissionFor(open.billId, body, previous ?? null);
     const submission: PendingBillPayment =
       keyed === previous
-        ? previous
+        ? { ...previous, onReceipt }
         : {
             ...keyed,
             onReceipt,

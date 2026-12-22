@@ -132,7 +132,6 @@ export function deliveryWords(
     if (attempt.status === "sent") return t("paid.receipt_emailed");
     if (attempt.status === "sending" || attempt.status === "queued")
       return t("paid.receipt_sending");
-    if (attempt.status === "failed" && !mayHaveArrived) return t("paid.receipt_not_sent");
   }
   if (attempt.medium === "receipt") return undefined;
   const hold = attempt.printerHold;

@@ -119,6 +119,17 @@ interface TillDocumentDeliveryCallbacks {
   invoiceDeliveriesRead(): void;
 }
 
+function recordOwedFailure(error: unknown) {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  diag.record(
+    "warn",
+    "receipt.owed_request_failed",
+    typeof code === "string"
+      ? { code }
+      : { errorType: error instanceof Error ? error.name : "Unknown" },
+  );
+}
+
 export class TillDocumentDelivery {
   readonly #view: DocumentDeliveryView = {
     originalReceiptAvailable: false,
@@ -306,26 +317,14 @@ export class TillDocumentDelivery {
       billId,
       this.callbacks.operatorSession(),
     );
-    if (email) return email.catch(() => undefined);
+    if (email) return email.catch(recordOwedFailure);
     if (!this.callbacks.mayPrintReceipt()) return;
     if (!signedIn) {
       const api = this.callbacks.api();
       const owed = this.#betweenShifts.get(api) ?? new Set<string>();
       this.#betweenShifts.set(api, owed.add(billId));
     }
-    return this.callbacks
-      .api()
-      .printReceipt(billId, { ifOwed: true })
-      .catch((error: unknown) => {
-        const code = (error as { code?: unknown } | null | undefined)?.code;
-        diag.record(
-          "warn",
-          "receipt.owed_request_failed",
-          typeof code === "string"
-            ? { code }
-            : { errorType: error instanceof Error ? error.name : "Unknown" },
-        );
-      });
+    return this.callbacks.api().printReceipt(billId, { ifOwed: true }).catch(recordOwedFailure);
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
