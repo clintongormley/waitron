@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { formatMoney } from "@waitron/shared";
@@ -312,6 +312,8 @@ describe("the overpaid refund's main button names only the amount", () => {
     });
 
   it("caps the refund at the chosen destination and shows the unpaid balance", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 640);
     const cash = paymentOf({ id: "cash-1", applied: "30.00" });
     const reader = { ...card, applied: "17.00", cardLast4: "4242" };
     const el = await mount({
@@ -343,6 +345,13 @@ describe("the overpaid refund's main button names only the amount", () => {
     expect(el.payment.id).toBe(reader.id);
     expect(continueText(el)).toBe("Refund €17.00");
     expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
+    await expect
+      .poll(() => root(el).querySelector("[data-refund-continue]")!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(window.innerHeight);
+    await measured();
+    const remainder = root(el).querySelector("[data-left]")!.getBoundingClientRect();
+    const button = root(el).querySelector("[data-refund-continue]")!.getBoundingClientRect();
+    expect(remainder.bottom).toBeLessThan(button.top);
     await click(el, "[data-refund-continue]");
     expect(asks).toEqual([
       { appliedAmount: "17.00", tipAmount: "0.00", reason: "Overpaid", overpaid: true },

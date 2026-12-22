@@ -210,6 +210,7 @@ export class TillBillRefundDialog extends LitElement {
       }
 
       [data-left] {
+        margin: 0 0 var(--wt-space-2);
         text-align: center;
       }
 
@@ -803,18 +804,18 @@ export class TillBillRefundDialog extends LitElement {
     }
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
-    ${this.overpaid ? nothing : amount?.field}${amount?.pad}
-    ${
-      this.overpaid?.destinations &&
-      giving &&
-      compareDecimal(decimal(giving), decimal(this.overpaid.excess)) < 0
-        ? html`<p class="muted" data-left>
-            ${fill(t("give_back.uw_left"), { amount: this.#money(subtractDecimal(decimal(this.overpaid.excess), decimal(giving))) })}
-          </p>`
-        : nothing
-    }`;
-    const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}
-      >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
+    ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
+    const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
+      ${
+        this.overpaid?.destinations &&
+        giving &&
+        compareDecimal(decimal(giving), decimal(this.overpaid.excess)) < 0
+          ? html`<p slot="above" class="muted" data-left>
+              ${fill(t("give_back.uw_left"), { amount: this.#money(subtractDecimal(decimal(this.overpaid.excess), decimal(giving))) })}
+            </p>`
+          : nothing
+      }
+      ${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
       <wt-button
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
