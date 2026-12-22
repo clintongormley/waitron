@@ -1,4 +1,4 @@
-import { and, count, eq, exists, inArray, isNull, not, sql } from "drizzle-orm";
+import { and, count, eq, exists, gt, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
@@ -28,7 +28,7 @@ import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advan
 import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
-import { partPaymentTenders } from "./bill-payment-settlement.js";
+import { partPaymentTenders, settleEmptyBill } from "./bill-payment-settlement.js";
 import { readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
@@ -48,7 +48,7 @@ import {
 } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
-import { markOrderPlaced } from "./working-order-counter.js";
+import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
 import {
   issueUnpaidInvoice,
   priceForIssuance,
@@ -74,6 +74,7 @@ const MONEY_MOVING: ReadonlySet<string> = new Set([
 
 export type CloseOfDayOutcome =
   | { kind: "issued"; saleId: string }
+  | { kind: "closed_empty" }
   | { kind: "not_due" }
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
@@ -93,9 +94,9 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 }
 
 /**
- * Issue one table bill's ticket at the end of the business day, for its whole total, paid or not,
+ * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but printing no receipt and sending nothing to the kitchen: with no staged
- * delivery it is recorded as not delivered. The ticket names the person who seated the table. A
+ * delivery it is recorded as not delivered. Counter orders use the last received payment’s operator. A
  * refusal from the issue path throws, for the caller's transaction to roll back.
  */
 export async function issueBillAtClose(
@@ -109,6 +110,7 @@ export async function issueBillAtClose(
   if (bill === undefined) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
+  const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
   let invoice: PricedInvoice;
   let overpaid: boolean;
   try {
@@ -126,6 +128,8 @@ export async function issueBillAtClose(
     const owed = stillOwedOf(paid, billId, figures.due);
     const standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
+    if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
+      return { kind: "not_due" };
     if (standing === "nothing_owed") return { kind: "left_open", reason: "owes_nothing" };
     overpaid = standing === "overpaid";
     if (overpaid) {
@@ -136,6 +140,11 @@ export async function issueBillAtClose(
           .update(billPayments)
           .set({ applied: row.applied - cents, held: cents })
           .where(eq(billPayments.id, row.id));
+      }
+      if (bill.lines === 0) {
+        await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
+        await finishOverpaid(tx, cfg, billId, bill);
+        return { kind: "closed_empty" };
       }
     }
 
@@ -165,50 +174,91 @@ export async function issueBillAtClose(
       tx,
       { workingOrderId: billId, saleId, paid: true, paidInFull: true },
       tenders,
-      new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1),
+      settledAt,
       deps.log,
     );
-    const family = await partyFamily(tx, bill.partyId);
-    const { bills, owes } = await readFamilyOwing(tx, family, billId);
-    if (!owes && bills.every((b) => b.status === "settled" || b.status === "abandoned")) {
-      const edits = [];
-      for (const b of bills) edits.push(await readBillEditState(tx, b.id));
-      await closeParty(tx, bill.partyId, [], bill.openedBy, undefined, edits);
-      await handOverFinishedBills(tx, bill.partyId);
-    }
+    await finishOverpaid(tx, cfg, billId, bill);
   } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
-  await bumpPartyRevision(tx, bill.partyId);
+  if (!overpaid && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };
 }
 
-/** The bill the close considers once its business day is over: a table bill with lines and a
- * trusted opening time, not cancelled, that no restore or emergency switch left for staff. */
+async function finishOverpaid(
+  tx: Transaction,
+  cfg: SaleOriginConfig,
+  billId: string,
+  bill: { partyId: string | null; openedBy: string; kitchenTicketed: boolean },
+) {
+  if (bill.partyId === null) {
+    if (bill.kitchenTicketed) await handOverOrder(tx, cfg, billId);
+    return;
+  }
+  const family = await partyFamily(tx, bill.partyId);
+  const { bills, owes } = await readFamilyOwing(tx, family, billId);
+  if (!owes && bills.every((b) => b.status === "settled" || b.status === "abandoned")) {
+    const edits = [];
+    for (const b of bills) edits.push(await readBillEditState(tx, b.id));
+    await closeParty(tx, bill.partyId, [], bill.openedBy, undefined, edits);
+    await handOverFinishedBills(tx, bill.partyId);
+  }
+  await bumpPartyRevision(tx, bill.partyId);
+}
+
+function closeCandidate(tx: Transaction) {
+  return and(
+    inArray(workingOrders.status, ["open", "placed"]),
+    eq(workingOrders.beforeRestore, false),
+    not(CANCELLED),
+    or(
+      and(
+        isNotNull(workingOrders.partyId),
+        exists(
+          tx
+            .select({ id: workingOrderLines.id })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
+        ),
+      ),
+      exists(
+        tx
+          .select({ id: billPayments.id })
+          .from(billPayments)
+          .where(
+            and(
+              eq(billPayments.workingOrderId, workingOrders.id),
+              eq(billPayments.state, "received"),
+              gt(billPayments.applied, 0),
+            ),
+          ),
+      ),
+    ),
+  );
+}
+
 async function readCloseableBill(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       openedAt: workingOrders.trustedOpenedAt,
-      openedBy: parties.openedBy,
+      kitchenTicketed: workingOrders.kitchenTicketed,
+      openedBy: sql<string>`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
+        where ${billPayments.workingOrderId} = ${workingOrders.id} and ${billPayments.state} = 'received'
+        order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
       lines: count(workingOrderLines.id),
     })
     .from(workingOrders)
-    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
-    .where(
-      and(
-        eq(workingOrders.id, billId),
-        inArray(workingOrders.status, ["open", "placed"]),
-        eq(workingOrders.beforeRestore, false),
-        not(CANCELLED),
-      ),
-    )
+    .where(and(eq(workingOrders.id, billId), closeCandidate(tx)))
     .groupBy(workingOrders.id);
-  if (bill === undefined || bill.lines === 0 || bill.openedAt === null) return undefined;
+  if (bill === undefined || bill.openedAt === null) return undefined;
   return {
     status: bill.status,
-    partyId: bill.partyId!,
+    partyId: bill.partyId,
+    lines: bill.lines,
+    kitchenTicketed: bill.kitchenTicketed,
     openedBy: bill.openedBy,
     openedAt: bill.openedAt,
   };
@@ -246,6 +296,15 @@ export async function closeOfDayEnd(
 ): Promise<string | undefined> {
   const bill = await readCloseableBill(tx, billId);
   if (bill === undefined) return undefined;
+  if (
+    bill.partyId === null &&
+    !(await tx
+      .select({ id: billPayments.id })
+      .from(billPayments)
+      .where(and(eq(billPayments.workingOrderId, billId), gt(billPayments.held, 0)))
+      .get())
+  )
+    return undefined;
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, issuedAt), venueClock };
   if (!(await isDue(tx, billId, bill.openedAt, rule))) return undefined;
@@ -269,26 +328,13 @@ function openedInDueSpan(trustedOpenedAt: string | null, rule: CloseOfDayRule): 
   return trustedOpenedAt !== null && Date.parse(trustedOpenedAt) < rule.dayStartedAt.getTime();
 }
 
-/** Table bills that look due under `rule`; `issueBillAtClose` checks each again in its own
+/** Bills that look due under `rule`; `issueBillAtClose` checks each again in its own
  * transaction. */
 async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]> {
   const rows = await tx
     .select({ id: workingOrders.id, openedAt: workingOrders.trustedOpenedAt })
     .from(workingOrders)
-    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
-    .where(
-      and(
-        inArray(workingOrders.status, ["open", "placed"]),
-        eq(workingOrders.beforeRestore, false),
-        not(CANCELLED),
-        exists(
-          tx
-            .select({ id: workingOrderLines.id })
-            .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
-        ),
-      ),
-    )
+    .where(closeCandidate(tx))
     .orderBy(sql`${workingOrders}.rowid`);
   const issuedSales = await readIssuedSales(
     tx,
@@ -344,7 +390,7 @@ export interface CloseOfDayJobDeps extends CloseOfDayDeps {
 const LOOK_MS = 60_000;
 
 /**
- * Each minute, issues through `issueBillAtClose` the table bills still open after the business day
+ * Each minute, issues through `issueBillAtClose` the eligible bills still open after the business day
  * they were opened in ended. The bill query runs on the first look, once a day's end has passed
  * since the last, when the clock gate lets go, and after a look that left work for later.
  */

@@ -127,6 +127,16 @@ async function addGuestCash(
   });
 }
 
+it("keeps the cash in the waiter’s float when day close sets the excess aside", async () => {
+  const floatId = await openFloat();
+  await addGuestCash(floatId, "overpaid", 6000, 100);
+  await fx.db
+    .update(billPayments)
+    .set({ applied: 5000, held: 1000 })
+    .where(eq(billPayments.submissionId, "overpaid"));
+  expect(await summaryOf(floatId)).toMatchObject({ guestCash: "61.00", expected: "111.00" });
+});
+
 it("opens a float on the first withdrawal, adds to it on the next and replays a repeated submission", async () => {
   const prepare = vi.fn(noPrepare);
   const { floatId } = await withdraw(

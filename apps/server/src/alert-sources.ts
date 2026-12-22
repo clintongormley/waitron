@@ -90,6 +90,7 @@ import type { SpareFollowFacts } from "./spare-follow.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
 import { excessRefunds, undecidedPayments } from "./closed-bill-money.js";
 import { readBillExcess } from "./bill-payment-rows.js";
+import { refusalOrderName } from "./current-order-label.js";
 import { readPartyTables } from "./orders-list.js";
 import type { TtlCache } from "./ttl-cache.js";
 import "./errors.js";
@@ -1180,6 +1181,8 @@ export function overpaidBillAlertSource(): AlertSource {
         .select({
           id: workingOrders.id,
           partyId: parties.id,
+          orderNumber: workingOrders.orderNumber,
+          label: workingOrders.label,
           tableNames: parties.tableNames,
           status: workingOrders.status,
           openedAt: workingOrders.trustedOpenedAt,
@@ -1188,7 +1191,7 @@ export function overpaidBillAlertSource(): AlertSource {
           source: sales.source,
         })
         .from(workingOrders)
-        .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+        .leftJoin(parties, eq(parties.id, workingOrders.partyId))
         .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
         .where(
           and(
@@ -1215,12 +1218,15 @@ export function overpaidBillAlertSource(): AlertSource {
         );
       const tables = await readPartyTables(
         tx,
-        bills.map((bill) => bill.partyId),
+        bills.flatMap((bill) => (bill.partyId === null ? [] : [bill.partyId])),
         { currentOnly: true },
       );
       const alerts: OngoingAlert[] = [];
       for (const bill of bills) {
-        const table = partyTablesName(bill.tableNames ?? tables.get(bill.partyId) ?? []);
+        const table =
+          bill.partyId === null
+            ? bill.label || refusalOrderName(bill.orderNumber, undefined)
+            : partyTablesName(bill.tableNames ?? tables.get(bill.partyId) ?? []);
         if (table === "") continue;
         const excess =
           bill.status === "settled"

@@ -41,7 +41,7 @@ export async function waiterFloatSummary(
     .orderBy(asc(drawerEntries.recordedAt), asc(drawerEntries.id));
   const [payments] = await tx
     .select({
-      cash: sql<string>`cast(coalesce(sum(${billPayments.applied} + ${billPayments.tip}), 0) as text)`,
+      cash: sql<string>`cast(coalesce(sum(${billPayments.applied} + ${billPayments.held} + ${billPayments.tip}), 0) as text)`,
       total: count(),
     })
     .from(billPayments)

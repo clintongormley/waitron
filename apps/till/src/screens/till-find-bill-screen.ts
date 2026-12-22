@@ -8,7 +8,7 @@ import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-
 import type { RefundSubmission } from "../state/bill-payment.js";
 import { giveBackStyles } from "../widgets/give-back-styles.js";
 import { type RefundEnding } from "../widgets/give-back-result.js";
-import { tipSheet, TipRefund } from "./find-tip-sheet.js";
+import { tipActionStyles, tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
@@ -169,18 +169,7 @@ export class TillFindBillScreen extends LitElement {
         margin-block-start: 0;
         padding-block-start: 0;
       }
-      .tip-actions {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      .tip-actions .bill-money-actions {
-        display: grid;
-        justify-content: stretch;
-      }
-      .tip-actions wt-button {
-        --wt-tap-min: var(--wt-form-actions-button-height, inherit);
-        --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
-      }
+      ${tipActionStyles}
       .tip-permission {
         text-wrap: balance;
         text-align: center;

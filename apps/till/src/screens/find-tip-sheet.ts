@@ -2,7 +2,7 @@ import { overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formMessage } from "@waitron/ui";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
   formatBusinessDate,
@@ -570,3 +570,18 @@ function tipHistory(
     });
   return html`${lines}${isZeroDecimal(decimal(pending)) ? nothing : html`<p>${fill(t("bill_pay.refund_waiting"), { amount: money(pending) })}</p>`}`;
 }
+
+export const tipActionStyles = css`
+  .tip-actions {
+    display: grid;
+    gap: var(--wt-space-3);
+  }
+  .tip-actions .bill-money-actions {
+    display: grid;
+    justify-content: stretch;
+  }
+  .tip-actions wt-button {
+    --wt-tap-min: var(--wt-form-actions-button-height, inherit);
+    --wt-action-font-size: var(--wt-form-actions-button-font-size, inherit);
+  }
+`;

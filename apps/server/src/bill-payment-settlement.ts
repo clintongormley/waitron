@@ -351,6 +351,25 @@ export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
     }));
 }
 
+export async function settleEmptyBill(
+  tx: Transaction,
+  workingOrderId: string,
+  settledAt: string,
+  paid: boolean,
+  log: TillSaleDeps["log"],
+): Promise<void> {
+  await tx
+    .update(workingOrders)
+    .set({ status: "settled", unplaced: false, settledAt: settledAt })
+    .where(eq(workingOrders.id, workingOrderId));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
+  await clearBillRequestIfPaid(tx, workingOrderId, log, {
+    at: settledAt,
+    paid,
+    paidInFull: true,
+  });
+}
+
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
  * `datedByLatestAcceptance` is for a bill completed after its payments were taken: the meal ended by the moment the last of those still holding
  * money was accepted, or by `mealEndedBy` if earlier. */
@@ -452,16 +471,7 @@ async function issueOrSettleWhenFullyPaid(
     !crediting &&
     !(await hasStoredLines(tx, workingOrderId))
   ) {
-    await tx
-      .update(workingOrders)
-      .set({ status: "settled", unplaced: false, settledAt: options.keptAt })
-      .where(eq(workingOrders.id, workingOrderId));
-    await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
-    await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
-      at: options.keptAt,
-      paid,
-      paidInFull: true,
-    });
+    await settleEmptyBill(tx, workingOrderId, options.keptAt, paid, deps.log);
     return { invoice: null, figures };
   }
 
