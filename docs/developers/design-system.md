@@ -620,6 +620,10 @@ picker’s `openDay` callback. The browser handles opening the link in another t
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline
 day link as the picker. A plain click still emits `hours-day`. Opening in place or using browser
 history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
+On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
+`workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw
+each day row and **Fix my hours** as links. A plain click still emits `hours-day`, `fix-entry` or
+`attendance-edit`. Without them, as on the till, they are buttons.
 `scripts/read-error-retry.test.ts` checks for direct retry controls in Till and Dashboard markup and
 Dashboard modules, including common retry translation keys. Its opening comment lists the forms
 it misses.

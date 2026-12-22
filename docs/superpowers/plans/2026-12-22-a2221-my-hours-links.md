@@ -19,7 +19,7 @@ Throwaway builds on `caccf4b0f2` and `e24c374dd3` were run on 22 December 2026 a
 ## Reuse search
 
 - `rg "hoursDayAddress|hoursTimesEditor|clearedDayAddress"`: Hours already writes `day/<date>/edit/times`. **Used:** the same words and constants, with `clearedDayAddress` unchanged. **Not used:** `ManagerDayEditor` and Hours' restore code, which choose a person and a request.
-- `rg "ItemAddress|DialogEntryHistory|ChildEditorAddress"`: **used:** `ItemAddress` for the day and the question, `DialogEntryHistory` for the edit word, as Hours does. **Not used:** `ChildEditorAddress`, which needs the field name and the address word to be the same.
+- `rg "ItemAddress|DialogEntryHistory|ChildEditorAddress"`: **used:** `ItemAddress` for the day, `DialogEntryHistory` for the question and the edit word, because closing them after a save needs `owns`. **Not used:** `ChildEditorAddress`, which needs the field name and the address word to be the same.
 - `rg "itemEditLink|pressLinkOnSpace|leftToBrowser"`: all **used**. `itemEditLink` is **extended** with `data.day` and `data.fix`, which the rows carry today.
 - `rg "dayHref"`: `hours-record.ts` takes `dayHref(date)`. **Used:** the same property name.
 - `rg "blocksNavigation"`: **used** as on Menus: Back does nothing while a change is sending.
@@ -54,6 +54,7 @@ The till draws the same rows, day window and questions. Each shared piece gets o
 - **Fix my hours on a day already waiting for a manager** (run): the day opens and shows the waiting request; the edit word goes.
 - **Failed read** (run): the address stays, and Try again opens what it names.
 - **Another person signs in** (read): the page starts again and opens their own day at that address.
+- **A live update while a question's day loads** (run): if the question is still open, the day is read again and Fix my hours opens. If it was answered elsewhere, Check your times closes and the red box says "This question no longer needs an answer."
 - **Known limit** (read): a link to someone else's question also says "This question no longer needs an answer.", even if that person has not answered it. The page holds only the signed-in person's questions, and saying more would reveal another person's.
 - **Focus** (run): Close and Back return to the day's row, or the page heading if that day has no row. Closing Fix my hours returns to its button. Today Cancel leaves focus on **Close** instead, because Fix my hours is disabled at that moment.
 
@@ -78,9 +79,9 @@ Write each test, see it fail for the stated reason, then change the code. Run fr
 8. **Documents.** Update My hours in `docs/developers/shared-pieces.md` (348–376), and add `day` and `fix` to `itemEditLink`'s `data` there (278) and in `docs/developers/design-system.md` (480–484). Add one sentence after "Select a day to review it…" under `{#hours}` in each `staff.md`:
    - en: Ctrl-click a day or **Fix my hours** (Cmd-click on a Mac) to open it in a new tab.
    - es: Para abrir un día o **Corregir mis horas** en otra pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic.
-   - ca: Fes Ctrl+clic a un dia o a **Corregeix les meves hores** (Ordre+clic en un Mac) per obrir-lo en una pestanya nova.
-   - ca-ES-valencia: Fes Ctrl+clic en un dia o en **Corregix les meues hores** (Ordre+clic en un Mac) per a obrir-lo en una pestanya nova.
-   - gl: Preme con Ctrl (Comando nun Mac) nun día ou en **Corrixe as miñas horas** para abrilo noutra lapela.
+   - ca: Fes Ctrl-clic a un dia o a **Corregeix les meves hores** (Cmd-clic en un Mac) per obrir-lo en una pestanya nova.
+   - ca-ES-valencia: Fes Ctrl-clic en un dia o en **Corregix les meues hores** (Cmd-clic en un Mac) per a obrir-lo en una pestanya nova.
+   - gl: Preme Ctrl e fai clic nun día ou en **Corrixe as miñas horas** (Cmd e un clic nun Mac) para abrilo noutra lapela.
 9. **Close A1844.** Delete its section in `docs/backlog/dashboard.md` and its entry in `docs/backlog.md`; no count names it. In `.claude/rules/ui.md:64-66`, drop the link to the backlog and keep the spec. The other citations (DESIGN.md, `design-decisions.md`, test names) do not point at the entry, and the decisions are in the spec, so nothing moves.
 
 Then run `dashboard-app.attendance.test.ts`, `navigation.test.ts`, `my-hours-panel*`, `item-edit-link.test.ts`, the workforce `src/hours-ui` tests, the till's `till-app.hours*` and `till-app.attendance*`, `guide-content.test.ts` from `apps/server`, `scripts/product-file-size.test.ts` and `scripts/claude-md-pointers.test.ts` from the root, and typecheck `ui`, `workforce`, `dashboard` and `till`.
