@@ -5,6 +5,11 @@ export const EMAIL_CHANGED_WORDS = {
     text: (actor: string, venue: string, when: string) =>
       `${actor} changed the email address you sign in with at ${venue} on ${when}. Messages for your account now go to the new address.`,
   },
+  "gl-ES": {
+    subject: "Cambiou o teu correo de acceso",
+    text: (actor: string, venue: string, when: string) =>
+      `${actor} cambiou o correo co que accedes a ${venue} o ${when}. Agora as mensaxes da túa conta envíanse ao novo enderezo.`,
+  },
   es: {
     subject: "Se cambió tu correo de acceso",
     text: (actor: string, venue: string, when: string) =>

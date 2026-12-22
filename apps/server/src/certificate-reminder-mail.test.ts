@@ -171,9 +171,29 @@ it("expires a refused urgent reminder at the end of its local day", async () => 
 });
 
 it.each([
-  [warning, "2026-08-26T22:00:00.000Z", { stage: "due", date: "2026-10-25", daysLeft: 60 }],
-  ["2026-10-24T23:00:00Z", "2026-10-25T23:00:00.000Z", { stage: "expired", date: "2026-10-25" }],
-])("sends the certificate facts through Cloud at %s", async (at, expiresAt, facts) => {
+  [
+    warning,
+    "2026-08-26T22:00:00.000Z",
+    { stage: "due", date: "2026-10-25", daysLeft: 60 },
+    "es-ES",
+  ],
+  [
+    warning,
+    "2026-08-26T22:00:00.000Z",
+    { stage: "due", date: "2026-10-25", daysLeft: 60 },
+    "gl-ES",
+  ],
+  [
+    "2026-10-24T23:00:00Z",
+    "2026-10-25T23:00:00.000Z",
+    { stage: "expired", date: "2026-10-25" },
+    "es-ES",
+  ],
+] as const)("Cloud certificate %s %s %j %s", async (at, expiresAt, facts, locale) => {
+  await suite.db
+    .update(persons)
+    .set(withFoldedPersonChanges({ locale }))
+    .where(eq(persons.id, personId));
   now = new Date(at);
   expect(await queue(true)).toEqual({ processed: true });
   const sendCloudEmail = vi.fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>(async () => ({
@@ -256,3 +276,18 @@ it.each(["venue@example.test", { name: "Harbour Kitchen", address: "venue@exampl
     }
   },
 );
+
+it.each([
+  ["gl-ES", "ca-ES", "O certificado da AEAT caduca o 25 out. 2026"],
+  [null, "ca-ES-valencia", "El certificat de l’AEAT caduca el 25 d’oct. 2026"],
+  ["ca-ES", "gl-ES", "El certificat de l’AEAT caduca el 25 d’oct. 2026"],
+  [null, "gl-ES", "O certificado da AEAT caduca o 25 out. 2026"],
+] as const)("sends in %s with venue fallback %s", async (locale, venueLanguage, subject) => {
+  await queue();
+  await suite.db
+    .update(persons)
+    .set(withFoldedPersonChanges({ locale }))
+    .where(eq(persons.id, personId));
+  await pass({ owners: [certificateReminderMail({ seat, nodeId, venueLanguage })] });
+  expect(send).toHaveBeenCalledExactlyOnceWith(smtp, expect.objectContaining({ subject }));
+});

@@ -1,6 +1,10 @@
 import { enqueueMail, type Transaction } from "@waitron/db";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
-import { formatAbsoluteDate } from "@waitron/shared";
+import {
+  catalanPrefix,
+  formatAbsoluteDate,
+  type OutputLanguage as Language,
+} from "@waitron/shared";
 import {
   calendarDaysLeft,
   localDate,
@@ -11,10 +15,8 @@ import {
 import { venueTimeZone } from "./certificate-install.js";
 import { latestInstall } from "./certificate-record.js";
 
-type Language = "en" | "es";
-
 const DAY_MS = 86_400_000;
-const DAY_LOCALES: Record<Language, string> = { en: "en-GB", es: "es-ES" };
+const DAY_LOCALES = { en: "en-GB", es: "es-ES" };
 
 function wording(
   language: Language,
@@ -22,6 +24,25 @@ function wording(
   date: string,
   days: number,
 ): { subject: string; text: string } {
+  if (language === "gl-ES") {
+    const subject = `O certificado da AEAT ${expired ? "caducou" : "caduca"} o ${date}`;
+    return {
+      subject,
+      text: expired
+        ? `${subject}. As vendas continúan, pero os rexistros fiscais quedan en espera ata que instales un novo certificado en Axustes do local.`
+        : `${subject}, dentro de ${days} ${days === 1 ? "día" : "días"}. Instala o novo certificado en Axustes do local antes desa data ou os rexistros fiscais quedarán en espera.`,
+    };
+  }
+  if (language === "ca-ES" || language === "ca-ES-valencia") {
+    const valencian = language === "ca-ES-valencia";
+    const subject = `El certificat de l’AEAT ${expired ? "va caducar" : "caduca"} ${catalanPrefix("el", date)}${date}`;
+    return {
+      subject,
+      text: expired
+        ? `${subject}. Les vendes continuen, però els registres fiscals queden en espera fins que ${valencian ? "n’instal·les" : "n’instal·lis"} un de nou a Ajustos del local.`
+        : `${subject}, ${valencian ? "d’ací" : "d’aquí"} a ${days} ${days === 1 ? "dia" : "dies"}. Instal·la el nou certificat a Ajustos del local abans ${valencian ? "d’esta" : "d’aquesta"} data o els registres fiscals quedaran en espera.`,
+    };
+  }
   if (expired) {
     return language === "es"
       ? {
@@ -108,7 +129,15 @@ export function wordReminder({
     ? now.getTime() + DAY_MS
     : Math.min(validUntil.getTime(), Date.parse(nextLocalMidnight(now, timeZone)));
   return {
-    ...wording(language, expired, formatAbsoluteDate(date, DAY_LOCALES[language]), days),
+    ...wording(
+      language,
+      expired,
+      formatAbsoluteDate(
+        date,
+        language === "en" || language === "es" ? DAY_LOCALES[language] : language,
+      ),
+      days,
+    ),
     notice: {
       language,
       timeZone,

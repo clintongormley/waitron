@@ -208,3 +208,59 @@ describe("wordReminder", () => {
     });
   });
 });
+
+it.each([
+  [
+    "ca-ES",
+    "El certificat de l’AEAT caduca l’11 d’oct. 2026",
+    "d’aquí a 1 dia",
+    "d’aquí a 2 dies",
+    "n’instal·lis",
+    "va caducar l’11 d’oct. 2026",
+  ],
+  [
+    "ca-ES-valencia",
+    "El certificat de l’AEAT caduca l’11 d’oct. 2026",
+    "d’ací a 1 dia",
+    "d’ací a 2 dies",
+    "n’instal·les",
+    "va caducar l’11 d’oct. 2026",
+  ],
+  [
+    "gl-ES",
+    "O certificado da AEAT caduca o 11 out. 2026",
+    "dentro de 1 día",
+    "dentro de 2 días",
+    "instales",
+    "caducou o 11 out. 2026",
+  ],
+] as const)(
+  "words due and expired notices in %s",
+  (language, subject, remaining, plural, installVerb, expired) => {
+    const params = { timeZone: "Europe/Madrid", validUntil: "2026-10-11T08:00:00Z" };
+    const due = wordReminder({
+      language,
+      params: { ...params, stage: "urgent" },
+      now: new Date("2026-10-10T12:00:00Z"),
+    });
+    expect(due.subject).toBe(subject);
+    expect(due.text).toContain(remaining);
+    const earlier = wordReminder({
+      language,
+      params: { ...params, stage: "urgent" },
+      now: new Date("2026-10-09T12:00:00Z"),
+    });
+    expect(earlier.text).toContain(plural);
+    const page = language === "gl-ES" ? "Axustes do local" : "Ajustos del local";
+    expect.soft(due.text).toContain(page);
+    const past = wordReminder({
+      language,
+      params: { ...params, stage: "expired" },
+      now: new Date("2026-10-12T12:00:00Z"),
+    });
+    expect(past.subject).toContain(expired);
+    expect(past.text).toContain(expired);
+    expect(past.text).toContain(page);
+    expect(past.text).toContain(installVerb);
+  },
+);

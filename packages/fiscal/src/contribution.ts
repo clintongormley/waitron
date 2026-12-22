@@ -1,6 +1,6 @@
 import type { KeyRing } from "@waitron/credentials";
 import type { Database, DeploymentEnvironment, Transaction } from "@waitron/db";
-import type { NodeId } from "@waitron/shared";
+import type { NodeId, OutputLanguage } from "@waitron/shared";
 import type { DrainResult, FiscalBackend } from "./backend.js";
 import type { TrustedClock } from "./clock.js";
 
@@ -84,7 +84,7 @@ export interface FiscalCertificateReminder {
   subject: string;
   text: string;
   notice: {
-    language: "en" | "es";
+    language: OutputLanguage;
     timeZone: string;
     expiresAt: string;
     facts: { date: string } & ({ stage: "due"; daysLeft: number } | { stage: "expired" });
@@ -154,7 +154,7 @@ export interface FiscalCertificateSeat {
     current(tx: Transaction, nodeId: string): Promise<string | null>;
     word(input: {
       params: Readonly<Record<string, unknown>>;
-      language: "en" | "es";
+      language: OutputLanguage;
       now: Date;
     }): FiscalCertificateReminder;
   };

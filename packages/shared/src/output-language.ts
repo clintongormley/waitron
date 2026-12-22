@@ -1,4 +1,3 @@
-/** Languages for downloads. Mail and print support a smaller regional set. */
 export const OUTPUT_LANGUAGES = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 
 export type OutputLanguage = (typeof OUTPUT_LANGUAGES)[number];

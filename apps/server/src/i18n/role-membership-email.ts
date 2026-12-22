@@ -18,6 +18,18 @@ export const ROLE_MEMBERSHIP_EMAIL_WORDS = {
         `${actor} removed you from ${role} on ${when}.`,
     },
   },
+  "gl-ES": {
+    added: {
+      subject: (role: string) => `Rol engadido: ${role}`,
+      text: (actor: string, role: string, when: string) =>
+        `${actor} engadiute ao rol ${role} o ${when}.`,
+    },
+    removed: {
+      subject: (role: string) => `Rol retirado: ${role}`,
+      text: (actor: string, role: string, when: string) =>
+        `${actor} retirouche o rol ${role} o ${when}.`,
+    },
+  },
   es: {
     added: {
       subject: (role: string) => `Rol añadido: ${role}`,
