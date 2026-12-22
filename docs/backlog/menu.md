@@ -157,12 +157,6 @@ Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-
 Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-till-design.md) (owner, 2026-10-14); kept so older links resolve.
 
 
-## Translate all: open points from the review of A689's second PR
-
-- **Translate all: open points from the review of A689's second PR.** (3) A variant whose
-  product's staff name is over 500 characters is sent with no product as
-  context, because that product is left out of the job (plan Decisions 9 and 10).
-
 ## Category authoring serialises across the whole database, and nobody has measured what that costs
 
 `withTransaction` admits one write transaction per venue file
@@ -178,11 +172,6 @@ against a real database, and taking the result through the till. **Next action:*
 at the real box with the owner present, alongside **The displays and the printers walked at
 the real box** (_What to work on next_), after the owner is back on 2 November (owner,
 2026-10-17).
-
-## Bundle: Translate all followups
-
-- **Translate all: open points from the review of A689's second PR.**
-  [Detail](menu.md#translate-all-open-points-from-the-review-of-a689s-second-pr)
 
 ## Bundle: Extras list forms
 
