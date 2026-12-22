@@ -724,7 +724,11 @@ export class WtRowActions extends LitElement {
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || !this.#isOpen) return;
-    pressLinkOnSpace(event);
+    // A held Space must finish on the link before focus moves to the next control.
+    if (event.key === " " && event.composedPath()[0] instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -788,6 +792,7 @@ export class WtRowActions extends LitElement {
         popover
         @toggle=${this.onToggle}
         @keydown=${this.onKeydown}
+        @keyup=${pressLinkOnSpace}
         @click=${this.onPopupClick}
       >
         ${

@@ -2902,7 +2902,7 @@ describe("a link entry", () => {
     expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   });
 
-  it("opens a wt-button link once on Space and closes the menu", async () => {
+  it("opens a wt-button link once on held Space and closes the menu", async () => {
     const el = (await mount(
       '<wt-row-actions label="Account"><wt-button href="#hours">My hours</wt-button></wt-row-actions>',
     )) as WtRowActions;
@@ -2911,8 +2911,11 @@ describe("a link entry", () => {
     const clicked = vi.fn((event: Event) => event.preventDefault());
     button.addEventListener("click", clicked);
     el.show();
+    const presses: KeyboardEvent[] = [];
+    button.addEventListener("keydown", (event) => presses.push(event));
     button.focus();
-    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ >2/}");
+    expect(presses.map((event) => event.defaultPrevented)).toEqual([true, true]);
     expect(clicked).toHaveBeenCalledTimes(1);
     expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   });
