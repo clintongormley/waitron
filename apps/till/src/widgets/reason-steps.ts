@@ -22,6 +22,7 @@ export interface ReasonStepView {
   failure?: FailedReadView;
   /** An optional reason ends with No reason, which can be tapped before the reasons have loaded. */
   need: "required" | "optional";
+  currentId?: string;
   /** The row being sent: a reason's id, or null for No reason. */
   sending: { reasonId: string | null } | null;
   /** A reason, or null for No reason. */
@@ -51,6 +52,7 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
     (reason) =>
       html`<wt-answer-row
         data-reason=${reason.id}
+        ?current=${view.currentId === reason.id}
         label=${reason.name}
         description=${view.describe?.(reason) ?? (reason.noteRequired ? t("cancel.few_words") : "")}
         ?chevron=${view.opensStep?.(reason) ?? reason.noteRequired}

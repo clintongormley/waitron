@@ -18,6 +18,8 @@ import {
   type LeaveReason,
   type WtStepSheetDismissReason,
 } from "@waitron/ui";
+import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
+import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { ignoreEarlyPress, noteField, reasonStep, reasonStepHeading } from "./reason-steps.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -51,14 +53,34 @@ export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
     approvalStepStyles,
+    billRefundSheetTitleStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     fieldFeedbackStyles,
     css`
       wt-step-sheet::part(heading) {
+        margin-inline-start: calc(var(--wt-menu-row-padding-start) - var(--wt-space-5));
         padding-inline-start: 0;
       }
+      wt-step-sheet::part(rows) {
+        padding: 0;
+      }
+      wt-step-sheet::part(back) {
+        padding-inline-start: var(--wt-menu-row-padding-start);
+      }
+      .body {
+        padding-inline: var(--wt-space-5);
+      }
+      .note-heading {
+        ${menuSheetHeadingStyles}
+        padding-inline: 0;
+      }
+      wt-menu-row::part(label) {
+        font-weight: var(--wt-font-weight-bold);
+      }
       [data-row-choice] {
+        margin-top: calc(-1 * var(--wt-space-3));
+        --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
         background: transparent;
         color: inherit;
         border: 0;
@@ -89,6 +111,7 @@ export class TillFinishTableDialog extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      .fact,
       .bill,
       [data-preparation],
       [data-removal] {
@@ -522,6 +545,7 @@ export class TillFinishTableDialog extends LitElement {
       loading: this.reasonsLoading,
       failure: this.reasonsFailure,
       need: "required",
+      currentId: this.draft.reasonId,
       sending: null,
       pick: (reason) => {
         if (!reason) return;
@@ -544,7 +568,7 @@ export class TillFinishTableDialog extends LitElement {
       >
         ${
           this.picking === "note"
-            ? html`<p>${t("cancel.few_words")}</p>
+            ? html`<p class="note-heading">${t("cancel.few_words")}</p>
                 ${noteField({
                   note: this.draft.note,
                   busy: locked,
@@ -583,12 +607,13 @@ export class TillFinishTableDialog extends LitElement {
                           >
                             <wt-menu-row
                               chevron
+                              required
                               .label=${t("adjust.reason")}
                               .value=${this.#reason()?.name ?? ""}
                               .description=${reasonError ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
                             ></wt-menu-row>
                           </button>
-                          ${reasonError ? html`<p role="alert" data-reason-error>${reasonError}</p>` : nothing}
+                          ${reasonError ? html`<p role="alert" class="error" data-reason-error>${reasonError}</p>` : nothing}
                         `
                 }
               `
@@ -620,6 +645,8 @@ export class TillFinishTableDialog extends LitElement {
         </wt-foot-button-bar>
       </div>
     `;
+    const showTitle = !this.approval && this.picking !== "reason";
+    const what = `${finishTitle} · ${action}`;
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
@@ -627,14 +654,16 @@ export class TillFinishTableDialog extends LitElement {
       .focusSheet=${this.picking !== "note"}
       .open=${this.active}
       .busy=${this.approval ? this.busy : this.#busy()}
-      .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : finishTitle}
-      .nameDetail=${title}
+      .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : ""}
+      .ariaLabel=${showTitle ? `${finishTitle} ${title}` : null}
+      .nameDetail=${this.approval ? what : title}
       .backLabel=${this.picking === "note" ? `${t("adjust.reason")} · ${this.#reason()?.name}` : this.picking ? t("action.back") : ""}
       .closeLabel=${this.approval || this.picking === "reason" ? "" : t("bill_pay.close")}
       @wt-step-sheet-back=${() => void this.#close("navigation")}
       @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => void this.#close(event.detail.reason)}
     >
-      ${this.approval ? approvalStep({ approval: this.approval, what: `${finishTitle} · ${action}`, busy: this.busy }) : this.picking === "reason" ? list : content}
+      ${showTitle ? html`<h2 class="sheet-title" slot="heading">${finishTitle}</h2>` : nothing}
+      ${this.approval ? approvalStep({ approval: this.approval, what, busy: this.busy }) : this.picking === "reason" ? list : content}
     </wt-step-sheet>`;
   }
 }

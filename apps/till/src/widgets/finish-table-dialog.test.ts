@@ -704,7 +704,8 @@ it("keeps Close at the top and the collection below the main action and message"
   expect(panel.left).toBeGreaterThanOrEqual(0);
   expect(panel.right).toBeLessThanOrEqual(innerWidth);
   const top = root(el).querySelector("wt-step-sheet")!;
-  expect(top.heading).toBe("Finish Terrace 4");
+  expect(top.querySelector("[slot=heading]")?.textContent).toBe("Finish Terrace 4");
+  expect(top.ariaLabel).toBe("Finish Terrace 4 3 dishes not served");
   expect(top.nameDetail).toBe("3 dishes not served");
   el.refusal = "Try again";
   await el.updateComplete;
@@ -1025,7 +1026,9 @@ it("shows the venue default on Reason and keeps it when staff go back without ch
   const el = await mount({ defaultReasonId: "house" });
   const row = () => root(el).querySelector("wt-menu-row");
   expect(row()?.value).toContain("House");
+  expect(row()?.shadowRoot?.querySelector("[data-required]")?.textContent).toBe("*");
   await click(el, "button[data-row-choice]");
+  expect(root(el).querySelector("wt-answer-row")!.current).toBe(true);
   expect(Array.from(root(el).querySelectorAll("wt-answer-row"), (item) => item.label)).toEqual([
     "House",
     "Other",

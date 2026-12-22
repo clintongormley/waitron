@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import "./wt-help-tooltip.js";
 import "./wt-icon.js";
@@ -9,6 +10,7 @@ import "./wt-spinner.js";
 export class WtMenuRow extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         --menu-row-divider: var(--wt-sheet-row-divider-width, 0px);
@@ -114,6 +116,7 @@ export class WtMenuRow extends LitElement {
 
   @property({ type: Boolean, reflect: true }) action = false;
   @property() label = "";
+  @property({ type: Boolean }) required = false;
   @property() description = "";
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
@@ -141,7 +144,7 @@ export class WtMenuRow extends LitElement {
   private renderRow() {
     const leading = html`<slot name="leading"></slot>`;
     const label = html`<span class="label" part="label"
-      >${this.label}${this.description ? html`<small>${this.description}</small>` : nothing}</span
+      >${this.label}${requiredMarker(this.required)}${this.description ? html`<small>${this.description}</small>` : nothing}</span
     >`;
     const marks = this.busy
       ? html`<wt-spinner part="spinner" decorative></wt-spinner>`

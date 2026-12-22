@@ -722,7 +722,7 @@ opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
 Escolle **Cancela e devolve** co total que se devolve ou **Cancela** se mantés todos os cobramentos.
-Con **Pecha** deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
+Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.
 Se xa empezou a preparación do prato, precisas **Aproba descontos**. Se che falta algún destes
