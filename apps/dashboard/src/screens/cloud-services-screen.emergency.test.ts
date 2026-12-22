@@ -342,3 +342,47 @@ it("spaces Print the recovery pack and Open Cloud account apart as an action row
   const apart = sameLine ? second.left - first.right : second.top - first.bottom;
   expect(apart).toBeGreaterThanOrEqual(space - 0.5);
 });
+
+it("names each failed Cloud read separately when the box answers", async () => {
+  let emergencyRetries = 0;
+  let hold = false;
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const api = new DashboardApi("", async (url) => {
+    if (String(url).endsWith("/status")) return Response.json(status);
+    if (hold && String(url).endsWith("/emergency")) emergencyRetries++;
+    if (hold && String(url).endsWith("/billing")) await wait;
+    return Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency: true,
+  });
+  const errors = () =>
+    [...el.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map((node) =>
+      node.textContent?.trim(),
+    );
+  await expect.poll(errors).toHaveLength(3);
+  expect(errors()).toEqual(
+    expect.arrayContaining([
+      "Your plan's details could not be loaded.",
+      "The emergency-start details could not be loaded.",
+      "Who can start could not be loaded.",
+    ]),
+  );
+  const [plan, emergency] =
+    el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  hold = true;
+  plan!.click();
+  try {
+    await el.updateComplete;
+    expect(plan!.loading).toBe(true);
+    expect(emergency!.loading).toBe(false);
+    emergency!.click();
+    await expect.poll(() => emergencyRetries).toBe(1);
+  } finally {
+    release();
+  }
+});

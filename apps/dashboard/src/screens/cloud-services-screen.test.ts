@@ -948,7 +948,7 @@ it("keeps an action's connection failure when the status read's failure recovers
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   reachable = false;
   api.liveData.refresh();
-  await expect.poll(() => cloudError(el)).not.toBeNull();
+  await expect.poll(() => retryRead(el)).not.toBeNull();
   click(el, "check");
   await flush(el);
   reachable = true;
@@ -1025,7 +1025,7 @@ it("does not move focus to a failure of a status read made in the background", a
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   reachable = false;
   api.liveData.refresh();
-  await expect.poll(() => cloudError(el)).not.toBeNull();
+  await expect.poll(() => retryRead(el)).not.toBeNull();
   await flush(el);
   expect(el.shadowRoot!.activeElement).toBeNull();
 });
@@ -1619,4 +1619,126 @@ it("names an edited imported menu before the Cloud switch", async () => {
   click(el, "connect");
   await expect.poll(() => cloudError(el)).not.toBeNull();
   expect(cloudError(el)!.textContent).toContain("Lunch has changed since import.");
+});
+
+it("shows slow Cloud details and retries a shared outage without rereading successful sections", async () => {
+  const calls: string[] = [];
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let offline = true;
+  const api = new DashboardApi("", async (url) => {
+    const part = String(url).split("/").pop()!;
+    calls.push(part);
+    if (part === "status" && !(offline && calls.length > 1))
+      return Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        registration: { installationId: "first" },
+        installation: { state: "active", services: [] },
+      });
+    if (offline) {
+      await wait;
+      throw new TypeError("offline");
+    }
+    if (part === "people") return Response.json([]);
+    if (part === "emergency")
+      return Response.json({
+        asOf: "2026-11-10T12:00:00.000Z",
+        emergency: { status: "ready", open: true, address: "https://emergency.example.test/" },
+        prices: { status: "unavailable" },
+      });
+    return Response.json({ billing: { status: "unavailable" }, prices: { status: "unavailable" } });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency: true,
+  });
+  const root = el.shadowRoot!;
+  try {
+    await expect.poll(() => root.querySelectorAll("section .first-content-read").length).toBe(3);
+  } finally {
+    release();
+  }
+  await expect.poll(() => root.querySelectorAll("[data-first-read-retry]").length).toBe(1);
+  expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    readStateCopy(currentLocale()).unreachable,
+  );
+  el.style.width = "1000px";
+  const panel = root.querySelector("h1 + [data-first-read-failed]")!.getBoundingClientRect();
+  const card = root.querySelector("wt-card")!.getBoundingClientRect();
+  expect.soft(panel.width).toBeCloseTo(card.width);
+  expect(card.top - panel.bottom).toBeCloseTo(12);
+  offline = false;
+  calls.length = 0;
+  retryRead(el)!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(calls.sort()).toEqual(["billing", "emergency", "people"]);
+  expect(root.querySelector("a[href='https://emergency.example.test/']")).toBeTruthy();
+  expect(root.textContent).toContain(t("cloud.emergency_nobody"));
+
+  offline = true;
+  api.liveData.refresh();
+  await expect.poll(() => calls.includes("status")).toBe(true);
+  await flush(el);
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  expect(
+    [...root.querySelectorAll("[role=alert]")]
+      .map((node) => node.textContent?.trim())
+      .filter(Boolean),
+  ).toHaveLength(1);
+  calls.length = 0;
+  offline = false;
+  retryRead(el)!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(calls.sort()).toEqual(["billing", "emergency", "people", "status"]);
+});
+
+it("focuses a refused action when the background status read also fails", async () => {
+  let failing = false;
+  let finish!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const api = new DashboardApi("", async (url) => {
+    if (isStatus(url)) {
+      if (failing) throw new TypeError("offline");
+      return Response.json(awaitingCloud);
+    }
+    await wait;
+    return Response.json({ error: { code: "cloud.busy", params: {} } }, { status: 409 });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  click(el, "check");
+  failing = true;
+  api.liveData.refresh();
+  try {
+    await expect.poll(() => retryRead(el)).not.toBeNull();
+  } finally {
+    finish();
+  }
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.textContent?.trim())
+    .toBe(codeMessage("cloud.busy"));
+});
+
+it("focuses the failed status retry when the screen reopens with a previous answer", async () => {
+  let failed = false;
+  const api = new DashboardApi("", async () =>
+    failed
+      ? Response.json({ error: { code: "server.internal", params: {} } }, { status: 500 })
+      : Response.json(awaitingCloud),
+  );
+  const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  el.remove();
+  failed = true;
+  host.append(el);
+  await expect.poll(() => retryRead(el)).not.toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(retryRead(el));
 });

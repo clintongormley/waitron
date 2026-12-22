@@ -11,6 +11,7 @@ export const galicianEmail = {
     "O correo electrónico non está configurado. Non se poden entregar as invitacións nin os correos para restablecer contrasinais.",
   "email.empty": "Aínda non hai mensaxes capturadas.",
   "email.load_failed": "Non se puido cargar o correo.",
+  "email.daily_report.load_error": "Non se puido cargar a configuración do informe diario.",
   "email.message_load_failed": "Non se puido cargar a mensaxe.",
   "email.pause.notice":
     "Waitron Cloud puxo en pausa o correo de pago porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos de pago, como facturas e informes diarios de vendas.",
@@ -56,6 +57,7 @@ export const galicianEmail = {
   "email.to": "Para",
   "email.open_link": "Abre a ligazón da conta",
   "email.settings.heading": "Servidor de correo",
+  "email.settings.load_error": "Non se puido cargar a configuración do servidor de correo.",
   "email.cloud.enable": "Activa o correo do persoal en Cloud",
   "email.cloud.check": "Comproba o correo do persoal en Cloud",
   "email.cloud.approve":
@@ -63,8 +65,7 @@ export const galicianEmail = {
   "email.cloud.on": "O correo do persoal en Cloud está activo.",
   "email.cloud.last_on":
     "O correo do persoal en Cloud estaba activo na última confirmación. Comproba o estado actual.",
-  "email.cloud.unsupported_admin":
-    "Cloud non ofrece a aprobación do correo do persoal para este servidor. Para configurar un servidor de correo cómpre iniciar sesión como administrador. A sesión actual pecharase primeiro.",
+  "email.cloud.admin_sign_out": "Se inicias sesión como administrador, pecharase a sesión actual.",
   "email.cloud.smtp":
     "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
   "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",
@@ -99,7 +100,6 @@ export const galicianEmail = {
   "email.settings.captured":
     "Os correos das facturas quedan gardados neste servidor. Non se envían fóra del.",
   "email.settings.gateway": "As facturas por correo envíanse por este servidor de correo.",
-  "email.settings.retry": "Volve cargar a configuración do correo",
   "email.settings.authentication": "Usa autenticación",
   "email.settings.server": "Servidor de correo",
   "email.settings.port": "Porto",

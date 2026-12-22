@@ -1,9 +1,12 @@
+import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DailyReportSettingsDraft, DailyReportSettingsView } from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -14,6 +17,8 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 export class DailyReportMailForm extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -34,12 +39,15 @@ export class DailyReportMailForm extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @state() private draft?: DailyReportSettingsDraft;
   @state() private recipients: DailyReportSettingsView["recipients"] = [];
   @state() private error?: string;
   @state() private saving = false;
   #scope?: DraftScope<DailyReportSettingsDraft>;
   #generation = 0;
+  @state() private readError?: { error: unknown };
+  readonly #read = new FirstListRead(this, () => !this.draft && !this.readError);
 
   constructor() {
     super();
@@ -52,10 +60,12 @@ export class DailyReportMailForm extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.onConnectionFailure?.(false, () => this.#load());
     ++this.#generation;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.draft = undefined;
+    this.readError = undefined;
     this.saving = false;
     super.disconnectedCallback();
   }
@@ -68,6 +78,7 @@ export class DailyReportMailForm extends LitElement {
         this.api.background ?? this.api
       ).getDailyReportSettings();
       if (generation !== this.#generation) return;
+      this.readError = undefined;
       this.recipients = recipients;
       this.draft = {
         enabled,
@@ -88,8 +99,10 @@ export class DailyReportMailForm extends LitElement {
         },
       }).scope;
     } catch (error) {
-      if (generation === this.#generation) this.error = codeOf(error);
+      if (generation !== this.#generation) return;
+      this.readError = { error };
     }
+    this.onConnectionFailure?.(isUnreachableReadError(this.readError?.error), () => this.#load());
   }
 
   #edit(change: Partial<DailyReportSettingsDraft>): void {
@@ -182,14 +195,17 @@ export class DailyReportMailForm extends LitElement {
                 >
               </wt-form-actions>
             `
-          : this.error
-            ? html`
-                <p role="alert">${message}</p>
-                <wt-button variant="secondary" @click=${() => void this.#load()}
-                  >${t("email.settings.retry")}</wt-button
-                >
-              `
-            : nothing
+          : this.readError
+            ? this.onConnectionFailure && isUnreachableReadError(this.readError.error)
+              ? nothing
+              : dashboardReadNotice(
+                  this.readError.error,
+                  () => this.#load(),
+                  t("email.daily_report.load_error"),
+                )
+            : this.#read.view === "quiet"
+              ? nothing
+              : this.#read.render()
       }`;
   }
 }
