@@ -2850,6 +2850,8 @@ export class DashboardApp extends LitElement {
   }
 
   #screenWrite() {
+    // The old screen stays drawn until the next render, and must not hold the sign-in address.
+    if (this.screen === "login") return undefined;
     return (
       this.renderRoot.querySelector("dashboard-menus-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-staff-screen")?.blocksNavigation() ??

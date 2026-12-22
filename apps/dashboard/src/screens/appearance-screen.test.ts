@@ -782,7 +782,17 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     expect(location.pathname).toBe(RENAME);
   });
 
-  it.each(["copy", "use", "delete", "first save"])(
+  const logoRoot = (el: Screen) =>
+    lookQ(el, "dashboard-theme-logo-field")?.shadowRoot?.querySelector("dashboard-image-upload")
+      ?.shadowRoot;
+  async function openLibrary(el: Screen): Promise<void> {
+    await userEvent.click(lookQ(el, "[data-test=edit]")!);
+    await expect.poll(() => logoRoot(el)?.querySelector("[data-test=choose-image]")).toBeTruthy();
+    await userEvent.click(logoRoot(el)!.querySelector("[data-test=choose-image]")!);
+    await expect.poll(() => logoRoot(el)!.querySelector("wt-modal")?.open).toBe(true);
+  }
+
+  it.each(["copy", "use", "delete", "first save", "image library"])(
     "Forward to a rename leaves an open %s window alone and drops the address",
     async (kind) => {
       const el = await clickRename({ ...BOTH, inUse: null });
@@ -792,11 +802,12 @@ describe("the page opens the Look card's editor from the Themes card", () => {
         await userEvent.click(lookQ(el, "[data-test=edit]")!);
         await squareCorners(el);
         await userEvent.click(lookQ(el, "[data-test=save]")!);
-      } else await choose(el, "t-xmas", kind);
+      } else if (kind === "image library") await openLibrary(el);
+      else await choose(el, "t-xmas", kind);
       const open = () =>
-        [card(el)!, themesCard(el)!]
-          .flatMap(({ shadowRoot }) => [...shadowRoot!.querySelectorAll<WtDialog>("*")])
-          .filter((window) => window.localName.endsWith("-dialog") && window.open);
+        [card(el)!.shadowRoot!, themesCard(el)!.shadowRoot!, logoRoot(el)]
+          .flatMap((root) => [...(root?.querySelectorAll<WtDialog>("*") ?? [])])
+          .filter((window) => /-dialog$|^wt-modal$/.test(window.localName) && window.open);
       await expect.poll(() => open().length).toBe(1);
       const before = open();
       history.forward();
@@ -807,6 +818,32 @@ describe("the page opens the Look card's editor from the Themes card", () => {
       if (kind === "copy") expect(typedName(el)).toBe("Christmas (copy)");
     },
   );
+
+  it("Forward opens a rename after the editor closed with its image library open", async () => {
+    const el = await clickRename({ ...BOTH, inUse: null });
+    await pressName(el, "back");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    await openLibrary(el);
+    card(el)!.closeFromAddress();
+    await expect.poll(() => lookQ(el, "form")).toBeNull();
+    history.forward();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    expect(location.pathname).toBe(RENAME);
+  });
+
+  it("a rename opened from the address keeps the missing theme's notice; a click clears it", async () => {
+    history.replaceState(null, "", "/appearance/theme/gone/rename/t-xmas");
+    const { el } = await mountBoth();
+    await expect.poll(() => nameDialog(el).open).toBe(true);
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    expect(linkRefusal(el)?.message).toBe("This theme is no longer available.");
+    await pressName(el, "back");
+    await expect.poll(() => location.pathname).toBe("/appearance");
+    expect(linkRefusal(el)).not.toBeNull();
+    await choose(el, "t-xmas", "rename");
+    await expect.poll(() => location.pathname).toBe(RENAME);
+    expect(linkRefusal(el)).toBeNull();
+  });
 
   it("clears the linked editor when the right to edit is removed", async () => {
     history.replaceState(null, "", "/appearance/theme/t-xmas");

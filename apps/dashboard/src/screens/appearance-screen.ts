@@ -98,6 +98,8 @@ export class AppearanceScreen extends LitElement {
   #linkedTheme: string | null = null;
   /** Kept after its window closes, until the address leaves it, so a re-read opens nothing. */
   #linkedRename: string | null = null;
+  /** The logo's open image library; one removed from the page never says it closed. */
+  #library?: Element;
   #generation = 0;
   #writes = 0;
   #places = 0;
@@ -235,7 +237,11 @@ export class AppearanceScreen extends LitElement {
     const lookWindows = this.#look?.shadowRoot?.querySelectorAll<HTMLElement & { open: boolean }>(
       "dashboard-theme-name-dialog, dashboard-hard-to-read-dialog",
     );
-    if ([...(lookWindows ?? [])].some(({ open }) => open) || !this.#themes?.rename(view)) {
+    if (
+      this.#library?.isConnected ||
+      [...(lookWindows ?? [])].some(({ open }) => open) ||
+      !this.#themes?.rename(view)
+    ) {
       this.#linkedRename = null;
       void this.#rename.clear(view.id);
     }
@@ -244,7 +250,6 @@ export class AppearanceScreen extends LitElement {
   #themeRenaming(id: string | null): void {
     if (id !== null) {
       this.#linkedRename = id;
-      this.themeLinkProblem = undefined;
       void this.#rename.open(id);
       return;
     }
@@ -354,6 +359,11 @@ export class AppearanceScreen extends LitElement {
                 .legalName=${this.legalName}
                 .canOpen=${this.canOpen}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
+                @image-picker-state=${(event: CustomEvent<{ open: boolean }>) => {
+                  this.#library = event.detail.open
+                    ? (event.composedPath()[0] as Element)
+                    : undefined;
+                }}
                 @look-editing=${(event: CustomEvent<LookEditing>) =>
                   this.#lookEditing(event.detail)}
               ></dashboard-look-card>

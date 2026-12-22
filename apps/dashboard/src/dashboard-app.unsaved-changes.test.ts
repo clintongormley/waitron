@@ -3373,6 +3373,20 @@ describe("a theme's name window over Appearance", () => {
     },
   );
 
+  it("a session ending while a theme name is being saved leaves no rename address", async () => {
+    const { m, write } = await saving();
+    const code = "management_session.expired";
+    window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
+    const signIn = () => m.app.shadowRoot!.querySelector("dashboard-login-screen");
+    await expect.poll(signIn).toBeTruthy();
+    await expect.poll(() => location.pathname).toBe("/");
+    write.resolve(renamed);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await m.app.updateComplete;
+    expect(signIn()).toBeTruthy();
+    expect(location.pathname).toBe("/");
+  });
+
   it("goes back one step when the name is saved while Back is being held", async () => {
     const { name, write } = await saving();
     const opened = navigationGuardFor(window)!.position;
