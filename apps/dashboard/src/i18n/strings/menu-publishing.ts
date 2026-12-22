@@ -149,7 +149,7 @@ export const valencianMenuPublishing = {
   "menu_patch.heading": "Corregix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Busca plats, extres i seccions",
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",
-  "menu_patch.item_unavailable": "Este element ja no és a la carta publicada.",
+  "menu_patch.item_unavailable": "Este element ja no està en la carta publicada.",
   "menu_patch.image_not_found": "Esta imatge ja no està en la biblioteca.",
   "menu_patch.declarations": "Usa els al·lèrgens i les dietes actuals del producte",
   "menu_patch.declarations_variants":

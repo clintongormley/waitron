@@ -669,7 +669,7 @@ it.each([
   ["en-GB", "This item is no longer in the live menu."],
   ["es-ES", "Este elemento ya no está en la carta publicada."],
   ["ca-ES", "Aquest element ja no és a la carta publicada."],
-  ["ca-ES-valencia", "Este element ja no és a la carta publicada."],
+  ["ca-ES-valencia", "Este element ja no està en la carta publicada."],
   ["gl-ES", "Este elemento xa non está na carta publicada."],
 ])("says a live menu item has gone in %s", (locale, sentence) => {
   expect(t("menu_patch.item_unavailable", locale)).toBe(sentence);

@@ -83,7 +83,7 @@ In every step, write the named test, see it fail for the stated reason, then cha
      - en: This item is no longer in the live menu.
      - es: Este elemento ya no está en la carta publicada.
      - ca: Aquest element ja no és a la carta publicada.
-     - ca-ES-valencia: Este element ja no és a la carta publicada.
+     - ca-ES-valencia: Este element ja no està en la carta publicada.
      - gl: Este elemento xa non está na carta publicada.
    - Run `pnpm exec vitest run src/widgets/menu-patch src/i18n/t.test.ts`.
 7. **Unsaved work.** `dashboard-app.unsaved-changes.test.ts`, modelled on `mountMenuList` (2740-2830): "Back with a staged change asks once, and Stay keeps the window, its item and the change"; "Back while Put live is sending leaves the window open and asks nothing". The second fails because `blocksNavigation` (`menus-screen.ts:1426`) covers only the menu form.
