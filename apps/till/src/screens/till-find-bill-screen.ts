@@ -1,3 +1,4 @@
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -69,7 +70,9 @@ export class TillFindBillScreen extends LitElement {
     super();
     new LocaleChangeController(this);
   }
+  @state() cardDecline = "";
   static override styles = [
+    localRefusalStyles,
     formMessageStyles,
     baseStyles,
     actionChoiceStyles,
@@ -214,7 +217,6 @@ export class TillFindBillScreen extends LitElement {
   @state() private staffId?: string;
   @state() private kind: (typeof kinds)[number] = "any";
   @state() private rows: TransactionRow[] = [];
-  /** The count the answer to the current search, days, staff and kind gave; null until it arrives. */
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private listLoading: "list" | "more" | null = null;
@@ -371,7 +373,6 @@ export class TillFindBillScreen extends LitElement {
       void this.#loadOwed();
     }
   }
-  /** After a payment changed the lists. */
   readAgain(): void {
     void this.#reread(true);
     void this.#loadOwed(false, this.#owedAsking ?? this.owedError?.through ?? this.#owedPage);
@@ -976,6 +977,7 @@ export class TillFindBillScreen extends LitElement {
     return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
         ${this.#header()} ${this.#body()}
       </wt-full-screen-panel>
+      ${this.cardDecline ? localRefusals(refusalBox({ said: this.cardDecline, close: () => (this.cardDecline = "") }, { resting: () => this })) : nothing}
       ${
         this.tip
           ? tipSheet(

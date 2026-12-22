@@ -1,3 +1,8 @@
+import type { PaymentHost } from "./bill-payment-results.js";
+import { checkedWindowCard } from "./presented-reader.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, t } from "../i18n/t.js";
+import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { LitElement } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillPaymentView, TillSaleResult } from "../api/payments-api.js";
@@ -285,4 +290,41 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       else actions.replaceBasket(close);
     },
   };
+}
+
+export function lateCardNotice(payment: BillPaymentView): PayNotice {
+  const amount = formatMoney(payment.applied, currentLocale());
+  const received = payment.state === "received";
+  const key = received ? "bill_pay.late_received" : "bill_pay.late_not_charged";
+  const message = t(key).replace("{amount}", () => amount);
+  return received ? { message, tone: "info" } : { message, tone: "refusal", lateDecline: true };
+}
+
+export async function reportCheckedCard(
+  app: PaymentHost,
+  original: BillPaying,
+  result: { payment: BillPaymentView; balance: BillBalance },
+) {
+  const { balance, payment } = result;
+  if (payment.state === "pending") return;
+  const { billId, visit } = original;
+  const api = app.api();
+  if (balance.status === "settled") void app.printOwedReceipt(billId);
+  const sameBill = () => {
+    const row = app.shadowRoot()?.querySelector("till-find-bill-dialog")?.bill;
+    return (
+      api === app.api() &&
+      visit === app.placement().operatorSession() &&
+      !app.billPaying &&
+      (!row || row.workingOrderId === billId)
+    );
+  };
+  if (!sameBill()) return;
+  // Closing a settled bill with a mark would request the same receipt again.
+  const settled = balance.status === "settled";
+  if (settled) checkedWindowCard(app.unknownCardOutcome, billId, result);
+  await app.rereadPayingOrder(original, balance);
+  if (!sameBill()) return;
+  if (!settled) checkedWindowCard(app.unknownCardOutcome, billId, result);
+  app.sayLateCard(payment, billId);
 }

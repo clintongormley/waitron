@@ -148,7 +148,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
-  parts 1, 2, 3a, 3b, 3f and 3l.
+  parts 1, 2, 3a, 3b, 3f and 3l. At a table, check receipt delivery after **Check again**
+  settles a card, both with and without **Back**. Check the same path at the Counter.
+  Cover a late receipt request that fails again on the next sign-in.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
@@ -490,6 +492,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused tax-office file save. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
+  In **Find a bill**, move the remaining errors above the list header into the floating box. A2229 covers late card declines.
+  Clear the previous decline when you open a bill and check the gap above the bottom bar on a till.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
@@ -516,7 +520,14 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   when different, the amount still owed.
   In **Find a bill**, you can choose **Split equally** or **An amount** on an unpaid bill.
   After the first equal share, choose **Next: Guest 2** to take the next share.
+  If you leave **Check again** with **Back**, a late confirmation can still trigger a
+  [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
   [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
+  Check the earlier card warning for a decline that leaves the balance unchanged
+  or a part payment already counted when the bill was reopened. Check the balance
+  when you reopen Pay before the reader answers. Check which amount the list names if the
+  bill has both an unanswered send and a reader warning. Check how a decline reports a
+  change of balance after Back and on reopening.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).

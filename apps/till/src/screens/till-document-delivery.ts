@@ -289,9 +289,22 @@ export class TillDocumentDelivery {
     return this.printOwedReceipt(owed);
   }
 
+  readonly #betweenShifts = new WeakMap<TillApi, Set<string>>();
+
+  retryOwedReceipts(): void {
+    const owed = this.#betweenShifts.get(this.callbacks.api());
+    owed?.forEach((id) => void this.printOwedReceipt(id));
+    owed?.clear();
+  }
+
   /** The receipt of a bill whose invoice was issued with no receipt window to close. */
-  printOwedReceipt(billId: string): Promise<void> | undefined {
+  printOwedReceipt(billId: string, signedIn = true): Promise<void> | undefined {
     if (!this.callbacks.mayPrintReceipt()) return;
+    if (!signedIn) {
+      const api = this.callbacks.api();
+      const owed = this.#betweenShifts.get(api) ?? new Set<string>();
+      this.#betweenShifts.set(api, owed.add(billId));
+    }
     return this.callbacks
       .api()
       .printReceipt(billId, { ifOwed: true })

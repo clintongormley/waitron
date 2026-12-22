@@ -10,7 +10,12 @@ import type { TableActionChecks } from "./table-action-checks.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { listedMachineName } from "../widgets/outside-card.js";
 import { readyPayReader, type FixedReader } from "./pay-equipment.js";
-import { countedReceipt, settlementForPaidBill, checkedFoundBill } from "./paid-settlement.js";
+import {
+  reportCheckedCard,
+  countedReceipt,
+  settlementForPaidBill,
+  checkedFoundBill,
+} from "./paid-settlement.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -25,12 +30,9 @@ import {
   submissionFor,
 } from "./bill-payment.js";
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
-import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
 import { pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
-import { formatMoney } from "@waitron/shared";
-import { currentLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import { checkedWindowCard, refusedCause, type CardOutcomeMark } from "./presented-reader.js";
@@ -79,7 +81,7 @@ import type {
   PaidTicketContext,
 } from "./till-app-types.js";
 
-interface PaymentHost {
+export interface PaymentHost {
   api(): TillApi;
   live(): TillLiveConnection | undefined;
   shadowRoot(): ShadowRoot | null;
@@ -87,10 +89,10 @@ interface PaymentHost {
   activeTabId(): string | undefined;
   partyBills(): PartyBill[];
   billPaying: BillPaying | null;
-  billGone: BillNotice | null;
+  setBillGone(value: BillNotice | null): void;
   setBillBalance(value: BillBalance): void;
   setCaptureWarning(value: CaptureWarning | null): void;
-  setNfcNotice(value: PayNotice): void;
+  sayLateCard(payment: BillPaymentView, billId?: string): void;
   paymentsOut: Map<string, BillPaymentInFlight>;
   unansweredPayments: Map<string, PendingBillPayment>;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
@@ -120,6 +122,7 @@ interface PaymentHost {
   closeBillPaying(): void;
   releaseCounterOrder(id: string): void;
   releasePaidBill(open: PayingOrder): void;
+  refreshCollection(id: string): Promise<void>;
   refreshAfterWrite: CounterListRefresh["refreshAfterWrite"];
   rendered(): Promise<unknown>;
   requestUpdate(): void;
@@ -338,14 +341,19 @@ export class BillPaymentResults {
   }
 
   async checkPending(
-    { id, billId }: BillPaying,
+    original: BillPaying,
     submissionId: string,
     choice?: BillPaymentView["readerChoice"],
     replaced?: (balance: BillBalance) => void,
   ) {
     const sentAt = this.nextTick();
+    const { id, billId } = original;
+    const api = this.app.api();
     const result = await this.#checkReader(billId, submissionId, choice);
     const open = this.app.billPayingNow(id);
+    if (!open && original.found && api === this.app.api() && "payment" in result) {
+      return reportCheckedCard(this.app, original, result);
+    }
     if (
       !open ||
       open.billId !== billId ||
@@ -397,13 +405,9 @@ export class BillPaymentResults {
   ): Promise<BillPaymentResult | PayRefusal> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      return (
-        (await this.app
-          .api()
-          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal, choice })) ?? {
-          code: "network",
-        }
-      );
+      const options = { signal: limit.signal, choice };
+      const reply = await this.app.api().checkBillReaderPayment(billId, submissionId, options);
+      return reply ?? { code: "network" };
     } catch (error) {
       const refusal = refusalOf(error);
       return refusal.code === "network" ? { code: "unread" } : refusal;
@@ -507,16 +511,7 @@ export class BillPaymentResults {
     const shown = this.app.billPayingNow(reread.dialogId);
     if (shown === null) return true;
     if (shown.taken === taken) this.app.billPaying = { ...shown, taken: null };
-    const amount = formatMoney(payment.applied, currentLocale());
-    this.app.setNfcNotice(
-      payment.state === "received"
-        ? { message: t("bill_pay.late_received").replace("{amount}", () => amount), tone: "info" }
-        : {
-            lateDecline: true,
-            message: t("bill_pay.late_not_charged").replace("{amount}", () => amount),
-            tone: "refusal",
-          },
-    );
+    this.app.sayLateCard(payment);
     dialog()?.cardEnded(taken, payment.state === "received");
     return true;
   }
@@ -593,7 +588,6 @@ export class BillPaymentResults {
   ): Promise<void> {
     const now = this.app.billPayingNow(open.id);
     if (now === null) return;
-    // Pay for items answers the new bill's balance, never the table's.
     const own = result.paidOn === undefined ? result.balance : undefined;
     const shown = own === undefined ? {} : { balance: own };
     const notCharged = NOT_CHARGED_OUTCOMES.has(result.outcome);
@@ -704,10 +698,10 @@ export class BillPaymentResults {
   showCredited(to: string, id?: number): void {
     const reopen = this.#reopenedByItems;
     if (reopen?.to !== to || this.app.activeTabId() !== to) return;
-    this.app.billGone = creditedNotice(this.app.partyBills(), reopen);
+    const credited = creditedNotice(this.app.partyBills(), reopen);
+    this.app.setBillGone(credited);
     const now = id === undefined ? null : this.app.billPayingNow(id);
-    if (now?.billId === to && this.app.billGone !== null)
-      this.app.billPaying = { ...now, credited: this.app.billGone };
+    if (now?.billId === to && credited !== null) this.app.billPaying = { ...now, credited };
   }
 
   #paymentSends = new Map<string, number>();
@@ -925,8 +919,10 @@ export class BillPaymentResults {
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
-        if (open.found && !result.paidOn && result.invoice && !this.app.billPayingNow(open.id)) {
-          if (api === this.app.api()) this.app.releasePaidBill(open);
+        if (!this.app.billPayingNow(open.id) && api === this.app.api()) {
+          if (result.invoice) void this.app.printOwedReceipt(result.paidOn ?? open.billId);
+          if (open.found && !result.paidOn && result.invoice) this.app.releasePaidBill(open);
+          else if (open.found && !result.paidOn) await this.app.refreshCollection(open.billId);
           return;
         }
         await this.onBillPaid(open, result, submission, cancelled);

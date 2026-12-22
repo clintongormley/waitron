@@ -1,3 +1,5 @@
+import { lateCardNotice } from "../state/paid-settlement.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
@@ -70,8 +72,15 @@ export async function checkClosedPayment(
 ) {
   if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
     return false;
-  if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
+  const closed = await closeRefreshedBill(h, id, false);
+  if (closed && current()) h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+  else if (current()) h.setErrorKey("sale.unconfirmed");
   return true;
+}
+
+function showDecline(host: FoundBillOpeningHost, payment: BillPaymentView) {
+  const page = host.renderRoot().querySelector("till-find-bill-screen");
+  if (page) page.cardDecline = lateCardNotice(payment).message;
 }
 
 async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
@@ -91,7 +100,10 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
     if (session !== host.operatorSession() || api !== host.api()) return false;
     const answer = checks.answeredBy(id, balance, readerKey);
     if (answer === "waiting") return false;
-    if (answer !== "recorded") warning = answer;
+    const card = balance?.payments.find((p) => p.submissionId === readerKey);
+    if (card && (answer === "bill_pay.card_declined" || answer === "bill_pay.payment_failed"))
+      showDecline(host, card);
+    else if (answer !== "recorded") warning = answer;
   }
   const open = checks.billPaying;
   if (open?.found && open.billId === id) host.closeBillPaying();
@@ -135,7 +147,11 @@ export function openFoundPay(
   if (current?.billId === billId && current.session === h.operatorSession())
     void openBillPay(h, current.row, current.session, true).then((opened) => {
       if (opened && current === opening.observation && current.session === h.operatorSession())
-        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled) => {
+        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, key, card) => {
+          const checks = h.paymentChecks();
+          const answer = checks.answeredBy(billId, checks.billPaying?.balance ?? undefined, key);
+          if (settled && card && card.state !== "received") showDecline(h, card);
+          else if (settled && answer !== "recorded" && answer !== "waiting") h.setErrorKey(answer);
           h.closeBillPaying();
           if (settled) void h.documentDelivery().printOwedReceipt(billId);
         });
@@ -150,6 +166,8 @@ export async function refreshCollection(
   back?: BillPaying,
 ): Promise<void> {
   const checks = h.paymentChecks();
+  if (!h.findingBill() && invoicePayId === undefined && !back)
+    return h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   const before = h.findingBill() ? opening.observation : undefined;
   const api = h.api();
   const session = h.operatorSession();
