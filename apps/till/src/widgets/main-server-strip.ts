@@ -211,6 +211,7 @@ export class TillMainServerStrip extends LitElement {
           ? html`<wt-button
               variant="secondary"
               size=${this.panel ? "lg" : "md"}
+              data-danger-alternative
               data-start-in-cloud
               .loading=${this.cloudBusy}
               @click=${() => this.dispatchEvent(new CustomEvent("start-in-cloud", { bubbles: true, composed: true }))}

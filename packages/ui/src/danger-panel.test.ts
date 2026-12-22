@@ -79,7 +79,7 @@ it("starts the words beside the icon on centred screens and avoids a lone last w
   const { title } = await mountPanel(true, 180);
   host!.style.textAlign = "center";
   expect.soft(getComputedStyle(title).textAlign).toBe("start");
-  expect(getComputedStyle(title).textWrapStyle).toBe("pretty");
+  expect(getComputedStyle(title).textWrapStyle).toBe("balance");
 });
 
 it("ends the title's line with the button, 44 tall and centred on the words, when it fits", async () => {
@@ -93,13 +93,13 @@ it("ends the title's line with the button, 44 tall and centred on the words, whe
   expect(control.top + control.height / 2).toBeCloseTo(words.top + words.height / 2, 0);
 });
 
-it("puts the button under the title, lined up with it, when the line is too narrow", async () => {
-  const { title, button } = await mountPanel(true, 220);
+it("puts the button under the title on the right, when the line is too narrow", async () => {
+  const { panel, title, button } = await mountPanel(true, 180);
   const words = title.getBoundingClientRect();
   const control = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();
   expect(control.height).toBe(44);
   expect(control.top).toBeGreaterThanOrEqual(words.bottom);
-  expect(control.left).toBeCloseTo(words.left, 0);
+  expect(panel.getBoundingClientRect().right - control.right).toBeCloseTo(14, 0);
 });
 
 it("breaks a long unbroken word in the title inside the panel", async () => {
@@ -121,11 +121,14 @@ it("without an icon, gives the title the panel's only column", async () => {
   expect(edge.right - button.getBoundingClientRect().right).toBeCloseTo(14, 0);
 });
 
-it("without an icon, puts a wrapped button at the panel's inner edge, under the title", async () => {
-  const { title, button } = await mountPanel(false, 200);
+it("without an icon, puts a wrapped button at the panel's right edge, under the title", async () => {
+  const { panel, title, button } = await mountPanel(false, 160);
   const words = title.getBoundingClientRect();
   expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
-  expect(button.getBoundingClientRect().left).toBeCloseTo(words.left, 0);
+  expect(panel.getBoundingClientRect().right - button.getBoundingClientRect().right).toBeCloseTo(
+    14,
+    0,
+  );
 });
 
 const longTitle = "The order lists and the waiting orders could not refresh.";
@@ -134,7 +137,7 @@ it.each([
   ["the title alone", false],
   ["the title and a second line", true],
 ] as const)(
-  "keeps %s, when long, beside the icon in a narrow panel, the button wrapping under the words",
+  "keeps %s, when long, beside the icon in a narrow panel, with room for the button alongside",
   async (_case, secondLine) => {
     host = document.createElement("div");
     host.style.width = "300px";
@@ -173,8 +176,8 @@ it.each([
     expect(words.left).toBeGreaterThan(icon.right);
     expect(words.top).toBeLessThanOrEqual(icon.top);
     expect(words.bottom).toBeGreaterThanOrEqual(icon.bottom);
-    expect(control.top).toBeGreaterThanOrEqual(words.bottom);
-    expect(control.left).toBeCloseTo(words.left, 0);
+    expect(control.left).toBeGreaterThan(words.right);
+    expect(control.top).toBeLessThan(words.bottom);
   },
 );
 
@@ -226,3 +229,14 @@ it.each([
     expect(icon.right).toBeLessThan(allWords.left);
   },
 );
+
+it("leaves a menu review action under the plain message at its start edge", async () => {
+  const { title, button } = await mountPanel(false, 220);
+  title.removeAttribute("data-danger-title");
+  title.textContent = "The menu changed while you were taking this order.";
+  button.textContent = "Review";
+  const words = title.getBoundingClientRect();
+  const control = button.getBoundingClientRect();
+  expect(control.top).toBeGreaterThanOrEqual(words.bottom);
+  expect(control.left).toBeCloseTo(words.left, 0);
+});

@@ -19,9 +19,12 @@ afterEach(() => {
   render(null, root);
   root.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 test("no app shadow roots mount until Popover startup releases them", async () => {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["es-MX"]);
+  const openCache = vi.spyOn(caches, "open");
   vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
   root = document.createElement("div");
   root.id = "app";
@@ -41,4 +44,7 @@ test("no app shadow roots mount until Popover startup releases them", async () =
   gate.start!();
   await vi.waitFor(() => expect(root.querySelector("till-app")?.shadowRoot).toBeTruthy());
   expect(root.querySelectorAll("till-app")).toHaveLength(1);
+  // The box has not answered yet, so the first connection message needs the browser language.
+  expect(document.documentElement.lang).toBe("es-ES");
+  expect(openCache).not.toHaveBeenCalledWith("waitron-till-locale");
 });

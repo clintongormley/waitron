@@ -29,7 +29,7 @@ Si falla la creació d’una clau nova mentre Waitron prepara el disc, conserva 
 El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.
 
 Per tornar a treballar amb aquest servidor, conserva la còpia més recent del servidor de substitució i apaga’l. En
-aquest servidor, atura el servei de Waitron i executa l’ordre de restauració de l’apartat **The operator CLIs** de la
+aquest servidor, atura el servei de Waitron i executa l’ordre de restauració de l’apartat sobre les ordres de l’operador (`bin-restore.js`) de la
 guia d’instal·lació. Fes servir les credencials que permeten obrir la còpia triada i autoritzar la restauració. Quan
 l’ordre acabi correctament, torna a iniciar el servei.
 

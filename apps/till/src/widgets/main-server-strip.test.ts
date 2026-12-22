@@ -389,3 +389,16 @@ it.each([
   );
   expect(strip.querySelector("[data-danger-icon]")).toBeNull();
 });
+
+it("keeps the lone cloud action below the outage words on the phone", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
+    noBoxAnswering: true,
+    showCloud: true,
+    silentSince: Date.now() - 22_000,
+  });
+  const words = el.shadowRoot!.querySelector("[data-danger-words]")!.getBoundingClientRect();
+  const cloud = el.shadowRoot!.querySelector("[data-start-in-cloud]")!.getBoundingClientRect();
+  expect(cloud.top).toBeGreaterThanOrEqual(words.bottom);
+  expect(cloud.left).toBeCloseTo(words.left, 0);
+});

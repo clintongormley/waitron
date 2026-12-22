@@ -8,7 +8,7 @@ Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, vol
 
 Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete novo e escolle **Continúa**. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 
-Revisa esta tarxeta despois de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Sigue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
+Revisa esta tarxeta despois de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
 
 ## Comproba unha copia de seguridade {#check-a-backup}
 
@@ -18,7 +18,7 @@ Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mens
 
 ## Exportación da configuración {#configuration-export}
 
-Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, sigue [Recupera unha copia de seguridade](backup-recovery.md#source).
+Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, segue [Recupera unha copia de seguridade](backup-recovery.md#source).
 
 Se usas o modo Preparación cunha conexión activa con Cloud, só podes exportar cando cada carta publicada coincide co seu borrador. Abre **Revisa e publica** para ver os cambios. Podes publicalos ou editar o borrador para que coincida coa carta publicada.
 
@@ -52,7 +52,7 @@ O modo Demostración non ofrece esta copia.
 
 En **Copia continua na túa localización das copias de seguridade**, introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
 
-Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, sigue [Escolle a túa copia](backup-recovery.md#source).
+Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 
 Se a copia se detén, le o motivo xunto a **Copia continua**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización das copias de seguridade**.
 

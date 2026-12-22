@@ -11,11 +11,12 @@ const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-m
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
  * `dangerIcon`; the words, either the `[data-danger-title]` line itself or a
  * `[data-danger-words]` box holding it and any further lines; its `wt-button`s, which end the
- * words' line while they fit and otherwise take the next line; then any other line, which runs
+ * words' line while they fit. A single retry stays on the right even below the words. Further text runs
  * under the words at their full width.
  */
 export function dangerPanelStyles(panel: string): CSSResult {
   const at = unsafeCSS(panel);
+  const retry = css`wt-button:only-of-type:not([data-danger-alternative])`;
   return css`
     ${at} {
       display: flex;
@@ -68,9 +69,24 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin: 0;
     }
 
-    /* A wrapped button or a further line starts under the words, past the icon and its gap. */
+    ${at}:is([data-first-read-failed], :has(> ${retry}))
+      > :is([data-danger-title], [data-danger-words]) {
+      flex-basis: min-content;
+      overflow-wrap: break-word;
+    }
+
+    ${at}:is([data-first-read-failed], :has(> ${retry})) [data-danger-title] {
+      text-wrap: balance;
+    }
+
+    ${at} > :is([data-danger-title], [data-danger-words]) + ${retry} {
+      margin-inline-start: auto;
+      max-inline-size: 100%;
+    }
+
+    /* Extra lines and groups of actions start under the words, past the icon. */
     ${at}:not([data-floating-refusal], [data-first-read-failed]):has(> [data-danger-icon])
-      > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
+      > :not([data-danger-icon], [data-danger-title], [data-danger-words], ${retry}) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }
 

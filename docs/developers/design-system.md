@@ -557,6 +557,8 @@ Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unre
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. In both inline and floating panels, the heading uses balanced lines.
 Try again stays on the right, moving below the message only when a word would split.
+In the till’s danger panel, mark a standalone alternative such as **Start the venue in the cloud**
+with `data-danger-alternative` to keep it below the words on the left.
 With retained content, draw `keptRead(notice, content)`: it floats the notice over
 that content with a shadow and greys the content. Pass the notice itself, not a wrapper around it,
 and pass `nothing` while no read has failed, so open edits and focus survive a failure. An `inline`
@@ -996,7 +998,8 @@ What each element sends, and what its code does not show at a glance:
   shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
   the triangle. On the same strip, `tone="neutral"`
   uses the neutral badge tint, bold 18 px text and a minimum height of 52 px without an accent
-  stripe or bottom border. `wt-banner-action` — `{}`
+  stripe or bottom border. With `variant="panel"`, the title wraps beside the action. If a word
+  would split, the action moves to the right of the next line. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
   the toolbar, where it floats over the rows; to give it its own space in the page's flow instead, wrap the `ListRefusalActions` box, give the wrapper

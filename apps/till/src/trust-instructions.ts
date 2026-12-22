@@ -2,16 +2,23 @@ import { html } from "lit";
 import { FALLBACK_LOCALE, matchLocale, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
 import { t } from "./i18n/t.js";
 
-export function trustInstructions({
-  hostname = location.hostname,
-  languages = navigator.languages,
-  supported = SUPPORTED_LOCALE_CODES,
-}: { hostname?: string; languages?: readonly string[]; supported?: readonly string[] } = {}) {
-  const locale = matchLocale(
+export function browserLocale(
+  languages: readonly string[] = navigator.languages,
+  supported: readonly string[] = SUPPORTED_LOCALE_CODES,
+): string {
+  return matchLocale(
     languages.map((range, index) => ({ range, index, weight: 1 })),
     supported,
     FALLBACK_LOCALE,
   );
+}
+
+export function trustInstructions({
+  hostname = location.hostname,
+  languages,
+  supported,
+}: { hostname?: string; languages?: readonly string[]; supported?: readonly string[] } = {}) {
+  const locale = browserLocale(languages, supported);
   return html`
     <main
       lang=${locale}
