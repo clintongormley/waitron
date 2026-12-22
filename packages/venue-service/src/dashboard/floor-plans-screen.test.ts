@@ -338,6 +338,22 @@ async function saveDialog(screen: FloorPlansScreen) {
   dialogOf(screen)!.shadowRoot!.querySelector<HTMLElement>("[data-test=save-set]")!.click();
 }
 
+it("draws Rename in a set's menu in the menu's text colour, and the page's own links in the link colour", async () => {
+  const { root } = await mountScreen();
+  const resolved = (token: string) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${token})`;
+    root.append(probe);
+    return getComputedStyle(probe).color;
+  };
+  const menuText = resolved("--wt-color-text");
+  const link = resolved("--wt-color-primary-text");
+  expect(menuText).not.toBe(link);
+  expect(menuItems(root, "dinner")[0]!.matches("a[data-test=rename-set]")).toBe(true);
+  expect(getComputedStyle(menuItems(root, "dinner")[0]!).color).toBe(menuText);
+  expect(getComputedStyle(root.querySelector(".lead a[href]")!).color).toBe(link);
+});
+
 it("Add set for a department with no set sends no fromSetId, then reads the page again", async () => {
   const { screen, paths, writes } = await mountScreen({ write: () => ({ setId: "new" }) });
   expect(dialogOf(screen)).toBeNull();

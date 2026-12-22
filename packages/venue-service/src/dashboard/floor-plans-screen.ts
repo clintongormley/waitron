@@ -122,7 +122,7 @@ export class FloorPlansScreen extends LitElement {
         max-inline-size: 72ch;
         margin-block: var(--wt-space-4) var(--wt-space-5);
       }
-      a {
+      a:not(:where(wt-row-actions > a)) {
         color: var(--wt-color-primary-text);
         text-underline-offset: calc(var(--wt-space-1) / 2);
       }
