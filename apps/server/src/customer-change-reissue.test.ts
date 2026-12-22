@@ -31,6 +31,7 @@ import { computeTopSellers, computeVatReturn, vatMovements } from "@waitron/repo
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import type { Hono } from "hono";
 import { readInvoiceTyping } from "./invoice-typing.js";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import {
   adminSessionOf,
@@ -43,6 +44,7 @@ import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { addPrintAgent, printNextJob } from "./testing/venue-printing.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 
 vi.mock("@waitron/layouts", async (importOriginal) => {
@@ -801,5 +803,90 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
       await change(saleId, { ...body, recipient: { ...LIGHTHOUSE, legalName: "Lighthouse SA" } }),
     ).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });
     expect(written()).toEqual(before);
+  });
+
+  /** The one try `saleId`'s print has fails; the printer prints what was queued before it. */
+  async function printGivesUp(saleId: string) {
+    const agentId = await addPrintAgent(venue);
+    const [own] = await venue.db
+      .select({ id: printJobs.id, printerId: printJobs.printerId })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, saleId));
+    for (let reported = ""; reported !== own!.id;) {
+      reported = await printNextJob(venue, agentId, own!.printerId, (jobId) =>
+        jobId === own!.id
+          ? { status: "failed", error: "print_job.delivery_failed" }
+          : { status: "done" },
+      );
+    }
+  }
+
+  /** The till's own receipt printer, a cloud printer, gives way to the bar's, which an agent prints. */
+  async function tillPrintsAtBar() {
+    const use = (receiptPrinterId: string) =>
+      venue.db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, venue.deviceId));
+    await use(barId);
+    onTestFinished(async () => {
+      await use(tillReceiptId);
+    });
+  }
+
+  it.each([
+    [
+      "moved to another customer whose print gave up",
+      async () => {
+        await tillPrintsAtBar();
+        const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+        const answer = await change(saleId, { submissionId: randomUUID(), recipient: LIGHTHOUSE });
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        const { invoiceSaleId } = await linkOf(saleId);
+        await printGivesUp(invoiceSaleId);
+        return invoiceSaleId;
+      },
+    ],
+    [
+      "moved to another customer whose email failed",
+      async () => (await movedEmailFailed()).invoiceSaleId,
+    ],
+    [
+      "made from a receipt whose print gave up",
+      async () => {
+        await tillPrintsAtBar();
+        const billId = await tabWith(sold, "Steak", "House salad");
+        await fixture.payPart(sold, billId, { cash: "37.00" });
+        const saleId = await fixture.saleOf(sold, billId);
+        const answer = await send(
+          later,
+          adminCookie,
+          "POST",
+          `/api/transactions/${saleId}/full-invoice`,
+          { recipient: LIGHTHOUSE, delivery: { medium: "receipt" } },
+        );
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        const { invoiceSaleId } = await linkOf(saleId);
+        await printGivesUp(invoiceSaleId);
+        return invoiceSaleId;
+      },
+    ],
+  ] as const)("the dashboard lists a full invoice %s with no screen to go to", async (_, file) => {
+    const invoiceSaleId = await file();
+
+    const alerts = await inTx(venue, (tx) =>
+      invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+        tx,
+        now: new Date(),
+      }),
+    );
+    const alert = alerts.find(({ key }) => key === `invoice_delivery.undelivered:${invoiceSaleId}`);
+
+    expect((await getOrder(invoiceSaleId)).status).toBe(404);
+    const invoice = await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId)));
+    expect(alert).toEqual({
+      key: `invoice_delivery.undelivered:${invoiceSaleId}`,
+      severity: "error",
+      since: expect.any(String),
+      code: "invoice_delivery.failed",
+      params: { invoice },
+    });
   });
 });

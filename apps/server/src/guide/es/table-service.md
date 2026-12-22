@@ -415,14 +415,22 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 ## Imprimir desde Pedidos del panel {#dashboard-documents}
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. Los
-demás avisos de factura no tienen botón: cuando uno dice que la factura no ha llegado a su cliente,
+demás avisos de factura no tienen botón, y tampoco el de una factura completa hecha a partir de un
+ticket o emitida con **Emitir factura nueva**: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Buscar cuenta o ticket** en una caja para imprimirla o enviarla por correo. También aparece un
 aviso si el correo de un ticket falla o puede que no haya llegado, si el dispositivo que cerró la
 cuenta no podía imprimirlo, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
-pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo. El
-aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
+pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
+El ticket o la factura completa del pago de una reserva, y la corrección que se emite al elegir
+**No presentada**, **Cancelar** o **Devolver…**, también tienen un aviso si no se han podido imprimir o esperan a una
+impresora desactivada. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
+que sea una factura completa que aún espera a su impresora. Una factura completa, o su corrección, que
+espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes elegir
+**Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
+El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Cada aviso desaparece cuando se imprime su documento.
+imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
+desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
 aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
@@ -448,7 +456,8 @@ Si tienes acceso a **Facturas**, pulsa un número de factura en **Ver detalle** 
 previa sobre la lista de facturas de su fecha de emisión. También puedes abrirlo en otra pestaña.
 
 Para obtener un documento más tarde, abre **Pedidos** en el panel y elige **Imprimir…**
-en la cuenta. Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para
+en la cuenta o en el pago de la reserva.
+Para una factura completa, elige **Ticket** para papel de tickets o **Factura** para
 la lista mixta de impresoras; ambos conservan la factura y el cliente registrados. Una factura
 simplificada abre directamente sus impresoras de tickets. Espera a que termine cualquier original
 en cola en A4 o por correo antes de elegir Ticket para una factura completa.

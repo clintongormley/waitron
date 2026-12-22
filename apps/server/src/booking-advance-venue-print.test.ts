@@ -1,28 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  invoiceDeliveries,
-  printJobs,
-  printers,
-  readSettings,
-  saveSettings,
-  type Transaction,
-} from "@waitron/db";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { devices, invoiceDeliveries, printJobs, printers, sales } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_RETRY_MAX_WAIT_MS, updatePrinter } from "@waitron/printing";
 import type { CorrectiveGoes } from "@waitron/module";
 import { bookingAdvanceServices } from "./booking-advance.js";
+import { reprintJobOn } from "./print-job-reprint.js";
+import { deletePrinter } from "./printer-delete.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
-import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
+import { inTx, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { VENUE_PRINTERS } from "./venue-printers.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import {
+  addPrintAgent,
+  chooseVenuePrinters,
+  claimJobs,
+  printNextJob,
+  receiptPrinter,
+} from "./testing/venue-printing.js";
 import "./errors.js";
 
 vi.mock("./receipt-print.js", async (importOriginal) => {
@@ -51,7 +53,7 @@ useVenueDb({
 
 beforeEach(async () => {
   vi.mocked(enqueueOriginalReceipt).mockClear();
-  await choose({ receiptPrinterId: null, invoicePrinterId: null });
+  await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: null });
 });
 
 function services(opts: { email?: boolean } = {}) {
@@ -63,31 +65,10 @@ function services(opts: { email?: boolean } = {}) {
   });
 }
 
-async function receiptPrinter(hasCashDrawer = false): Promise<{ id: string; name: string }> {
-  const name = `Bar ${randomUUID().slice(0, 6)}`;
-  const { id } = await inTx(venue(), (tx) =>
-    createPrinter(tx, {
-      name,
-      transport: "network_tcp",
-      host: `${randomUUID()}.test`,
-      paperWidth: "80mm",
-      hasCashDrawer,
-    }),
-  );
-  return { id, name };
-}
-
 async function a4Printer(): Promise<string> {
   return inTx(venue(), (tx) =>
     insertA4Printer(tx, { name: "Office", host: `${randomUUID()}.test` }),
   );
-}
-
-async function choose(doc: { receiptPrinterId: string | null; invoicePrinterId: string | null }) {
-  await inTx(venue(), async (tx: Transaction) => {
-    const { revision } = await readSettings(tx, VENUE_PRINTERS);
-    await saveSettings(tx, VENUE_PRINTERS, { doc, expectedRevision: revision, personId: null });
-  });
 }
 
 const jobsFor = (saleIds: string[]) =>
@@ -153,8 +134,8 @@ async function credit(
 
 describe("Record a payment prints on the venue's printers", () => {
   it("a receipt queues one print job on the venue's receipt printer and no drawer job, though it has a drawer", async () => {
-    const printer = await receiptPrinter(true);
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue(), true);
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
 
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
 
@@ -167,8 +148,8 @@ describe("Record a payment prints on the venue's printers", () => {
   });
 
   it("a full invoice queues one print job on a receipt-kind invoice printer", async () => {
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: null, invoicePrinterId: printer.id });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: printer.id });
 
     const party = await bookedParty(at, "Set dinner");
 
@@ -179,7 +160,7 @@ describe("Record a payment prints on the venue's printers", () => {
 
   it("a full invoice goes to an A4 invoice printer", async () => {
     const office = await a4Printer();
-    await choose({ receiptPrinterId: null, invoicePrinterId: office });
+    await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: office });
 
     const party = await bookedParty(at, "Set dinner");
 
@@ -202,8 +183,8 @@ describe("Record a payment prints on the venue's printers", () => {
   });
 
   it("with a printer deleted after it was chosen, nothing prints and the receipt is listed as not delivered", async () => {
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
     await inTx(venue(), (tx) =>
       tx
         .update(printers)
@@ -220,8 +201,8 @@ describe("Record a payment prints on the venue's printers", () => {
   });
 
   it("a print step that throws leaves the payment filed, no print job, and the receipt listed as not delivered", async () => {
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
     vi.mocked(enqueueOriginalReceipt).mockImplementationOnce(async (tx, ...rest) => {
       const actual =
         await vi.importActual<typeof import("./receipt-print.js")>("./receipt-print.js");
@@ -243,8 +224,8 @@ describe("Record a payment prints on the venue's printers", () => {
   });
 
   it("Email refuses while the print waits, and once printed sends a copy", async () => {
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
 
     await expect(emailPayment(party.advanceSaleId, "ana@example.com")).rejects.toMatchObject({
@@ -265,10 +246,13 @@ describe("Keep and Give it back print the correction on the venue's printers", (
   it.each(["kept", "given_back"] as const)(
     "%s: a receipt whose original was emailed is emailed, printing nothing",
     async (outcome) => {
-      const printer = await receiptPrinter();
+      const printer = await receiptPrinter(venue());
       const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
       await emailPayment(party.advanceSaleId, "ana@example.com");
-      await choose({ receiptPrinterId: printer.id, invoicePrinterId: printer.id });
+      await chooseVenuePrinters(venue(), {
+        receiptPrinterId: printer.id,
+        invoicePrinterId: printer.id,
+      });
 
       const [credited] = await credit([party.advanceSaleId], outcome);
 
@@ -283,8 +267,8 @@ describe("Keep and Give it back print the correction on the venue's printers", (
     "%s: a receipt not emailed prints once on the venue's receipt printer, no drawer job",
     async (outcome) => {
       const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-      const printer = await receiptPrinter(true);
-      await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+      const printer = await receiptPrinter(venue(), true);
+      await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
 
       const [credited] = await credit([party.advanceSaleId], outcome);
 
@@ -298,10 +282,13 @@ describe("Keep and Give it back print the correction on the venue's printers", (
   );
 
   it("a full invoice emailed is emailed, printing nothing", async () => {
-    const printer = await receiptPrinter();
+    const printer = await receiptPrinter(venue());
     const party = await bookedParty(at, "Set dinner");
     await emailPayment(party.advanceSaleId, "billing@acme.example");
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: printer.id });
+    await chooseVenuePrinters(venue(), {
+      receiptPrinterId: printer.id,
+      invoicePrinterId: printer.id,
+    });
 
     const [credited] = await credit([party.advanceSaleId]);
 
@@ -315,8 +302,8 @@ describe("Keep and Give it back print the correction on the venue's printers", (
     "%s: a full invoice not emailed prints once on a receipt-kind invoice printer",
     async (outcome) => {
       const party = await bookedParty(at, "Set dinner");
-      const printer = await receiptPrinter();
-      await choose({ receiptPrinterId: null, invoicePrinterId: printer.id });
+      const printer = await receiptPrinter(venue());
+      await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: printer.id });
 
       const [credited] = await credit([party.advanceSaleId], outcome);
 
@@ -329,7 +316,7 @@ describe("Keep and Give it back print the correction on the venue's printers", (
   it("a full invoice not emailed goes to an A4 invoice printer", async () => {
     const party = await bookedParty(at, "Set dinner");
     const office = await a4Printer();
-    await choose({ receiptPrinterId: null, invoicePrinterId: office });
+    await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: office });
 
     const [credited] = await credit([party.advanceSaleId]);
 
@@ -361,8 +348,8 @@ describe("describeAdvances reads where a waiting payment's correction would prin
     const quiet = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const emailed = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     await emailPayment(emailed.advanceSaleId, "ana@example.com");
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
 
     expect(await goes(quiet.advanceSaleId)).toEqual({ kind: "print", printer: printer.name });
     expect(await goes(emailed.advanceSaleId)).toBe("email");
@@ -370,8 +357,8 @@ describe("describeAdvances reads where a waiting payment's correction would prin
 
   it("a full invoice not emailed reads print on the venue's invoice printer, by name", async () => {
     const party = await bookedParty(at, "Set dinner");
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: null, invoicePrinterId: printer.id });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: printer.id });
 
     expect(await goes(party.advanceSaleId)).toEqual({ kind: "print", printer: printer.name });
   });
@@ -390,8 +377,8 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
     );
 
   it("a receipt payment and its Keep correction each wait on a switched-off receipt printer", async () => {
-    const printer = await receiptPrinter(true);
-    await choose({ receiptPrinterId: printer.id, invoicePrinterId: null });
+    const printer = await receiptPrinter(venue(), true);
+    await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
     await switchOff(printer.id);
 
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
@@ -410,8 +397,8 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
   });
 
   it("a full invoice payment and its Keep correction each wait on a switched-off receipt-kind invoice printer", async () => {
-    const printer = await receiptPrinter();
-    await choose({ receiptPrinterId: null, invoicePrinterId: printer.id });
+    const printer = await receiptPrinter(venue());
+    await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: printer.id });
     await switchOff(printer.id);
 
     const party = await bookedParty(at, "Set dinner");
@@ -435,8 +422,8 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
   it.each(["receipt", "a4"] as const)(
     "a deleted %s invoice printer takes no job, and the full invoice is listed as not delivered",
     async (kind) => {
-      const printer = kind === "receipt" ? (await receiptPrinter()).id : await a4Printer();
-      await choose({ receiptPrinterId: null, invoicePrinterId: printer });
+      const printer = kind === "receipt" ? (await receiptPrinter(venue())).id : await a4Printer();
+      await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: printer });
       await inTx(venue(), (tx) =>
         tx
           .update(printers)
@@ -454,6 +441,167 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
       expect(await deliveriesOf(party.advanceSaleId)).toMatchObject([
         { medium: "receipt", status: "failed" },
       ]);
+    },
+  );
+});
+
+describe("a booking's document that reached nobody is on the dashboard's undelivered list", () => {
+  let agentId: string;
+
+  beforeEach(async () => {
+    agentId = await addPrintAgent(venue());
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Fails `attempts` times, each once its wait is over; the alerts listed before the last one. */
+  async function giveUp(printerId: string, saleId: string, attempts: number) {
+    const failed = () => ({ status: "failed", error: "print_job.delivery_failed" }) as const;
+    for (let attempt = 1; attempt < attempts; attempt += 1) {
+      await printNextJob(venue(), agentId, printerId, failed);
+      vi.setSystemTime(Date.now() + PRINT_RETRY_MAX_WAIT_MS + 1000);
+    }
+    const whileRetrying = await alertsOf(venue(), saleId);
+    await printNextJob(venue(), agentId, printerId, failed);
+    return whileRetrying;
+  }
+
+  const setActive = (printerId: string, active: boolean) =>
+    inTx(venue(), (tx) => updatePrinter(tx, printerId, { active }));
+
+  /** A booking payment, or its correction, whose print waits on a fresh venue printer. */
+  async function waiting(document: "payment" | "correction", invoice: "ticket" | "full") {
+    const pay = () =>
+      bookedParty(
+        at,
+        "Set dinner",
+        invoice === "ticket" ? { invoice, amount: "40.00" } : { invoice },
+      );
+    // Paid before the printer is chosen, so only the correction prints on it.
+    const paid = document === "correction" ? await pay() : null;
+    const { id: printerId } = await receiptPrinter(venue());
+    await chooseVenuePrinters(
+      venue(),
+      invoice === "ticket"
+        ? { receiptPrinterId: printerId, invoicePrinterId: null }
+        : { receiptPrinterId: null, invoicePrinterId: printerId },
+    );
+    const saleId =
+      paid === null
+        ? (await pay()).advanceSaleId
+        : (await credit([paid.advanceSaleId]))[0]!.correctiveSaleId;
+    expect(await jobsFor([saleId])).toEqual([{ printerId, kind: "document", status: "queued" }]);
+    return { printerId, saleId };
+  }
+
+  describe.each([
+    ["payment", "ticket"],
+    ["correction", "ticket"],
+    ["payment", "full"],
+    ["correction", "full"],
+  ] as const)("a %s's %s", (document, invoice) => {
+    it("is listed once its print gave up after the last attempt, not while a retry waits", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      // A full invoice's print is tried once.
+      const attempts = invoice === "ticket" ? MAX_DELIVERY_ATTEMPTS : 1;
+      expect(await giveUp(printerId, saleId, attempts)).toEqual([]);
+      vi.setSystemTime(Date.now() + PRINT_RETRY_MAX_WAIT_MS + 1000);
+      expect(await claimJobs(venue(), agentId, printerId)).toEqual([]);
+
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+    });
+
+    it("is listed once its printer is deleted while the print waits", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      await inTx(venue(), (tx) => deletePrinter(tx, printerId));
+
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+    });
+
+    it("is listed while its print waits on a switched-off printer, until that is back on", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      await setActive(printerId, false);
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+
+      await setActive(printerId, true);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+
+    it("leaves the list once moved off a switched-off printer, and stays off once printed", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+      await setActive(printerId, false);
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+      const [job] = await inTx(venue(), (tx) =>
+        tx.select({ id: printJobs.id }).from(printJobs).where(eq(printJobs.saleId, saleId)),
+      );
+      const { id: otherId } = await receiptPrinter(venue());
+
+      const moved = await inTx(venue(), (tx) =>
+        reprintJobOn(
+          tx,
+          async () => new Uint8Array([27, 64, 66]),
+          job!.id,
+          otherId,
+          venue().adminId,
+          new Date(),
+          { seen: () => true },
+        ),
+      );
+
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+      expect(await printNextJob(venue(), agentId, otherId)).toBe(moved.jobId);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+
+    it("is not listed while its print waits on a switched-on printer, nor once printed", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+
+      await printNextJob(venue(), agentId, printerId);
+
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+  });
+
+  it.each(["gave up", "waits on a switched-off printer"] as const)(
+    "a till's receipt whose print %s stays unlisted",
+    async (how) => {
+      const { id: printerId } = await receiptPrinter(venue());
+      const till = eq(devices.id, venue().deviceId);
+      const [before] = await inTx(venue(), (tx) => tx.select().from(devices).where(till));
+      await inTx(venue(), (tx) =>
+        tx.update(devices).set({ receiptPrinterId: printerId }).where(till),
+      );
+      try {
+        const { tabId } = await seatedWith(venue(), "Small beer");
+        await takeCashContribution(venue(), tabId, "1.00", true);
+        const [saleId] = await advanceBills(() => at).advancesOf(tabId);
+        const [sale] = await inTx(venue(), (tx) =>
+          tx
+            .select({ id: sales.id, source: sales.source })
+            .from(sales)
+            .where(eq(sales.id, saleId!)),
+        );
+        expect(sale!.source).toBe("device");
+        expect(await jobsFor([sale!.id])).toEqual([
+          { printerId, kind: "document", status: "queued" },
+        ]);
+
+        if (how === "gave up") {
+          await giveUp(printerId, sale!.id, MAX_DELIVERY_ATTEMPTS);
+          expect(await jobsFor([sale!.id])).toMatchObject([{ status: "failed" }]);
+        } else await setActive(printerId, false);
+
+        expect(await alertsOf(venue(), sale!.id)).toEqual([]);
+      } finally {
+        await inTx(venue(), (tx) =>
+          tx.update(devices).set({ receiptPrinterId: before!.receiptPrinterId }).where(till),
+        );
+      }
     },
   );
 });
@@ -525,8 +673,8 @@ describe("what the bookings read promises is what Keep then does", () => {
     if (emailed) await emailPayment(party.advanceSaleId, "ana@example.com");
     let chosen: string | null = null;
     if (printer === "a4") chosen = await a4Printer();
-    else if (printer !== null) chosen = (await receiptPrinter()).id;
-    await choose({
+    else if (printer !== null) chosen = (await receiptPrinter(venue())).id;
+    await chooseVenuePrinters(venue(), {
       receiptPrinterId: printer === "a4" ? null : chosen,
       invoicePrinterId: chosen,
     });

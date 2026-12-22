@@ -396,13 +396,23 @@ before sending it again.
 ## Print from dashboard Orders {#dashboard-documents}
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
-alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
+alerts have no button, and neither does one for a full invoice made from a receipt or issued with
+**Issue new invoice**: when one says the invoice has not reached its customer, open it in **Find a
 bill or receipt** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when the device that closed the bill had no way to print it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
-business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
+business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
+A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel** or
+**Refund…** issues for it, have an alert too when they could not print or are waiting for a printer that is switched off.
+For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
+waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
+printer prints once you switch that printer back on. You can also choose **Print on another printer** in
+[Print queue](printers.md#print-queue).
+An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill or receipt** on a till to print it. Each alert goes once its document prints.
+a bill or receipt** on a till to print it. Each alert goes once its document
+is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
+print in Print queue.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
 alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
@@ -426,7 +436,8 @@ middle-click it, or right-click and choose **Open link in new tab**.
 If you can open **Invoices**, select an invoice number in **View details** to preview that document
 over the Invoices list for its issue date. You can also open the number in a new tab.
 
-For a document later, open **Orders** in the dashboard and choose **Print…** on the bill.
+For a document later, open **Orders** in the dashboard and choose **Print…** on the bill
+or the booking's payment.
 For a full invoice, choose **Receipt** for receipt paper or **Invoice** for the mixed printer list;
 both keep the recorded invoice and customer. A simplified invoice opens its receipt printers directly.
 Wait for any queued original on A4 or by email to finish before choosing Receipt for a full invoice.

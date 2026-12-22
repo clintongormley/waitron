@@ -111,7 +111,7 @@ precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura
 completa ([Impresoras do local](printers.md#venue-printers)). Se non se pode enviar nin imprimir
-así, queda sen enviar. En **Busca unha conta ou tícket** no punto de venda podes imprimila
+así, queda sen enviar e o panel amosa un aviso. En **Busca unha conta ou tícket** no punto de venda podes imprimila
 ou enviar por correo unha corrección de factura
 ([Busca unha conta ou tícket](table-service.md#find-a-bill)).
 

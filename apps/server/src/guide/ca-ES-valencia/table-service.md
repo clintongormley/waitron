@@ -390,13 +390,22 @@ abans de tornar-la a enviar.
 ## Imprimix des de Comandes del tauler {#dashboard-documents}
 
 Des de l’avís d’entrega d’una factura completa, tria **Ves a Comandes** per a obrir eixa factura. Els altres avisos
-de factura no tenen botó: quan un diu que la factura no ha arribat al client, obri-la en **Busca un
+de factura no tenen botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa amb **Emet la
+factura nova**: quan un diu que la factura no ha arribat al client, obri-la en **Busca un
 compte o tiquet** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
 pot ser que no haja arribat, quan el dispositiu que va tancar el compte no tenia manera d’imprimir-lo, quan la impressora
 no ha pogut imprimir el tiquet d’un compte que ha quedat sense pagar, o quan no s’ha imprés el tiquet d’un compte que continuava obert al final de la
-jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo. Un avís d’una correcció de tiquet, una correcció de tiquet
+jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo.
+El tiquet o la factura completa del pagament d’una reserva, i la correcció que s’emet quan tries
+**No s’ha presentat**, **Cancel·la** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o esperen una
+impressora desactivada. Si és el pagament, **Ves a Comandes** l’obri i allí pots imprimir-lo, llevat
+que siga una factura completa que encara espera la seua impressora. Una factura completa, o la seua
+correcció, que espera una impressora de tiquets desactivada s’imprimix quan la tornes a activar. També
+pots triar **Imprimix en una altra impressora** en la [Cua d’impressió](printers.md#print-queue).
+Un avís d’una correcció de tiquet, una correcció de tiquet
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
-un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.
+un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan el seu document s’imprimix
+o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 Si uses **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un avís
 d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’avís desapareix quan tornes
@@ -420,7 +429,8 @@ fes-hi clic amb el botó central, o fes-hi clic amb el botó dret i tria **Obre 
 Si pots obrir **Factures**, selecciona un número de factura en **Mostra els detalls** per a previsualitzar eixe document
 damunt de la llista de factures de la seua data d’emissió. També pots obrir el número en una pestanya nova.
 
-Per a un document més tard, obri **Comandes** en el tauler i tria **Imprimix…** en el compte.
+Per a un document més tard, obri **Comandes** en el tauler i tria **Imprimix…** en el compte
+o en el pagament de la reserva.
 Per a una factura completa, tria **Tiquet** per al paper de tiquets o **Factura** per a la llista mixta d’impressores;
 les dos opcions conserven la factura i el client registrats. Una factura simplificada obri directament les seues impressores de tiquets.
 Espera que acabe qualsevol original en cua en A4 o per correu abans de triar Tiquet per a una factura completa.

@@ -346,10 +346,47 @@ describe("dashboard receipt reprint", () => {
     expect(await counts()).toEqual(before);
   });
 
+  it("prints a copy of a sale with no order, and refuses a bill's sale by its own id", async () => {
+    const noBill = await billlessSale(venue);
+    const billId = await placedIssuedBill(venue, "Small beer");
+    const [billed] = await inTx(venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    const before = await counts();
+
+    expect(await post(venue.adminDashboard, billed!.id, venue.printerId)).toMatchObject({
+      status: 404,
+      json: { code: "working_order.not_found" },
+    });
+    expect(await counts()).toEqual(before);
+
+    const answer = await post(venue.adminDashboard, noBill, venue.printerId);
+    expect(answer.status).toBe(202);
+    const [job] = await inTx(venue, (tx) =>
+      tx
+        .select({ saleId: printJobs.saleId, kind: printJobs.kind, payload: printJobs.payload })
+        .from(printJobs)
+        .where(eq(printJobs.id, answer.json.jobId as string)),
+    );
+    expect(job).toMatchObject({ saleId: noBill, kind: "document" });
+    const [sale] = await inTx(venue, (tx) =>
+      tx
+        .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.id, noBill)),
+    );
+    expect(decodeTicket(job!.payload)).toContain(`${sale!.code}/${sale!.number}`);
+    expect(await counts()).toEqual({
+      ...before,
+      jobs: before.jobs + 1,
+      reprints: before.reprints + 1,
+    });
+  });
+
   it("refuses an uninvoiced bill and an inactive printer without writing", async () => {
     const valid = await placedIssuedBill(venue, "Small beer");
     const open = await parked(venue, "Small beer");
-    const noBill = await billlessSale(venue);
     const other = await inTx(venue, (tx) =>
       createPrinter(tx, {
         name: "Inactive",
@@ -374,10 +411,6 @@ describe("dashboard receipt reprint", () => {
       json: { code: "working_order.not_found" },
     });
     expect(await post(venue.adminDashboard, open, venue.printerId)).toMatchObject({
-      status: 404,
-      json: { code: "working_order.not_found" },
-    });
-    expect(await post(venue.adminDashboard, noBill, venue.printerId)).toMatchObject({
       status: 404,
       json: { code: "working_order.not_found" },
     });

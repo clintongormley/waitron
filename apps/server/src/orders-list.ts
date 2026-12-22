@@ -155,6 +155,15 @@ function billScope(filter: OrderListFilter): SQL {
   return LIVE_FILTERS.includes(filter.status) ? sql` and wo.status in ('open', 'placed')` : sql``;
 }
 
+/** Whether `sale`, an alias or table of `sales`, is listed on its own: it has no order, and is
+ * neither a correction, a receipt's credit nor the full invoice a receipt was made. */
+export function listedWithoutOrder(sale: SQL): SQL {
+  return sql`${sale}.working_order_id is null and ${sale}.corrects_sale_id is null
+    and ${sale}.credits_sale_id is null
+    and not exists (select 1 from sale_reissues ri indexed by sale_reissues_invoice_key
+      where ri.invoice_sale_id = ${sale}.id)`;
+}
+
 // Money columns are cast to text: `rawCentsToDecimal` refuses the number an uncast integer arrives as.
 function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   return sql`
@@ -187,9 +196,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
   left join persons op on op.id = s.operator_id
-  where s.working_order_id is null and s.corrects_sale_id is null and s.credits_sale_id is null
-    and not exists (select 1 from sale_reissues ri indexed by sale_reissues_invoice_key
-      where ri.invoice_sale_id = s.id)`;
+  where ${listedWithoutOrder(sql`s`)}`;
 }
 
 interface RawRow extends Record<string, unknown> {

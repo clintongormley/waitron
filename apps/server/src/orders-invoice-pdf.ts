@@ -7,6 +7,7 @@ import { AppError, deviceOrigin } from "@waitron/shared";
 import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { DEFAULT_PRINTER, layOutSaleReceipt, resolveReceiptPrinter } from "./receipt-print.js";
+import { saleOfOrder } from "./orders-sale.js";
 import { renderTicketPdf, ticketDrawing, type TicketDrawing } from "./ticket-pdf.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { TradingContext } from "./trading-context.js";
@@ -17,24 +18,23 @@ export function invoicePdfFileName(code: string, number: number): string {
   return `${code.replace(/[^A-Za-z0-9_.-]/g, "_")}-${number}.pdf`;
 }
 
-/** The bill's full invoice as a duplicate, with the download recorded; writes no delivery row. */
+/** The full invoice of the sale {@link saleOfOrder} finds, as a duplicate; writes nothing. */
 export async function readInvoiceForDownload(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
-  billId: string,
-  personId: string,
-): Promise<{ document: ReceiptDocumentInput; fileName: string }> {
+  orderId: string,
+): Promise<{ saleId: string; document: ReceiptDocumentInput; fileName: string }> {
+  const { saleId } = await saleOfOrder(tx, orderId);
+  const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, saleId);
   const [sale] = await tx
-    .select({ id: sales.id, code: invoiceSeries.code, number: sales.invoiceNumber })
+    .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(eq(sales.workingOrderId, billId));
-  if (sale === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
-  const document = await readInvoiceDocument(deps.backend, tx, deps.tradingContext, sale.id);
-  await recordDownload(tx, sale.id, personId);
+    .where(eq(sales.id, saleId));
   return {
+    saleId,
     document: { ...document, duplicate: true },
-    fileName: invoicePdfFileName(sale.code, sale.number),
+    fileName: invoicePdfFileName(sale!.code, sale!.number),
   };
 }
 
@@ -62,18 +62,6 @@ export function rememberedReceiptPrinters(): ReceiptPrinterOf {
 export type SaleCopy = { code: string; number: number; workingOrderId: string | null } & (
   { kind: "invoice"; document: ReceiptDocumentInput } | { kind: "ticket"; drawing: TicketDrawing }
 );
-
-/** `copyOfSale` with the download recorded. */
-export async function readSaleCopy(
-  tx: Transaction,
-  deps: { backend: FiscalBackend; tradingContext: TradingContext },
-  saleId: string,
-  personId: string,
-): Promise<SaleCopy> {
-  const copy = await copyOfSale(tx, deps, saleId);
-  await recordDownload(tx, saleId, personId);
-  return copy;
-}
 
 /**
  * Any issued sale as a duplicate in its original format: a sale naming no customer (an F2 or R5)
@@ -127,6 +115,11 @@ export function renderSaleCopy(copy: SaleCopy): Promise<Buffer> {
   return copy.kind === "ticket" ? renderTicketPdf(copy.drawing) : renderInvoicePdf(copy.document);
 }
 
-async function recordDownload(tx: Transaction, saleId: string, personId: string): Promise<void> {
+/** Called once the PDF is drawn and before its bytes are answered. */
+export async function recordDownload(
+  tx: Transaction,
+  saleId: string,
+  personId: string,
+): Promise<void> {
   await tx.insert(invoicePdfDownloads).values({ saleId, personId });
 }

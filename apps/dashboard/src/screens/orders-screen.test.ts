@@ -10,7 +10,7 @@ import {
   openCustomDates,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OrderDeliveryAttempt,
@@ -1683,9 +1683,28 @@ describe("dashboard Orders", () => {
   });
 
   it.each([
-    ["an invoice without a bill", { ...ROW, kind: "sale" as const }],
-    ["a bill without an invoice", { ...ROW, invoiceNumber: null, invoiceType: null }],
-  ])("does not offer reprint for %s", async (_name, row) => {
+    ["receipt", "F2", "receipt"],
+    ["full invoice", "F1", "choose"],
+  ] as const)(
+    "offers View details and Print on the row of a %s with no order",
+    async (_name, invoiceType, mode) => {
+      const row: OrderRowDto = { ...ROW, kind: "sale", id: "sale-only", invoiceType };
+      const { el } = await loaded(
+        stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }),
+      );
+      const table = el.shadowRoot!.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
+      expect(menu.querySelector("[data-test=view-order]")).not.toBeNull();
+      menu.querySelector<HTMLElement>('wt-button[icon="menu-print"]')!.click();
+      const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+      await vi.waitFor(() => expect(picker.row?.id).toBe("sale-only"));
+      expect(picker.mode).toBe(mode);
+    },
+  );
+
+  it("does not offer reprint for a bill without an invoice", async () => {
+    const row = { ...ROW, invoiceNumber: null, invoiceType: null };
     const api = stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) });
     const { el } = await loaded(api);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
@@ -1694,6 +1713,47 @@ describe("dashboard Orders", () => {
     expect(
       table.shadowRoot!.querySelector('td:last-child wt-icon[name="chevron-right"]'),
     ).not.toBeNull();
+  });
+
+  it("prints the receipt of a sale with no order from its window, naming only its invoice", async () => {
+    const row: OrderRowDto = {
+      ...ROW,
+      kind: "sale",
+      id: "sale-only",
+      saleId: "sale-only",
+      orderNumber: null,
+      label: null,
+      invoiceType: "F2",
+    };
+    const getOrder = vi.fn().mockResolvedValue({ ...fullDetail(row), deliveries: null });
+    const api = stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }),
+      getOrder,
+    });
+    api.background.getOrder = getOrder;
+    const { el } = await loaded(api);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLElement>("tbody a")!.click();
+    const opened = el.shadowRoot!.querySelector("dashboard-order-detail-dialog")!;
+    const print = () =>
+      [...opened.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
+        (button) => button.textContent!.trim() === t("orders.print_document.title_dialog"),
+      );
+    await vi.waitFor(() => expect(print()).toBeDefined());
+
+    print()!.click();
+
+    const picker = el.shadowRoot!.querySelector("dashboard-order-reprint-dialog")!;
+    await vi.waitFor(() => expect(picker.row?.id).toBe("sale-only"));
+    expect(picker.mode).toBe("receipt");
+    expect(picker.shadowRoot!.querySelector("wt-dialog > p")!.textContent!.trim()).toBe(
+      row.invoiceNumber,
+    );
+    const send = () => picker.shadowRoot!.querySelector<HTMLElement>("[data-test=print]")!;
+    await vi.waitFor(() => expect(send().hasAttribute("disabled")).toBe(false));
+    send().click();
+    await vi.waitFor(() => expect(api.reprintOrder).toHaveBeenCalledWith("sale-only", "printer-1"));
   });
 
   it.each([390, 1440])(
@@ -1714,7 +1774,7 @@ describe("dashboard Orders", () => {
       const table = el.shadowRoot!.querySelector("wt-data-table")!;
       await expect.poll(() => table.shadowRoot!.querySelectorAll("tbody tr").length).toBe(3);
       const root = table.shadowRoot!;
-      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(2);
+      expect(root.querySelectorAll('tbody [part="row-link-chevron"]')).toHaveLength(1);
       const menu = root.querySelector("tbody wt-row-actions")!;
       const trigger = menu.shadowRoot!.querySelector('button[part="trigger"]')!;
       const renderedRows = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
