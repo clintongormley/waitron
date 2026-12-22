@@ -313,7 +313,7 @@ describe("GET /management-api/staff/:id/personal-data/export", () => {
     });
   }
 
-  describe.each(["ca-ES", "ca-ES-valencia"] as const)("once the apps offer %s", (language) => {
+  describe.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)("when %s is offered", (language) => {
     beforeEach(() => {
       regionalLocales.supported = true;
     });

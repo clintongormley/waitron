@@ -132,7 +132,7 @@ describe("the invoice customer download, end to end", () => {
     );
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "writes Jordi's README in the venue's %s once the apps offer it",
     async (language) => {
       regionalLocales.supported = true;

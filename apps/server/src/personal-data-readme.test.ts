@@ -127,7 +127,7 @@ ${ASK}
   });
 
   it("never prints a double full stop after a legal name ending in one", () => {
-    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const lines = personalDataReadme({ ...base, language }).split("\n");
       expect(
         lines.filter((line) => line.includes("..")),
@@ -594,7 +594,7 @@ ${ASK}
   });
 
   it("leaves out the tax-record and email lines when no invoice has either", () => {
-    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const own = INVOICE_CUSTOMER_README_WORDS[language];
       const lines = invoiceCustomerReadme({
         ...jordi,
@@ -656,8 +656,8 @@ ${ASK}
   });
 });
 
-describe("Catalan and Valencian READMEs", () => {
-  const regional = ["ca-ES", "ca-ES-valencia"] as const;
+describe("Regional READMEs", () => {
+  const regional = ["ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 
   it.each(regional)("gives every %s file the English file's lines", (language) => {
     const en = PERSONAL_DATA_README_WORDS.en.files;

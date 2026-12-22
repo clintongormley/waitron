@@ -182,7 +182,7 @@ describe("the server's working-time part", () => {
 
   it("gives the same workbook parts as the existing own export, in each output language", async () => {
     regionalLocales.supported = true;
-    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const built = await files({ language });
       expect(built.map((f) => f.name)).toEqual(["time-record.pdf", "time-record.xlsx"]);
       const xlsx = xlsxBytes(built);
@@ -194,7 +194,7 @@ describe("the server's working-time part", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "refuses the own export in %s while the apps do not offer it",
     async (language) => {
       const response = await existingExportRequest(START, END, language);
