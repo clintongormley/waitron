@@ -62,7 +62,8 @@ export class WtReportDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
-      p {
+      p,
+      .words {
         margin: 0 0 var(--wt-space-3);
       }
       wt-textarea {
@@ -74,7 +75,8 @@ export class WtReportDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
       .words {
-        white-space: pre-wrap;
+        font: inherit;
+        text-wrap: wrap;
         overflow-wrap: anywhere;
       }
       .description-notice {
@@ -293,7 +295,7 @@ export class WtReportDialog extends LitElement {
         saved
           ? this.description.trim()
             ? html`<p class="label">${c.description}</p>
-                <p class="words">${this.description}</p>`
+                <pre class="words">${this.description}</pre>`
             : nothing
           : html`
               <wt-textarea
