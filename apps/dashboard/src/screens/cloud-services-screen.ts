@@ -278,7 +278,7 @@ export class CloudServicesScreen extends LitElement {
     const action = this.recoveryActionError;
     const choice = this.recoveryChoice;
     const error = html` ${
-      action && action !== readCode
+      action
         ? formMessage(
             action === "cloud.request_unavailable"
               ? t("cloud.recovery_changed")

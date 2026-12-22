@@ -357,8 +357,18 @@ it("keeps a decision failure visible alongside a new read's administrator sign-i
   await expect
     .poll(() => f.el.shadowRoot!.textContent)
     .toContain(codeMessage("cloud.owner_recovery_admin_required"));
-  expect(f.el.shadowRoot!.textContent).toContain(codeMessage("cloud.unavailable"));
+  const section = f.find("recovery-load").closest("section")!;
+  const decision = () => section.querySelector(".form-message[role=alert]")?.textContent?.trim();
+  expect(decision()).toBe(codeMessage("cloud.unavailable"));
   expect(f.find("recovery-sign-in")).not.toBeNull();
+  f.answer(async () =>
+    Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
+  );
+  await userEvent.click(f.find("recovery-load"));
+  await expect
+    .poll(() => section.querySelector("[data-first-read-failed]")?.textContent)
+    .toContain(codeMessage("cloud.unavailable"));
+  expect(decision()).toBe(codeMessage("cloud.unavailable"));
 });
 
 it("says when no recovery request is waiting with the shared empty sentence", async () => {

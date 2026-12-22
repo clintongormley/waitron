@@ -1028,6 +1028,21 @@ describe("email-screen failed loads", () => {
     expect(panels(el)).toHaveLength(0);
   });
 
+  it("drops the daily report outage when the report leaves Email", async () => {
+    const client = Object.assign(api(), {
+      getEmailSettings: vi.fn().mockResolvedValue({ mode: "smtp", editable: false }),
+      getDailyReportSettings: vi.fn().mockRejectedValue(UNREACHABLE),
+    });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canManage: true,
+      canConfigureDailyReport: true,
+    });
+    await vi.waitFor(() => expect(panelWords(el, "connection-error")).toBe("Can't reach the box."));
+    el.canConfigureDailyReport = false;
+    await vi.waitFor(() => expect(panels(el)).toHaveLength(0));
+  });
+
   it("retries settings alone without captured access and drops its panel on lost access", async () => {
     const settings = vi.fn().mockRejectedValue(UNREACHABLE);
     const client = Object.assign(api(), { getEmailSettings: settings });
