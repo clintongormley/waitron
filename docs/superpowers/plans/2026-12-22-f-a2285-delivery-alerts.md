@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-- `git diff origin/main...feat/n-a2011-list-undelivered` first. N (`dd9f47ec30`) handles separate receipts at issue. Leave deferred bills and full invoice issuance to N too.
+- `git diff origin/main...feat/n-a2011-list-undelivered` first. N (`dd9f47ec30`) handles separate receipts at issue. Leave deferred bills and full invoice issuance to N too. #6786 handles a correction that could not queue. Here a job already exists.
 - On main `ca5d0b3011`, `rg 'readUndeliveredInvoices|invoiceDeliveryAlertSource|printersInTrouble'` led to the per-sale check. Extend it. Printer totals miss inactive printers.
 - `rg 'givenUpOriginals|OWED_FOR_MS|MAIL_LIFETIME_MS|invoiceEmailAvailableIn'` found the one-day retry window and email check. Reuse both.
 
@@ -18,9 +18,11 @@
 
 ## Finish line
 
-Take payment as usual (owner, 11 and 22 Dec, `~/waitron-campaign-f/queue.md`). Show one `invoice_delivery.failed` per affected sale. It clears automatically on the next Alerts read after delivery. No new screen, action, retry or dependency on #6787.
+Take payment as usual (owner, 11 and 22 Dec, `~/waitron-campaign-f/queue.md`). Show one alert per affected sale, including older undelivered receipts on the first read. It clears automatically on the next Alerts read after delivery. No new screen, action, retry or dependency on #6787.
 
-Move the receipt conditions to `owed-receipts.ts` to share the issue cutoff and keep `alert-sources.ts` under 1,250 lines. Widen `warnWhileOff` for receipts only. Keep existing immediate warnings separate. In `alert-sources.ts` check the current attempt via `readInvoiceDeliveriesFor`. Keep void, reissue and completed-print exclusions. For queued original email check `paidMail.invoiceEmailAvailableIn` from `boot.ts` once per dashboard read, including Cloud. Leave till notices alone.
+In `alert-sources.ts` keep immediate failures as today. Broaden only the switched-off queue condition for receipts. For other failed receipt originals, share the retry eligibility of `givenUpOriginals` in `owed-receipts.ts`. List the newest exhausted original when no automatic round can take it. Exclude moved jobs, voids, reissues and completed prints. Use `readInvoiceDeliveriesFor` to check the current attempt.
+
+Include queued original emails in the tracked query when sending is unavailable. Handle them before the A4-only check. Pass the trading node and `paidMail.invoiceEmailAvailableIn` from `boot.ts`, checking once per Alerts read. Omitted email check means available. Keep till office notices unchanged.
 
 ## Red then green
 
@@ -29,11 +31,11 @@ Run `pnpm --filter @waitron/server exec vitest run src/<file>` before each fix. 
 | Server test file | Case and proof |
 |---|---|
 | `receipt-undelivered.test.ts` | **Retries end after a day** — failed original out of attempts, quiet at issue + 24 hours, listed 1 ms later. Complete an Orders copy. |
-| `alert-sources.invoice-delivery.test.ts` | **Printer deleted** — `deletePrinter` ends a queued original. List immediately, print elsewhere. |
+| `alert-sources.invoice-delivery.test.ts` | **Printer deleted** — `deletePrinter` ends an original. Expect failed if never claimed, uncertain if claimed and possibly printed. Print elsewhere. |
 | `receipt-undelivered.test.ts` | **Printer off** — quiet before `owedPass`, listed once queued, then print. In the source test change only the receipt expectation, keeping both full invoice checks. |
 | `invoice-correction-api.test.ts` | **Till correction gives up** — list immediately after the last attempt with `receiptCorrection`, no link. Complete its reprint. |
 | `boot.alerts.test.ts` | **Email lost its sender** — reserve an original, start without email configured, check `/management-api/alerts` before seven days. |
-| `alert-sources.invoice-delivery.test.ts` | **Blocked email clears** — no alert while configured. Disable sending, see one row, restore sending, call `startInvoiceEmail` then `settleInvoiceEmail` as sent. |
+| `alert-sources.invoice-delivery.test.ts` | **Blocked email clears** — no alert while configured. Disable sending, see one row, restore sending, expect no row before dispatch, call `startInvoiceEmail` then `settleInvoiceEmail` as sent. |
 
 Update the five guides’ `#dashboard-documents` and remove only closed gaps from A2011. Run `guide-content.test.ts` and the product file size guard. Lane P reads new wording. One PR, three hours. The owner lands it.
 
