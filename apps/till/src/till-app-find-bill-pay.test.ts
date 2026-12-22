@@ -17,6 +17,7 @@ import {
   closeBillPay,
   dialog,
   diskFullNotice,
+  discardUnsavedLeave,
   emit,
   equipmentWith,
   floor,
@@ -26,6 +27,7 @@ import {
   invoiceOf,
   lock,
   money,
+  openCollectionPay,
   openTable,
   paymentOf,
   pollDiskNotice,
@@ -301,13 +303,6 @@ async function openPay(el: TillApp) {
   return pay(el)!;
 }
 
-async function openCollectionPay(el: TillApp) {
-  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
-  await expect.poll(() => dialog(el)?.busy).toBe(false);
-  await flush(el);
-  return dialog(el)!;
-}
-
 it("Pay opens over the window for what S/101 still owes, and Back returns to the window sending nothing", async () => {
   await pageAt(1280, 800);
   onTestFinished(resetPage);
@@ -516,8 +511,8 @@ it("a reader timeout marks the bill: the window, also once reopened from Find a 
 async function readerSendOut() {
   let release!: (response: Response) => void;
   const found = await findBill([() => new Promise<Response>((done) => (release = done))]);
-  const shown = await openPay(found.el);
-  emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
+  await openCollectionPay(found.el);
+  await takeBillPaymentFromDialog(found.el);
   await vi.waitFor(() => expect(found.posts).toHaveLength(1));
   const answer = async (response: Response) => {
     release(response);
@@ -534,34 +529,35 @@ it("a captured reader answer that comes after the window closed opens no Paid sc
   await answer(await receivedCard("reader"));
 
   expect(ticket(el)).toBeNull();
-  expect(pay(el)).toBeNull();
+  expect([pay(el), dialog(el)]).toEqual([null, null]);
   await reopen(el);
   await flush(el);
-  expect(pay(el)).toBeNull();
+  expect([pay(el), dialog(el)]).toEqual([null, null]);
   expect(ticket(el)).toBeNull();
 });
 
 it("a captured reader answer that comes after sign-out opens no Paid screen and no Pay", async () => {
   const { el, answer } = await readerSendOut();
   emit(shell(el), "logout");
-  await flush(el);
+  await discardUnsavedLeave(el);
+  expect(lock(el)).not.toBeNull();
 
   await answer(await receivedCard("reader"));
 
   expect(ticket(el)).toBeNull();
-  expect(pay(el)).toBeNull();
+  expect([pay(el), dialog(el)]).toEqual([null, null]);
 });
 
 it("Pay left open when the window closes does not come back when S/101 is opened again", async () => {
   const { el } = await findBill([]);
-  await openPay(el);
+  await openCollectionPay(el);
 
   emit(windowOf(el)!, "find-bill-close");
   await vi.waitFor(() => expect(windowOf(el)).toBeNull());
   await reopen(el);
   await flush(el);
 
-  expect(pay(el)).toBeNull();
+  expect([pay(el), dialog(el)]).toEqual([null, null]);
 });
 
 it("Other card machine refused for a machine setup no longer lists clears the choice, marks the picker and reads setup again", async () => {

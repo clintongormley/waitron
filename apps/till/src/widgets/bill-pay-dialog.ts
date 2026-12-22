@@ -185,6 +185,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) takesReaderCard = false;
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
+  @property({ attribute: false }) returnToCollection?: () => void;
   @property({ attribute: false }) openingBack = "";
   @property({ attribute: false }) paidBack = "";
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
@@ -208,8 +209,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
-  /** The phone is picking up a reader by itself; the row does not open for the missing reader
-   * until that pick has answered. */
   @property({ type: Boolean }) autoPicking = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 

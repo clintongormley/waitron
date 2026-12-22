@@ -703,12 +703,8 @@ export class FoundBillOpening {
         (row.pendingReader && h.readerOnly(row.workingOrderId)) ||
         (presentedWithoutCounter && !row.pendingReader)
       ) {
-        if (
-          pending === undefined &&
-          !h.paymentChecks().billPaymentHeld(row.workingOrderId) &&
-          h.paymentsPaused()
-        )
-          return;
+        const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
+        if (!held && h.paymentsPaused()) return;
         this.#showCollection(row);
         if (restored.length) h.collectionBill()!.restoredCards = restored;
         h.setFindBillError(cardMessage(recorded));
@@ -977,7 +973,7 @@ export class FoundBillOpening {
         }}
         .bill=${bill}
         .behindPay=${(h.wholePay().presentedNow()?.found === true || h.paymentChecks().billPaying?.found !== undefined) && h.panelInset() > 0}
-        .unconfirmed=${bill !== null && h.unansweredWholePayments.has(bill.workingOrderId)}
+        .unconfirmed=${bill !== null && (h.unansweredWholePayments.has(bill.workingOrderId) || h.paymentChecks().unconfirmedTender(bill.workingOrderId))}
         .takesCash=${h.takesCash()}
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}

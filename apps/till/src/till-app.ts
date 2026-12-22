@@ -2037,7 +2037,7 @@ export class TillApp extends LitElement {
       this.#documentDelivery.clearTicket();
     },
     newSale: () => this.#onNewSale(),
-    leaveFindBill: () => this.drill?.kind === "find-bill" && this.#onBackToCounter(),
+    leaveFindBill: () => this.drill?.kind === "find-bill" && this.#onBackToCounter(false, true),
     payCounter: (id, way) =>
       this.#paymentChecks.openBillPaying(way, this.#paymentChecks.counterPayLines(), undefined, {
         surface: "counter",
@@ -6025,7 +6025,7 @@ export class TillApp extends LitElement {
       void this.#settlement.readBills();
   }
 
-  #onBackToCounter(fromButton = false): void {
+  #onBackToCounter(fromButton = false, replace = false): void {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
@@ -6033,9 +6033,9 @@ export class TillApp extends LitElement {
     if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
-      this.#navigation.setActiveTab(this.#homeScreen());
+      this.#navigation.setActiveTab(this.#homeScreen(), replace);
       void this.#stationChoices.loadStations();
-      this.#navigation.popDrill();
+      this.#navigation.popDrill(replace);
       if (fromFindBill && this.stage === "collect" && !fromButton)
         this.#navigation.openCounterCollect(this.#store.id);
     }

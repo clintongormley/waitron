@@ -49,6 +49,7 @@ export class TillPayViews {
     const open = this.options.billPaying;
     if (open === null || open.openingRefund) return this.options.refunds().renderBillRefunding();
     const quiet = quietPayOf(open);
+    const overCollection = !!open.found && this.options.found.collectionBill() !== null;
     const bill =
       open.surface === "table"
         ? this.options.bill.partyBills.find((row) => row.workingOrderId === open.billId)
@@ -88,7 +89,8 @@ export class TillPayViews {
     };
     const results = this.options.payResults();
     return html`<till-bill-pay-dialog
-        .payHistory=${quiet ? this.options.placement.navigation : undefined}
+        .returnToCollection=${overCollection ? () => this.options.billPaying?.id === open.id && this.options.opening().backToCollection(open) : undefined}
+        .payHistory=${quiet && !overCollection ? this.options.placement.navigation : undefined}
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
         .panelInset=${this.options.payOrderPanePlacement()(open.found ? "find-bill" : open).start}
         .unpaidPark=${open.unpaidPark === true}

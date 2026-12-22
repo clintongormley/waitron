@@ -716,6 +716,7 @@ export class BillPayCharge {
       showTip: this.pay.tipsEnabled && cash === null,
       busy: this.pay.busy,
       disabled: this.pay.busy || this.heldForEquipment(onReader),
+      returnToCollection: this.pay.confirmationLocked ? this.pay.returnToCollection : undefined,
       confirmationLocked: this.pay.confirmationLocked,
       declined: this.opts.shownRefusal()?.code === "declined",
       back: () => this.opts.backFromChild("confirm"),

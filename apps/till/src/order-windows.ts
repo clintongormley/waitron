@@ -70,7 +70,7 @@ function openOverPay(): Element[] {
     const host = phaseHostOf(each);
     if (host && !hosts.has(host)) {
       const overFoundBill =
-        host.localName === "till-presented-pay-dialog" &&
+        (host.localName === "till-presented-pay-dialog" || host.localName === payHost) &&
         [...hosts].some((earlier) => earlier.localName === "till-find-bill-dialog");
       hosts.add(host);
       cut =
@@ -109,7 +109,8 @@ export function latestWindow(overPay = false): OrderWindow | undefined {
 /** Why Back closes `each`. The presented Pay's window closes as Escape does, so Back leaves Cash,
  * Other card machine or the demo reader for Pay's choices before it closes Pay. */
 export function backReason(each: WtDialog | WtStepSheet): "escape" | "navigation" {
-  return hostOf(each)?.localName === "till-presented-pay-dialog" ? "escape" : "navigation";
+  const name = hostOf(each)?.localName;
+  return name === "till-presented-pay-dialog" || name === payHost ? "escape" : "navigation";
 }
 
 /** Whether a Forward being decided reaches a window's step over the page shown: no window opens

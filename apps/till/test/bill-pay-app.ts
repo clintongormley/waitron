@@ -476,6 +476,15 @@ export const tableOrder = (el: TillApp) =>
 export const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
 
+export async function openCollectionPay(el: TillApp) {
+  el.shadowRoot!.querySelector("till-find-bill-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-pay]")!
+    .click();
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  await flush(el);
+  return dialog(el)!;
+}
+
 export async function closeBillPay(el: TillApp): Promise<void> {
   emit(dialog(el)!, "bill-pay-close");
   await expect.poll(() => dialog(el)).toBeNull();

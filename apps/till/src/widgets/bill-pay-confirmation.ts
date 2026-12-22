@@ -46,6 +46,7 @@ interface Confirmation {
   showTip: boolean;
   busy: boolean;
   disabled: boolean;
+  returnToCollection?: () => void;
   confirmationLocked: boolean;
   declined: boolean;
   back: () => void;
@@ -99,8 +100,8 @@ export function billPayConfirmation(
       slot="cancel"
       variant="secondary"
       data-pay-back
-      .disabled=${view.busy || view.confirmationLocked}
-      @click=${view.back}
+      .disabled=${view.busy || (view.confirmationLocked && !view.returnToCollection)}
+      @click=${view.returnToCollection ?? view.back}
       >${t("action.back")}</wt-button
     >
     <wt-button

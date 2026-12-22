@@ -433,6 +433,11 @@ export class BillPaymentChecks {
     return this.host.paymentsOut.has(billId);
   }
 
+  unconfirmedTender(billId: string): boolean {
+    const held = this.host.unansweredPayments.get(billId);
+    return held?.unconfirmed === true && held.request.entry !== "reader";
+  }
+
   billPaymentHeld(billId: string): boolean {
     return (
       this.host.unansweredPayments.get(billId)?.unconfirmed === true ||

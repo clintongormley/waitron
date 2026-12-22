@@ -412,7 +412,7 @@ export class TillFindBillDialog extends LitElement {
     if (this.card !== undefined) return this.#record(bill, this.card);
     const amount = formatMoney(bill.stillOwed, currentLocale());
     const saleId = bill.receiptSaleId;
-    const deferred = bill.deferred !== undefined && !this.unconfirmed;
+    const deferred = bill.deferred !== undefined && (!this.unconfirmed || this.cardUnanswered);
     return html`<wt-dialog
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
@@ -472,7 +472,7 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
-    const reopen = bill.reopenElsewhere !== undefined && !this.unconfirmed;
+    const reopen = bill.reopenElsewhere !== undefined && (!this.unconfirmed || this.cardUnanswered);
     const actions = saleId !== undefined || deferred || reopen;
     return html`<div class="body">
       <div class="summary">
