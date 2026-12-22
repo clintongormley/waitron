@@ -190,8 +190,15 @@ function textPart(message: string) {
     );
 }
 
-it("keeps the same rendered PDF and explicit privacy facts in the invoice relay template", async () => {
-  const document = { ...fixture, duplicate: true };
+it.each([
+  ["es-ES", "ca-ES"],
+  ["es-ES", "ca-ES-valencia"],
+  ["es-ES", "gl-ES"],
+  ["es-ES", "eu-ES"],
+  ["es-ES", "es-ES"],
+  ["en-GB", "en-GB"],
+] as const)("requests %s from Cloud for a %s invoice", async (locale, invoiceLocale) => {
+  const document = { ...fixture, invoiceLocale, duplicate: true };
   const privacy = { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true };
   const expiresAt = "2026-11-29T23:00:00.000Z";
   const message = await composeInvoiceEmail({
@@ -201,6 +208,7 @@ it("keeps the same rendered PDF and explicit privacy facts in the invoice relay 
   });
   expect(message.staffNotice).toMatchObject({
     class: "invoice",
+    locale,
     expiresAt,
     facts: {
       invoiceNumber: document.result.invoiceNumber,
