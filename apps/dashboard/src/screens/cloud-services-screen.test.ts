@@ -1620,3 +1620,57 @@ it("names an edited imported menu before the Cloud switch", async () => {
   await expect.poll(() => cloudError(el)).not.toBeNull();
   expect(cloudError(el)!.textContent).toContain("Lunch has changed since import.");
 });
+
+it("shows slow Cloud details and retries a shared outage without rereading successful sections", async () => {
+  const calls: string[] = [];
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let offline = true;
+  const api = new DashboardApi("", async (url) => {
+    const part = String(url).split("/").pop()!;
+    calls.push(part);
+    if (part === "status")
+      return Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        registration: { installationId: "first" },
+        installation: { state: "active", services: [] },
+      });
+    if (offline) {
+      await wait;
+      throw new TypeError("offline");
+    }
+    if (part === "people") return Response.json([]);
+    if (part === "emergency")
+      return Response.json({
+        asOf: "2026-11-10T12:00:00.000Z",
+        emergency: { status: "ready", open: true, address: "https://emergency.example.test/" },
+        prices: { status: "unavailable" },
+      });
+    return Response.json({ billing: { status: "unavailable" }, prices: { status: "unavailable" } });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency: true,
+  });
+  const root = el.shadowRoot!;
+  try {
+    await expect.poll(() => root.querySelectorAll("section .first-content-read").length).toBe(3);
+  } finally {
+    release();
+  }
+  await expect.poll(() => root.querySelectorAll("[data-first-read-retry]").length).toBe(1);
+  expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    readStateCopy(currentLocale()).unreachable,
+  );
+  offline = false;
+  calls.length = 0;
+  retryRead(el)!.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(calls.sort()).toEqual(["billing", "emergency", "people"]);
+  expect(root.querySelector("a[href='https://emergency.example.test/']")).toBeTruthy();
+  expect(root.textContent).toContain(t("cloud.emergency_nobody"));
+});

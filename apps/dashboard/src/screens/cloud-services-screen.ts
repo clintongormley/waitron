@@ -39,6 +39,7 @@ import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
+  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
@@ -96,8 +97,8 @@ export class CloudServicesScreen extends LitElement {
       dl {
         margin-block: var(--wt-space-4);
       }
-      #recovery-load + .first-content-read,
-      #recovery-load + [data-first-read-failed],
+      section > .first-content-read,
+      section > [data-first-read-failed],
       [data-first-read-failed] + #recovery-sign-in {
         margin-block-start: var(--wt-space-3);
       }
@@ -281,11 +282,7 @@ export class CloudServicesScreen extends LitElement {
           )
         : nothing
     }
-    ${
-      read
-        ? dashboardReadNotice(read.error, () => this.#loadRecovery(), undefined, this.recoveryBusy)
-        : this.#recoveryRead.render("recovery-loading")
-    }
+    ${read ? this.#detailNotice("recovery") : this.#recoveryRead.render("recovery-loading")}
     ${[action, readCode].includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
     return html`<section>
       <h2>${t("cloud.recovery_title")}</h2>
@@ -404,7 +401,9 @@ export class CloudServicesScreen extends LitElement {
   );
   /** Undefined until the first answer, and again after a failure, so no old value stays shown. */
   @state() private billing: CloudBilling | undefined;
-  @state() private billingUnavailable = false;
+  get #billingFailure() {
+    return this.#billingQueries.failure("getCloudBilling");
+  }
   #billingWatched = false;
   // Its own controller, so a billing failure never becomes the status read's `readError`.
   readonly #billingQueries = new QueryController(
@@ -412,20 +411,72 @@ export class CloudServicesScreen extends LitElement {
     () => this.api.liveData,
     () => {
       this.billing = undefined;
-      this.billingUnavailable = true;
     },
   );
   @state() private emergency: CloudEmergency | undefined;
-  @state() private emergencyUnavailable = false;
+  get #emergencyFailure() {
+    return this.#emergencyQueries.failure("getCloudEmergency");
+  }
   #emergencyKey: string | undefined;
   readonly #emergencyQueries = new QueryController(
     this,
     () => this.api.liveData,
     () => {
       this.emergency = undefined;
-      this.emergencyUnavailable = true;
     },
   );
+  readonly #billingRead = new FirstListRead(
+    this,
+    () => readsBilling(this.status) && !this.billing && !this.#billingFailure,
+  );
+  readonly #emergencyRead = new FirstListRead(
+    this,
+    () => !!this.#emergencyKey && !this.emergency && !this.#emergencyFailure,
+  );
+  readonly #peopleRead = new FirstListRead(
+    this,
+    () =>
+      !!this.#emergencyKey && this.canManageEmergency && !this.emergencyPeople && !this.peopleError,
+  );
+  @state() private retryingDetails = false;
+  #detailNotice(name: "recovery" | "billing" | "emergency" | "people") {
+    const key = this.#emergencyKey;
+    const reads = {
+      recovery: [this.recoveryReadError, undefined, () => this.#loadRecovery()],
+      billing: [this.#billingFailure, t("cloud.billing_unavailable"), () => this.#loadBilling()],
+      emergency: [
+        this.#emergencyFailure,
+        t("cloud.emergency_unavailable"),
+        () => key && this.#loadEmergency(key),
+      ],
+      people: [
+        this.#peopleQueries.failure("getCloudEmergencyPeople"),
+        t("cloud.emergency_people_unavailable"),
+        () => key && this.#loadPeople(key),
+      ],
+    } as const;
+    const [failure, subject, retry] = reads[name];
+    if (!failure) return nothing;
+    const offline = Object.values(reads).filter(
+      ([f]) => f && dashboardReadError(f.error).unreachable,
+    );
+    const grouped = offline.includes(reads[name]);
+    if (grouped && offline[0] !== reads[name]) return nothing;
+    return dashboardReadNotice(
+      failure.error,
+      async () => {
+        this.retryingDetails = true;
+        try {
+          if (grouped) await Promise.all(offline.map(([, , load]) => load()));
+          else await retry();
+        } finally {
+          this.retryingDetails = false;
+        }
+      },
+      subject,
+      this.retryingDetails || (name === "recovery" && this.recoveryBusy),
+    );
+  }
   #stopEmergency() {
     this.emergencyPeople = undefined;
     this.peopleError = undefined;
@@ -433,7 +484,6 @@ export class CloudServicesScreen extends LitElement {
     this.#emergencyQueries.release("getCloudEmergency");
     this.#emergencyKey = undefined;
     this.emergency = undefined;
-    this.emergencyUnavailable = false;
   }
   #watchEmergency() {
     if (!this.isConnected) return;
@@ -445,25 +495,29 @@ export class CloudServicesScreen extends LitElement {
     this.#stopEmergency();
     if (key === undefined) return;
     this.#emergencyKey = key;
-    if (this.canManageEmergency)
-      void this.#peopleQueries
-        .watch(
-          "getCloudEmergencyPeople",
-          dashboardQuery(this.api, "getCloudEmergencyPeople", []),
-          (value) => {
-            if (key === this.#emergencyKey) {
-              this.emergencyPeople = value;
-              this.peopleError = undefined;
-            }
-          },
-        )
-        .catch(() => undefined);
+    if (this.canManageEmergency) void this.#loadPeople(key);
+    void this.#loadEmergency(key);
+  }
+  #loadPeople(key: string) {
+    return this.#peopleQueries
+      .watch(
+        "getCloudEmergencyPeople",
+        dashboardQuery(this.api, "getCloudEmergencyPeople", []),
+        (value) => {
+          if (key === this.#emergencyKey) {
+            this.emergencyPeople = value;
+            this.peopleError = undefined;
+          }
+        },
+      )
+      .catch(() => undefined);
+  }
+  #loadEmergency(key: string) {
     const query = dashboardQuery(this.api, "getCloudEmergency", []);
-    void this.#emergencyQueries
+    return this.#emergencyQueries
       .watch("getCloudEmergency", { ...query, key: `${query.key}:${key}` }, (value) => {
         if (key !== this.#emergencyKey) return;
         this.emergency = value;
-        this.emergencyUnavailable = false;
       })
       .catch(() => undefined);
   }
@@ -536,10 +590,12 @@ export class CloudServicesScreen extends LitElement {
       return;
     }
     this.#billingWatched = true;
-    void this.#billingQueries
+    void this.#loadBilling();
+  }
+  #loadBilling() {
+    return this.#billingQueries
       .watch("getCloudBilling", dashboardQuery(this.api, "getCloudBilling", []), (billing) => {
         this.billing = billing;
-        this.billingUnavailable = false;
       })
       .catch(() => undefined);
   }
@@ -547,7 +603,6 @@ export class CloudServicesScreen extends LitElement {
     this.#billingQueries.release("getCloudBilling");
     this.#billingWatched = false;
     this.billing = undefined;
-    this.billingUnavailable = false;
   }
   protected override updated() {
     clearTimeout(this.#clock);
@@ -642,7 +697,8 @@ export class CloudServicesScreen extends LitElement {
         .join(", ") || t("cloud.emergency_nobody");
     return html`<section data-test="cloud-emergency" aria-labelledby="cloud-emergency-heading">
       <h2 id="cloud-emergency-heading">${t("cloud.emergency")}</h2>
-      ${this.emergencyUnavailable || facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
+      ${this.#emergencyFailure ? this.#detailNotice("emergency") : this.#emergencyRead.render("emergency-loading")}
+      ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
       ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
       ${
         facts?.status === "ready"
@@ -690,8 +746,8 @@ export class CloudServicesScreen extends LitElement {
       ${
         this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
           ? this.peopleError
-            ? html`<p>${t("cloud.emergency_people_unavailable")}</p>`
-            : nothing
+            ? this.#detailNotice("people")
+            : this.#peopleRead.render("people-loading")
           : html`<p>${t("cloud.emergency_permission")}</p>
               <wt-button
                 @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
@@ -714,8 +770,9 @@ export class CloudServicesScreen extends LitElement {
     const { money, vat } = priceDisplay(prices);
     return html`<section data-test="cloud-billing" aria-labelledby="cloud-billing-heading">
       <h2 id="cloud-billing-heading">${t("cloud.billing")}</h2>
+      ${this.#billingFailure ? this.#detailNotice("billing") : this.#billingRead.render("billing-loading")}
       ${
-        this.billingUnavailable || facts?.status === "unavailable"
+        facts?.status === "unavailable"
           ? html`<p>${t("cloud.billing_unavailable")}</p>`
           : facts?.status === "ready"
             ? html`<dl>
@@ -754,7 +811,7 @@ export class CloudServicesScreen extends LitElement {
                 ${fill("cloud.billing_daily", { price: money(prices.hostedMonthlyCents), vat })}
               </dd>
             </dl>`
-          : prices?.status === "unavailable" && !this.billingUnavailable
+          : prices?.status === "unavailable"
             ? html`<p>${t("cloud.billing_prices_unpublished")}</p>`
             : nothing
       }
