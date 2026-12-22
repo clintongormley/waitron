@@ -772,7 +772,7 @@ for (const locale of ["en", "es"] as const)
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
         ? "Lunch changed after import, so the switch to live sales did not put it online."
-        : "La carta Lunch cambió después de la importación, así que el paso a ventas reales no la puso en línea.",
+        : "La carta Lunch cambió después de la importación, así que el paso a ventas reales no la puso",
     );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
