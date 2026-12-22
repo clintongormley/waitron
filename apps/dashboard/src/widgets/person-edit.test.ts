@@ -1,8 +1,9 @@
+import { page, userEvent } from "vitest/browser";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { useLocale } from "../testing/locale-setup.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DashboardApi } from "../api/client.js";
 import { type PersonSummary } from "../api/staff-api.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -891,6 +892,9 @@ describe("job roles on the person editor", () => {
   });
 
   it("keeps the draft after a stale save until Reload is pressed", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 700);
     setLocale("en-GB");
     let reads = 0;
     const api = new DashboardApi("", async (_path, init) => {
@@ -930,11 +934,21 @@ describe("job roles on the person editor", () => {
     );
     expect(field().values).toEqual(["chef"]);
     expect(reads).toBe(1);
-    vi.spyOn(el.api!, "listJobRoles").mockRejectedValueOnce({ code: "server.internal" });
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="reload-job-roles"]')!.click();
+    vi.spyOn(el.api!, "listJobRoles")
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    await userEvent.click(
+      page.elementLocator(el.shadowRoot!.querySelector('[data-test="reload-job-roles"]')!),
+    );
+    const offline = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-stage=unreachable] [data-first-read-retry]",
+    )!;
+    await expect.poll(() => offline.getBoundingClientRect().top).toBeGreaterThan(0);
+    offline.click();
     const retry = () =>
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="job-roles"] [data-first-read-retry]');
     await expect.poll(retry).not.toBeNull();
+    expect(retry()!.parentElement!.textContent).toContain(t("device_profiles.roles_load_failed"));
     expect(field().disabled).toBe(true);
     retry()!.click();
     await vi.waitFor(() => expect(field().values).toEqual([]));

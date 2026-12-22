@@ -250,38 +250,32 @@ export class PersonEdit extends LitElement {
     retry: () => Promise<void>,
     subject: string,
   ) {
-    if (failure)
-      return isUnreachableReadError(failure.error)
-        ? nothing
-        : dashboardReadNotice(failure.error, retry, subject);
-    return read.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing;
-  }
-
-  #connectionNotice() {
-    const languages = isUnreachableReadError(this.localeLoadError?.error);
-    const jobs =
-      this.canManageSchedule &&
-      !this.jobRolesLoaded &&
-      isUnreachableReadError(this.jobRolesError?.error);
-    const access =
-      this.canAdminister &&
-      !this.accessRolesLoaded &&
-      isUnreachableReadError(this.accessRolesError?.error);
-    const copy = readStateCopy(currentLocale());
-    if (languages || jobs || access)
-      return firstReadNotice(
-        "unreachable",
-        copy,
-        () =>
-          Promise.all([
-            languages && this.#loadLocales(),
-            jobs && this.#loadJobRoles(),
-            access && this.#loadAccessRoles(true),
-          ]),
-        true,
+    if (failure) {
+      if (!isUnreachableReadError(failure.error))
+        return dashboardReadNotice(failure.error, retry, subject);
+      const languages = isUnreachableReadError(this.localeLoadError?.error);
+      const jobs =
+        this.canManageSchedule &&
+        !this.jobRolesLoaded &&
+        isUnreachableReadError(this.jobRolesError?.error);
+      const access =
+        this.canAdminister &&
+        !this.accessRolesLoaded &&
+        isUnreachableReadError(this.accessRolesError?.error);
+      if (read !== (languages ? this.#languages : jobs ? this.#jobs : this.#access)) return nothing;
+      return dashboardReadNotice(failure.error, () =>
+        Promise.all([
+          languages && this.#loadLocales(),
+          jobs && this.#loadJobRoles(),
+          access && this.#loadAccessRoles(true),
+        ]),
       );
-    return [this.#languages, this.#jobs, this.#access].some((read) => read.view === "waiting")
-      ? firstReadNotice("waiting", copy, undefined, true)
+    }
+    if (read.view === "placeholder") return html`<wt-placeholder></wt-placeholder>`;
+    return [this.#languages, this.#jobs, this.#access].find(
+      (candidate) => candidate.view === "waiting",
+    ) === read
+      ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
       : nothing;
   }
 
@@ -722,7 +716,6 @@ export class PersonEdit extends LitElement {
           person
             ? html`
                 <div class="fields">
-                  ${this.#connectionNotice()}
                   ${this.#input(
                     "edit-first-names",
                     "given-name",
