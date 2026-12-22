@@ -52,7 +52,11 @@ import {
   menuEditorNamePlaceholder,
 } from "./menu-editor-heading.js";
 import { menuListStyles } from "./menu-list-layout.js";
-import { clearCustomerStyle } from "./menu-window-address.js";
+import {
+  clearCustomerStyle,
+  customerStyleScopes,
+  customerStyleWindow,
+} from "./menu-window-address.js";
 
 const clearEditors = { [dishVariantsEditor]: null, ...clearCustomerStyle };
 
@@ -139,11 +143,16 @@ export class SetMenusScreen extends LitElement {
   }
 
   navigationScopes(destination: URL): readonly object[] | undefined {
-    return childNavigationScopes(destination, dishVariantsEditor, () => this.#variantsForm);
+    return (
+      customerStyleScopes(destination, this.renderRoot) ??
+      childNavigationScopes(destination, dishVariantsEditor, () => this.#variantsForm)
+    );
   }
 
   blocksNavigation(): true | undefined {
-    return this.#variantsForm?.savingVariants || undefined;
+    return (
+      this.#variantsForm?.savingVariants || customerStyleWindow(this.renderRoot)?.busy || undefined
+    );
   }
 
   get #variantsForm() {

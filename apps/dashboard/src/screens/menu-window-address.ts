@@ -1,6 +1,8 @@
 import { DialogEntryHistory, navigationGuardFor, type UrlStateController } from "@waitron/ui";
 import type { MenuSummary } from "../api/menu-api.js";
 import { menuPatchPath, venueDefaultStyle } from "../navigation.js";
+import type { MenuCustomerStyleDialog } from "../widgets/menu-customer-style-dialog.js";
+import { childNavigationScopes } from "./child-editor-address.js";
 
 const patchKey = "patch";
 const itemKey = "patch-item";
@@ -11,6 +13,15 @@ export const clearCustomerStyle = { [styleKey]: null, [styleEditKey]: null };
 
 export function namesCustomerStyle(url: UrlStateController): boolean {
   return Object.keys(clearCustomerStyle).some((key) => url.read(key) !== null);
+}
+
+export function customerStyleWindow(root: ParentNode) {
+  return root.querySelector<MenuCustomerStyleDialog>("dashboard-menu-customer-style-dialog");
+}
+
+/** What leaving asks about when only the style window's words change. */
+export function customerStyleScopes(destination: URL, root: ParentNode) {
+  return childNavigationScopes(destination, ["style", "edit"], () => customerStyleWindow(root));
 }
 
 interface PatchRestored {

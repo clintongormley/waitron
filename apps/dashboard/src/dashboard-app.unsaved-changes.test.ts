@@ -1,9 +1,17 @@
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
-import { SUPPORTED_LOCALES } from "@waitron/shared";
+import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  SUPPORTED_LOCALES,
+  type CustomerMenuStyle,
+} from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
-import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  mediaTestReference,
+  useMediaPresentations,
+} from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2215,6 +2223,173 @@ describe("Set menu variants browser history", () => {
     m.app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-set-menus]")!.click();
     await expect.poll(() => location.pathname).toBe("/set-menus");
   });
+});
+
+describe.each([
+  { list: "menus", tab: "/menus/menu/menu-one/view/customer-menu" },
+  { list: "set-menus", tab: "/set-menus/menu/daily/view/customer" },
+] as const)("Customer menu style browser history on $list", ({ list, tab }) => {
+  const saved = (id: string, name: string): CustomerMenuStyle => ({
+    id,
+    name,
+    isDefault: id === "default",
+    appearance: {},
+    affectedMenus: [],
+  });
+  const styles = [saved("default", "Default"), saved("terrace", "Terrace")];
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const shows = (name: string) =>
+    expect
+      .element(page.getByRole("combobox", { name: `Style ${name}`, exact: true }))
+      .toBeVisible();
+
+  async function onTab(overrides: Partial<DashboardApi> = {}) {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(1280, 900);
+    const m = await mountMenuList({
+      listMenus: async () => [
+        { id: "menu-one", name: "Lunch", active: true, kind: "menu", setPrice: null },
+        { id: "daily", name: "Daily", active: true, kind: "set_menu", setPrice: "14.00" },
+      ],
+      readSetMenu: async () => wineDetails,
+      getCustomerSettings: async () => ({
+        styleId: null,
+        online: { enabled: false, address: "lunch", photos: "large" },
+        print: DEFAULT_CUSTOMER_MENU_PRINT,
+      }),
+      getCustomerMenuCloudStatus: async () => ({ status: "unavailable" }),
+      getCustomerStyles: async () => styles,
+      getCustomerPreview: async () => ({ state: "unpublished" }),
+      ...overrides,
+    });
+    await navigationGuardFor(window)!.write(tab);
+    const inTab = (selector: string) =>
+      m.app
+        .shadowRoot!.querySelector(`dashboard-${list}-screen`)
+        ?.shadowRoot?.querySelector<HTMLElement & { value: string }>(selector);
+    const dialog = () => inTab("dashboard-menu-customer-style-dialog")!.shadowRoot!;
+    const change = page.getByRole("link", { name: "Change…", exact: true });
+    const pick = (selector: string, value: string) =>
+      inTab(selector)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    const orientation = '[name="customer-print-orientation"]';
+    await expect.element(change).toHaveAttribute("href");
+    return {
+      ...m,
+      open: async () => {
+        await change.click();
+        await shows("Use venue default");
+        expect(location.pathname).toBe(`${tab}/style/venue-default`);
+      },
+      choose: (id: string) =>
+        chooseOption(dialog().querySelector('[name="customer-menu-style"]')!, id),
+      rename: () => page.getByRole("link", { name: "Rename…", exact: true }).click(),
+      cancel: () => page.elementLocator(dialog().querySelector("[data-style-cancel]")!).click(),
+      gone: async () => {
+        await expect.poll(() => location.pathname).toBe(tab);
+        await expect.poll(() => dialog().querySelector("wt-modal")).toBeNull();
+      },
+      editTab: async () => {
+        if (list === "menus") pick('[name="customer-menu-mode"]', "print");
+        await expect.poll(() => inTab(orientation)?.value).toBe("portrait");
+        pick(orientation, "landscape");
+        await expect.poll(() => inTab(orientation)?.value).toBe("landscape");
+      },
+      tabStillEdited: async () => {
+        expect(inTab(orientation)?.value).toBe("landscape");
+        expect(m.question.open).toBe(false);
+        expect(unload()).toBe(true);
+      },
+    };
+  }
+
+  it("with unsaved Customer menu settings, opening the style window, choosing another style, Rename…, its Cancel, and closing ask nothing and keep the settings", async () => {
+    const m = await onTab();
+    await m.editTab();
+    await m.open();
+    await m.choose("terrace");
+    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
+    await m.rename();
+    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace/edit/rename`);
+    await m.cancel();
+    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
+    await shows("Terrace");
+    await m.cancel();
+    await m.gone();
+    await m.tabStillEdited();
+    history.forward();
+    await shows("Terrace");
+    history.back();
+    await m.gone();
+    await m.tabStillEdited();
+  });
+
+  it("Use style closes the window, asks nothing and leaves the picked style unsaved on the tab", async () => {
+    const m = await onTab();
+    await m.open();
+    await m.choose("terrace");
+    await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
+    expect(unload()).toBe(false);
+    await button("Use style").click();
+    await m.gone();
+    expect(m.question.open).toBe(false);
+    expect(unload()).toBe(true);
+    await expect
+      .element(page.getByRole("link", { name: "Change…", exact: true }))
+      .toHaveAttribute("href", `${tab}/style/terrace`);
+  });
+
+  it("Back with a changed style asks only about the style", async () => {
+    const m = await onTab();
+    await m.editTab();
+    await m.open();
+    const capitals = page.getByRole("radio", { name: "CAPITALS", exact: true });
+    await capitals.click();
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "keep");
+    expect(location.pathname).toBe(`${tab}/style/venue-default`);
+    await expect.element(capitals).toBeChecked();
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await m.gone();
+    await m.tabStillEdited();
+  });
+
+  it.each(["Rename", "Save style", "Make default", "Delete"])(
+    "Back while a style is saving leaves the window open and asks nothing: %s",
+    async (action) => {
+      const write = deferred<never>();
+      const send = vi.fn(() => write.promise);
+      const m = await onTab({ saveCustomerStyle: send, manageCustomerStyle: send });
+      await m.open();
+      await m.choose("terrace");
+      await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
+      if (action === "Rename") {
+        await m.rename();
+        await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");
+      } else if (action === "Save style")
+        await page.getByRole("radio", { name: "CAPITALS", exact: true }).click();
+      else await button(action === "Delete" ? "Delete…" : action).click();
+      const address = `${tab}/style/terrace${action === "Rename" ? "/edit/rename" : ""}`;
+      await expect.poll(() => location.pathname).toBe(address);
+      await button(action).click();
+      await expect.poll(() => send.mock.calls.length).toBe(1);
+      const popped = new Promise<void>((resolve) =>
+        window.addEventListener("popstate", () => resolve(), { once: true }),
+      );
+      history.back();
+      await popped;
+      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
+      expect(location.pathname).toBe(address);
+      expect(m.question.open).toBe(false);
+      write.reject({ code: "connection.failed" });
+      await expect.element(button(action)).toBeEnabled();
+      expect(location.pathname).toBe(address);
+      expect(m.question.open).toBe(false);
+    },
+  );
 });
 
 describe("Products browser history", () => {

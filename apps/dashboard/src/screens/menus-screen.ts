@@ -145,7 +145,13 @@ import {
   ownedSections,
   placesOf,
 } from "./menu-section-address.js";
-import { clearCustomerStyle, MenuPatchAddress, namesCustomerStyle } from "./menu-window-address.js";
+import {
+  clearCustomerStyle,
+  customerStyleScopes,
+  customerStyleWindow,
+  MenuPatchAddress,
+  namesCustomerStyle,
+} from "./menu-window-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, fieldOf, paramsOf } from "../i18n/codes.js";
 import {
@@ -675,7 +681,10 @@ export class MenusScreen extends LitElement {
   }
 
   navigationScopes(destination: URL): readonly object[] | undefined {
-    return this.#structureAddress.scopes(destination, this.renderRoot);
+    return (
+      customerStyleScopes(destination, this.renderRoot) ??
+      this.#structureAddress.scopes(destination, this.renderRoot)
+    );
   }
 
   override connectedCallback(): void {
@@ -1440,7 +1449,8 @@ export class MenusScreen extends LitElement {
 
   blocksNavigation(): true | undefined {
     const patch = this.renderRoot.querySelector("dashboard-menu-patch-dialog");
-    return (this.menuForm?.id && this.busy) || patch?.sending ? true : undefined;
+    const style = customerStyleWindow(this.renderRoot);
+    return (this.menuForm?.id && this.busy) || patch?.sending || style?.busy ? true : undefined;
   }
 
   #closeMenuForm(): void {

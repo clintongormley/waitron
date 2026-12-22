@@ -177,7 +177,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private choice: string | null = null;
   @state() private copyName: string | null = null;
   @state() private managing?: CustomerMenuStyleCommand["action"];
-  @state() private open = false;
+  @state() open = false;
   @state() private gone = false;
   readonly #refusals = new ListRefusalActions(this, ".style-card", () => {
     this.gone = false;
@@ -189,7 +189,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   );
   readonly #firstRead = new FirstListRead(this, () => this.open && this.styles === undefined);
   @state() private draft: Draft = {};
-  @state() private busy = false;
+  @state() busy = false;
   @state() private refusal?: unknown;
   @state() private fontErrors: Partial<Record<CustomerMenuFontField, string>> = {};
   readonly #fontRequests = new Map<CustomerMenuFontField, symbol>();
