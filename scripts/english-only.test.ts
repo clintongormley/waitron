@@ -1336,7 +1336,7 @@ describe("per-file English rules", () => {
     ["const mesa = 1; const mesas = 2;", 2],
     ["const table = 1;", 0],
   ])("refuses a kept file with %s (%i findings)", (source, count) => {
-    const path = "packages/shared/src/locales.ts";
+    const path = "apps/dashboard/src/screens/alerts-screen.a11y.test.ts";
     expect(englishFileProblems(path, source, FORBIDDEN, false).join("\n")).toContain(
       `${path}: expected 1 finding(s), found ${count}`,
     );

@@ -39,7 +39,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-answer-row` offers an answer with optional detail and amount. Set `chevron` for an answer that opens a further step; every answer in the same list then keeps the chevron's room, so amounts line up. Set `opens` for the chevron on a bordered surface. While `busy` it shows a spinner and ignores taps and Enter or Space, including a press begun while busy and ended after. See **Started**, **Kitchen**, **Complaint**, **Full invoice F/3** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.
-- `wt-language-chooser` offers the available interface languages. Its segmented label follows the menu row size, like Theme in the sign-in menu.
+- `wt-language-chooser` offers the available interface languages. Its segmented label follows the menu row size, like Theme in the sign-in menu. With four or more languages, the joined buttons use less space on either side of each name.
 - `wt-theme-chooser` offers the display themes. See the theme selector beside the language selector near the bottom.
 
 ## Fields and forms

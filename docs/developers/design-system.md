@@ -1240,6 +1240,7 @@ What each element sends, and what its code does not show at a glance:
   changes it (nor any `data-theme`). Swap the language chooser's `name` part for `code` at phone
   width from the page, because a `packages/ui` primitive may hold no literal breakpoint.
   In the language chooser’s `segmented` layout, the label uses `--wt-menu-row-label-size`.
+  In `group` and `segmented`, four or more choices use `--wt-space-1` on each side of the name.
   `wt-locale-selected` — `{ code }`; `wt-theme-selected` — `{ choice }`.
 - `wt-venue-logo`: it picks light or dark by its host's computed `color-scheme`. A `/media/` address
   is drawn from the server `setMediaServer` set. A size set on the host does not reach the `box`
