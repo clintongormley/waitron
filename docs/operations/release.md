@@ -29,6 +29,23 @@ what they can before the tag exists, and a tag pushed by hand skips those checks
 publish a tag unless its commit qualifies through `main` or a protected maintenance branch. It
 also checks the tag name and annotation, the declaration and the registry before publishing.
 
+## Replace the placeholder producer details before the first release
+
+Before you tag, check the name, tax number and postal address in the private file in
+[step 3](#3-load-the-producers-settings). The declaration in the published image uses the
+repository secrets. Checking the details in your local preview alone leaves those secrets
+unchanged.
+
+If the published `:main` image carries a placeholder tax number, first set the Actions
+repository variable `WAITRON_PRODUCER_CHANGE_ALLOWED` to the real tax number. Then replace
+the three Actions repository secrets `WAITRON_PRODUCER_NAME`, `WAITRON_PRODUCER_TAX_ID` and
+`WAITRON_PRODUCER_ADDRESS` from the same file. Without the matching variable the
+[publish job](../developers/ci-and-gates.md#the-publish-job-requires-guards-and-checks-the-producers-settings)
+refuses a change of tax number.
+
+Once the declaration has landed, run `gh workflow run ci.yml --ref main`. Check that the full
+run, including publication, passed on the commit you intend to tag. Repeat if main moves.
+
 ## Set up signing before the first signed release
 
 The repository owner sets up signing. Do it before cutting the release so its tag
