@@ -567,9 +567,12 @@ describe("a booking's document that reached nobody is on the dashboard's undeliv
     });
   });
 
-  it.each(["gave up", "waits on a switched-off printer"] as const)(
-    "checks whether a till receipt is listed when its print %s",
-    async (how) => {
+  it.each([
+    ["gave up", "unlisted", []],
+    ["waits on a switched-off printer", "listed", ["failed"]],
+  ] as const)(
+    "a till receipt whose print %s is %s in the dashboard delivery alerts",
+    async (how, _listing, expected) => {
       const { id: printerId } = await receiptPrinter(venue());
       const till = eq(devices.id, venue().deviceId);
       const [before] = await inTx(venue(), (tx) => tx.select().from(devices).where(till));
@@ -596,7 +599,7 @@ describe("a booking's document that reached nobody is on the dashboard's undeliv
           expect(await jobsFor([sale!.id])).toMatchObject([{ status: "failed" }]);
         } else await setActive(printerId, false);
 
-        expect(await alertsOf(venue(), sale!.id)).toEqual(how === "gave up" ? [] : ["failed"]);
+        expect(await alertsOf(venue(), sale!.id)).toEqual(expected);
       } finally {
         await inTx(venue(), (tx) =>
           tx.update(devices).set({ receiptPrinterId: before!.receiptPrinterId }).where(till),

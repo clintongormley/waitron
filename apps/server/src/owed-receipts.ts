@@ -49,7 +49,7 @@ import {
   joinSaleDelivery,
   SALE_DELIVERY,
 } from "./receipt-print.js";
-import type { LayOutSaleReceipt } from "./receipt-print.js";
+import { RECEIPT_OUT_OF_DATE, type LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { queueOriginal, savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
@@ -355,7 +355,7 @@ export function exhaustedReceipt(q: Transaction, now: Date) {
     gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
     newestOriginal(q),
     or(
-      eq(printJobs.lastError, PRINTER_DELETED),
+      inArray(printJobs.lastError, [PRINTER_DELETED, RECEIPT_OUT_OF_DATE]),
       and(
         isNotNull(printJobs.claimedAt),
         or(isNull(printJobs.lastError), not(eq(printJobs.lastError, PRINT_JOB_MOVED))),

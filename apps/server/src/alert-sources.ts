@@ -60,6 +60,7 @@ import {
   noCompletedOriginal,
   exhaustedReceipt,
 } from "./owed-receipts.js";
+import { emailTransportNow } from "./corrective-delivery.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
@@ -559,10 +560,6 @@ export interface UndeliveredContext {
   testPages: Pick<PageTestPages, "holdOn">;
 }
 
-/**
- * Applies the same rules as the till's delivery status (`readInvoiceDeliveries`) about whether the
- * original is still owed, and says why.
- */
 export function undeliveredInvoice(
   status: InvoiceDeliveryStatus,
   now: Date,
@@ -714,7 +711,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
           deliversAsFullInvoiceSql(),
           and(
             or(
-              eq(printJobs.status, "queued"),
+              eq(printers.active, false),
               leftUnpaid(tx, sales.id),
               immediate,
               exhaustedReceipt(tx, now),
@@ -804,7 +801,7 @@ export function invoiceDeliveryAlertSource(deps: {
         tx,
         now,
         deps.testPages,
-        await deps.invoiceEmailAvailable?.(tx),
+        deps.invoiceEmailAvailable === undefined || (await emailTransportNow(tx, deps)),
       );
       const names = await correctiveNames(
         tx,

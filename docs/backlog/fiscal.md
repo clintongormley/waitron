@@ -42,11 +42,19 @@ question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement mu
 Neither printed nor listed on a device that cannot print: a bill closed as a deferred payment
 (`apps/server/src/deferred-close.ts`) and a payment on account's own receipt
 (`apps/server/src/bill-advances.ts`).
+
+**A printer took a job and never answered.** List a receipt or invoice still marked as printing
+after a day, including at a switched-off printer. Let staff check the paper and choose **Print
+again** or **Mark handled**. Delivery alerts are ongoing. Only recorded incidents offer **Mark
+handled** (`apps/dashboard/src/widgets/alert-format.ts`, `incidentIdOf`).
+
 A receipt correction or cancellation is listed after its print gives up. The 10-minute retry does
 not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
 Accepted (watcher, 2026-12-22 01:26): while a booking's full invoice waits at a switched-off receipt
 printer it is listed, but Orders and Find a bill refuse to print or email it. **Print on another
-printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`). The dashboard's corrective remedy (`corrective-invoice`) is
+printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-reprint.ts`).
+Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
+(`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
 A reopened bill that closes by itself when it can neither email nor print lists its correction as not
 delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
