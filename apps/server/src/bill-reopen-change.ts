@@ -37,6 +37,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
+import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -257,6 +258,33 @@ export async function dishLinesStillCharged(tx: Transaction, billId: string): Pr
       .filter(({ gross }) => gross > 0)
       .flatMap(({ dishLineIds }) => dishLineIds),
   );
+}
+
+export async function alreadyRefundedOnDish(
+  tx: Transaction,
+  saleId: string,
+  lineId: string,
+  filing: BillFiling,
+) {
+  const ownId = brandSaleId(saleId);
+  const closed = await readClosed(tx, await correctionTargetFor(tx, ownId), ownId);
+  const refunded = [...closed.receipt, ...closed.added].filter(
+    (entry) => entry.goodwill > 0 && entry.dishLineIds.includes(lineId),
+  );
+  if (refunded.length === 0) return undefined;
+  // The reopening guard covers the whole row even when a portion's share rounds to zero.
+  const back = refunded.reduce((sum, entry) => {
+    const portions = filing.stored.filter(({ id }) => entry.dishLineIds.includes(id));
+    return (
+      sum +
+      shareOfPortion(
+        entry.goodwill,
+        portions.length,
+        portions.findIndex(({ id }) => id === lineId),
+      )
+    );
+  }, 0);
+  return centsToDecimal(back);
 }
 
 /** The invoice the bill's open reopening started from: the version it names, or the one that

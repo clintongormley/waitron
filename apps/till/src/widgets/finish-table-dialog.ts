@@ -1,3 +1,4 @@
+import type { FinishingTable } from "../state/bill-windows.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -88,7 +89,7 @@ export class TillFinishTableDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) panelInset = 0;
-  @property({ attribute: false }) dishes: UnservedDish[] = [];
+  @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];
   @property({ attribute: false }) refunds: Record<string, string> = {};
   /** Each free item holding a share of the price paid, by line id, with the paid dishes of its bill
    * it comes back with: all of them ticked brings it back, and none listed never does. */
@@ -432,19 +433,25 @@ export class TillFinishTableDialog extends LitElement {
                 : nothing
             }
             ${
-              this.#canRefund(dish) &&
-              !this.#isFree(dish.lineId) &&
-              choice?.preparationStarted !== null
-                ? html`<label
-                    ><input
-                      type="checkbox"
-                      name="refund"
-                      .checked=${choice?.refund === true}
-                      ?disabled=${this.#busy() || this.confirmationLocked}
-                      @change=${(event: Event) => this.#refund(dish, (event.target as HTMLInputElement).checked)}
-                    />${t("find_page.refund")}</label
-                  >`
-                : nothing
+              dish.alreadyRefunded !== undefined && !this.#isFree(dish.lineId)
+                ? html`<p>
+                    ${t("finish_table.already_refunded").replace("{amount}", () =>
+                      formatMoney(decimal(dish.alreadyRefunded!), currentLocale()),
+                    )}
+                  </p>`
+                : this.#canRefund(dish) &&
+                    !this.#isFree(dish.lineId) &&
+                    choice?.preparationStarted !== null
+                  ? html`<label
+                      ><input
+                        type="checkbox"
+                        name="refund"
+                        .checked=${choice?.refund === true}
+                        ?disabled=${this.#busy() || this.confirmationLocked}
+                        @change=${(event: Event) => this.#refund(dish, (event.target as HTMLInputElement).checked)}
+                      />${t("find_page.refund")}</label
+                    >`
+                  : nothing
             }
           </section>`;
         })}

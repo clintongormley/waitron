@@ -4882,9 +4882,10 @@ export class TillApp extends LitElement {
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
       label: (open) =>
-        open.surface === "counter"
+        open.found?.label ??
+        (open.surface === "counter"
           ? app.#counterBillEdit?.name || app.#store.label
-          : app.#shownBill(open.billId, open.surface).label,
+          : app.#shownBill(open.billId, open.surface).label),
       panelInset: (open) => app.#payOrderPanePlacement(open).start,
       openPay(order, current) {
         const lines =
@@ -5431,8 +5432,7 @@ export class TillApp extends LitElement {
       get finishRefunds() {
         return app.finishRefunds;
       },
-      drill: () => app.drill,
-      historicalReceipt: () => app.historicalReceipt,
+      billRefundOpen: () => app.billRefunding !== null,
       get renderRoot() {
         return app.renderRoot;
       },
@@ -5460,7 +5460,7 @@ export class TillApp extends LitElement {
           finish && app.activeTabId !== undefined
             ? { surface: "table", billId: app.activeTabId, visit: app.#orderVisit }
             : undefined,
-          finish,
+          { finish },
         ),
       keepTip: (ask) => app.#onKeepAsTip(ask),
       rereadParty: () => app.#tableReads.retakePartyFromFloor(),
@@ -5481,8 +5481,8 @@ export class TillApp extends LitElement {
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
-      openHistoricalReceipt: (row, current, fill) =>
-        app.#opening.openHistoricalReceipt(row, current, fill),
+      openFoundRefund: (excess, order, current) =>
+        app.#refunds.openRefund(excess, order, { stillCurrent: current, most: excess }),
     };
     return {
       finish: new FinishTable(host),

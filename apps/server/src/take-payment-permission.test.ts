@@ -1,3 +1,6 @@
+import { adminTillCookie, ask, giveBackBody, saleOf } from "./testing/full-invoice-give-back.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { reasonIdOf } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -5,10 +8,14 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { deviceProfiles, devices, workingOrders } from "@waitron/db";
+import { deviceProfiles, devices, personRoles, roles, workingOrders } from "@waitron/db";
 import { payments } from "@waitron/payments";
-import { AppError } from "@waitron/shared";
+import { AppError, thousandthsToDecimal } from "@waitron/shared";
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { readBillEditState } from "./bill-editing.js";
+import { readCancellationContext } from "./line-cancel-context.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { parkOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -18,6 +25,7 @@ import {
   paymentRows,
   provisionBillVenue,
   fiscalRecordCount,
+  seatedHeldWith,
   seatedWith,
   send,
   statusOf,
@@ -557,6 +565,250 @@ describe("POST /api/working-orders/:id/reopen needs payment.take", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expectAsked();
     expect(await statusOf(venue, id)).toBe("open");
+  });
+});
+
+describe("Finish table's dishes ticked Refund reopen their bill, which needs payment.take", () => {
+  let reasonId: string;
+  beforeAll(async () => {
+    reasonId = (
+      await inTx(venue, (tx) =>
+        createAdjustmentReason(tx, {
+          name: "House void",
+          names: { en: "House void" },
+          kind: "void",
+          actions: ["cancel"],
+          maxPercentBp: null,
+          maxAmount: null,
+          noteRequired: false,
+        }),
+      )
+    ).id;
+  });
+
+  async function paidHeldTable(grouped = false) {
+    await letTheTillPrintReceipts(venue);
+    const party = grouped
+      ? await seatedHeldWith(venue)
+      : await seatedHeldWith(venue, "Croquettes", "Tarta");
+    if (grouped) {
+      const ordered = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/parties/${party.partyId}/groups`,
+        {
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+          submissionId: randomUUID(),
+          expectedPartyRevision: party.revision,
+          groups: [
+            { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "2" }], release: "hold" },
+          ],
+        },
+      );
+      expect(ordered.status, JSON.stringify(ordered.json)).toBe(200);
+    }
+    const total = grouped ? "36.00" : "28.00";
+    const paid = await billPayment(party.tabId, {
+      kind: "share",
+      shareOf: 1,
+      amount: undefined,
+      method: "cash",
+      tendered: total,
+      applied: total,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    gate.calls.length = 0;
+    return party;
+  }
+
+  async function finishRefunding(
+    party: { partyId: string; tabId: string },
+    refundHandoff: boolean | string = true,
+  ) {
+    const [bill] = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, party.tabId)),
+    );
+    const lines = venue.db.all<{ id: string; quantity: number }>(
+      sql`select id, quantity from working_order_lines where working_order_id = ${party.tabId} and parent_line_id is null order by line_no`,
+    );
+    const cancellations = [];
+    for (const line of lines)
+      cancellations.push({
+        lineId: line.id,
+        quantity: thousandthsToDecimal(line.quantity),
+        expectedBillRevision: bill!.revision,
+        expectedContext: await readCancellationContext(venue.db, party.partyId, line.id),
+        reasonId,
+        refundHandoff: refundHandoff === true || refundHandoff === line.id,
+      });
+    return send(venue.app, venue.cookie, "POST", `/api/parties/${party.partyId}/finish`, {
+      expectedPartyRevision: await partyRevisionOf(venue, party.tabId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
+      submissionId: randomUUID(),
+      cancellations,
+    });
+  }
+
+  it.each([
+    ["dishes", "5.00", false, false],
+    ["dishes", "5.01", false, true],
+    ["dishes", "18.00", false, false],
+    ["goodwill", "18.00", false, false],
+    ["dishes", "18.00", true, false],
+  ] as const)(
+    "finishes after %s of %s, other dish selected %s, grouped %s",
+    async (purpose, amount, other, grouped) => {
+      const party = await paidHeldTable(grouped);
+      const saleId = await saleOf(venue, party.tabId);
+      const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+      const reason = await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house));
+      const url = `/api/transactions/${saleId}/give-back`;
+      const view = await send(venue.app, cookie, "GET", url);
+      const lines = view.json.lines as { id: string; gross: string }[];
+      const lineIds = [lines.find((line) => line.gross === (grouped ? "36.00" : "18.00"))!.id];
+      const request = ask(purpose, amount, purpose === "dishes" ? { lineIds } : {});
+      const body = await giveBackBody(venue, cookie, saleId, request, reason);
+      const given = await send(venue.app, cookie, "POST", url, body);
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+      const read = async (n: number, finish = true) => {
+        const line = lineIdOf(party.tabId, n);
+        const reply = await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          `/api/parties/${party.partyId}/lines/${line}/cancellation${finish ? "?finish=true" : ""}`,
+        );
+        expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+        return reply.json.alreadyRefunded;
+      };
+      const before = await billState(party.tabId);
+      if (amount === "5.00") {
+        const refused = await finishRefunding(party, lineIdOf(party.tabId, 2));
+        expect(refused).toMatchObject({ status: 409, json: { code: "bill.dish_holds_goodwill" } });
+        expect(await billState(party.tabId)).toEqual(before);
+        expect(partyState(party.partyId)).toBe("open");
+      }
+      expect(await read(2, false)).toBeUndefined();
+      expect(await read(2)).toBe(grouped ? "2.50" : purpose === "goodwill" ? "11.57" : amount);
+      expect(await read(1)).toBe(grouped ? "2.51" : purpose === "goodwill" ? "6.43" : undefined);
+      const finished = await finishRefunding(party, other ? lineIdOf(party.tabId, 1) : false);
+      expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+      expect((await billState(party.tabId)).lines).toContainEqual(before.lines[1]);
+      if (other)
+        expect(finished.json.refunds).toEqual([{ billId: party.tabId, overpaid: "10.00" }]);
+      if (amount === "5.00") {
+        const rest = await giveBackBody(
+          venue,
+          cookie,
+          saleId,
+          ask("dishes", "13.00", { lineIds }),
+          reason,
+        );
+        const returned = await send(venue.app, cookie, "POST", url, rest);
+        expect(returned.status, JSON.stringify(returned.json)).toBe(200);
+      }
+    },
+  );
+
+  function allSalesCount(): number {
+    const [row] = venue.db.all<{ count: number }>(sql`select count(*) as count from sales`);
+    return row!.count;
+  }
+
+  function partyState(partyId: string) {
+    const [row] = venue.db.all<{ state: string }>(
+      sql`select state from parties where id = ${partyId}`,
+    );
+    return row!.state;
+  }
+
+  it("refuses, leaving the bill closed with its dishes, no correction and the table open", async () => {
+    const party = await paidHeldTable();
+    const status = await statusOf(venue, party.tabId);
+    const before = await billState(party.tabId);
+    const allSales = allSalesCount();
+    gate.deny = true;
+
+    expectRefused(await finishRefunding(party));
+
+    expectAsked();
+    expect(await statusOf(venue, party.tabId)).toBe(status);
+    expect(await billState(party.tabId)).toEqual(before);
+    expect(allSalesCount()).toBe(allSales);
+    expect(partyState(party.partyId)).toBe("open");
+  });
+
+  it("refuses inside the write when the permission is gone after the check before the queue", async () => {
+    const party = await paidHeldTable();
+    const before = await billState(party.tabId);
+    const allSales = allSalesCount();
+    gate.deny = true;
+    gate.allowFirst = 1;
+
+    expectRefused(await finishRefunding(party));
+
+    expect(gate.calls.filter(({ permission }) => permission === "payment.take")).toEqual([
+      { sessionId, permission: "payment.take" },
+      { sessionId, permission: "payment.take" },
+    ]);
+    expect(await billState(party.tabId)).toEqual(before);
+    expect(allSalesCount()).toBe(allSales);
+    expect(partyState(party.partyId)).toBe("open");
+  });
+
+  it("asks nothing of a Finish with no dish ticked Refund, which keeps the bill's charges", async () => {
+    const party = await paidHeldTable();
+    gate.deny = true;
+
+    const answer = await finishRefunding(party, false);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(gate.calls).toEqual([]);
+    expect(partyState(party.partyId)).not.toBe("open");
+  });
+
+  it("finishes the table, filing the correction, when the permission is held", async () => {
+    const party = await paidHeldTable();
+    const allSales = allSalesCount();
+
+    const answer = await finishRefunding(party);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expectAsked();
+    expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
+    expect((await billState(party.tabId)).lines).toMatchObject([
+      { line_total: 0 },
+      { line_total: 0 },
+    ]);
+    expect(allSalesCount()).toBe(allSales + 1);
+    expect(partyState(party.partyId)).not.toBe("open");
+  });
+
+  it("asks only Issue corrective receipts and invoices of a bill closed on an earlier day", async () => {
+    const party = await paidHeldTable();
+    const allSales = allSalesCount();
+    const [role] = await venue.db
+      .insert(roles)
+      .values({ name: "Rectify", nameFolded: "rectify", permissions: ["sale.rectify"] })
+      .returning({ id: roles.id });
+    await venue.db.insert(personRoles).values({ personId: venue.operatorId, roleId: role!.id });
+    const later = await clockDayAfter(venue, party.tabId);
+    const now = vi.spyOn(venue.clock, "now").mockImplementation(() => later.now());
+    gate.deny = true;
+    try {
+      const answer = await finishRefunding(party);
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(gate.calls).toContainEqual({ sessionId, permission: "sale.rectify" });
+      expect(gate.calls.map(({ permission }) => permission)).not.toContain("payment.take");
+      expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
+      expect(allSalesCount()).toBe(allSales + 1);
+    } finally {
+      now.mockRestore();
+      await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
+      await venue.db.delete(roles).where(eq(roles.id, role!.id));
+    }
   });
 });
 

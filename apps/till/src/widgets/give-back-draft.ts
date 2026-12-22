@@ -23,7 +23,7 @@ export type Draft = {
   corrective: CorrectiveDelivery | null;
 };
 export type Field = "dishes" | "amount" | "reason" | "note";
-/** What Cancel and refund or Finish table hands on: the window opens on A dish with the dishes
+/** What Cancel and refund hands on: the window opens on A dish with the dishes
  * still owed on a cancel ticked, and sends the cancel ids so the cancel's approval covers what goes
  * back without a corrective (D9). */
 export interface GiveBackFill {

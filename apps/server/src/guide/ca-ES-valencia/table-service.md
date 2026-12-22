@@ -630,14 +630,23 @@ preparació. Un sol **Motiu** servix per a tots els plats, i comença en **No se
 local conserva eixe motiu. Un plat marcat **De franc** no té marca pròpia: els seus diners es
 retornen amb els plats pagats del compte quan els marques tots.
 
+Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de la
+casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
+Si retornes una part del total del compte, cada plat pagat mostra la seua part.
+
 Tria **Cancel·la i retorna** amb el total dels plats marcats, o **Cancel·la** quan no n’hi ha cap
-de marcat. **Arrere** deixa la taula oberta. Si marques **Devolució** i no tens **Fes devolucions
-en efectiu**, algú que ho tinga introduïx el seu PIN. Quan un pagament es va fer d’una manera que
+de marcat. **Arrere** deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
+et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
+Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
+Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos
+últims permisos, una persona que tinga tots els que et falten introduïx el seu PIN.
+Quan un pagament es va fer d’una manera que
 este dispositiu no accepta, la finestra diu **Este dispositiu no pot retornar este pagament.**
 
-Una vegada tancada la taula, una finestra **Devolució** mostra cada tiquet amb plats marcats. Tria’n
-un per a obrir-ne la finestra **Devolució**, ja emplenada. Quan només hi ha un tiquet, s’obri
-directament.
+En tancar la taula, Waitron lleva els plats marcats de cada compte pagat i imprimix el tiquet
+rectificatiu. Si el tiquet es va enviar per correu i el servidor pot enviar correus, l’envia per correu.
+A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
+Si només n’hi ha un, la finestra de devolució s’obri directament.
 
 Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **Ho recolliran en el
 taulell**. S’oferix quan almenys un dels plats té tiquet d’estació. No es cancel·la ni es retorna
@@ -701,7 +710,7 @@ devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarr
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
-Després de **Cancel·la i retorna**, o de **Tanca la taula** amb plats marcats, la finestra s’obri en
+Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obri en
 **Plats**, emplenada amb els plats cancel·lats, el seu import i el motiu de la cancel·lació, si se’n
 va donar un. En un tiquet, l’aprovació de la cancel·lació cobrix eixos diners. En una factura
 completa a nom d’un client, l’aprovació de la cancel·lació no cobrix els diners que van en una

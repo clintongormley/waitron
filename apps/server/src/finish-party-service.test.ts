@@ -1,4 +1,6 @@
 import { openTillSession } from "./testing/session-device.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields, paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -8,20 +10,26 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   refunds,
   billPayments,
+  billReopenings,
   lineServiceCancellations,
   parties,
   partyTables,
+  personRoles,
+  roles,
   printJobs,
   serviceCommands,
   sales,
   saleLines,
   tenders,
   ticketItems,
+  orderGroups,
   workingOrderLines,
   workingOrders,
   withTransaction,
 } from "@waitron/db";
 import { adjustments } from "@waitron/adjustments";
+import { IssuanceRefusal } from "@waitron/core";
+import { AppError } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -30,11 +38,17 @@ import { readBillEditState } from "./bill-editing.js";
 import { finishPartyService, readPartyFinishReadiness } from "./finish-party-service.js";
 import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
+import { closedBillMoney } from "./closed-bill-money.js";
+import { send } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { fireGroup } from "./order-group-release.js";
+import { createStation } from "./kitchen.js";
+import { setMadeHere } from "./testing/made-here-fixture.js";
+import { routeProductTo } from "./testing/zone-offers.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -79,14 +93,16 @@ async function fixture(
   release: "hold" | "fire" = "hold",
   extras = false,
   byLitre = false,
+  shape: "grouped" | "portions" = "grouped",
+  on: AdjustmentVenue = venue,
 ) {
   const p = await billWith(
-    venue,
+    on,
     [
       extras ? { name: "Pizza", quantity: "2", olives: 2 } : { name: "Burger", quantity: "2" },
       { name: "Water" },
     ],
-    { release, shape: "grouped" },
+    { release, ...(shape === "grouped" ? { shape } : {}) },
   );
   if (byLitre)
     await venue.db
@@ -423,8 +439,8 @@ describe("finishing paid food service", () => {
     },
   );
 
-  it("requires refund permission before cancelling any dish for a refund handoff", async () => {
-    const p = await fixture();
+  it("refuses a dish ticked Refund, writing nothing, when the till cannot print the corrected receipt", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
     const body = await confirm(p);
     const before = await snapshot(p);
     expect(
@@ -432,12 +448,13 @@ describe("finishing paid food service", () => {
         ...body,
         cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
       }),
-    ).toMatchObject({ status: 403, body: { error: { code: "authorization.not_permitted" } } });
+    ).toMatchObject({ status: 403, body: { error: { code: "device.forbidden_action" } } });
     expect(await snapshot(p)).toEqual(before);
   });
 
-  it("accepts the refund approver PIN and preserves the independent payment refund", async () => {
-    const p = await fixture();
+  it("files the correction but leaves the payments and the receipt as they were", async () => {
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const p = await fixture(true, "hold", false, false, "portions");
     const body = await confirm(p);
     const before = await snapshot(p);
     expect(
@@ -449,13 +466,19 @@ describe("finishing paid food service", () => {
     ).toMatchObject({ status: 200 });
     const after = await snapshot(p);
     expect(after.tenders).toEqual(before.tenders);
-    expect(after.sales).toEqual(before.sales);
-    expect(after.saleLines).toEqual(before.saleLines);
+    expect(after.sales.filter((sale) => before.sales.some((old) => old.id === sale.id))).toEqual(
+      before.sales,
+    );
+    expect(after.sales).toHaveLength(before.sales.length + 1);
+    expect(
+      after.saleLines.filter((line) => before.saleLines.some((old) => old.id === line.id)),
+    ).toEqual(before.saleLines);
     expect(JSON.stringify(after.commands)).not.toContain(`"${PINS.manager}"`);
   });
 
-  it("records no refund approver whose PIN was never checked", async () => {
-    const p = await fixture();
+  it("records no refund handoff for the dishes it takes off", async () => {
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const p = await fixture(true, "hold", false, false, "portions");
     const body = await confirm(p);
     const answer = await post(
       p,
@@ -467,14 +490,12 @@ describe("finishing paid food service", () => {
       venue.cookie.manager,
     );
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    const rows = (await snapshot(p)).adjustments.filter(
-      (row) => row.workingOrderId === p.billId && row.action === "cancel",
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) expect(row).toMatchObject({ refundHandoff: true, approvedBy: null });
+    const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
+    expect(rows.filter((row) => row.refundHandoff)).toEqual([]);
   });
 
-  it("answers a link for each handed-off dish and none for the others", async () => {
+  it("names the reopened bill's overpaid amount and keeps the charge of a dish not ticked", async () => {
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
     const p = await fixture();
     const confirmed = await confirm(p);
     const body = {
@@ -486,21 +507,29 @@ describe("finishing paid food service", () => {
     };
     const answer = await post(p, body);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
-    const burger = rows.find((row) => row.lineId === p.lines[0]!.id)!;
+    const after = await snapshot(p);
+    const rows = after.adjustments.filter((row) => row.workingOrderId === p.billId);
     const water = rows.find((row) => row.lineId === p.lines[1]!.id)!;
     expect(answer.body).toEqual({
       state: "closed",
-      refundLinks: [{ lineId: p.lines[0]!.id, adjustmentId: burger.id }],
+      refunds: [{ billId: p.billId, overpaid: "24.00" }],
     });
-    expect(burger).toMatchObject({ refundHandoff: true, approvedBy: venue.managerId });
-    expect(water).toMatchObject({ refundHandoff: false, approvedBy: null });
+    expect(after.lines.map((line) => line.id)).toEqual([p.lines[1]!.id]);
+    expect(rows.filter((row) => row.lineId === p.lines[0]!.id)).toEqual([
+      expect.objectContaining({
+        action: "cancel",
+        reasonId: venue.reasonId.houseVoid,
+        chargeKept: false,
+        preparationStarted: false,
+        approvedBy: null,
+        reduction: 2400,
+      }),
+    ]);
+    expect(water).toMatchObject({ chargeKept: true, refundHandoff: false, approvedBy: null });
     expect(await post(p, body)).toEqual(answer);
   });
 
-  it("cancels paid dishes from every merged party bill without reassigning filed money", async () => {
-    const p = await fixture();
-    const other = await fixture();
+  async function joinedCancellations(p: Fixture, other: Fixture) {
     await inTx(venue, (tx) =>
       combineParties(tx, venue.cfg, {
         from: other.partyId,
@@ -515,11 +544,42 @@ describe("finishing paid food service", () => {
     p.body.expectedEdits.sort((a, b) => a.billId.localeCompare(b.billId));
     const one = await confirm(p);
     const two = await confirm({ ...other, partyId: p.partyId });
-    const before = await snapshot(p);
-    const answer = await post(p, {
-      ...one,
-      cancellations: [...one.cancellations, ...two.cancellations],
+    return { ...one, cancellations: [...one.cancellations, ...two.cancellations] };
+  }
+
+  it("requires correction approval only on yesterday's bill when finishing both days", async () => {
+    await letTheTillPrintReceipts(venue);
+    const yesterday = await fixture(true, "hold", false, false, "portions");
+    const later = await clockDayAfter(venue, yesterday.billId);
+    vi.spyOn(venue.clock, "now").mockImplementation(() => later.now());
+    const today = await fixture(true, "hold", false, false, "portions");
+    const joined = await joinedCancellations(today, yesterday);
+    const body = {
+      ...joined,
+      cancellations: joined.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+    };
+    expect(await post(today, body)).toMatchObject({
+      status: 403,
+      body: { error: { code: "authorization.not_permitted" } },
     });
+    const answer = await post(today, {
+      ...body,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const rows = await venue.db.select().from(billReopenings);
+    expect(rows.find((row) => row.workingOrderId === yesterday.billId)?.authorizedBy).toBe(
+      venue.managerId,
+    );
+    expect(rows.find((row) => row.workingOrderId === today.billId)?.authorizedBy).toBeNull();
+  });
+
+  it("cancels paid dishes from every merged party bill without reassigning filed money", async () => {
+    const p = await fixture();
+    const other = await fixture();
+    const body = await joinedCancellations(p, other);
+    const before = await snapshot(p);
+    const answer = await post(p, body);
     expect(answer, JSON.stringify(answer)).toMatchObject({
       status: 200,
       body: { state: "closed" },
@@ -572,9 +632,13 @@ describe("finishing paid food service", () => {
   });
 
   it.each(["approved", "wrong-pin"])(
-    "derives a %s refund approval outside the write transaction",
+    "derives a %s approval to reopen an earlier day's receipt outside the write transaction",
     async (mode) => {
-      const p = await fixture();
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const p = await fixture(true, "hold", false, false, "portions");
+      // An earlier day's receipt: reopening it asks `sale.rectify`, which staff lack.
+      const later = await clockDayAfter(venue, p.billId);
+      vi.spyOn(venue.clock, "now").mockImplementation(() => later.now());
       const body = await confirm(p);
       const pin = mode === "approved" ? PINS.manager : "9999";
       const before = await snapshot(p);
@@ -691,7 +755,6 @@ describe("A773 requested lifecycle", () => {
         approver: { personId: venue.managerId, pin: PINS.manager },
         cancellations: confirmed.cancellations.map((item) => ({
           ...item,
-          refundHandoff: true,
           // Only released dishes the kitchen has not started need the answer.
           ...(item.expectedContext.components.some((c) => c.firedAt !== null) &&
           item.expectedContext.stage === "not_started"
@@ -702,14 +765,17 @@ describe("A773 requested lifecycle", () => {
     };
   }
 
-  /** Finish `body`, answering the jobs it printed as the kitchen names each one carries. */
-  async function finishPrinting(p: Fixture, body: unknown) {
+  /** Slips in an order that does not depend on their job ids. */
+  const sorted = (printed: string[][]) => printed.map((lines) => JSON.stringify(lines)).sort();
+
+  /** Finish `body`, answering the jobs it printed, but at `receipts`, as the kitchen names each one carries. */
+  async function finishPrinting(p: Fixture, body: unknown, receipts?: string) {
     const { bill, jobs } = await snapshot(p);
     const before = new Set(jobs.map((job) => job.id));
     const orderLine = `${kitchenTicketWords("es").order} ${bill[0]!.orderNumber}`;
     const answer = await post(p, body);
     const printed = (await snapshot(p)).jobs
-      .filter((job) => !before.has(job.id))
+      .filter((job) => !before.has(job.id) && job.printerId !== receipts)
       // A slip's table, order number and time differ between two parties.
       .map((job) => {
         const lines = printedLines(job.payload);
@@ -742,14 +808,7 @@ describe("A773 requested lifecycle", () => {
     const result = await finishPrinting(p, body);
     expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
     expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
-    expect(result.answer.body.state).toBe("closed");
-
-    const positions = (links: { lineId: string }[], lines: Fixture["lines"]) =>
-      links.map((link) => lines.findIndex((line) => line.id === link.lineId));
-    expect(positions(result.answer.body.refundLinks, p.lines)).toEqual(
-      positions(control.answer.body.refundLinks, twin.p.lines),
-    );
-    expect(result.answer.body.refundLinks).toHaveLength(4);
+    expect(result.answer.body).toEqual({ state: "closed" });
 
     const after = await snapshot(p);
     expect(after.party[0]?.state).toBe("closed");
@@ -762,7 +821,7 @@ describe("A773 requested lifecycle", () => {
       (row) => row.workingOrderId === p.billId && row.action === "cancel",
     );
     expect(cancels).toHaveLength(4);
-    for (const row of cancels) expect(row).toMatchObject({ reduction: 0, refundHandoff: true });
+    for (const row of cancels) expect(row).toMatchObject({ reduction: 0, refundHandoff: false });
     // Matched by line position; ids and times differ between the two parties.
     const byPosition = (rows: typeof cancels, lines: Fixture["lines"]) =>
       lines.map((line) => {
@@ -792,6 +851,111 @@ describe("A773 requested lifecycle", () => {
     for (const index of [0, 2, 3])
       expect(result.byDish[index], KITCHEN[index]).toEqual(control.byDish[index]);
     expect(result.printed).toHaveLength(3);
+  });
+
+  it("tells the kitchen of held, Requested and ready dishes ticked Refund as of those not ticked", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    const twin = await everyPhase(true);
+    const { p, body } = await everyPhase(true);
+    const control = await finishPrinting(twin.p, twin.body, receipts);
+    const result = await finishPrinting(
+      p,
+      {
+        ...body,
+        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+      },
+      receipts,
+    );
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    expect(control.printed).toHaveLength(3);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
+  });
+
+  it("prints identical portions ticked Refund on one slip, as it does those not ticked", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    const finishFired = async (refundHandoff: boolean) => {
+      const p = await fixture(true, "fire", false, false, "portions");
+      const body = await confirm(p);
+      return finishPrinting(
+        p,
+        {
+          ...body,
+          approver: { personId: venue.managerId, pin: PINS.manager },
+          cancellations: body.cancellations.map((item) => ({
+            ...item,
+            preparationStarted: false,
+            refundHandoff,
+          })),
+        },
+        receipts,
+      );
+    };
+    const control = await finishFired(false);
+    const result = await finishFired(true);
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    expect(control.byDish[1]).toHaveLength(1);
+    expect(control.byDish[1]![0]!.filter((line) => line.includes("BURG"))).toEqual([
+      expect.stringMatching(/^2\b/),
+    ]);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
+  });
+
+  it("tells the kitchen once of a started dish ticked Refund in a held group never printed", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    // The Olives are made at the till that places them, so the held Pizza starts with them ready.
+    const bar = await inTx(venue, (tx) => createStation(tx, { name: `Bar ${randomUUID()}` }));
+    const till = { ...venue, cfg: { ...venue.cfg, sendingDeviceId: venue.deviceId } };
+    await inTx(venue, async (tx) => {
+      await routeProductTo(tx, venue.olivesId, bar.id);
+      await setMadeHere(tx, venue.deviceId, [bar.id]);
+    });
+    let placed: Fixture[];
+    try {
+      placed = [
+        await fixture(true, "hold", true, false, "grouped", till),
+        await fixture(true, "hold", true, false, "grouped", till),
+      ];
+    } finally {
+      await inTx(venue, async (tx) => {
+        await setMadeHere(tx, venue.deviceId, []);
+        await routeProductTo(tx, venue.olivesId, venue.stationId);
+      });
+    }
+    const finishPizza = async (p: Fixture, refundHandoff: boolean) => {
+      const body = await confirm(p);
+      const pizza = body.cancellations[0]!.expectedContext;
+      expect(pizza.stage).toBe("started");
+      expect(pizza.components).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ lineId: p.lines[0]!.id, firedAt: null }),
+          expect.objectContaining({ state: "ready", firedAt: expect.any(String) }),
+        ]),
+      );
+      const [group] = await venue.db
+        .select()
+        .from(orderGroups)
+        .where(eq(orderGroups.id, p.lines[0]!.groupId!));
+      expect(group).toMatchObject({ state: "held", holdPrintedAt: null });
+      return finishPrinting(
+        p,
+        {
+          ...body,
+          approver: { personId: venue.managerId, pin: PINS.manager },
+          cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff })),
+        },
+        receipts,
+      );
+    };
+    const control = await finishPizza(placed[0]!, false);
+    const result = await finishPizza(placed[1]!, true);
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    const pizzaSlips = (printed: string[][]) =>
+      printed.filter((lines) => lines.some((line) => line.includes("PIZZA")));
+    expect(pizzaSlips(control.printed)).toHaveLength(1);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
   });
 
   it("refuses a Finish confirmed while a dish was held once its group became Requested", async () => {
@@ -1129,43 +1293,38 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     expect(await snapshot(p)).toEqual(before);
   });
 
-  it("accepts both ticked and answers both refund links", async () => {
-    const p = await freeWaterTable();
-    const answer = await post(p, await ticked(p, [true, true]), venue.cookie.manager);
+  /** Finish with `refund` ticked, as a manager: the answer and the one correction it filed. */
+  async function finishTicked(p: Fixture, refund: [boolean, boolean]) {
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const before = await snapshot(p);
+    const answer = await post(p, await ticked(p, refund), venue.cookie.manager);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    const rows = (await snapshot(p)).adjustments.filter(
-      (row) => row.workingOrderId === p.billId && row.action === "cancel",
+    const after = await snapshot(p);
+    const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
+    const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+    expect(filed).toHaveLength(1);
+    expect(filed[0]).toMatchObject({ correctsSaleId: receipt!.id });
+    return { answer: answer.body, receipt: receipt!, correction: filed[0]!, after };
+  }
+
+  it("accepts both ticked and takes both off the bill by one correction to zero", async () => {
+    const p = await freeWaterTable();
+    const { answer, receipt, correction, after } = await finishTicked(p, [true, true]);
+    expect(answer).toEqual({ state: "closed", refunds: [{ billId: p.billId, overpaid: "10.00" }] });
+    expect(receipt.total + correction.total).toBe(0);
+    const cancelled = after.adjustments.filter(
+      (row) => row.action === "cancel" && row.workingOrderId === p.billId,
     );
-    const cancelOf = (lineId: string) => rows.find((row) => row.lineId === lineId)!;
-    expect(answer.body).toEqual({
-      state: "closed",
-      refundLinks: [
-        { lineId: p.lines[0]!.id, adjustmentId: cancelOf(p.lines[0]!.id).id },
-        { lineId: p.lines[1]!.id, adjustmentId: cancelOf(p.lines[1]!.id).id },
-      ],
-    });
-    expect(cancelOf(p.lines[0]!.id).refundValue).toBe(833);
-    expect(cancelOf(p.lines[1]!.id).refundValue).toBe(167);
+    expect(cancelled).toHaveLength(2);
+    for (const row of cancelled)
+      expect(row).toMatchObject({ reasonId: venue.reasonId.houseVoid, chargeKept: false });
   });
 
-  it("cancels a free item listed before its paid dish in the order listed, each at its share", async () => {
+  it("takes off a free item listed before its paid dish by the same one correction", async () => {
     const p = await freeWaterTable(1, "hold", ["Salad"], true);
-    const answer = await post(p, await ticked(p, [true, true]), venue.cookie.manager);
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    const rows = (await snapshot(p)).adjustments.filter(
-      (row) => row.workingOrderId === p.billId && row.action === "cancel",
-    );
-    const cancelOf = (lineId: string) => rows.find((row) => row.lineId === lineId)!;
-    const [water, salad] = p.lines;
-    expect(answer.body).toEqual({
-      state: "closed",
-      refundLinks: [
-        { lineId: water!.id, adjustmentId: cancelOf(water!.id).id },
-        { lineId: salad!.id, adjustmentId: cancelOf(salad!.id).id },
-      ],
-    });
-    expect(cancelOf(salad!.id).refundValue).toBe(833);
-    expect(cancelOf(water!.id).refundValue).toBe(167);
+    const { answer, receipt, correction } = await finishTicked(p, [true, true]);
+    expect(answer).toEqual({ state: "closed", refunds: [{ billId: p.billId, overpaid: "10.00" }] });
+    expect(receipt.total + correction.total).toBe(0);
   });
 
   it.each([
@@ -1208,6 +1367,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   ] as const)(
     "brings the water back with exactly the paid dishes its read names, %s",
     async (_, breadServed) => {
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
       const p = await freeWaterTable(1, "fire", ["Salad", "Soup", "Bread"]);
       const [salad, soup, bread, water] = p.lines.map((line) => line.id) as [
         string,
@@ -1267,4 +1427,307 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     },
   );
+});
+
+describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
+  async function refunded(p: Fixture, served: string[] = []) {
+    const body = await confirm(p);
+    return {
+      ...body,
+      cancellations: body.cancellations
+        .filter((item) => !served.includes(item.lineId))
+        .map((item) => ({
+          ...item,
+          preparationStarted: false,
+          refundHandoff: true,
+        })),
+    };
+  }
+
+  it("takes the unserved dish off by one substitution, prints it and names what is overpaid", async () => {
+    const p = await fixture(true, "fire");
+    const printer = await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const served = await inTx(venue, (tx) =>
+      markServed(tx, venue.cfg, p.partyId, [{ lineId: p.lines[0]!.id, quantity: "2" }], {
+        expectedPartyRevision: p.body.expectedPartyRevision,
+        operatorId: venue.staffId,
+        submissionId: randomUUID(),
+      }),
+    );
+    p.body.expectedPartyRevision = served.revision;
+    const body = await refunded(p, [p.lines[0]!.id]);
+    const before = await snapshot(p);
+    const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
+
+    const answer = await post(p, body);
+
+    expect(answer).toEqual({
+      status: 200,
+      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "2.00" }] },
+    });
+    const after = await snapshot(p);
+    const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+    expect(filed).toHaveLength(1);
+    expect(filed[0]).toMatchObject({
+      correctsSaleId: receipt!.id,
+      restatesSaleId: receipt!.id,
+      restatedTotal: 2400,
+    });
+    const printed = after.jobs.filter(
+      (job) => job.printerId === printer.id && !before.jobs.some((old) => old.id === job.id),
+    );
+    expect(printed).toHaveLength(1);
+    const kitchen = after.jobs.filter(
+      (job) => job.printerId !== printer.id && !before.jobs.some((old) => old.id === job.id),
+    );
+    expect(kitchen).toHaveLength(1);
+    expect(printedLines(kitchen[0]!.payload).filter((line) => line.includes("STILL"))).toEqual([
+      expect.stringMatching(/^1\b/),
+    ]);
+    expect(after.bill[0]).toMatchObject({ status: "settled" });
+    expect(after.party[0]?.state).toBe("closed");
+    expect(after.tenders).toEqual(before.tenders);
+    expect(await post(p, body)).toEqual(answer);
+  });
+
+  it.each([
+    ["mistake", undefined, "adjustment.note_required"],
+    ["unknown", "Cold", "adjustment_reason.not_found"],
+    ["complaint", undefined, "adjustment.action_not_allowed"],
+  ] as const)(
+    "refuses a dish ticked Refund whose reason is %s, writing nothing",
+    async (reason, note, code) => {
+      const p = await fixture(true, "hold", false, false, "portions");
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const body = await refunded(p);
+      const reasonId = reason === "unknown" ? randomUUID() : venue.reasonId[reason];
+      const before = await snapshot(p);
+
+      const answer = await post(p, {
+        ...body,
+        cancellations: body.cancellations.map((item) => ({ ...item, reasonId, note })),
+      });
+
+      expect(answer.body).toMatchObject({ error: { code } });
+      expect(await snapshot(p)).toEqual(before);
+    },
+  );
+
+  it("records a fired dish's reason without asking approval when preparation has not started", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+    const answer = await post(p, {
+      ...body,
+      cancellations: body.cancellations.map((item) => ({
+        ...item,
+        preparationStarted: false,
+        reasonId: venue.reasonId.mistake,
+        note: "Ordered twice",
+      })),
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
+    expect(rows).toHaveLength(body.cancellations.length);
+    for (const row of rows)
+      expect(row).toMatchObject({
+        reasonId: venue.reasonId.mistake,
+        preparationStarted: false,
+        approvedBy: null,
+        note: "Ordered twice",
+      });
+  });
+
+  it("records the reason and note given for a started dish ticked Refund", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+
+    const answer = await post(p, {
+      ...body,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+      cancellations: body.cancellations.map((item) => ({
+        ...item,
+        preparationStarted: true,
+        reasonId: venue.reasonId.mistake,
+        note: "Cold",
+      })),
+    });
+
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
+    for (const line of p.lines.filter((line) => line.parentLineId === null))
+      expect(rows.filter((row) => row.lineId === line.id)).toEqual([
+        expect.objectContaining({
+          reasonId: venue.reasonId.mistake,
+          note: "Cold",
+          approvedBy: venue.managerId,
+        }),
+      ]);
+  });
+
+  it("asks Approve discounts for a started dish ticked Refund, naming it, writing nothing", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+    const before = await snapshot(p);
+
+    const answer = await post(p, {
+      ...body,
+      cancellations: body.cancellations.map((item) => ({ ...item, preparationStarted: true })),
+    });
+
+    expect(answer).toEqual({
+      status: 403,
+      body: {
+        error: expect.objectContaining({
+          code: "adjustment.approval_required",
+          params: { approval: "served" },
+        }),
+      },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
+  it("derives the Approve discounts approver's PIN outside the write transaction", async () => {
+    const p = await fixture(true, "fire", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    // Staff who may reopen a receipt, so only the started dishes ask an approver.
+    const [role] = await venue.db
+      .insert(roles)
+      .values({ name: "Rectify", nameFolded: "rectify", permissions: ["sale.rectify"] })
+      .returning({ id: roles.id });
+    await venue.db.insert(personRoles).values({ personId: venue.staffId, roleId: role!.id });
+    try {
+      const body = await refunded(p);
+      watchDerivationsAndLock(
+        venue.db,
+        PINS.manager,
+        () => withTransaction(venue.db, async () => {}),
+        () => withTransaction(venue.db, async () => {}),
+      );
+      const answer = await post(p, {
+        ...body,
+        approver: { personId: venue.managerId, pin: PINS.manager },
+        cancellations: body.cancellations.map((item) => ({ ...item, preparationStarted: true })),
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(await watchedOrder()).toEqual(["writer", "derived"]);
+      expect(watchedDerivationCount()).toBe(1);
+    } finally {
+      await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
+      await venue.db.delete(roles).where(eq(roles.id, role!.id));
+    }
+  });
+
+  it("records an incident when the tax-record check refuses the correction", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const body = await refunded(p);
+    const before = await snapshot(p);
+    vi.spyOn(venue.backend, "recordCorrection").mockRejectedValue(
+      new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
+        origin: venue.cfg.origin,
+        detectedAt: new Date(),
+      }),
+    );
+
+    const answer = await post(p, body);
+
+    expect(answer.body).toMatchObject({ error: { code: "fiscal.fingerprint_mismatch" } });
+    expect(await snapshot(p)).toEqual(before);
+    expect(
+      venue.db.all(
+        sql`select code from incidents where code = 'fiscal.fingerprint_mismatch' and acknowledged_at is null`,
+      ),
+    ).toEqual([{ code: "fiscal.fingerprint_mismatch" }]);
+  });
+
+  it.each(["grouped", "portions"] as const)(
+    "closes a %s bill whose every dish is taken off by one correction to zero, never abandoning it",
+    async (shape) => {
+      const p = await fixture(true, "hold", false, false, shape);
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const before = await snapshot(p);
+      const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
+
+      const answer = await post(p, await refunded(p));
+
+      expect(answer).toEqual({
+        status: 200,
+        body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+      });
+      const after = await snapshot(p);
+      const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+      expect(filed).toHaveLength(1);
+      expect(filed[0]).toMatchObject({ correctsSaleId: receipt!.id });
+      expect(receipt!.total + filed[0]!.total).toBe(0);
+      if (shape === "grouped") expect(after.lines).toHaveLength(0);
+      else expect(after.lines.map((line) => line.lineTotal)).toEqual([0, 0, 0]);
+      expect(after.bill[0]).toMatchObject({ status: "settled" });
+      expect(after.party[0]?.state).toBe("closed");
+    },
+  );
+
+  it("lets Finish through a bill the same press closed paid over, and names its overpaid amount", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+
+    const answer = await post(p, await refunded(p));
+
+    expect(answer).toEqual({
+      status: 200,
+      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+    });
+    const money = await inTx(venue, (tx) => closedBillMoney(tx, [p.billId]));
+    expect(money.get(p.billId)?.owed).toBe(-2600);
+    const after = await snapshot(p);
+    expect(after.bill[0]).toMatchObject({ status: "settled" });
+    expect(after.party[0]?.state).toBe("closed");
+  });
+
+  it("still refuses a closed bill paid over before the press, filing nothing", async () => {
+    const p = await fixture(true, "hold");
+    await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+    const manager = venue.cookie.manager;
+    const revision = async () =>
+      (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, p.billId)))[0]!
+        .revision;
+    const reopened = await send(
+      venue.app,
+      manager,
+      "POST",
+      `/api/working-orders/${p.billId}/reopen`,
+      {
+        expectedRevision: await revision(),
+      },
+    );
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const cancelled = await cancelItemHttp(venue.db, venue.app, manager, p.billId, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    const closed = await send(
+      venue.app,
+      manager,
+      "POST",
+      `/api/working-orders/${p.billId}/close-reopened`,
+      { how: "print", expectedRevision: await revision() },
+    );
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const money = await inTx(venue, (tx) => closedBillMoney(tx, [p.billId]));
+    expect(money.get(p.billId)?.owed).toBeLessThan(0);
+    const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
+    p.body.expectedPartyRevision = party!.revision;
+    p.body.expectedEdits = [await inTx(venue, (tx) => readBillEditState(tx, p.billId))];
+    p.lines = await rowsOf(venue, p.billId);
+    const body = await refunded(p);
+    const before = await snapshot(p);
+
+    const answer = await post(p, body);
+
+    expect(answer).toMatchObject({
+      status: 409,
+      body: { error: { code: "party.bill_outstanding" } },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
 });

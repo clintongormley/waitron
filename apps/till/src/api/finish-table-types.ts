@@ -1,4 +1,4 @@
-import type { CancelItemRequest, CancellationContext, RefundLink } from "./line-cancel-types.js";
+import type { CancelItemRequest, CancellationContext } from "./line-cancel-types.js";
 
 export interface UnservedDish {
   billId: string;
@@ -36,5 +36,6 @@ export interface FinishTableCollect {
 
 export interface FinishTableAnswer {
   state: "closed";
-  refundLinks?: RefundLink[];
+  /** Each bill reopened for its dishes ticked Refund, and what it is now overpaid. */
+  refunds?: { billId: string; overpaid: string }[];
 }

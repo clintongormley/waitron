@@ -1,3 +1,4 @@
+import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { Hono } from "hono";
@@ -326,6 +327,13 @@ export function mountLineCancelApi(
             : lineIds === undefined
               ? refundValueIn(filing, lineId)
               : rowRefundValueIn(filing, lineIds);
+        const alreadyRefunded =
+          filing !== undefined &&
+          !counter &&
+          lineIds === undefined &&
+          c.req.query("finish") === "true"
+            ? await alreadyRefundedOnDish(tx, sale!.id, lineId, filing)
+            : undefined;
         const rowRefunds =
           filing === undefined || lineIds === undefined
             ? undefined
@@ -356,6 +364,7 @@ export function mountLineCancelApi(
           billId: bill!.id,
           ...(sale === undefined ? {} : { saleId: sale.id }),
           ...(refundValue === undefined ? {} : { refundValue }),
+          ...(alreadyRefunded === undefined ? {} : { alreadyRefunded }),
           ...(rowRefunds === undefined ? {} : { rowRefunds }),
           ...(givenFree ? { givenFree: true, comesBackWith: [...back.keys()] } : {}),
           ...(withFree.length > 0 && { withFree }),

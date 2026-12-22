@@ -30,11 +30,14 @@ export interface PayingOrder {
   counterPayPanel?: boolean;
   startAtAmount?: true;
   unpaidPark?: boolean;
-  /** Find a bill can pay without loading the order into the basket. Use the found edit, label and invoice. */
+  /** A bill opened without loading it into the basket (Find a bill, or Finish table's refund). Use
+   * the found edit, label and invoice. */
   found?: {
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
     invoice?: StoredInvoice & { failedCountedCard?: string };
+    /** The bill is a table's, named as one though opened without its table. */
+    table?: true;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

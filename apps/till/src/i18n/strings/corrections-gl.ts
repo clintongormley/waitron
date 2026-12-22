@@ -167,6 +167,7 @@ export const galicianCorrections = {
   "finish_table.collect": "Recollerano no mostrador",
   "finish_table.free_kept": "De balde: non se devolve diñeiro",
   "finish_table.free_refunded": "De balde: inclúese na devolución dos pratos pagados",
+  "finish_table.already_refunded": "Xa se devolveron {amount}",
   "finish_table.preparation_known": "Preparación iniciada: {answer}",
   "finish_table.preparation_required": "Indica se xa comezou a preparación",
   "finish_table.unserved": "{n} pratos sen servir",

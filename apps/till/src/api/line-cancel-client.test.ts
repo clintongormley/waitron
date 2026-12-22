@@ -100,6 +100,14 @@ describe("the cancellation HTTP client", () => {
     );
   });
 
+  it("asks for the amount already refunded only for Finish", async () => {
+    const fetcher = vi.fn().mockResolvedValue(json({ alreadyRefunded: "5.00" }));
+    await new TillApi("", fetcher).getCancellation("party-1", "dish-3", { finish: true });
+    expect(fetcher.mock.calls[0]![0]).toBe(
+      "/api/parties/party-1/lines/dish-3/cancellation?finish=true",
+    );
+  });
+
   it("submits the exact confirmed quantities, context and approval without changing its identity", async () => {
     const fetcher = vi.fn().mockResolvedValue(json({ revision: 9 }));
     const signal = new AbortController().signal;

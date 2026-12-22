@@ -9,7 +9,7 @@ import {
   type Transaction,
   withTransaction,
 } from "@waitron/db";
-import { type PinThrottle, canUseDeviceProfile, authorize } from "@waitron/identity";
+import { type PinThrottle, authorize, canUseDeviceProfile } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
   type JoinSide,
@@ -23,6 +23,7 @@ import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
+import { anyReopensAsToday } from "./bill-reopen.js";
 import { asObject } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requestBill } from "./bill-request.js";
@@ -63,12 +64,7 @@ import {
   createPartyBill,
 } from "./parties.js";
 import { markTableCleared } from "./party-close.js";
-import {
-  overrideToCheck,
-  withPinCheckAhead,
-  withCheck,
-  withCheckUnder,
-} from "./pin-check-ahead.js";
+import { overrideToCheck, withPinCheckAhead, withCheckUnder } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import { joinTables, moveGuests, splitTable } from "./table-actions.js";
 import { listZones } from "./tables.js";
@@ -99,7 +95,7 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
-import type { TillSaleDeps } from "./working-order-context.js";
+import { saleDepsOf, type TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -428,62 +424,76 @@ export function mountTillTableRoutes(
       );
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
-      const refundHandoff =
-        resolution.cancellations?.some((item) => item.refundHandoff === true) === true;
+      const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
+      // A dish ticked Refund reopens its bill: one closed on the current trading day asks the
+      // operator's own `payment.take`, with no approver standing in, here before any PIN is checked
+      // and again by `reopenBill` inside the write; an earlier day's asks only `sale.rectify`.
+      if (
+        await anyReopensAsToday(
+          deps.db,
+          ticked.map((item) => item.lineId),
+          deps.clock.now().instant,
+        )
+      )
+        await authorize(deps.db, { sessionId: session.sessionId, permission: "payment.take" });
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const toCheck = refundHandoff
-        ? await overrideToCheck(
-            deps.db,
-            { sessionId: session.sessionId, permission: "sale.refund" },
-            approver,
-          )
-        : undefined;
+      // Reopening also asks `sale.rectify` for an earlier day's bill, and taking a started dish off
+      // asks `adjustment.approve`: the one approver must hold whichever of the two the operator lacks.
+      const lacking = async (permission: string) =>
+        overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, approver);
+      const toCheck =
+        ticked.length === 0
+          ? undefined
+          : ((await lacking("sale.rectify")) ??
+            (ticked.some(
+              (item) =>
+                item.expectedContext.stage === "started" || item.preparationStarted === true,
+            )
+              ? await lacking("adjustment.approve")
+              : undefined));
       const result = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-        withTransaction(deps.db, async (tx) => {
-          await assertStillSignedIn(tx, session);
-          const device = await assertDeviceStillProven(tx, {
-            device: session.device,
-            tokenHash: null,
-          });
-          assertProfileAction(device, "take-orders");
-          if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
-            throw new AppError("device_profile.not_admitted", {});
-          const current = { ...session, device };
-          await catchUpFloor(tx);
-          await checkZones(tx, current, [
-            { partyId },
-            ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
-          ]);
-          const refund = refundHandoff
-            ? await authorize(
-                tx,
-                {
+        withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            await assertStillSignedIn(tx, session);
+            const device = await assertDeviceStillProven(tx, {
+              device: session.device,
+              tokenHash: null,
+            });
+            assertProfileAction(device, "take-orders");
+            if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
+              throw new AppError("device_profile.not_admitted", {});
+            const current = { ...session, device };
+            await catchUpFloor(tx);
+            await checkZones(tx, current, [
+              { partyId },
+              ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
+            ]);
+            return finishPartyService(
+              tx,
+              sendingCfg(requestCfg(deps.cfg, current), c, device),
+              {
+                ...resolution,
+                admission: deps.admission,
+                approver: withCheckUnder(approver, checked, attempts),
+                reopen: {
+                  deps: saleDepsOf(deps, log),
                   sessionId: session.sessionId,
-                  permission: "sale.refund",
-                  override: withCheck(approver, checked),
+                  sameDay: "payment.take",
                 },
-                attempts,
-              )
-            : undefined;
-          return finishPartyService(
-            tx,
-            sendingCfg(requestCfg(deps.cfg, current), c, device),
-            {
-              ...resolution,
-              admission: deps.admission,
-              approver: withCheckUnder(approver, checked, attempts),
-              refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
-              partyId,
-              expectedPartyRevision,
-              operatorId: personId,
-              expectedEdits: body.expectedEdits as BillEditExpected[],
-            },
-            deps.attendance === undefined
-              ? undefined
-              : { recorder: deps.attendance, clock: deps.clock },
-            requestLocale(c, deps),
-          );
-        }),
+                partyId,
+                expectedPartyRevision,
+                operatorId: personId,
+                expectedEdits: body.expectedEdits as BillEditExpected[],
+              },
+              deps.attendance === undefined
+                ? undefined
+                : { recorder: deps.attendance, clock: deps.clock },
+              requestLocale(c, deps),
+            );
+          },
+          log,
+        ),
       );
       return c.json(result);
     }),

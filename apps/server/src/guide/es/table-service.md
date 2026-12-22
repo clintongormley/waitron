@@ -649,14 +649,23 @@ solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu l
 ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos
 pagados de la cuenta cuando los marcas todos.
 
+Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de la
+casilla **Devolución**. Cierra la mesa y devuelve el importe restante desde el ticket.
+Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
+
 Elige **Cancelar y devolver** con el total de los platos marcados, o **Cancelar** si no hay ninguno
-marcado. **Atrás** deja la mesa abierta. Si marcas **Devolución** y no tienes **Dar devoluciones en
-efectivo**, alguien que lo tenga introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
+marcado. **Atrás** deja la mesa abierta. Para un plato marcado cuyo ticket es de este día de trabajo,
+**Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
+sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
+facturas rectificativos**, y un plato marcado cuya preparación ha
+empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
+faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
-Cuando la mesa se cierra, una ventana **Devolución** muestra cada ticket con platos marcados. Elige
-uno para abrir su ventana **Devolución**, ya rellenada. Si solo hay un ticket, se abre
-directamente.
+Cuando la mesa se cierra, a cada cuenta pagada con platos marcados se le quitan esos platos, y su
+ticket corregido se imprime, o se envía por correo si el ticket de la cuenta se envió así y el servidor
+puede enviar correo. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está pagada de más; elige una para
+devolver la diferencia. Si solo hay una, se abre directamente.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el
 mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estación. No se cancela ni se
@@ -722,8 +731,7 @@ devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o e
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
 
-Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
-**Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
+Después de cancelar un plato desde el pedido con **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
 ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
 cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
 rectificativos**.

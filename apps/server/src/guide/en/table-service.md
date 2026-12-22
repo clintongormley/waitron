@@ -625,13 +625,23 @@ dish, and it starts on **Not served** when your venue keeps that reason. A dish 
 free** has no tick of its own: its money is refunded with the bill's paid dishes when you tick them
 all.
 
+If you’ve already refunded some or all of a dish, you see the amount returned in place of the
+**Refund** tick. Finish the table, then refund any remaining amount from the receipt.
+When you refund part of the whole bill, each paid dish shows its share.
+
 Choose **Cancel and refund** with the ticked dishes' total, or **Cancel** when nothing is ticked.
-**Back** leaves the table open. If you tick **Refund** and do not have **Give cash refunds**, someone
-who has it enters their PIN. When a payment was taken in a way this device does not take, the window says
+**Back** leaves the table open. For a ticked dish whose receipt is from today's business day,
+**Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
+the receipt is from an earlier business day it needs **Issue corrective receipts and invoices**
+instead, and a ticked dish whose preparation has started needs
+**Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
+When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
-Once the table is finished, a **Refund** window lists each receipt with ticked dishes. Choose one to
-open its **Refund** window, filled in. When there is only one receipt, it opens straight away.
+Once the table is finished, each paid bill with ticked dishes has them taken off, and its corrected
+receipt prints, or is emailed when the bill's receipt was and the box can send email. A **Refund**
+window lists each bill now paid over; choose one to refund the difference. When there is only one,
+it opens straight away.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is
@@ -692,7 +702,7 @@ refund**. If you do not have **Give cash refunds**, a supervisor or manager appr
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
-After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
+After you cancel a dish from the order with **Cancel and refund**, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason, if one was given. On a receipt, the
 cancel's approval covers that money. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on an invoice
 correction or a cancellation invoice, which needs **Issue corrective receipts and invoices**. Keep the window open to use it: one

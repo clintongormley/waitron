@@ -707,7 +707,13 @@ collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
 every built-in role holds by default. Reopening in place (`POST /api/working-orders/:id/reopen`) a
 bill whose receipt is from an earlier trading day also needs `sale.rectify`, the operator's or an
-approver's by PIN (O9, owner, 2026-12-08; tested in `apps/server/src/bill-reopen-api.test.ts`). Guard:
+approver's by PIN (O9, owner, 2026-12-08; tested in `apps/server/src/bill-reopen-api.test.ts`).
+Finish table's dishes ticked Refund reopen their closed bill through the same `reopenBill`, which
+asks each bill its own: one closed on the current trading day, the operator's own `payment.take`,
+with no approver standing in; one closed on an earlier day, only `sale.rectify`, the operator's or
+an approver's by PIN (spec 2026-12-08-one-refund-window, its reopen rows; both tested in
+`apps/server/src/take-payment-permission.test.ts`, an approver's in
+`apps/server/src/finish-party-service.test.ts`). Guard:
 `apps/server/src/take-payment-permission.test.ts`, weaker than its name — it covers only the
 routes it names, so another payment route that does not ask for the permission is seen by nothing;
 and since the test venue's roles all hold the permission, it makes the refusal by wrapping
