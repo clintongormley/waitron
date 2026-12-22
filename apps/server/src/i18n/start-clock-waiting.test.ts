@@ -8,6 +8,7 @@ describe("restore's clock-waiting page wording", () => {
     ["en-GB", "en"],
     ["es-ES", "es"],
     ["ca-ES", "ca-ES"],
+    ["gl-ES", "gl-ES"],
     ["ca-ES-valencia", "ca-ES-valencia"],
   ] as const)("its field's words in %s are every master-key field's", (locale, pack) => {
     const words = START_CLOCK_WAITING_WORDS[locale];

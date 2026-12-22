@@ -7,7 +7,7 @@ import { SPARE_WORDS } from "./i18n/spare.js";
 import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { BOX_HOSTNAME } from "./box-name.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
-import { boxPageAnswer, renderBoxPage, renderLogoBoxPage } from "./guide-pages.js";
+import { boxPageAnswer, pageLanguage, renderBoxPage, renderLogoBoxPage } from "./guide-pages.js";
 import type { MainSilenceState } from "./main-silence-watch.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -73,7 +73,11 @@ export function spareReadGate(deps: {
       path.startsWith("/handover/assets/")
     )
       return next();
-    const locale = resolveLoginLocale(c.req.header("accept-language"), "en-GB");
+    const locale = pageLanguage(
+      SPARE_WORDS,
+      resolveLoginLocale(c.req.header("accept-language"), "en-GB"),
+      "en-GB",
+    );
     c.header("Cache-Control", "no-store");
     if (
       isDashboardPath(path) ||

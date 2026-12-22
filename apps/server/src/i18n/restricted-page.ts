@@ -1,11 +1,17 @@
 import type { ReturnState } from "../return-records.js";
-import type { SupportedLocale } from "@waitron/shared";
 import type { WaitingUiLocale } from "./waiting-page.js";
+
+const catalanPage = {
+  title: "Aquest servidor ja no porta el local",
+  openDashboard: "Obre el tauler al nou servidor principal.",
+  progress: "Progrés",
+  failed: "No s’ha pogut mostrar aquesta pàgina.",
+};
 
 /** The words of the page a stepped-down box serves (`../restricted-page.ts`). */
 export const RESTRICTED_PAGE_WORDS: Readonly<
   Record<
-    SupportedLocale,
+    WaitingUiLocale,
     {
       title: string;
       openDashboard: string;
@@ -27,6 +33,19 @@ export const RESTRICTED_PAGE_WORDS: Readonly<
     progress: "Progreso",
     failed: "No se ha podido mostrar esta página.",
   },
+  "ca-ES": catalanPage,
+  "ca-ES-valencia": {
+    ...catalanPage,
+    openDashboard: "Obri el tauler en el nou servidor principal.",
+    title: "Este servidor ja no porta el local",
+    failed: "No s’ha pogut mostrar esta pàgina.",
+  },
+  "gl-ES": {
+    title: "Este servidor xa non se encarga do local",
+    openDashboard: "Abre o panel no novo servidor principal.",
+    progress: "Progreso",
+    failed: "Non se puido amosar esta páxina.",
+  },
 };
 
 /** The page a box answers between closing its handover gate and restarting (`../handover-gate.ts`). */
@@ -41,6 +60,11 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
   "es-ES": {
     title: "Este servidor se está retirando",
     body: "Otro servidor lleva ahora el local.",
+    restarting: "Reiniciando…",
+  },
+  "gl-ES": {
+    title: "Este servidor está deixando de ser o principal",
+    body: "Outro servidor xa se encarga do local.",
     restarting: "Reiniciando…",
   },
   "ca-ES": {
@@ -61,7 +85,7 @@ export const STANDING_DOWN_PAGE_WORDS: Readonly<
  * The refused line wins because the start that wrote that phase did not reset.
  */
 export const RESTRICTED_RESET_WORDS: Readonly<
-  Record<SupportedLocale, { ordered: string; setAsideRefused: string }>
+  Record<WaitingUiLocale, { ordered: string; setAsideRefused: string }>
 > = {
   "en-GB": {
     ordered: "The main box asked this box to wipe itself. It restarts shortly as a new box.",
@@ -74,6 +98,24 @@ export const RESTRICTED_RESET_WORDS: Readonly<
     setAsideRefused:
       "Se pidió a este servidor que se borrara, pero no ha podido apartar sus registros, así que no se ha cambiado nada en él. El local funciona con el nuevo servidor principal; puedes apagar este.",
   },
+  "ca-ES": {
+    ordered:
+      "El servidor principal ha demanat que s’esborri aquest servidor. Aviat es reiniciarà com a servidor nou.",
+    setAsideRefused:
+      "S’ha demanat que s’esborri aquest servidor, però no ha pogut apartar els registres i no s’ha canviat res. El local funciona amb el nou servidor principal.",
+  },
+  "ca-ES-valencia": {
+    ordered:
+      "El servidor principal ha demanat que s’esborre este servidor. Prompte es reiniciarà com a servidor nou.",
+    setAsideRefused:
+      "S’ha demanat que s’esborre este servidor, però no ha pogut apartar els registres i no s’ha canviat res. El local funciona amb el nou servidor principal.",
+  },
+  "gl-ES": {
+    ordered:
+      "O servidor principal pediu que se borre este servidor. En breve reiniciarase como un servidor novo.",
+    setAsideRefused:
+      "Pediuse que se borrase este servidor, pero non puido apartar os seus rexistros, polo que non se cambiou nada. O local funciona co novo servidor principal.",
+  },
 };
 
 /** The successor's role, after its address, where this box knows it is the main box (the waiting page's Carry on, `../carry-on.ts`). */
@@ -82,11 +124,33 @@ export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<WaitingUiLocale, string>
   "es-ES": "servidor principal",
   "ca-ES": "servidor principal",
   "ca-ES-valencia": "servidor principal",
+  "gl-ES": "servidor principal",
+};
+
+const catalanSending =
+  "Aquest servidor encara envia els registres de facturació i les hores treballades al servidor principal. Mantén-lo encès i connectat. Ho torna a provar automàticament.";
+const valencianSending =
+  "Este servidor encara envia els registres de facturació i les hores treballades al servidor principal. Mantín-lo encés i connectat. Ho torna a provar automàticament.";
+const galicianSending =
+  "Este servidor aínda está a enviar os rexistros de facturación e as horas traballadas ao servidor principal. Manteno acendido e conectado. Vólveo intentar automaticamente.";
+const catalanReturn = {
+  waiting: catalanSending,
+  sending: catalanSending,
+  "needs-attention":
+    "Aquest servidor encara no pot confirmar que el principal tingui tots els seus registres de facturació i hores treballades. Mantén aquest servidor encès. Ho torna a provar automàticament.",
+  clock:
+    "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’aquest servidor. Comprova l’hora dels dos servidors. El retorn es torna a provar automàticament.",
+  clash:
+    "El retorn s’ha aturat perquè alguns pagaments d’aquest servidor no coincideixen amb els del principal. Mantén els dos servidors encesos amb les seves dades. El retorn continua quan el servidor principal accepti la diferència i aquest servidor s’apagui i es torni a encendre.",
+  "record-clash":
+    "El retorn s’ha aturat perquè un registre de facturació d’aquest servidor entra en conflicte amb un del principal. Pots continuar venent al servidor principal. El registre d’aquest servidor només es troba aquí. Conserva les dades d’aquest servidor.",
+  "hours-refused":
+    "El servidor principal ha rebut els registres de facturació d’aquest servidor, però no ha pogut desar algunes de les hores treballades. Aquestes hores només són aquí i, si s’esborra aquest servidor, s’hi guarden a part i no s’eliminen.",
 };
 
 /** The page's one line while the return needs the person; a confirmed return needs nothing. */
 export const RESTRICTED_RETURN_WORDS: Readonly<
-  Record<SupportedLocale, Readonly<Record<Exclude<ReturnState, "confirmed">, string>>>
+  Record<WaitingUiLocale, Readonly<Record<Exclude<ReturnState, "confirmed">, string>>>
 > = {
   "en-GB": {
     waiting:
@@ -102,7 +166,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "The return stopped: an invoice record on this box clashes with one on the main box. Carry on selling on the main box, and keep this box's data.",
     "hours-refused":
-      "This box's invoice records have reached the main box, but the main box could not store some of its working hours. Carry on with the main box. Before this box is wiped, download its data below.",
+      "This box's invoice records have reached the main box, but the main box could not store some of its working hours. Carry on with the main box. Those hours are only on this box. If this box is wiped, the hours are set aside on it and are not deleted.",
   },
   "es-ES": {
     waiting:
@@ -118,7 +182,36 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
     "record-clash":
       "La devolución se ha detenido: un registro de facturación de este servidor choca con uno del servidor principal. Sigue vendiendo con el servidor principal y conserva los datos de este servidor.",
     "hours-refused":
-      "Los registros de facturación de este servidor han llegado al servidor principal, pero el servidor principal no ha podido guardar algunas de sus horas trabajadas. Sigue con el servidor principal. Antes de que se borre este servidor, descarga sus datos aquí abajo.",
+      "Los registros de facturación de este servidor han llegado al servidor principal, pero el servidor principal no ha podido guardar algunas de sus horas trabajadas. Sigue con el servidor principal. Esas horas solo están en este servidor. Si se borra el servidor, las horas se guardan aparte en él y no se eliminan.",
+  },
+  "ca-ES": catalanReturn,
+  "ca-ES-valencia": {
+    waiting: valencianSending,
+    sending: valencianSending,
+    "needs-attention":
+      "Este servidor encara no pot confirmar que el principal tinga tots els seus registres de facturació i hores treballades. Mantín este servidor encés. Ho torna a provar automàticament.",
+    clock:
+      "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’este servidor. Comprova l’hora dels dos servidors. El retorn es torna a provar automàticament.",
+    clash:
+      "El retorn s’ha aturat perquè alguns pagaments d’este servidor no coincidixen amb els del principal. Mantín els dos servidors encesos amb les seues dades. El retorn continua quan el servidor principal accepte la diferència i este servidor s’apague i es torne a encendre.",
+    "record-clash":
+      "El retorn s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal. Pots continuar venent en el servidor principal. El registre d’este servidor només es troba ací. Conserva les dades d’este servidor.",
+    "hours-refused":
+      "El servidor principal ha rebut els registres de facturació d’este servidor, però no ha pogut guardar algunes de les hores treballades. Estes hores només estan ací i, si s’esborra este servidor, s’hi guarden a banda i no s’eliminen.",
+  },
+  "gl-ES": {
+    waiting: galicianSending,
+    sending: galicianSending,
+    "needs-attention":
+      "Este servidor aínda non pode confirmar que o principal teña todos os seus rexistros de facturación e horas traballadas. Mantén este servidor acendido. Vólveo intentar automaticamente.",
+    clock:
+      "O reloxo do servidor principal vai atrasado respecto dalgúns rexistros de facturación deste servidor. Comproba a hora dos dous servidores. A devolución volverase intentar automaticamente.",
+    clash:
+      "A devolución detívose porque algúns pagamentos deste servidor non coinciden cos do principal. Mantén os dous servidores acendidos cos seus datos. A devolución continúa cando o servidor principal acepte a diferenza e este servidor se apague e se acenda de novo.",
+    "record-clash":
+      "A devolución detívose porque un rexistro de facturación deste servidor entra en conflito cun do principal. Podes seguir vendendo no servidor principal. O rexistro deste servidor só está nel. Conserva os datos deste servidor.",
+    "hours-refused":
+      "O servidor principal recibiu os rexistros de facturación deste servidor, pero non puido gardar algunhas das horas traballadas. Estas horas só están aquí e, se se borra este servidor, gárdanse á parte nel e non se eliminan.",
   },
 };
 
@@ -253,6 +346,39 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       totpRequired: "Se requiere un código del autenticador.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+    },
+    "gl-ES": {
+      email: "Correo electrónico",
+      password: "Contrasinal",
+      totp: "Código do autenticador",
+      throttled: (minutes) =>
+        "Demasiados intentos incorrectos. O bloqueo remata dentro " +
+        (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
+        ". Non se cambiou nada.",
+      emailMissing: "Falta o correo electrónico.",
+      passwordMissing: "Falta o contrasinal.",
+      failed: "Non se puido completar a solicitude. Téntao de novo.",
+      heading: "Descarga os datos deste servidor",
+      emergency:
+        "Este servidor pode ter datos que o novo servidor principal non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
+      planned:
+        "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
+      waiting:
+        "Se outro servidor se fixo cargo do local mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
+      action: "Descarga",
+      insecure: "Non se poden descargar os datos deste servidor por HTTP.",
+      wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
+      otherPage: "A solicitude de descarga procede doutra páxina. Non se cambiou nada.",
+      busy: "Este servidor xa está a crear o ficheiro.",
+      signInRefused:
+        "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. As contas son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+      passkeyAction: "Inicia sesión cunha chave de acceso",
+      passkeyRefused:
+        "Non se puido iniciar sesión con esa chave de acceso. As chaves son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+      passkeyExpired: "A solicitude da chave de acceso caducou. Non se cambiou nada.",
+      passkeyCancelled: "Non se completou o inicio de sesión coa chave de acceso.",
+      totpRequired: "Cómpre un código do autenticador.",
+      notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
     },
     "ca-ES": catalanDownload,
     "ca-ES-valencia": {

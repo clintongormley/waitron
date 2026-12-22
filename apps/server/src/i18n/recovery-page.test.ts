@@ -12,8 +12,9 @@ import {
 describe("recovery page wording", () => {
   const redirect =
     /whoever installed|quien instaló|support|soporte|suport|(?:qui|persona que) (?:l[’'])?(?:va|ha) instal·l/i;
-  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const;
+  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
   it.each([
+    ["gl-ES", "Waitron non se iniciou", "Volve tentar un arranque normal"],
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
     ["ca-ES", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],
@@ -43,8 +44,12 @@ describe("recovery page wording", () => {
     expect(RECOVERY_PAGE_WORDS[locale].logHidden).toBe(logHidden);
   });
 
-  it("provides the generic line in all four languages", () => {
+  it("provides the generic line in all preview languages", () => {
     expect(GENERIC_WORDS).toEqual({
+      "gl-ES": {
+        title: "Waitron non se puido iniciar.",
+        action: "Non se puido completar a solicitude. Téntao de novo.",
+      },
       "en-GB": {
         title: "Waitron could not start.",
         action: "Request unsuccessful, please try again.",
@@ -64,8 +69,14 @@ describe("recovery page wording", () => {
     });
   });
 
-  it("provides the database-ahead wording in all four languages", () => {
+  it("provides the database-ahead wording in all preview languages", () => {
     expect(OPERATOR_WORDS["provisioning.database_ahead"]).toEqual({
+      "gl-ES": {
+        title:
+          "Unha versión de Waitron distinta da instalada configurou a base de datos deste servidor.",
+        action:
+          "Se reinstalas Waitron, o servidor comeza de cero e pérdese todo, incluídas as vendas, salvo que despois restaures unha copia de seguridade.",
+      },
       "en-GB": {
         title:
           "This box's database was set up by a different version of Waitron than the one installed.",

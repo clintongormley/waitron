@@ -9,6 +9,39 @@ import {
 describe("stepped-down page wording", () => {
   it.each([
     [
+      "ca-ES",
+      "si s’esborra aquest servidor, s’hi guarden a part i no s’eliminen",
+      "Comprova l’hora dels dos servidors",
+    ],
+    [
+      "ca-ES-valencia",
+      "si s’esborra este servidor, s’hi guarden a banda i no s’eliminen",
+      "Comprova l’hora dels dos servidors",
+    ],
+    [
+      "gl-ES",
+      "se se borra este servidor, gárdanse á parte nel e non se eliminan",
+      "Comproba a hora dos dous servidores",
+    ],
+  ] as const)("warns about unsaved hours and both clocks in %s", (locale, retention, clocks) => {
+    expect(RESTRICTED_RETURN_WORDS[locale]["hours-refused"]).toContain(retention);
+    expect(RESTRICTED_RETURN_WORDS[locale].clock).toContain(clocks);
+  });
+  it.each([
+    ["ca-ES", "Mantén aquest servidor encès", "accepti la diferència", "només"],
+    ["ca-ES-valencia", "Mantín este servidor encés", "accepte la diferència", "només"],
+    ["gl-ES", "Mantén este servidor acendido", "acepte a diferenza", "só está nel"],
+  ] as const)(
+    "keeps the conditions for returning records in %s",
+    (locale, power, payments, record) => {
+      const text = RESTRICTED_RETURN_WORDS[locale];
+      expect(text["needs-attention"]).toContain(power);
+      expect(text.clash).toContain(payments);
+      expect(text["record-clash"]).toContain(record);
+    },
+  );
+  it.each([
+    [
       "en-GB",
       "This box no longer runs the venue",
       "Open the dashboard on the new main box.",

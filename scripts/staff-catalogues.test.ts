@@ -1,3 +1,5 @@
+import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
+import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
 import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
 import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
@@ -22,6 +24,9 @@ import { catalanBackups, valencianBackups } from "../apps/dashboard/src/i18n/str
 import { catalanDevices, valencianDevices } from "../apps/dashboard/src/i18n/strings/devices.js";
 import { catalanServers, valencianServers } from "../apps/dashboard/src/i18n/strings/servers.js";
 import {
+  RESTRICTED_PAGE_WORDS,
+  RESTRICTED_RESET_WORDS,
+  RESTRICTED_RETURN_WORDS,
   RESTRICTED_DOWNLOAD_WORDS,
   RESTRICTED_MAIN_BOX_WORDS,
   STANDING_DOWN_PAGE_WORDS,
@@ -3389,11 +3394,14 @@ function packText(locale: keyof typeof PACK_WORDS): Strings {
 function startupText(locale: string): Strings {
   const wording = (catalogue: Readonly<Record<string, unknown>>) => catalogue[locale];
   return Object.fromEntries([
-    ...textLeaves("peer", wording(WAITING_PAGE_WORDS)),
+    ...calledLeaves("peer", wording(WAITING_PAGE_WORDS)),
     ...textLeaves("backup", wording(BUCKET_WAIT_WORDS)),
     ...textLeaves("stopped", wording(SHUTDOWN_WAIT_WORDS)),
     ...textLeaves("replaced", wording(REPLACED_PAGE_WORDS)),
-    ...textLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
+    ...textLeaves("restricted", wording(RESTRICTED_PAGE_WORDS)),
+    ...textLeaves("reset", wording(RESTRICTED_RESET_WORDS)),
+    ...textLeaves("return", wording(RESTRICTED_RETURN_WORDS)),
+    ...calledLeaves("download", wording(RESTRICTED_DOWNLOAD_WORDS)),
     ...textLeaves("successor", wording(RESTRICTED_MAIN_BOX_WORDS)),
     ...textLeaves("standingDown", wording(STANDING_DOWN_PAGE_WORDS)),
     ...textLeaves("spare", wording(SPARE_WORDS)),
@@ -3459,6 +3467,7 @@ function sampleCalls(name: string): readonly (readonly unknown[])[] | undefined 
     wrongPercent: [["{rate}"]],
     wrongRates: [[["{first}"]], [["{first}", "{second}"]], [["{first}", "{second}", "{third}"]]],
     wrongStory: [[story], [{ ...story, charged: null }]],
+    throttled: [[1], [2]],
     wrongLines: [[1], [2]],
     wrongShare: [["{menu}"]],
     wrongCheckByHand: [["{menu}"]],
@@ -3828,11 +3837,14 @@ import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
 import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
-function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
+function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
   const trust = TRUST_PAGE_WORDS[lang];
+  expect(trust, "trust page " + lang).toBeDefined();
   const print = setupPageWords[lang];
+  expect(print, "print setup " + lang).toBeDefined();
   const result: Record<string, string> = {};
   function collect(key: string, value: unknown) {
+    expect(value, lang + " " + key).toBeDefined();
     if (typeof value === "string") result[key] = value;
     else
       for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
@@ -3857,10 +3869,15 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
       resetting: print.resetting("{time}"),
     },
   });
-  const locale = lang === "en" ? "en-GB" : lang;
+  collect("recovery.workbook", OLD_BOX_DATA_WORDS[lang]);
+  collect("recovery", recoveryWords(lang === "en" ? "en-GB" : lang === "es" ? "es-ES" : lang));
+  return result;
+}
+
+function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
   const page = recoveryPage.RECOVERY_PAGE_WORDS[locale];
   const start = START_AGAIN_PAGE_WORDS[locale];
-  collect("recovery", {
+  return {
     page: {
       ...page,
       lastFailure: page.lastFailure("{at}"),
@@ -3890,9 +3907,7 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
     environment: recoveryActions.ENVIRONMENT_RECOVERY_WORDS[locale],
     restore: recoveryActions.RESTORE_DISCARD_WORDS[locale],
     bookings: recoveryActions.BOOKINGS_RECOVERY_WORDS[locale],
-    workbook: OLD_BOX_DATA_WORDS[lang],
-  });
-  return result;
+  };
 }
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
   "covers public connection, print setup and failed starts in %s",
@@ -3909,6 +3924,38 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     checkWords(source, words);
   },
 );
+
+it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"] as const)])(
+  "covers startup and recovery messages in %s",
+  (locale) => {
+    const staged = (tag: typeof locale) => ({
+      ...startupText(tag),
+      ...Object.fromEntries(textLeaves("recovery", recoveryWords(tag))),
+      ...cloudSignInCallbackCopy[tag === "en-GB" ? "en" : tag === "es-ES" ? "es" : tag],
+    });
+    const english = staged("en-GB");
+    const words = staged(locale);
+    if (locale === "gl-ES")
+      expect(unchangedWording(english, words)).toEqual([
+        "recovery.page.changedTriggers.1",
+        "recovery.page.freeSpace.1",
+        "recovery.page.missingTriggers.1",
+      ]);
+    expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+    checkWords(english, words);
+  },
+);
+it.each(SUPPORTED_LOCALE_CODES)("covers every public page offered in %s", (locale) => {
+  const english = publicWords("en");
+  const words = publicWords(locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale);
+  expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+  checkWords(english, words);
+});
+it("quotes the Galician carry-on action on Servers", () => {
+  expect(galicianServers["servers.reset_warning"]).toContain(
+    "«" + WAITING_PAGE_WORDS["gl-ES"].carryOn.action + "»",
+  );
+});
 
 it("uses the certificate page wording when replacement is refused in Valencian", () => {
   const page = {

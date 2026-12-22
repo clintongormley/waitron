@@ -13,7 +13,7 @@ import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
-import { BOX_FORM_STYLE, renderLogoBoxPage } from "./guide-pages.js";
+import { BOX_FORM_STYLE, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 
 /** A failure's log fields: an app error's log-only `reason` when it carries one, else its errno. */
 export function failureFields(error: unknown): Record<string, string | null> {
@@ -175,7 +175,11 @@ export async function waitingPageAnswer(
   status: ContentfulStatusCode = 200,
   returnTo: unknown = new URL(c.req.url).pathname + new URL(c.req.url).search,
 ): Promise<Response> {
-  const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+  const locale = pageLanguage(
+    WAITING_PAGE_WORDS,
+    resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE),
+    "en-GB",
+  );
   const destination = pageReturnPath(returnTo);
   c.header("Cache-Control", "no-store");
   c.header("Vary", "Accept-Language");

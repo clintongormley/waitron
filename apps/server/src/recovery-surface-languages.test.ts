@@ -13,6 +13,8 @@ vi.mock("@waitron/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/shared")>();
   const locales = [
     ...actual.SUPPORTED_LOCALES,
+    { code: "gl-ES", label: "Galego" },
+    { code: "eu-ES", label: "Euskara" },
     { code: "ca-ES", label: "Catalan" },
     { code: "ca-ES-valencia", label: "Valencian" },
   ];
@@ -95,17 +97,26 @@ it("switches the Move refusal and the recorded folder without replaying either s
     if (moved) await submit();
     let initial = true;
     for (const tag of moved
-      ? (["ca-ES-valencia", "en-GB", "ca-ES"] as const)
-      : (["ca-ES", "ca-ES-valencia", "es-ES", "ca-ES", "ca-ES-valencia"] as const)) {
+      ? (["ca-ES-valencia", "gl-ES", "eu-ES", "en-GB", "ca-ES"] as const)
+      : ([
+          "ca-ES",
+          "ca-ES-valencia",
+          "es-ES",
+          "gl-ES",
+          "eu-ES",
+          "ca-ES",
+          "ca-ES-valencia",
+        ] as const)) {
       const button = page.locator('button[lang="' + tag + '"]');
       if (!initial) await button.click();
       initial = false;
-      expect(await page.locator("html").getAttribute("lang")).toBe(tag);
+      expect(await page.locator("html").getAttribute("lang")).toBe(tag === "eu-ES" ? "en-GB" : tag);
       expect(await button.getAttribute("aria-pressed")).toBe("true");
-      const heading = RECOVERY_PAGE_WORDS[tag].heading;
+      const language = tag === "eu-ES" ? "en-GB" : tag;
+      const heading = RECOVERY_PAGE_WORDS[language].heading;
       expect(await page.title()).toBe(heading);
       expect(await page.locator("h1").innerText()).toBe(heading);
-      const words = START_AGAIN_PAGE_WORDS[tag];
+      const words = START_AGAIN_PAGE_WORDS[language];
       expect(
         await page
           .getByText(moved ? words.moved("state/records/set-aside/s1") : words.wrongPassword, {

@@ -1,11 +1,15 @@
 export const cloudSignInCallbackCopy = {
   "ca-ES": {
     setup: "S’està tornant a la configuració…",
-    installed: "S’està tornant als serveis de Cloud…",
+    installed: "S’està tornant a Serveis al núvol…",
   },
   "ca-ES-valencia": {
     setup: "S’està tornant a la configuració…",
-    installed: "S’està tornant als servicis de Cloud…",
+    installed: "S’està tornant a Serveis al núvol…",
+  },
+  "gl-ES": {
+    setup: "Volvendo á configuración…",
+    installed: "Volvendo a Servizos na nube…",
   },
   en: {
     setup: "Returning to setup…",

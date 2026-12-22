@@ -5,6 +5,7 @@ import {
   BOX_LANGUAGES,
   formLine,
   boxLanguage,
+  pageLanguage,
   renderBoxPage,
 } from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -26,7 +27,7 @@ function escape(value: string): string {
 }
 
 export function connectionLocale(language: string | undefined) {
-  return boxLanguage(resolveLoginLocale(language, "en-GB"));
+  return pageLanguage(CONNECTION_TEXT, boxLanguage(resolveLoginLocale(language, "en-GB")), "en");
 }
 
 const STYLE = `${BOX_BUTTON_STYLE}
@@ -178,9 +179,9 @@ button?.addEventListener("click", async () => {
     status.textContent = healthy && continuationRequired ? words.certificateReady : words.needed;
   } finally { button.disabled = false; check.disabled = false; stop.disabled = false; }
 });`;
-  const links = BOX_LANGUAGES.map(({ code }) => {
+  const links = BOX_LANGUAGES.map(({ code, label }) => {
     const tag = boxLanguage(code);
-    return `<a href="?lang=${tag}" lang="${tag}"${locale === tag ? ' aria-current="page"' : ""}>${CONNECTION_TEXT[tag].languageName}</a>`;
+    return `<a href="?lang=${tag}" lang="${tag}"${locale === tag ? ' aria-current="page"' : ""}>${escape(label)}</a>`;
   });
   const header = `<nav class="box-languages" aria-label="${words.language}">${links.join("")}</nav>`;
   return renderBoxPage(

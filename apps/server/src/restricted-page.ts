@@ -16,7 +16,13 @@ import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import type { OldBoxDataDeps } from "./old-box-data-page.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
-import { BOX_FORM_STYLE, boxPageAnswer, formLine, renderLogoBoxPage } from "./guide-pages.js";
+import {
+  BOX_FORM_STYLE,
+  pageLanguage,
+  boxPageAnswer,
+  formLine,
+  renderLogoBoxPage,
+} from "./guide-pages.js";
 import { codeInput, emailInput } from "./carry-on.js";
 import { isSecure } from "./encrypted-connection.js";
 import { passwordInput } from "./recovery-start-again.js";
@@ -376,7 +382,7 @@ function drawsDownloadForm(view: RestrictedView, secure: boolean): boolean {
 const wiping = (view: RestrictedView) =>
   view.reset === "ordered" || view.download?.refusal === "wipeUnderWay";
 
-function downloadSection(view: RestrictedView, locale: SupportedLocale, secure: boolean): string {
+function downloadSection(view: RestrictedView, locale: WaitingUiLocale, secure: boolean): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
   const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
   if (wiping(view)) {
@@ -456,9 +462,10 @@ ${passkeyForm}`;
 /** The replaced box's page, its download section included. */
 export function renderRestrictedPage(
   view: RestrictedView,
-  locale: SupportedLocale,
+  requested: SupportedLocale,
   secure: boolean,
 ): string {
+  const locale = pageLanguage(RESTRICTED_PAGE_WORDS, requested, "en-GB");
   const text = RESTRICTED_PAGE_WORDS[locale];
   const line =
     view.reset !== undefined
@@ -478,7 +485,8 @@ ${downloadSection(view, locale, secure)}`,
   );
 }
 
-function renderFailure(locale: SupportedLocale): string {
+function renderFailure(requested: SupportedLocale): string {
+  const locale = pageLanguage(RESTRICTED_PAGE_WORDS, requested, "en-GB");
   const heading = RESTRICTED_PAGE_WORDS[locale].failed;
   return renderLogoBoxPage(locale, heading, `<h1>${escapeHtml(heading)}</h1>`);
 }

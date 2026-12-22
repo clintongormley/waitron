@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { codeOf } from "@waitron/server-kit";
 import { isSupportedLocale } from "@waitron/shared";
 import { isSecure } from "./encrypted-connection.js";
-import { BOX_FORM_STYLE, boxPageAnswer, renderLogoBoxPage } from "./guide-pages.js";
+import { BOX_FORM_STYLE, boxPageAnswer, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { escapeHtml, httpsLinkLine } from "./html-page.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
@@ -30,9 +30,10 @@ export function mountRemovedSparePage(
   ) {
     if (!deps.removed()) return c.notFound();
     const chosen = c.req.query("lang");
-    const locale = isSupportedLocale(chosen)
+    const requested = isSupportedLocale(chosen)
       ? chosen
       : resolveLoginLocale(c.req.header("Accept-Language"), "en-GB");
+    const locale = pageLanguage(REMOVED_SPARE_WORDS, requested, "en-GB");
     const words = REMOVED_SPARE_WORDS[locale];
     const retryUrl = `${START_AGAIN}?lang=${locale}`;
     c.header("Vary", "Accept-Language");

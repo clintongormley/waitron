@@ -14,6 +14,10 @@ describe("waiting page wording", () => {
     for (const line of imports) expect(line).toMatch(/^import type\b/);
   });
 
+  it("matches the Galician Servers guide heading before the address", () => {
+    expect(WAITING_PAGE_WORDS["gl-ES"].title).toEqual(["Este servidor está a agardar por ", ""]);
+  });
+
   it("gives every language the same parts", () => {
     for (const words of Object.values(WAITING_PAGE_WORDS)) {
       expect(words.title).toHaveLength(2);
@@ -34,6 +38,7 @@ describe("waiting page wording", () => {
 
   it.each([
     ["en-GB", "The lockout ends in a minute.", "The lockout ends in 2 minutes."],
+    ["gl-ES", "O bloqueo remata dentro dun minuto.", "O bloqueo remata dentro de 2 minutos."],
     ["es-ES", "El bloqueo termina en un minuto.", "El bloqueo termina en 2 minutos."],
   ] as const)("states when the lockout ends in %s", (locale, singular, plural) => {
     for (const { throttled } of [

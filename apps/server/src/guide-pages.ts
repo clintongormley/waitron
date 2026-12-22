@@ -7,7 +7,7 @@ import type { Context, Hono } from "hono";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide } from "./guide-markdown.js";
 import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
-import type { WaitingUiLocale } from "./i18n/waiting-page.js";
+import { WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
@@ -347,6 +347,14 @@ ${body}
 </html>`;
 }
 
+export function pageLanguage<T extends object>(
+  words: T,
+  requested: string,
+  fallback: keyof T & string,
+) {
+  return Object.hasOwn(words, requested) ? (requested as keyof T & string) : fallback;
+}
+
 export function boxLanguage(locale: WaitingUiLocale) {
   return locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
 }
@@ -368,9 +376,14 @@ export const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.locale
 
 export function boxMessageLocale(c: Context): SupportedLocale {
   const choice = c.req.query(BOX_LANGUAGE);
-  return isSupportedLocale(choice)
+  const requested = isSupportedLocale(choice)
     ? choice
     : resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+  return messageLocale(requested);
+}
+
+function messageLocale(requested: SupportedLocale): SupportedLocale {
+  return Object.hasOwn(WAITING_PAGE_WORDS, requested) ? requested : "en-GB";
 }
 
 export interface BoxMessage {
@@ -387,11 +400,12 @@ const answerFor = lang => document.getElementById("answer-" + lang).content;
 const nav = document.querySelector(".box-languages");
 const languages = nav.querySelectorAll("button");
 for (const button of languages) button.addEventListener("click", () => {
-  if (button.lang === document.documentElement.lang) return;
+  const previous = nav.querySelector('button[aria-pressed="true"]');
+  if (button === previous) return;
   const shown = document.querySelector("#box-answer");
   shown.replaceWith(answerFor(button.lang).firstElementChild);
-  answerFor(document.documentElement.lang).append(shown);
-  document.documentElement.lang = button.lang;
+  answerFor(previous.lang).append(shown);
+  document.documentElement.lang = button.dataset.answerLang ?? button.lang;
   nav.setAttribute("aria-label", button.dataset.navLabel);
   document.title = document.querySelector("#box-answer h1").textContent;
   for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
@@ -416,8 +430,11 @@ export function renderBoxMessage(
   const links = choice instanceof URLSearchParams;
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
-    if (!links)
-      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
+    if (!links) {
+      const language = messageLocale(lang);
+      const fallback = language === lang ? "" : ' data-answer-lang="' + language + '"';
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(language)}"${fallback} aria-pressed="${active}">${label}</button>`;
+    }
     if (active) return `<span lang="${lang}">${label}</span>`;
     const params = new URLSearchParams(choice);
     params.set(BOX_LANGUAGE, lang);
@@ -440,10 +457,11 @@ export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
 ): Promise<string> {
+  locale = messageLocale(locale);
   const current = await message(locale);
   const alternatives = new Map<SupportedLocale, BoxMessage>();
   for (const { code } of BOX_LANGUAGES) {
-    if (code !== locale) alternatives.set(code, await message(code));
+    if (code !== locale) alternatives.set(code, await message(messageLocale(code)));
   }
   return renderBoxMessage(locale, current, alternatives);
 }
