@@ -1,4 +1,4 @@
-import * as domain from "../apps/dashboard/src/i18n/domain.js";
+import { DOMAIN_TABLES } from "../apps/dashboard/src/i18n/domain.js";
 import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
 import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
 import { searchWords } from "../packages/ui/src/i18n/search.js";
@@ -3321,9 +3321,6 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "tax_office.notice_ready",
     "tax_office.notice_restarted",
     "tax_office.save_file",
-    "action.enable",
-    "action.move_down",
-    "action.move_up",
     "delete.deleted",
   ]);
   return Object.fromEntries(
@@ -4036,17 +4033,7 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
       SET_MENU_FIELDS,
       UNIT_NAME_TAKEN,
       TAKEAWAY_VAT_WORDS,
-      UNIT_NAMES: domain.UNIT_NAMES,
-      ALLERGEN_STATE_NAMES: domain.ALLERGEN_STATE_NAMES,
-      BREACH_KIND_NAMES: domain.BREACH_KIND_NAMES,
-      ABSENCE_KIND_NAMES: domain.ABSENCE_KIND_NAMES,
-      ABSENCE_STATUS_NAMES: domain.ABSENCE_STATUS_NAMES,
-      SWAP_STATUS_NAMES: domain.SWAP_STATUS_NAMES,
-      SWAP_DIRECTION_NAMES: domain.SWAP_DIRECTION_NAMES,
-      PURCHASE_REGIME_NAMES: domain.PURCHASE_REGIME_NAMES,
-      PURCHASE_VAT_KIND_NAMES: domain.PURCHASE_VAT_KIND_NAMES,
-      PRINT_TRANSPORT_NAMES: domain.PRINT_TRANSPORT_NAMES,
-      PRINT_JOB_STATUS_NAMES: domain.PRINT_JOB_STATUS_NAMES,
+      ...DOMAIN_TABLES,
 
       ...tillCodeTables,
     })) {

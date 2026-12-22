@@ -1,7 +1,7 @@
 import { en, es, regionalDashboardCatalogues } from "./strings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { codeMessage, codeOf, fieldOf } from "./codes.js";
-import { currentLocale, setLocale } from "./t.js";
+import { currentLocale, setLocale, t } from "./t.js";
 
 let previousLocale: string;
 beforeEach(() => {
@@ -1172,7 +1172,8 @@ it.each([
   for (const locale of ["ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
     const catalogue: Readonly<Record<string, string>> = regionalDashboardCatalogues[locale];
     expect(codeMessage("venue.time_zone_not_ready", locale, { reason })).toBe(
-      catalogue[key] ?? regionalDashboardCatalogues["ca-ES"][key],
+      catalogue[key] ??
+        (locale === "ca-ES-valencia" ? regionalDashboardCatalogues["ca-ES"][key] : undefined),
     );
   }
   expect(codeMessage("venue.time_zone_not_ready", "en-GB", { reason })).not.toBe(
@@ -1768,4 +1769,16 @@ it("words each refusal of a booking's no-show or cancel that files a correction,
       "No se pueden leer las correcciones anteriores de este ticket o factura.",
     ],
   ]);
+});
+
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("uses the time zone page wording in %s", (locale) => {
+  expect(codeMessage("venue.time_zone_invalid", locale)).toBe(
+    t("zone_repair.invalid_zone", locale),
+  );
+  expect(codeMessage("venue.time_zone_conversion_failed", locale)).toBe(
+    t("zone_repair.conversion_failed", locale),
+  );
+  expect(codeMessage("venue.time_zone_repair_not_needed", locale)).toBe(
+    t("zone_repair.not_needed", locale),
+  );
 });

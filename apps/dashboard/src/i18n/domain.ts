@@ -21,14 +21,14 @@ import type { PagePrinterRow } from "../api/printing-api.js";
 import type { AllergenDeclaration } from "../api/orders-api.js";
 import { t } from "./t.js";
 
-export const UNIT_NAMES: NameTable = {
+const UNIT_NAMES: NameTable = {
   each: { en: "Per unit", es: "Por unidad", "ca-ES": "Per unitat", "gl-ES": "Por unidade" },
   weight: { en: "By weight", es: "Por peso", "ca-ES": "Per pes", "gl-ES": "Por peso" },
 };
 
 // These must read as three distinct strings: a screen reader and a colour-blind operator have to
 // tell them apart without relying on colour.
-export const ALLERGEN_STATE_NAMES: NameTable = {
+const ALLERGEN_STATE_NAMES: NameTable = {
   pending: {
     en: "Not reviewed",
     es: "Sin revisar",
@@ -74,7 +74,7 @@ const ALLERGEN_KIND_NAMES: NameTable = {
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
 };
 
-export const BREACH_KIND_NAMES: NameTable = {
+const BREACH_KIND_NAMES: NameTable = {
   rest_too_short: {
     en: "Too little rest between shifts",
     es: "Descanso insuficiente entre turnos",
@@ -119,7 +119,7 @@ export const BREACH_KIND_NAMES: NameTable = {
   },
 };
 
-export const ABSENCE_KIND_NAMES: NameTable = {
+const ABSENCE_KIND_NAMES: NameTable = {
   holiday: { en: "Holiday", es: "Vacaciones", "ca-ES": "Vacances", "gl-ES": "Vacacións" },
   sick_leave: { en: "Sick leave", es: "Baja", "ca-ES": "Baixa mèdica", "gl-ES": "Baixa médica" },
   leave: { en: "Leave", es: "Permiso", "ca-ES": "Permís", "gl-ES": "Permiso" },
@@ -132,21 +132,21 @@ export const ABSENCE_KIND_NAMES: NameTable = {
 };
 
 // Feminine agreement: "ausencia" is feminine.
-export const ABSENCE_STATUS_NAMES: NameTable = {
+const ABSENCE_STATUS_NAMES: NameTable = {
   requested: { en: "Requested", es: "Solicitada", "ca-ES": "Sol·licitada", "gl-ES": "Solicitada" },
   approved: { en: "Approved", es: "Aprobada", "ca-ES": "Aprovada", "gl-ES": "Aprobada" },
   rejected: { en: "Rejected", es: "Rechazada", "ca-ES": "Rebutjada", "gl-ES": "Rexeitada" },
 };
 
 // Masculine agreement: "cambio" is masculine.
-export const SWAP_STATUS_NAMES: NameTable = {
+const SWAP_STATUS_NAMES: NameTable = {
   requested: { en: "Requested", es: "Solicitado", "ca-ES": "Sol·licitat", "gl-ES": "Solicitado" },
   accepted: { en: "Accepted", es: "Aceptado", "ca-ES": "Acceptat", "gl-ES": "Aceptado" },
   approved: { en: "Approved", es: "Aprobado", "ca-ES": "Aprovat", "gl-ES": "Aprobado" },
   rejected: { en: "Rejected", es: "Rechazado", "ca-ES": "Rebutjat", "gl-ES": "Rexeitado" },
 };
 
-export const SWAP_DIRECTION_NAMES: NameTable = {
+const SWAP_DIRECTION_NAMES: NameTable = {
   offered_to_me: {
     en: "Offered to me",
     es: "Me lo ofrecen",
@@ -162,7 +162,7 @@ export const SWAP_DIRECTION_NAMES: NameTable = {
   },
 };
 
-export const PURCHASE_REGIME_NAMES: NameTable = {
+const PURCHASE_REGIME_NAMES: NameTable = {
   general: {
     en: "General regime",
     "ca-ES": "Règim general",
@@ -177,7 +177,7 @@ export const PURCHASE_REGIME_NAMES: NameTable = {
   },
 };
 
-export const PURCHASE_VAT_KIND_NAMES: NameTable = {
+const PURCHASE_VAT_KIND_NAMES: NameTable = {
   ordinary: {
     en: "Ordinary",
     "ca-ES": "Corrent",
@@ -192,7 +192,7 @@ export const PURCHASE_VAT_KIND_NAMES: NameTable = {
   },
 };
 
-export const PRINT_TRANSPORT_NAMES: NameTable = {
+const PRINT_TRANSPORT_NAMES: NameTable = {
   usb: { en: "USB", es: "USB", "ca-ES": "USB", "gl-ES": "USB" },
   network_tcp: {
     en: "Network (TCP)",
@@ -209,7 +209,7 @@ export const PRINT_TRANSPORT_NAMES: NameTable = {
   },
 };
 
-export const PRINT_JOB_STATUS_NAMES: NameTable = {
+const PRINT_JOB_STATUS_NAMES: NameTable = {
   queued: { en: "Queued", es: "En cola", "ca-ES": "En cua", "gl-ES": "En cola" },
   printing: { en: "Printing", es: "Imprimiendo", "ca-ES": "Imprimint", "gl-ES": "Imprimindo" },
   held: { en: "Held", es: "En espera", "ca-ES": "En espera", "gl-ES": "En espera" },
@@ -222,6 +222,20 @@ export const PRINT_JOB_STATUS_NAMES: NameTable = {
     "ca-ES-valencia": "Pot haver-se imprés",
     "gl-ES": "Pode que se imprimise",
   },
+};
+
+export const DOMAIN_TABLES = {
+  UNIT_NAMES,
+  ALLERGEN_STATE_NAMES,
+  BREACH_KIND_NAMES,
+  ABSENCE_KIND_NAMES,
+  ABSENCE_STATUS_NAMES,
+  SWAP_STATUS_NAMES,
+  SWAP_DIRECTION_NAMES,
+  PURCHASE_REGIME_NAMES,
+  PURCHASE_VAT_KIND_NAMES,
+  PRINT_TRANSPORT_NAMES,
+  PRINT_JOB_STATUS_NAMES,
 };
 
 export function builtInLabel(locale = currentLocale()): string {

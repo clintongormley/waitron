@@ -2187,3 +2187,19 @@ it.each(["ca-ES", "ca-ES-valencia"])("explains why printing stopped in %s", (loc
     "S’ha eliminat la impressora. El treball d’impressió no es tornarà a enviar.",
   );
 });
+
+it.each([
+  ["ca-ES", "Aquest plat"],
+  ["ca-ES-valencia", "Este plat"],
+])("names the unnamed set-menu dish in %s", (locale, dish) => {
+  expect(codeMessage("set_menu.moves_with_set_menu", locale)).toBe(
+    `${dish} només es pot moure amb el seu menú tancat.`,
+  );
+});
+
+it("compares the lower order total with the advances in Catalan", () => {
+  const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
+  expect(codeMessage("bill.below_advances", "ca-ES", seating)).toBe(
+    `Amb els menús de la taula, la comanda costaria ${formatMoney("6.00", "ca-ES")} menys que els ${formatMoney("20.00", "ca-ES")} ja pagats amb el seu propi tiquet o factura.`,
+  );
+});

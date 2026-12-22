@@ -2085,6 +2085,14 @@ const CASH_TAKES: Record<string, { en: string; es: string } & RegionalStaffText>
   },
 };
 
+const UNNAMED_DISH = {
+  en: "this dish",
+  es: "este plato",
+  "ca-ES": "Aquest plat",
+  "ca-ES-valencia": "Este plat",
+  "gl-ES": "Este prato",
+};
+
 // Deliberately the SAME entry as `server.internal`: to the operator, an unmapped code and an internal
 // error both mean something failed, retry.
 const GENERIC = CODE_MESSAGES["server.internal"]!;
@@ -2398,7 +2406,7 @@ const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffTex
 /** A `bill.below_advances` met seating a Counter order, whose set menus lower its total. */
 const SEATED_BELOW_ADVANCES = {
   "ca-ES":
-    "Amb els menús de la taula, s’haurien pagat {excess} de més dels {advances} ja pagats amb tiquet o factura propis.",
+    "Amb els menús de la taula, la comanda costaria {excess} menys que els {advances} ja pagats amb el seu propi tiquet o factura.",
   en: "The set menus at the table would make this order cost {excess} less than the {advances} already paid with its own receipt or invoice.",
   es: "Los menús de la mesa dejarían el total de este pedido {excess} por debajo de los {advances} ya pagados con su propio ticket o factura.",
   "gl-ES":
@@ -2599,9 +2607,7 @@ export function codeMessage(
       : message.replace(" ({advances})", "");
   if (typeof code !== "string" || !code.startsWith("set_menu.")) return message;
   const dishName =
-    typeof params?.dishName === "string"
-      ? params.dishName
-      : pickLocale({ en: "this dish", es: "este plato", "gl-ES": "Este prato" }, locale);
+    typeof params?.dishName === "string" ? params.dishName : pickLocale(UNNAMED_DISH, locale);
   return message.replaceAll("{dishName}", () => dishName);
 }
 
@@ -2804,6 +2810,7 @@ export function giveBackFilingMessage(
 /** Every table in this file, for guards that read the till's wording. */
 export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   CODE_MESSAGES,
+  UNNAMED_DISH,
   JOIN_RETRY,
   FIGURES_UNCHECKED,
   TRANSFER_DESTINATION,

@@ -18,9 +18,6 @@ export const catalanSignInAndShell = {
   "zone_repair.preview_load_failed": "No s’han pogut carregar la data i l’hora locals.",
   "zone_repair.guide": "Guia de la zona horària",
   "delete.deleted": "eliminat",
-  "action.enable": "Activa",
-  "action.move_up": "Mou amunt",
-  "action.move_down": "Mou avall",
   "account.privacy_notice": "Avís de privadesa",
   "account.offer_passkey": "Vols configurar una clau d’accés?",
   "account.passkey_optional":

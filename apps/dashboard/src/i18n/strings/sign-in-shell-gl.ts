@@ -2,9 +2,6 @@ import { DASHBOARD_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const galicianSignInAndShell = {
-  "action.enable": "Activa",
-  "action.move_up": "Move cara arriba",
-  "action.move_down": "Move cara abaixo",
   "delete.deleted": "eliminado",
   "zone_repair.ready": "O servizo está listo. Volve cargar o panel.",
   "zone_repair.conversion_failed": "Non se puido calcular a hora local deste fuso horario.",

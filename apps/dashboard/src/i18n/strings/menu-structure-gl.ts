@@ -1,14 +1,6 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianMenuStructure = {
-  "kitchen.stations_title": "Estacións",
-  "kitchen.station_name": "Nome",
-  "kitchen.station_order": "Orde",
-  "kitchen.new_station": "Nova estación",
-  "kitchen.add_station": "Engade unha estación",
-  "kitchen.no_stations": "Aínda non hai estacións",
-  "kitchen.make_default": "Establece como predeterminada",
-  "kitchen.default_badge": "Predeterminada",
   "action.delete_changes": "Que cambia",
   "action.moved_into": "Moveuse {item} a {section}",
   "action.moved_out": "Retirouse {item} da sección e agora está en {list}",
