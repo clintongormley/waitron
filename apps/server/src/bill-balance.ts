@@ -168,7 +168,8 @@ export interface BillBalance {
 
 interface RefundDestination {
   method: "cash" | "card";
-  paymentId: string;
+  /** Cash spanning several payments has no single refund URL. */
+  paymentId?: string;
   maximum: Decimal;
   available: boolean;
   reason: { code: string } | null;
@@ -272,7 +273,7 @@ async function refundDestinations(
     if (first)
       result.unshift({
         method: "cash",
-        paymentId: first,
+        ...(shares.get(first) === total ? { paymentId: first } : {}),
         maximum: centsToDecimal(total),
         available: true,
         reason: null,

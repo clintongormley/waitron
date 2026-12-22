@@ -427,6 +427,24 @@ describe("A1515 a bill left owing less than it was paid", () => {
       { applied: "5.00", tip: "1.00" },
       { applied: "5.00", tip: "0.00" },
     ]);
+    expect((await balanceOf(billId)).refundDestinations).toEqual({
+      overpaid: [],
+      keptTip: [
+        { method: "cash", maximum: "9.00", available: true, reason: null },
+        destination(paymentIds[0]!, "card", "8.00"),
+        destination(paymentIds[1]!, "card", "1.00"),
+      ],
+    });
+    for (const [i, tip] of ["8.00", "1.00"].entries()) {
+      const paid = await giveBack(billId, paymentIds[i]!, "0.00", randomUUID(), {
+        keptTip: true,
+        tip,
+        cashInstead: true,
+        asManager: true,
+      });
+      expect(paid.json).toMatchObject({ refund: { state: "completed", method: "cash" } });
+    }
+    expect(await balanceOf(billId)).not.toHaveProperty("refundDestinations");
   });
 
   it("holds all the excess on the card that can cover it", async () => {
