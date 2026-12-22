@@ -57,7 +57,14 @@ it("keeps each Edit label together beside the Spanish values on a phone", async 
     });
     const refusal = actionRefusal(el)!;
     refusal.style.width = "340px";
-    const buttons = refusal.querySelectorAll("wt-button");
+    const rows = el.shadowRoot!.querySelector("wt-form-actions dl");
+    expect(rows).toBeTruthy();
+    const buttons = rows!.querySelectorAll("wt-button");
+    const labels = rows!.querySelectorAll("dt");
+    expect(getComputedStyle(labels[0]!).color).toBe(getComputedStyle(q(el, ".group dt")!).color);
+    expect(getComputedStyle(rows!.querySelector("dd")!).fontWeight).toBe(
+      getComputedStyle(q(el, ".group dd")!).fontWeight,
+    );
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       const label = document.createRange();
@@ -81,7 +88,8 @@ it.each([4104, 4107, 1109] as const)("offers both corrections for AEAT %i", asyn
   expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
   const destinations: unknown[] = [];
   host.addEventListener("setup-goto", (event) => destinations.push((event as CustomEvent).detail));
-  for (const button of refusal.querySelectorAll<HTMLElement>("wt-button")) button.click();
+  for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>("wt-form-actions dl wt-button"))
+    button.click();
   expect(destinations).toEqual([
     { screen: "venue", focus: "taxId" },
     { screen: "venue", focus: "legalName" },
@@ -100,15 +108,14 @@ it.each([
   });
   const refusal = actionRefusal(el)!;
   expect(refusal.textContent).toContain(reason);
-  expect(refusal.querySelector("wt-button")!.parentElement!.textContent).toMatch(
-    /^Tax ID B12345678/,
-  );
+  expect(q(el, "wt-form-actions dt")!.textContent).toBe("Tax ID");
+  expect(q(el, "wt-form-actions dd")!.textContent).toContain("B12345678");
   expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
   let destination;
   host.addEventListener("setup-goto", (event) => {
     destination = (event as CustomEvent).detail.screen;
   });
-  refusal.querySelector<HTMLElement>("wt-button")!.click();
+  q(el, "wt-form-actions dl wt-button")!.click();
   expect(destination).toBe(screen);
 });
 

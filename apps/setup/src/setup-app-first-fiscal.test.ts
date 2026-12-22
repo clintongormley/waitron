@@ -1000,6 +1000,13 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
               );
             })
             .toBe(12);
+          const line = stopped
+            .querySelector("wt-form-actions")!
+            .shadowRoot!.querySelector("[role=alert]")!;
+          const previous = stopped.querySelector("[data-test=recover-backup]")!;
+          expect(line.getBoundingClientRect().top - previous.getBoundingClientRect().bottom).toBe(
+            16,
+          );
         }
       }
       if ("finishes" in scenario) {
@@ -1835,8 +1842,8 @@ it("claims only on Provision and retests corrected details on the same attempt a
   expect(claims(requests)[0]!.body).toMatchObject({
     venue: { legalName: "Corrected Company", taxId: "B12345674" },
   });
-  actionRefusal(await screen(app, "review"))!
-    .querySelector<HTMLElement>("wt-button")!
+  (await screen(app, "review"))
+    .shadowRoot!.querySelector<HTMLElement>("wt-form-actions dl wt-button")!
     .click();
   const replacement = await screen(app, "cert");
   await selectCertificate(replacement, "replacement");
@@ -2386,7 +2393,11 @@ it("focuses the editable tax ID from the AEAT refusal", async () => {
   await screen(app, "email");
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
-  const edit = page.getByRole("alert").getByRole("button");
+  const edit = page.getByRole("button", { name: "Edit Tax ID", exact: true });
+  await expect.element(edit).toBeVisible();
+  const review = await screen(app, "review");
+  const rows = actionRefusal(review)!.querySelector("slot")!.assignedElements()[0]!;
+  expect(rows.querySelector("wt-button")?.ariaLabel).toBe("Edit Tax ID");
   await edit.click({ timeout: 3000 });
   const input = nativeInput(await screen(app, "venue"), "taxId");
   expect(input.readOnly).toBe(false);
@@ -2433,8 +2444,8 @@ it("retries an imported shop on the same attempt with its taxpayer choice after 
     if (tests === 1) {
       const review = await screen(app, "review");
       await expect.poll(() => actionRefusal(review)?.textContent).toContain("First Company");
-      actionRefusal(review)!
-        .querySelector<HTMLElement>('wt-button[aria-label="Edit Legal name"]')!
+      review
+        .shadowRoot!.querySelector<HTMLElement>('wt-button[aria-label="Edit Legal name"]')!
         .click();
       const venue = await screen(app, "venue");
       await expect

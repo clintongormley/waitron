@@ -106,7 +106,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.time_zone": "Fuso horario: {zone}",
   "venue.invoice_locales_help_label": "Axuda sobre o idioma predeterminado do recibo",
   "venue.invoice_locales_help":
-    "Escolle o idioma no que se imprimen os recibos por defecto. O persoal pode escoller outro idioma dispoñible na caixa.",
+    "Escolle o idioma predeterminado dos recibos. O persoal pode escoller outro idioma dispoñible na caixa.",
   "venue.field.country": "o país",
   "venue.field.tax_id": "o NIF",
   "venue.field.legal_name": "a razón social",

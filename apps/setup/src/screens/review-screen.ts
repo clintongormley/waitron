@@ -115,6 +115,21 @@ export class SetupReviewScreen extends LitElement {
         overflow-wrap: anywhere;
         align-self: center;
       }
+      .corrections {
+        font-size: var(--wt-font-size-md);
+        font-weight: normal;
+        line-height: normal;
+        margin-block: var(--wt-space-3);
+      }
+      .corrections dd {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        margin: 0;
+      }
+      .corrections wt-button {
+        flex: none;
+      }
       .certificate {
         display: flex;
         align-items: center;
@@ -128,6 +143,9 @@ export class SetupReviewScreen extends LitElement {
         dl {
           grid-template-columns: minmax(0, 1fr);
           gap: 0;
+        }
+        .corrections dt:not(:first-child) {
+          margin-top: var(--wt-space-3);
         }
         dd {
           margin-block-end: var(--wt-space-2);
@@ -181,38 +199,50 @@ export class SetupReviewScreen extends LitElement {
     const legalName = this.draft.venue?.legalName ?? "";
     const row = (field: "taxId" | "legalName", value: string) => {
       const target = field === "taxId" ? edit : "venue";
-      const label = t(field === "taxId" ? "review.tax_id" : "review.legal_name");
-      return html`<br /><span style="display:inline-flex;align-items:center;max-width:100%"
-          ><span>${label} ${value}</span
+      const label = field === "taxId" ? "review.tax_id" : "review.legal_name";
+      return this.#row(
+        label,
+        html`<span>${value}</span
           ><wt-button
-            style="flex:none"
             variant="ghost"
-            aria-label=${t("review.edit") + " " + (target === "cert" ? t("review.cert") : label)}
+            aria-label=${t("review.edit") + " " + t(target === "cert" ? "review.cert" : label)}
             @click=${() => dispatchSetupGoto(this, target, target === "venue" ? field : undefined)}
             >${t("review.edit")}</wt-button
-          ></span
-        >`;
+          >`,
+        "correct-" + field,
+      );
     };
-    return html`${format(explanation, { taxId, legalName })}${row("taxId", taxId)}${explanation === "review.aeat_unknown_id" ? row("legalName", legalName) : nothing}`;
+    return html`<dl slot="corrections" class="corrections">
+      ${row("taxId", taxId)}${explanation === "review.aeat_unknown_id" ? row("legalName", legalName) : nothing}
+    </dl>`;
   }
 
-  #refusal(): string | TemplateResult {
+  #refusal(): { message: string | TemplateResult; rows?: TemplateResult } {
     const result = this.fiscalResult;
     if (result?.status === "uncertain")
-      return t(result.reply ? "review.aeat_unreadable" : "review.aeat_unreachable");
-    if (result?.status !== "rejected") return this.errorMessage ?? "";
+      return { message: t(result.reply ? "review.aeat_unreadable" : "review.aeat_unreachable") };
+    if (result?.status !== "rejected") return { message: this.errorMessage ?? "" };
     const reasons = result.rejections ?? [];
     const certificate = "fiscal.certificate_not_accepted";
     const taxId = this.draft.venue?.taxId;
     const code = reasons[0]?.code;
     const explanation = code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
     const edit = code === "4112" || this.certificateTaxId ? "cert" : "venue";
-    const reason = reasons.some(({ code }) => code === certificate)
+    const refusedCert = reasons.some(({ code }) => code === certificate);
+    const rows =
+      !refusedCert && explanation && taxId ? this.#correction(explanation, taxId, edit) : undefined;
+    const reason = refusedCert
       ? t("fiscal_test.certificate_not_accepted")
       : explanation && taxId
-        ? this.#correction(explanation, taxId, edit)
+        ? format(explanation, { taxId, legalName: this.draft.venue?.legalName ?? "" })
         : t("review.aeat_refused");
-    return html`${reason}${reasons.filter(({ code, message }) => code !== certificate && (code || message)).map(({ code, message }) => html`<br /><small>${code}${code && message ? ": " : ""}${message}</small>`)}`;
+    const details = reasons.filter(
+      ({ code, message }) => code !== certificate && (code || message),
+    );
+    return {
+      rows,
+      message: html`${reason}${rows ? html`<slot name="corrections"></slot>` : nothing}${details.map(({ code, message }, index) => html`${rows && !index ? nothing : html`<br />`}<small>${code}${code && message ? ": " : ""}${message}</small>`)}`,
+    };
   }
 
   override render(): TemplateResult {
@@ -230,6 +260,7 @@ export class SetupReviewScreen extends LitElement {
       .join(" ");
     const displayName = venue?.admin?.displayName;
     const mode = this.draft.mode;
+    const refusal = this.#refusal();
     return html`
       <h1>${t("review.heading")}</h1>
       <p>${t("review.intro")}</p>
@@ -336,7 +367,8 @@ export class SetupReviewScreen extends LitElement {
               ></wt-text-preview>`
           : nothing
       }
-      <wt-form-actions .error=${this.#refusal()}>
+      <wt-form-actions .error=${refusal.message}>
+        ${refusal.rows}
         <wt-button
           slot="cancel"
           variant="ghost"

@@ -782,7 +782,7 @@ export class SetupDoneScreen extends LitElement {
       return this.#replacementStep(this.replacementEmail);
     const links = this.ready
       ? this.#appLinks()
-      : this.startFailed || this.needsAttention
+      : this.startFailed || (this.needsAttention && !this.replacementEmail)
         ? this.#serverLink()
         : nothing;
     const status = this.#statusKey();
@@ -801,7 +801,9 @@ export class SetupDoneScreen extends LitElement {
           : this.restartWait
             ? t("provisioning.slow")
             : t("provisioning.busy") + " " + t("provisioning.keep_open")
-        : format(status, { address: location.origin });
+        : status === "done.slow_restart" && !this.restored
+          ? t("provisioning.slow")
+          : format(status, { address: location.origin });
     return html`
       <h1>${t(heading)}</h1>
       ${
