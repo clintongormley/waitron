@@ -29,6 +29,8 @@ import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
+import { keptTipShares } from "./kept-tip-shares.js";
+import { cardChargeLeft } from "./tender-refund-balance.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import {
   type PaymentRow,
@@ -155,12 +157,80 @@ export interface BillBalance {
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
+  refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   payments: BillPaymentView[];
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
    * to (Pay for items) while a card payment of theirs is pending. */
   beingPaidOn?: { billId: string; billNumber: number | null };
   /** Booking payments a bill could take off, when the caller gives the seats. */
   bookingPaymentsWaiting?: WaitingBookingPaymentView[];
+}
+
+interface RefundDestination {
+  method: "cash" | "card";
+  paymentId: string;
+  toCardPaymentId: string | null;
+  maximum: Decimal;
+  available: boolean;
+  reason: { code: string } | null;
+}
+
+async function refundDestinations(
+  tx: Transaction,
+  workingOrderId: string,
+  held: PaymentMoney[],
+  cards: Awaited<ReturnType<typeof findPaymentsByBillPayments>>,
+  refunds: PaymentRefund[],
+  advanced: Set<string>,
+  overpaid: Decimal,
+  undecided: Awaited<ReturnType<typeof undecidedPayments>>,
+): Promise<BillBalance["refundDestinations"]> {
+  if (refunds.some((r) => r.state === "pending")) return undefined;
+  const sources = held.filter(
+    ({ row }) =>
+      row.state === "received" &&
+      !advanced.has(row.id) &&
+      (row.method === "card" || row.method === "cash"),
+  );
+  const kept = new Map<string, number>();
+  if (sources.some(({ row }) => row.tip > 0)) {
+    for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
+      kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
+  }
+  const total = [...kept.values()].reduce((sum, amount) => sum + amount, 0);
+  const extra = decimalToCents(overpaid);
+  if (!total && !extra) return undefined;
+  const charges = new Map<string, number>();
+  for (const { row } of sources) {
+    const card = cards.get(row.id);
+    if (card) charges.set(row.id, await cardChargeLeft(tx, row, card, refunds));
+  }
+  function choices(balance: number, shares: Map<string, number>): RefundDestination[] {
+    if (!balance) return [];
+    // Cash may span several payments. A card press reserves just one source.
+    const [source] = [...shares].sort((a, b) => b[1] - a[1]);
+    if (!source || source[1] <= 0) return [];
+    const choice = (toCardPaymentId: string | null, cents: number): RefundDestination => ({
+      method: toCardPaymentId === null ? "cash" : "card",
+      paymentId: source[0],
+      toCardPaymentId,
+      maximum: centsToDecimal(cents),
+      available: true,
+      reason: null,
+    });
+    const result = [choice(null, balance)];
+    for (const [id, left] of charges) {
+      if (left > 0) result.push(choice(id, Math.min(left, balance, source[1])));
+    }
+    return result;
+  }
+  const applied = new Map<string, number>();
+  if (undecided.length) {
+    for (const { row, cents } of undecided) applied.set(row.id, cents);
+  } else {
+    for (const { row, netApplied } of sources) applied.set(row.id, decimalToCents(netApplied));
+  }
+  return { overpaid: choices(extra, applied), keptTip: choices(total, kept) };
 }
 
 /** The seats a balance reads booking payments waiting from, at `now`. */
@@ -409,7 +479,18 @@ export async function readBillBalance(
     waiting === undefined
       ? undefined
       : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
+  const destinations = await refundDestinations(
+    tx,
+    workingOrderId,
+    held,
+    cards,
+    refunds,
+    advanced,
+    overpaid,
+    undecided,
+  );
   return {
+    ...(destinations ? { refundDestinations: destinations } : {}),
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,

@@ -399,7 +399,7 @@ export async function refundPayment(
         // payment's ordinary tip must never cover that second request.
         if (req.keptTip) {
           const remaining = await remainingKeptTip(tx, paymentId);
-          if (applied !== 0 || tip !== remaining)
+          if (applied !== 0 || tip > remaining)
             throw new AppError("bill.refund_exceeds_payment", {
               paymentId,
               applied: ZERO,

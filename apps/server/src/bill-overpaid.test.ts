@@ -2238,3 +2238,85 @@ it("alerts once for only the excess across refunds before and after settlement",
     },
   ]);
 });
+
+it("returns part of a Keep and refuses a stale second request without spending ordinary tips", async () => {
+  const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "6.00");
+  expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+  const refund = (tip: string, submissionId = randomUUID()) =>
+    giveBack(billId, paymentId, "0.00", submissionId, { keptTip: true, tip, asManager: true });
+  const first = randomUUID();
+  expect((await refund("3.00", first)).json).toMatchObject({
+    refund: { state: "completed" },
+    balance: { tips: "8.00" },
+  });
+  expect((await refund("3.00", first)).status).toBe(200);
+  expect((await refund("3.00")).json).toMatchObject({
+    code: "bill.refund_exceeds_payment",
+    params: { tip: "2.00" },
+  });
+  expect((await refund("2.00")).json).toMatchObject({
+    refund: { state: "completed" },
+    balance: { tips: "6.00", outstanding: "0.00" },
+  });
+});
+
+function destination(paymentId: string, toCardPaymentId: string | null, maximum: string) {
+  return {
+    method: toCardPaymentId ? "card" : "cash",
+    paymentId,
+    toCardPaymentId,
+    maximum,
+    available: true,
+    reason: null,
+  };
+}
+
+it("offers the same kept 5.00 on either 12.00 card until one returns it", async () => {
+  const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  for (let i = 0; i < 3; i++) expect((await sendDish(partyId, billId, coffee)).status).toBe(200);
+  const first = await take(billId, "card", "12.00");
+  const second = await take(billId, "card", "12.00");
+  await payForCroquettes(partyId, billId);
+  expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+  expect((await balanceOf(billId)).refundDestinations).toEqual({
+    overpaid: [],
+    keptTip: [
+      destination(second, null, "5.00"),
+      destination(second, first, "5.00"),
+      destination(second, second, "5.00"),
+    ],
+  });
+  expect(
+    (
+      await giveBack(billId, second, "0.00", randomUUID(), {
+        keptTip: true,
+        tip: "5.00",
+        asManager: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await balanceOf(billId)).not.toHaveProperty("refundDestinations");
+});
+
+it("limits the smaller card to its unreturned charge before and after day close", async () => {
+  const { billId, paymentIds } = await overpaidBill("card", false, ["12.00", "3.00"]);
+  const [large, small] = paymentIds;
+  expect((await balanceOf(billId)).refundDestinations).toEqual({
+    keptTip: [],
+    overpaid: [
+      destination(large!, null, "5.00"),
+      destination(large!, large!, "5.00"),
+      destination(large!, small!, "3.00"),
+    ],
+  });
+  expect((await giveBack(billId, small!, "2.00")).status).toBe(200);
+  expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+  expect((await balanceOf(billId)).refundDestinations).toEqual({
+    keptTip: [],
+    overpaid: [
+      destination(large!, null, "3.00"),
+      destination(large!, large!, "3.00"),
+      destination(large!, small!, "1.00"),
+    ],
+  });
+});
