@@ -886,9 +886,15 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Counts
 
-- **Rule:** a whole number written the screen language's way; a count badge shows up to `99`, then
-  `99+`. Produced by `wt-count-badge`, and by `Intl.NumberFormat` with the screen's language in text.
-- **Owner decision:** none recorded (the code's current form).
+- **Rule:** a whole number written the screen language's way, its thousands grouped as in Money:
+  English `1,310`; Spanish `1310`, `12.345`; Catalan and Valencian `1.310`; Galician `1 310`, with a
+  no-break space. An alert that groups a number does so from four digits in Spanish too (`1.310`).
+  Order numbers and other identifiers are never grouped. A count badge shows up to `99`, then `99+`.
+  Produced by `wt-count-badge`, and in text by `numberFormat(locale, {})` in
+  `packages/shared/src/number-format.ts`; a few small counts, such as a booking's guests, still call
+  `Intl.NumberFormat` themselves.
+- **Owner decision:** none recorded (the code's current form). Galician counts: the watcher, 22 Dec
+  2026 (A2252, #6846), not an owner decision.
 
 ### People's names
 
