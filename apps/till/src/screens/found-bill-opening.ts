@@ -830,12 +830,6 @@ export class FoundBillOpening {
     return h.foundBillPay().windowError(h.findBillError(), h.unknownCardOutcome, h.paymentChecks());
   }
 
-  #foundSlipAction(): PaymentSlipAction | undefined {
-    const slip = this.host.foundSlip();
-    if (slip !== null && slip.billId === this.host.collectionBill()?.workingOrderId)
-      return this.host.paymentSlip(slip.billId, slip.paymentId);
-  }
-
   async openReceiptFromPay(open: BillPaying, saleId: string, giveBack?: false): Promise<void> {
     if (this.host.paymentChecks().billPaying?.id !== open.id) return;
     const origin = this.host.drill;
@@ -923,7 +917,7 @@ export class FoundBillOpening {
         .paymentSending=${sending}
         .cardUnanswered=${this.observation?.waiting || !!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
-        .paymentSlip=${this.#foundSlipAction()}
+        .paymentSlip=${collection.foundSlipAction(h)}
         .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}
       ></till-find-bill-dialog
       >${h.foundReopen().render()}`;

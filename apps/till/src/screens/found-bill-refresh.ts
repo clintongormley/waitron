@@ -16,6 +16,12 @@ import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
 
+export function foundSlipAction(h: FoundBillOpeningHost) {
+  const slip = h.foundSlip();
+  if (slip !== null && slip.billId === h.collectionBill()?.workingOrderId)
+    return h.paymentSlip(slip.billId, slip.paymentId);
+}
+
 export const invoiceUpdate = (row: Bill) => ({
   row,
   shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
