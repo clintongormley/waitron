@@ -636,6 +636,9 @@ it("a department switch clears validation and a late transfer load preserves cur
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[name=receivingProfileId]")).toBeNull();
+  const placeholder = () =>
+    el.shadowRoot!.querySelector("[data-test=transfers-section] wt-placeholder");
+  await expect.poll(placeholder).not.toBeNull();
   await change(el, "name", "Restaurant draft");
   reads
     .filter((r) => r.path.includes("/d1/"))
@@ -647,6 +650,7 @@ it("a department switch clears validation and a late transfer load preserves cur
       ),
     );
   await expect.poll(() => el.shadowRoot!.querySelector("[name=receivingProfileId]")).not.toBeNull();
+  expect(placeholder()).toBeNull();
   expect(field(el, "name").value).toBe("Restaurant draft");
   expect(save(el).disabled).toBe(false);
   expect(

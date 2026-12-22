@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
@@ -192,6 +193,8 @@ export class DepartmentSettings extends LitElement {
     baseStyles,
     fieldFeedbackStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     css`
       :host {
         display: block;
@@ -316,7 +319,12 @@ export class DepartmentSettings extends LitElement {
   private leave?: LeaveCoordinator;
   private generation = {};
   private transferGeneration = {};
-  private transferLoading = false;
+  @state() private transferLoading = false;
+  readonly #transferRead = new FirstListRead(
+    this,
+    () => this.transferLoading && !this.transferFailure,
+    { locale: currentLocale },
+  );
   private transfersLoaded = false;
   private transfersShown = false;
   private descriptionFocusDue = false;
@@ -1199,7 +1207,7 @@ export class DepartmentSettings extends LitElement {
                                 this.changed("receivingProfileId", e.detail.value);
                               }}
                             ></wt-combobox>`
-                        : nothing
+                        : this.#transferRead.render("transfers-loading")
                   }
                 </section>
               </div>`
