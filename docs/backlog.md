@@ -148,7 +148,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
-  parts 1, 2, 3a, 3b, 3f and 3l. At a table, check receipt delivery after **Check again**
+  parts 1, 2, 3a, 3b, 3f, 3l and 3m. At a table, check receipt delivery after **Check again**
   settles a card, both with and without **Back**. Check the same path at the Counter.
   Cover a late receipt request that fails again on the next sign-in.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)

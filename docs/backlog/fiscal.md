@@ -27,10 +27,10 @@ The owner lands this fiscal change. Not yet true on every path. A receipt's corr
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
-files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue where no till has a receipt printer that
-alert never clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the
-alert has no "handled" button. Assigning any receipt printer ends it, as would part 3g's printer if 3g also prints what is
-already listed. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
+files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
+clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
+"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done; part 3g's printer
+would too, if 3g also prints what is already listed. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
 Close without paying; refusing before money moves when neither can go; an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
 reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
@@ -56,8 +56,8 @@ delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reo
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay
-for items do not say on the till when it neither printed nor went by email; Close without paying does, unless another table
-is open by then. Its "A corrected receipt prints." can promise a print the box then could not queue, and emails or lists instead.
+for items do not say on the till when it neither printed nor went by email; Close without paying does, unless the person has
+opened another table or order, or signed out, by then. Its "A corrected receipt prints." can promise a print the box then could not queue, and emails or lists instead.
 When another till's Check again finishes a card refund and files its correction, the box files the corrective
 under the till that opened the correction (`fileCorrectionAutomatically`, `apps/server/src/invoice-correction-alerts.ts`)
 but prints it at the till that asked. When nothing was queued there, that till shows "Receipt could not print"
