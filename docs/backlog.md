@@ -992,7 +992,9 @@ Not in any track until the standalone primary is done.
 
 - **A1342: remaining returned-record facts and qualification.** Payment-clash acceptance is an
   internal API without a screen. The same card request recorded under two refund IDs still
-  stops the return. Sale lines, reprints and real-box qualification remain open, and two
+  stops the sending box’s own return. A repeated cash request counts once even when both boxes
+  queued a drawer opening. A2270 still needs to show both entries to the accountant.
+  Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
   box cannot correct the receipt or give a plain meal refund.
