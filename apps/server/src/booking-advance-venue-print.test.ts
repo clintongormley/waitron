@@ -132,7 +132,7 @@ async function credit(
   );
 }
 
-describe("Record a payment prints on the venue's printers", () => {
+describe("a booking payment sent to the venue's printer", () => {
   it("a receipt queues one print job on the venue's receipt printer and no drawer job, though it has a drawer", async () => {
     const printer = await receiptPrinter(venue(), true);
     await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });

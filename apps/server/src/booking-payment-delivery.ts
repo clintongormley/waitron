@@ -29,8 +29,16 @@ async function venuePrintersOrNone(tx: Transaction): Promise<VenuePrinterSet> {
   try {
     return await readVenuePrinters(tx);
   } catch (error) {
-    if (error instanceof AppError && error.code === "settings.invalid") return {};
-    throw error;
+    if (!(error instanceof AppError) || error.code !== "settings.invalid") throw error;
+    try {
+      console.warn("receipt.optional_read_failed", {
+        operation: "readVenuePrinters",
+        code: error.code,
+      });
+    } catch {
+      // A failing log must not stop the payment.
+    }
+    return {};
   }
 }
 
@@ -47,6 +55,7 @@ async function printersFor(
   const ids = offered.map(({ id }) => id);
   if (switchedOff !== null) ids.push(switchedOff);
   if (ids.length === 0) return [];
+  // Both kinds: a full invoice prints on either; `offered` holds no A4 printer for a receipt.
   const rows = await tx
     .select({
       kind: printers.kind,

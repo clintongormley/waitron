@@ -174,12 +174,20 @@ describe("the ways a booking payment's document can go", () => {
     const only = await receiptPrinter(venue());
     await chooseVenuePrinters(venue(), { receiptPrinterId: only.id, invoicePrinterId: null });
     await venue().db.run(sql`update settings set version = 99 where module = 'venue_printers'`);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {
+      throw new Error("log down");
+    });
     try {
       expect((await choices()).receipt).toMatchObject({
         printers: [{ id: only.id }],
         startsOn: only.id,
       });
+      expect(warned).toHaveBeenCalledExactlyOnceWith("receipt.optional_read_failed", {
+        operation: "readVenuePrinters",
+        code: "settings.invalid",
+      });
     } finally {
+      warned.mockRestore();
       await venue().db.run(sql`update settings set version = 1 where module = 'venue_printers'`);
     }
   });
@@ -288,15 +296,18 @@ describe("Record a payment sends the document the way staff chose", () => {
     expect(written()).toEqual(before);
   });
 
-  it("files the payment and lists its receipt when the print queues nothing", async () => {
-    const { id } = await receiptPrinter(venue());
-    vi.mocked(enqueueOriginalReceipt).mockResolvedValueOnce("not_queued");
+  it.each(["ticket", "full"] as const)(
+    "files the payment and lists its document when the print of a %s queues nothing",
+    async (kind) => {
+      const { id } = await receiptPrinter(venue());
+      vi.mocked(enqueueOriginalReceipt).mockResolvedValueOnce("not_queued");
 
-    const saleId = await record("ticket", print(id));
+      const saleId = await record(kind, print(id));
 
-    expect(await jobsFor(saleId)).toEqual([]);
-    expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
-  });
+      expect(await jobsFor(saleId)).toEqual([]);
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+    },
+  );
 
   it("files the payment and lists its receipt when email stops working after the check", async () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});

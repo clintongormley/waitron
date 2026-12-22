@@ -43,7 +43,7 @@ export async function printOnVenueReceiptPrinter(
 /**
  * Sends filed full invoice `saleId` to `printer`, the venue's or the one staff chose, by
  * {@link sendFiledInvoice}, the job waiting while it is switched off; recorded as unsent when there
- * is none.
+ * is none, or nothing was queued.
  */
 export async function printOnVenueInvoicePrinter(
   tx: Transaction,
