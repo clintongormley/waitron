@@ -153,6 +153,15 @@ function save(el: MyHoursPanel) {
     }),
   );
 }
+async function sendDisagreement(el: MyHoursPanel, reason: string) {
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const input = editor
+    .shadowRoot!.querySelector('[name="attendanceReason"]')!
+    .shadowRoot!.querySelector<HTMLElement>("input, textarea")!;
+  await page.elementLocator(input).fill(reason);
+  await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);
+}
 it("makes zero reads while inactive, starts lazily and releases private content on deactivation", async () => {
   const { el, paths } = await mount({ active: false });
   expect(paths).toEqual([]);
@@ -1273,13 +1282,15 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
     attendancePrompt({
       id: "current-proposal",
       personId: "p1",
-      businessDay: "2026-01-05",
+      // The inbox's own shape for a proposal: no business day, no day.
+      businessDay: null,
+      day: null,
       kind: "proposal",
       questionId: null,
       itemId: item.id,
     }),
   ];
-  const { el, sent } = await mount({
+  const { el, paths, sent } = await mount({
     fetch: async (url, method, body) =>
       method === "POST"
         ? {
@@ -1289,9 +1300,7 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
           }
         : url.endsWith("/inbox")
           ? current
-          : url.includes("/day?")
-            ? day()
-            : hoursView({ selection: { kind: "week" } }),
+          : hoursView({ selection: { kind: "week" } }),
   });
   await ready(el);
   await answerQuestion(el, "disagree");
@@ -1301,7 +1310,7 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
   expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.reasonOnly).toBe(
     true,
   );
-  save(el);
+  await sendDisagreement(el, "Finished stock count");
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toEqual({
     commandId: expect.any(String),
@@ -1310,6 +1319,7 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
     itemId: item.id,
     reason: "Finished stock count",
   });
+  expect(paths.filter((path) => path.includes("/day?"))).toEqual([]);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(
       false,
@@ -1322,6 +1332,97 @@ it("uses only a current proposal for acceptance or reasoned disagreement", async
     itemId: item.id,
     expectedRevision: "inbox-current",
   });
+});
+function questionAndProposal() {
+  const current = inbox();
+  const item = hoursWithPending().pending.items[0]!;
+  item.direction = "manager_proposal";
+  item.status = "waiting-worker";
+  current.items = [item];
+  current.prompts.push(
+    attendancePrompt({
+      id: "current-proposal",
+      personId: "p1",
+      // The inbox's own shape for a proposal: no business day, no day.
+      businessDay: null,
+      day: null,
+      kind: "proposal",
+      questionId: null,
+      itemId: item.id,
+    }),
+  );
+  return current;
+}
+it.each(["disagree", "accept", "confirm"] as const)(
+  "does not open a question whose day failed to load once a later %s is found saved",
+  async (action) => {
+    let dayReads = 0;
+    let receiptReads = 0;
+    const { el, sent } = await mount({
+      fetch: async (url, method) => {
+        if (method === "POST") throw { code: "connection.lost" };
+        if (url.includes("/commands/")) {
+          if (++receiptReads === 1) throw { code: "connection.lost" };
+          return { commandId: url.split("/").at(-1), entryIds: ["saved"], replayed: true };
+        }
+        if (url.includes("/day?")) {
+          if (++dayReads === 1) throw { status: 500 };
+          return day();
+        }
+        return url.endsWith("/inbox")
+          ? questionAndProposal()
+          : hoursView({ selection: { kind: "week" } });
+      },
+    });
+    await ready(el);
+    await answerQuestion(el, "edit");
+    const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
+    const retryDay = page.elementLocator(questions).getByRole("button", { name: "Try again" });
+    await expect.element(retryDay).toBeVisible();
+    await answerQuestion(el, action);
+    const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+    if (action === "disagree") {
+      await expect.poll(() => editor.open && editor.reasonOnly).toBe(true);
+      await sendDisagreement(el, "The original time is right");
+    }
+    await expect.poll(() => receiptReads).toBe(1);
+    const checkReceipt =
+      action === "disagree"
+        ? page.elementLocator(editor).getByRole("button", { name: "Try again" })
+        : page
+            .elementLocator(questions)
+            .getByRole("button", { name: hoursText("en-GB", "attendance.retry_read") });
+    await checkReceipt.click();
+    await expect.poll(() => receiptReads).toBe(2);
+    await expect
+      .poll(() => ({ open: editor.open, busy: questions.busy, dayReads }))
+      .toEqual({ open: false, busy: false, dayReads: 1 });
+    await expect.element(retryDay).not.toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+  },
+);
+it("does not open a question whose day arrives after a disagreement was opened and cancelled", async () => {
+  const held = deferred<unknown>();
+  const { el, paths } = await mount({
+    fetch: async (url) =>
+      url.endsWith("/inbox")
+        ? questionAndProposal()
+        : url.includes("/day?")
+          ? held.promise
+          : hoursView({ selection: { kind: "week" } }),
+  });
+  await ready(el);
+  await answerQuestion(el, "edit");
+  await expect.poll(() => paths.filter((path) => path.includes("/day?")).length).toBe(1);
+  await answerQuestion(el, "disagree");
+  const editor = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open && editor.reasonOnly).toBe(true);
+  await page.elementLocator(editor).getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => editor.open).toBe(false);
+  held.resolve(day());
+  await new Promise((r) => requestAnimationFrame(r));
+  await el.updateComplete;
+  expect(editor.open).toBe(false);
 });
 it("owns one recovery read at a time while an unknown receipt is being checked", async () => {
   let lookups = 0;
