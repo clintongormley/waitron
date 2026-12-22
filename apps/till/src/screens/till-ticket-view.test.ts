@@ -2797,6 +2797,12 @@ describe("A790 recorded document then printer", () => {
               1,
             ),
           );
+        if (flag === "invoicePrinterLoading") {
+          const field = el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")!;
+          expect(
+            refreshes()[0]!.getBoundingClientRect().top - field.getBoundingClientRect().bottom,
+          ).toBe(8);
+        }
         expect(refreshes()).toHaveLength(1);
         expect(
           el.shadowRoot!.querySelectorAll(

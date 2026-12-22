@@ -1245,7 +1245,7 @@ export const en = {
   "device.chooser.title": "Choose a device",
   "device.chooser.failed": "The devices could not be loaded.",
   "device.chooser.save_failed": "This choice could not be saved on this device.",
-  "device.chooser.empty": "No devices enrolled yet — pair one below.",
+  "device.chooser.empty": "No devices enrolled yet.",
   "device.chooser.pair": "Pair another device",
   // Expo / pass display.
   "pass.column.held": "Held",
@@ -4387,7 +4387,7 @@ export const es: Record<StringKey, string> = {
   "device.chooser.title": "Elegir un dispositivo",
   "device.chooser.failed": "No se pudieron cargar los dispositivos.",
   "device.chooser.save_failed": "No se pudo guardar esta elección en este dispositivo.",
-  "device.chooser.empty": "Aún no hay dispositivos registrados. Empareja uno a continuación.",
+  "device.chooser.empty": "Aún no hay dispositivos registrados.",
   "device.chooser.pair": "Emparejar otro dispositivo",
   "pass.column.held": "En espera",
   "pass.column.to_fire": "Por marchar",

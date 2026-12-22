@@ -317,6 +317,9 @@ it("asks for the reasons when it steps to them before they have loaded", async (
   expect(root(el).querySelector("[data-reasons-retry]")).toBeNull();
   expect(root(el).querySelector("wt-placeholder")).toBeNull();
   await expect.poll(() => root(el).querySelector("wt-placeholder")).not.toBeNull();
+  const shapes = root(el).querySelector(".read-list-shapes")!;
+  expect.soft(getComputedStyle(shapes).borderTopWidth).toBe("0px");
+  expect(shapes.closest('[role="status"]')?.getAttribute("aria-label")).toBe(t("login.loading"));
   expect(root(el).querySelector("[data-no-reason]")).not.toBeNull();
   expect(events).toEqual(["cancel-item-reasons"]);
 });

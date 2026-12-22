@@ -359,7 +359,7 @@ export class DeviceZonesDialog extends LitElement {
                 variant="secondary"
                 ?disabled=${this.loading || this.busy}
                 @click=${this.#retry}
-                >${t("find_page.retry")}</wt-button
+                >${t("server.try_again")}</wt-button
               >`
             : this.readError
               ? firstReadNotice(

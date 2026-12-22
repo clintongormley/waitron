@@ -94,6 +94,11 @@ export class TillCancelSheet extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      .read-list-shapes {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
       .below-paid {
         padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
       }
@@ -506,7 +511,9 @@ export class TillCancelSheet extends LitElement {
               ? reasonStep({
                   reasons: this.reasons === null ? null : voidReasons(this.reasons),
                   loading: this.reasonsLoading,
-                  placeholders: this.#reasonRead.render(),
+                  placeholders: html`<div role="status" aria-label=${t("login.loading")}>
+                    ${this.#reasonRead.render()}
+                  </div>`,
                   failure: this.reasonsFailure,
                   need,
                   sending: tapped?.kind === "reason" ? { reasonId: tapped.reasonId } : null,

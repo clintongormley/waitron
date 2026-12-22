@@ -76,7 +76,7 @@ export class TillDeviceChooser extends LitElement {
 
       [data-refusal-stack] {
         position: absolute;
-        inset-inline: var(--wt-space-3);
+        inset-inline: 0;
         inset-block-start: var(--wt-space-2);
         z-index: 4;
       }

@@ -167,8 +167,8 @@ describe("till-device-chooser", () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", { api: stubApi() });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-use]")).toBeNull();
-    expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toContain(
-      "No devices enrolled yet",
+    expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
+      "No devices enrolled yet.",
     );
   });
 
@@ -206,6 +206,10 @@ describe("till-device-chooser", () => {
       .click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-use]")).not.toBeNull();
+    const box = el.shadowRoot!.querySelector("[data-refusal-stack]")!;
+    expect(box.getBoundingClientRect().width).toBe(
+      box.parentElement!.getBoundingClientRect().width,
+    );
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(
       el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')?.textContent,
