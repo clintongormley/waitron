@@ -1092,6 +1092,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const submissionId = randomUUID();
     const kept = await keepAsTip(billId, "5.00", submissionId);
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect(await balanceOf(billId)).toMatchObject({
+      keeps: [{ by: "Anna", at: expect.any(String), amount: "5.00" }],
+      payments: [
+        { id: cash, by: "Anna", keptTip: "2.00" },
+        { id: card, by: "Anna", keptTip: "3.00" },
+      ],
+    });
     expect(kept.json).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(await keepAsTip(billId, "5.00", submissionId)).toEqual({
       status: 409,
@@ -1315,6 +1322,10 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect(
         (await giveBack(billId, paymentId, "0.00", randomUUID(), { ...tip, keptTip: true })).status,
       ).toBe(200);
+      expect(await balanceOf(billId)).toMatchObject({
+        keeps: [{ by: "Anna", amount: "5.00" }],
+        payments: [{ refunds: [{ by: "Anna", keptTipAmount: "5.00" }] }],
+      });
       expect(await giveBack(billId, paymentId, "0.00", randomUUID(), tip)).toMatchObject({
         status: 422,
         json: { code: "bill.refund_exceeds_payment", params: { tip: "0.00" } },

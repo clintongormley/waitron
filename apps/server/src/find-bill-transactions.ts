@@ -1,14 +1,8 @@
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { undecidedCentsSql } from "./closed-bill-money.js";
-import { keptTipShares } from "./kept-tip-shares.js";
-import { inArray, sql, type SQL } from "drizzle-orm";
-import {
-  receivedBeforeTip,
-  persons,
-  correctivesOf,
-  readVenueClock,
-  type Transaction,
-} from "@waitron/db";
+import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
+import { sql, type SQL } from "drizzle-orm";
+import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
   centsToDecimal,
@@ -294,14 +288,7 @@ async function tipHistory(tx: Transaction, ids: string[]) {
   const shares = await keptTipShares(tx, ids);
   if (!shares.length) return history;
   const people = shares.flatMap((s) => [s.keptBy, ...s.reversals.map((r) => r.refund.requestedBy)]);
-  const names = new Map(
-    (
-      await tx
-        .select({ id: persons.id, name: persons.displayName })
-        .from(persons)
-        .where(inArray(persons.id, [...new Set(people)]))
-    ).map((p) => [p.id, p.name]),
-  );
+  const names = await billStaffNames(tx, people);
   for (const share of shares) {
     const entries = history.get(share.id) ?? [];
     entries.push({
