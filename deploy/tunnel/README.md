@@ -27,14 +27,19 @@ sh scripts/tunnel-container-smoke.sh
 
 The test starts a gateway, the Compose companion and a stand-in for the app socket. It checks
 that the staff stream recovers within 90 seconds after an idle gateway loses its WireGuard session,
-then checks that turning access off closes a held stream and that reconnect and restart retain
-the box key.
+then moves the gateway name to a second address and checks that staff traffic follows without a
+restart. It also checks that turning access off closes a held stream and that reconnect and
+restart retain the box key.
 
 While the tunnel is on, the peer sends one byte to the gateway's private UDP port 9 on activation
 and about every 20 seconds. This gives WireGuard traffic to retry when an idle gateway loses its
 session. The gateway needs no listener on that port. If the send fails, the peer logs
 `tunnel.probe_failed` once for that configuration and keeps the staff forwarder running. A probe
 in progress can delay the next configuration poll by up to one second.
+
+If three minutes pass without a successful WireGuard handshake, the peer looks up the gateway
+name again before each probe. A failed lookup leaves the last address in place. Each lookup can
+delay the next configuration poll by up to eight seconds in addition to the probe.
 
 The Debian packages' copyright files, licence texts and versions ship in
 `/app/third-party/system/`.

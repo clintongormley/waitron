@@ -65,8 +65,8 @@ refresh_endpoint() {
   # Zero means the peer has never answered. Give the first handshake the same grace period.
   if [ "$handshake" = 0 ]; then handshake=$configured_at; fi
   if [ "$(($(date +%s) - handshake))" -ge 180 ]; then
-    # Limit DNS waits so removing the pairing can still stop the tunnel promptly.
-    timeout 1 wg set wg-cloud peer "$gateway_key" endpoint "$endpoint" || :
+    # Allow a fallback resolver to answer, but bound the delay to the next pairing check.
+    timeout 8 wg set wg-cloud peer "$gateway_key" endpoint "$endpoint" 2>/dev/null || :
   fi
 }
 trap 'stop; exit 0' TERM INT

@@ -51,6 +51,17 @@ if(name==="wg"&&args[0]==="pubkey") {
 }
 if(name==="wg"&&["setconf","set"].includes(args[0])&&process.env.WG_GATE&&!fs.existsSync(process.env.WG_GATE)) process.exit(1);
 if(name==="wg"&&args[0]==="setconf") fs.copyFileSync(args[2], process.env.SNAPSHOT);
+if(name==="wg"&&args.join(" ")==="show wg-cloud latest-handshakes"&&process.env.MOVE) {
+ const count=fs.readFileSync(process.env.TRACE,"utf8").split("latest-handshakes").length-1;
+ const last=count===1 ? 0 : Math.floor(Date.now()/1000)-(count===2 ? 10 : 240);
+ console.log("${key}",last);
+}
+if(name==="wg"&&args[0]==="set"&&args[2]==="peer") {
+ const attempts=fs.readFileSync(process.env.TRACE,"utf8").split('"wg-cloud","peer"').length-1;
+ if(attempts===1) {console.error("lookup failed"); process.exit(1);}
+ setTimeout(()=>fs.writeFileSync(process.env.SNAPSHOT,"second gateway"),1500);
+ return;
+}
 if(name==="wg"&&args[0]==="set") {
  const values={}; for(let i=2;i<args.length;i+=2) values[args[i]]=args[i+1];
  fs.writeFileSync(process.env.SNAPSHOT, "[Interface]\\nPrivateKey = "+fs.readFileSync(values["private-key"],"utf8").trim()+"\\n\\n[Peer]\\nPublicKey = "+values.peer+"\\nEndpoint = "+values.endpoint+"\\nAllowedIPs = "+values["allowed-ips"]+"\\nPersistentKeepalive = "+values["persistent-keepalive"]+"\\n");
@@ -77,7 +88,10 @@ if(name==="socat") {process.on("SIGTERM",()=>{fs.appendFileSync(process.env.TRAC
   await writeFile(sleep, `#!${process.execPath}\nsetTimeout(() => {}, 100);\n`);
   await chmod(sleep, 0o755);
   const timeout = join(bin, "timeout");
-  await writeFile(timeout, '#!/bin/sh\n[ "$1" = 1 ] || exit 1\nshift\nexec "$@"\n');
+  await writeFile(
+    timeout,
+    '#!/bin/sh\nif [ "$2" = wg ]; then exec python3 -c \'import subprocess,sys; sys.exit(subprocess.call(sys.argv[2:],timeout=int(sys.argv[1])))\' "$@"; fi\n[ "$1" = 1 ] || exit 1\nshift\nexec "$@"\n',
+  );
   await chmod(timeout, 0o755);
 });
 afterEach(async () => {
@@ -99,6 +113,7 @@ async function start(
     deadProxy = false,
     delayedProxy = false,
     failedProbe = false,
+    move = false,
     openConnection = false,
     deadCustomer = false,
   } = {},
@@ -122,7 +137,9 @@ async function start(
   const child = spawn("sh", [script, control, keys], {
     env: {
       ...process.env,
-      PATH: (failedProbe ? join(bin, "fast-poll") + ":" : "") + bin + ":" + process.env.PATH,
+      MOVE: move ? "yes" : "",
+      PATH:
+        (failedProbe || move ? join(bin, "fast-poll") + ":" : "") + bin + ":" + process.env.PATH,
       TRACE: trace,
       SNAPSHOT: snapshot,
       ...(unavailable ? { WG_GATE: trace + ".gate" } : {}),
@@ -405,6 +422,20 @@ it("deletes the interface after a bounded wait when the held stream never closes
   );
   expect(run.child.exitCode).toBeNull();
 }, 40000);
+
+it("waits for a stale handshake and retries a failed gateway lookup even when DNS is slow", async () => {
+  const run = await start(configuration, { move: true });
+  await expect
+    .poll(() => readFile(run.snapshot, "utf8"), { timeout: 20000 })
+    .toBe("second gateway");
+  const calls = await events(run);
+  const refresh = ["wg", "set", "wg-cloud", "peer", key, "endpoint", configuration.endpoint];
+  const first = calls.findIndex((call) => call.join(" ") === refresh.join(" "));
+  expect(calls.slice(0, first).filter((call) => call[3] === "latest-handshakes")).toHaveLength(3);
+  expect(calls.filter((call) => call[3] === "peer")).toEqual([refresh, refresh]);
+  expect(calls.filter(isForwarder)).toHaveLength(1);
+  expect(run.error).not.toContain("lookup failed");
+}, 30000);
 
 it("reports a failed datagram send and keeps managing the staff forwarder", async () => {
   const run = await start(configuration, { failedProbe: true });
