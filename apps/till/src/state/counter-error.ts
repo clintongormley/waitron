@@ -81,3 +81,13 @@ interface BillChange {
   key: "adjust.changed_bill" | "adjust.changed_line" | "adjust.changed_line_gone";
   line: string;
 }
+
+export function keepReceiptWarning(
+  host: { errorKey: CounterError | undefined },
+  startSale: () => void,
+): void {
+  const warning = host.errorKey;
+  startSale();
+  if (typeof warning === "object" && "unprintedReceipt" in warning)
+    host.errorKey = { ...warning, orderGone: true };
+}

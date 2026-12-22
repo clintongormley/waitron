@@ -35,7 +35,7 @@ import "./widgets/party-allergy-dialog.js";
 import type { CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent } from "./state/bill-unsent.js";
-import type { CounterError } from "./state/counter-error.js";
+import { keepReceiptWarning, type CounterError } from "./state/counter-error.js";
 import {
   billPaymentsNotice,
   billWriteError,
@@ -5933,12 +5933,7 @@ export class TillApp extends LitElement {
   /** A settled order is no longer held, so reading it again would only say it is gone. */
   async #newSaleAfterSettled(): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
-    this.#replaceBasket(() => {
-      const warning = this.errorKey;
-      this.#onNewSale();
-      if (typeof warning === "object" && "unprintedReceipt" in warning)
-        this.errorKey = { ...warning, orderGone: true };
-    });
+    this.#replaceBasket(() => keepReceiptWarning(this.#billActionHost, () => this.#onNewSale()));
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 
