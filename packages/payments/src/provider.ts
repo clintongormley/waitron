@@ -371,3 +371,26 @@ export interface AsyncPaymentProvider {
    * we do not act on; throws on a bad signature. */
   verifyAndParse(payload: string, signature: string): InboundSettlement | null;
 }
+
+export interface CheckoutRequest {
+  paymentRef: string;
+  amount: Decimal;
+  currency: string;
+}
+
+export type CheckoutResult = { checkoutId: string } & (
+  { state: "pending"; url: string } | { state: "expired" } | { state: "paid"; externalRef: string }
+);
+
+/** The caller saves the reference before initiating. A lost reply can then be
+ * recovered without a checkout ID or a signed event. */
+export interface PolledPaymentProvider {
+  readonly provider: string;
+  initiate(
+    request: CheckoutRequest & { redirectUrl: string; returnUrl: string },
+  ): Promise<CheckoutResult>;
+  lookup(request: CheckoutRequest & { checkoutId?: string }): Promise<CheckoutResult | null>;
+  cancel(checkoutId: string): Promise<"cancelled" | "unresolved">;
+}
+
+export type HostedPaymentProvider = AsyncPaymentProvider | PolledPaymentProvider;
