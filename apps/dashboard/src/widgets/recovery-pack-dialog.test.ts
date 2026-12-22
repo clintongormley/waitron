@@ -414,6 +414,13 @@ describe("the new master key", () => {
     },
   );
 
+  it("reports the new key when the Backups card hands over its PDF", async () => {
+    const { api, seen } = await shown();
+    expect(api.reportSetupPackUse).not.toHaveBeenCalled();
+    seen[0]!.reportUse();
+    expect(api.reportSetupPackUse).toHaveBeenCalledWith(KEY);
+  });
+
   it("Copy puts the key on the clipboard exactly as printed and says Copied., but Continue waits for Download or Print", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
