@@ -31,6 +31,27 @@ export function expandCategory(expanded: ReadonlySet<string>, id: string): Reado
   return new Set([...expanded, id]);
 }
 
+/** Opens every category above the row, so the grid draws it. */
+export function expandParents(
+  model: RoutingModel,
+  expanded: ReadonlySet<string>,
+  row: RoutingRow,
+): ReadonlySet<string> {
+  const parents = new Map(model.categories.map(({ id, parentId }) => [id, parentId]));
+  const above = new Set<string>();
+  let id =
+    row.kind === "category"
+      ? parents.get(row.categoryId)
+      : row.kind === "product"
+        ? model.products.find((product) => product.id === row.productId)?.categoryId
+        : null;
+  while (id && parents.has(id) && !above.has(id)) {
+    above.add(id);
+    id = parents.get(id);
+  }
+  return new Set([...expanded, ...above]);
+}
+
 /** Closes `id` and every category the fully expanded tree draws under it. */
 export function collapseCategory(
   model: RoutingModel,

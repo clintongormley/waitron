@@ -263,7 +263,7 @@ const drawnText = (node: Element) => {
 /** A whole name, word for word; a comma after a drawn block may read with a space before it. */
 const spoken = (words: string) =>
   new RegExp(`^${containing(words).source.replaceAll(", ", " ?, ")}$`);
-/** The station the cell's button draws, and whether it is drawn as inherited. */
+/** The station the cell's link draws, and whether it is drawn as inherited. */
 const shown = (box: HTMLAnchorElement) => {
   const value = box.querySelector(".station")!;
   return { text: value.textContent!.trim(), muted: value.classList.contains("inherited") };
@@ -304,7 +304,7 @@ async function pick(editor: Editor, name: string, label: string): Promise<void> 
   await editor.updateComplete;
 }
 
-/** The refusal drawn under a cell's button. */
+/** The refusal drawn inside a cell's link. */
 const errorOf = (el: RoutingGrid, row: string, zone: string) =>
   cell(el, row, zone).querySelector('[data-test="cell-error"]')?.textContent!.trim() ?? "";
 const carryingErrors = (el: RoutingGrid) =>
@@ -1421,7 +1421,7 @@ describe("venue-routing-grid", () => {
     });
   });
 
-  describe("the cell's button and its editor", () => {
+  describe("the cell's link and its editor", () => {
     const dining = { departmentId: "dining", departmentName: "Dining", colour: "blue" as const };
     const lunch: RoutingPeriod = { id: "lunch", ...dining, name: "Lunch", productIds: ["mojito"] };
     const staff: RoutingPeriod = {

@@ -38,6 +38,7 @@ import {
   collapseCategory,
   expandAll,
   expandCategory,
+  expandParents,
   highlighted,
   matchCount,
   offeredPeriods,
@@ -527,10 +528,11 @@ export class RoutingGrid extends LitElement {
     this.editing = null;
   }
 
-  openDefaultEditor(): boolean {
-    if (!this.model?.canMakeDefault) return false;
-    this.editing = DEFAULT_ROUTE_ADDRESS;
-    return true;
+  /** Opens the cell the page's address names, drawing its row if no search is hiding the tree. */
+  openCell(address: CellAddress): void {
+    if (this.query.trim() === "")
+      this.expanded = expandParents(this.model!, this.expanded, address.row);
+    this.editing = address;
   }
 
   #periodLines(
@@ -705,6 +707,7 @@ export class RoutingGrid extends LitElement {
       content,
       open: () => {
         this.editing = address;
+        this.#emit("routing-cell-open", { address });
       },
     });
   }
@@ -984,10 +987,18 @@ export class RoutingGrid extends LitElement {
     if (changed.has("model")) this.#fade.observe();
     const closed = changed.get("editing") as CellAddress | null | undefined;
     if (!changed.has("editing") || this.editing !== null || !closed) return;
-    if (sameAddress(closed, DEFAULT_ROUTE_ADDRESS)) this.#emit("routing-default-close", {});
+    this.#emit("routing-editor-close", {});
     this.shadowRoot!.querySelector<HTMLElement>(
       `td[data-row="${rowKey(closed.row)}"][data-zone="${zoneKey(closed.zoneId)}"] .cell`,
     )?.focus();
+  }
+
+  #placeRefusal(event: Event): void {
+    const heading = this.shadowRoot!.querySelector("thead")!.offsetHeight;
+    (event.currentTarget as HTMLElement).style.setProperty(
+      "--wt-floating-refusal-offset",
+      `calc(${heading}px + var(--wt-space-1))`,
+    );
   }
 
   #search(): RoutingSearch | undefined {
@@ -1169,6 +1180,7 @@ export class RoutingGrid extends LitElement {
             event.stopPropagation();
             this.query = event.detail.value;
             this.searchOpen = null;
+            this.#emit("wt-search-change", { value: this.query });
           }}
         ></wt-input
         >${this.#periodField(model)}
@@ -1177,6 +1189,7 @@ export class RoutingGrid extends LitElement {
         >${search === undefined ? "" : matchCount(search.count)}</span
       >
       ${this.#key(model)}
+      <slot name="row-refusal" @slotchange=${this.#placeRefusal}></slot>
       <div
         class="scroll"
         data-test="grid-scroll"

@@ -3,7 +3,7 @@ import type { RetiredFallbackPrepStationsView as PrepStationsView } from "../../
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController, applyTokens } from "@waitron/ui";
+import { LeaveController, NavigationGuard, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { PrepStationsApi } from "./routing-client.js";
 import { PrepStationsScreen } from "./prep-stations-screen.js";
@@ -296,7 +296,9 @@ describe("a pending routing cell choice", () => {
     await choose(screen, "c:drinks", "terrace", "Kitchen");
     const confirmation = await preview(screen);
     confirmation.querySelector<HTMLElement>("[data-test=confirm-routing]")!.click();
+    expect(screen.blocksNavigation()).toBeInstanceOf(Promise);
     await expect.poll(reads).toBe(2);
+    await expect.poll(() => screen.blocksNavigation()).toBe(false);
     expect(writes).toEqual([
       {
         address: { row: { kind: "category", categoryId: "drinks" }, zoneId: "terrace" },
@@ -344,6 +346,40 @@ describe("a pending routing cell choice", () => {
     screen.remove();
     await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     expect(unload()).toBe(false);
+  });
+
+  it("Back with a changed cell asks once, and staying keeps the choice and its save preview", async () => {
+    const { screen, writes } = await mount();
+    const guard = new NavigationGuard(window, {
+      isDirty: () => app.leave.coordinator.isDirty(),
+      request: (proceed) =>
+        app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed }),
+    });
+    try {
+      await choose(screen, "c:drinks", "terrace", "Kitchen");
+      await preview(screen);
+      const address = location.pathname;
+      expect(address).toBe("/prep-stations/view/routing/cell/c%3Adrinks%7Cterrace");
+      history.back();
+      await expect.poll(async () => (await question()).open).toBe(true);
+      await answer("keep");
+      await expect.poll(() => guard.hasPendingNavigation).toBe(false);
+      expect(location.pathname).toBe(address);
+      expect(editorOf(screen)).not.toBeNull();
+      expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).not.toBeNull();
+      expect(await shown(screen, "c:drinks", "terrace")).toBe("station:kitchen");
+
+      history.back();
+      await expect.poll(async () => (await question()).open).toBe(true);
+      await answer("discard");
+      await expect.poll(() => location.pathname).toBe("/prep-stations/view/routing");
+      await expect.poll(() => editorOf(screen)).toBeNull();
+      expect((await question()).open).toBe(false);
+      expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).toBeNull();
+      expect(writes).toEqual([]);
+    } finally {
+      guard.dispose();
+    }
   });
 
   for (const refused of [false, true]) {

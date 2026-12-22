@@ -21,6 +21,7 @@ import {
   collapseCategory,
   expandAll,
   expandCategory,
+  expandParents,
   matchRanges,
   pruneExpanded,
   routeCellAt,
@@ -1646,6 +1647,25 @@ describe("stationDuring", () => {
     expect(stationDuring(lines, "breakfast", kitchen)).toBe(kitchen);
     expect(stationDuring([], "lunch", null)).toBeNull();
   });
+});
+
+it("expands every category above a row, and stops where parents form a loop", () => {
+  const venue = model(
+    [
+      folder("drinks", null),
+      folder("wine", "drinks"),
+      folder("red", "wine"),
+      folder("a", "b"),
+      folder("b", "a"),
+    ],
+    [item("rioja", "red")],
+  );
+  const open = new Set(["food"]);
+  const above = (row: RoutingRow) => [...expandParents(venue, open, row)];
+  expect(above({ kind: "product", productId: "rioja" })).toEqual(["food", "red", "wine", "drinks"]);
+  expect(above({ kind: "category", categoryId: "wine" })).toEqual(["food", "drinks"]);
+  expect(above({ kind: "category", categoryId: "a" })).toEqual(["food", "b", "a"]);
+  expect(above({ kind: "all" })).toEqual(["food"]);
 });
 
 it("reorders routing rows and an existing search after a language switch", () => {
