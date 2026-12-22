@@ -40,6 +40,15 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
+it("explains why a decline failed without implying the transfer stopped", () => {
+  expect(codeMessage("department_transfer.not_allowed", "en")).toBe(
+    "This device cannot handle this transfer.",
+  );
+  expect(codeMessage("department_transfer.reason_required", "en")).toBe(
+    "The reason for declining is missing.",
+  );
+});
+
 it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "en")).toBe("An allergy answer is missing.");
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
