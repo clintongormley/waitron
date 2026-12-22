@@ -16,6 +16,7 @@ const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-m
  */
 export function dangerPanelStyles(panel: string): CSSResult {
   const at = unsafeCSS(panel);
+  const retry = css`wt-button:only-of-type:not([data-danger-alternative])`;
   return css`
     ${at} {
       display: flex;
@@ -68,24 +69,24 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin: 0;
     }
 
-    ${at}:is([data-first-read-failed], :has(> wt-button:only-of-type))
+    ${at}:is([data-first-read-failed], :has(> ${retry}))
       > :is([data-danger-title], [data-danger-words]) {
       flex-basis: min-content;
       overflow-wrap: break-word;
     }
 
-    ${at}:is([data-first-read-failed], :has(> wt-button:only-of-type)) [data-danger-title] {
+    ${at}:is([data-first-read-failed], :has(> ${retry})) [data-danger-title] {
       text-wrap: balance;
     }
 
-    ${at} > :is([data-danger-title], [data-danger-words]) + wt-button:only-of-type {
+    ${at} > :is([data-danger-title], [data-danger-words]) + ${retry} {
       margin-inline-start: auto;
       max-inline-size: 100%;
     }
 
     /* Extra lines and groups of actions start under the words, past the icon. */
     ${at}:not([data-floating-refusal], [data-first-read-failed]):has(> [data-danger-icon])
-      > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button:only-of-type) {
+      > :not([data-danger-icon], [data-danger-title], [data-danger-words], ${retry}) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }
 

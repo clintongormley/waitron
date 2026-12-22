@@ -34,13 +34,17 @@ connection message appeared in English before the box answered. Reuse the browse
 match in the till’s certificate instructions and check the language before any reply.
 At 15:28 the watcher added Lane P’s corrections. Translate the reference to operator
 commands in the four regional and Spanish guides. Use the existing first-read layout
-in the shared danger panel for a single action (DESIGN.md, Couldn't load, 19 December).
+in the shared danger panel for Try again (DESIGN.md, Couldn't load, 19 December).
 Check six languages at 390 px and return the new pictures to Lane P.
+At 15:50 the watcher asked to keep Review changes and Start the venue in the cloud
+in their original positions and check the Spanish Counter at 10 and 9 seconds.
 
 Land-check:
 product: 30-50
-tests: 15-45
+tests: 15-55
 files:
+- apps/till/src/widgets/main-server-strip.ts
+- apps/till/src/widgets/main-server-strip.test.ts
 - apps/till/src/i18n/t.ts
 - apps/till/src/till-app.phone-notices.layout.test.ts
 - apps/server/src/guide/ca/backup-recovery.md
