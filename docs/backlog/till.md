@@ -533,18 +533,10 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
 - **The kitchen boards, the Counter's list and a receipt found again.**
 
-## A1984. A quieter order screen on the phone
-
-The same design at every width: the tablet and till order column is the phone screen, piece for
-piece (spec §10; owner: "it shouldn't be like using two different UIs").
-
-The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 390 px: "always
-think: less is more". Approved drawings and every decision are in the spec
-`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
-
-- **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
-
 ## Decisions and deliberate limits
+
+- **Order screen (A1984, owner, 9 December 2026).** Use the same order column at every width.
+  [Approved design, §10](../superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md).
 
 - **Pay-later Counter orders (Task 11, watcher, 22 December 2026).** Once you send the order
   to the kitchen, you cannot adjust it before collection.

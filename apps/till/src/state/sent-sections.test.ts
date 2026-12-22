@@ -148,6 +148,20 @@ describe("sentSections (till redesign PR 8a)", () => {
     ]);
   });
 
+  it("keeps a burger waiting at the pass before water fired in the same round", () => {
+    const [section] = sentSections(
+      current(
+        [],
+        [
+          row("burger", { lineNo: 1, requestedAt: at(2), firedAt: null }),
+          row("water", { lineNo: 2, firedAt: at(2) }),
+        ],
+      ),
+      "bill-1",
+    );
+    expect(ids(section!.rows)).toEqual([["burger"], ["water"]]);
+  });
+
   it("breaks equal ready and firing times and waiting ties by bill line number", () => {
     const [section] = sentSections(
       current([
