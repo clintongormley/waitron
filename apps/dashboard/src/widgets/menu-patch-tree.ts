@@ -1,12 +1,12 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { leftToBrowser, pressLinkOnSpace } from "@waitron/ui";
+import { pressLinkOnSpace } from "@waitron/ui";
 import { foldForSearch, type MenuDocument, type TextSearch } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import type { DashboardApi, MenuPatchTarget } from "../api/client.js";
 import { guideHref } from "../help-guide.js";
 import { t } from "../i18n/t.js";
-import { menuPatchPath } from "../navigation.js";
+import { menuPatchPath, openHere } from "../navigation.js";
 import type { MenuPatchDialog } from "./menu-patch-dialog.js";
 import { targetKey, type PatchTreeNode } from "./menu-patch-draft.js";
 import "./status-dot.js";
@@ -27,12 +27,6 @@ export function findNode(nodes: readonly PatchTreeNode[], key: string): PatchTre
   }
   return undefined;
 }
-
-const openHere = (open: () => void) => (event: MouseEvent) => {
-  if (leftToBrowser(event)) return;
-  event.preventDefault();
-  open();
-};
 
 interface PatchLinkState {
   menuId: string;

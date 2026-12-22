@@ -529,6 +529,8 @@ Use **Rename…** to change the selected style’s name. Before confirming **Mak
 which menus will start using it. To delete a style that a menu uses, first save another style on
 that menu. To delete the venue default, first make another style the default.
 
+Ctrl-click **Change…** or **Rename…** (Cmd-click on a Mac) to open the style in a new tab.
+
 In the customer menu preview, choose **Computer** for a wider view or **Phone** to review the list.
 On a phone, scroll the **Computer** preview sideways to see the full menu width.
 Use **Language** to check the words for each language you offer. **Search dishes** finds dishes

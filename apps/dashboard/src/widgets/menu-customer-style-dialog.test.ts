@@ -13,7 +13,7 @@ import {
   type CustomerMenuStyleAppearance,
   type CustomerMenuStyleInput,
 } from "@waitron/shared";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -56,6 +56,8 @@ async function mount(
     getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
     print?: typeof DEFAULT_CUSTOMER_MENU_PRINT;
+    others?: CustomerMenuStyle[];
+    disabled?: boolean;
   } = {},
 ) {
   const getCustomerStyle = vi.fn(options.getCustomerStyle ?? (async () => stored()));
@@ -77,11 +79,12 @@ async function mount(
         },
       },
       readApi: {
-        getCustomerStyles: async (id) => [await getCustomerStyle(id)],
+        getCustomerStyles: async (id) => [await getCustomerStyle(id), ...(options.others ?? [])],
         getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
       print: options.print,
+      disabled: options.disabled ?? false,
     },
   );
   const saved = vi.fn();
@@ -89,7 +92,7 @@ async function mount(
   return { el, getCustomerStyle, saveCustomerStyle, saved };
 }
 
-const changeButton = () => page.getByRole("button", { name: "Change…", exact: true });
+const changeLink = () => page.getByRole("link", { name: "Change…", exact: true });
 const dialog = () => page.getByRole("dialog", { name: "Customer menu style" });
 const saveButton = () => page.getByRole("button", { name: "Save style", exact: true });
 const colourField = (name: string) => page.getByRole("textbox", { name, exact: true });
@@ -98,10 +101,166 @@ const formErrorOf = (el: MenuCustomerStyleDialog) =>
   el.shadowRoot!.querySelector<HTMLElement & { error?: string }>("wt-form-actions")?.error;
 
 async function openEditor() {
-  await expect.element(changeButton()).toBeEnabled();
-  await changeButton().click();
+  await expect.element(changeLink()).toHaveAttribute("href");
+  await changeLink().click();
   await expect.element(dialog()).toBeVisible();
 }
+
+it.each([
+  [false, "/menus/menu/menu/view/customer-menu"],
+  [true, "/set-menus/menu/menu/view/customer"],
+])(
+  "Change… and Rename… link to their addresses; Ctrl-click leaves them to the browser; a plain click opens them here (set menu: %s)",
+  async (standaloneSet, tab) => {
+    const { el } = await mount();
+    el.standaloneSet = standaloneSet;
+    const renameLink = page.getByRole("link", { name: "Rename…", exact: true });
+    const left: boolean[] = [];
+    const watch = (event: Event) => {
+      left.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener("click", watch);
+    onTestFinished(() => window.removeEventListener("click", watch));
+    const click = { bubbles: true, composed: true, cancelable: true };
+    for (const [link, words, opened] of [
+      [changeLink(), "venue-default", dialog()],
+      [
+        renameLink,
+        `${defaultStyleId}/edit/rename`,
+        page.getByRole("textbox", { name: "Style name" }),
+      ],
+    ] as const) {
+      await expect.element(link).toHaveAttribute("href", `${tab}/style/${words}`);
+      link.element().dispatchEvent(new MouseEvent("click", { ...click, ctrlKey: true }));
+      await el.updateComplete;
+      expect(opened.query()).toBeNull();
+      await link.click();
+      await expect.element(opened).toBeVisible();
+    }
+    expect(left).toEqual([true, false, true, false]);
+    for (const key of [" ", "{Enter}"]) {
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => modalOf(el)).toBeNull();
+      (changeLink().element() as HTMLElement).focus();
+      await userEvent.keyboard(key);
+      await expect.element(dialog()).toBeVisible();
+    }
+  },
+);
+
+describe("its address", () => {
+  const tab = "/menus/menu/menu/view/customer-menu";
+  const terrace = { ...stored({}, []), id: "terrace", isDefault: false, name: "Terrace" };
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const shown = (name: string) =>
+    page.getByRole("combobox", { name: `Style ${name}`, exact: true });
+  const visit = (path: string) => {
+    history.replaceState(null, "", path);
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back");
+    onTestFinished(() => void vi.restoreAllMocks());
+    return { push, back };
+  };
+
+  it.each(["Cancel", "Escape", "Back"])(
+    "Change… adds one history entry, and %s closes the window",
+    async (leave) => {
+      const { push, back } = visit(tab);
+      await mount({ others: [terrace] });
+      await openEditor();
+      expect(location.pathname).toBe(`${tab}/style/venue-default`);
+      await expect.element(shown("Use venue default")).toBeVisible();
+      if (leave === "Back") history.back();
+      else if (leave === "Escape") await userEvent.keyboard("{Escape}");
+      else await press(leave);
+      await expect.element(dialog()).not.toBeInTheDocument();
+      await expect.poll(() => location.pathname).toBe(tab);
+      expect(push).toHaveBeenCalledOnce();
+      expect(back).toHaveBeenCalledOnce();
+      history.forward();
+      await expect.element(dialog()).toBeVisible();
+    },
+  );
+
+  it.each(["settings", "styles"])(
+    "a fresh address opens that style once the tab's settings and the styles load (%s last)",
+    async (last) => {
+      const { back } = visit(`${tab}/style/terrace`);
+      const read = gate<CustomerMenuStyle>();
+      const { el, getCustomerStyle } = await mount({
+        others: [terrace],
+        disabled: true,
+        getCustomerStyle: () => read.promise,
+      });
+      const steps = [() => (el.disabled = false), () => read.resolve(stored())];
+      if (last === "settings") steps.reverse();
+      steps[0]!();
+      await expect.poll(() => getCustomerStyle.mock.calls.length).toBe(1);
+      await el.updateComplete;
+      expect(dialog().query()).toBeNull();
+      steps[1]!();
+      await expect.element(shown("Terrace")).toBeVisible();
+      expect(getCustomerStyle).toHaveBeenCalledOnce();
+      await press("Cancel");
+      await expect.poll(() => location.pathname).toBe(tab);
+      await expect.element(dialog()).not.toBeInTheDocument();
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a failed read keeps the address, and Try again opens it", async () => {
+    visit(`${tab}/style/terrace`);
+    const getCustomerStyle = vi
+      .fn(async () => stored())
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    await mount({ others: [terrace], getCustomerStyle });
+    await expect.element(dialog()).toBeVisible();
+    expect(location.pathname).toBe(`${tab}/style/terrace`);
+    await press("Try again");
+    await expect.element(shown("Terrace")).toBeVisible();
+    expect(location.pathname).toBe(`${tab}/style/terrace`);
+  });
+
+  it("a style that has gone shows one line and clears the address", async () => {
+    visit(`${tab}/style/gone`);
+    await mount();
+    const line = page.getByRole("alert");
+    await expect.element(line).toBeVisible();
+    expect(line.element()).toHaveProperty("message", "This style is no longer available.");
+    expect(location.pathname).toBe(tab);
+    expect(dialog().query()).toBeNull();
+    await openEditor();
+    expect(line.query()).toBeNull();
+  });
+
+  it("a redraw between Cancel and the address changing does not reopen the window", async () => {
+    const { back } = visit(tab);
+    const { el } = await mount();
+    await openEditor();
+    await expect.element(shown("Use venue default")).toBeVisible();
+    back.mockImplementation(() => {});
+    await press("Cancel");
+    await expect.poll(() => back.mock.calls.length).toBe(1);
+    el.disabled = true;
+    await el.updateComplete;
+    el.disabled = false;
+    await el.updateComplete;
+    expect(location.pathname).toBe(`${tab}/style/venue-default`);
+    expect(modalOf(el)).toBeNull();
+  });
+
+  it("opens here without touching another menu's address", async () => {
+    const other = "/menus/menu/dinner/view/customer-menu/style/terrace";
+    visit(other);
+    await mount({ others: [terrace] });
+    await openEditor();
+    await expect.element(shown("Use venue default")).toBeVisible();
+    await press("Cancel");
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(location.pathname).toBe(other);
+  });
+});
 
 it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
   const { saveCustomerStyle } = await mount({
@@ -168,7 +327,7 @@ it("previews a real uploaded font, keeps it on a bad replacement and discards it
 it("uses the same Spanish term for fonts in the selectors, uploads and licence note", async () => {
   setLocale("es");
   const { el } = await mount();
-  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
   await expect
     .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
     .toBeVisible();
@@ -193,7 +352,7 @@ it.each(["ca-ES-valencia", "gl-ES"] as const)(
   async (locale) => {
     setLocale(locale);
     await mount();
-    await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+    await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
     const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
     await expect.element(save).toBeVisible();
     const button = (save.element().getRootNode() as ShadowRoot).host;
@@ -209,7 +368,7 @@ it("leaves room around the Catalan Style action row when it wraps", async () => 
   });
   await page.viewport(1280, 844);
   const { el } = await mount();
-  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
   await expect
     .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
     .toBeVisible();
@@ -235,7 +394,7 @@ it("shows complete Catalan font labels in the two-column Style dialog", async ()
   await page.viewport(1280, 844);
   const { el } = await mount();
   el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
-  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
   await expect
     .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
     .toBeVisible();
@@ -256,7 +415,7 @@ it.each([1280, 1440])(
     const { el } = await mount({
       getCustomerStyle: async () => stored({ headingFontFile: { hash: "ab".repeat(32), name } }),
     });
-    await page.getByRole("button", { name: "Cambiar…", exact: true }).click();
+    await page.getByRole("link", { name: "Cambiar…", exact: true }).click();
     await expect
       .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
       .toBeVisible();
@@ -277,7 +436,7 @@ it("explains a refused font above the size limit and keeps the saved Spanish sel
   const { el } = await mount({
     getCustomerStyle: async () => stored({ headingFontFile: { hash: "ab".repeat(32), name } }),
   });
-  await page.getByRole("button", { name: "Cambiar…", exact: true }).click();
+  await page.getByRole("link", { name: "Cambiar…", exact: true }).click();
   await expect.element(page.getByRole("dialog")).toBeVisible();
   const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
     "wt-file-input[name=headingFontFile]",
@@ -301,7 +460,7 @@ it.for(["en", "ca-ES"] as const)(
   async (locale) => {
     setLocale(locale);
     const { el } = await mount();
-    await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+    await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
     await expect.element(page.getByRole("dialog")).toBeVisible();
     const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
       "wt-file-input[name=textFontFile]",
@@ -776,7 +935,7 @@ it("joins affected menu names in Galician", async () => {
         { id: "dinner", name: "Dinner" },
       ]),
   });
-  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
   await expect
     .element(page.getByRole("button", { name: t("customer_menu.style.save"), exact: true }))
     .toBeVisible();

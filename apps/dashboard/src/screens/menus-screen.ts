@@ -145,7 +145,13 @@ import {
   ownedSections,
   placesOf,
 } from "./menu-section-address.js";
-import { MenuPatchAddress } from "./menu-window-address.js";
+import {
+  clearCustomerStyle,
+  customerStyleScopes,
+  customerStyleWindow,
+  MenuPatchAddress,
+  namesCustomerStyle,
+} from "./menu-window-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, fieldOf, paramsOf } from "../i18n/codes.js";
 import {
@@ -675,7 +681,10 @@ export class MenusScreen extends LitElement {
   }
 
   navigationScopes(destination: URL): readonly object[] | undefined {
-    return this.#structureAddress.scopes(destination, this.renderRoot);
+    return (
+      customerStyleScopes(destination, this.renderRoot) ??
+      this.#structureAddress.scopes(destination, this.renderRoot)
+    );
   }
 
   override connectedCallback(): void {
@@ -1298,8 +1307,10 @@ export class MenusScreen extends LitElement {
     const addressView = this.#url.read("view");
     const priceFilter = this.#url.read("price-filter");
     const section = this.#url.read("section");
+    const customerStyle = namesCustomerStyle(this.#url);
     if (this.menuId === null) {
       if (
+        customerStyle ||
         addressView !== null ||
         priceFilter !== null ||
         section !== null ||
@@ -1325,6 +1336,7 @@ export class MenusScreen extends LitElement {
       menu &&
       (view !== addressView ||
         this.#structureAddress.needsNormalization ||
+        (customerStyle && view !== "customer-menu") ||
         ((section !== null || this.#structureAddress.editor !== null) && view !== "structure") ||
         (priceFilter !== null && !clashes))
     )
@@ -1333,6 +1345,7 @@ export class MenusScreen extends LitElement {
           view,
           section: view === "structure" ? section : null,
           "price-filter": clashes ? priceFilter : null,
+          ...(view === "customer-menu" ? {} : clearCustomerStyle),
           ...this.#structureAddress.fields(view === "structure"),
         },
         true,
@@ -1436,7 +1449,8 @@ export class MenusScreen extends LitElement {
 
   blocksNavigation(): true | undefined {
     const patch = this.renderRoot.querySelector("dashboard-menu-patch-dialog");
-    return (this.menuForm?.id && this.busy) || patch?.sending ? true : undefined;
+    const style = customerStyleWindow(this.renderRoot);
+    return (this.menuForm?.id && this.busy) || patch?.sending || style?.saving ? true : undefined;
   }
 
   #closeMenuForm(): void {

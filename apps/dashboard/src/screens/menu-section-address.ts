@@ -6,6 +6,7 @@ import {
 } from "@waitron/ui";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 import type { MenuStructureDraft } from "../widgets/menu-structure-draft.js";
+import { clearCustomerStyle } from "./menu-window-address.js";
 import {
   ProductVariantAddress,
   variantEditor,
@@ -32,6 +33,7 @@ export const clearStructureAddress = {
   "price-filter": null,
   patch: null,
   "patch-item": null,
+  ...clearCustomerStyle,
   ...clearEditors,
 };
 

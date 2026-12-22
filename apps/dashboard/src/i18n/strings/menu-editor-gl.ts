@@ -209,6 +209,7 @@ export const galicianMenuEditor = {
   "customer_menu.style.open": "Estilo",
   "customer_menu.style.change": "Cambia…",
   "customer_menu.style.heading": "Estilo da carta para a clientela",
+  "customer_menu.style.unavailable": "Este estilo xa non está dispoñible.",
   "customer_menu.style.load_error": "Non se puido cargar o estilo da carta para a clientela.",
   "customer_menu.style.headingFont": "Tipo de letra dos títulos",
   "customer_menu.style.textFont": "Tipo de letra do texto",

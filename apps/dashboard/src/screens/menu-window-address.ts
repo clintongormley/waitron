@@ -1,9 +1,38 @@
 import { DialogEntryHistory, navigationGuardFor, type UrlStateController } from "@waitron/ui";
 import type { MenuSummary } from "../api/menu-api.js";
-import { menuPatchPath } from "../navigation.js";
+import { menuPatchPath, venueDefaultStyle } from "../navigation.js";
+import type { MenuCustomerStyleDialog } from "../widgets/menu-customer-style-dialog.js";
+import { childNavigationScopes, withoutChild } from "./child-editor-address.js";
 
 const patchKey = "patch";
 const itemKey = "patch-item";
+
+const styleKey = "style";
+const styleEditKey = "style-edit";
+const styleWords = ["style", "edit"];
+export const clearCustomerStyle = { [styleKey]: null, [styleEditKey]: null };
+
+export function namesCustomerStyle(url: UrlStateController): boolean {
+  return Object.keys(clearCustomerStyle).some((key) => url.read(key) !== null);
+}
+
+/** Clears the words in place, which asks nothing about unsaved work. */
+export function dropCustomerStyle(url: UrlStateController): void {
+  const guard = navigationGuardFor(window);
+  if (!guard) return void url.write(clearCustomerStyle, true);
+  const address = new URL(guard.href);
+  address.pathname = withoutChild(address.pathname, ...styleWords);
+  guard.rewrite(address);
+}
+
+export function customerStyleWindow(root: ParentNode) {
+  return root.querySelector<MenuCustomerStyleDialog>("dashboard-menu-customer-style-dialog");
+}
+
+/** What leaving asks about when only the style window's words change. */
+export function customerStyleScopes(destination: URL, root: ParentNode) {
+  return childNavigationScopes(destination, styleWords, () => customerStyleWindow(root));
+}
 
 interface PatchRestored {
   menu: { id: string; name: string } | null;
@@ -73,5 +102,76 @@ export class MenuPatchItemAddress {
     next.pathname = menuPatchPath(menuId, item ?? undefined);
     if (guard) guard.rewrite(next);
     else history.replaceState(history.state, "", next);
+  }
+}
+
+export interface CustomerStyleTarget {
+  /** Null for the venue default. */
+  styleId: string | null;
+  rename: boolean;
+}
+
+/** The style open in the Customer menu style window, on Menus and on Set menus. Every change is
+ * left out while the address is not this menu's Customer menu tab. */
+export class CustomerStyleAddress {
+  readonly #history: DialogEntryHistory;
+  /** The words last acted on, so a redraw before Close has changed the address does not reopen. */
+  #seen: string | null = null;
+
+  constructor(
+    private readonly url: UrlStateController,
+    private readonly menuId: () => string,
+    private readonly check: () => void,
+  ) {
+    this.#history = new DialogEntryHistory(url, styleKey);
+  }
+
+  get #here(): boolean {
+    const set = this.url.read("dashboard") === "set-menus";
+    return (
+      this.url.read(set ? "setMenu" : "menu") === this.menuId() &&
+      this.url.read("view") === (set ? "customer" : "customer-menu")
+    );
+  }
+
+  read(): CustomerStyleTarget | null {
+    const style = this.#here ? this.url.read(styleKey) : null;
+    if (style === null) return null;
+    return {
+      styleId: style === venueDefaultStyle ? null : style,
+      rename: this.url.read(styleEditKey) === "rename",
+    };
+  }
+
+  open(styleId: string | null): boolean {
+    if (!this.#here) return false;
+    this.#seen = null;
+    void this.#history.push(styleId ?? venueDefaultStyle, [styleEditKey]);
+    this.check();
+    return true;
+  }
+
+  /** Follows the window within its own history entry. */
+  show({ styleId, rename }: CustomerStyleTarget): void {
+    if (this.read() === null) return;
+    void this.#history.writeStep(
+      styleId ?? venueDefaultStyle,
+      { [styleEditKey]: rename ? "rename" : null },
+      { replace: true },
+    );
+  }
+
+  close(): void {
+    const target = this.read();
+    if (target) void this.#history.close(target.styleId ?? venueDefaultStyle, [styleEditKey]);
+  }
+
+  /** undefined leaves the window as it is, null closes it. */
+  restore(ready: boolean): CustomerStyleTarget | null | undefined {
+    const target = this.read();
+    const words = target && JSON.stringify(target);
+    if (words === this.#seen || (target && !ready)) return undefined;
+    this.#seen = words;
+    return target;
   }
 }

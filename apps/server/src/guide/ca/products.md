@@ -529,6 +529,8 @@ Fes servir **Canvia el nom…** per canviar el nom de l’estil seleccionat. Aba
 quines cartes el començaran a fer servir. Per eliminar un estil que fa servir una carta, desa primer un altre estil en
 aquesta carta. Per eliminar l’estil per defecte del local, fes primer que un altre estil sigui el per defecte.
 
+Fes Ctrl+clic a **Canvia…** o **Canvia el nom…** (Ordre+clic en un Mac) per obrir l’estil en una pestanya nova.
+
 A la previsualització de la carta per als clients, tria **Ordinador** per a una vista més ampla o **Mòbil** per revisar la llista.
 En un mòbil, desplaça la previsualització **Ordinador** cap als costats per veure tota l’amplada de la carta.
 Fes servir **Idioma** per comprovar el text de cada idioma que ofereixes. **Cerca plats** troba plats

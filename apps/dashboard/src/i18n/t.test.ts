@@ -676,6 +676,16 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "This style is no longer available."],
+  ["es-ES", "Este estilo ya no está disponible."],
+  ["ca-ES", "Aquest estil ja no està disponible."],
+  ["ca-ES-valencia", "Este estil ja no està disponible."],
+  ["gl-ES", "Este estilo xa non está dispoñible."],
+])("says a customer menu style has gone in %s", (locale, sentence) => {
+  expect(t("customer_menu.style.unavailable", locale)).toBe(sentence);
+});
+
+it.each([
   ["en-GB", "Search"],
   ["es-ES", "Buscar"],
 ])("labels the Home preview search simply in %s", (locale, label) => {

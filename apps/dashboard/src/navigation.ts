@@ -1,7 +1,14 @@
 import type { StringKey } from "./i18n/strings.js";
-import { encodePathSegment, type UrlPathConfig } from "@waitron/ui";
+import { encodePathSegment, leftToBrowser, type UrlPathConfig } from "@waitron/ui";
 
-export { leftToBrowser } from "@waitron/ui";
+export { leftToBrowser };
+
+/** A link's `click`: a plain click opens it with `open`, anything else is the browser's. */
+export const openHere = (open: () => void) => (event: MouseEvent) => {
+  if (leftToBrowser(event)) return;
+  event.preventDefault();
+  open();
+};
 
 export function menuClashesAddress(menuId: string): string {
   return `/menus/menu/${encodeURIComponent(menuId)}/view/structure/filter/clashes`;
@@ -15,6 +22,23 @@ export function menuPatchPath(menuId: string, itemKey?: string): string {
 
 export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
+}
+
+export const venueDefaultStyle = "venue-default";
+
+/** `styleId` is null for the venue default. */
+export function customerStylePath(
+  dashboard: "menus" | "set-menus",
+  menuId: string,
+  styleId: string | null,
+  rename = false,
+): string {
+  const tab =
+    dashboard === "menus"
+      ? `/menus/menu/${encodePathSegment(menuId)}/view/customer-menu`
+      : `${setMenuAddress(menuId)}/view/customer`;
+  const style = `${tab}/style/${encodePathSegment(styleId ?? venueDefaultStyle)}`;
+  return rename ? `${style}/edit/rename` : style;
 }
 
 export const dishVariantsEditor = "variants";
@@ -180,6 +204,8 @@ export const dashboardPath: UrlPathConfig = {
       "patch-item": "item",
       menu: "menu",
       view: "view",
+      style: "style",
+      "style-edit": "edit",
       section: "section",
       "price-filter": "filter",
       "edit-section": "edit-section",
@@ -188,7 +214,13 @@ export const dashboardPath: UrlPathConfig = {
       "product-field": "product-field",
       "edit-variant": "edit-variant",
     },
-    "set-menus": { setMenu: "menu", view: "view", [dishVariantsEditor]: dishVariantsEditor },
+    "set-menus": {
+      setMenu: "menu",
+      view: "view",
+      style: "style",
+      "style-edit": "edit",
+      [dishVariantsEditor]: dishVariantsEditor,
+    },
     units: { view: "view", unit: "unit" },
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },

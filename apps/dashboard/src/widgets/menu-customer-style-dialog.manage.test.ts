@@ -1,10 +1,10 @@
-import { registerIcons } from "@waitron/ui";
+import { NavigationGuard, registerIcons } from "@waitron/ui";
 import type {
   CustomerMenuAppearance,
   CustomerMenuStyle,
   CustomerMenuStyleCommand,
 } from "@waitron/shared";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -41,6 +41,7 @@ async function mount(
     styles?: CustomerMenuStyle[];
     manage?: (styleId: string, command: CustomerMenuStyleCommand) => Promise<CustomerMenuStyle[]>;
     save?: MenuApi["saveCustomerStyle"];
+    opened?: boolean;
   } = {},
 ) {
   const styleId = options.styleId === undefined ? "terrace" : options.styleId;
@@ -79,9 +80,11 @@ async function mount(
   el.addEventListener("customer-style-default-changed", (event) =>
     defaultChanged((event as CustomEvent<CustomerMenuAppearance>).detail),
   );
-  const button = page.getByRole("button", { name: "Change…", exact: true });
-  await expect.element(button).toBeEnabled();
-  await button.click();
+  const change = page.getByRole("link", { name: "Change…", exact: true });
+  if (!options.opened) {
+    await expect.element(change).toHaveAttribute("href");
+    await change.click();
+  }
   await expect.element(dialog()).toBeVisible();
   return { el, manageCustomerStyle, saveCustomerStyle, changed, defaultChanged };
 }
@@ -97,6 +100,7 @@ const deleteCancel = (el: MenuCustomerStyleDialog) =>
       .shadowRoot!.querySelector("button")!,
   );
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const renameLink = () => page.getByRole("link", { name: "Rename…", exact: true });
 const styleChoice = (current: string) =>
   page.getByRole("combobox", { name: `Style ${current}`, exact: true });
 const nameField = () => page.getByRole("textbox", { name: "Style name", exact: true });
@@ -107,6 +111,86 @@ const focusedIn = (el: MenuCustomerStyleDialog) => {
   return field?.getAttribute("name") ?? field?.hasAttribute("data-style-cancel");
 };
 
+const tab = "/menus/menu/menu/view/customer-menu";
+const visit = (path: string) => {
+  history.replaceState(null, "", path);
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  return push;
+};
+
+describe("its address", () => {
+  const choose = async (from: string, to: string) => {
+    await styleChoice(from).click();
+    await page.getByRole("option", { name: to, exact: true }).click();
+  };
+
+  it.each([
+    [false, "Use venue default", "Terrace", "terrace", "venue-default", "default"],
+    [true, "Use venue default", "Terrace", "terrace", "venue-default", "default"],
+    [false, "Terrace", "Use venue default", null, "terrace", "terrace"],
+    [true, "Terrace", "Use venue default", null, "terrace", "terrace"],
+  ] as const)(
+    "Rename…, its Cancel and its Save, and choosing another style, change the address, add no entry and keep the choice (navigation guard: %s, chosen: %s)",
+    async (guarded, chosen, from, styleId, words, id) => {
+      const push = visit(tab);
+      const leave = { isDirty: () => false, request: async () => "proceeded" as const };
+      const guard = guarded ? new NavigationGuard(window, leave) : undefined;
+      onTestFinished(() => guard?.dispose());
+      const { el } = await mount({ styleId, manage: async () => [venueDefault(), terrace] });
+      const at = (words: string) =>
+        expect.poll(() => location.pathname).toBe(`${tab}/style/${words}`);
+      await choose(from, chosen);
+      await at(words);
+      for (const end of ["Cancel", "Rename"]) {
+        const address = `${id}/edit/rename`;
+        await expect.element(renameLink()).toHaveAttribute("href", `${tab}/style/${address}`);
+        await renameLink().click();
+        await at(address);
+        history.back();
+        await expect.element(dialog()).not.toBeInTheDocument();
+        history.forward();
+        await expect.element(nameField()).toBeVisible();
+        el.parentElement!.append(el); // Reads the styles again.
+        await nameField().fill("Garden");
+        await button(end).click();
+        await expect.element(styleChoice(chosen)).toBeVisible();
+        await at(words);
+      }
+      expect(push).toHaveBeenCalledOnce();
+      await button("Cancel").click();
+      await expect.poll(() => location.pathname).toBe(tab);
+      history.forward();
+      await expect.element(dialog()).toBeVisible();
+    },
+  );
+
+  it.each([true, false])("fresh Rename keeps its own style (default: %s)", async (isDefault) => {
+    visit(`${tab}/style/default/edit/rename`);
+    const other = { ...terrace, isDefault: !isDefault };
+    const styles = [{ ...venueDefault(), isDefault }, other];
+    const { el } = await mount({ styleId: isDefault ? "default" : null, opened: true, styles });
+    await expect.element(nameField()).toHaveValue("Default");
+    await button("Cancel").click();
+    await expect.element(styleChoice("Default")).toBeVisible();
+    expect(location.pathname).toBe(`${tab}/style/default`);
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
+  });
+
+  it("Forward to Rename shows Try again when the styles cannot be read, then the name", async () => {
+    visit(tab);
+    const { el } = await mount();
+    await renameLink().click();
+    await expect.element(nameField()).toBeVisible();
+    history.back();
+    await expect.element(dialog()).not.toBeInTheDocument();
+    vi.spyOn(el.readApi, "getCustomerStyles").mockRejectedValueOnce({ code: "connection.failed" });
+    history.forward();
+    await button("Try again").click();
+    await expect.element(nameField()).toHaveValue("Terrace");
+  });
+});
+
 it("renames the chosen style once its name changes, and stays on it", async () => {
   const { el, manageCustomerStyle } = await mount({
     manage: async (_styleId, command) => [
@@ -114,7 +198,7 @@ it("renames the chosen style once its name changes, and stays on it", async () =
       { ...terrace, name: (command as { name: string }).name },
     ],
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await expect.element(nameField()).toHaveValue("Terrace");
   expect(focusedIn(el)).toBe("name");
   await expect.element(button("Rename")).toBeDisabled();
@@ -136,7 +220,7 @@ it("shows a rename refusal about the name beside the name field and keeps the ty
       throw { code: "customer_menu.style_name_taken", params: { field: "name" } };
     },
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await nameField().fill("Default");
   await button("Rename").click();
   await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
@@ -151,7 +235,7 @@ it("shows a rename refusal that names no field at the bottom", async () => {
       throw { code: "connection.failed" };
     },
   });
-  await button("Rename…").click();
+  await renameLink().click();
   await nameField().fill("Garden");
   await button("Rename").click();
   await vi.waitFor(async () => expect(await messageOf(el)).toBe(codeMessage("connection.failed")));
@@ -159,13 +243,15 @@ it("shows a rename refusal that names no field at the bottom", async () => {
   await expect.element(button("Rename")).toBeEnabled();
 });
 
-it("asks before deleting another style, then deletes it and returns to this menu's style", async () => {
+it("asks before deleting another style, then deletes it and returns to this menu's style and its address", async () => {
+  const push = visit(tab);
   const { el, manageCustomerStyle } = await mount({
     styleId: null,
     manage: async () => [venueDefault()],
   });
   await styleChoice("Use venue default").click();
   await page.getByRole("option", { name: "Terrace", exact: true }).click();
+  await expect.poll(() => location.pathname).toBe(`${tab}/style/terrace`);
   await button("Delete…").click();
   expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
   await expect.element(deleteDialog()).toBeVisible();
@@ -183,6 +269,9 @@ it("asks before deleting another style, then deletes it and returns to this menu
   expect(manageCustomerStyle).toHaveBeenCalledExactlyOnceWith("menu", "terrace", {
     action: "delete",
   });
+  expect(location.pathname).toBe(`${tab}/style/venue-default`);
+  expect(push).toHaveBeenCalledOnce();
+  expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
   await styleChoice("Use venue default").click();
   await expect
     .element(page.getByRole("option", { name: "Use venue default", exact: true }))

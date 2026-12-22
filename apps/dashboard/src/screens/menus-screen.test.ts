@@ -9309,7 +9309,7 @@ describe("patching the live menu", () => {
       expect(dialog(el).menuId).toBe("");
     });
 
-    const words = "/patch/menu-lunch/item/offer%3Ami-burger";
+    const words = "/patch/menu-lunch/item/offer%3Ami-burger/style/terrace/edit/rename";
     it.each<[string, string, (el: MenusScreen) => Promise<void>, string]>([
       [
         "opening a menu",

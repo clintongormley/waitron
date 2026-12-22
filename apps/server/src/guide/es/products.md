@@ -572,6 +572,8 @@ Usa **Cambiar nombre…** para cambiar el nombre del estilo elegido. Antes de co
 que quieres eliminar, guarda antes otro estilo en esa carta. Para eliminar el predeterminado,
 elige primero otro como predeterminado.
 
+Para abrir el estilo en una pestaña nueva, mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en **Cambiar…** o **Cambiar nombre…**.
+
 En la vista previa para clientes, elige **Ordenador** para ver la carta más ancha o **Móvil** para
 revisar la lista. En el móvil, desplaza la vista **Ordenador** hacia los
 lados para ver todo el ancho de la carta. En **Idioma** puedes revisar el texto en cada idioma

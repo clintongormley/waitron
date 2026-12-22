@@ -20,7 +20,6 @@ The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) gives the 
 
 - **My hours** day rows in Week and Month, and **Fix my hours** from a day or question.
 - **Themes** → **Rename**.
-- **Change** and **Rename** for saved customer styles.
 
 [spec](../superpowers/specs/2026-12-04-items-open-as-links-design.md).
 

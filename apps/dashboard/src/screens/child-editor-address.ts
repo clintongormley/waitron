@@ -9,10 +9,10 @@ function currentAddress(): URL {
   return new URL(navigationGuardFor(window)?.href ?? location.href);
 }
 
-function withoutChild(pathname: string, childKey: string): string {
+export function withoutChild(pathname: string, ...childKeys: string[]): string {
   const parts = pathname.split("/");
   for (let index = parts.length - 2; index >= 2; index--) {
-    if (index % 2 === 0 && parts[index] === childKey) parts.splice(index, 2);
+    if (index % 2 === 0 && childKeys.includes(parts[index]!)) parts.splice(index, 2);
   }
   return parts.join("/");
 }
@@ -72,18 +72,20 @@ export class ChildEditorAddress {
   }
 }
 
+/** `childKeys` are the words as the address writes them. */
 export function childNavigationScopes(
   destination: URL,
-  childKey: string,
+  childKeys: string | readonly string[],
   findForm: () => (HTMLElement & { open: boolean }) | null | undefined,
 ): readonly object[] | undefined {
+  const keys = [childKeys].flat();
   const current = currentAddress();
   if (
     destination.origin !== current.origin ||
     destination.search !== current.search ||
     destination.hash !== current.hash ||
     destination.pathname === current.pathname ||
-    withoutChild(destination.pathname, childKey) !== withoutChild(current.pathname, childKey)
+    withoutChild(destination.pathname, ...keys) !== withoutChild(current.pathname, ...keys)
   )
     return undefined;
   const form = findForm();

@@ -9,6 +9,7 @@ import {
   dashboardPath,
   productsPath,
   menuPatchPath,
+  customerStylePath,
   setMenuVariantsPath,
   dishVariantsEditor,
 } from "./navigation.js";
@@ -231,6 +232,29 @@ it.each([
   url.write({ dashboard: "menus" }, true);
   expect(location.pathname).toBe(address);
 });
+
+it.each([
+  ["menus", "/menus/menu/a%2Fb/view/customer-menu"],
+  ["set-menus", "/set-menus/menu/a%2Fb/view/customer"],
+] as const)(
+  "a customer style address survives a round trip on %s, with and without Rename",
+  (dashboard, tab) => {
+    expect(customerStylePath(dashboard, "a/b", null)).toBe(`${tab}/style/venue-default`);
+    for (const rename of [false, true]) {
+      const address = `${tab}/style/c%2Fd${rename ? "/edit/rename" : ""}`;
+      expect(customerStylePath(dashboard, "a/b", "c/d", rename)).toBe(address);
+      history.replaceState(null, "", address);
+      const host = new NavigationHost();
+      hosts.push(host);
+      const url = new UrlStateController(host, () => {}, dashboardPath);
+      document.body.append(host);
+      expect(url.read("style")).toBe("c/d");
+      expect(url.read("style-edit")).toBe(rename ? "rename" : null);
+      url.write({ dashboard }, true);
+      expect(location.pathname).toBe(address);
+    }
+  },
+);
 
 it("a set menu's variants address survives a round trip", () => {
   const address = setMenuVariantsPath("lunch special", "wine/item");
