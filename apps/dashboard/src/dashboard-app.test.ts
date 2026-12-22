@@ -14064,7 +14064,7 @@ describe("the setup recovery pack at sign-in", () => {
   }
 
   it.each(["waiting", "shown"])("keeps a %s offer out of the next account", async (phase) => {
-    const reply = Promise.withResolvers<{ pending: boolean }>();
+    const reply = deferred<{ pending: boolean }>();
     const { api, el, dialog } = await enter(phase === "waiting" ? reply.promise : true);
     expect(api.getSetupPackPending).toHaveBeenCalledOnce();
     if (phase === "shown") {
