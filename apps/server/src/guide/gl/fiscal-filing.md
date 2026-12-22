@@ -60,11 +60,11 @@ a nome do mesmo cliente.
 Só un administrador pode enviar estas correccións. Desde o propio caso podes iniciar sesión
 como administrador. O servidor envía o documento por correo electrónico ou imprímeo
 automaticamente. En **Avisos** verás se non se puido enviar a substitución, se fallou o correo
-ou a impresión ou se está á espera dunha impresora apagada. Para imprimila na caixa, ábrea
+ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Para imprimila nun punto de venda, ábrea
 en **Busca unha conta ou tícket**. Se é dunha factura completa, tamén podes enviala á
 impresora de oficina ou por correo electrónico.
 
-Se a factura simplificada rexeitada é o aboamento que se emitiu ao converter un tícket en
+Se a factura simplificada rexeitada é o abono que se emitiu ao converter un tícket en
 factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket
 como a factura completa. Se tamén rexeitou a factura completa, primeiro hai que corrixila.
 Se Waitron non pode corrixila, a asesoría fiscal decide que emitir.

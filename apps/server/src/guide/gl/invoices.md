@@ -84,6 +84,6 @@ en cada venda.
 
 Para indicar a marxe, abre o departamento en **Departamentos e zonas** e cobre **Marxe estimada**
 na lapela **Detalles**. É o que queda do prezo sen IVE tras descontar os ingredientes e a
-preparación, incluído o tempo do persoal. Serve para valorar as invitacións. A folla de cálculo
+preparación, incluído o tempo do persoal. Serve para valorar o que ofreces de balde. A folla de cálculo
 usa as marxes gardadas no momento da descarga. Se cambias unha marxe, tamén cambian as estimacións
 de períodos anteriores.

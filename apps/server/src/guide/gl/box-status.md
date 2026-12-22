@@ -92,7 +92,7 @@ Cando todo vai ben, ves o seguinte.
 - **Espazo no disco** indica o espazo libre e o total, e canto ocupan a base de datos, as copias
   gardadas no servidor, os rexistros de actividade e o resto do disco. O resto inclúe uns 8 MB
   que o servidor reserva para poder arrancar e eliminar o que xa non precisa co disco cheo.
-  Se usa ese espazo ao arrancar, as caixas seguen paradas ata que quedan uns 24 MB libres e
+  Se usa ese espazo ao arrancar, os puntos de venda seguen parados ata que quedan uns 24 MB libres e
   o servidor volve reservar os 8 MB.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
@@ -210,7 +210,7 @@ das copias e as copias gardadas.
 
 Antes de cada copia, se queda pouco espazo, o servidor pode eliminar as copias máis antigas dese disco
 para facer sitio. Nunca elimina a máis recente dun cartafol, as anteriores á última restauración ou
-configuración desde cero nin as do almacenamento externo. Se aínda falta espazo, non se fai a copia
+configuración desde cero nin as do almacenamento fóra do servidor. Se aínda falta espazo, non se fai a copia
 e a campá indica canto espazo precisa. Coas copias activadas, cando quedan menos duns 2 GB libres
 o servidor tamén elimina as máis antigas dese disco, cos mesmos límites, ata deixar uns 2,5 GB libres.
 Se arranca co disco cheo, pode eliminalas do mesmo xeito para poder arrancar. Unha vez en marcha,
@@ -234,11 +234,11 @@ Conserva a base de datos, a chave de cifrado e as copias gardadas.
 Co disco cheo, os dispositivos do punto de venda en servizo amosan **Disco cheo. Waitron non pode funcionar.**
 En Estado do servidor, **Vendas** e **Espazo no disco** póñense en vermello.
 
-Se ves a ventá vermella no panel, escolle **Abre Estado do servidor**. Se ves **Inicia sesión como responsable**,
+Se ves a xanela vermella no panel, escolle **Abre Estado do servidor**. Se ves **Inicia sesión como responsable**,
 preme aí para abrir o inicio de sesión de responsable. Durante a parada tamén podes abrir
 **Comproba os pagamentos con tarxeta**. Abre primeiro Estado do servidor e escolle a opción no menú.
 
-Preme **Libera** para liberar espazo. En canto hai espazo abondo, as caixas volven gardar datos
+Preme **Libera** para liberar espazo. En canto hai espazo abondo, os puntos de venda volven gardar datos
 por si soas. Ninguén ten que reiniciar nada.
 
 Ao premer **Libera**, a páxina e a campá de avisos do mesmo panel consultan decontado o servidor.
@@ -252,7 +252,7 @@ Ao reinstalar, o servidor empeza de cero e perdes o contido a menos que restaure
 
 ## Reinicia o servidor {#restart}
 
-**Reinicia o servidor** reinicia Waitron sen apagar o servidor. Todas as caixas deixan de vender
+**Reinicia o servidor** reinicia Waitron sen apagar o servidor. Todos os puntos de venda deixan de vender
 ata que Waitron arranca de novo. Por iso a páxina pide confirmación. Escolle **Reinicia** para
 continuar ou **Detén** para deixalo como está. Úsao cando o pida un aviso. A páxina actualízase
 soa cando volve responder o servidor.
@@ -265,21 +265,21 @@ supervisada, dálle tempo para volver abrir coa versión anterior.
 ## Axusta o reloxo desde o teu dispositivo {#clock-own-device}
 
 Co permiso **Xestiona servidores**, que ten o administrador de xeito predeterminado, podes axustar
-o reloxo desde o teu dispositivo ou aprobar a hora nunha caixa. O persoal tamén pode confirmala
-nunha caixa mentres o arranque agarda pola hora.
+o reloxo desde o teu dispositivo ou aprobar a hora nun punto de venda. O persoal tamén pode confirmala
+nun punto de venda mentres o arranque agarda pola hora.
 
-Se o reloxo marca unha data anterior ao 28 de outubro de 2024, as caixas indican que non se poden
+Se o reloxo marca unha data anterior ao 28 de outubro de 2024, os puntos de venda indican que non se poden
 rexistrar vendas porque a hora do servidor é incorrecta. A campá tamén avisa e amosa a data que
 marca o reloxo. Nese caso non se pode confirmar a hora. Hai que corrixila. Se funciona o
 [servizo de hora](box-status.md#clock-service), corrixiraa en canto contacte cun servidor de hora
 por internet. Ata entón, ou se o servizo non funciona, escolle **Compara coa hora deste dispositivo**
-na fila **Reloxo** ou axusta a hora desde unha caixa durante o [arranque](box-status.md#clock-at-start).
+na fila **Reloxo** ou axusta a hora desde un punto de venda durante o [arranque](box-status.md#clock-at-start).
 Se non tes o permiso **Xestiona servidores**, escolle **Inicia sesión como administrador**.
-Primeiro péchase a túa sesión. A comprobación abre unha ventá coa hora do servidor e a do teu dispositivo.
+Primeiro péchase a túa sesión. A comprobación abre unha xanela coa hora do servidor e a do teu dispositivo.
 
-- Se a diferenza supera o minuto e o servidor pode axustar o reloxo, a ventá pregunta **O reloxo do servidor
+- Se a diferenza supera o minuto e o servidor pode axustar o reloxo, a xanela pregunta **O reloxo do servidor
   marca … O teu dispositivo marca … Queres usar a hora do teu dispositivo?** Preme **Usa esta hora**.
-  O servidor adopta a hora do dispositivo e retómanse os cobramentos. A ventá indica **O reloxo do servidor
+  O servidor adopta a hora do dispositivo e retómanse os cobramentos. A xanela indica **O reloxo do servidor
   xa está en hora.** O servidor só pode axustar así o reloxo cando non se sincroniza por internet.
 - Noutro caso indica **O servidor non puido comprobar que a diferenza entre o seu reloxo e o deste
   dispositivo sexa como máximo dun minuto.** Só podes escoller **Pecha**. Polo tempo que tarda a resposta,
@@ -288,15 +288,15 @@ Primeiro péchase a túa sesión. A comprobación abre unha ventá coa hora do s
   non responde, a mensaxe indica que non se pode corrixir a hora ata que responda.
 
 Axustar o reloxo pode pechar a túa sesión no panel. Se o reloxo adianta ou atrasa máis de media hora,
-péchanse todas as sesións do panel que estaban en uso xusto antes. A ventá engade **Volve iniciar sesión
+péchanse todas as sesións do panel que estaban en uso xusto antes. A xanela engade **Volve iniciar sesión
 para continuar.** Se adianta menos, o tempo que pode quedar aberta unha sesión inactiva redúcese
 na mesma medida. Se atrasa menos, as sesións seguen abertas. Os dispositivos do punto de venda manteñen a sesión.
 
-Se o servidor rexeita o axuste, a ventá explica o motivo enriba dos botóns. Por exemplo, se non responde
+Se o servidor rexeita o axuste, a xanela explica o motivo enriba dos botóns. Por exemplo, se non responde
 o compoñente que axusta o reloxo, indica **Este servidor non pode poñer en hora o seu reloxo porque
 o servizo que o axusta non responde. Se ten conexión a internet, é posible que o servizo de hora aínda
 corrixa o reloxo por si só.** Se o reloxo cambiou durante a comprobación ou o servidor aínda non rematara
-de gardar o cambio anterior, pecha a ventá e volve comprobar a hora.
+de gardar o cambio anterior, pecha a xanela e volve comprobar a hora.
 
 O servidor confía na hora do teu dispositivo. Comproba antes que o móbil ou o ordenador teñan a hora
 correcta. Por iso nunca funciona desde a pantalla do propio servidor. Verás **Esta pantalla é do propio
@@ -312,7 +312,7 @@ co disco cheo, e reinicia antes de gardalo, non hai aviso nin correo dese cambio
 ## Xusto despois do arranque {#clock-at-start}
 
 Se ao arrancar hai dúbidas sobre a hora e o servidor non pode confirmala por si só, calquera persoa
-do persoal pode axustala ou confirmala nunha caixa sen ter que agardar por un administrador.
+do persoal pode axustala ou confirmala nun punto de venda sen ter que agardar por un administrador.
 Un reinicio tamén conta como arranque, xa sexa tras un corte de luz, unha actualización, ao premer
 **Reinicia o servidor** ou ao reinicialo á man.
 
@@ -322,24 +322,24 @@ por si só, aparece **Comproba a hora** ao final da liña vermella do reloxo en 
 do punto de venda con sesión aberta, fóra das páxinas de fichaxe e asistencia. Se o reloxo marca unha
 data anterior ao 28 de outubro de 2024 ou o servidor non envía rexistros á Axencia Tributaria, o botón
 aparece na seguinte comprobación, nuns 15 segundos. Calquera persoa do persoal con sesión aberta pode
-premelo. A [guía de avisos do Punto de venda](till-notices.md#notices) explica que ves na ventá e que fai cada botón.
+premelo. A [guía de avisos do Punto de venda](till-notices.md#notices) explica que ves na xanela e que fai cada botón.
 
-A caixa envía a súa hora. Se a diferenza supera o minuto, **Este dispositivo** pon o reloxo do servidor
-á hora da caixa. **O servidor** mantén a hora do servidor independentemente da da caixa mentres agarda
+O punto de venda envía a súa hora. Se a diferenza supera o minuto, **Este dispositivo** pon o reloxo do servidor
+á hora do punto de venda. **O servidor** mantén a hora do servidor independentemente da do punto de venda mentres agarda
 pola confirmación e os cobramentos non estean parados tamén por unha data anterior ao 28 de outubro de 2024.
-Nos demais casos, **O servidor** pide corrixir a hora da caixa. Se a diferenza non supera o minuto,
+Nos demais casos, **O servidor** pide corrixir a hora do punto de venda. Se a diferenza non supera o minuto,
 **Si** mantén a hora do servidor. Cando o servidor axusta o reloxo, a campá e o correo identifican a persoa
-e a caixa. Se usas a hora da caixa, as lecturas doutros dispositivos non impiden o axuste.
+e o punto de venda. Se usas a hora do punto de venda, as lecturas doutros dispositivos non impiden o axuste.
 
 O arranque remata en canto o servidor comproba que o reloxo xa non impide cobrar. A partir de aí,
-unha vez confirmada a hora por internet, o persoal xa non pode axustala desde unha caixa ata que
+unha vez confirmada a hora por internet, o persoal xa non pode axustala desde un punto de venda ata que
 o reloxo cambie de golpe ou a Axencia Tributaria rexeite unha venda con data futura e o servidor
 volva agardar pola hora.
 
 ## Cando os cobramentos agardan pola hora do servidor {#clock-waiting}
 
 Tras o arranque, o servidor non acepta pagamentos ata que se confirme a hora. Os pedidos seguen chegando
-ao posto. A fila **Reloxo** indica que o servidor agarda a que se conecten dispositivos coa mesma hora,
+á estación. A fila **Reloxo** indica que o servidor agarda a que se conecten dispositivos coa mesma hora,
 amosa a data e a hora do servidor e aparece un aviso na campá. Se o reloxo adianta ou atrasa de golpe
 máis dun minuto sen estar sincronizado por internet, o servidor tamén agarda. En **Reloxo** ves
 **A hora do servidor cambiou de golpe**. Podes confirmar a hora do mesmo xeito.
@@ -347,7 +347,7 @@ máis dun minuto sen estar sincronizado por internet, o servidor tamén agarda. 
 O servidor tamén agarda se a Axencia Tributaria rexeita unha venda con data futura cando o reloxo non
 se sincroniza por internet. En **Reloxo** ves **A Axencia Tributaria rexeitou unha venda**.
 Neste caso non abonda con que a hora dos dispositivos coincida. Confirma ou corrixe a hora nesta páxina
-ou usa **Comproba a hora** nunha caixa.
+ou usa **Comproba a hora** nun punto de venda.
 
 Se **Reloxo** indica **O novo produtor do programa precisa unha nova instalación fiscal**, tampouco
 abonda con que coincidan os dispositivos. Confirma ou corrixe a hora do mesmo xeito.
@@ -361,7 +361,7 @@ Co permiso **Xestiona servidores** podes confirmala antes nesta páxina.
 
 - Se a data e a hora da fila **Reloxo** son correctas, preme **A data e a hora son correctas**.
 - Tamén podes premer **Compara coa hora deste dispositivo**. Se a diferenza non supera o minuto,
-  confírmase a hora do servidor. Se é maior e o servidor pode axustar o reloxo, a ventá ofrece
+  confírmase a hora do servidor. Se é maior e o servidor pode axustar o reloxo, a xanela ofrece
   **Usa esta hora** para adoptar a hora do dispositivo e confirmala.
 
 Se o compoñente que le a hora por internet non responde, **Reloxo** indícao. O servidor agarda así
@@ -391,7 +391,7 @@ Mentres non responda o compoñente que axusta o reloxo, o servidor só pode conf
 O servidor non pode saber por si só se o reloxo vai mal. Por iso compara a hora coa doutros reloxos.
 Os dispositivos do punto de venda envían a súa hora cada 15 segundos aproximadamente mentres hai unha
 sesión aberta ou amosan a pantalla de inicio de sesión. Non conta un dispositivo que se execute no
-propio servidor. Os que comparten un enderezo de rede contan como un só. As pantallas dos postos non envían a hora.
+propio servidor. Os que comparten un enderezo de rede contan como un só. As pantallas de estación non envían a hora.
 
 Mentres o servizo de hora mantén o reloxo en hora por internet, o servidor confía no seu propio reloxo.
 Se nun dispositivo con sesión aberta a diferenza supera o minuto, aparece un aviso de que a hora dese
@@ -400,7 +400,7 @@ dispositivo é incorrecta. A campá non avisa dos reloxos dos dispositivos.
 En caso contrario, se dous ou máis dispositivos coinciden en que o reloxo do servidor se desvía máis dun
 minuto, a campá avisa a quen pode xestionar o sistema. Por exemplo, dous dispositivos coinciden en que
 son as 21:40 do 23/10/2026 pero o servidor marca as 21:10 dese día. O aviso pide comprobar a data e a hora
-en Estado do servidor. O persoal das caixas non ve este aviso.
+en Estado do servidor. O persoal dos puntos de venda non ve este aviso.
 
 Os dispositivos nunca axustan por si sós o reloxo do servidor.
 
@@ -479,7 +479,7 @@ retoma o traballo** para deixar aberto o servidor. Usa **Apaga igualmente** só 
 de ter unha copia comprobada. Agarda a que remate o apagado. Se restauras máis adiante, quizais
 precises unha copia anterior.
 
-Se Estado do servidor indica un destino, comproba ese cartafol ou o almacenamento externo. Se fallan
+Se Estado do servidor indica un destino, comproba ese cartafol ou o almacenamento fóra do servidor. Se fallan
 varios envíos, ves o primeiro destino que fallou na lista de **Copias de seguridade**.
 Abre **Copias de seguridade** para ver o resultado de cada envío.
 
@@ -489,7 +489,7 @@ en pausa, revisa a conexión coa localización das copias de seguridade e escoll
 para continuar coa mesma copia. Se precisas reiniciar a copia continua ou cambiar os axustes,
 escolle **Cancela e retoma o traballo**, abre **Copias de seguridade** e corrixe a copia antes de volver apagar.
 
-Se se esgota o tempo para gardar a copia completa no almacenamento externo, escolle **Segue agardando**
+Se se esgota o tempo para gardar a copia completa no almacenamento fóra do servidor, escolle **Segue agardando**
 para continuar coa mesma copia. Se caduca esa opción, repite a comprobación para facer outra copia.
 Deixa o servidor acendido mentres Waitron a comproba.
 
