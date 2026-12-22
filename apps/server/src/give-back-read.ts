@@ -16,6 +16,7 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -99,6 +100,13 @@ export interface GiveBackView {
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once though several
    * ways can each give it back. */
   extraPaid: string;
+  /** Refund through the bill. Its total already includes any receipt overpayment. */
+  billExtra?: {
+    workingOrderId: string;
+    held: Decimal;
+    overpaid: Decimal;
+    destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
+  };
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, Availability>;
   /** For cash deposits use ordinary cash from ways, even when this list is empty. */
@@ -444,14 +452,33 @@ function overpaidFirst(
 
 /** What the receipt `saleId`'s bill, closed, was paid over what it owes, in cents, read by
  * {@link closedBillMoney} as Finish table reads it; 0 for a bill not settled or not overpaid. */
-async function closedOverpaidCents(tx: Transaction, saleId: SaleId): Promise<number> {
+async function closedOverpaidCents(
+  tx: Transaction,
+  saleId: SaleId,
+  includeHeld: boolean,
+): Promise<{
+  overpaid: number;
+  billExtra?: GiveBackView["billExtra"];
+}> {
   const [bill] = await tx
-    .select({ id: workingOrders.id, status: workingOrders.status })
+    .select({ id: workingOrders.id, status: workingOrders.status, source: sales.source })
     .from(sales)
     .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .where(eq(sales.id, saleId));
-  if (bill?.status !== "settled") return 0;
-  return Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
+  if (bill?.status !== "settled") return { overpaid: 0 };
+  const overpaid = Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
+  if (!includeHeld || bill.source !== "business_day_close") return { overpaid };
+  const balance = await readBillBalance(tx, bill.id, { now: null });
+  if (!balance.dayClosed || balance.saleId !== saleId) return { overpaid };
+  return {
+    overpaid,
+    billExtra: {
+      workingOrderId: bill.id,
+      held: centsToDecimal(decimalToCents(balance.overpaid) - overpaid),
+      overpaid: balance.overpaid,
+      destinations: balance.refundDestinations?.overpaid ?? [],
+    },
+  };
 }
 
 /**
@@ -602,7 +629,7 @@ export async function readFacts(
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };
-  const overpaid = await closedOverpaidCents(tx, saleId);
+  const { overpaid, billExtra } = await closedOverpaidCents(tx, saleId, eitherPayout);
   const plainRoom = correctable.amounts.refundable - correctable.amounts.correctable;
   const overpaidOffered = Math.min(overpaid, Math.max(0, plainRoom));
   const inputs = [
@@ -742,6 +769,7 @@ export async function readFacts(
     view: {
       lines,
       ways,
+      ...(billExtra && { billExtra }),
       refundDestinations: {
         dishes: destinations("dishes"),
         goodwill: destinations("goodwill"),

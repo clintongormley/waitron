@@ -743,19 +743,26 @@ describe("A1515 a bill left owing less than it was paid", () => {
         .soft(alerts.find((a) => a.key === "bill.refund_due:" + billId))
         .toMatchObject({ params: { amount: "7.00" } });
       const limits = amounts.length === 1 ? ["7.00"] : ["7.00", "2.00"];
+      const destinations = [destination(paymentIds[0]!, "cash", "7.00")];
+      if (method === "card") destinations.push(destination(paymentIds[0]!, "card", "7.00"));
+      if (printed && outcome.kind === "issued") {
+        const receipt = await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          `/api/transactions/${outcome.saleId}/give-back`,
+        );
+        expect(receipt.status, JSON.stringify(receipt.json)).toBe(200);
+        expect.soft(receipt.json).toMatchObject({
+          extraPaid: "2.00",
+          billExtra: { workingOrderId: billId, held: "5.00", overpaid: "7.00", destinations },
+        });
+      }
       const returns = together ? ["7.00"] : ["4.00", "3.00"];
       expect.soft(await balanceOf(billId)).toMatchObject({
         overpaid: "7.00",
         payments: limits.map((refundableWithoutOwing) => ({ refundableWithoutOwing })),
-        refundDestinations: {
-          overpaid:
-            method === "cash"
-              ? [destination(paymentIds[0]!, "cash", "7.00")]
-              : [
-                  destination(paymentIds[0]!, "cash", "7.00"),
-                  destination(paymentIds[0]!, "card", "7.00"),
-                ],
-        },
+        refundDestinations: { overpaid: destinations },
       });
       for (const [index, amount] of returns.entries()) {
         const answer = await giveBack(billId, paymentIds[index]!, amount, randomUUID(), {
