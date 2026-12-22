@@ -24,7 +24,7 @@ A fresh reviewer prototyped the first pull request, and tested the second one's 
   - **Not used:** `ItemAddress`, which holds one word and cannot also clear the item or rename word.
 - `rg "itemEditLink"`: **not used** for Patch. Inside `wt-menu-row` only a `wt-button` is supported (`design-system.md:2200-2207`). The model is `account-menu.ts:105-166`: `wt-button` with `href` and `data-own-click`.
 - `rg "clearStructureAddress"`: **extended** with the new words, which clears them at its existing sites in `menus-screen.ts`.
-- `rg "guard.rewrite"`: `MenuStructureAddress.rewrite` and `clearMissing` (`menu-section-address.ts`) are **the model** for changing an address in place. `leaveFramingAddress` does the same in open pull request #6770.
+- `rg "guard.rewrite"`: `MenuStructureAddress.rewrite` and `clearMissing` (`menu-section-address.ts`) are **the model** for changing an address in place. `leaveFramingAddress` does the same (#6770).
 - `rg "renderCustomerOnlineEditor"`: finds the second page that draws the style window.
 - `rg "menuClashesAddress|setMenuVariantsPath"`: **the model** for the path functions in `navigation.ts`.
 
@@ -57,7 +57,7 @@ In every step, write the named test, see it fail for the stated reason, then cha
 
 1. **Make room.** No behaviour change, so no new test.
    - From `menus-screen.ts`, move the body of `#renderPatchAction` (about 17 lines) to `widgets/menu-patch-tree.ts`.
-   - From `menu-patch-dialog.ts`, move the variants list in `#renderForm` (about 22 lines) to `widgets/menu-patch-tree.ts`, and `refusedLanguage` (about 18) to `widgets/menu-patch-draft.ts`.
+   - From `menu-patch-dialog.ts`, move the variants list in `#renderForm` (about 22 lines) to `widgets/menu-patch-tree.ts`. (`refusedLanguage` already moved to `widgets/menu-patch-refusals.ts` in #6764.)
    - Run `pnpm exec vitest run src/widgets/menu-patch`, then `pnpm exec vitest run scripts/product-file-size.test.ts` from the root.
 2. **Address.** `navigation.test.ts`: "a live menu address survives a round trip, with and without an item". Fails because `patch` is not a Menus word.
    - Add `patch` and `patch-item` (written `item`) to the Menus words, and `menuPatchPath(menuId, itemKey?)`. The item key is `targetKey` (`menu-patch-draft.ts:123`).
@@ -119,7 +119,6 @@ files:
 - apps/dashboard/src/screens/menus-screen.test.ts
 - apps/dashboard/src/widgets/menu-patch-dialog.ts
 - apps/dashboard/src/widgets/menu-patch-dialog-styles.ts
-- apps/dashboard/src/widgets/menu-patch-draft.ts
 - apps/dashboard/src/widgets/menu-patch-tree.ts
 - apps/dashboard/src/widgets/menu-patch-dialog*.test.ts
 - apps/dashboard/src/i18n/strings.ts

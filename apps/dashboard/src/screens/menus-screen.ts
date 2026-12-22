@@ -1266,7 +1266,8 @@ export class MenusScreen extends LitElement {
     }
   }
 
-  /** Replaces an address naming a menu that does not exist, or a tab the editor does not have. */
+  /** Opens the window the address names, and replaces an address naming a menu that does not exist
+   * or a tab the editor does not have. */
   #checkAddress(): void {
     if (this.#url.read("dashboard") !== "menus") return;
     const rename = this.#rename.id;

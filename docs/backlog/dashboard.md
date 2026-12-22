@@ -17,7 +17,7 @@ A2037's first part restyled the shared line these move onto.
 Owner, 2026-12-04, "i agree". You can open a saved item over its list in a new tab.
 Back closes an item you opened in the same tab.
 
-The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) gives the source files for each. Its other rows are finished.
+The [A2221 inventory](../superpowers/plans/2026-12-21-a2221-links.md) gives the source files for each. Everything else in it is finished.
 
 - **My hours** day rows in Week and Month, and **Fix my hours** from a day or question.
 - **Themes** → **Rename**.
