@@ -1,3 +1,4 @@
+import { CALIBRATION_PAGE_WORDS } from "../apps/server/src/i18n/test-page.js";
 import { SUPPORTED_LOCALE_CODES } from "../packages/shared/src/locales.js";
 import { galicianServers } from "../apps/dashboard/src/i18n/strings/servers-gl.js";
 import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
@@ -3459,8 +3460,19 @@ function officeExportText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): 
   ]);
 }
 
-function printedReportText(locale: "en-GB" | "ca-ES" | "ca-ES-valencia"): Strings {
+it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-ES"] as const)])(
+  "covers printed reports and calibration in %s",
+  (locale) => {
+    const english = printedReportText("en-GB");
+    const words = printedReportText(locale);
+    expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+    checkWords(english, words);
+  },
+);
+
+function printedReportText(locale: keyof typeof CALIBRATION_PAGE_WORDS): Strings {
   return Object.fromEntries([
+    ...textLeaves("calibration", CALIBRATION_PAGE_WORDS[locale]),
     ...calledLeaves("categorySales", CATEGORY_SALES_WORDS[locale]),
     ...calledLeaves("drawerClose", DRAWER_CLOSE_TICKET_WORDS[locale]),
   ]);

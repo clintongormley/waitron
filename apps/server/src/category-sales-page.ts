@@ -11,7 +11,7 @@ export interface CategorySalesPageInput {
   from: string;
   to: string;
   extrasIntoDish: boolean;
-  locale: SupportedLocale | RegionalOutputLanguage;
+  locale: SupportedLocale | RegionalOutputLanguage | "gl-ES";
   printer: EscSetting;
 }
 

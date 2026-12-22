@@ -10,7 +10,6 @@ import {
   wrapText,
   type EscSetting,
 } from "@waitron/printing";
-import type { SupportedLocale } from "@waitron/shared";
 import { CALIBRATION_PAGE_WORDS } from "./i18n/test-page.js";
 
 /** The narrowest paper's setting: every caption is drawn to it, so it fits any roll. */
@@ -72,7 +71,11 @@ function rulerRows(): Uint8Array {
 
 const RULER_ROWS = rulerRows();
 
-export function formatTestPage({ locale }: { locale: SupportedLocale }): Uint8Array {
+export function formatTestPage({
+  locale,
+}: {
+  locale: keyof typeof CALIBRATION_PAGE_WORDS;
+}): Uint8Array {
   const c = CALIBRATION_PAGE_WORDS[locale];
   const { columns } = textGrid(CAPTION_SETTING.paperWidth, CAPTION_SETTING.resolution);
   const b = esc(CAPTION_SETTING).init().printArea(RULER_WIDTH);

@@ -453,7 +453,7 @@ describe("formatCategorySalesPage", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "prints %s's words and money, no line wider than the paper",
     (locale) => {
       const words = CATEGORY_SALES_WORDS[locale];

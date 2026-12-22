@@ -80,7 +80,7 @@ it("wraps the Spanish labels to the selected 58 mm print area", () => {
   expect(text).not.toContain("Hubo movimientos");
 });
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "prints the %s words, dates and money within the 58 mm and 80 mm print areas",
   (locale) => {
     const words = DRAWER_CLOSE_TICKET_WORDS[locale];
@@ -99,13 +99,19 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(columns);
       const text = lines.join(" ").replace(/ +/g, " ");
       expect(lines[0]).toBe(prepareText(words.heading));
-      expect(text).toContain(`${prepareText(words.from)} 19/11/26 18:02`);
-      expect(text).toContain(`${prepareText(words.to)} 20/11/26 20:04`);
+      expect(text).toContain(
+        `${prepareText(words.from)} 19/11/26${locale === "gl-ES" ? "," : ""} 18:02`,
+      );
+      expect(text).toContain(
+        `${prepareText(words.to)} 20/11/26${locale === "gl-ES" ? "," : ""} 20:04`,
+      );
       expect(text).toContain(prepareText(words.moved));
       expect(text).toContain(`${prepareText(words.cashSales)} 532,50 €`);
       expect(text).toContain(`${prepareText(words.cashRefunds)} -12,00 €`);
       expect(text).toContain(`${prepareText(words.afterCount)} +2,50 €`);
-      expect(text).toContain(`${prepareText(words.cards)} 1.310,00 €`);
+      expect(text).toContain(
+        `${prepareText(words.cards)} ${locale === "gl-ES" ? "1 310,00 €" : "1.310,00 €"}`,
+      );
     }
   },
 );

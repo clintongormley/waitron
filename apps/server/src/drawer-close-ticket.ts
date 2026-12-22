@@ -8,7 +8,7 @@ import { formatMoney } from "./receipt-money.js";
 export function formatDrawerCloseTicket(
   close: DrawerCloseForPrint,
   printer: EscSetting,
-  locale: SupportedLocale | RegionalOutputLanguage,
+  locale: SupportedLocale | RegionalOutputLanguage | "gl-ES",
   timeZone: string,
 ): Uint8Array {
   const words = DRAWER_CLOSE_TICKET_WORDS[locale];

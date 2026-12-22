@@ -44,7 +44,7 @@ const catalan: CategorySalesWords = {
 };
 
 export const CATEGORY_SALES_WORDS: Readonly<
-  Record<SupportedLocale | RegionalOutputLanguage, CategorySalesWords>
+  Record<SupportedLocale | RegionalOutputLanguage | "gl-ES", CategorySalesWords>
 > = {
   "en-GB": {
     heading: { at_time_of_sale: "Categories at time of sale", current: "Current categories" },
@@ -84,6 +84,27 @@ export const CATEGORY_SALES_WORDS: Readonly<
     total: "Total",
     incomplete: (n) =>
       `Total bruto incompleto: ${n} ${n === 1 ? "línea registrada" : "líneas registradas"} antes de que empezara la clasificación`,
+  },
+  "gl-ES": {
+    heading: {
+      at_time_of_sale: "Categorías no momento da venda",
+      current: "Categorías actuais",
+    },
+    range: (from, to) => `Desde ${from} ata ${to}`,
+    day: (day) => `Día ${day}`,
+    extrasIntoDish: "Extras incluídos no prato",
+    gross: "Bruto",
+    net: "Neto",
+    uncategorised: "Sen categoría",
+    notRecorded: "Sen rexistrar",
+    paymentsOnAccount: "Pagamentos a conta",
+    setMenus: "Menús pechados",
+    customItems: "Artigos fóra da carta",
+    noCategoryRecorded: "Categoría descoñecida",
+    directlyIn: (name) => `Directamente en ${name}`,
+    total: "Total",
+    incomplete: (n) =>
+      `Total bruto incompleto: ${n} ${n === 1 ? "liña rexistrada" : "liñas rexistradas"} antes de comezar a clasificación`,
   },
   "ca-ES": catalan,
   "ca-ES-valencia": {
