@@ -1,8 +1,9 @@
 import { unzipSync } from "fflate";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, bookings } from "@waitron/bookings";
 import { saleVoids } from "@waitron/db";
+import { issueClockIn } from "@waitron/fiscal";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -31,6 +32,13 @@ registerModulePermissions(BOOKINGS_PERMISSIONS);
 let at: AdvanceVenue;
 let adminSession: string;
 
+beforeAll(() => {
+  vi.setSystemTime(new Date("2026-12-21T23:30:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
+
 useVenueDb({
   resetPerTest: false,
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -46,6 +54,8 @@ useVenueDb({
 });
 
 const venue = () => at.venue;
+// fileCorrectiveOf calls the writer directly, so supply the venue offset the till prepares.
+const till = () => ({ ...venue(), clock: issueClockIn("Europe/Madrid", venue().clock) });
 const { credit } = bookingPaymentCredit(venue, () => adminSession);
 
 const FIRST_FIGURE = 21;
@@ -159,7 +169,7 @@ describe("the accountant workbook's booking payment columns", () => {
     );
     const corrected = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const tillCorrective = await fileCorrectiveOf(
-      venue(),
+      till(),
       brandSaleId(corrected.advanceSaleId),
       "15.00",
       await adminSessionOf(venue()),
@@ -191,7 +201,7 @@ describe("the accountant workbook's booking payment columns", () => {
   it("partly corrected, then kept: the €40.00 ticket brought to €25.00 reads 22.72, empty, 2.28, the VAT its corrective took off", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     await fileCorrectiveOf(
-      venue(),
+      till(),
       brandSaleId(party.advanceSaleId),
       "15.00",
       await adminSessionOf(venue()),
