@@ -310,14 +310,11 @@ export class PrepStationsScreen extends LitElement {
     () => {},
   );
   @state() private passCoverage: PassCoverageGap[] = [];
-  @state() private passCoverageFailed = false;
   /** Its own controller, so its failure never shows `prep.load_error` and the routing's recovery never clears it. */
   readonly #coverageQueries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.passCoverageFailed = true;
-    },
+    () => {},
   );
   #cellScope?: DraftScope<string>;
   #cellScopeOwner?: object;
@@ -498,18 +495,25 @@ export class PrepStationsScreen extends LitElement {
         },
         (gaps) => {
           this.passCoverage = gaps;
-          this.passCoverageFailed = false;
         },
       );
     } catch {
-      this.passCoverageFailed = true;
+      // The controller keeps the failure for the coverage panel.
     }
   }
   #passCoverageWarning() {
-    if (this.passCoverageFailed)
-      return html`<section data-test="pass-coverage" class="warning" role="status">
-        <p>${t("prep.pass_gap_error")}</p>
+    const failed = this.#coverageQueries.failure("pass-coverage");
+    if (failed) {
+      const failure = readFailure(failed.error, t("prep.pass_gap_error"), "");
+      return html`<section data-test="pass-coverage">
+        ${firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          readStateCopy(currentLocale()),
+          () => this.#loadPassCoverage(),
+          true,
+        )}
       </section>`;
+    }
     if (this.passCoverage.length === 0) return nothing;
     const activeZones = (this.view?.zones ?? []).filter((zone) => zone.active !== false);
     const everywhere = new Map<string, string>();
@@ -1291,16 +1295,12 @@ export class PrepStationsScreen extends LitElement {
       @wt-close=${() => this.#cancelRouting()}
     >
       <p>${this.#cellSentence(pending.change)}</p>
-      ${
-        pending.moves.length
-          ? html`${this.#moveSummary(pending.moves, pending.change.address.row).map(
-                (sentence) => html`<p data-test="preview-group">${sentence}</p>`,
-              )}
-              <wt-disclosure heading=${t("prep.preview_show_products")}>
-                ${routingPreviewTable({ moves: pending.moves, stations: [...this.view!.routing.stations, ...this.view!.stations], periods: this.view!.routing.periods })}
-              </wt-disclosure>`
-          : html`<p>${t("prep.preview_none")}</p>`
-      }
+      ${this.#moveSummary(pending.moves, pending.change.address.row).map(
+        (sentence) => html`<p data-test="preview-group">${sentence}</p>`,
+      )}
+      <wt-disclosure heading=${t("prep.preview_show_products")}>
+        ${routingPreviewTable({ moves: pending.moves, stations: [...this.view!.routing.stations, ...this.view!.stations], periods: this.view!.routing.periods })}
+      </wt-disclosure>
       <wt-form-actions slot="footer" .error=${unavailable ? t("routing.target_unavailable") : ""}
         ><wt-button
           slot="cancel"

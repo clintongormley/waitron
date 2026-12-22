@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html, LitElement } from "lit";
@@ -779,7 +780,9 @@ describe("Year special-day actions", () => {
     const { el, cal } = await yearMount({ readFails: true });
     await action(cal, "2026-10-13", "edit");
     const form = await specialPainter(el);
-    expect(frame(form).readError).toBe(t("special.load_error"));
+    expect(
+      form.shadowRoot!.querySelector('[slot="hint"] [data-first-read-failed]')?.textContent,
+    ).toContain(readStateCopy("en").unreachable);
     expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
   it("Make on a plain date creates a special day in the painter and refreshes the year", async () => {

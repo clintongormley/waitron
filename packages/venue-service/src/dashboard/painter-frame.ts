@@ -218,7 +218,6 @@ export class PainterFrame extends LitElement {
   @property({ attribute: false }) coordinator?: LeaveCoordinator;
   /** A save is in flight: Save shows it, and nothing closes the frame. */
   @property({ type: Boolean }) busy = false;
-  @property() readError = "";
   @property() notice = "";
   @property() refusal = "";
   @property() band: PainterBand = "";
@@ -332,7 +331,7 @@ export class PainterFrame extends LitElement {
           </div>
           <slot name="hint"></slot>
           ${this.notice ? html`<p role="status">${this.notice}</p>` : nothing}
-          ${formMessage(this.readError)} ${footer ? nothing : formMessage(this.refusal)}
+          ${footer ? nothing : formMessage(this.refusal)}
         </header>
         <div class="row"><slot name="row"></slot></div>
         <div class="content"><slot></slot></div>

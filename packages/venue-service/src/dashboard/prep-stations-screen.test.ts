@@ -6515,12 +6515,12 @@ describe("A773 station policy: the pass coverage warning", () => {
     setLocale("en");
     const liveData = new LiveData();
     const load = vi.fn().mockResolvedValue(view);
-    const readPassCoverage = vi.fn().mockRejectedValue({ code: "connection.failed" });
+    const readPassCoverage = vi.fn().mockRejectedValue({ code: "unexpected" });
     const a = api({ liveData, load, readPassCoverage });
     const el = await mount(a);
     await settle(el);
     const failed = "Which passes cover these stations could not be checked.";
-    expect(lines(el)).toEqual([failed]);
+    expect(warning(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(failed);
     expect(el.shadowRoot!.textContent).not.toContain("Prep stations could not be loaded.");
     expect(stationRow(el, "bar")).not.toBeNull();
 
@@ -6528,13 +6528,17 @@ describe("A773 station policy: the pass coverage warning", () => {
     load.mockRejectedValueOnce({ code: "connection.failed" });
     liveData.invalidate([{ type: "routing_cells" }]);
     await vi.waitFor(() =>
-      expect(q(el, '[role="alert"]')?.textContent).toContain(readStateCopy("en").unreachable),
+      expect(q(el, '[role="alert"]:not([data-test=pass-coverage] *)')?.textContent).toContain(
+        readStateCopy("en").unreachable,
+      ),
     );
-    expect(lines(el)).toEqual([failed]);
+    expect(warning(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(failed);
     liveData.invalidate([{ type: "routing_cells" }]);
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(loads + 2));
-    await vi.waitFor(() => expect(q(el, '[role="alert"]')).toBeNull());
-    expect(lines(el)).toEqual([failed]);
+    await vi.waitFor(() =>
+      expect(q(el, '[role="alert"]:not([data-test=pass-coverage] *)')).toBeNull(),
+    );
+    expect(warning(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(failed);
 
     readPassCoverage.mockResolvedValue(gaps.slice(2));
     liveData.invalidate([{ type: "devices" }]);
@@ -6549,7 +6553,8 @@ describe("A773 station policy: the pass coverage warning", () => {
     setLocale("en");
     const liveData = new LiveData();
     const readPassCoverage = vi.fn().mockResolvedValue(gaps.slice(2));
-    const el = await mount(api({ liveData, readPassCoverage }));
+    const load = vi.fn().mockResolvedValue(view);
+    const el = await mount(api({ liveData, readPassCoverage, load }));
     await vi.waitFor(() =>
       expect(lines(el)).toEqual([
         "Nothing fires dishes from Grill that have no service zone: only a pass on every service zone covers them. Set one up under Devices.",
@@ -6558,9 +6563,15 @@ describe("A773 station policy: the pass coverage warning", () => {
     readPassCoverage.mockRejectedValue({ code: "connection.failed" });
     liveData.invalidate([{ type: "devices" }]);
     await vi.waitFor(() =>
-      expect(lines(el)).toEqual(["Which passes cover these stations could not be checked."]),
+      expect(warning(el)?.textContent).toContain(readStateCopy("en").unreachable),
     );
     expect(el.shadowRoot!.textContent).not.toContain("Prep stations could not be loaded.");
+    const loads = load.mock.calls.length;
+    readPassCoverage.mockResolvedValue([]);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await vi.waitFor(() => expect(warning(el)).toBeNull());
+    expect(load).toHaveBeenCalledTimes(loads);
+    expect(stationRow(el, "bar")).not.toBeNull();
   });
 
   it("A773 station policy: reads the coverage again after adding a station", async () => {

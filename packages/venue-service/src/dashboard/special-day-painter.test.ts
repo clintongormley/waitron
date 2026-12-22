@@ -233,7 +233,9 @@ describe("a stored special day", () => {
 
   it("a read that fails says so in the header and offers nothing to save", async () => {
     const { painter } = await mount({ specialDayId: "gone" });
-    expect(frame(painter).readError).toBe("This special day could not be loaded.");
+    expect(
+      painter.shadowRoot!.querySelector('[slot="hint"] [data-first-read-failed]')?.textContent,
+    ).toContain("This special day could not be loaded.");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
@@ -721,20 +723,31 @@ describe("opened on a public holiday", () => {
   });
 
   it("a read of the offered day that fails says so in the header", async () => {
-    const { painter, events, lists } = await mount({
+    const days: Record<string, SpecialDayDetail> = {};
+    const { painter, events, lists, writes } = await mount({
       specialDayId: null,
       date: "2026-12-25",
       holidays: christmasDay,
-      days: {},
+      days,
       list: [{ id: "sd9", name: "Christmas Day", latestDate: null }],
     });
     await listed(painter, lists);
     const unavailable = vi.fn();
     painter.addEventListener("special-day-unavailable", unavailable);
     part(painter, "add-to")!.click();
-    await expect.poll(() => frame(painter).readError).toBe(t("special.load_error"));
+    await expect
+      .poll(
+        () =>
+          painter.shadowRoot!.querySelector('[slot="hint"] [data-first-read-failed]')?.textContent,
+      )
+      .toContain(t("special.load_error"));
     expect(unavailable).not.toHaveBeenCalled();
     expect(events).toEqual([]);
+    days.sd9 = named("sd9", "Christmas Day", ["2025-12-25"]);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => chips(painter)).toEqual(["2025-12-25", "2026-12-25"]);
+    expect(events).toEqual([{ type: "special-day-navigate", detail: { specialDayId: "sd9" } }]);
+    expect(writes).toEqual([]);
   });
 });
 
