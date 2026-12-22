@@ -600,6 +600,9 @@ Escolle un elemento para ver que podes cambiar.
 - Nunha opción ou no nome dunha lista de extras ou de opcións, os tres nomes.
 - Nunha sección, o nome interno, o nome para a clientela e a imaxe.
 
+Preme con Ctrl (Comando nun Mac) en **Corrixe a carta publicada…** ou nun elemento da xanela para
+abrilo noutra lapela.
+
 Os nomes para a clientela e as descricións teñen un campo por idioma. Escolle o do idioma
 no que escribes, por exemplo **Nome para a clientela · Inglés**. Déixao baleiro para usar o texto
 xunto á frecha ou escribe o que queiras fixar na carta publicada. Escolle ou retira a imaxe igual

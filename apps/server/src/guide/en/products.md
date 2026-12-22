@@ -601,6 +601,9 @@ change:
 - An options list's choice, and the name of an extras list or an options list: its three names.
 - A section: its internal name, customer-facing name and image.
 
+Ctrl-click **Patch live menu…** or an item in the window (Cmd-click on a Mac) to open it in a new
+tab.
+
 Customer-facing names and descriptions show a field for each language. Choose the field labelled
 with the language you’re writing in, such as **Customer-facing name · English**. Leave a field
 blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose

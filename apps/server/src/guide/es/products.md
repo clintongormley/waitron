@@ -650,6 +650,9 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
   nombres.
 - Una sección: su nombre interno, su nombre para el cliente y su imagen.
 
+Para abrir la corrección o uno de sus elementos en una pestaña nueva, mantén pulsada la tecla Ctrl
+(Cmd en Mac) y haz clic en **Corregir la carta publicada…** o en el elemento.
+
 Los nombres para el cliente y las descripciones muestran un campo por cada idioma. Elige el
 campo del idioma en el que escribes, como **Nombre para el cliente · Español**.
 Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras

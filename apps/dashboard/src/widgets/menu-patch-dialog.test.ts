@@ -4,7 +4,12 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { currentContentLanguages, NavigationGuard, setContentLanguages } from "@waitron/ui";
+import {
+  currentContentLanguages,
+  NavigationGuard,
+  setContentLanguages,
+  type NavigationLeave,
+} from "@waitron/ui";
 import type { FrozenExtraItem, FrozenOfferVariant, MenuDocument } from "@waitron/shared";
 import "./menu-patch-dialog.js";
 import type { MenuPatchDialog } from "./menu-patch-dialog.js";
@@ -753,21 +758,19 @@ describe("the item in the address", () => {
 
   it("picking another item changes the address, adds no history entry and asks nothing", async () => {
     visit(`${address}?help=1`);
-    const leave = {
-      request: vi.fn(async (proceed: () => void) => (proceed(), "proceeded" as const)),
-    };
+    const request = vi.fn<NavigationLeave["request"]>(async () => "proceeded");
     const el = await mount();
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     await pick(el, "Soup");
     expect(location.pathname + location.search).toBe(`${at("offer:mi-soup")}?help=1`);
-    const guard = new NavigationGuard(window, leave);
+    const guard = new NavigationGuard(window, { isDirty: () => true, request });
     onTestFinished(() => guard.dispose());
     await pick(el, "Drinks");
     expect(location.pathname).toBe(at("section:sec-drinks"));
     expect(new URL(guard.href).pathname).toBe(at("section:sec-drinks"));
     expect(push).not.toHaveBeenCalled();
-    expect(leave.request).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("an item that has gone shows one line and clears its word", async () => {

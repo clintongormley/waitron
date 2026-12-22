@@ -9240,7 +9240,10 @@ describe("patching the live menu", () => {
       const el = await mount();
       const push = vi.spyOn(history, "pushState");
       const back = vi.spyOn(history, "back");
-      onTestFinished(() => vi.restoreAllMocks());
+      onTestFinished(() => {
+        push.mockRestore();
+        back.mockRestore();
+      });
       await openPatch(el);
       expect(location.pathname).toBe(address);
       expect(push).toHaveBeenCalledOnce();

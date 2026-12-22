@@ -1434,7 +1434,8 @@ export class MenusScreen extends LitElement {
   }
 
   blocksNavigation(): true | undefined {
-    return this.menuForm?.id && this.busy ? true : undefined;
+    const patch = this.renderRoot.querySelector("dashboard-menu-patch-dialog");
+    return (this.menuForm?.id && this.busy) || patch?.sending ? true : undefined;
   }
 
   #closeMenuForm(): void {

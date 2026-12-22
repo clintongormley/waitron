@@ -222,6 +222,11 @@ export class MenuPatchDialog extends LitElement {
     });
   }
 
+  /** Whether a patch is out, when the window must stay for the answer. */
+  get sending(): boolean {
+    return this.busy;
+  }
+
   get changes(): MenuPatchChange[] {
     return this.#draft?.changes() ?? [];
   }
