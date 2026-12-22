@@ -1,10 +1,21 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { openTablePay } from "../test/invoice-choice-requests-app.js";
+import { takeCash } from "../test/cash-pay.js";
+import { codeMessage } from "./i18n/codes.js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TablePayQuoteRequest } from "./state/table-pay-quote.js";
-import { balanceOf, cash } from "../test/bill-pay-app.js";
+import {
+  balanceOf,
+  cash,
+  dialog,
+  invoiceOf,
+  takenOf,
+  resetBillPayDrafts,
+} from "../test/bill-pay-app.js";
 import { BAR_PRINTER, roleOf } from "../test/pay-equipment-fixtures.js";
 import { setLocale } from "./i18n/t.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
+import "./till-app.js";
 import "./widgets/bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./widgets/bill-pay-dialog.js";
 
@@ -86,5 +97,75 @@ it.each([true, false])(
     expect(root.querySelector(ways)).toBeNull();
     expect(address(root)).toBeNull();
     expect(invoice(root)).toBeTruthy();
+  },
+);
+
+it.each(["sent", "lost", "refused"])(
+  "emails after Cash before Paid reads delivery, outside the payment (%s)",
+  async (answer) => {
+    const lost = answer === "lost";
+    resetBillPayDrafts();
+    const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    if (lost) requestEmailDelivery.mockRejectedValueOnce(new TypeError("offline"));
+    if (answer === "refused")
+      requestEmailDelivery.mockRejectedValueOnce({ code: "invoice_delivery.active" });
+    const getReceiptEmailDeliveries = vi.fn().mockResolvedValue({
+      current: null,
+      originalCompleted: false,
+      originalPrinterId: null,
+      history: [],
+      actions: {
+        print: null,
+        retryOriginal: null,
+        receiptInstead: null,
+        email: { designation: "original" },
+      },
+    });
+    const takeBillPayment = vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { applied: "120.00", tendered: "120.00", change: "0.00" },
+          { status: "settled", received: "120.00" },
+          invoiceOf("120.00"),
+        ),
+      );
+    const { el } = await openTablePay({
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+      takeBillPayment,
+      requestEmailDelivery,
+      getReceiptEmailDeliveries,
+    });
+    const root = dialog(el)!.shadowRoot!;
+    await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
+    await takeCash(el, { tendered: "120" });
+    await expect.poll(() => getReceiptEmailDeliveries.mock.calls.length).toBeGreaterThan(0);
+    expect(JSON.stringify(takeBillPayment.mock.calls)).not.toContain("ana@example.org");
+    expect(takeBillPayment).toHaveBeenCalledOnce();
+    expect(requestEmailDelivery).toHaveBeenCalledTimes(lost ? 2 : 1);
+    expect(requestEmailDelivery.mock.calls[0]).toEqual([
+      "wo-4",
+      "ana@example.org",
+      expect.any(String),
+    ]);
+    if (lost)
+      expect(requestEmailDelivery.mock.calls[1]).toEqual(requestEmailDelivery.mock.calls[0]);
+    expect(takeBillPayment).toHaveBeenCalledBefore(requestEmailDelivery);
+    expect(requestEmailDelivery).toHaveBeenCalledBefore(getReceiptEmailDeliveries);
+    if (answer === "refused") {
+      const paid = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
+      const delivery = () => paid.querySelector<HTMLElement>("[data-paid-delivery]");
+      await expect.poll(() => delivery()?.textContent).toContain("Receipt not sent");
+      await userEvent.click(delivery()!);
+      await expect
+        .poll(() => paid.querySelector("[data-test=delivery-refused]")?.textContent)
+        .toContain(codeMessage("invoice_delivery.active"));
+      expect(paid.querySelector("[data-test=email-invoice]")).toBeTruthy();
+    }
   },
 );

@@ -15,7 +15,8 @@ import {
   type TablePayQuoteRequest,
 } from "./state/table-pay-quote.js";
 import { itemsBarredReason, withoutItemsInvoice } from "./state/pay-for-items.js";
-import type { PayRequest } from "./widgets/bill-pay-dialog.js";
+import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
+import type { TillBillPayDialog, PayRequest } from "./widgets/bill-pay-dialog.js";
 import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
@@ -44,6 +45,39 @@ export class TillPayViews {
           : undefined,
       print: () => void this.options.printPaymentSlip(orderId, paymentId),
     };
+  }
+
+  #offer?: { id: number; billId: string; emailAvailable?: boolean };
+
+  #receiptDelivery(open: BillPaying) {
+    if (!quietPayOf(open) || open.printed || open.paymentsOnly) return null;
+    const { id, billId } = open;
+    if (this.#offer?.id !== id || this.#offer.billId !== billId) {
+      const offer = { id, billId, emailAvailable: undefined as boolean | undefined };
+      this.#offer = offer;
+      void readInvoiceDeliveryOptions(this.options.app.api, billId).then((options) => {
+        if (this.#offer !== offer) return;
+        offer.emailAvailable = options?.emailAvailable ?? false;
+        this.options.app.requestUpdate();
+      });
+    }
+    const { emailAvailable } = this.#offer;
+    return emailAvailable === undefined
+      ? null
+      : { mayPrint: this.options.bill.mayPrintReceipt, emailAvailable };
+  }
+
+  #confirm(open: BillPaying, event: Event) {
+    const recipient = (event.currentTarget as TillBillPayDialog).delivery.recipient;
+    const session = this.options.placement.operatorSession();
+    return this.options.payResults().onBillPayConfirm(event, () => {
+      if (
+        recipient &&
+        this.options.billPaying?.id === open.id &&
+        session === this.options.placement.operatorSession()
+      )
+        this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
+    });
   }
 
   renderBillPaying(): unknown {
@@ -184,6 +218,7 @@ export class TillPayViews {
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
+        .receiptDelivery=${this.#receiptDelivery(open)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
@@ -246,7 +281,7 @@ export class TillPayViews {
               this.options.found.collectionBill()?.workingOrderId === open.billId &&
               this.options.paymentChecks().billPayLocked(open) &&
               !this.options.paymentChecks().billPaymentSending(open.billId))) &&
-          void results.onBillPayConfirm(event)}
+          void this.#confirm(open, event)}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}

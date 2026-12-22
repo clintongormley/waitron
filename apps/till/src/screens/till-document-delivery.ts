@@ -1,3 +1,4 @@
+import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
@@ -141,6 +142,7 @@ export class TillDocumentDelivery {
   #invoicePrinterChoice?: EquipmentChange;
   #invoicePrinterSaved = false;
   readonly #deliveryClock: TickingClock;
+  readonly payEmail = new PayEmail();
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
@@ -299,6 +301,12 @@ export class TillDocumentDelivery {
 
   /** The receipt of a bill whose invoice was issued with no receipt window to close. */
   printOwedReceipt(billId: string, signedIn = true): Promise<void> | undefined {
+    const email = this.payEmail.send(
+      this.callbacks.api(),
+      billId,
+      this.callbacks.operatorSession(),
+    );
+    if (email) return email.catch(() => undefined);
     if (!this.callbacks.mayPrintReceipt()) return;
     if (!signedIn) {
       const api = this.callbacks.api();
@@ -508,6 +516,18 @@ export class TillDocumentDelivery {
     const visit = this.#receiptPrintVisit;
     this.#update({ originalReceiptBusy: true });
     try {
+      if (!target.transaction) {
+        const email = this.payEmail.send(this.callbacks.api(), target.id, session);
+        if (email) {
+          try {
+            await email;
+          } catch (error) {
+            if (this.#ticketIsCurrent(target, session, visit))
+              this.#refusedInSection(invoiceDeliveryRefusalOf(error));
+          }
+          if (!this.#ticketIsCurrent(target, session, visit)) return;
+        }
+      }
       await this.#readTicketDelivery(target, session, visit);
     } finally {
       if (this.#ticketIsCurrent(target, session, visit))
