@@ -60,7 +60,7 @@ async function settle(el: MenuPatchDialog): Promise<void> {
 }
 
 async function pick(el: MenuPatchDialog, label: string): Promise<void> {
-  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] button')]
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] a[href]')]
     .find((button) => button.textContent!.trim() === label)!
     .click();
   await settle(el);
@@ -101,7 +101,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       theme,
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     if (state !== "nothing picked") {
       await pick(el, "Soup");
@@ -148,7 +148,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       theme,
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     await pick(el, "Starters");
     expect(el.shadowRoot!.querySelector(".locked-note")!.textContent!.trim()).toBe(
@@ -200,7 +200,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       theme,
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     await pick(el, "Soup");
     const boxes = () => [
@@ -262,7 +262,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       theme,
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     const box = () => el.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await pick(el, "Soup");
@@ -311,7 +311,7 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       theme,
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     await pick(el, "Soup");
     expect(el.shadowRoot!.querySelectorAll('[data-test="variant-values"]')).toHaveLength(2);

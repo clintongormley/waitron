@@ -75,7 +75,7 @@ async function mount() {
   const { el: app } = await mountWidget<PatchLeaveApp>("menu-patch-leave-test-app", {});
   const dialog = app.shadowRoot!.querySelector<MenuPatchDialog>("dashboard-menu-patch-dialog")!;
   await vi.waitFor(() =>
-    expect(dialog.shadowRoot!.querySelector('[data-test="tree"] button')).not.toBeNull(),
+    expect(dialog.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
   );
   const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
   await modal.updateComplete;
@@ -83,7 +83,7 @@ async function mount() {
 }
 
 async function stagePrice(dialog: MenuPatchDialog, value: string) {
-  [...dialog.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] button')]
+  [...dialog.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] a[href]')]
     .find((button) => button.textContent!.trim() === "Soup")!
     .click();
   await dialog.updateComplete;
@@ -186,7 +186,7 @@ it("asks before Escape throws away the changes on the review step, and after Kee
 
 it("keeps a ticked allergens checkbox protected until it is unticked", async () => {
   const { app, dialog } = await mount();
-  [...dialog.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] button')]
+  [...dialog.shadowRoot!.querySelectorAll<HTMLElement>('[data-test="tree"] a[href]')]
     .find((button) => button.textContent!.trim() === "Soup")!
     .click();
   await dialog.updateComplete;

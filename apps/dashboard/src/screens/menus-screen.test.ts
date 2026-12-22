@@ -9192,6 +9192,38 @@ describe("patching the live menu", () => {
     expect("takeawayVat" in dialog(el)).toBe(false);
   });
 
+  it("Patch links to its own address; Ctrl-click leaves it to the browser; a plain click, Space and Enter open the window", async () => {
+    const el = await mount(api());
+    await vi.waitFor(() => expect(patch(el)).not.toBeNull());
+    row(el).show();
+    const anchor = patch(el)!.shadowRoot!.querySelector("a")!;
+    expect(anchor.getAttribute("href")).toBe("/menus/patch/menu-lunch");
+    const left: boolean[] = [];
+    const watch = (event: Event) => {
+      left.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    window.addEventListener("click", watch);
+    onTestFinished(() => window.removeEventListener("click", watch));
+    anchor.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+    );
+    await el.updateComplete;
+    expect(left).toEqual([true]);
+    expect(dialog(el).open).toBe(false);
+
+    await openPatch(el);
+    expect(left).toEqual([true, false]);
+    for (const key of [" ", "{Enter}"]) {
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(dialog(el).open).toBe(false));
+      row(el).show();
+      patch(el)!.focus();
+      await userEvent.keyboard(key);
+      await vi.waitFor(() => expect(dialog(el).open).toBe(true));
+    }
+  });
+
   it("offers no Patch when the list status read fails", async () => {
     const el = await mount(
       api({ getMenuStatuses: vi.fn().mockRejectedValue(new Error("offline")) }),

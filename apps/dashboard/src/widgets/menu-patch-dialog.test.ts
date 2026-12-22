@@ -191,7 +191,7 @@ async function mount(api: DashboardApi = stubApi()): Promise<MenuPatchDialog> {
 const modal = (el: MenuPatchDialog) => el.shadowRoot!.querySelector("wt-modal")!;
 
 const nodes = (el: MenuPatchDialog) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[data-test="tree"] button'),
+  ...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>('[data-test="tree"] a[href]'),
 ];
 
 const treeLabels = (el: MenuPatchDialog) =>
@@ -199,7 +199,7 @@ const treeLabels = (el: MenuPatchDialog) =>
     label.textContent!.trim(),
   );
 
-function node(el: MenuPatchDialog, label: string): HTMLButtonElement {
+function node(el: MenuPatchDialog, label: string): HTMLAnchorElement {
   const found = nodes(el).find(
     (button) => button.querySelector('[data-test="label"]')!.textContent!.trim() === label,
   );
@@ -668,6 +668,61 @@ it("lists a dish's variants as links that pick them, and says it sells through t
   expect(form(el).querySelector('[data-test="variants-note"]')).toBeNull();
 });
 
+it("each tree item and variant links to its own address; Ctrl-click leaves it to the browser; a plain click shows its form", async () => {
+  const el = await mount();
+  const address = (key: string) => `/menus/patch/menu-lunch/item/${encodeURIComponent(key)}`;
+  const heading = () =>
+    el.shadowRoot!.querySelector('[data-test="form"] h3')?.textContent!.trim() ?? null;
+  const variantLink = (name: string) =>
+    [...form(el).querySelectorAll<HTMLElement>('[data-test="variant-link"]')].find(
+      (link) => link.textContent!.trim() === name,
+    )!;
+  const watch = vi.fn((event: Event) => {
+    const left = !event.defaultPrevented;
+    event.preventDefault();
+    return left;
+  });
+  window.addEventListener("click", watch);
+  onTestFinished(() => window.removeEventListener("click", watch));
+  const click = async (link: HTMLElement, ctrlKey: boolean) => {
+    watch.mockClear();
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey }),
+    );
+    await el.updateComplete;
+    return watch.mock.results[0]!.value as boolean;
+  };
+  const press = async (link: HTMLElement, key: string) => {
+    link.focus();
+    await userEvent.keyboard(key);
+    await el.updateComplete;
+  };
+
+  expect(node(el, "Drinks").getAttribute("href")).toBe(address("section:sec-drinks"));
+  expect(node(el, "Large").getAttribute("href")).toBe(address("variant:mi-lemonade:v-large"));
+  const lemonade = node(el, "Lemonade");
+  expect(lemonade.getAttribute("href")).toBe(address("offer:mi-lemonade"));
+  expect(await click(lemonade, true)).toBe(true);
+  expect(heading()).toBeNull();
+  expect(await click(lemonade, false)).toBe(false);
+  expect(heading()).toBe("Lemonade");
+
+  expect(variantLink("Small").getAttribute("href")).toBe(address("variant:mi-lemonade:v-small"));
+  expect(await click(variantLink("Small"), true)).toBe(true);
+  expect(heading()).toBe("Lemonade");
+  expect(await click(variantLink("Small"), false)).toBe(false);
+  expect(heading()).toBe("Small");
+
+  await press(node(el, "Lemonade"), " ");
+  expect(heading()).toBe("Lemonade");
+  await press(variantLink("Large"), " ");
+  expect(heading()).toBe("Large");
+  await press(node(el, "Lemonade"), "{Enter}");
+  expect(heading()).toBe("Lemonade");
+  await press(variantLink("Small"), "{Enter}");
+  expect(heading()).toBe("Small");
+});
+
 it("offers no price on a dish sold through its variants", async () => {
   const el = await mount();
   await pick(el, "Lemonade");
@@ -731,11 +786,11 @@ it(`fits a dish's variants and their values in the form at 390 px`, async () => 
       return range.getBoundingClientRect();
     };
     const rows = form(el).querySelectorAll('[data-test="variant"]');
-    const link = rows[1]!.querySelector("button")!;
+    const link = rows[1]!.querySelector("a[href]")!;
     const values = textBox(rows[1]!.querySelector(".variant-values")!);
     expect(values.top).toBeGreaterThanOrEqual(link.getBoundingClientRect().bottom - 0.5);
     expect(values.left).toBeCloseTo(link.getBoundingClientRect().left + 8, 0);
-    const shortLink = rows[0]!.querySelector("button")!.getBoundingClientRect();
+    const shortLink = rows[0]!.querySelector("a[href]")!.getBoundingClientRect();
     const shortValues = textBox(rows[0]!.querySelector(".variant-values")!);
     expect(shortValues.left - shortLink.right).toBeCloseTo(8, 0);
   } finally {

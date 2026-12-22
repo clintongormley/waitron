@@ -1031,7 +1031,7 @@ export class MenuPatchDialog extends LitElement {
           shown.length === 0
             ? emptyReadMessage(t("menu_patch.no_matches"))
             : html`<nav aria-label=${t("menu_patch.tree")} data-test="tree">
-                ${renderPatchTree(shown, { picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
+                ${renderPatchTree(shown, { menuId: this.menuId, picked: this.picked, marked, changed: (target) => this.#draft!.changed(target), pick: (target) => this.#pick(target) })}
               </nav>`
         }
       </div>
@@ -1052,6 +1052,7 @@ export class MenuPatchDialog extends LitElement {
       <h3 tabindex="-1">${label}</h3>
       ${fields.map((field) => this.#renderField(target, field))}
       ${renderVariants(offer, {
+        menuId: this.menuId,
         pick: (target) => this.#pick(target),
         values: (target) => this.#variantValues(target),
       })}
