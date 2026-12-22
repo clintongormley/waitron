@@ -474,7 +474,12 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await el.updateComplete;
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
-it("opens a Tip with the original payment and both sides of a cash reversal", async () => {
+it.each([
+  ["4.00", "0.00"],
+  ["3.00", "1.00"],
+] as const)("opens a Tip with the original payment and a cash reversal of %s", checkTipReversal);
+
+async function checkTipReversal(returned: string, remaining: string) {
   const keptAt = "2026-12-01T21:41:00Z";
   const tip = transactionRow({
     type: "tip",
@@ -489,11 +494,11 @@ it("opens a Tip with the original payment and both sides of a cash reversal", as
       {
         paymentId: "card",
         amount: "4.00",
-        refundable: "0.00",
+        refundable: remaining,
         pending: "0.00",
         keptAt,
         keptBy: "Ana",
-        refunds: [{ method: "cash", by: "Pat", at: "2026-12-02T09:05:00Z", amount: "4.00" }],
+        refunds: [{ method: "cash", by: "Pat", at: "2026-12-02T09:05:00Z", amount: returned }],
       },
     ],
   });
@@ -525,6 +530,8 @@ it("opens a Tip with the original payment and both sides of a cash reversal", as
   await ready(el);
   const button = row(el, "tip:order");
   expect(button.disabled).toBe(false);
+  expect(words(button.querySelector("[data-amount]"))).toBe("€" + remaining);
+  expect(words(button.querySelector("[data-place]"))).toBe("T3 · Bill 3");
   await userEvent.click(button);
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
   const payment = () => sheet()?.querySelector("wt-menu-row");
@@ -541,16 +548,20 @@ it("opens a Tip with the original payment and both sides of a cash reversal", as
     "Ana",
     "22:41",
     "Pat",
-    "refunded in cash",
+    "Pat refunded €" + returned + " in cash",
     "10:05",
   ])
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
-  expect(text).not.toContain("Refund €");
-  expect(text).toContain("Kept as tip at the table by Ana");
-  await userEvent.click(sheet()!.querySelector<HTMLElement>("wt-button")!);
+  if (remaining === "0.00") expect(text).not.toContain("Refund €");
+  expect(words(sheet()?.querySelector("[data-last]"))).toContain("€" + remaining);
+  expect(text).toContain("receipt A/1043");
+  expect(text).toContain("Ana kept €4.00 as tip, 22:41");
+  await userEvent.click(
+    [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === "Close")!,
+  );
   await vi.waitFor(() => expect(sheet()).toBeNull());
-});
+}
 
 it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
   const tip = transactionRow({
@@ -560,6 +571,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
     invoiceNumber: null,
     saleId: null,
     amount: "4.00",
+    amountMatch: "amount",
     staff: { id: "staff", name: "Ana" },
     issuedAt: "2026-12-01T21:41:00Z",
   });
@@ -590,6 +602,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
   expect(words(result.querySelector('[data-tag][tone="neutral"]'))).toBe("Tip");
   expect(words(result.querySelector("[data-way]"))).toContain("Kept as tip by Ana");
   expect(words(result.querySelector("[data-amount]"))).toBe("€4.00");
+  expect(words(result.querySelector("[data-amount] .hl"))).toBe("€4.00");
   await choose(el, "yesterday");
   await pick(el, "kind", "any");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(4));
@@ -4021,6 +4034,8 @@ it.each(["cash", "card", "manual", "approval", "retry", "lost", "ordinary"])(
     await userEvent.click(row(el, "tip:order"));
     const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]");
     await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    expect(words(sheet()).match(/Kept as tip at the table by Ana, 22:41\./g)).toHaveLength(1);
+    expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     if (mode === "ordinary")
       expect(words(sheet()?.querySelector(".bill-order-totals"))).toContain("€21.00");
     const label = destination === "cash" ? "Refund €5.00 in cash" : "Refund €2.00 to the card";

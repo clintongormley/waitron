@@ -11,13 +11,12 @@ import type { BillBalance } from "../api/payments-api.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
 import { moneyPlus } from "../state/bill-payment.js";
-import { billNumberLabel } from "../state/bill-state.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { PAYMENT_METHODS } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { placeName } from "./find-bill-row.js";
+import { remainingTip, tipTitle } from "./find-bill-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -238,9 +237,7 @@ export function tipSheet(
   );
   const busy = refund?.busy;
   const terminal = refund?.terminalView();
-  const title = [placeName(row), billNumberLabel({ billNumber: row.billNumber ?? null })]
-    .filter(Boolean)
-    .join(" · ");
+  const title = tipTitle(row);
   const time = (at: string) => clockTime(new Date(at), timeZone);
   const day = (at: string) =>
     formatBusinessDate(calendarDateKey(new Date(at), timeZone), currentLocale());
@@ -275,7 +272,9 @@ export function tipSheet(
       ${
         terminal?.body ??
         html`<div class="bill-order-totals">
-          <p>${[day(row.issuedAt), row.invoiceNumber].filter(Boolean).join(" · ")}</p>
+          <p>
+            ${[day(row.issuedAt), row.invoiceNumber && fill(t("find_page.tip_receipt"), { number: row.invoiceNumber })].filter(Boolean).join(" · ")}
+          </p>
           ${
             error
               ? firstReadNotice(error, retry, true)
@@ -284,17 +283,9 @@ export function tipSheet(
                 : html` <dl>
                       <div>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
                       <div>${billTotalPair(t("bill_pay.paid"), paid)}</div>
-                      <div data-last>${billTotalPair(t("bill_pay.tip"), row.amount)}</div>
+                      <div data-last>${billTotalPair(t("bill_pay.tip"), remainingTip(row))}</div>
                     </dl>
-                    ${row.keptTips?.map(
-                      (share) =>
-                        html` <p>
-                            ${fill(t("find_page.kept_at_table"), { name: share.keptBy })} ·
-                            ${money(share.amount)} · ${day(share.keptAt)} · ${time(share.keptAt)}
-                          </p>
-                          ${share.refunds.map((refund) => html`<p>${refund.by} · ${fill(t(refund.method === "cash" ? "give_back.refunded_cash" : "give_back.refunded_card_any"), { amount: money(refund.amount) })} · ${day(refund.at)} · ${time(refund.at)}</p>`)}
-                          ${isZeroDecimal(decimal(share.pending)) ? nothing : html`<p>${fill(t("bill_pay.refund_waiting"), { amount: money(share.pending) })}</p>`}`,
-                    )}
+                    ${tipHistory(row, time, day, money)}
                     ${payments.map((p) => html`<wt-menu-row .label=${p.cardLast4 ? fill(t("bill_refund.card_digits"), { last4: p.cardLast4 }) : t(PAYMENT_METHODS[p.method])} .description=${time(p.receivedAt ?? p.createdAt)} .value=${money(moneyPlus(p.applied, p.tip))}><wt-icon slot="leading" name=${p.method === "card" ? "card" : "cash"} size="lg"></wt-icon></wt-menu-row>`)}`
           }
         </div>`
@@ -311,4 +302,43 @@ export function tipSheet(
         }</wt-form-actions
       > </wt-step-sheet
     >${refund?.approvalView()}`;
+}
+
+function tipHistory(
+  row: TransactionRow,
+  time: (at: string) => string,
+  day: (at: string) => string,
+  money: (amount: string) => string,
+) {
+  type Event = { at: string; by: string; amount: string; method?: "cash" | "card" };
+  const events = new Map<string, Event>();
+  function add(event: Event) {
+    const key = JSON.stringify([event.at, event.by, event.method]);
+    const previous = events.get(key);
+    if (previous) previous.amount = moneyPlus(previous.amount, event.amount);
+    else events.set(key, event);
+  }
+  let pending = "0.00";
+  for (const share of row.keptTips ?? []) {
+    add({ at: share.keptAt, by: share.keptBy, amount: share.amount });
+    for (const refund of share.refunds) add({ ...refund });
+    pending = moneyPlus(pending, share.pending);
+  }
+  const lines = [...events.values()]
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map(({ at, by, amount, method }) => {
+      if (events.size === 1) {
+        const [before, after] = t("find_page.kept_at_table").split("{name}");
+        return html`<p>${before}<strong>${by}</strong>${after}, ${time(at)}.</p>`;
+      }
+      const message =
+        method === "cash"
+          ? t("find_page.tip_cash")
+          : method === "card"
+            ? t("find_page.tip_card")
+            : t("find_page.tip_kept");
+      const when = day(at) === day(row.issuedAt) ? time(at) : [day(at), time(at)].join(" · ");
+      return html`<p>${fill(message, { name: by, amount: money(amount) })}, ${when}</p>`;
+    });
+  return html`${lines}${isZeroDecimal(decimal(pending)) ? nothing : html`<p>${fill(t("bill_pay.refund_waiting"), { amount: money(pending) })}</p>`}`;
 }

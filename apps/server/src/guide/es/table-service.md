@@ -349,7 +349,7 @@ Un encargado selecciona su nombre e introduce su PIN. Si el pago se realizó y e
 sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o enviarlo por
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
-Para devolver un importe pagado de más que se dejó de propina, elige **Pagado de más** en el tipo de venta.
+Para devolver un importe pagado de más que se dejó de propina, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,

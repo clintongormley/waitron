@@ -11,6 +11,29 @@ import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 
+import { billNumberLabel } from "../state/bill-state.js";
+import { moneyPlus } from "../state/bill-payment.js";
+
+export function tipTitle(row: TransactionRow) {
+  return (
+    [
+      placeName(row),
+      row.billNumber == null ? null : billNumberLabel({ billNumber: row.billNumber }),
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—"
+  );
+}
+
+export function remainingTip(row: TransactionRow) {
+  return (
+    row.keptTips?.reduce<string>(
+      (total, share) => moneyPlus(total, moneyPlus(share.refundable, share.pending)),
+      "0.00",
+    ) ?? row.amount
+  );
+}
+
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
 function rowTime(issuedAt: string, timeZone: string): string {
@@ -95,7 +118,12 @@ export function findBillRow(
   const icon = iconName
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
     : nothing;
-  const amount = formatMoney(row.amount, currentLocale());
+  const value = row.type === "tip" ? remainingTip(row) : row.amount;
+  const amount = formatMoney(value, currentLocale());
+  const shown =
+    row.amountMatch === "amount" && value === row.amount
+      ? html`<span class="hl">${amount}</span>`
+      : amount;
   if (row.type === "tip") {
     const day = formatBusinessDate(
       calendarDateKey(new Date(row.issuedAt), options.timeZone),
@@ -108,14 +136,14 @@ export function findBillRow(
       ?disabled=${options.disabled}
       @click=${options.open}
     >
-      <span class="place" data-place>${where}</span>
+      <span class="place" data-place>${tipTitle(row)}</span>
       <wt-lozenge data-tag tone="neutral">${t("bill_pay.tip")}</wt-lozenge>
       <span class="way" data-way
         ><span class="detail"
           >${day} · ${fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
         ></span
       >
-      <span class="amount" data-amount>${amount}</span>
+      <span class="amount" data-amount>${shown}</span>
     </button>`;
   }
   return html`<button
@@ -127,9 +155,7 @@ export function findBillRow(
   >
     <span class="time" data-time>${rowTime(row.issuedAt, options.timeZone)}</span>
     <span class="place" data-place>${where}</span>
-    <span class="amount" data-amount
-      >${row.amountMatch === "amount" ? html`<span class="hl">${amount}</span>` : amount}</span
-    >
+    <span class="amount" data-amount>${shown}</span>
     ${
       row.type === "sale"
         ? nothing
