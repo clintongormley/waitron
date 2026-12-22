@@ -1,3 +1,4 @@
+import { refundSubmissions } from "../widgets/refund-payout.js";
 import { overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formMessage } from "@waitron/ui";
@@ -48,7 +49,6 @@ import {
 } from "../widgets/give-back-steps.js";
 import {
   refusedBeforeRoute,
-  refundSubmissionFor,
   refusalOf,
   unansweredAfter,
   type RefundSubmission,
@@ -319,32 +319,30 @@ export class TipRefund {
   async #pay(override?: OverrideConfirmDetail) {
     const need = this.#missing();
     if (!override && need) return this.#approve(need);
-    while (this.#parts.length && !this.signal.aborted) {
-      const part = this.#parts[0]!;
-      const submission =
-        this.#pending ??
-        refundSubmissionFor(
-          this.bill,
-          part.paymentId,
-          {
-            ...(part.overpaid
-              ? {
-                  appliedAmount: part.amount,
-                  tipAmount: "0.00",
-                  overpaid: true as const,
-                  reason: t("bill_pay.overpaid"),
-                }
-              : {
-                  appliedAmount: "0.00",
-                  tipAmount: part.amount,
-                  keptTip: true as const,
-                  reason: t("bill_pay.tip"),
-                }),
-            ...(part.cashInstead ? { cashInstead: true } : {}),
-            ...(part.manual ? { manualConfirmed: true } : {}),
-          },
-          this.retry.submission,
-        );
+    for (const { part, submission: keyed } of refundSubmissions(
+      this.bill,
+      this.#parts,
+      (part) => ({
+        ...(part.overpaid
+          ? {
+              appliedAmount: part.amount,
+              tipAmount: "0.00",
+              overpaid: true as const,
+              reason: t("bill_pay.overpaid"),
+            }
+          : {
+              appliedAmount: "0.00",
+              tipAmount: part.amount,
+              keptTip: true as const,
+              reason: t("bill_pay.tip"),
+            }),
+        ...(part.cashInstead ? { cashInstead: true } : {}),
+        ...(part.manual ? { manualConfirmed: true } : {}),
+      }),
+      this.retry.submission,
+    )) {
+      if (this.signal.aborted) return;
+      const submission = this.#pending ?? keyed;
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       try {
         const result = await this.api.refundBillPayment(
@@ -407,10 +405,12 @@ export class TipRefund {
       } finally {
         limit.done();
       }
-      this.#parts.shift();
       this.approval = undefined;
       this.terminal = undefined;
-      if (this.#parts[0]?.manual) return this.#next();
+      if (this.#parts[1]?.manual) {
+        this.#parts.shift();
+        return this.#next();
+      }
     }
     if (!this.signal.aborted) await this.#finish();
   }

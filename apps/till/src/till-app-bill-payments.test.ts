@@ -9763,6 +9763,135 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it.each(["success", "second refused", "card only"])(
+    "splits one Cash refund with one PIN or selects the card (%s)",
+    async (outcome) => {
+      const takesCash = outcome !== "card only";
+      const card = {
+        ...readerCard,
+        id: "reader",
+        applied: "3.00",
+        receivedAt: "2026-09-30T20:01:00.000Z",
+      };
+      const cash = {
+        ...cashPaid,
+        id: "later",
+        applied: "3.00",
+        tendered: "3.00",
+        receivedAt: "2026-09-30T20:06:00.000Z",
+      };
+      const paid = refundOf({ paymentId: cash.id, appliedAmount: "3.00" });
+      const balance = (partial: boolean) =>
+        balanceOf({
+          total: "1.00",
+          received: partial ? "3.00" : "6.00",
+          outstanding: partial ? "-2.00" : "-5.00",
+          overpaid: partial ? "2.00" : "5.00",
+          payments: [card, partial ? { ...cash, refunds: [paid] } : cash],
+          refundDestinations: {
+            keptTip: [],
+            overpaid: [
+              {
+                method: "cash",
+                ...(partial && { paymentId: card.id }),
+                maximum: partial ? "2.00" : "5.00",
+                available: true,
+                reason: null,
+              },
+              {
+                method: "card",
+                paymentId: card.id,
+                maximum: "2.00",
+                available: true,
+                reason: null,
+              },
+            ],
+          },
+        });
+      let partial = false;
+      const { el } = await mountApp({
+        listApprovers: vi.fn().mockResolvedValue(manager),
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: takesCash
+            ? [...till.capabilities, "take-cash"]
+            : ["integrated-card-payment"],
+        }),
+        getPartyBills: vi.fn(async () => [
+          billOf({
+            hasPayments: true,
+            outstanding: partial ? "-2.00" : "-5.00",
+            overpaid: partial ? "2.00" : "5.00",
+          }),
+        ]),
+        getBillBalance: vi.fn(async () => balance(partial)),
+        refundBillPayment: vi
+          .fn()
+          .mockImplementationOnce(async () => {
+            if (!takesCash)
+              return givenBack(card, refundOf({ paymentId: card.id, appliedAmount: "2.00" }));
+            partial = true;
+            return { refund: paid, balance: balance(true) };
+          })
+          .mockImplementation(async () => {
+            if (outcome !== "success") throw { code: "drawer.no_printer", status: 409 };
+            return givenBack(
+              card,
+              refundOf({ id: "r-2", paymentId: card.id, appliedAmount: "2.00", method: "cash" }),
+            );
+          }),
+      });
+      const order = await openTable(el);
+      const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+      await expect.poll(button).not.toBeNull();
+      button()!.click();
+      await expect.poll(() => refundDialog(el)).not.toBeNull();
+      const submit = () => inRefund(el, "[data-refund-continue]")!;
+      if (!takesCash) {
+        expect(text(submit())).toBe("Refund €2.00");
+        submit().click();
+        await expect
+          .poll(refunds)
+          .toMatchObject([{ paymentId: card.id, request: { appliedAmount: "2.00" } }]);
+        expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
+        return;
+      }
+      expect(text(submit())).toBe("Refund €5.00");
+      submit().click();
+      await expect.poll(() => approval(el)).not.toBeNull();
+      expect(refunds()).toEqual([]);
+      await pinPad(el, "1234");
+      const override = { personId: "m-1", pin: "1234" };
+      await expect.poll(refunds).toMatchObject([
+        { paymentId: cash.id, request: { appliedAmount: "3.00", overpaid: true, override } },
+        {
+          paymentId: card.id,
+          request: { appliedAmount: "2.00", cashInstead: true, overpaid: true, override },
+        },
+      ]);
+      expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
+      if (outcome === "success") {
+        await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
+        return;
+      }
+      await expect
+        .poll(() => text(inRefund(el, "[data-pay-refunded]")))
+        .toBe("Refunded: €3.00. Hand it over in cash.");
+      await expect.poll(() => text(submit())).toBe("Refund €2.00");
+      submit().click();
+      await expect.poll(() => approval(el)).not.toBeNull();
+      await pinPad(el, "1234");
+      await expect
+        .poll(() => refunds()[2])
+        .toMatchObject({
+          paymentId: card.id,
+          request: { appliedAmount: "2.00", cashInstead: true, override },
+        });
+      expect(refunds()[2]!.request.submissionId).toBe(refunds()[1]!.request.submissionId);
+      expect(refunds()[1]!.request.submissionId).not.toBe(refunds()[0]!.request.submissionId);
+    },
+  );
+
   it("refunds the box's single €5 share in cash from the card despite €3 later cash", async () => {
     const card = {
       ...readerCard,

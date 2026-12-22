@@ -383,7 +383,7 @@ export class TillBillRefundDialog extends LitElement {
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
     const prefill = this.overpaid
-      ? switched
+      ? switched || (changed.has("suggested") && !!this.overpaid.destinations)
       : changed.has("suggested") && this.suggested !== null && this.#canGivePart(this.suggested);
     if (prefill) {
       this.howMuch = "part";
