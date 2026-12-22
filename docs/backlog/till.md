@@ -190,11 +190,6 @@ Left open:
   `management.request_invalid` (`apps/server/src/line-cancel.ts:226`). The 18 November
   Lane H reproductions on `16a6986d4b` are in `receipts/counter-waiting-dish-paper/red.log`
   and `red-expanded.log`. Route the paid case through the unified refunds work.
-- When a manager approves a free dish, the history shows who approved it and the
-  limits in force. Should it also say which rule required approval?
-- You can give away a dish on an open counter order, but the till's request to do so
-  after you send a pay-later order to the kitchen is refused. Should you still be able
-  to give it away before collection?
 - When you cancel an extra on a held dish, the till says “It comes off the bill.”
   Should it also say when the kitchen gets a cancellation on paper because it already
   received a HOLD ticket?
@@ -553,6 +548,9 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Dish order (§8.3)** Keep mixed stations in order. Sending Burger then Water showed Water (fired) above Burger (waiting for the pass) on both be001928f2 and 5b8be18e3b.
 
 ## Decisions and deliberate limits
+
+- **Pay-later Counter orders (Task 11, watcher, 22 December 2026).** Once you send the order
+  to the kitchen, you cannot adjust it before collection.
 
 - **A bill left unpaid (Task 17, #991, Q28).** On 1 October 2026 the owner decided without
   consulting the asesor that a bill left unpaid gets a full simplified invoice. See
