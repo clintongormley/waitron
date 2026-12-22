@@ -10,6 +10,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import { expectRefusal } from "../test/order-refusal.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -263,7 +264,8 @@ it("a refusal closes the window and the screen says why", async () => {
   const partyReads = vi.mocked(api.getPartyBills).mock.calls.length;
   await confirm(el);
   await vi.waitFor(() => expect(closing(el)).toBeNull());
-  expect(el.shadowRoot!.textContent).toContain(
+  await expectRefusal(
+    el,
     codeMessage("deferred_close.ineligible", undefined, { reason: "prior_tender" }),
   );
   await flush(el, 4);
@@ -335,9 +337,7 @@ it("a documents read that fails says so on the screen", async () => {
   });
   await confirm(el);
   await vi.waitFor(() => expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9"));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain(t("deferred_close.ticket_unread")),
-  );
+  await expectRefusal(el, t("deferred_close.ticket_unread"));
   expect(documents(el)).toBeNull();
   expect(closing(el)).toBeNull();
 });
