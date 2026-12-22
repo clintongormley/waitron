@@ -137,7 +137,6 @@ export function renderPatchAction(menuId: string, open: () => void): TemplateRes
       href=${menuPatchPath(menuId)}
       data-own-click
       @click=${openHere(open)}
-      @keydown=${pressLinkOnSpace}
       >${t("menus.patch_live")}</wt-button
     ></wt-menu-row
   >`;
