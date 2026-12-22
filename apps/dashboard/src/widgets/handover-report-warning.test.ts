@@ -41,7 +41,8 @@ it.each([
   },
 );
 
-it("shows shapes during a slow first check and clears them for an empty answer", async () => {
+it("keeps a slow check and an empty answer quiet", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   let answer!: (value: unknown) => void;
   const { el } = await mountWidget<HandoverReportWarning>("dashboard-handover-report-warning", {
     api: {
@@ -52,7 +53,9 @@ it("shows shapes during a slow first check and clears them for an empty answer",
     } as unknown as DashboardApi,
   });
   const root = el.shadowRoot!;
-  await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+  await vi.advanceTimersByTimeAsync(5100);
+  vi.useRealTimers();
+  expect(el.getBoundingClientRect().height).toBe(0);
   answer({ hasEmergencyHandover: false, hasReturnedInvoices: false });
   await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).toBeNull());
   expect(root.querySelector(".notice")).toBeNull();
@@ -90,6 +93,7 @@ it("starts quietly and retains warning or failure while refreshing or retrying",
     expect(el.shadowRoot?.textContent).toContain(en["handover_warning.unavailable"]),
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain("Takings from another box may be missing.");
   const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   expect(retry).not.toBeNull();
   await userEvent.click(retry!);

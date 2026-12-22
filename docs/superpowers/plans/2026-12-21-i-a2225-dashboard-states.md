@@ -18,6 +18,8 @@ Under `apps/dashboard/src`, S means screens and W widgets. Modules use `packages
 
 The watcher split the work on 22 December at 01:02. Cover Overview, Sales printers, Translations including suggestions, Menus list and editor publication checks, Sales and VAT handover checks and attendance export options. Keep invoice filter validation and retry Invoices More and Adjustments Show more with the same filters and cursor. Show one reset reason for grouped menu failures. Remove only the invoice More backlog sentence for A1799. Include A2223 per the watcher on 21 December at 23:09. Raise the root Node minimum to 26 and remove its backlog entry, bundle and index line. Leave published manifests alone.
 
+The watcher clarified on 22 December at 01:22 that the handover check stays quiet while pending. Explain possibly missing takings in the shared Sales outage or the VAT failure panel. Name translation suggestions in every staff language. Keep paging failures next to Show more.
+
 Design rule change: None. Apply the existing list, read and refusal patterns.
 
 ```
@@ -29,8 +31,12 @@ files:
 - apps/dashboard/src/i18n/strings/hours-gl.ts
 - apps/dashboard/src/i18n/strings/hours.ts
 - apps/dashboard/src/i18n/strings/invoices.ts
+- apps/dashboard/src/i18n/strings/language-settings-gl.ts
+- apps/dashboard/src/i18n/strings/language-settings.ts
 - apps/dashboard/src/i18n/strings/menu-structure-gl.ts
 - apps/dashboard/src/i18n/strings/menu-structure.ts
+- apps/dashboard/src/i18n/strings/sales-gl.ts
+- apps/dashboard/src/i18n/strings/sales.ts
 - apps/dashboard/src/i18n/strings/tax-gl.ts
 - apps/dashboard/src/screens/content-languages-screen.test.ts
 - apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts
@@ -56,6 +62,7 @@ files:
 - docs/backlog/dependencies.md
 - docs/superpowers/plans/2026-12-21-i-a2225-dashboard-states.md
 - package.json
+- packages/adjustments/src/dashboard/adjustment-report-screen.a11y.test.ts
 - packages/adjustments/src/dashboard/adjustment-report-screen.test.ts
 - packages/adjustments/src/dashboard/adjustment-report-screen.ts
 - packages/adjustments/src/dashboard/strings.ts

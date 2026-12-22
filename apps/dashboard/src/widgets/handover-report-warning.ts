@@ -3,15 +3,28 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
-import { t } from "../i18n/t.js";
-import { FirstListRead } from "./first-list-read.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+
+export function handoverOutage(retry: () => Promise<unknown>) {
+  return firstReadNotice(
+    "unreachable",
+    {
+      ...readStateCopy(currentLocale()),
+      connectionDetail: t("handover_warning.unavailable"),
+    },
+    retry,
+    true,
+  );
+}
 
 @customElement("dashboard-handover-report-warning")
 export class HandoverReportWarning extends LitElement {
   static override styles = [
     baseStyles,
-    FirstListRead.styles,
     dashboardReadNoticeStyles,
     css`
       :host {
@@ -37,7 +50,7 @@ export class HandoverReportWarning extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @state() private status: "unconfirmed" | "empty" | "unavailable" = "empty";
   #failure: unknown;
-  readonly #firstRead = new FirstListRead(this, () => this.loading && this.status === "empty");
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @state() private loading = false;
   @state() private hasEmergencyHandover = false;
   @state() private hasReturnedInvoices = false;
@@ -60,22 +73,31 @@ export class HandoverReportWarning extends LitElement {
       this.status = "unavailable";
     } finally {
       this.loading = false;
+      this.onConnectionFailure?.(
+        this.status === "unavailable" && isUnreachableReadError(this.#failure),
+        () => this.#load(),
+      );
     }
   }
   override render() {
-    return html`<div role="status">
-      ${
-        this.status === "empty"
-          ? this.loading
-            ? this.#firstRead.render()
-            : nothing
-          : this.status === "unavailable"
-            ? dashboardReadNotice(
-                this.#failure,
-                () => this.#load(),
-                t("handover_warning.unavailable"),
-                this.loading,
-              )
+    const failure =
+      this.status !== "unavailable"
+        ? nothing
+        : isUnreachableReadError(this.#failure)
+          ? this.onConnectionFailure
+            ? nothing
+            : handoverOutage(() => this.#load())
+          : dashboardReadNotice(
+              this.#failure,
+              () => this.#load(),
+              t("handover_warning.unavailable"),
+              this.loading,
+            );
+    return html`${failure}
+      <div role="status">
+        ${
+          this.status !== "unconfirmed"
+            ? nothing
             : html`<div class="notice">
                 ${this.hasEmergencyHandover ? html`<span>${t("handover_warning.unconfirmed")}</span>` : nothing}
                 ${this.hasReturnedInvoices ? html`<span>${t("handover_warning.returned")}</span>` : nothing}
@@ -84,8 +106,8 @@ export class HandoverReportWarning extends LitElement {
                   >${t("handover_warning.refresh")}</wt-button
                 >
               </div>`
-      }
-    </div>`;
+        }
+      </div>`;
   }
 }
 declare global {

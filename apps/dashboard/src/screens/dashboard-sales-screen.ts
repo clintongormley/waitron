@@ -5,7 +5,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import "../widgets/handover-report-warning.js";
+import { handoverOutage } from "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
@@ -240,6 +240,7 @@ export class SalesScreen extends LitElement {
   @state() private printing = false;
   @state() private printSentTo: string | null = null;
   @state() private printErrorKey: string | null = null;
+  @state() private handoverRetry: (() => Promise<unknown>) | null = null;
   @state() private drawerRetry: (() => Promise<unknown>) | null = null;
   @state() private printersErrorKey: { error: unknown } | null = null;
   @state() private accountantExporting = false;
@@ -510,6 +511,7 @@ export class SalesScreen extends LitElement {
   }
 
   get #sharedOutage() {
+    if (this.handoverRetry) return { error: { code: "connection.failed" } };
     const failures = [this.errorKey, this.categoryErrorKey, this.printersErrorKey].filter(
       (failure) => failure && isUnreachableReadError(failure.error),
     );
@@ -521,6 +523,7 @@ export class SalesScreen extends LitElement {
       isUnreachableReadError(this.errorKey?.error) && this.#retryReport(),
       isUnreachableReadError(this.categoryErrorKey?.error) && this.#loadCategories(),
       isUnreachableReadError(this.printersErrorKey?.error) && this.#loadPrinters(),
+      this.handoverRetry?.(),
       this.drawerRetry?.(),
     ]);
   }
@@ -530,7 +533,12 @@ export class SalesScreen extends LitElement {
     const sharedReport = outage && isUnreachableReadError(this.errorKey?.error);
     return html`
       <h1>${t("sales.title")}</h1>
-      <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
+      <dashboard-handover-report-warning
+        .api=${this.api}
+        .onConnectionFailure=${(failed: boolean, retry: () => Promise<unknown>) => {
+          this.handoverRetry = failed ? retry : null;
+        }}
+      ></dashboard-handover-report-warning>
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -553,9 +561,9 @@ export class SalesScreen extends LitElement {
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
-      ${outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
+      ${this.handoverRetry ? handoverOutage(() => this.#retryOutage()) : outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
       ${keptRead(
-        this.errorKey
+        this.errorKey && !(this.handoverRetry && sharedReport)
           ? dashboardReadNotice(
               this.errorKey.error,
               () => (sharedReport ? this.#retryOutage() : this.#retryReport()),

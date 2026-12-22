@@ -209,7 +209,8 @@ export const en = {
     "An emergency switch is recorded. Check the handover dates before using these figures.",
   "handover_warning.returned":
     "Invoices returned from another main box are recorded. This notice is independent of the dates selected here. Do not add the list’s amounts to report totals.",
-  "handover_warning.unavailable": "Handover status could not be checked.",
+  "handover_warning.unavailable":
+    "Handover status could not be checked. Takings from another box may be missing.",
   "handover_warning.check": "Check handover intervals",
   "handover_warning.refresh": "Refresh handover status",
   "nav.handover_intervals": "Handover intervals",
@@ -1270,6 +1271,7 @@ export const en = {
   "suggestions.progress": "Translating… {progress} of {total}",
   "suggestions.waiting": "{count} suggestions are waiting for review.",
   "suggestions.waiting_one": "1 suggestion is waiting for review.",
+  "suggestions.load_error": "Translation suggestions could not be loaded.",
   "suggestions.partly": "{failed} couldn't be done this time. Translate all sends only those.",
   "suggestions.nothing": "Every missing name already has a suggestion.",
   "suggestions.fits": "{fits} more names would fit this month.",
@@ -5581,7 +5583,8 @@ export const es: Record<StringKey, string> = {
     "Hay un traspaso de emergencia registrado. Comprueba las fechas del traspaso antes de usar estas cifras.",
   "handover_warning.returned":
     "Se han registrado facturas devueltas desde otro servidor principal. Este aviso es independiente de las fechas seleccionadas aquí. No añadas los importes de la lista a los totales del informe.",
-  "handover_warning.unavailable": "No se pudo comprobar el estado del traspaso.",
+  "handover_warning.unavailable":
+    "No se pudo comprobar el estado del traspaso. Pueden faltar ventas de otro servidor.",
   "handover_warning.check": "Comprobar los intervalos del traspaso",
   "handover_warning.refresh": "Actualizar el estado del traspaso",
   "nav.handover_intervals": "Intervalos del traspaso",
@@ -6669,6 +6672,7 @@ export const es: Record<StringKey, string> = {
   "suggestions.progress": "Traduciendo… {progress} de {total}",
   "suggestions.waiting": "{count} sugerencias pendientes de revisar.",
   "suggestions.waiting_one": "1 sugerencia pendiente de revisar.",
+  "suggestions.load_error": "No se pudieron cargar las sugerencias de traducción.",
   "suggestions.partly": "{failed} no se han podido hacer esta vez. Traducir todo envía solo esas.",
   "suggestions.nothing": "Todos los nombres que faltan ya tienen una sugerencia.",
   "suggestions.fits": "Este mes cabrían {fits} nombres más.",

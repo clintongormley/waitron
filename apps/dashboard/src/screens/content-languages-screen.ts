@@ -600,7 +600,11 @@ export class ContentLanguagesScreen extends LitElement {
       }
       ${
         this.suggestionReadError && !suggestionsUnreachable
-          ? dashboardReadNotice(this.suggestionReadError.error, () => this.#watchSuggestions())
+          ? dashboardReadNotice(
+              this.suggestionReadError.error,
+              () => this.#watchSuggestions(),
+              t("suggestions.load_error"),
+            )
           : nothing
       }
       ${

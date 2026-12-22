@@ -343,6 +343,7 @@ describe("Translate all on the Translations page", () => {
         expect(panel()?.textContent).toContain(codeMessage("cloud.unavailable")),
       );
       await drawn(el);
+      expect(panel()?.textContent).toContain(t("suggestions.load_error"));
       expect(bar(el).service).toBeNull();
       expect(button(el).disabled).toBe(true);
       expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
