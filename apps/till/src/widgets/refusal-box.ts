@@ -230,7 +230,8 @@ export class RefusalBox implements ReactiveController {
   report(from: RefusalFoot, foot: HTMLElement | undefined): void {
     if (foot === undefined) this.#feet.delete(from);
     else this.#feet.set(from, foot);
-    this.#from = [...this.#feet.keys()].at(-1);
+    const screens = [...this.#feet.keys()];
+    this.#from = screens.find((screen) => screen.inDrill) ?? screens.at(-1);
     foot = this.#from && this.#feet.get(this.#from);
     if (foot !== this.#foot) {
       if (this.#foot !== undefined) this.#resize.unobserve(this.#foot);
@@ -301,7 +302,7 @@ export class RefusalBox implements ReactiveController {
     ...additional: (Refusal | undefined)[]
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
-    const foot = tabCovered ? undefined : this.#foot;
+    const foot = tabCovered && !this.#from?.inDrill ? undefined : this.#foot;
     const unsent = !tabCovered && this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);
@@ -482,7 +483,7 @@ export class RefusalFoot implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const foot = this.#shown(this.#feet);
+    const foot = this.#host.hidden ? undefined : this.#shown(this.#feet);
     if (foot === this.#foot) this.#box?.place();
     else this.#box?.report(this, (this.#foot = foot));
     if (!this.#unrevealed || foot === undefined) return;
@@ -578,6 +579,10 @@ export class RefusalFoot implements ReactiveController {
       this.#unrevealed = this.#steps !== undefined && lines.length > 0;
     else if (same((line, other) => sameWords(line.said, other.said))) return;
     this.#host.requestUpdate();
+  }
+
+  get inDrill() {
+    return this.#host.slot === "drill" && !this.#host.hidden;
   }
 
   get boxes() {

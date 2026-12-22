@@ -1014,7 +1014,8 @@ What each element sends, and what its code does not show at a glance:
   returns `false` so it preserves the last closed app error.
   Pass additional refusals to `RefusalBox.render` after `tabCovered`. Give each its own `value`,
   message (`said`) and optional `close` callback. Pay uses the notice or amount warning as its value.
-  In Find a bill, pass the page message through the default slot of `till-ticket-view` or
+  On the Find a bill list, use `RefusalFoot` with `inStack: true` and pass its boxes to `localRefusals` above any late card decline.
+  For a receipt or refund acknowledgment, pass the page message through the default slot of `till-ticket-view` or
   `till-refund-acknowledgment`. It appears above the receipt or refund actions.
   For a board or schedule, include `localRefusalStyles` and pass each `refusalBox` to `localRefusals`. Give each box a `close` callback and a `resting` target for focus.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many

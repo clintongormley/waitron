@@ -23,6 +23,28 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 
 export const findBillSheetStyles = css`
+  .sections {
+    display: grid;
+    gap: var(--wt-space-2);
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
+      calc(var(--wt-space-3) + var(--find-bill-edge)) 0;
+  }
+  .strip-group {
+    position: relative;
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .strip-error {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .strip-error h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
+  }
+  .sheet-more {
+    padding: var(--wt-space-2) var(--wt-menu-row-padding-start) 0;
+  }
   .strip {
     display: block;
   }
