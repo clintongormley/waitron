@@ -425,7 +425,12 @@ async function writeMenuPeriod(
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
   if (staffMenuIds.includes(period.menuId) || new Set(staffMenuIds).size !== staffMenuIds.length)
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
-  for (const menuId of [period.menuId, ...staffMenuIds]) {
+  const onlineId = period.onlineMenu?.menuId;
+  for (const menuId of new Set([
+    period.menuId,
+    ...staffMenuIds,
+    ...(onlineId == null ? [] : [onlineId]),
+  ])) {
     const [menu] = await tx
       .select({ id: menus.id })
       .from(menus)
@@ -471,6 +476,7 @@ async function writeMenuPeriod(
   const values = {
     name,
     menuId: period.menuId,
+    onlineMenu: period.onlineMenu,
     staffMenuIds,
     colour,
     floorPlanSetId,
@@ -517,6 +523,7 @@ export async function updateMenuPeriod(
     .from(menuPeriods)
     .where(eq(menuPeriods.id, periodId));
   await writeMenuPeriod(tx, stored.departmentId, periodId, {
+    onlineMenu: period.onlineMenu,
     name: period.name === undefined ? stored.name : period.name,
     menuId: period.menuId === undefined ? stored.menuId : period.menuId,
     colour: period.colour === undefined ? appearance!.colour : period.colour,
@@ -689,6 +696,7 @@ export async function readActivePeriods(tx: Transaction) {
       colour: menuPeriods.colour,
       menuId: menuPeriods.menuId,
       floorPlanSetId: menuPeriods.floorPlanSetId,
+      onlineMenu: menuPeriods.onlineMenu,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
@@ -755,15 +763,27 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
           .map(({ id, name, seasonWeeks }) => ({ id, name, seasonWeeks })),
         periods: periods
           .filter((period) => period.departmentId === department.id)
-          .map(({ id, name, colour, menuId, floorPlanSetId, staffMenuIds, lastOrders }) => ({
-            id,
-            name,
-            colour,
-            menuId,
-            floorPlanSetId,
-            staffMenuIds,
-            ...(lastOrders.length ? { lastOrders } : {}),
-          })),
+          .map(
+            ({
+              id,
+              name,
+              colour,
+              menuId,
+              onlineMenu,
+              floorPlanSetId,
+              staffMenuIds,
+              lastOrders,
+            }) => ({
+              id,
+              name,
+              colour,
+              menuId,
+              ...(onlineMenu === null ? {} : { onlineMenu }),
+              floorPlanSetId,
+              staffMenuIds,
+              ...(lastOrders.length ? { lastOrders } : {}),
+            }),
+          ),
         seasonWeeks: weeks.map((entry) => ({
           seasonId: entry.seasonId,
           week: shape(entry.week),

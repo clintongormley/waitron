@@ -75,6 +75,19 @@ CREATE TABLE `bill_ordered_periods` (
 	FOREIGN KEY (`bill_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
+CREATE TABLE `collection_schedule` (
+	`order_id` text PRIMARY KEY NOT NULL,
+	`wanted_at` text NOT NULL,
+	`prepare_at` text NOT NULL,
+	`released_at` text,
+	`cancelled_at` text,
+	`name` text NOT NULL,
+	`email` text NOT NULL,
+	`language` text NOT NULL,
+	FOREIGN KEY (`order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `collection_schedule_prepare_idx` ON `collection_schedule` (`prepare_at`);--> statement-breakpoint
 CREATE TABLE `working_order_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -2947,6 +2960,7 @@ CREATE TABLE `menu_periods` (
 	`colour` text DEFAULT 'grey' NOT NULL,
 	`menu_id` text NOT NULL,
 	`floor_plan_set_id` text,
+	`online_menu` text,
 	`staff_menu_ids` text DEFAULT '[]' NOT NULL,
 	`last_orders` text DEFAULT '[]' NOT NULL,
 	FOREIGN KEY (`floor_plan_set_id`) REFERENCES `floor_plan_sets`(`id`) ON UPDATE no action ON DELETE no action,
@@ -2954,6 +2968,7 @@ CREATE TABLE `menu_periods` (
 	FOREIGN KEY (`menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "menu_periods_name_ck" CHECK(trim("menu_periods"."name") <> ''),
 	CONSTRAINT "menu_periods_colour_ck" CHECK("menu_periods"."colour" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
+	CONSTRAINT "menu_periods_online_menu_ck" CHECK("menu_periods"."online_menu" is null or json_valid("menu_periods"."online_menu") and json_type("menu_periods"."online_menu") = 'object'),
 	CONSTRAINT "menu_periods_staff_menu_ids_ck" CHECK(json_valid("menu_periods"."staff_menu_ids") and json_type("menu_periods"."staff_menu_ids") = 'array'),
 	CONSTRAINT "menu_periods_last_orders_ck" CHECK(json_valid("menu_periods"."last_orders") and json_type("menu_periods"."last_orders") = 'array')
 );

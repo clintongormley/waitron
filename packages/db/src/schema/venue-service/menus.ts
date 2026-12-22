@@ -27,6 +27,8 @@ export const menuPeriods = table(
     // JSON has no menu key: writeMenuPeriod checks active choices and duplicates.
     // validateMenuTimetables checks bundle IDs; jsonReferences remaps them on import.
     // Menus are only deactivated.
+    // Null inherits the customer menu. An explicit null menu ID closes collection.
+    onlineMenu: json<{ menuId: string | null }>("online_menu"),
     staffMenuIds: json<string[]>("staff_menu_ids").notNull().default([]),
     // Service-period saves and configuration imports check the station ids inside this array.
     lastOrders: json<
@@ -53,6 +55,10 @@ export const menuPeriods = table(
     uniqueIndex("menu_periods_department_key").on(t.id, t.departmentId),
     check("menu_periods_name_ck", sql`trim(${t.name}) <> ''`),
     check("menu_periods_colour_ck", enumCheck(t.colour)),
+    check(
+      "menu_periods_online_menu_ck",
+      sql`${t.onlineMenu} is null or ${jsonShapeCheck(t.onlineMenu, "object")}`,
+    ),
     check("menu_periods_staff_menu_ids_ck", jsonShapeCheck(t.staffMenuIds, "array")),
     check("menu_periods_last_orders_ck", jsonShapeCheck(t.lastOrders, "array")),
   ],

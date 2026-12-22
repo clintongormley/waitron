@@ -513,3 +513,20 @@ export const workingOrderLines = table(
     ),
   ],
 );
+
+export const collectionSchedule = table(
+  "collection_schedule",
+  {
+    orderId: id("order_id")
+      .primaryKey()
+      .references(() => workingOrders.id),
+    wantedAt: tsString("wanted_at").notNull(),
+    prepareAt: tsString("prepare_at").notNull(),
+    releasedAt: tsString("released_at"),
+    cancelledAt: tsString("cancelled_at"),
+    name: label("name").notNull(),
+    email: label("email").notNull(),
+    language: label("language").notNull(),
+  },
+  (t) => [index("collection_schedule_prepare_idx").on(t.prepareAt)],
+);

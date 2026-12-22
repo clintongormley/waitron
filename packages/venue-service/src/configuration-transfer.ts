@@ -125,6 +125,20 @@ export function validateMenuTimetables(tables: Tables): void {
     names.add(name);
     if (!CALENDAR_COLOURS.includes(row.colour as CalendarColour)) refuse("menu_periods.colour");
     if (!ordinaryMenuIds.has(row.menu_id)) refuse("menu_periods.menu_id");
+    const online = row.online_menu;
+    if (online !== undefined && online !== null) {
+      const field = "menu_periods.online_menu";
+      if (typeof online !== "string") refuse(field);
+      const choice: unknown = parsedAs(field, () => JSON.parse(online));
+      if (
+        typeof choice !== "object" ||
+        choice === null ||
+        !("menuId" in choice) ||
+        Object.keys(choice).length !== 1 ||
+        (choice.menuId !== null && !ordinaryMenuIds.has(choice.menuId))
+      )
+        refuse(field);
+    }
     const lastOrdersField = "menu_periods.last_orders";
     const raw = row.last_orders;
     if (typeof raw !== "string") refuse(lastOrdersField);
@@ -659,6 +673,7 @@ export const VENUE_SERVICE_CONFIGURATION_TRANSFER = {
     {
       name: "menu_periods",
       jsonReferences: [
+        { column: "online_menu", paths: [["menuId"]] },
         { column: "staff_menu_ids", paths: [["*"]] },
         { column: "last_orders", paths: [["*", "stationId"]] },
       ],

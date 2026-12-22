@@ -16,7 +16,10 @@ export interface LastOrderDraftMenus {
   staffMenuIds: readonly string[];
 }
 
+export type OnlineMenu = { menuId: string | null } | null;
+
 export interface MenuPeriodInput {
+  onlineMenu?: OnlineMenu;
   name: string;
   colour?: CalendarColour;
   menuId: string;
@@ -90,6 +93,7 @@ export interface OpeningHoursModel extends BusinessDayScheduleStatus {
       }[];
     }[];
     periods: readonly {
+      onlineMenu?: OnlineMenu;
       id: string;
       name: string;
       colour: CalendarColour;

@@ -3123,3 +3123,31 @@ describe("placeOpenPeriod", () => {
     ).toEqual([{ name: STARTER_PERIOD_NAMES.Open.es }]);
   });
 });
+
+it("keeps a fixed online menu across customer edits and distinguishes off from inheritance", async () => {
+  const v = await venue();
+  const { mornings } = v.periods!;
+  const { Breakfast, Lunch } = v.menus;
+  await scoped(async (tx) => {
+    const read = async () =>
+      (await readOpeningHoursModel(tx, AT)).departments
+        .find((d) => d.id === v.restaurant)!
+        .periods.find((p) => p.id === mornings)!;
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Breakfast } });
+    await updateMenuPeriod(tx, mornings, { menuId: Lunch });
+    expect(await read()).toMatchObject({ menuId: Lunch, onlineMenu: { menuId: Breakfast } });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: null } });
+    expect((await read()).onlineMenu).toEqual({ menuId: null });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: null });
+    expect((await read()).onlineMenu).toBeUndefined();
+    expect(
+      await tx
+        .select({ onlineMenu: menuPeriods.onlineMenu })
+        .from(menuPeriods)
+        .where(eq(menuPeriods.id, mornings)),
+    ).toEqual([{ onlineMenu: null }]);
+    await expect(
+      updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: randomUUID() } }),
+    ).rejects.toMatchObject({ code: "menu.not_found" });
+  });
+});

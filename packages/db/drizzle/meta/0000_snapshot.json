@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bcfc02ed-381e-4f73-9ea4-077b23a6a2f5",
+  "id": "c2477765-3400-45b5-8c67-7365dab6d7cd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -482,6 +482,94 @@
           "name": "bill_ordered_periods_pk"
         }
       },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "collection_schedule": {
+      "name": "collection_schedule",
+      "columns": {
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wanted_at": {
+          "name": "wanted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "prepare_at": {
+          "name": "prepare_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "collection_schedule_prepare_idx": {
+          "name": "collection_schedule_prepare_idx",
+          "columns": [
+            "prepare_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "collection_schedule_order_id_working_orders_id_fk": {
+          "name": "collection_schedule_order_id_working_orders_id_fk",
+          "tableFrom": "collection_schedule",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
@@ -19038,6 +19126,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "online_menu": {
+          "name": "online_menu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "staff_menu_ids": {
           "name": "staff_menu_ids",
           "type": "text",
@@ -19124,6 +19219,10 @@
         "menu_periods_colour_ck": {
           "name": "menu_periods_colour_ck",
           "value": "\"menu_periods\".\"colour\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
+        },
+        "menu_periods_online_menu_ck": {
+          "name": "menu_periods_online_menu_ck",
+          "value": "\"menu_periods\".\"online_menu\" is null or json_valid(\"menu_periods\".\"online_menu\") and json_type(\"menu_periods\".\"online_menu\") = 'object'"
         },
         "menu_periods_staff_menu_ids_ck": {
           "name": "menu_periods_staff_menu_ids_ck",
