@@ -1002,3 +1002,44 @@ describe("brand selection", () => {
     },
   );
 });
+
+describe("staff guide pull requests", () => {
+  const page = "apps/server/src/guide/gl/setup.md";
+  const test = "apps/server/src/guide-content.test.ts";
+  const members = [
+    ...WORKSPACE,
+    { dir: "apps/setup", name: "@waitron/setup" },
+    { dir: "apps/till", name: "@waitron/till" },
+  ];
+  const select = (...paths) => scopeForPaths(paths, workspace(members), true);
+
+  it("separates pages and flags guide tests for typechecking only on request", () => {
+    expect(select(page)).toMatchObject({ kind: "documentation", guides: true, guideTests: false });
+    expect(select(test, page, "docs/backlog.md")).toMatchObject({
+      kind: "documentation",
+      guides: true,
+      guideTests: true,
+    });
+    expect(select("apps/server/src/guide-new.test.ts")).toMatchObject({
+      kind: "documentation",
+      guides: true,
+      guideTests: true,
+    });
+    expect(scopeForPaths([page], workspace())).toMatchObject({ packages: ["@waitron/server"] });
+  });
+
+  it.each([
+    ["apps/setup/src/i18n/strings/restore-gl.ts", ["@waitron/setup"]],
+    ["apps/till/src/app.ts", ["@waitron/server", "@waitron/till"]],
+    ["apps/server/src/guide-pages.ts", ["@waitron/server"]],
+    ["apps/server/src/guide/helper.ts", ["@waitron/server"]],
+    ["apps/server/src/moved.md", ["@waitron/server"]],
+  ])("keeps the normal readers of %s alongside guides", (other, packages) => {
+    expect(select(page, test, other)).toMatchObject({ kind: "packages", packages, guides: true });
+  });
+
+  it("keeps unknown paths and an undetermined diff global", () => {
+    expect(select(page, "unknown.txt")).toMatchObject({ kind: "global", guides: true });
+    expect(select("")).toMatchObject({ kind: "global" });
+  });
+});

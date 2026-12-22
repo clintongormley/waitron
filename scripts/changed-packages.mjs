@@ -129,7 +129,31 @@ function owningPackage(path, packages) {
  * When `kind` is neither "packages" nor "brand" the list is EMPTY rather than partial. Reading it
  * without checking `kind` narrows to nothing visible instead of to a plausible-looking subset.
  */
-export function scopeForPaths(changedPaths, loadPackages) {
+export function scopeForPaths(changedPaths, loadPackages, guidePR = false) {
+  if (guidePR) {
+    const guideTest = /^apps\/server\/src\/guide-[^/]+\.test\.ts$/;
+    const remaining = changedPaths.filter(
+      (path) =>
+        !/^apps\/server\/src\/guide\/(?:[^/]+\/)*[^/]+\.md$/.test(path) && !guideTest.test(path),
+    );
+    if (remaining.length < changedPaths.length) {
+      // Only a known guide change can turn an empty remainder into documentation.
+      const scope = remaining.some((path) => path.trim())
+        ? scopeForPaths(remaining, loadPackages)
+        : {
+            kind: "documentation",
+            packages: [],
+            root: false,
+            deploy: false,
+            reason: "staff guides only",
+          };
+      return {
+        ...scope,
+        guides: true,
+        guideTests: changedPaths.some((path) => guideTest.test(path)),
+      };
+    }
+  }
   const meaningful = changedPaths.map((path) => path.trim()).filter((path) => path.length > 0);
   const { code, reason } = classify(meaningful);
 
@@ -411,11 +435,16 @@ if (process.argv[1] && process.argv[1].endsWith("changed-packages.mjs")) {
     process.exit(check.ok ? 0 : 1);
   }
 
-  const scope = scopeForPaths(stdin().split("\n"), () => {
-    const ls = spawnSync("pnpm", ["ls", "-r", "--depth", "-1", "--json"], { encoding: "utf8" });
-    return workspacePackages(ls.stdout ?? "", process.cwd());
-  });
+  const scope = scopeForPaths(
+    stdin().split("\n"),
+    () => {
+      const ls = spawnSync("pnpm", ["ls", "-r", "--depth", "-1", "--json"], { encoding: "utf8" });
+      return workspacePackages(ls.stdout ?? "", process.cwd());
+    },
+    process.argv[2] === "--guide-pr",
+  );
 
+  if (scope.guides) console.log(`guides=true\nguide_tests=${scope.guideTests}`);
   console.error(`changed-packages: ${scope.reason}`);
   console.log(formatScope(scope));
 }
