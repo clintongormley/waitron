@@ -1112,8 +1112,21 @@ export class MenusScreen extends LitElement {
     this.previewResetRequired = false;
   }
 
-  #watchHome(menuId: string): Promise<void> {
-    return this.menuId === menuId ? this.#watchMenu(true) : Promise.resolve();
+  get #homeStatusOutage() {
+    return (
+      this.view === "home" &&
+      this.structure?.includedBy.length &&
+      isUnreachableReadError(this.statusesError?.error) &&
+      (isUnreachableReadError(this.homeLoadError?.error) ||
+        isUnreachableReadError(this.previewError?.error))
+    );
+  }
+
+  #retryHome() {
+    return Promise.all([
+      this.#homeStatusOutage && this.#watchListStatuses(),
+      this.#watchMenu(true),
+    ]);
   }
 
   #releaseHome(): void {
@@ -2116,7 +2129,7 @@ export class MenusScreen extends LitElement {
           >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
-      ${readingStatuses || readError ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
+      ${readingStatuses || readError || this.#cellRead.view !== "waiting" ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}
@@ -2739,7 +2752,7 @@ export class MenusScreen extends LitElement {
       this.homeLoadError &&
       !(this.#editorConnection && isUnreachableReadError(this.homeLoadError.error))
         ? html`<div data-test="home-load-error">
-            ${dashboardReadNotice(this.homeLoadError.error, () => this.#watchHome(this.menuId!), t("home.error"))}
+            ${dashboardReadNotice(this.homeLoadError.error, () => this.#retryHome(), t("home.error"))}
           </div>`
         : nothing;
     const home = this.#homeSave.home;
@@ -2795,7 +2808,7 @@ export class MenusScreen extends LitElement {
     )
       return nothing;
     return html`<div data-test="home-preview-error">
-      ${dashboardReadNotice(this.previewError.error, () => this.#watchPreview(this.menuId!), this.previewResetRequired ? undefined : t("home.preview_error"))}
+      ${dashboardReadNotice(this.previewError.error, () => this.#retryHome(), this.previewResetRequired ? undefined : t("home.preview_error"))}
     </div>`;
   }
 
@@ -3368,7 +3381,12 @@ export class MenusScreen extends LitElement {
     const included = this.structure?.includedBy.length ? this.statusesError : null;
     const failure =
       codeOf(selected?.error) === "menu.reset_required" ? selected : (included ?? selected);
-    if (!failure || this.#editorConnection || (this.view === "structure" && this.structureError))
+    if (
+      !failure ||
+      this.#homeStatusOutage ||
+      this.#editorConnection ||
+      (this.view === "structure" && this.structureError)
+    )
       return nothing;
     return dashboardReadNotice(
       failure.error,

@@ -118,7 +118,7 @@ describe.each(["light", "dark"] as const)("adjustment report accessibility (%s)"
     await openAlex(el);
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="show-more"]')!.click();
     await settle(el);
-    expect(el.shadowRoot!.querySelector('[data-test="more-error"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector('[data-test="show-more"]')).not.toBeNull();
     await expectNoA11yViolations(host);
   });

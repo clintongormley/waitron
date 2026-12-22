@@ -11929,3 +11929,40 @@ it("blocks Back only while Rename is writing and retains a refused draft", async
   expect(field.value).toBe("New lunch");
   expect(location.pathname).toBe("/menus/rename/menu-lunch");
 });
+
+it("retries Home and included menu publication status from one connection panel", () =>
+  at([1280, 900], "en-GB", async () => {
+    const client = api();
+    client.getMenuStructure.mockResolvedValue(
+      lunchWith(lunchNodes(), { includedBy: [{ id: "menu-dinner", name: "Dinner" }] }),
+    );
+    const down = { code: "connection.failed" };
+    client.getMenuHome.mockRejectedValueOnce(down);
+    client.getMenuPreview.mockRejectedValueOnce(down);
+    client.getMenuStatuses.mockRejectedValueOnce(down);
+    await mount(client, HOME_PATH);
+    await vi.waitFor(() => expect(client.getMenuStatuses).toHaveBeenCalledOnce());
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    expect(retry.elements()).toHaveLength(1);
+    await retry.click();
+    await expect.poll(() => retry.elements()).toHaveLength(0);
+    expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
+    expect(client.getMenuHome).toHaveBeenCalledTimes(2);
+  }));
+
+it.each(["list", "editor"])("announces a slow publication check once in the %s", async (view) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const held = new Promise(() => {});
+  const client = api();
+  if (view === "list") client.getMenuStatuses.mockReturnValue(held);
+  else client.getMenuStatus.mockReturnValue(held);
+  const el = await mount(
+    client,
+    view === "list" ? "/menus" : "/menus/menu/menu-lunch/view/customer-menu",
+  );
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(el.shadowRoot!.querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+});
