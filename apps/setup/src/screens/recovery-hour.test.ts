@@ -23,7 +23,7 @@ const preview: RecoveryBackupPreview = {
   nodeId: "node-1",
   nodeRecoveryKeyName: "Main box",
   taxpayer: { legalName: "Olive SL", taxId: "B12345674" },
-  venueName: "Centro",
+  venueName: "Central",
   fiscalSelection: {
     module: "fiscal-verifactu",
     country: "ES",

@@ -50,7 +50,7 @@ const VENUE_ARGS = [
   "--taxpayer-domicile",
   "Calle Fiscal 8, 28013 Madrid",
   "--venue-name",
-  "Centro",
+  "Central",
   "--territory",
   "ES-common",
   "--locale",
@@ -330,7 +330,7 @@ describe("runCli venue", () => {
     expect(printed).toContain(`Plan for a venue in ${VENUE_DIR} (preproduction):`);
     expect(printed).toContain("ensure taxpayer ES/B12345678");
     expect(printed).toContain("seed admin Owner");
-    expect(printed).toContain("create venue Centro in ES-common");
+    expect(printed).toContain("create venue Central in ES-common");
     expect(printed).not.toMatch(/series/i);
     expect(
       actions.filter((action) => action.kind === "create-series").map((action) => action.code),
@@ -1077,7 +1077,7 @@ describe("runCli venue", () => {
         "B12345678",
         "Acme SL",
         "Calle Fiscal 8, 28013 Madrid",
-        "Centro",
+        "Central",
         "ES-common",
         "es-ES", // invoice locale
         "Calle Mayor 1",

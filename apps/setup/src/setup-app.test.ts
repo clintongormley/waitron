@@ -3714,7 +3714,7 @@ describe("restore and configuration outcomes", () => {
       await confirmCheckPage(form);
       const check = await returnedCheckPage(el, form);
       const english = "Request unsuccessful, please try again.";
-      const spanish = setupEs["shell.configuration.failed"];
+      const spanish = setupEs["shell.provision.failed"];
       const before = currentLocale();
       try {
         await vi.waitFor(async () => expect(await bottomOf(check)).toContain(english));
@@ -6413,7 +6413,7 @@ describe("a recovery request refused because another setup holds the server", ()
     nodeId: "node-1",
     nodeRecoveryKeyName: "Main box",
     taxpayer: { legalName: "Olive SL", taxId: "B12345674" },
-    venueName: "Centro",
+    venueName: "Central",
     fiscalSelection: {
       module: "fiscal-verifactu",
       country: "ES",
