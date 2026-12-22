@@ -317,6 +317,7 @@ export const imageLibraryStyles = css`
     color: inherit;
     font: inherit;
     cursor: zoom-in;
+    overflow-wrap: anywhere;
   }
   .thumb img {
     display: block;
@@ -542,7 +543,8 @@ export const imageLibraryStyles = css`
   .page-tools nav {
     margin-inline-start: auto;
   }
-  a:not(:where(wt-row-actions > a)) {
+  .uses a,
+  .photo-use-list a {
     color: var(--wt-color-primary-text);
     overflow-wrap: anywhere;
   }
