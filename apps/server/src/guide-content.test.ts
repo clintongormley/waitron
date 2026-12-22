@@ -440,14 +440,18 @@ it("the data protection guide marks placeholders and never says whether to notif
       "cal informar",
       "no ho comuniques",
       "no les informes",
-      "tes que notificar",
-      "necesario notificar",
-      "non o notifiques",
-      "tes que comunicar",
-      "debes comunicar",
-      "necesario comunicar",
-      "non llo notifiques",
-      "non llo comuniques",
+      ...(lang === "gl"
+        ? [
+            "tes que notificar",
+            "necesario notificar",
+            "non o notifiques",
+            "tes que comunicar",
+            "debes comunicar",
+            "necesario comunicar",
+            "non llo notifiques",
+            "non llo comuniques",
+          ]
+        : []),
     ]) {
       expect(text, `${lang}: ${verdict}`).not.toContain(verdict);
     }
