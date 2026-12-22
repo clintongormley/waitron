@@ -194,7 +194,15 @@ it.each([
     if (credits !== null) {
       const { id: invoiceId } = await invoiceOf(venue, id);
       const before = (await creditsOf(venue, invoiceId)).length;
-      expect(await cancel()).toEqual({ status: 200, json: { state: "open", departures: [] } });
+      expect(await cancel()).toEqual({
+        status: 200,
+        json: {
+          state: "open",
+          departures: [],
+          // This till has no receipt printer.
+          receiptPrint: { status: "not_queued", thisDevice: true },
+        },
+      });
       expect((await creditsOf(venue, invoiceId)).slice(before)).toEqual([
         expect.objectContaining({ total: credits }),
       ]);
