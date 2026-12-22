@@ -3,11 +3,13 @@
 ## Reuse search
 
 - In `~/waitron-campaign-g/receipts/a2242/`, repeat `release.md` using `offer.mjs` and `built.mjs`. Adapt `visible.mjs` and `settled.mjs` to Dashboard’s current `GUIDE_LINKS`, `guideHref` and live Help instead of copied links and rendered files.
-- `rg 'NumberFormat|toLocaleString|galicianNumberFormat|shownRoleName' apps packages` confirmed the six callers from `fix/g-a2259-money:docs/backlog/languages.md`. Extend `number-format.ts` for counts alone. Its Galician fallback currently requires missing locale data. Keep `person-list-labels.ts`’s role labels.
+- `rg 'NumberFormat|toLocaleString|galicianNumberFormat|shownRoleName' apps packages` confirmed the six callers from `fix/g-a2259-money:docs/backlog/languages.md`. Reuse `numberFormat` from #6799, which exports it and uses spaces even with native Galician data. Keep `person-list-labels.ts`’s role labels.
 
 ## Current design
 
-- [Owner approvals](../../../DESIGN.md#current-drawings), December 2026. A2010 §§1–7 t1–5/d1–3 (11th), staff phone rows, right half (7th), one-of-each rounds 11–13 report/filter A and pB-recovery 390/1280 (2nd). Keep Counts, Language names, Help patterns and undrawn views on main.
+- [Owner approvals](../../../DESIGN.md#current-drawings), December 2026. A2010 §§1–7 t1–5/d1–3 (11th), staff phone rows, right half (7th), one-of-each rounds 11–13 report/filter A and pB-recovery 390/1280 (2nd). Keep Language names, Help patterns and undrawn views on main.
+
+- The watcher settled the separator on 22 Dec at 09:31, “Galician amounts use the space everywhere”, and at 10:18 assigned “The plain counts (1.310 beside 1 310,00 €)” to A2252. Include a `Design rule change:` line for Counts. The same day at 08:44 the watcher assigned “the nine "segue" corrections” and at 09:31 said “check 7 in A2252”. Both themes follow RUNNER §4.
 
 ## Pieces used
 
@@ -20,21 +22,20 @@
 - [ ] Check Valencian overrides and `receipts/languages/decisions.md` §7 (watcher 09:31). In pickers, sorted lists and messages, only the built-in Personal/Persoal or Responsable gets qualified on collision. Preserve custom names.
 - [ ] Reload Dashboard immediately after each language save (204). Check persistence and late replies. Separately repeat A2242’s Help check (92/552 missed). Compare normal clicks, immediate reload and reload after fonts plus two frames with equal observation times. Require 200, correct language and heading visible without scrolling after layout.
 - [ ] Name the product cause, fail a focused test, fix every English leak and any user-visible reload fault, then rerun. Use `pnpm exec vitest run` with `staff-catalogues.test.ts`, `guide-links.test.ts` and server `guide-content.test.ts`. Against `3e2f93211d` change only Sigue → Segue and sigue → segue at backups 11/21/55, servers 40/54/116/164 and backup-recovery 103/147.
-- [ ] First fail on Galician point grouping. Export `formatCount` using `galicianNumberFormat` for Galician with or without native support. Assert `1\u00a0310` for 1310. Check both page ranges, adjustments, filing totals and progress. Extend “groups counts in %s without changing an order identifier” for alerts. Preserve other locales and forced alert grouping. Leave money and #6799 independent.
+- [ ] Walk independently of #6799. Once it lands, first fail the alert grouping test on native Galician point grouping. Use `numberFormat(locale, {})` in both ranges, adjustments, filing totals and progress, and `{ useGrouping: true }` in alerts. Require a no-break space in Galician 1 310 alongside 1 310,00 €, preserve Spanish 1310 in ranges, 1.310 in alerts and unchanged identifiers. Check missing locale data too. Leave money untouched.
 - [ ] Replay fixes. In `~/waitron-campaign-g/receipts/a2252/` give each surface/language/width one picture and verdict “right”, “English left” or “looks wrong”. Pass when all gaps close, otherwise name each cause. Limit owner or speaker questions to one page. Update both backlogs and formatter docs. Request landing after Lane P passes.
 
+The estimate covers known fixes. Add affected paths and revise estimates for reproduced leaks or reload faults, taking material growth back to the watcher.
+
 Land-check:
-product: 25-75
-tests: 25-95
+product: 15-55
+tests: 5-65
 files:
 - docs/superpowers/plans/2026-12-22-a2252-regional-walk.md
 - docs/backlog.md
 - docs/backlog/languages.md
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
-- packages/shared/src/number-format.ts
-- packages/shared/src/number-format.test.ts
-- packages/shared/src/index.ts
 - apps/dashboard/src/screens/orders-screen.ts
 - apps/dashboard/src/widgets/staff-list.ts
 - packages/adjustments/src/dashboard/adjustment-report-presentation.ts
