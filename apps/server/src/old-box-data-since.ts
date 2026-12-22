@@ -272,6 +272,7 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
       receivedAt: billPayments.receivedAt,
       failedAt: billPayments.failedAt,
       applied: billPayments.applied,
+      held: billPayments.held,
       tip: billPayments.tip,
       method: billPayments.method,
       state: billPayments.state,
@@ -381,11 +382,11 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
     .leftJoin(persons, eq(persons.id, drawerEntries.personId))
     .where(since(drawerEntries.recordedAt));
   const facts: PaymentRow[] = [
-    ...parts.map(({ applied, tip, receivedAt, failedAt, ...row }) => ({
+    ...parts.map(({ applied, held, tip, receivedAt, failedAt, ...row }) => ({
       ...row,
       kind: "part" as const,
       changedAt: latest(receivedAt, failedAt),
-      amount: centsToDecimal(applied),
+      amount: centsToDecimal(applied + held),
       tip: centsToDecimal(tip),
     })),
     ...cards.map(({ amount, updatedAt, settledAt, resolvedAt, heldAt, holdDecidedAt, ...row }) => ({

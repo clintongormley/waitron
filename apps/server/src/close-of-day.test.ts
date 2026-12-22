@@ -1,3 +1,6 @@
+import { readOrderDetail } from "./orders-detail.js";
+import { readPaymentsSince } from "./old-box-data-since.js";
+import { actionsPersonalData } from "./personal-data-actions.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -511,7 +514,7 @@ describe("issueBillAtClose", () => {
       "Croquettes",
       "Croquettes",
     );
-    await insertPayment(tabId, "received", 6000);
+    const [payment] = await insertPayment(tabId, "received", 6000);
     const interrupted = new Error("interrupted close");
     await leftAlone({ tabId, partyId }, async () => {
       await expect(
@@ -559,6 +562,28 @@ describe("issueBillAtClose", () => {
       venue.db.all(sql`select applied, tip, held, tendered from bill_payments
       where working_order_id = ${tabId}`),
     ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+    expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
+    const history = await readPaymentsSince(venue.db, { kind: "all" });
+    expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({
+      amount: "60.00",
+      tip: "0.00",
+    });
+    const [actions] = actionsPersonalData(venue.db);
+    const build = await venue.db.withWriteLock(() =>
+      actions!.part.prepare(venue.db, {
+        personId: venue.operatorId,
+        language: "en",
+        at: new Date(),
+        timeZone: "UTC",
+      }),
+    );
+    const [file] = await build();
+    expect(JSON.parse(file!.content as string)).toMatchObject({
+      billPayments: expect.arrayContaining([
+        expect.objectContaining({ amount: "60.00", tip: "0.00" }),
+      ]),
+    });
   });
 
   it.each([3000, 0])("issues a bill of %i cents once and settles only its meal", async (total) => {

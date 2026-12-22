@@ -213,6 +213,7 @@ export function actionsPersonalData(
                   id: billPayments.id,
                   method: billPayments.method,
                   amount: billPayments.applied,
+                  held: billPayments.held,
                   tip: billPayments.tip,
                   state: billPayments.state,
                   at: billPayments.createdAt,
@@ -356,7 +357,7 @@ export function actionsPersonalData(
               return {
                 sale: bill(row.id).sale,
                 method: row.method,
-                amount: centsToDecimal(row.amount),
+                amount: centsToDecimal(row.amount + row.held),
                 tip: centsToDecimal(row.tip),
                 state: row.state,
                 at: row.at,

@@ -665,6 +665,7 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
       method: billPayments.method,
       state: billPayments.state,
       applied: billPayments.applied,
+      held: billPayments.held,
       tip: billPayments.tip,
       createdAt: billPayments.createdAt,
     })
@@ -688,7 +689,7 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
   return payments.map((payment) => ({
     method: payment.method,
     state: payment.state,
-    applied: centsToDecimal(payment.applied),
+    applied: centsToDecimal(payment.applied + payment.held),
     tip: centsToDecimal(payment.tip),
     createdAt: payment.createdAt,
     refunds: refunds.filter((refund) => refund.billPaymentId === payment.id).map(orderRefundOf),
