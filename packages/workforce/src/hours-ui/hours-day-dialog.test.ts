@@ -804,3 +804,48 @@ it("keeps day times at the menu size outside the till when body text grows", asy
   root.style.setProperty("--wt-font-size-lg", "23px");
   expect(rowLook(el).time).toBe("16px");
 });
+
+it("with an address, Fix my hours is a link that leaves Ctrl-click to the browser and opens once by click, Enter or Space", async () => {
+  const { el } = await mount({ dashboard: true, fixHref: "/my-hours/day/2026-10-14/edit/times" });
+  const opened = watch(el, "fix-entry");
+  const clicks: Event[] = [];
+  el.addEventListener("click", (event) => clicks.push(event), true);
+  const leftToBrowser: boolean[] = [];
+  el.addEventListener("click", (event) => {
+    leftToBrowser.push(!event.defaultPrevented);
+    event.preventDefault();
+  });
+  const fix = button(el, "[data-fix-entry]");
+  const control = () => fix.shadowRoot!.querySelector<HTMLElement>("a")!;
+  expect(control()).not.toBeNull();
+  expect(control().getAttribute("href")).toBe("/my-hours/day/2026-10-14/edit/times");
+  expect(fix.hasAttribute("data-own-click")).toBe(true);
+  control().dispatchEvent(
+    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+  );
+  expect(leftToBrowser).toEqual([true]);
+  expect(opened).toHaveLength(0);
+
+  await userEvent.click(fix);
+  expect(opened).toHaveLength(1);
+  fix.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toHaveLength(2);
+  await userEvent.keyboard(" ");
+  expect(opened).toHaveLength(3);
+  expect(clicks.slice(1).map((event) => event.defaultPrevented)).toEqual([true, true, true]);
+
+  el.busy = true;
+  await el.updateComplete;
+  await vi.waitFor(() => expect(control().getAttribute("aria-disabled")).toBe("true"));
+  expect(control().hasAttribute("href")).toBe(false);
+  control().click();
+  expect(opened).toHaveLength(3);
+});
+
+it("without an address Fix my hours stays a button", async () => {
+  const { el } = await mount({ dashboard: true });
+  const fix = button(el, "[data-fix-entry]");
+  expect(fix.shadowRoot!.querySelector("button")).not.toBeNull();
+  expect(fix.shadowRoot!.querySelector("a")).toBeNull();
+});

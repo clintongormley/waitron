@@ -763,3 +763,65 @@ it("a keyboard Retry read given retryRead sends no refresh and hands focus to th
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
   expect(refreshed).not.toHaveBeenCalled();
 });
+
+it("with an address, a day is a link that leaves Ctrl-click to the browser and opens once by click, Enter or Space", async () => {
+  const { el } = await mount({ dashboard: true, dayHref: (date) => `/my-hours/day/${date}` });
+  const opened: unknown[] = [];
+  el.addEventListener("hours-day", (event) => opened.push((event as CustomEvent).detail));
+  const leftToBrowser: boolean[] = [];
+  el.addEventListener("click", (event) => {
+    leftToBrowser.push(!event.defaultPrevented);
+    event.preventDefault();
+  });
+  const link = el.shadowRoot!.querySelector<HTMLElement>('a[data-day="2026-01-05"]')!;
+  expect(link).not.toBeNull();
+  expect(link.getAttribute("href")).toBe("/my-hours/day/2026-01-05");
+  expect(link.dataset.fix).toBe("2026-01-05");
+  expect(link.hasAttribute("data-own-click")).toBe(true);
+  expect(getComputedStyle(link).textDecorationLine).toBe("none");
+  link.dispatchEvent(
+    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+  );
+  expect(leftToBrowser).toEqual([true]);
+  expect(opened).toEqual([]);
+
+  const day = { date: "2026-01-05" };
+  await userEvent.click(link);
+  expect(opened).toEqual([day]);
+  link.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(opened).toEqual([day, day]);
+  await userEvent.keyboard(" ");
+  expect(opened).toEqual([day, day, day]);
+  expect(leftToBrowser).toEqual([true, false, false, false]);
+});
+
+it.each(["reading", "blocked"] as const)(
+  "a day's link opens nothing while the page is %s",
+  async (state) => {
+    const { el } = await mount({ dayHref: (date) => `/my-hours/day/${date}`, [state]: true });
+    const opened = vi.fn();
+    el.addEventListener("hours-day", opened);
+    const leftToBrowser: boolean[] = [];
+    el.addEventListener("click", (event) => {
+      leftToBrowser.push(!event.defaultPrevented);
+      event.preventDefault();
+    });
+    const link = el.shadowRoot!.querySelector<HTMLElement>('a[data-day="2026-01-05"]')!;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute("aria-disabled")).toBe("true");
+    expect(getComputedStyle(link).cursor).toBe("default");
+    link.click();
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(leftToBrowser).toEqual([false, false, false]);
+    expect(opened).not.toHaveBeenCalled();
+  },
+);
+
+it("without an address a day stays a button", async () => {
+  const { el } = await mount();
+  expect(el.shadowRoot!.querySelector('button[data-day="2026-01-05"]')).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("a")).toBeNull();
+});

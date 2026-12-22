@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { leftToBrowser, pressLinkOnSpace } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { AttendancePrompt, CorrectionItem } from "../attendance-contract.js";
 import { effectiveClockEntries } from "../attendance-day-edit.js";
@@ -83,6 +84,8 @@ export function attendanceQuestionBody(options: {
   emit: QuestionEmit;
   /** Drawn inside one day whose title already shows the date. */
   withinDay?: boolean;
+  /** Makes Fix my hours a link to the address it returns. */
+  editHref?: (questionId: string) => string;
 }) {
   const { locale, prompt, items, disabled, emit, withinDay = false } = options;
   const t = (key: Parameters<typeof hoursText>[1]) => hoursText(locale, key);
@@ -90,6 +93,7 @@ export function attendanceQuestionBody(options: {
     items.flatMap((item) => (item.status === "waiting-worker" ? item.requestEntryIds : [])),
   );
   const item = items.find((candidate) => candidate.id === prompt.itemId);
+  const editHref = prompt.questionId === null ? undefined : options.editHref?.(prompt.questionId);
   const proposal = prompt.kind === "proposal";
   const pending = item?.direction === "manager_proposal" && item.status === "waiting-worker";
   const history = prompt.history.filter((entry) => !pendingProposalEntries.has(entry.entryId));
@@ -103,6 +107,13 @@ export function attendanceQuestionBody(options: {
       : proposal && item
         ? questionAttendanceProposal(locale, item, prompt.timeZone, { dated: !withinDay })
         : questionAttendanceHistory(locale, { ...prompt, history }, items);
+  const edit = (event: MouseEvent) => {
+    if (editHref !== undefined) {
+      if (leftToBrowser(event)) return;
+      event.preventDefault();
+    }
+    emit(event, "attendance-edit", { prompt });
+  };
   return html`${proposal && !item ? html`<p>${t("attendance.proposal")}</p>` : nothing}
     ${sentence ? html`<p class="sentence">${sentence}</p>` : nothing}
     ${prompt.kind === "missing-times" && !sentence ? html`<p class="muted">${t(history.length ? "attendance.some_times_missing" : "attendance.no_times_recorded")}</p>` : nothing}
@@ -118,7 +129,7 @@ export function attendanceQuestionBody(options: {
     <div class="actions">
       ${prompt.kind === "automatic-out" ? html`<wt-button data-confirm variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-confirm", { questionId: prompt.questionId })}>${t("attendance.confirm")}</wt-button>` : nothing}
       ${notWorking ? html`<wt-button data-not-working variant=${disabled ? "secondary" : "primary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-not-working", { questionId: prompt.questionId })}>${t("attendance.not_working")}</wt-button>` : nothing}
-      ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} @click=${(event: Event) => emit(event, "attendance-edit", { prompt })}>${t("attendance.fix_hours")}</wt-button>` : nothing}
+      ${!proposal ? html`<wt-button data-edit variant=${onlyEdit && !disabled ? "primary" : "secondary"} .disabled=${disabled} .href=${editHref} ?data-own-click=${editHref !== undefined} @keydown=${pressLinkOnSpace} @click=${edit}>${t("attendance.fix_hours")}</wt-button>` : nothing}
       ${
         pending
           ? html`

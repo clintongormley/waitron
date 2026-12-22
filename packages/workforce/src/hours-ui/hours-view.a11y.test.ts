@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { hoursView, hoursWithPending } from "../../test/hours-view-fixtures.js";
@@ -11,6 +11,8 @@ describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
     "empty/loading/refused/open/automatic/pending/frozen/disputed/self-approved in %s",
     async (language) => {
       for (const state of [
+        "links",
+        "disabled-links",
         "empty",
         "loading",
         "refused",
@@ -67,10 +69,13 @@ describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
         Object.assign(el, {
           view: state === "loading" || state === "refused" ? null : view,
           reading: state === "loading",
+          blocked: state === "disabled-links",
+          dayHref: state.endsWith("links") ? (date: string) => `/my-hours/day/${date}` : undefined,
           error: state === "refused" ? "Check your connection and try again." : "",
           locale: language,
         });
         await el.updateComplete;
+        if (state.endsWith("links")) expect(el.shadowRoot!.querySelector("a.row")).not.toBeNull();
         await expectNoA11yViolations(host);
         host.remove();
       }

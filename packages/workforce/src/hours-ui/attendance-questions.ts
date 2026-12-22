@@ -114,6 +114,8 @@ export class AttendanceQuestions extends LitElement {
   @property() locale = "en-GB";
   @property({ type: Boolean, reflect: true, attribute: "in-dialog" }) inDialog = false;
   @property({ type: Boolean }) canRetryRead = false;
+  /** Makes each question's Fix my hours a link to the address it returns. */
+  @property({ attribute: false }) editHref?: (questionId: string) => string;
   @property({ attribute: false }) inbox: AttendanceInbox | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -185,6 +187,7 @@ export class AttendanceQuestions extends LitElement {
       ${attendanceQuestionBody({
         locale: this.locale,
         prompt,
+        editHref: this.editHref,
         items: this.inbox?.items ?? [],
         disabled: this.busy || this.reading || this.blocked || this.leaving,
         emit: (event, type, detail) => this.#emit(event, type, detail),
