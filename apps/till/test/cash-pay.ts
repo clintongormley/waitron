@@ -146,12 +146,7 @@ export async function payFound(
   return pay;
 }
 
-/**
- * Opens Find a bill (unless it is open) and its window on the table's bill, wo-4, owing €120.00
- * unless `bill` changes the found row, and pays what it owes in cash from the Pay its Pay button
- * opens; returns that Pay. `api` is the app's API, given the reads Find a bill makes.
- */
-export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
+async function findTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
   const row = {
     ...billRow({
       workingOrderId: "wo-4",
@@ -184,8 +179,27 @@ export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<
   }
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
   await flush(el);
-  const form = el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
-  const pay = await payFound(form, { method: "cash", amount: row.stillOwed });
+  return el.shadowRoot!.querySelector<TillFindBillDialog>("till-find-bill-dialog")!;
+}
+
+export async function openHeldPayment(el: TillApp, api: object) {
+  const { dialog, flush } = await import("./bill-pay-app.js");
+  const form = await findTableBill(el, api);
+  form.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+  await expect.poll(() => dialog(el)).toBeTruthy();
+  await flush(el);
+  return dialog(el)!;
+}
+
+/**
+ * Opens Find a bill (unless it is open) and its window on the table's bill, wo-4, owing €120.00
+ * unless `bill` changes the found row, and pays what it owes in cash from the Pay its Pay button
+ * opens; returns that Pay. `api` is the app's API, given the reads Find a bill makes.
+ */
+export async function payFoundTableBill(el: TillApp, api: object, bill: Partial<BillRow> = {}) {
+  const { flush } = await import("./bill-pay-app.js");
+  const form = await findTableBill(el, api, bill);
+  const pay = await payFound(form, { method: "cash", amount: bill.stillOwed ?? "120.00" });
   await flush(el);
   return pay;
 }

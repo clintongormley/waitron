@@ -2092,7 +2092,7 @@ export class TillApp extends LitElement {
       taken: (...args) => app.#tableTip.taken(...args),
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
-      releaseFoundCounterBill: (open) => app.#opening.releaseFoundCounterBill(open),
+      releasePaidBill: (open) => app.#opening.releasePaidBill(open),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -3667,7 +3667,7 @@ export class TillApp extends LitElement {
       this.result = result;
       this.#showTicket(billId, !invoiced, { ...paid, found: true });
     },
-    paidLate: (billId) => this.#opening.wholePaidLate(billId),
+    paidLate: (billId) => this.#opening.refreshPaidBill(billId),
     notRecorded: (tender) => (this.errorKey = owedChangedWords(tender)),
     rereadInvoice: (billId) => void this.#opening.rereadFoundInvoice(billId),
     copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),

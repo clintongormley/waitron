@@ -803,6 +803,11 @@ export class FoundBillOpening {
     );
   }
 
+  releasePaidBill(open: PayingOrder): void {
+    this.releaseFoundCounterBill(open);
+    if (open.found) this.refreshPaidBill(open.billId);
+  }
+
   releaseFoundCounterBill(open: PayingOrder): void {
     if (
       open.surface !== "counter" ||
@@ -825,8 +830,7 @@ export class FoundBillOpening {
     this.host.setFindingBill(false);
   }
 
-  /** Shows no Paid: the payment's sender may have signed out, and another person signed in. */
-  wholePaidLate(billId: string): void {
+  refreshPaidBill(billId: string): void {
     if (this.host.findingBill() && this.host.collectionBill()?.workingOrderId === billId) {
       this.host.wholePay().closePresented();
       this.closeFoundPaid();
@@ -949,7 +953,7 @@ export class FoundBillOpening {
     )
       return;
     if (row?.workingOrderId !== billId || row.collectionStatus === null) {
-      this.wholePaidLate(billId);
+      this.refreshPaidBill(billId);
       return;
     }
     this.#showCollection(row);

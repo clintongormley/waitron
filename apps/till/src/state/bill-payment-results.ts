@@ -122,7 +122,7 @@ interface PaymentHost {
   taken: TableTip["taken"];
   closeBillPaying(): void;
   releaseCounterOrder(id: string): void;
-  releaseFoundCounterBill(open: PayingOrder): void;
+  releasePaidBill(open: PayingOrder): void;
   refreshAfterWrite: CounterListRefresh["refreshAfterWrite"];
   rendered(): Promise<unknown>;
   requestUpdate(): void;
@@ -978,7 +978,7 @@ export class BillPaymentResults {
       void this.app.handOver.afterPayment(open.billId);
     this.app.closeBillPaying();
     if (payment === null) this.app.releaseCounterOrder(open.billId);
-    else this.app.releaseFoundCounterBill(open);
+    else this.app.releasePaidBill(open);
     this.app.placement().setResult(invoice);
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);

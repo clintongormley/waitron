@@ -95,7 +95,7 @@ import {
   expectReaderChecks,
   readerReplies,
 } from "../test/bill-pay-app.js";
-import { payFound, payFoundTableBill, takeCash } from "../test/cash-pay.js";
+import { payFound, openHeldPayment, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -2659,7 +2659,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         await flush(el);
         await discardUnsavedLeave(el);
         await flush(el);
-        await payFoundTableBill(el, api);
+        await openHeldPayment(el, api);
       }
       await flush(el);
       expect(api.recordSale).not.toHaveBeenCalled();
@@ -3653,20 +3653,22 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       const found =
         event === "pay-tab"
           ? (emit(tableOrder(el), event, { method: "cash", amount: "120.00" }), null)
-          : await payFoundTableBill(el, api);
+          : await openHeldPayment(el, api);
       await flush(el);
 
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.collectOrder).not.toHaveBeenCalled();
       expect(takeBillPayment).toHaveBeenCalledOnce();
       if (event === "pay-tab") expect(appText(el)).toContain(t("bill_pay.sending"));
-      else
-        expect(found!.refusal).toEqual({ code: "bill_pay.sending", text: t("bill_pay.sending") });
+      else {
+        expect(found!.busy).toBe(true);
+        expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.sending"));
+      }
     },
   );
 
   it.each(["pay-tab", "Find a bill's Pay"])(
-    "a whole payment through %s, refused for a part payment that got no answer after its dialog closed, says to reopen that payment",
+    "a whole payment through %s stays blocked after an unanswered part payment is closed",
     async (event) => {
       const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const { el } = await mountApp({ takeBillPayment });
@@ -3678,20 +3680,22 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       await closeBillPay(el);
       expect(dialog(el)).toBeNull();
 
+      const before = structuredClone(sent());
       const found =
         event === "pay-tab"
           ? (emit(tableOrder(el), event, { method: "cash", amount: "120.00" }), null)
-          : await payFoundTableBill(el, api);
+          : await openHeldPayment(el, api);
       await flush(el);
 
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(api.collectOrder).not.toHaveBeenCalled();
       if (event === "pay-tab") expect(appText(el)).toContain(t("bill_pay.unconfirmed_elsewhere"));
-      else
-        expect(found!.refusal).toEqual({
-          code: "bill_pay.unconfirmed_elsewhere",
-          text: t("bill_pay.unconfirmed_elsewhere"),
-        });
+      else {
+        expect(found!.confirmationLocked).toBe(true);
+        expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
+        expect(sent()).toEqual(before);
+        await closeBillPay(el);
+      }
       if (found !== null) {
         emit(shell(el), "screen-select", { screen: "floor" });
         await flush(el);
@@ -5223,7 +5227,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
 
       expect(appText(el)).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
-      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(1180 - 420);
       expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
         "subtitle",
         `${printedRow(partyId).label ?? "A/7"} · ${money("25.00")} to pay`,

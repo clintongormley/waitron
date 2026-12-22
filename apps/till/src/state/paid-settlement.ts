@@ -48,6 +48,7 @@ export function settlementForPaidBill(
 ): SettlementDocument {
   return {
     surface: open.surface,
+    ...(open.found ? { found: true, keepsBasket: true } : {}),
     cashChange: payment?.change ?? null,
     paid:
       payment !== null && (paidOn === undefined || items !== undefined)

@@ -69,7 +69,7 @@ import {
   cashScreen,
   chooseCash,
   collectFindBillCashExact,
-  payFoundTableBill,
+  openHeldPayment,
   pressCashFoot,
 } from "../test/cash-pay.js";
 import {
@@ -2063,7 +2063,7 @@ describe("an unanswered presented payment on a handheld", () => {
     },
   );
 
-  it("a whole payment from Find a bill's Pay refused for a share that got no answer names the handheld's Pay, which reopens the share on Check again", async () => {
+  it("a whole payment from Find a bill stays blocked on the phone and Check again reopens the unanswered share", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(noAnswer());
     const { el } = await mountApp(
       onPhone({
@@ -2084,12 +2084,13 @@ describe("an unanswered presented payment on a handheld", () => {
       .toBe(t("bill_pay.unconfirmed"));
     await closeBillPay(el);
 
-    const found = await payFoundTableBill(el, api);
-
-    expect(found.refusal).toEqual({
-      code: "bill_pay.unconfirmed_elsewhere_handheld",
-      text: t("bill_pay.unconfirmed_elsewhere_handheld"),
-    });
+    const before = takeBillPayment.mock.calls.length;
+    const found = await openHeldPayment(el, api);
+    expect(found.confirmationLocked).toBe(true);
+    expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    expect(takeBillPayment).toHaveBeenCalledTimes(before);
+    await closeBillPay(el);
     expect(api.collectOrder).not.toHaveBeenCalled();
     expect(api.recordSale).not.toHaveBeenCalled();
     emit(shell(el), "screen-select", { screen: "floor" });
