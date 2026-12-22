@@ -1306,6 +1306,21 @@ describe("more of a long list", () => {
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
+  it("discards a failed page when the date range becomes invalid", async () => {
+    const api = fakeApi({ listEntries: twoPages(() => Promise.reject({ code: "x" })) });
+    const el = await mount(api);
+    await showAll(el);
+    await showMore(el);
+    const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+    expect(panel()).not.toBeNull();
+    await pick(el, "from", "2026-09-30");
+    expect(panel()).toBeNull();
+    expect(el).not.toMatchObject({ moreError: expect.anything() });
+    api.getReport.mockRejectedValueOnce({ code: "report.failed" });
+    await pick(el, "from", "2026-09-28");
+    await expect.poll(() => panel()?.textContent).toContain(t("adjustment_report.load_error"));
+  });
+
   /** A fake that answers the next page after each cursor it is given, and none without one. */
   function pagesAfter(pages: Record<string, { entries: unknown[]; next: string | null }>) {
     return vi.fn((_f: string, _t: string, _o: unknown, page?: { after?: string }) => {

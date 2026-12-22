@@ -8144,12 +8144,16 @@ describe("publishing", () => {
         const dinner = { ...statuses()["menu-dinner"]!, clashes: 2 };
         client.getMenuStatuses.mockResolvedValue({ "menu-dinner": dinner });
         if (failed !== "included")
-          client.getMenuStatus.mockRejectedValueOnce({ code: "server.internal" });
+          client.getMenuStatus.mockRejectedValueOnce({
+            code: failed === "both" ? "menu.reset_required" : "server.internal",
+          });
         if (failed !== "selected")
           client.getMenuStatuses.mockRejectedValueOnce({ code: "menu.reset_required" });
         const el = await mount(client, LUNCH_PATH);
         const retry = page.getByRole("button", { name: "Try again", exact: true });
         await expect.poll(() => retry.elements()).toHaveLength(1);
+        if (failed === "both")
+          expect(text(q(el, '[role="alert"]'))).toContain(t("menus.publication_error"));
         if (failed === "selected")
           expect(text(q(el, '[role="alert"]'))).toBe(
             "Could not check whether this menu is published.",
@@ -11948,6 +11952,7 @@ it("retries Home and included menu publication status from one connection panel"
     await expect.poll(() => retry.elements()).toHaveLength(0);
     expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
     expect(client.getMenuHome).toHaveBeenCalledTimes(2);
+    expect(client.getMenuPreview).toHaveBeenCalledTimes(2);
   }));
 
 it.each(["list", "editor"])("announces a slow publication check once in the %s", async (view) => {

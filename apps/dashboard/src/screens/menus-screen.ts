@@ -3391,7 +3391,7 @@ export class MenusScreen extends LitElement {
     return dashboardReadNotice(
       failure.error,
       () => Promise.all([selected && this.#watchMenu(true), included && this.#watchListStatuses()]),
-      t(included ? "menus.statuses_error" : "menus.publication_error"),
+      t(failure === included ? "menus.statuses_error" : "menus.publication_error"),
     );
   }
 

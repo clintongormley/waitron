@@ -391,6 +391,7 @@ export class AdjustmentReportScreen extends LitElement {
     if (!this.from || !this.to || this.#backwards()) this.entriesError = undefined;
     const range = this.#range();
     if (this.#rangeChosen && !range) {
+      this.#firstPage();
       this.#reports.release("report");
       this.#entryQueries.release("entries");
       return;
