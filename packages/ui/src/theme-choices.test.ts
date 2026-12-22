@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { adoptStyles, html, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -119,10 +120,7 @@ it.each([320, 390])(
     const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
     Object.assign(language, { layout: "group", label: "Language", active: "es-ES" });
     if (width === 320) {
-      language.loadLocales = async () => [
-        { code: "es-ES", label: "Español" },
-        { code: "en-GB", label: "English" },
-      ];
+      language.loadLocales = async () => SUPPORTED_LOCALES.slice(0, 2);
     }
     root.append(language);
     await bar.updateComplete;

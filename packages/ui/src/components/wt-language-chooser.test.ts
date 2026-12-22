@@ -1237,32 +1237,34 @@ describe('wt-language-chooser layout="group"', () => {
     expect(choicesOf(el)).toHaveLength(2);
   });
 
-  it.each(["group", "segmented"] as const)(
-    "keeps all four language names in one %s row at 390 px",
-    async (layout) => {
-      const el = await mountGroup({ active: "ca-ES-valencia", label: "Idioma", layout });
-      host.style.width = "390px";
-      await el.updateComplete;
-      const choices = choicesOf(el);
-      expect(choices.map((button) => button.textContent!.trim())).toEqual([
-        "Español",
-        "English",
-        "Català",
-        "Valencià",
-      ]);
-      const bounds = host.getBoundingClientRect();
-      const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
-      for (const button of choices) {
-        const box = button.getBoundingClientRect();
-        expect(box.top).toBe(choices[0]!.getBoundingClientRect().top);
-        expect(box.left).toBeGreaterThanOrEqual(bounds.left);
-        expect(box.right).toBeLessThanOrEqual(bounds.right);
-        expect(box.width).toBeGreaterThanOrEqual(tap);
-        expect(box.height).toBeGreaterThanOrEqual(tap);
-        expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
-      }
-    },
-  );
+  it.each([
+    ["group", 320],
+    ["group", 390],
+    ["segmented", 320],
+    ["segmented", 390],
+  ] as const)("keeps all four language names in one %s row at %i px", async (layout, width) => {
+    const el = await mountGroup({ active: "ca-ES-valencia", label: "Idioma", layout });
+    host.style.width = width + "px";
+    await el.updateComplete;
+    const choices = choicesOf(el);
+    expect(choices.map((button) => button.textContent!.trim())).toEqual([
+      "Español",
+      "English",
+      "Català",
+      "Valencià",
+    ]);
+    const bounds = host.getBoundingClientRect();
+    const tap = parseFloat(getComputedStyle(host).getPropertyValue("--wt-tap-min"));
+    for (const button of choices) {
+      const box = button.getBoundingClientRect();
+      expect(box.top).toBe(choices[0]!.getBoundingClientRect().top);
+      expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(box.right).toBeLessThanOrEqual(bounds.right);
+      expect(box.width).toBeGreaterThanOrEqual(tap);
+      expect(box.height).toBeGreaterThanOrEqual(tap);
+      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+  });
 
   it("with two languages, makes each choice at least a tap target, the label first and every choice on the label's row at 320 px", async () => {
     const el = await mountGroup({

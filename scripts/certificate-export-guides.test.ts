@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { venueEn, venueEs } from "../apps/setup/src/i18n/strings/venue.js";
+import { venueCa, venueEn, venueEs, venueValencia } from "../apps/setup/src/i18n/strings/venue.js";
 import {
   EXPORT_GUIDES,
   EXPORT_GUIDE_STRINGS,
@@ -90,6 +90,20 @@ describe("the dashboard's certificate export guides", () => {
 
   it("match setup's cert_help strings, with each step 3 pointing above instead of below", () => {
     expect(differences(venueEn, venueEs, copy)).toEqual([]);
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)("matches Setup's %s instructions", (locale) => {
+    const setup = locale === "ca-ES" ? venueCa : { ...venueCa, ...venueValencia };
+    for (const [key, row] of Object.entries(EXPORT_GUIDE_STRINGS)) {
+      const text = setup[key as keyof typeof venueCa];
+      const want = STEP3.has(key) ? text.replace(" avall ", " amunt ") : text;
+      if (STEP3.has(key)) expect(want, key).not.toBe(text);
+      const actual =
+        locale === "ca-ES-valencia" && "ca-ES-valencia" in row
+          ? row["ca-ES-valencia"]
+          : row["ca-ES"];
+      expect(actual, key).toBe(want);
+    }
   });
 
   it("each step-3 swap changes setup's sentence, so it is not compared verbatim by accident", () => {

@@ -383,8 +383,8 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 2,
   },
   "packages/shared/src/locales.test.ts": {
-    reason: "the Spanish locale's native name",
-    findings: 1,
+    reason: "the language picker's native names",
+    findings: 3,
   },
   "packages/shared/src/source-comments.test.ts": {
     reason: "accented identifier characters when distinguishing division from a regular expression",
@@ -472,7 +472,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/ui/src/components/wt-language-chooser.test.ts": {
     reason: "native and translated names in the language picker",
-    findings: 19,
+    findings: 27,
   },
   "packages/ui/src/components/wt-relative-time.test.ts": {
     reason: "Galician and Spanish relative time formats",
@@ -500,7 +500,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/shared/src/locales.ts": {
     reason: "a language's own name in the language picker",
-    findings: 1,
+    findings: 3,
   },
   "packages/identity/src/passkey-providers.ts": {
     reason: "a passkey provider's own product name",

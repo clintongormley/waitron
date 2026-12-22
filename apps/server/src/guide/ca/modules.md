@@ -49,7 +49,7 @@ Revisa els enviaments a les estacions que el reinici hagi interromput i torna’
 Les reserves desades es conserven al servidor encara que desactivis Reserves.
 
 Si el servidor principal falla repetidament en arrencar, la pàgina de recuperació ofereix
-**Desactiva Reserves i torna a arrencar**. Obre l’adreça segura i introdueix la contrasenya
+**Desactiva Reserves i torna a iniciar**. Obre l’adreça segura i introdueix la contrasenya
 d’un administrador actiu o tria **Atura** per deixar-ho tot igual.
 Un administrador sense contrasenya no pot fer servir aquesta opció de recuperació.
 
