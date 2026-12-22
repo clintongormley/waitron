@@ -84,6 +84,10 @@ export class ThemeNameDialog extends LitElement {
     return this.request !== null;
   }
 
+  get saving(): boolean {
+    return this.busy;
+  }
+
   show(request: ThemeNameRequest): void {
     if (this.request !== null) return;
     this.#opening += 1;
@@ -97,7 +101,7 @@ export class ThemeNameDialog extends LitElement {
     this.refusal = "";
     this.bottom = "";
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
-      id: {},
+      id: this,
       current: () => ({ name: this.name.trim(), inUse: this.inUse }),
       snapshot: (draft) => ({ ...draft }),
       equal: (a, b) => a.name === b.name && a.inUse === b.inUse,

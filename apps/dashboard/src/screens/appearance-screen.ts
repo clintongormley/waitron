@@ -22,7 +22,9 @@ import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
+import type { ThemeNameDialog } from "../widgets/theme-name-dialog.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
+import { childNavigationScopes } from "./child-editor-address.js";
 import "./look-card.js";
 import "./themes-card.js";
 import type { LookCard, LookEditing } from "./look-card.js";
@@ -135,6 +137,19 @@ export class AppearanceScreen extends LitElement {
 
   get #themes(): ThemesCard | null {
     return this.renderRoot.querySelector<ThemesCard>("dashboard-themes-card");
+  }
+
+  /** Null while the card's one name window is making a copy. */
+  get #renameWindow(): ThemeNameDialog | null | undefined {
+    return this.#linkedRename === null ? null : this.#themes?.nameDialog;
+  }
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return childNavigationScopes(destination, "rename", () => this.#renameWindow);
+  }
+
+  blocksNavigation(): true | undefined {
+    return this.#renameWindow?.saving || undefined;
   }
 
   readonly #editTheme = (id: string) => this.#edit({ id });

@@ -2857,6 +2857,7 @@ export class DashboardApp extends LitElement {
       this.renderRoot.querySelector("dashboard-printers-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-products-screen")?.blocksNavigation() ??
       this.renderRoot.querySelector("dashboard-set-menus-screen")?.blocksNavigation() ??
+      this.renderRoot.querySelector("dashboard-appearance-screen")?.blocksNavigation() ??
       this.#activeScreens.get(this.screen)?.handle.blocksNavigation?.()
     );
   }
@@ -2895,7 +2896,11 @@ export class DashboardApp extends LitElement {
                     ? this.renderRoot
                         .querySelector("dashboard-set-menus-screen")
                         ?.navigationScopes(next)
-                    : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
+                    : this.screen === "appearance"
+                      ? this.renderRoot
+                          .querySelector("dashboard-appearance-screen")
+                          ?.navigationScopes(next)
+                      : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
             : undefined;
         const scopes =
           moduleScopes ??
