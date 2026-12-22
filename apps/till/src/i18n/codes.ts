@@ -759,7 +759,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la còpia.",
     "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a copia.",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a copia.",
   },
   "receipt.printer_unavailable": {
     en: "That receipt printer is unavailable.",
@@ -830,7 +830,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia":
       "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la factura.",
     "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e acesa para imprimir a factura.",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a factura.",
   },
   "print_job.sale_payload_expired": {
     en: "The saved print data for this receipt or invoice was removed after a week.",
