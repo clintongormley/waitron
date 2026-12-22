@@ -81,6 +81,10 @@ export class CloudServicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         margin: var(--wt-space-5) 0 0;
       }
+      h1 + [data-first-read-failed] {
+        margin-block-end: var(--wt-space-3);
+      }
+      h1 + [data-first-read-failed],
       wt-card,
       .status-read {
         max-width: calc(var(--wt-space-6) * 18);

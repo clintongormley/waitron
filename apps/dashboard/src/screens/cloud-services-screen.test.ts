@@ -1666,7 +1666,11 @@ it("shows slow Cloud details and retries a shared outage without rereading succe
   expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
     readStateCopy(currentLocale()).unreachable,
   );
-  expect(root.querySelector("h1 + [data-first-read-failed]")).not.toBeNull();
+  el.style.width = "1000px";
+  const panel = root.querySelector("h1 + [data-first-read-failed]")!.getBoundingClientRect();
+  const card = root.querySelector("wt-card")!.getBoundingClientRect();
+  expect.soft(panel.width).toBeCloseTo(card.width);
+  expect(card.top - panel.bottom).toBeCloseTo(12);
   offline = false;
   calls.length = 0;
   retryRead(el)!.click();
