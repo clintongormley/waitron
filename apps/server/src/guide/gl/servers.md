@@ -37,7 +37,7 @@ No servidor principal, abre **Sistema → Servidores** e busca as filas **Servid
 
 Ao cambiar, primeiro ponse ao día a copia deste servidor de reserva. Comproba a copia que ofrece a páxina de traspaso antes de cambiar. A campá e **Estado do servidor** avisan cando se atrasa o envío ou a aplicación dos cambios, ou cando non se pode contactar co servidor de reserva durante dous minutos.
 
-Se o servidor de reserva ofrece **Restablece este servidor** despois dunha incorporación interrompida, abre esa opción e usa o enderezo que amosa para atopar a fila correspondente na páxina **Servidores** do principal. Sigue as indicacións da páxina de restablecemento para usar **Retira do local** e **Quita da lista**.
+Se o servidor de reserva ofrece **Restablece este servidor** despois dunha incorporación interrompida, abre esa opción e usa o enderezo que amosa para atopar a fila correspondente na páxina **Servidores** do principal. Segue as indicacións da páxina de restablecemento para usar **Retira do local** e **Quita da lista**.
 
 ## Imprime un código QR para cada servidor {#switch-label}
 
@@ -51,7 +51,7 @@ Se a lista non se volve cargar despois de **Retira do local** ou **Quita da list
 
 ## Restablece un servidor de Demostración ou Preparación {#reset-this-box}
 
-Abre **Servidores** no enderezo do propio servidor e escolle **Restablece este servidor** no menú da fila **Este servidor**. Precisas o permiso **Xestiona servidores**. Se o servidor de reserva aínda forma parte do local, sigue [Retira un servidor de reserva](servers.md#remove-a-spare).
+Abre **Servidores** no enderezo do propio servidor e escolle **Restablece este servidor** no menú da fila **Este servidor**. Precisas o permiso **Xestiona servidores**. Se o servidor de reserva aínda forma parte do local, segue [Retira un servidor de reserva](servers.md#remove-a-spare).
 
 Se o teu servidor independente non arranca e a páxina de recuperación ofrece **Restablece este servidor**, podes escollelo sen iniciar sesión.
 
@@ -113,7 +113,7 @@ No servidor principal, abre **Sistema → Servidores**. Abre o menú da fila da 
 
 Se ao traspasar o local a reserva indica que non hai bastante espazo no disco, escolle **Detén**, libera espazo na reserva e volve facer o traspaso. O principal segue vendendo. Se falta unha chave de cifrado ou se é distinta, escolle **Detén** e volve incorporar a reserva antes do traspaso.
 
-Antes de que paren as vendas, este servidor comproba os datos do seu local. Se a comprobación rexeita o traspaso, escolle **Detén** e segue vendendo aquí. Conserva este servidor e os seus datos. Podes volver intentar o traspaso máis tarde. Se segue a rexeitalo, mantén o local neste servidor. Para un cambio urxente, sigue o [procedemento de emerxencia](servers.md#emergency) cunha copia de seguridade que funcione.
+Antes de que paren as vendas, este servidor comproba os datos do seu local. Se a comprobación rexeita o traspaso, escolle **Detén** e segue vendendo aquí. Conserva este servidor e os seus datos. Podes volver intentar o traspaso máis tarde. Se segue a rexeitalo, mantén o local neste servidor. Para un cambio urxente, segue o [procedemento de emerxencia](servers.md#emergency) cunha copia de seguridade que funcione.
 
 Mantén conectados os dous servidores. A páxina de traspaso ábrese na reserva e amosa o progreso. Cando a copia estea lista, introduce os datos da mesma conta de Administrador e escolle **Continúa á comprobación do reloxo**. Marca **Estes datos son correctos.** e escolle **Continúa**. Agarda mentres a páxina compara os reloxos. Se a reserva non pode comprobar a súa hora por internet, a páxina amosa primeiro a hora da reserva e a deste dispositivo, ambas no fuso horario do local. Comproba que as dúas son correctas e escolle **Confirma a hora**. Se os reloxos non coinciden, a páxina pregunta cal é a hora correcta. **Este dispositivo** pon a reserva en hora co dispositivo que estás a usar e a páxina continúa. Se escolles **O servidor** ou **Ningunha das dúas horas é correcta**, corrixe a hora deste dispositivo e volve conectar. Escolle **Continúa** para iniciar o local na reserva. Un código do autenticador dura menos dun minuto. Se caduca antes de que a páxina o use, pídeche que comprobes o contrasinal e o código. Introduce un código novo e escolle **Téntao de novo** para continuar. Antes de premer **Continúa** na comprobación do reloxo, **Edita estes datos** volve ao inicio de sesión. Se a páxina indica que este servidor está a reiniciarse, déixaa aberta ata que apareza **Continúa neste servidor**. Os pagamentos xa rexistrados quedan na copia trasladada.
 
@@ -161,7 +161,7 @@ O seguimento comeza con esta función. Non se engaden as facturas que xa estaban
 
 **Contas anteriores a un traspaso ou a unha restauración** amosa cada conta que estaba aberta ou impresa na copia da que arrancou este servidor e como rematou. **Sen resposta aínda** significa que o punto de venda aínda pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) para esa conta. Respóndea na súa mesa. **Dúas facturas** significa que se cobrou a conta no servidor anterior e que este tamén emitiu unha factura por ela. Se este servidor tamén cobrou, a clientela pagou dúas veces. Devolve o pagamento rexistrado neste servidor ([como facelo](table-service.md#give-money-back)). Se podes exportar informes, **Descarga a folla de cálculo** garda a mesma lista para a túa asesoría.
 
-O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Sigue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
+O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Segue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 
 ## Cando un servidor agarda por outro {#waiting}
 
