@@ -216,8 +216,8 @@ export const SERVER_NZ_KEEPS = {
     findings: 76,
   },
   "apps/server/src/till-api.fiscal-sale-paths.test.ts": {
-    reason: "Veri*Factu filing fields, record types and operation description",
-    findings: 157,
+    reason: "Veri*Factu fields, operation description and accented dish names on receipts",
+    findings: 171,
   },
   "apps/server/src/till-api.receipt.test.ts": {
     reason: "Spanish payment and receipt wording, address and operation description",

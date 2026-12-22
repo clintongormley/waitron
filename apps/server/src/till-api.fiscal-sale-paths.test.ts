@@ -197,7 +197,7 @@ async function setupVenue(taxId: string = nextNif()): Promise<{
     const kgId = seededUnits.rows.find((unit) => unit.seed_key === "kg")!.id;
     const ham = await createProduct(tx, {
       categoryId: foodCategory.id,
-      name: "Sliced ham",
+      name: "Jamón cortado",
       unitId: kgId,
       unitPrice: "24.90",
     });
@@ -842,7 +842,7 @@ describe("the fiscal sale path over HTTP", () => {
     const products = offers.map((offer) => ({ ...offer, menuItemId: offer.id }));
     // The two seeded, sellable products come back — taken away, the weighed one at 10% and the
     // each one at 21% — so the basket below genuinely mixes VAT rates.
-    expect(products.map((p) => p.name).sort()).toEqual(["Fresh water", "Sliced ham"]);
+    expect(products.map((p) => p.name).sort()).toEqual(["Fresh water", "Jamón cortado"]);
     const ham = products.find((p) => p.unit.hardwareUnit === "kg")!;
     const water = products.find((p) => p.unit.hardwareUnit === null)!;
 
@@ -3989,8 +3989,8 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       {
         ...VARYING.saleLines,
         line_no: 1,
-        name: "Sliced ham",
-        descriptions: '{"es-ES":"Sliced ham"}',
+        name: "Jamón cortado",
+        descriptions: '{"es-ES":"Jamón cortado"}',
         variant_name: null,
         variant_descriptions: null,
         variant_kitchen_name: null,
@@ -4062,12 +4062,12 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
     );
 
-    const paper = await print("ham");
+    const paper = await print("Jamón");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["Sliced ham 0,35 kg                    8,72"],
-      en: ["Sliced ham 0.35 kg                    8.72"],
-      a4: [["Sliced ham", "0,35 kg", "", "8,72 €"]],
+      es: ["Jamón cortado 0,35 kg                 8,72"],
+      en: ["Jamón cortado 0.35 kg                 8.72"],
+      a4: [["Jamón cortado", "0,35 kg", "", "8,72 €"]],
     });
   });
 
@@ -4080,7 +4080,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       ).rows;
       const ham = await createProduct(tx, {
         categoryId: null,
-        name: "Smoked ham",
+        name: "Jamón ibérico",
         unitId: kg!.id,
         unitPrice: "90.00",
       });
@@ -4130,7 +4130,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
       },
       {
         line_no: 2,
-        descriptions: '{"es-ES":"Smoked ham"}',
+        descriptions: '{"es-ES":"Jamón ibérico"}',
         unit_name: '{"es":"kg"}',
         unit_precision: 3,
         quantity: 350,
@@ -4155,12 +4155,12 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         "&FechaHoraHusoGenRegistro=2026-06-15T12:00:00+02:00",
     );
 
-    const paper = await print("ham");
+    const paper = await print("Jamón");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["  Smoked ham 0,35 kg                  3,50"],
-      en: ["  Smoked ham 0.35 kg                  3.50"],
-      a4: [["Smoked ham", "0,35 kg", "", "3,50 €"]],
+      es: ["  Jamón ibérico 0,35 kg               3,50"],
+      en: ["  Jamón ibérico 0.35 kg               3.50"],
+      a4: [["Jamón ibérico", "0,35 kg", "", "3,50 €"]],
     });
   });
 });

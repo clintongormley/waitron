@@ -473,7 +473,7 @@ also qualifies the historical operation-description references in this section.
   with their fixture text. Triage menu, seasonal venue and zone, printer, counter, station,
   kitchen-ticket grouping, payment and queue widget, variant media, and device and printer deletion
   samples, plus the beer and cake names in `bill-editing.table-actions.test.ts`. Keep the accented search cases.
-  Triage private record bindings and projections in the recipient builder, boot and restart reset tests. Fiscal-sale tests keep the Spanish operation description.
+  Triage private record bindings and projections in the recipient builder, boot and restart reset tests. Fiscal-sale tests keep the Spanish operation description and accented dish names on the printed receipt.
   Bookings’ native suites use English
   sample location, operation, contact and note text. Native provisioning and floor-plan-set route
   suites use English venue, operation and menu samples; their Spanish locale and starter-content
@@ -669,8 +669,7 @@ also qualifies the historical operation-description references in this section.
   list unit price and live conflict recovery. The [counted exceptions](../../packages/db/src/english-only-server-fm-keeps.ts) and
   [shared fiscal exceptions](../../packages/db/src/english-only-server-am-keeps.ts)
   keep fiscal fields, translated output, accent searches and byte-length inputs.
-  A2202 moves some of the server tests for node entry, order portions, bill moves, provisioning, the till API, working orders, invoice delivery, receipts and recovery to
-  individual checks. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
+  The server and till have no files left on the list. The [server exceptions](../../packages/db/src/english-only-server-nz-keeps.ts)
   name the translated text, accented inputs and module fields they keep.
   The Madrid seed baseline, payment, device, split and refund tests also have individual checks.
   Other helpers and screen expectations remain.
@@ -692,7 +691,6 @@ also qualifies the historical operation-description references in this section.
   samples and keep the till's own translated wording, the shared allergen catalogue's Spanish
   name, language names, official province and town names, accented names for the
   accent-insensitive search cases, and accented customer details the invoice save must keep.
-  Review the till files still on the list.
   In setup, keep translated labels, local street prefixes and province names in the tests.
   Review the remaining setup tests separately from the two initial setup translation files.
   In provisioning, review the CLI and venue application tests with their shared samples.
