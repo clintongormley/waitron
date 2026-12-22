@@ -615,6 +615,9 @@ plats. D’entrada hi ha seleccionat **No servit** si el local conserva aquest m
 franc** no té casella pròpia. El seu import es retorna amb els plats pagats del compte si els marques
 tots.
 
+Si en tancar la taula no pots treure del compte l’últim plat pagat, mantén el cobrament
+i obre **Devolució** al tiquet per retornar l’import sencer amb **Un import**.
+
 Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de la
 casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seva part.

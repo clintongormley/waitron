@@ -35,10 +35,15 @@ In `finish-table-dialog.test.ts` first fail on missing cards. The €9.50 dish s
 
 In `till-app-parties-closing.test.ts` preserve quantities, revisions, contexts, `preparationStarted` only when asked (false/true/true) and `refundHandoff` only for removals. Check the watcher and lane P’s 22 Dec cases. “€5.00 already refunded” replaces removal choices and adds nothing. Free dishes replace the charge text with their own message (“Given free: no refund” after a bill-wide refund). Count their share once with all linked paid dishes. One overpaid bill opens Refund, several open the small bill picker. Remove “ticked” from refusals.
 
+Watcher, 22 December at 14:20 and 14:29. Only after `tab.free_item_with_dish` with reason `served`, offer “Cancel, still charge” even for a dish that hasn’t been started. Keep the kitchen answer. In the guides, explain how to refund the full amount from the receipt. Test both served water cases with the existing `giveBackBody` helper, checking the completed €10 refund and all three choices afterwards. Leave the filed shares alone.
+
 Land-check:
 product: 125-190
 tests: 140-210
 files:
+- apps/server/src/finish-party-service.test.ts
+- apps/server/src/testing/full-invoice-give-back.ts
+- apps/till/src/screens/finish-table.ts
 - apps/till/src/state/cancel-answers*.ts
 - apps/till/src/widgets/cancel-sheet*.ts
 - docs/developers/shared-pieces.md

@@ -625,6 +625,9 @@ dish, and it starts on **Not served** when your venue keeps that reason. A dish 
 free** has no tick of its own: its money is refunded with the bill's paid dishes when you tick them
 all.
 
+If you can’t take the last paid dish off the bill when you finish the table, keep the charge,
+then open **Refund** on the receipt and choose **An amount** to return the full amount.
+
 If you’ve already refunded some or all of a dish, you see the amount returned in place of the
 **Refund** tick. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.

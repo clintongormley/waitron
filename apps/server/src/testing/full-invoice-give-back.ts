@@ -188,7 +188,7 @@ export const ask = (
 
 /** Previews `request` on the till as `cookie`, and the press body carrying what it planned. */
 export async function giveBackBody(
-  venue: BillVenue,
+  venue: Pick<BillVenue, "app">,
   cookie: string,
   saleId: string,
   request: GiveBackRequest,

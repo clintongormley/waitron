@@ -705,6 +705,9 @@ para todos os pratos. Se o local conserva o motivo **Non servido**, aparece sele
 Os pratos que figuran como **De balde** non teñen caixa propia. O seu importe devólvese co dos
 pratos de pago da conta se os marcas todos.
 
+Se ao pechar a mesa non podes quitar da conta o último prato pagado, mantén o cobramento
+e abre **Devolución** no tícket para devolver o importe completo con **Un importe**.
+
 Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto da
 caixa **Devolución**. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.

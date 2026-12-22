@@ -630,6 +630,9 @@ preparació. Un sol **Motiu** servix per a tots els plats, i comença en **No se
 local conserva eixe motiu. Un plat marcat **De franc** no té marca pròpia: els seus diners es
 retornen amb els plats pagats del compte quan els marques tots.
 
+Si en tancar la taula no pots llevar del compte l’últim plat pagat, mantín el cobrament
+i obri **Devolució** en el tiquet per a retornar l’import sencer amb **Un import**.
+
 Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de la
 casella **Devolució**. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seua part.

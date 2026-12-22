@@ -649,6 +649,9 @@ solo **Motivo** sirve para todos los platos, y empieza en **No servido** si tu l
 ese motivo. Un plato con **Por invitación** no tiene marca propia: su dinero se devuelve con los platos
 pagados de la cuenta cuando los marcas todos.
 
+Si al cerrar la mesa no puedes quitar de la cuenta el último plato pagado, mantén el cobro
+y abre **Devolución** en el ticket para devolver el importe completo con **Un importe**.
+
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de la
 casilla **Devolución**. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
