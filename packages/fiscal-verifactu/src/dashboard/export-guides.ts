@@ -55,6 +55,8 @@ export const EXPORT_GUIDE_STRINGS = {
   "cert_help.transfer": {
     "ca-ES":
       "Si tens el certificat en un altre ordinador, exporta’l allà i passa el fitxer al dispositiu que fas servir ara.",
+    "ca-ES-valencia":
+      "Si tens el certificat en un altre ordinador, exporta’l allí i passa el fitxer al dispositiu que fas servir ara.",
     en: "If your certificate is on another computer, export it there and transfer the file to this device.",
     es: "Si tu certificado está en otro ordenador, expórtalo allí y pasa el archivo a este dispositivo.",
   },
@@ -75,9 +77,9 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.windows.step1": {
     "ca-ES":
-      "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre l’opció de gestió dels certificats importats des de Windows.",
+      "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre «Gestiona els certificats importats de Windows».",
     "ca-ES-valencia":
-      "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri l’opció de gestió dels certificats importats des de Windows.",
+      "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri «Gestiona els certificats importats de Windows».",
     en: "In Chrome Settings, open Privacy and security, then Security, Manage certificates and Manage imported certificates from Windows.",
     es: "En la configuración de Chrome, abre Privacidad y seguridad, después Seguridad, Gestionar certificados y Gestionar certificados importados de Windows.",
   },
@@ -89,6 +91,8 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.windows.step3": {
     "ca-ES":
+      "Escriu i confirma una contrasenya d’exportació, tria on desar el fitxer i acaba l’assistent. Tria més amunt el fitxer .pfx o .p12 que has desat i escriu la contrasenya d’exportació.",
+    "ca-ES-valencia":
       "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més amunt el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
     en: "Set and confirm an export password, choose where to save the file, then finish the wizard. Choose the resulting .pfx or .p12 file above and enter that export password.",
     es: "Escribe y confirma una contraseña de exportación, elige dónde guardar el archivo y termina el asistente. Elige arriba el archivo .pfx o .p12 resultante e introduce esa contraseña de exportación.",
@@ -114,6 +118,8 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.mac.step3": {
     "ca-ES":
+      "Escriu i confirma una contrasenya d’exportació. Tria més amunt el fitxer .p12 que has desat i escriu la contrasenya.",
+    "ca-ES-valencia":
       "Escriu i confirma una contrasenya d’exportació. Tria més amunt el fitxer .p12 que has guardat i escriu la contrasenya.",
     en: "Set and confirm an export password. Choose the saved .p12 file above and enter that password.",
     es: "Escribe y confirma una contraseña de exportación. Elige arriba el archivo .p12 guardado e introduce esa contraseña.",
@@ -125,9 +131,9 @@ export const EXPORT_GUIDE_STRINGS = {
   },
   "cert_help.firefox.step1": {
     "ca-ES":
-      "Obre la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
+      "Obre els «Paràmetres» de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
     "ca-ES-valencia":
-      "Obri la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
+      "Obri els «Paràmetres» de Firefox i busca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
     en: "Open Firefox Settings and find Certificates. Open the certificate manager and its Your Certificates tab.",
     es: "Abre los Ajustes de Firefox y busca Certificados. Abre el administrador de certificados y su pestaña Sus certificados.",
   },

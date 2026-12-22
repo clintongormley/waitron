@@ -329,7 +329,7 @@ reached clashing batch needs its own acceptance; only the exact accepted group c
 If the page reports a clock difference, check the clocks on both boxes and keep both running
 while the return retries. Do not wipe the old box.
 
-The page is in Spanish when your browser prefers Spanish, and in English otherwise.
+The page uses the language your browser prefers among English, Spanish, Catalan and Valencian, with English as the fallback.
 
 ## Check handover intervals {#reconciliation}
 

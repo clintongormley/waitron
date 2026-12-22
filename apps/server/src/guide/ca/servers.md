@@ -364,7 +364,7 @@ requereix una altra acceptació.
 Si hi ha una diferència d’hora, comprova els dos rellotges i deixa tots dos servidors en marxa
 mentre es torna a intentar el retorn. No esborris l’antic.
 
-La pàgina surt en castellà si és la llengua preferida del navegador i en anglès en els altres casos.
+La pàgina fa servir la llengua que prefereix el navegador entre l’anglès, el castellà, el català i el valencià, amb l’anglès com a opció de reserva.
 
 ## Comprova els intervals del traspàs {#reconciliation}
 

@@ -578,7 +578,7 @@ If the loading screen goes away, resolve the retry promise with the new `wt-top-
 The till waits for the order to appear or **Try again** to return, since the menu can arrive before the order.
 A component with a retry button of its own calls `holdRetryFocus(button)` as it is pressed and calls what it returns once the read settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
-wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
+wording. It covers English, Spanish, Catalan and Valencian.
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 In a module package, `readFailure` from `@waitron/dashboard-kit` gives the same classification.
