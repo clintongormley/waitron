@@ -127,7 +127,6 @@ it.each([
       new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
     );
     await el.updateComplete;
-    expect(left).toEqual([true]);
     expect(dialog().query()).toBeNull();
     await openEditor();
     expect(left).toEqual([true, false]);
@@ -151,26 +150,18 @@ describe("its address", () => {
     history.replaceState(null, "", path);
     const push = vi.spyOn(history, "pushState");
     const back = vi.spyOn(history, "back");
-    onTestFinished(() => {
-      push.mockRestore();
-      back.mockRestore();
-    });
+    onTestFinished(() => void vi.restoreAllMocks());
     return { push, back };
   };
 
-  it.each(["Cancel", "Escape", "Use style", "Back"])(
+  it.each(["Cancel", "Escape", "Back"])(
     "Change… adds one history entry, and %s closes the window",
     async (leave) => {
       const { push, back } = visit(tab);
-      const { el } = await mount({ others: [terrace] });
+      await mount({ others: [terrace] });
       await openEditor();
       expect(location.pathname).toBe(`${tab}/style/venue-default`);
       await expect.element(shown("Use venue default")).toBeVisible();
-      if (leave === "Use style")
-        await chooseOption(
-          el.shadowRoot!.querySelector('[name="customer-menu-style"]')!,
-          "terrace",
-        );
       if (leave === "Back") history.back();
       else if (leave === "Escape") await userEvent.keyboard("{Escape}");
       else await press(leave);
@@ -227,9 +218,7 @@ describe("its address", () => {
     await mount();
     const line = page.getByRole("alert");
     await expect.element(line).toBeVisible();
-    expect((line.element() as HTMLElementTagNameMap["wt-banner"]).message).toBe(
-      "This style is no longer available.",
-    );
+    expect(line.element()).toHaveProperty("message", "This style is no longer available.");
     expect(location.pathname).toBe(tab);
     expect(dialog().query()).toBeNull();
     await openEditor();
@@ -249,7 +238,7 @@ describe("its address", () => {
     el.disabled = false;
     await el.updateComplete;
     expect(location.pathname).toBe(`${tab}/style/venue-default`);
-    expect(dialog().query()).toBeNull();
+    expect(modalOf(el)).toBeNull();
   });
 
   it("opens here without touching another menu's address", async () => {

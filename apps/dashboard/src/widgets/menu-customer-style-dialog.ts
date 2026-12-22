@@ -179,7 +179,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() open = false;
   @state() private gone = false;
-  readonly #refusals = new ListRefusalActions(this, ".style-card", () => {
+  readonly #refusals = new ListRefusalActions(this, ".style-current", () => {
     this.gone = false;
   });
   readonly #address = new CustomerStyleAddress(
@@ -189,7 +189,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   );
   readonly #firstRead = new FirstListRead(this, () => this.open && this.styles === undefined);
   @state() private draft: Draft = {};
-  @state() busy = false;
+  @state() private busy = false;
   @state() private refusal?: unknown;
   @state() private fontErrors: Partial<Record<CustomerMenuFontField, string>> = {};
   readonly #fontRequests = new Map<CustomerMenuFontField, symbol>();
@@ -203,6 +203,10 @@ export class MenuCustomerStyleDialog extends LitElement {
   #scope?: DraftScope<{ appearance: Draft; name: string }>;
   #previewDraft?: { source: Draft; appearance: Draft };
   #namingWithPaper = false;
+
+  get saving(): boolean {
+    return this.busy;
+  }
 
   get #showingPaper() {
     return this.renderRoot.querySelector("dashboard-menu-online-preview")?.showingPaper === true;
@@ -244,16 +248,15 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   #restore(refresh = false): void {
     if (this.busy) return;
-    const target = this.#address.restore(!this.disabled && this.styles !== undefined);
+    const address = this.#address.restore(!this.disabled && this.styles !== undefined);
+    const target = address && this.#chosen(address);
     if (target === null) {
       if (this.open) this.#closed();
     } else if (
       target &&
-      !(
-        this.open &&
-        this.choice === target.styleId &&
-        (this.managing === "rename") === target.rename
-      )
+      (!this.open ||
+        this.choice !== target.styleId ||
+        (this.managing === "rename") !== target.rename)
     )
       this.#show(target, refresh);
   }
@@ -275,9 +278,16 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#previewDraft = undefined;
   }
 
+  /** A Rename address names the style itself, while the choice may still follow the venue default. */
+  #chosen(target: CustomerStyleTarget): CustomerStyleTarget {
+    const following = this.open && this.choice === null && this.#selected?.id === target.styleId;
+    return target.rename && following ? { styleId: null, rename: true } : target;
+  }
+
   /** Never inside a leave question's `proceed`, where the address change is refused as busy. */
   #follow(): void {
-    this.#address.show({ styleId: this.choice, rename: this.managing === "rename" });
+    const rename = this.managing === "rename";
+    this.#address.show({ styleId: (rename && this.#selected?.id) || this.choice, rename });
   }
 
   #href(styleId: string | null, rename = false): string {
@@ -320,7 +330,8 @@ export class MenuCustomerStyleDialog extends LitElement {
       const styles = await this.readApi.getCustomerStyles(this.menuId);
       if (!this.isConnected) return;
       this.styles = styles;
-      if (this.open) this.#show(this.#address.read() ?? { styleId: this.styleId, rename: false });
+      const target = this.#address.read() ?? { styleId: this.styleId, rename: false };
+      if (this.open) this.#show(this.#chosen(target));
     } catch (error) {
       if (this.isConnected) {
         this.loadError = error;
@@ -707,7 +718,7 @@ export class MenuCustomerStyleDialog extends LitElement {
           <div class="style-controls">
             <wt-button
               variant="secondary"
-              href=${this.#href(this.choice, true)}
+              href=${this.#href(selected.id, true)}
               data-own-click
               ?disabled=${this.busy}
               @click=${openHere(() => void this.#startManaging("rename"))}
@@ -776,15 +787,17 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   override render() {
-    return html`${renderCustomerStyleCard(this.#styleFor(this.styleId), {
-      href: this.#href(this.styleId),
-      disabled: this.disabled || this.styles === undefined,
-      open: () => {
-        if (!this.#address.open(this.styleId))
-          this.#show({ styleId: this.styleId, rename: false }, true);
-      },
-    })}${this.#refusals.render(this.gone ? t("customer_menu.style.unavailable") : null, t("action.close"))}
-    ${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
+    return html`<div class="style-current">
+        ${renderCustomerStyleCard(this.#styleFor(this.styleId), {
+          href: this.#href(this.styleId),
+          disabled: this.disabled || this.styles === undefined,
+          open: () => {
+            if (!this.#address.open(this.styleId))
+              this.#show({ styleId: this.styleId, rename: false }, true);
+          },
+        })}${this.#refusals.render(this.gone ? t("customer_menu.style.unavailable") : null, t("action.close"))}
+      </div>
+      ${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
   }
 
   #deleteQuestion() {

@@ -56,6 +56,8 @@ import {
   clearCustomerStyle,
   customerStyleScopes,
   customerStyleWindow,
+  dropCustomerStyle,
+  namesCustomerStyle,
 } from "./menu-window-address.js";
 
 const clearEditors = { [dishVariantsEditor]: null, ...clearCustomerStyle };
@@ -151,7 +153,9 @@ export class SetMenusScreen extends LitElement {
 
   blocksNavigation(): true | undefined {
     return (
-      this.#variantsForm?.savingVariants || customerStyleWindow(this.renderRoot)?.busy || undefined
+      this.#variantsForm?.savingVariants ||
+      customerStyleWindow(this.renderRoot)?.saving ||
+      undefined
     );
   }
 
@@ -225,7 +229,12 @@ export class SetMenusScreen extends LitElement {
         address.pathname = "/set-menus";
         guard.rewrite(address);
       } else this.#url.write({ setMenu: null, view: null, ...clearEditors }, true);
-    }
+    } else if (
+      this.#url.read("dashboard") === "set-menus" &&
+      !this.customer &&
+      namesCustomerStyle(this.#url)
+    )
+      dropCustomerStyle(this.#url);
   }
 
   #open(id: string | null): void {

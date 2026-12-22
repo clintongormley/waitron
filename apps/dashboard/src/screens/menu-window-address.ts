@@ -2,17 +2,27 @@ import { DialogEntryHistory, navigationGuardFor, type UrlStateController } from 
 import type { MenuSummary } from "../api/menu-api.js";
 import { menuPatchPath, venueDefaultStyle } from "../navigation.js";
 import type { MenuCustomerStyleDialog } from "../widgets/menu-customer-style-dialog.js";
-import { childNavigationScopes } from "./child-editor-address.js";
+import { childNavigationScopes, withoutChild } from "./child-editor-address.js";
 
 const patchKey = "patch";
 const itemKey = "patch-item";
 
 const styleKey = "style";
 const styleEditKey = "style-edit";
+const styleWords = ["style", "edit"];
 export const clearCustomerStyle = { [styleKey]: null, [styleEditKey]: null };
 
 export function namesCustomerStyle(url: UrlStateController): boolean {
   return Object.keys(clearCustomerStyle).some((key) => url.read(key) !== null);
+}
+
+/** Clears the words in place, which asks nothing about unsaved work. */
+export function dropCustomerStyle(url: UrlStateController): void {
+  const guard = navigationGuardFor(window);
+  if (!guard) return void url.write(clearCustomerStyle, true);
+  const address = new URL(guard.href);
+  address.pathname = withoutChild(address.pathname, ...styleWords);
+  guard.rewrite(address);
 }
 
 export function customerStyleWindow(root: ParentNode) {
@@ -21,7 +31,7 @@ export function customerStyleWindow(root: ParentNode) {
 
 /** What leaving asks about when only the style window's words change. */
 export function customerStyleScopes(destination: URL, root: ParentNode) {
-  return childNavigationScopes(destination, ["style", "edit"], () => customerStyleWindow(root));
+  return childNavigationScopes(destination, styleWords, () => customerStyleWindow(root));
 }
 
 interface PatchRestored {

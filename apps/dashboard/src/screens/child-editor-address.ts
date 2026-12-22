@@ -9,7 +9,7 @@ function currentAddress(): URL {
   return new URL(navigationGuardFor(window)?.href ?? location.href);
 }
 
-function withoutChild(pathname: string, ...childKeys: string[]): string {
+export function withoutChild(pathname: string, ...childKeys: string[]): string {
   const parts = pathname.split("/");
   for (let index = parts.length - 2; index >= 2; index--) {
     if (index % 2 === 0 && childKeys.includes(parts[index]!)) parts.splice(index, 2);

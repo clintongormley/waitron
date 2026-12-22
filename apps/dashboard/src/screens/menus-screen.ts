@@ -1450,7 +1450,7 @@ export class MenusScreen extends LitElement {
   blocksNavigation(): true | undefined {
     const patch = this.renderRoot.querySelector("dashboard-menu-patch-dialog");
     const style = customerStyleWindow(this.renderRoot);
-    return (this.menuForm?.id && this.busy) || patch?.sending || style?.busy ? true : undefined;
+    return (this.menuForm?.id && this.busy) || patch?.sending || style?.saving ? true : undefined;
   }
 
   #closeMenuForm(): void {

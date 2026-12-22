@@ -15,7 +15,7 @@ import {
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { expectRowMenusOnScreen, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
-import { NavigationGuard } from "@waitron/ui";
+import { NavigationGuard, type NavigationLeave } from "@waitron/ui";
 import { customerStylePath } from "../navigation.js";
 import { SetMenusScreen } from "./set-menus-screen.js";
 
@@ -388,81 +388,23 @@ it("follows a wrapped offering link on a phone, without opening the set menu", a
   expect(route).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ["the Set menu tab", "tab", "Set menu", "daily", "/set-menus/menu/daily"],
-  ["the list link", "link", "Set menus", "daily", "/set-menus"],
-  ["a set menu that has gone", null, "", "gone", "/set-menus"],
-] as const)(
-  "clears the customer style from the address with %s",
-  async (_, role, name, menu, left) => {
-    const before = location.href;
-    onTestFinished(() => history.replaceState(null, "", before));
-    history.replaceState(null, "", customerStylePath("set-menus", menu, "terrace", true));
-    await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
-      api: {
-        liveData: new LiveData(),
-        listMenus: async () => [daily],
-        getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
-        getCustomerSettings: () => new Promise(() => {}),
-        getCustomerStyles: () => new Promise(() => {}),
-        getCustomerPreview: async () => ({ state: "unpublished" }),
-        readSetMenu: async () => wineDetails,
-      } as unknown as DashboardApi,
-    });
-    if (role) await page.getByRole(role, { name, exact: true }).click();
-    await expect.poll(() => location.pathname).toBe(left);
-  },
-);
-
-it.each([
-  ["default", "dialog"],
-  ["gone", "alert"],
-] as const)("opens a customer style address on a phone, over Preview: %s", async (style, role) => {
-  const frame = { width: window.innerWidth, height: window.innerHeight };
-  const before = location.href;
-  onTestFinished(async () => {
-    history.replaceState(null, "", before);
-    await page.viewport(frame.width, frame.height);
-  });
-  await page.viewport(390, 844);
-  history.replaceState(null, "", customerStylePath("set-menus", "daily", style));
-  await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
-    api: {
-      liveData: new LiveData(),
-      listMenus: async () => [daily],
-      getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
-      getCustomerSettings: async () => ({
-        styleId: null,
-        online: { enabled: false, address: null, photos: "large" },
-        print: DEFAULT_CUSTOMER_MENU_PRINT,
-      }),
-      getCustomerStyles: async () => [
-        { id: "default", isDefault: true, name: "Default", appearance: {}, affectedMenus: [] },
-      ],
-      getCustomerPreview: async () => ({ state: "unpublished" }),
-    } as unknown as DashboardApi,
-  });
-  await expect.element(page.getByRole(role)).toBeVisible();
-  await expect
-    .element(page.getByRole("link", { name: "Change…", exact: true }))
-    .not.toBeInTheDocument();
-});
-
-describe("a dish's variants address", () => {
+describe("the addresses of a set menu's windows", () => {
   const list = "/set-menus/menu/daily";
   const address = `${list}/variants/wine-item`;
   const dialog = page.getByRole("dialog", { name: "Variants for Wine" });
   const bottle = page.getByRole("switch", { name: "Include Bottle" });
 
-  async function openAt(path: string, read: DashboardApi["readSetMenu"] = async () => wineDetails) {
+  async function openAt(
+    path: string,
+    read: DashboardApi["readSetMenu"] = async () => wineDetails,
+    extra: Partial<DashboardApi> = {},
+    leave: NavigationLeave | null = { isDirty: () => false, request: async () => "proceeded" },
+  ) {
     const before = location.href;
     onTestFinished(() => history.replaceState(null, "", before));
     history.replaceState(null, "", path);
-    const guard = new NavigationGuard(window, {
-      isDirty: () => false,
-      request: async () => "proceeded",
-    });
-    onTestFinished(() => guard.dispose());
+    const guard = leave && new NavigationGuard(window, leave);
+    onTestFinished(() => guard?.dispose());
     const save = vi.fn(async () => wineDetails);
     const { el } = await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
       api: {
@@ -472,6 +414,7 @@ describe("a dish's variants address", () => {
         readSetMenu: read,
         updateMenuItem: async () => {},
         saveSetMenuVariantChoices: save,
+        ...extra,
       } as unknown as DashboardApi,
     });
     const editor = () => el.shadowRoot!.querySelector("dashboard-set-menu-editor")!;
@@ -481,13 +424,68 @@ describe("a dish's variants address", () => {
         .elementLocator(dishes().shadowRoot!.querySelector("dashboard-set-menu-dish-choices")!)
         .getByRole("button", { name, exact: true })
         .click();
-    return { save, press };
+    return { el, save, press };
   }
   const exclude = async () => {
     (bottle.element() as HTMLElement).focus();
     await userEvent.keyboard(" ");
     await expect.element(bottle).not.toBeChecked();
   };
+
+  const customerTab = "/menu/daily/view/customer";
+  const variants = "/menu/daily/variants/wine-item";
+  describe.each([false, true])("a customer style address (navigation guard: %s)", (guarded) => {
+    it.each([
+      ["the Set menu tab", "tab", "Set menu", customerTab, "/menu/daily"],
+      ["the list link", "link", "Set menus", customerTab, ""],
+      ["a set menu that has gone", null, "", "/menu/gone/view/customer", ""],
+      ["the Set menu tab's own address", null, "", "/menu/daily", "/menu/daily"],
+      ["a dish's variants", null, "", variants, variants],
+      ["the list's own address", null, "", "", ""],
+    ] as const)("loses the style with %s", async (_, role, name, from, left) => {
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      const request = vi.fn(async (proceed: () => void | Promise<void>) => {
+        await proceed();
+        return "proceeded" as const;
+      });
+      const address = `/set-menus${from}/style/terrace/edit/rename`;
+      await openAt(address, undefined, {}, guarded ? { isDirty: () => true, request } : null);
+      if (role) await page.getByRole(role, { name, exact: true }).click();
+      await expect.poll(() => location.pathname).toBe(`/set-menus${left}`);
+      expect(push).toHaveBeenCalledTimes(role ? 1 : 0);
+      expect(request).toHaveBeenCalledTimes(guarded && role ? 1 : 0);
+    });
+  });
+
+  it.each([
+    ["default", "dialog"],
+    ["gone", "alert"],
+  ] as const)("shows a customer style address over a phone's Preview: %s", async (style, role) => {
+    const frame = { width: window.innerWidth, height: window.innerHeight };
+    onTestFinished(() => page.viewport(frame.width, frame.height));
+    await page.viewport(390, 844);
+    const { el } = await openAt(customerStylePath("set-menus", "daily", style), undefined, {
+      getCustomerSettings: async () => ({
+        styleId: null,
+        online: { enabled: false, address: null, photos: "large" },
+        print: DEFAULT_CUSTOMER_MENU_PRINT,
+      }),
+      getCustomerPreview: async () => ({ state: "unpublished" }),
+      getCustomerStyles: async () => [
+        { id: "default", isDefault: true, name: "Default", appearance: {}, affectedMenus: [] },
+      ],
+    });
+    await expect.element(page.getByRole(role)).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Change…", exact: true }))
+      .not.toBeInTheDocument();
+    if (role === "dialog") return;
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect.element(page.getByRole(role)).not.toBeInTheDocument();
+    const styleWindow = el.shadowRoot!.querySelector("dashboard-menu-customer-style-dialog")!;
+    expect(styleWindow.shadowRoot!.activeElement).not.toBeNull();
+  });
 
   it.each([
     ["Save", "Variants…"],
