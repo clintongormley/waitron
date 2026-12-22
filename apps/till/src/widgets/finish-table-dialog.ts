@@ -25,7 +25,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
@@ -70,6 +69,9 @@ export class TillFinishTableDialog extends LitElement {
       }
       .body {
         padding-inline: var(--wt-space-5);
+      }
+      .body:not(:has(> [data-row-choice]:last-child)) {
+        padding-block-end: var(--wt-space-4);
       }
       .note-heading {
         ${menuSheetHeadingStyles}

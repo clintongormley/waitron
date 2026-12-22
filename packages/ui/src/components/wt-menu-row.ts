@@ -67,6 +67,7 @@ export class WtMenuRow extends LitElement {
       }
       .label small {
         display: block;
+        font-weight: var(--wt-font-weight-normal);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
