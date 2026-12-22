@@ -233,6 +233,7 @@ export async function recordBookingAdvance(
     bookingDate: booking.bookingDate,
     partySize: booking.partySize,
     invoice: input.invoice,
+    delivery: null,
     operatorId: input.recordedBy,
   });
   await tx.insert(bookingAdvances).values({

@@ -8,6 +8,7 @@ it("refuses every booking payment verb and describes no payments", async () => {
   const tx = {} as Transaction;
   const refusal = new Error("unused booking payments");
   await expect(advances.withIssuance({} as Database, async () => "ran")).rejects.toEqual(refusal);
+  await expect(advances.readBookingPaymentDelivery(tx, null)).rejects.toEqual(refusal);
   await expect(
     advances.issueBookingAdvance(tx, {
       bookingId: "b",
@@ -17,6 +18,7 @@ it("refuses every booking payment verb and describes no payments", async () => {
       bookingDate: "2026-12-08",
       partySize: 2,
       invoice: { kind: "ticket" },
+      delivery: null,
       operatorId: "p",
     }),
   ).rejects.toEqual(refusal);

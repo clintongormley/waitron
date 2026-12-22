@@ -11,6 +11,30 @@ export interface InvoiceRecipientInput {
   countryCode: string;
 }
 
+/** How a booking payment's receipt or full invoice reaches the guest, as staff chose it. */
+export type BookingDocumentDelivery =
+  { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
+
+/** The printers one kind of document may be printed on, by name. */
+export interface BookingDocumentPrinters {
+  printers: {
+    id: string;
+    name: string;
+    paper: "58mm" | "80mm" | "a4" | "letter";
+    /** Only the venue's own printer for the document is offered switched off: its print waits. */
+    switchedOff: boolean;
+  }[];
+  /** The venue's own printer for the document, else the only one offered. */
+  startsOn: string | null;
+}
+
+/** The ways a booking payment's document can go now. */
+export interface BookingPaymentDelivery {
+  receipt: BookingDocumentPrinters;
+  invoice: BookingDocumentPrinters;
+  emailAvailable: boolean;
+}
+
 export interface IssueBookingAdvanceRequest {
   bookingId: string;
   tableId: string | null;
@@ -20,6 +44,8 @@ export interface IssueBookingAdvanceRequest {
   bookingDate: string;
   partySize: number;
   invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipientInput };
+  /** Null when no way was chosen: the document is then listed as not delivered. */
+  delivery: BookingDocumentDelivery | null;
   operatorId: string;
 }
 
@@ -91,6 +117,15 @@ export interface CreditedAdvance {
 export interface BookingAdvanceServices {
   /** Runs `fn` in a transaction whose issuance refusal is recorded as an incident once it rolls back. */
   withIssuance<T>(db: Database, fn: (tx: Transaction) => Promise<T>): Promise<T>;
+  /** For the payments of a booking at `tableId`, or at none yet. */
+  readBookingPaymentDelivery(
+    tx: Transaction,
+    tableId: string | null,
+  ): Promise<BookingPaymentDelivery>;
+  /**
+   * Refuses `invoice_delivery.printer_invalid` or `invoice_delivery.email_unavailable`, filing
+   * nothing, when `req.delivery` is not a way {@link readBookingPaymentDelivery} offers now.
+   */
   issueBookingAdvance(
     tx: Transaction,
     req: IssueBookingAdvanceRequest,

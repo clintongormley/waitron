@@ -270,7 +270,7 @@ export interface CorrectiveChoice {
 
 /** Whether this box can send invoice email now; a failed read counts as no, so email is then
  * neither offered nor sent. */
-async function emailTransportNow(
+export async function emailTransportNow(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
 ): Promise<boolean> {
@@ -601,7 +601,11 @@ export async function sendFiledInvoice(
   cfg: OriginConfig,
   request: {
     operation:
-      "sendFiledCorrective" | "deliverReissue" | "sendFiledReplacement" | "printOnVenuePrinter";
+      | "sendFiledCorrective"
+      | "deliverReissue"
+      | "sendFiledReplacement"
+      | "printOnVenuePrinter"
+      | "emailBookingPayment";
     requestKey: string;
     personId: string;
     waitsOn?: string;

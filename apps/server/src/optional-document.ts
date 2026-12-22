@@ -18,7 +18,8 @@ type SaleDocument =
   | "deliverReissue"
   | "deliverReissueCredit"
   | "deliverOwedEarlier"
-  | "printOnVenuePrinter";
+  | "printOnVenuePrinter"
+  | "emailBookingPayment";
 
 export type OptionalDocumentDiagnostic = {
   operation: SaleDocument;

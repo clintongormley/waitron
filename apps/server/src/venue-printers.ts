@@ -55,8 +55,7 @@ const notDeleted = () =>
 export type VenueReceiptPrinter = DevicePrinter & { name: string };
 
 /** The venue's two printers, each switched off included and absent when unset or deleted. A
- * function given none was not reached by Record a payment, No-show, Cancel or Refund…, and prints
- * nothing on them. */
+ * function given none was not reached by No-show, Cancel or Refund…, and prints nothing on them. */
 export interface VenuePrinterSet {
   receipt?: VenueReceiptPrinter;
   invoice?: InvoicePrinter;

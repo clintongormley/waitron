@@ -5,6 +5,7 @@ export function unusedBookingAdvances(): BookingAdvanceServices {
   const unused = () => Promise.reject(new Error("unused booking payments"));
   return {
     withIssuance: () => unused(),
+    readBookingPaymentDelivery: unused,
     issueBookingAdvance: unused,
     describeAdvances: async () => [],
     creditBookingAdvances: unused,

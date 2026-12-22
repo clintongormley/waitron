@@ -1050,6 +1050,7 @@ describe("recordBookingAdvance", () => {
         bookingDate: "2026-12-14",
         partySize: 40,
         invoice: { kind: "full", recipient: ACME },
+        delivery: null,
         operatorId: recordedBy,
       },
     ]);

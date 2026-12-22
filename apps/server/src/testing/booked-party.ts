@@ -6,6 +6,7 @@ import { validateCapabilities } from "@waitron/layouts";
 import { createCategory, createProduct } from "@waitron/menu";
 import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
 import { bookingAdvanceServices } from "../booking-advance.js";
+import { readVenuePrinters } from "../venue-printers.js";
 import type { AdvanceVenue } from "./advance-bills.js";
 import { inTx, provisionBillVenue } from "./bill-venue.js";
 import { CUSTOMER_TAX_ID } from "./full-invoice-give-back.js";
@@ -112,7 +113,8 @@ export async function bookedParty(
 }
 
 /** Another payment of `amount` (€1,000.00 unless given) on the booking, issued and linked as
- * {@link bookedParty} issues its first; the payment's sale id. */
+ * {@link bookedParty} issues its first, printed on the venue's printer for it when one is set; the
+ * payment's sale id. */
 export async function issueBookingPayment(
   at: AdvanceVenue,
   booking: { bookingId: string; tableId: string; day: string },
@@ -126,6 +128,8 @@ export async function issueBookingPayment(
     clock: venue.clock,
   });
   const { saleId } = await services.withIssuance(venue.db, async (tx) => {
+    const { receipt, invoice } = await readVenuePrinters(tx);
+    const printer = opts.invoice === "ticket" ? receipt : invoice;
     const issued = await services.issueBookingAdvance(tx, {
       bookingId,
       tableId,
@@ -137,6 +141,7 @@ export async function issueBookingPayment(
         (opts.invoice ?? "full") === "full"
           ? { kind: "full", recipient: ACME }
           : { kind: "ticket" },
+      delivery: printer === undefined ? null : { medium: "print", printerId: printer.id },
       operatorId: venue.adminId,
     });
     await tx.insert(bookingAdvances).values({
