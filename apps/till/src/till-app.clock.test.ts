@@ -453,6 +453,15 @@ describe("till clocking integration", () => {
     const f = await clockApp();
     f.api.getClockState.mockReturnValueOnce(deferred<TillClockState>().promise);
     await signInWithoutLoginReply(f);
+    const root = clockPage(f.el)!.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector('[data-stage="waiting"]'), { timeout: 8000 })
+      .toBeTruthy();
+    expect(root.querySelector(`[role="status"][aria-label="${t("clock.reading")}"]`)).toBeTruthy();
+    expect(root.querySelector("wt-placeholder")).toBeNull();
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-clock-in]")?.disabled,
+    ).toBe(true);
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     expect(f.api.noteTillUse).toHaveBeenCalledTimes(1);
@@ -1142,15 +1151,22 @@ describe("till clocking integration", () => {
           extension: null,
         }),
       ];
-      f.api.getAttendanceDay.mockResolvedValue(day);
+      const held = deferred<typeof day>();
+      f.api.getAttendanceDay.mockReturnValueOnce(held.promise);
       await signIn(f.el);
       await working(f.el);
       await shellAction(f.el, '[data-clock-action="out"]');
+      const root = clockOutSheet(f.el)!.shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+      const height = () => root.querySelector("section")!.offsetHeight;
+      const loading = height();
+      held.resolve(day);
       await vi.waitFor(() =>
         expect(clockOutSheet(f.el)?.shadowRoot?.querySelector("dd")?.textContent?.trim()).toBe(
           range,
         ),
       );
+      expect(height()).toBe(loading);
     } finally {
       vi.useRealTimers();
     }
@@ -1170,6 +1186,13 @@ describe("till clocking integration", () => {
     await shellAction(f.el, '[data-clock-action="out"]');
     const confirm = await clockOutButton(f.el, "[data-confirm-clock-out]");
     await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(
+        clockOutSheet(f.el)?.shadowRoot?.querySelector(
+          `[role="status"][aria-label="${t("clock.reading")}"] wt-placeholder`,
+        ),
+      ).toBeTruthy(),
+    );
     const old = f.api.getAttendanceDay.mock.calls[0]![1]!.signal!;
     f.setState({ ...f.state(), lastEntryId: "another-till" });
     stream.event("ready");
@@ -1221,15 +1244,27 @@ describe("till clocking integration", () => {
     expect(f.api.clockOut).toHaveBeenCalledTimes(1);
   });
 
-  it("still lets the worker clock out when the day read fails", async () => {
+  it.each([true, false])("clocks out after a failed retry (offline=%s)", async (offline) => {
     const shiftStart = { eventAt: "2026-10-14T09:00:00.000Z", offsetMinutes: 120 };
     const f = await clockApp({ state: { ...clockState("working", "in"), shiftStart } });
-    f.api.getAttendanceDay.mockRejectedValueOnce(new TypeError("read lost"));
+    f.api.getAttendanceDay
+      .mockRejectedValueOnce(new TypeError("read lost"))
+      .mockRejectedValueOnce(offline ? new TypeError("offline") : new Error("read refused"));
     await signIn(f.el);
     await working(f.el);
     await shellAction(f.el, '[data-clock-action="out"]');
-    await vi.waitFor(() =>
-      expect(clockOutSheet(f.el)?.shadowRoot?.textContent).toContain(t("clock.out_unavailable")),
+    const retry = await clockOutButton(f.el, "[data-first-read-retry]");
+    const panel = retry.closest('[data-stage="unreachable"]')!.getBoundingClientRect();
+    const root = clockOutSheet(f.el)!.shadowRoot!;
+    const heading = root.querySelector("h2")!.getBoundingClientRect();
+    expect(panel.top - heading.bottom).toBeGreaterThanOrEqual(12);
+    await userEvent.click(retry);
+    await vi.waitFor(() => expect(f.api.getAttendanceDay).toHaveBeenCalledTimes(2));
+    await clockOutButton(f.el, "[data-first-read-retry]");
+    const failed = "Your day’s summary could not be loaded.";
+    expect(root.textContent).toContain(offline ? t("server.none_answering") : failed);
+    expect((await clockOutButton(f.el, "[data-stay-clocked-in]")).hasAttribute("disabled")).toBe(
+      false,
     );
     await userEvent.click(await clockOutButton(f.el, "[data-confirm-clock-out]"));
     await vi.waitFor(() => expect(f.api.logout).toHaveBeenCalledOnce());

@@ -6,7 +6,14 @@ import {
   formatDayLength,
   TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
-import { baseStyles, cardFrameStyles, visuallyHiddenStyles, type WtDialog } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  cardFrameStyles,
+  visuallyHiddenStyles,
+  type WtDialog,
+} from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
@@ -46,6 +53,7 @@ type RotaShift = {
 export class HoursDayDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     hoursAmountStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
@@ -61,6 +69,9 @@ export class HoursDayDialog extends LitElement {
       }
       :host([dashboard]) wt-dialog::part(dialog) {
         inline-size: var(--wt-dialog-max-width);
+      }
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: var(--wt-form-max-width);
       }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
@@ -86,12 +97,6 @@ export class HoursDayDialog extends LitElement {
         margin: 0;
         padding: 0;
         overflow: clip;
-      }
-      .dashboard-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--wt-space-2);
       }
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
@@ -448,12 +453,10 @@ export class HoursDayDialog extends LitElement {
       (a, b) => a.at - b.at,
     );
     const empty = !entries.length && !drawn.length;
-    const times =
-      empty && this.dashboard
-        ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
-        : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
+    const times = empty
+      ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
+      : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
     return html`${times}
-    ${empty && !this.dashboard ? html`<p class="message">${this.#t("attendance.no_times")}</p>` : nothing}
     ${outcomes
       .filter(
         (item) =>
@@ -504,9 +507,7 @@ export class HoursDayDialog extends LitElement {
                 this.busy || this.reading,
               )}
             </div>`
-          : this.error
-            ? html`<p class="message" role="status">${this.error}</p>`
-            : nothing
+          : nothing
       }
       ${
         view && !waiting.length
@@ -590,12 +591,16 @@ export class HoursDayDialog extends LitElement {
       ${
         this.dashboard
           ? html`${content}
-              <div slot="footer" class="dashboard-actions">
+              <wt-form-actions
+                slot="footer"
+                class="dashboard-actions"
+                .error=${readFailure ? "" : this.error}
+              >
                 ${actions}
                 <wt-button variant="secondary" .disabled=${this.busy} @click=${this.#cancel}
                   >${this.#t("hours.day_close")}</wt-button
                 >
-              </div>`
+              </wt-form-actions>`
           : html`<wt-full-screen-panel .bodyLabel=${title}>
               <section slot="header">
                 <wt-top-bar
@@ -610,7 +615,9 @@ export class HoursDayDialog extends LitElement {
               ${
                 (this.error && !readFailure) || this.canRetry || fixable
                   ? html`<section slot="footer">
-                      <wt-foot-button-bar>${actions}</wt-foot-button-bar>
+                      <wt-foot-button-bar
+                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}</wt-foot-button-bar
+                      >
                     </section>`
                   : nothing
               }

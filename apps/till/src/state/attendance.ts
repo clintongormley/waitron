@@ -8,6 +8,7 @@ import {
 import type { OwnAttendanceCommand } from "@waitron/workforce/attendance-contract";
 
 export interface AttendanceError {
+  unreachable?: boolean;
   code: string;
   params?: Record<string, unknown>;
 }
@@ -173,8 +174,7 @@ export class AttendanceController {
     try {
       const inbox = await this.#call(request, (signal) => this.#api.getAttendanceInbox({ signal }));
       if (generation !== this.#generation || version !== this.#readVersion) return;
-      if (inbox.personId !== personId)
-        throw new TypeError("Attendance belongs to another operator");
+      if (inbox.personId !== personId) throw new Error("Attendance belongs to another operator");
       this.#readRequest = undefined;
       this.#snapshot = { ...this.#snapshot, inbox, reading: false, readError: null };
     } catch (error) {
@@ -183,7 +183,9 @@ export class AttendanceController {
       this.#snapshot = {
         ...this.#snapshot,
         reading: false,
-        readError: failure(error, "attendance.read_failed"),
+        readError: isNetworkFailure(error)
+          ? { code: "attendance.read_failed", unreachable: true }
+          : failure(error, "attendance.read_failed"),
       };
     }
     this.#publish();

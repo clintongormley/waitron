@@ -170,7 +170,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "A nota para a estación cambiou noutro dispositivo.",
   },
   "attendance.read_failed": {
-    en: "Your hours could not be read.",
+    en: "Your hours could not be loaded.",
     es: "No se pudieron cargar tus horas.",
     "ca-ES": "No s’han pogut carregar les teves hores.",
     "ca-ES-valencia": "No s’han pogut carregar les teues hores.",

@@ -458,6 +458,7 @@ it("keeps an unfinished clock-in with the requested clock-out and reports a refu
   await vi.waitFor(() =>
     expect(root.textContent).toContain("The box refused this change to the hours."),
   );
+  expect(alertText(f.el)).toBeUndefined();
   expect(reason.value).toBe("Manual clock-out");
   await expect.element(send).toBeEnabled();
 });
@@ -745,19 +746,37 @@ it("keeps a worker’s requested missing time available for the manager to fill"
 });
 
 it("retries an unanswered decision with the original command and revision", async () => {
-  const f = await manager({ items: [requested], finishedDays: [] });
+  const f = await manager({
+    items: [requested],
+    finishedDays: Array.from({ length: 14 }, (_, index) => ({
+      ...other,
+      date: "2026-10-" + (10 + index),
+      times: [...times],
+    })),
+  });
   f.sendAttendanceManagerCommand.mockRejectedValueOnce(new TypeError("Connection lost"));
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
+  const body = root.querySelector("wt-full-screen-panel")!.shadowRoot!.querySelector(".body")!;
+  const listHeight = body.clientHeight;
   await userEvent.click(root.querySelector<HTMLElement>("[data-approve-request]")!);
   const retry = () =>
     [...root.querySelectorAll("wt-button")].find(
       (button) => button.textContent?.trim() === "Retry response",
     );
   await vi.waitFor(() => expect(retry()?.disabled).toBe(false));
+  expect(root.querySelector("wt-banner.error")?.getAttribute("close-label")).toBe("");
   expect(
     root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-request]")?.disabled,
   ).toBe(true);
+  const last = root.querySelector(".finished > :last-child")!;
+  await vi.waitFor(() => {
+    expect(body.clientHeight).toBe(listHeight);
+    body.scrollTop = body.scrollHeight;
+    expect(last.getBoundingClientRect().bottom).toBeLessThan(
+      root.querySelector("wt-banner.error")!.getBoundingClientRect().top,
+    );
+  });
   await userEvent.click(retry()!);
   await vi.waitFor(() => expect(retry()).toBeUndefined());
   expect(f.sendAttendanceManagerCommand).toHaveBeenCalledTimes(2);
@@ -885,9 +904,11 @@ const buttonLabelled = (el: TillApp, label: string) =>
 
 it.each([
   { refusal: { code: "management.request_invalid" }, message: "The form could not be accepted." },
-  { refusal: new Error("Server down"), message: "Could not read the hours to approve." },
+  { refusal: new TypeError("offline"), message: "Can't reach the box." },
+  { refusal: { code: "server.waiting_sales", status: 503 }, message: "Can't reach the box." },
+  { refusal: new Error("Server down"), message: "The hours to approve could not be loaded." },
 ])(
-  "shows a refused queue read ($message) above phone width and reads it again on Try again",
+  "shows a refused queue read ($refusal) above phone width and reads it again on Try again",
   async ({ refusal, message }) => {
     await pageAt(1024, 768);
     try {
@@ -895,6 +916,9 @@ it.each([
       f.getAttendanceManagerQueue.mockRejectedValue(refusal);
       await enterApproval(f.el);
       await vi.waitFor(() => expect(alertText(f.el)).toContain(message));
+      expect(screen(f.el)!.shadowRoot!.querySelector('[data-stage="unreachable"]') !== null).toBe(
+        message === "Can't reach the box.",
+      );
       expect(screen(f.el)!.shadowRoot!.querySelector("[data-finished-days]")).toBeNull();
       expect(approvalName(f.el)).toBe("Hours to approve");
       expect(menuEntry(f.el)!.querySelector("wt-count-badge")).toBeNull();
@@ -919,7 +943,9 @@ it("a keyboard Try again on a refused queue read keeps focus on Try again while 
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
   f.getAttendanceManagerQueue.mockRejectedValue(new Error("Server down"));
   await enterApproval(f.el);
-  await vi.waitFor(() => expect(alertText(f.el)).toContain("Could not read the hours to approve."));
+  await vi.waitFor(() =>
+    expect(alertText(f.el)).toContain("The hours to approve could not be loaded."),
+  );
   const retry = () =>
     screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   const refused = deferred<never>();
@@ -942,7 +968,7 @@ it("a keyboard Try again on a refused queue read keeps focus on Try again while 
   await vi.waitFor(() => expect(screen(f.el)!.shadowRoot!.activeElement).toBe(bar));
 });
 
-it("keeps the loading status visible until Hours approvals answers", async () => {
+it("labels the loading shapes until Hours approvals answers, then shows the shared empty message", async () => {
   const queue = { items: [], finishedDays: [] };
   const f = await manager(queue);
   const held = deferred<AttendanceManagerQueue>();
@@ -950,15 +976,22 @@ it("keeps the loading status visible until Hours approvals answers", async () =>
   await enterApproval(f.el);
   try {
     await expect
-      .poll(() => screen(f.el)?.shadowRoot?.querySelector(".list [role=status]")?.textContent ?? "")
+      .poll(() =>
+        screen(f.el)
+          ?.shadowRoot?.querySelector(".list [role=status]:has(.read-list-shapes)")
+          ?.getAttribute("aria-label"),
+      )
       .toBe("Reading the hours to approve…");
+    expect(
+      screen(f.el)!.shadowRoot!.querySelector(".read-list-shapes + .first-read-notice"),
+    ).not.toBeNull();
   } finally {
     held.resolve(queue);
   }
   await expect
     .poll(
       () =>
-        screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] > p:not(.empty-read-message)")
+        screen(f.el)?.shadowRoot?.querySelector("[data-finished-days] > .empty-read-message")
           ?.textContent,
     )
     .toBe("No hours are waiting for your approval.");
@@ -971,7 +1004,7 @@ it("refuses a queue whose lookups belong to another operator", async () => {
     people: [{ personId: "worker", displayName: "Javier Torres" }],
   });
   await enterApproval(f.el);
-  await vi.waitFor(() => expect(alertText(f.el)).toBe("Could not read the hours to approve."));
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("The hours to approve could not be loaded."));
   expect(screen(f.el)!.shadowRoot!.textContent).not.toContain("Javier Torres");
 });
 
@@ -1015,6 +1048,12 @@ it("sends nothing and re-reads the queue when the day no longer holds the reques
       "No hours are waiting for your approval.",
     ),
   );
+  const banner = screen(f.el)!.shadowRoot!.querySelector(
+    'wt-banner[variant="floating-dismissible"]',
+  );
+  expect(banner?.textContent).toBe("These hours changed.");
+  await page.getByRole("button", { name: "Close message" }).click();
+  await vi.waitFor(() => expect(alertText(f.el)).toBeUndefined());
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 

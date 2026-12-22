@@ -23,10 +23,11 @@ import {
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -42,7 +43,11 @@ type RequestOptions = { signal: AbortSignal };
 export class TillHoursApprovalScreen extends HoursApprovalQueue {
   static override styles = [
     ...HoursApprovalQueue.styles,
+    ...localRefusalStyles,
     css`
+      .screen {
+        padding-block-end: var(--board-messages, 0px);
+      }
       :host {
         block-size: 100%;
       }
@@ -106,6 +111,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     this.recovery = this.pending ? "retry" : null;
     if (this.active && (changed.has("active") || changed.has("api") || changed.has("personId")))
       void this.refresh();
+    super.willUpdate(changed);
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -167,7 +173,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       );
       if (lifetime.aborted) return;
       if (lookups.viewer.personId !== this.personId)
-        throw new TypeError("Hours approvals belong to another operator");
+        throw new Error("Hours approvals belong to another operator");
       this.lookups = lookups;
       this.queue = queue;
       this.#tell("hours-approval-count", approvalCount(this.personId, lookups, queue));
@@ -175,6 +181,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       if (lifetime.aborted) return;
       this.queue = this.lookups = null;
       this.#tell("hours-approval-count", null);
+      this.readUnreachable = isBoxUnreachable(error) || isNetworkFailure(error);
       this.readError = this.#message(error, true);
     } finally {
       if (!lifetime.aborted) this.reading = false;
@@ -323,6 +330,27 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       : nothing;
   }
 
+  protected override renderActionError(): typeof nothing {
+    return nothing;
+  }
+
+  #refusal() {
+    if (this.editor || !this.actionError) return nothing;
+    return localRefusals(
+      refusalBox(
+        {
+          said: this.actionError,
+          close: this.pending
+            ? undefined
+            : () => {
+                this.actionError = "";
+              },
+        },
+        { resting: () => this },
+      ),
+    );
+  }
+
   override render() {
     if (!this.active) return nothing;
     return html`<wt-full-screen-panel .bodyLabel=${t("hours.approval")}>
@@ -335,7 +363,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
           <span slot="title" tabindex="-1" data-heading>${t("hours.approval")}</span>
         </wt-top-bar>
       </section>
-      ${super.render()} ${this.#renderEditor()}
+      <div class="screen">${super.render()} ${this.#refusal()}</div>
+      ${this.#renderEditor()}
     </wt-full-screen-panel>`;
   }
 }

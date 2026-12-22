@@ -871,9 +871,10 @@ describe("attendance questions before work", () => {
     el.error = "Hours could not be read";
     el.canRetryRead = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
-      "Hours could not be read",
-    );
+    expect(
+      el.shadowRoot!.querySelector("wt-foot-button-bar > [slot=message][data-error][role=alert]")!
+        .textContent,
+    ).toBe("Hours could not be read");
     await userEvent.click(button(el, "[data-retry]"));
     expect(canceled).toHaveLength(1);
     expect(retried).toHaveLength(1);
@@ -923,19 +924,53 @@ describe("attendance questions before work", () => {
     button(el, "[data-cancel]").click();
     button(el, "[data-confirm]").click();
     expect([canceled, confirms]).toEqual([[], []]);
-    el.leaving = false;
-    el.reading = true;
+    el.readError = { message: "Failed to read", unreachable: false };
     await el.updateComplete;
-    expect(words(el.shadowRoot!.querySelector("[role=status]")!)).toBe("Reading your hours…");
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain("Failed to read");
+  });
+
+  it("keeps questions in place and announces a slow refresh without shapes", async () => {
+    const { el } = await mount();
+    const card = el.shadowRoot!.querySelector("article")!;
+    const top = card.getBoundingClientRect().top;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      el.reading = true;
+      await el.updateComplete;
+      await vi.advanceTimersByTimeAsync(5000);
+      await el.updateComplete;
+      const pending = el.shadowRoot!.querySelector("[role=status]")!;
+      expect(pending?.getAttribute("aria-label")).toBe("Reading your hours…");
+      expect(pending.querySelector('[data-stage="waiting"]')).not.toBeNull();
+      expect(pending.querySelector("wt-placeholder")).toBeNull();
+      expect(card.getBoundingClientRect().top).toBe(top);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows delayed shapes only when the questions have not arrived", async () => {
+    const { el } = await mount({ reading: true });
+    el.inbox = null;
+    await el.updateComplete;
+    const pending = el.shadowRoot!.querySelector("[role=status]")!;
+    expect(pending.getAttribute("aria-label")).toBe("Reading your hours…");
+    expect(pending.querySelector("wt-placeholder")).toBeNull();
+    await vi.waitFor(() => expect(pending.querySelector("wt-placeholder")).not.toBeNull());
   });
 
   it("keeps answers blocked in the dashboard while the worker retries the recorded response", async () => {
-    const { el } = await mount({ inDialog: true, blocked: true, canRetry: true });
+    const { el } = await mount({ inDialog: true, blocked: true, canRetry: true, error: "Lost" });
     const confirms = watch(el, "attendance-confirm");
     const retries = watch(el, "retry-attendance-command");
     expect(el.shadowRoot!.querySelector("[data-cancel]")).toBeNull();
+    el.style.inlineSize = "1024px";
+    const line = button(el, "[slot=message]");
+    expect(line.textContent).toBe("Lost");
     const answer = button(el, "[data-confirm]");
     const retry = button(el, "[data-retry-command]");
+    expect(line.offsetLeft).toBe(retry.offsetLeft);
     expect(answer.hasAttribute("disabled")).toBe(true);
     expect(retry.hasAttribute("disabled")).toBe(false);
     answer.click();

@@ -452,7 +452,7 @@ export class HoursApprovalQueue extends LitElement {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.isConnected && this.dashboard && this.reading && !this.queue && !this.readError) {
+    if (this.isConnected && this.reading && !this.queue && !this.readError) {
       this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
     } else this.#clearFirstRead();
   }
@@ -716,6 +716,10 @@ export class HoursApprovalQueue extends LitElement {
     return nothing;
   }
 
+  protected renderActionError() {
+    return this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing;
+  }
+
   override render(): TemplateResult | typeof nothing {
     this.#names = new Map(
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
@@ -734,11 +738,14 @@ export class HoursApprovalQueue extends LitElement {
       ${
         this.firstRead === "quiet"
           ? nothing
-          : html`<div class="first-content-read">
+          : html`<div
+              class="first-content-read"
+              role=${this.dashboard ? nothing : "status"}
+              aria-label=${this.dashboard ? nothing : this.#t("hours.approvals_reading")}
+            >
               ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(this.locale))}
             </div>`
       }
-      ${!this.dashboard && this.reading && !this.queue ? html`<p role="status">${this.#t("hours.approvals_reading")}</p>` : nothing}
       ${
         this.readError
           ? firstReadNotice(
@@ -750,8 +757,7 @@ export class HoursApprovalQueue extends LitElement {
             )
           : nothing
       }
-      ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
-      ${this.#recovery(this.readError !== "")}
+      ${this.renderActionError()} ${this.#recovery(this.readError !== "")}
       ${
         asked.length
           ? html`<section aria-labelledby="asked">
@@ -787,7 +793,7 @@ export class HoursApprovalQueue extends LitElement {
                   ? nothing
                   : this.dashboard
                     ? html`<wt-card>${emptyReadMessage(this.#t("hours.no_approvals"))}</wt-card>`
-                    : html`<p>${this.#t("hours.no_approvals")}</p>`
+                    : emptyReadMessage(this.#t("hours.no_approvals"))
               }
               ${
                 !this.dashboard || finishedDays.length > 0

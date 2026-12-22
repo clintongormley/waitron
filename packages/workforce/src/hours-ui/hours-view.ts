@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  formMessage,
+  formMessageStyles,
   cardFrameStyles,
   periodStepper,
   periodStepperStyles,
@@ -86,6 +88,7 @@ export const hoursAmountStyles = css`
 export class HoursView extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     firstReadNoticeStyles,
     periodStepperStyles,
     hoursAmountStyles,
@@ -451,24 +454,24 @@ export class HoursView extends LitElement {
         </div>
         ${
           this.error && (this.canRetry || this.actionFailure)
-            ? html`<p role="status">${this.error}</p>
-                ${
-                  this.canRetry
-                    ? html`<wt-button
-                        data-retry-response
-                        variant="primary"
-                        .disabled=${this.reading}
-                        @click=${(event: Event) => this.emit(event, "hours-retry-response")}
-                        >${this.#t("attendance.retry_response")}</wt-button
-                      >`
-                    : html`<wt-button
-                        data-check-hours-response
-                        variant="secondary"
-                        .disabled=${this.reading}
-                        @click=${(event: Event) => this.#retryRead(event)}
-                        >${this.#t("attendance.retry_read")}</wt-button
-                      >`
-                }`
+            ? html`${formMessage(this.error)}
+              ${
+                this.canRetry
+                  ? html`<wt-button
+                      data-retry-response
+                      variant="primary"
+                      .disabled=${this.reading}
+                      @click=${(event: Event) => this.emit(event, "hours-retry-response")}
+                      >${this.#t("attendance.retry_response")}</wt-button
+                    >`
+                  : html`<wt-button
+                      data-check-hours-response
+                      variant="secondary"
+                      .disabled=${this.reading}
+                      @click=${(event: Event) => this.#retryRead(event)}
+                      >${this.#t("attendance.retry_read")}</wt-button
+                    >`
+              }`
             : this.error
               ? firstReadNotice(
                   this.readUnreachable ? "unreachable" : { failed: this.error },

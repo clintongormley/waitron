@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import {
   firstReadNotice,
   firstReadNoticeStyles,
@@ -6,7 +7,7 @@ import {
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
 import { MovedItems } from "@waitron/ui/src/moved-press.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -22,7 +23,9 @@ import { hoursText } from "./strings.js";
 export class AttendanceQuestions extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     attendanceQuestionBodyStyles,
     css`
       :host {
@@ -44,6 +47,15 @@ export class AttendanceQuestions extends LitElement {
       }
       :host([in-dialog]) {
         display: block;
+      }
+      :host([in-dialog]) wt-foot-button-bar {
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
+      }
+      :host([in-dialog]) wt-foot-button-bar::part(footer) {
+        padding: var(--wt-space-4) 0 0;
+        border: 0;
+        background: transparent;
       }
       .content {
         max-inline-size: var(--wt-form-max-width);
@@ -82,6 +94,9 @@ export class AttendanceQuestions extends LitElement {
       article + article {
         margin-block-start: var(--wt-space-1);
       }
+      wt-foot-button-bar {
+        --wt-foot-content-max-width: var(--wt-form-max-width);
+      }
       wt-foot-button-bar > wt-button:not([slot]) {
         inline-size: 100%;
         max-inline-size: var(--wt-form-max-width);
@@ -110,6 +125,11 @@ export class AttendanceQuestions extends LitElement {
   @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ attribute: false }) readError?: { message: string; unreachable: boolean };
 
+  readonly #pending = new FirstListRead(
+    this,
+    () => this.reading && !this.leaving && !this.error && !this.readError,
+    { locale: () => this.locale },
+  );
   #moved = new MovedItems();
 
   #t(key: Parameters<typeof hoursText>[1]): string {
@@ -183,16 +203,27 @@ export class AttendanceQuestions extends LitElement {
               <h1>${this.#t("attendance.questions")}</h1>
             </header>`
       }
-      ${this.error ? html`<p role="status">${this.error}</p>` : this.reading && !this.leaving ? html`<p role="status">${this.#t("attendance.reading")}</p>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.retryRead ?? (() => this.#emit(null, "retry-attendance")), true, this.busy || this.reading) : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(this.locale), this.leaving ? undefined : (this.retryRead ?? (() => this.#emit(null, "retry-attendance"))), true, !this.leaving && (this.busy || this.reading)) : nothing}
       ${this.inbox?.prompts.map((prompt) => this.#prompt(prompt))}
+      ${
+        this.reading && !this.leaving && !failure && !this.error
+          ? html`<div role="status" aria-label=${this.#t("attendance.reading")}>
+              ${
+                this.inbox
+                  ? firstReadNotice(this.#pending.view, readStateCopy(this.locale), undefined, true)
+                  : this.#pending.render()
+              }
+            </div>`
+          : nothing
+      }
     </div>`;
     return html`
       ${this.inDialog ? content : html`<main>${content}</main>`}
       ${
-        this.inDialog && !this.canRetry && !checkResponse
+        this.inDialog && !this.canRetry && !checkResponse && !this.error
           ? nothing
           : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
+              ${formMessage(this.error, "message")}
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
               ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retryRead(event)}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${

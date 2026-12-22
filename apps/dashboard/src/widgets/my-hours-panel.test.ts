@@ -1118,9 +1118,9 @@ it.each([
         timeout: 2000,
       })
       .toBeEnabled();
-    expect(questions.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-      message,
-    );
+    expect(
+      questions.shadowRoot!.querySelector("[data-error][role=alert]")?.textContent?.trim(),
+    ).toBe(message);
     if (receipt === "a lost receipt reply") {
       setLocale("es-ES");
       const name = hoursText("es-ES", "attendance.retry_read");

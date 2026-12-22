@@ -765,7 +765,6 @@ export class TillOwnTime {
       )
         return;
       this.#attendanceGate = null;
-      // After Answer later the questions stay up until the clock-in is made, not the clock-in page.
       if (!this.#answeringLater) this.attendancePage = false;
       this.#attendanceRefreshClock = false;
       this.#clockNeedsInitialRead = false;
@@ -780,7 +779,6 @@ export class TillOwnTime {
     }
   }
 
-  /** Answer later goes on to the clock-in the person asked for, when it can be made now. */
   async #cancelAttendance(): Promise<void> {
     if (this.attendanceSnapshot?.busy || this.#attendanceSettling) return;
     ++this.#attendancePanelVersion;
@@ -903,6 +901,7 @@ export class TillOwnTime {
   }
 
   renderQuestions(attendanceMessage: string) {
+    const readFailure = attendanceMessage && !this.#attendanceActionFailed();
     return html`<workforce-attendance-questions
       .locale=${currentLocale()}
       .canRetryRead=${Boolean(attendanceMessage)}
@@ -913,7 +912,8 @@ export class TillOwnTime {
       @retry-attendance-command=${this.#onRetryAttendanceCommand}
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
       .leaving=${this.#answeringLater}
-      .error=${attendanceMessage}
+      .error=${readFailure ? "" : attendanceMessage}
+      .readError=${readFailure ? { message: attendanceMessage, unreachable: this.attendanceSnapshot?.readError?.unreachable || attendanceMessage === t("server.none_answering") } : undefined}
       @attendance-edit=${this.#questionListeners.edit}
       @attendance-confirm=${this.#questionListeners.confirm}
       @attendance-not-working=${this.#questionListeners.notWorking}

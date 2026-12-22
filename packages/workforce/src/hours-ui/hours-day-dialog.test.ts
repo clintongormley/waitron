@@ -176,7 +176,9 @@ describe("chosen-day attendance detail", () => {
     data.record.entries = [];
     data.items = [];
     const { el } = await mount({ view: data });
-    expect(el.shadowRoot!.textContent).toContain("No recorded times on this date.");
+    const message = el.shadowRoot!.querySelector(".empty-read-message")!;
+    expect(message?.textContent).toBe("No recorded times on this date.");
+    expect(getComputedStyle(message).textAlign).toBe("center");
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
   });
 
@@ -188,13 +190,19 @@ describe("chosen-day attendance detail", () => {
     el.actionFailure = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=status]")!.textContent).toBe(
-      "Could not send the request",
-    );
+    expect(
+      el.shadowRoot!.querySelector("wt-foot-button-bar > [slot=message][data-error][role=alert]")!
+        .textContent,
+    ).toBe("Could not send the request");
+    const bar = el.shadowRoot!.querySelector("wt-foot-button-bar")!;
+    expect(getComputedStyle(bar).getPropertyValue("--wt-foot-content-max-width")).not.toBe("");
     expect(el.shadowRoot!.querySelector(".first-read-notice")).toBeNull();
     el.busy = true;
     await el.updateComplete;
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(true);
+    el.dashboard = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(el.error);
   });
 
   it("a close announced by a field inside the dialog leaves it open", async () => {
@@ -703,7 +711,7 @@ it("draws no frame round a till day without times at 1024", async () => {
     const view = hoursDay();
     view.record.entries = [];
     const { el } = await mount({ view });
-    const style = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+    const style = getComputedStyle(el.shadowRoot!.querySelector(".times")!);
     expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "0px"]);
   });
 });
