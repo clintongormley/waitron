@@ -2340,7 +2340,7 @@ describe.each([
   });
 
   it.each([1280, 390])(
-    "a style that has gone takes its own row at %i px, and goes with the next choice or ✕",
+    "a style that has gone floats under the Style line at %i px, moves nothing, and goes with the next choice or ✕",
     async (width) => {
       const { menu } = published();
       const m = await onTab({ getCustomerPreview: async () => ({ state: "published", menu }) });
@@ -2355,7 +2355,20 @@ describe.each([
       const box = () => find("wt-banner")[0];
       const place = (selector: string) =>
         JSON.stringify(find(selector)[0]?.getBoundingClientRect());
-      const fixed = ['[name="customer-menu-mode"]', ".style-card", ".style-card wt-button"];
+      const above = [
+        ...(list === "menus" ? ['[name="customer-menu-mode"]'] : []),
+        ".style-card",
+        ".style-card wt-button",
+      ];
+      const below = [".online-workspace", '[name="customer-preview-language"]'];
+      const fixed = [...above, '[name="customer-menu-view"]', ...below];
+      // Paper is refitted a moment after Preview shows it, which moves what is below.
+      const paperFitted = () =>
+        find(".paper-viewport").every(
+          (paper) =>
+            m.inTab("dashboard-menu-online-preview")!.offsetWidth <= 1 ||
+            parseFloat(paper.style.width) > 100,
+        );
       const name = list === "menus" ? "Lunch" : "Daily";
       const heading = page.getByRole("heading", { name, exact: true, level: 1 });
       const steps = [
@@ -2368,21 +2381,22 @@ describe.each([
       ]);
       for (const [selector, value] of [...steps, []]) {
         await expect.poll(() => find('[name="customer-preview-language"]').length).toBe(1);
+        await expect.poll(paperFitted).toBe(true);
         const before = fixed.map(place);
         await navigationGuardFor(window)!.write(`${tab}/style/gone`);
         await expect.poll(box).toBeDefined();
         expect(fixed.map(place)).toEqual(before);
+        const toolbar = find(".customer-menu-toolbar")[0]!.getBoundingClientRect();
         const { left, right, top, bottom } = box()!.getBoundingClientRect();
-        const covered = find("wt-segmented-control, wt-button, wt-combobox, wt-switch, wt-input")
-          .filter((control) => control.checkVisibility({ visibilityProperty: true }))
-          .filter((control) => {
-            const at = control.getBoundingClientRect();
-            return at.left < right && at.right > left && at.top < bottom && at.bottom > top;
-          });
-        expect(covered.map((control) => control.outerHTML)).toEqual([]);
+        expect([left, right]).toEqual([toolbar.left, toolbar.right]);
+        expect(top).toBeCloseTo(toolbar.bottom + 12, 0);
+        for (const selector of above)
+          expect(find(selector)[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+        expect(bottom).toBeGreaterThan(find(".online-workspace")[0]!.getBoundingClientRect().top);
         if (selector) await chooseOption(find(selector)[0]!, value!);
         else await button("Close").click();
         await expect.poll(box).toBeUndefined();
+        if (!selector) expect(fixed.map(place)).toEqual(before);
       }
       // A phone's Print preview hides Change….
       const next = (width === 390 ? heading : change).element();

@@ -862,7 +862,9 @@ export class BookingsScreen extends LitElement {
       ? ordered.find((b) => b.id === this.seatingId)
       : undefined;
     const refusal =
-      linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : null);
+      linkRefusal ??
+      (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : null) ??
+      (this.closeNotice && notSentText(this.closeNotice));
     return html`
       ${phoneRowLayoutProbe}
       <div class="header">
@@ -883,14 +885,7 @@ export class BookingsScreen extends LitElement {
 
       ${keptRead(
         this.#readPanel(),
-        html`${
-            refusal
-              ? this.#listRefusal.render(refusal, t("action.close"))
-              : this.closeNotice &&
-                html`<div class="close-notice">
-                  ${this.#listRefusal.render(notSentText(this.closeNotice), t("action.close"))}
-                </div>`
-          }
+        html`${this.#listRefusal.render(refusal, t("action.close"))}
           <div class="list">
             ${
               answered

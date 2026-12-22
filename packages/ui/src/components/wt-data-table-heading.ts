@@ -113,9 +113,14 @@ export const tableRefusalStyles = css`
   }
 
   /* The panel shares the rows' grid cell without sitting inside their clipping box. */
-  .table-rows[data-refusal] > .scroll,
-  .table-rows[data-refusal]:has(> .scroll) > slot::slotted(*) {
+  .table-rows[data-refusal] > :is(.scroll, .empty),
+  .table-rows[data-refusal]:has(> :is(.scroll, .empty)) > slot::slotted(*) {
     grid-area: 1 / 1;
+  }
+
+  /* A message taller than the empty table's sentence runs past the table instead of growing it. */
+  .table-rows[data-refusal]:has(> .empty) > slot::slotted(*) {
+    block-size: 0;
   }
 `;
 

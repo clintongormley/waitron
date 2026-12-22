@@ -66,18 +66,18 @@ export class AlertsBell extends LitElement {
         overflow-y: auto;
         scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
-      .refusal-slot[data-empty] {
-        margin-block-end: var(--wt-space-1);
-        --wt-floating-refusal-position: static;
+      /* With no rows, a refusal taller than the panel floats past its end where the window has room.
+         A shorter window scrolls the panel instead, so Close can always be reached. */
+      @media (min-height: 24rem) {
+        wt-row-actions[data-empty]::part(popup) {
+          overflow: visible;
+        }
       }
-      [data-keep-open] + .refusal-slot[data-empty] {
-        margin-block-start: var(--wt-space-1);
-      }
-      [data-keep-open] + .refusal-slot:not([data-empty]) {
+      [data-keep-open] + .refusal-slot {
         --wt-floating-refusal-offset: var(--wt-space-1);
       }
-      .refusal-slot:not([data-empty]) {
-        /* Cancel the popup's gap so the floating message never moves the first alert. */
+      .refusal-slot {
+        /* Cancel the popup's gap so the floating message moves nothing under it. */
         margin-block-end: calc(-1 * var(--wt-space-1));
       }
       .see-all {
@@ -96,7 +96,7 @@ export class AlertsBell extends LitElement {
         padding: var(--wt-space-1) var(--wt-space-2);
         font-size: var(--wt-font-size-md);
       }
-      h2:has(+ .empty-read-message) {
+      h2:has(+ .empty-read-message, + .refusal-slot + .empty-read-message) {
         padding-block-end: 0;
       }
       ul {
@@ -211,6 +211,7 @@ export class AlertsBell extends LitElement {
       .iconSize=${"lg"}
       label=${label}
       data-test="alerts-menu"
+      ?data-empty=${count === 0}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         if (!event.detail.open && this.error !== null) this.#refusals.clear();
       }}
@@ -226,7 +227,7 @@ export class AlertsBell extends LitElement {
       ${
         this.error === null
           ? nothing
-          : html`<div class="refusal-slot" ?data-empty=${count === 0}>
+          : html`<div class="refusal-slot">
               ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
             </div>`
       }
@@ -245,7 +246,7 @@ export class AlertsBell extends LitElement {
                   </li>`,
               )}
             </ul>`
-          : this.error === null && readError === null
+          : readError === null
             ? emptyReadMessage(t("alerts.none"))
             : nothing
       }

@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -666,6 +666,42 @@ async function settled(panel: Panel) {
   await closeReportsDelivered();
   await panel.updateComplete;
 }
+
+it.each([390, 1280])(
+  "a late refusal at %i px floats over the panel and moves nothing under it",
+  async (width) => {
+    const before = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    await page.viewport(width, 844);
+    const { panel, write } = await sentAndWaiting(SCHEDULE_PATHS[0]!);
+    const note = document.createElement("p");
+    note.slot = "publish-note";
+    note.textContent = "Published today";
+    const panes = document.createElement("p");
+    panes.textContent = "The menu";
+    panel.append(note, panes);
+    await putBack(panel, "at once");
+    await vi.waitFor(() => expect(editionRow(panel)).not.toBeNull());
+    await settled(panel);
+    await document.fonts.ready;
+    const table = panel.shadowRoot!.querySelector("wt-data-table")!;
+    const parts = [note, panes, table.previousElementSibling!, table, panel];
+    const places = () => parts.map((part) => JSON.stringify(part.getBoundingClientRect()));
+    const unmoved = places();
+    write.reject(PAST);
+    await expect
+      .poll(() => lateRefusal(panel)?.shadowRoot?.querySelector('slot[name="message"]'))
+      .toBeTruthy();
+    await settled(panel);
+    expect(places()).toEqual(unmoved);
+    const box = lateRefusal(panel)!.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(note.getBoundingClientRect().bottom);
+    expect(box.bottom).toBeGreaterThan(panes.getBoundingClientRect().top);
+    await userEvent.click(lateRefusal(panel)!.shadowRoot!.querySelector("wt-icon-button")!);
+    await expect.poll(() => lateRefusal(panel)).toBeNull();
+    expect(places()).toEqual(unmoved);
+  },
+);
 
 for (const p of SCHEDULE_PATHS) {
   for (const answered of ["while it is out", "after being put back"] as const) {
