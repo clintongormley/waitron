@@ -125,7 +125,7 @@ export const catalanPay = {
   "bill_pay.next_share": "Cobra el següent ({n} de {m})",
   "bill_pay.no_method": "El perfil del dispositiu no admet cobraments.",
   "bill_pay.no_payment_taken": "No s’ha fet cap cobrament.",
-  "bill_pay.not_received": "El servidor no ha rebut aquest pagament amb targeta.",
+  "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’hagi fet el primer cobrament.",
   "bill_pay.outstanding": "Pendent de pagar",
@@ -576,7 +576,7 @@ export const valencianPay = {
   "bill_pay.items_question": "Toca els plats que paga este comensal",
   "bill_pay.keep_question":
     "El compte quedarà a {zero} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
-  "bill_pay.not_received": "El servidor no ha rebut este pagament amb targeta.",
+  "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’haja fet el primer cobrament.",
   "bill_pay.unanswered_card":

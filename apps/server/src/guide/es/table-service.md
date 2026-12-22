@@ -2124,7 +2124,7 @@ propina antes de confirmar.
 
 **Se perdió el wifi o no llegó el resultado.** No empieces otro cobro solo porque el teléfono
 perdió la conexión. Reconecta y mira los pagos de la cuenta. Si sigue **Cobro sin confirmar**,
-elige **Comprobar de nuevo**. Si Cobrar indica que el servidor no recibió el pago con tarjeta,
+elige **Comprobar de nuevo**. Si Cobrar indica **La solicitud de pago ha fallado**,
 la solicitud original ya no puede cargar el importe en la tarjeta.
 Tras un cambio de emergencia o una restauración, consulta el historial de pagos del proveedor de la tarjeta.
 Vuelve a cobrar solo si no se hizo el cargo.

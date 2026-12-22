@@ -753,7 +753,7 @@ it("a lost Charge releases the bill and Back clears its warning", async () => {
     expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed")),
   );
   await press(el, "[data-pay-confirm]");
-  await expect.poll(() => redLine(dialog(el)!)).toBe("The box didn’t receive this card payment.");
+  await expect.poll(() => redLine(dialog(el)!)).toBe("Payment request failed.");
   expect(posts[2]?.body).toEqual({ closeIfMissing: true });
   expect(offered(dialog(el)!)).toEqual(["on", "on", "on"]);
   await closeBillPay(el);

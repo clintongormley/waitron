@@ -2138,7 +2138,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await takeBillPaymentFromDialog(el);
     await expect.poll(() => formError(el)).toBe(t("bill_pay.unconfirmed"));
     await press(el, "[data-pay-confirm]");
-    await expect.poll(() => formError(el)).toBe("The box didn’t receive this card payment.");
+    await expect.poll(() => formError(el)).toBe("Payment request failed.");
     await takeBillPaymentFromDialog(el);
     await expect.poll(() => payForItems.mock.calls.length).toBe(2);
     expect(payForItems.mock.calls[1]![1].submissionId).not.toBe(

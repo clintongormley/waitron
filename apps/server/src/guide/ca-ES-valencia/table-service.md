@@ -2171,8 +2171,8 @@ Comprova tant l’import descomptat del compte com qualsevol propina abans de co
 
 **S’ha perdut la wifi o no ha arribat cap resultat.** No comences un pagament nou només perquè el mòbil
 ha perdut la connexió. Torna a connectar-te i mira els pagaments del compte. Si continua apareixent
-**Pagament sense confirmar**, tria **Comprova-ho de nou**. Si Cobra indica que el servidor no ha rebut el pagament
-amb targeta, la sol·licitud original ja no pot fer el càrrec.
+**Pagament sense confirmar**, tria **Comprova-ho de nou**. Si Cobra indica **La sol·licitud de pagament ha fallat**,
+la sol·licitud original ja no pot fer el càrrec.
 Després d’un canvi d’emergència o d’una restauració, consulta l’historial de pagaments del proveïdor de la targeta.
 Torna a cobrar només si no s’ha fet el càrrec.
 Si només pots triar **Comprova-ho de nou**, el pagament continua sense confirmar.

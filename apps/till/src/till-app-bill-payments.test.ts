@@ -7152,9 +7152,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await choosePayMethod(el, "card");
     await readyBillCharge(el);
     await takeBillPaymentFromDialog(el);
-    await expect
-      .poll(() => inDialog(el, "wt-form-actions")?.error)
-      .toBe("The box didn’t receive this card payment.");
+    await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe("Payment request failed.");
     expect(checkBillReaderPayment).toHaveBeenCalledWith(
       "wo-4",
       takeBillPayment.mock.calls[0]![1].submissionId,
