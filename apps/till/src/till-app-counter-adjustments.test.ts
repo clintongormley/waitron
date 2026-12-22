@@ -3045,7 +3045,7 @@ describe("till-app: comping a stored counter order", () => {
 
     it.each([
       ["says why when the dish's cancellation cannot be read", "refused"],
-      ["stays closed when the dish is read on another bill", "moved"],
+      ["stays closed and says the dish changed when it is read on another bill", "moved"],
     ])("%s", async (_, answer) => {
       const el = await retrieved({
         getCancellation:
@@ -3057,8 +3057,9 @@ describe("till-app: comping a stored counter order", () => {
       await flush(el);
       expect(api.getCancellation).toHaveBeenCalledOnce();
       expect(cancelSheet(el)).toBeNull();
-      if (answer === "refused")
-        expect(banner(el)!.textContent!.trim()).toBe(codeMessage("bill.other_party"));
+      expect(banner(el)?.textContent?.trim()).toBe(
+        codeMessage(answer === "refused" ? "bill.other_party" : "tab.cancel_context_changed"),
+      );
     });
 
     it("closes on Escape, sending nothing", async () => {
@@ -3514,6 +3515,17 @@ describe("till-app: comping a stored counter order", () => {
       await flush(el);
       expect(cancelSheet(el)).toBeNull();
       expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    });
+
+    it("closes, saying the dish changed, when the dish read again is on another bill", async () => {
+      const { el, getCancellation } = await refusedThen(
+        { code: "tab.cancel_context_changed", status: 409 },
+        { consent: { ...counterCancellationRead(5), billRevision: 5, billId: "wo-other" } },
+      );
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
     });
 
     it("reads the order and the cancellation again when someone else changed the order, keeping the sheet", async () => {
@@ -6397,7 +6409,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
   });
 
-  it("opens no sheet and says nothing when the box's read is of another bill", async () => {
+  it("opens no sheet, saying the dish changed, when the box's read is of another bill", async () => {
     const held = heldOrder(4);
     held.expectedEdit = expectedEdit;
     const listed = listing(4);
@@ -6419,7 +6431,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     await flush(el);
     expect(api.getCancellation).toHaveBeenCalledOnce();
     expect(extraSheet(el)).toBeNull();
-    expect(banner(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
   });
 
   it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus on its dish's Cancel", async () => {

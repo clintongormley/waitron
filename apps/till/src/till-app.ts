@@ -2826,8 +2826,13 @@ export class TillApp extends LitElement {
   async #onLoggedIn(event: Event): Promise<void> {
     this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
-    this.#languages.signIn(locale);
     this.#tabPerson = { personId: signedIn.personId };
+    // A restart ends nobody's session, so that the same person can carry on.
+    if (this.operatorName !== "" && this.operatorPersonId !== signedIn.personId) {
+      void this.#documentDelivery.askForOwedReceipt();
+      this.#endOperatorSession();
+    }
+    this.#languages.signIn(locale);
     this.dashboardEnrolled = signedIn.dashboardEnrolled;
     this.#restore.save(signedIn);
     await this.#enterSignedIn(signedIn);
@@ -5773,6 +5778,8 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(signingOut = false): void {
+    const pending = this.#pendingProfileSetup;
+    if (pending !== undefined) this.#applyProfileSetup(pending.till, pending.asked);
     this.dashboardEnrolled = undefined;
     this.pinHandover = undefined;
     this.#restore.clear();
@@ -5786,7 +5793,6 @@ export class TillApp extends LitElement {
     this.#deviceSettings.clearZoneEditing();
     this.deviceZonesNotice = "";
     this.#deviceSettings.resetPendingZones();
-    this.#pendingProfileSetup = undefined;
     this.#opening.clearTenderRefundSession();
     this.#ownTime.stopClocking();
     this.#readerPayments.clear();
@@ -6089,8 +6095,6 @@ export class TillApp extends LitElement {
             partyId: this.orderParty.id,
           }
         : undefined;
-    const pending = this.#pendingProfileSetup;
-    if (pending !== undefined) this.#applyProfileSetup(pending.till, pending.asked);
     this.operatorName = "";
     this.#loginPending = false;
     this.#languages.clearChoice();

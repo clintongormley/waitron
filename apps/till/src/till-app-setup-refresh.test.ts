@@ -1,5 +1,5 @@
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
-import { handBackGuestBill } from "../test/bill-pay-app.js";
+import { handBackGuestBill, invoiceOf } from "../test/bill-pay-app.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -651,6 +651,135 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(configure).toHaveBeenLastCalledWith(
       expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
     );
+  });
+
+  it.each(["sign-out", "restart"])(
+    "a profile setup waiting on the basket at a %s is in use once the next person signs in",
+    async (leave) => {
+      const activity = new SessionActivity();
+      const configure = vi.spyOn(activity, "configure");
+      const { el } = await counterBasket({}, activity);
+      if (leave === "restart") {
+        emit(shell(el), "device-unauthorized");
+        await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+        await flush(el);
+      }
+      api.getTill.mockResolvedValue({
+        ...noCourses,
+        setupRevision: "s2",
+        inactivityTimeoutSeconds: 45,
+      });
+      api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+      await poll(el);
+      expect(configure).not.toHaveBeenCalledWith(expect.objectContaining({ timeoutSeconds: 45 }));
+      if (leave === "sign-out") emit(shell(el), "logout");
+      await flush(el);
+      await signIn(el, "p2", "Ben");
+      expect(configure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
+      );
+    },
+  );
+
+  it.each(["sign-out", "restart"])(
+    "a profile switch still out at a %s lets the next person's till take a new profile setup",
+    async (leave) => {
+      const activity = new SessionActivity();
+      const configure = vi.spyOn(activity, "configure");
+      const { el } = await mountApp(
+        {
+          getDeviceIdentity: vi.fn().mockResolvedValue({
+            deviceId: "till-dev",
+            name: "Till 1",
+            formFactor: "pos",
+            profileId: "bar",
+            approvedProfiles: [
+              { id: "bar", name: "Bar" },
+              { id: "shop", name: "Shop" },
+            ],
+          }),
+          getTill: vi.fn().mockResolvedValue(noCourses),
+        },
+        activity,
+      );
+      await flush(el);
+      await signIn(el);
+      const switched = deferred<unknown>();
+      api.switchDeviceProfile = vi.fn(() => switched.promise);
+      emit(shell(el), "open-profile");
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
+        profileId: "shop",
+      });
+      await flush(el);
+      expect(api.switchDeviceProfile).toHaveBeenCalledOnce();
+
+      emit(shell(el), leave === "restart" ? "device-unauthorized" : "logout");
+      await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+      await flush(el);
+      await signIn(el, "p2", "Ben");
+      switched.resolve({ activeProfileId: "shop" });
+      await flush(el);
+      api.getTill.mockResolvedValue({
+        ...noCourses,
+        setupRevision: "s2",
+        inactivityTimeoutSeconds: 45,
+      });
+      api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+      await poll(el);
+      expect(configure).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
+      );
+    },
+  );
+
+  describe.each(["Counter sale", "table bill"])("a %s's Paid window open at a restart", (paid) => {
+    const paidWindow = (el: TillApp) =>
+      el.shadowRoot!.querySelector("till-settlement-document-dialog");
+
+    async function paidThenRestarted() {
+      let person: () => { personId: string } | null = () => null;
+      const askedBy: (string | undefined)[] = [];
+      const overrides = {
+        recordSale: vi.fn().mockResolvedValue(invoiceOf("5.00")),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        namePersonFrom: (source: typeof person) => (person = source),
+        printReceipt: vi.fn(async () => void askedBy.push(person()?.personId)),
+      };
+      let el: TillApp;
+      let billId = "wo-4";
+      if (paid === "Counter sale") {
+        const basket = await counterBasket(overrides);
+        el = basket.el;
+        billId = basket.counter.store.id;
+        emit(basket.counter, "confirm-payment", { method: "cash", amount: "5" });
+      } else {
+        ({ el } = await mountApp(overrides));
+        emit(await openTable(el), "pay-tab", { method: "cash", amount: "5.00" });
+      }
+      await flush(el);
+      expect(paidWindow(el)).not.toBeNull();
+      emit(shell(el), "device-unauthorized");
+      await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+      await flush(el);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+      return { el, billId, askedBy };
+    }
+
+    it("asks once for the receipt still owed, as the next person, when they sign in", async () => {
+      const { el, billId, askedBy } = await paidThenRestarted();
+      await signIn(el, "p2", "Ben");
+      expect(paidWindow(el)).toBeNull();
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, { ifOwed: true });
+      expect(askedBy).toEqual(["p2"]);
+    });
+
+    it("stays open and asks for nothing when the same person signs back in", async () => {
+      const { el } = await paidThenRestarted();
+      await signIn(el);
+      expect(paidWindow(el)).not.toBeNull();
+      expect(api.printReceipt).not.toHaveBeenCalled();
+    });
   });
 
   it("starts the clock controls after clearing the basket and removes them when disabled", async () => {

@@ -317,7 +317,10 @@ export class TillAdjustments {
       };
       return;
     }
-    if (kitchen !== undefined && kitchen.read.billId !== orderId) return;
+    if (kitchen !== undefined && kitchen.read.billId !== orderId) {
+      this.host.errorKey = { code: "tab.cancel_context_changed" };
+      return;
+    }
     if (
       kitchen !== undefined &&
       !kitchen.read.context.components.some((row) => row.lineId === target.lineId)
