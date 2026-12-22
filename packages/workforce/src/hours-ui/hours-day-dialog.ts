@@ -448,12 +448,10 @@ export class HoursDayDialog extends LitElement {
       (a, b) => a.at - b.at,
     );
     const empty = !entries.length && !drawn.length;
-    const times =
-      empty && this.dashboard
-        ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
-        : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
+    const times = empty
+      ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
+      : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
     return html`${times}
-    ${empty && !this.dashboard ? html`<p class="message">${this.#t("attendance.no_times")}</p>` : nothing}
     ${outcomes
       .filter(
         (item) =>

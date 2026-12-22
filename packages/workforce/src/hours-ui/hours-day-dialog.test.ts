@@ -176,7 +176,9 @@ describe("chosen-day attendance detail", () => {
     data.record.entries = [];
     data.items = [];
     const { el } = await mount({ view: data });
-    expect(el.shadowRoot!.textContent).toContain("No recorded times on this date.");
+    const message = el.shadowRoot!.querySelector(".empty-read-message")!;
+    expect(message?.textContent).toBe("No recorded times on this date.");
+    expect(getComputedStyle(message).textAlign).toBe("center");
     expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
   });
 
@@ -703,7 +705,7 @@ it("draws no frame round a till day without times at 1024", async () => {
     const view = hoursDay();
     view.record.entries = [];
     const { el } = await mount({ view });
-    const style = getComputedStyle(el.shadowRoot!.querySelector("dl")!);
+    const style = getComputedStyle(el.shadowRoot!.querySelector(".times")!);
     expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "0px"]);
   });
 });
