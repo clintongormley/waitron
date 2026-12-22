@@ -837,6 +837,23 @@ describe("till-schedule-screen", () => {
     expect(status?.getAttribute("aria-label")).toBe(t("schedule.loading"));
   });
 
+  it("shows one waiting notice when only shifts have arrived", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = () => new Promise(() => {});
+      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+        api: stubApi({ listMySwaps: vi.fn(pending), listMyAbsences: vi.fn(pending) }),
+        staff,
+        operatorPersonId: "me",
+      });
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(root(el).querySelector(".shift")).not.toBeNull();
+      expect(root(el).querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows one loading status, and no lists, while no list has answered", async () => {
     const pending = () => vi.fn().mockReturnValue(new Promise(() => {}));
     const api = stubApi({

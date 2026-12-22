@@ -133,20 +133,26 @@ export class TillDeviceChooser extends LitElement {
     }
   }
 
-  #use(id: string, kind?: string): void {
+  async #use(id: string, kind?: string): Promise<void> {
     try {
       setDevDeviceId(id, kind !== "kds_station" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
     } catch {
-      this.settingUp = false;
+      if (this.settingUp) {
+        this.settingUp = false;
+        this.list = undefined;
+        await this.#load();
+      }
       this.useFailed = true;
+      await this.updateComplete;
+      this.renderRoot.querySelector(".form-message")?.scrollIntoView({ block: "nearest" });
     }
   }
 
   #onEnrolled(event: Event): void {
     event.stopPropagation();
     const { deviceId } = (event as CustomEvent<{ deviceId: string }>).detail;
-    this.#use(deviceId);
+    void this.#use(deviceId);
   }
 
   override render(): TemplateResult {
@@ -192,7 +198,7 @@ export class TillDeviceChooser extends LitElement {
                   divider
                   data-use=${id}
                   label=${label}
-                  @click=${() => this.#use(id, kind)}
+                  @click=${() => void this.#use(id, kind)}
                 ></wt-menu-row>
               </li>`,
           )}

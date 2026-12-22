@@ -429,7 +429,7 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${this.invoicePrinterLoading && !this.invoicePrinterReadFailed ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
+              ${!role && this.invoicePrinterLoading && !this.invoicePrinterReadFailed ? html`<div role="status" aria-label=${t("login.loading")}>${this.#printerRead.render()}</div>` : nothing}
               ${
                 this.invoicePrinterReadFailed
                   ? printerReadFailure(

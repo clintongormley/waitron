@@ -20,6 +20,15 @@ function stubApi(overrides: Partial<Record<ChooserVerbs, unknown>> = {}): TillAp
   } as unknown as TillApi;
 }
 
+function manyDevices() {
+  return Array.from({ length: 30 }, (_, i) => ({
+    id: "d" + i,
+    kind: "pos",
+    label: "Front " + i,
+    active: true,
+  }));
+}
+
 function emptyList(): DevDeviceList {
   return { devices: [] };
 }
@@ -184,7 +193,9 @@ describe("till-device-chooser", () => {
     const navigate = vi.fn();
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi(),
-      list: { devices: [{ id: "d1", kind: "pos", label: "Front", active: true }] },
+      list: {
+        devices: manyDevices(),
+      },
       navigate,
     });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -199,6 +210,9 @@ describe("till-device-chooser", () => {
     expect(el.shadowRoot!.querySelector('.form-message[role="alert"]')?.textContent).toContain(
       t("boot.error"),
     );
+    expect(
+      el.shadowRoot!.querySelector('.form-message[role="alert"]')!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -363,6 +377,33 @@ describe("till-device-chooser", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("lists the newly paired device if this tab cannot store its id", async () => {
+    const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+      list: emptyList(),
+      api: stubApi({
+        getDevDevices: async () => ({
+          devices: [...manyDevices(), { id: "fresh", kind: "pos", label: "Front", active: true }],
+        }),
+      }),
+    });
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLElement>("[data-setup-new]")!.click();
+    await el.updateComplete;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+    root
+      .querySelector("till-enrol-screen")!
+      .dispatchEvent(new CustomEvent("enrolled", { detail: { deviceId: "fresh" } }));
+    await flush(el);
+    expect(root.querySelector("till-enrol-screen")).toBeNull();
+    expect(root.querySelector('[data-use="fresh"]')).not.toBeNull();
+    expect(root.querySelector(".form-message")?.textContent).toContain(t("boot.error"));
+    expect(root.querySelector(".form-message")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
   });
 
   it("retries a failed device read", async () => {

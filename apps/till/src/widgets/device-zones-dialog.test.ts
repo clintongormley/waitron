@@ -53,6 +53,14 @@ async function mount() {
   );
   return { el, saved };
 }
+it("keeps saved zone choices in place during a refresh", async () => {
+  const { el } = await mount();
+  el.loading = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".choices tbody tr")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector('[role="status"]')).toBeNull();
+});
+
 it("replaces the zone placeholders with the empty message when no zones arrive", async () => {
   const { el } = await mountWidget<DeviceZonesDialog>("till-device-zones-dialog", {
     open: true,
@@ -70,6 +78,9 @@ it("replaces the zone placeholders with the empty message when no zones arrive",
   expect(root.querySelector(".empty-read-message")?.textContent).toBe(
     codeMessage("device_profile.no_service_zone"),
   );
+  el.loading = true;
+  await el.updateComplete;
+  expect(root.querySelector(".empty-read-message")).toBeNull();
 });
 
 it("keeps Retry beside the empty zone message on the till", () => {

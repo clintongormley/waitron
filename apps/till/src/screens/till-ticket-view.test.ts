@@ -2839,6 +2839,8 @@ describe("A790 recorded document then printer", () => {
     el.invoicePrinterLoading = true;
     await el.updateComplete;
     expect(noPrinter(el)).toBeUndefined();
+    expect(el.shadowRoot!.querySelector(".invoice-printer wt-combobox")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('.invoice-printer [role="status"]')).toBeNull();
     el.invoicePrinterLoading = false;
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;

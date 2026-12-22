@@ -247,7 +247,9 @@ it("insets the failed reasons panel on a phone and still sends No reason", async
   try {
     const { el, calls } = await mount({ reasons: null, reasonsFailure: "box-unreachable" });
     await tap(el, answer("cancel.started_charge"));
-    const panel = root(el).querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    const notice = root(el).querySelector("[data-first-read-failed]")!;
+    expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
+    const panel = notice.getBoundingClientRect();
     expect(panel.left).toBeGreaterThanOrEqual(16);
     expect(panel.right).toBeLessThanOrEqual(374);
     await tap(el, "[data-no-reason]");

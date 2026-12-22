@@ -2207,10 +2207,14 @@ describe("till-app: service cancellation consent", () => {
 
   it("retries a failed reasons read without sending a cancellation or losing its choice", async () => {
     const methods = apiFor();
+    let reply!: (value: AdjustmentReason[]) => void;
+    const retry = new Promise<AdjustmentReason[]>((resolve) => {
+      reply = resolve;
+    });
     const reasons = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue([mistake]);
+      .mockReturnValueOnce(retry);
     const { el } = await mountApp({ ...methods, listAdjustmentReasons: reasons });
     await openTable4(el);
     await openCancel(el);
@@ -2228,6 +2232,10 @@ describe("till-app: service cancellation consent", () => {
     );
     await clickChoice(el, "[data-first-read-retry]");
     expect(reasons).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-first-read-retry]")?.hasAttribute("loading")).toBe(true);
+    reply([mistake]);
+    await flush(el);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem.mock.calls[0]?.[2]).toMatchObject({
@@ -3330,6 +3338,7 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)?.busy).toBe(false);
     expect(methods.cancelItem).not.toHaveBeenCalled();
     await clickChoice(el, "[data-first-read-retry]");
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await removeCharge(el);
     expect(methods.cancelItem).toHaveBeenCalledOnce();
     expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({

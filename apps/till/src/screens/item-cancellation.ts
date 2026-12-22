@@ -365,16 +365,16 @@ export class ItemCancellation {
     event.stopPropagation();
     const open = this.host.cancellingItem;
     if (open === null || open.busy || open.reasonsLoading || !this.#cancellationReady(open)) return;
-    this.host.cancellingItem = {
-      ...open,
-      reasonsLoading: true,
-      reasonsFailure: undefined,
-      refusal: "",
-    };
+    this.host.cancellingItem = { ...open, reasonsLoading: true, refusal: "" };
     try {
       const reasons = await open.api.listAdjustmentReasons();
       if (!this.#reasonsAwaited(open) || !this.#cancellationReady(open)) return;
-      this.host.cancellingItem = { ...this.host.cancellingItem!, reasons, reasonsLoading: false };
+      this.host.cancellingItem = {
+        ...this.host.cancellingItem!,
+        reasons,
+        reasonsLoading: false,
+        reasonsFailure: undefined,
+      };
     } catch (error) {
       if (this.#reasonsAwaited(open) && this.cancellationCurrent(open))
         this.host.cancellingItem = {

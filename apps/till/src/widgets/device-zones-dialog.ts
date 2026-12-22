@@ -101,7 +101,10 @@ export class DeviceZonesDialog extends LitElement {
   @property({ attribute: false }) refusal?: DeviceZonesRefusal;
   @property({ attribute: false }) retryRead?: () => Promise<void>;
   @state() private draft: Draft = { selectedZoneIds: [], startingZoneId: null };
-  readonly #zoneRead = new FirstListRead(this, () => this.open && this.loading && !this.readError, {
+  get #firstZoneRead() {
+    return this.open && this.loading && !this.readError && !this.selection;
+  }
+  readonly #zoneRead = new FirstListRead(this, () => this.#firstZoneRead, {
     locale: currentLocale,
   });
   readonly #feedback = new FormFeedback(this);
@@ -291,7 +294,7 @@ export class DeviceZonesDialog extends LitElement {
     >
       <div class="fields">
         <p>${t("device_zones.explanation")}</p>
-        ${this.loading && !this.readError ? html`<div role="status" aria-label=${t("device_zones.loading")}>${this.#zoneRead.render()}</div>` : nothing}
+        ${this.#firstZoneRead ? html`<div role="status" aria-label=${t("device_zones.loading")}>${this.#zoneRead.render()}</div>` : nothing}
         ${this.selection?.adjusted ? html`<p class="notice">${t("device_zones.adjusted")}</p>` : nothing}
         ${empty && !this.loading ? emptyReadMessage(codeMessage("device_profile.no_service_zone")) : nothing}
         ${
