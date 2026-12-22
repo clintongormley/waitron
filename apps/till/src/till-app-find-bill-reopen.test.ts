@@ -1,4 +1,5 @@
 import { cashField, openFoundCash, pressCashKeys } from "../test/cash-pay.js";
+import { appRefusal, expectRefusal } from "../test/order-refusal.js";
 import { openDialogs, pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -317,7 +318,7 @@ describe("Reopen bill from Find a bill", () => {
       }),
     );
     expect(getFindBill).not.toHaveBeenCalledWith("wo-10", expect.anything());
-    expect(root(el).querySelector('.error > .form-message[role="alert"]')).toBeNull();
+    expect(appRefusal(el)).toBeNull();
     const receipt = await pageEntry(/\/view\/find-bill\/document\/open$/);
     emit(shell(el), "open-problem-report", { opener: shell(el) });
     await expect.poll(openDialogs).toHaveLength(1);
@@ -381,11 +382,8 @@ describe("Reopen bill from Find a bill", () => {
     questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
 
     await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledWith("wo-10", expect.anything()));
-    await vi.waitFor(() =>
-      expect(root(el).querySelector('.error > .form-message[role="alert"]')?.textContent).toContain(
-        t("held.stale"),
-      ),
-    );
+    await expectRefusal(el, t("held.stale"));
+    expect(appRefusal(el)?.getAttribute("role")).toBe("alert");
     expect(api.getFiledTicket).not.toHaveBeenCalled();
     expect(root(el).querySelector("till-ticket-view")).toBeNull();
   });
