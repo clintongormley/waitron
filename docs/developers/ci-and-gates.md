@@ -8,7 +8,7 @@ and bundle builds/smoke. The two typecheck jobs cover the whole workspace when s
 no package tests or shared mutation in `ci.yml`. The separate UI registry publication retains its
 package checks, and deploy-selected image smoke still runs (owner, 2026-11-08, A1452).
 
-A pull request tests only the changed packages themselves, not the packages that depend on them
+By default, a pull request tests the changed packages themselves and skips their dependents
 (owner, 2026-11-08, A1461): a change to `packages/db` runs db's tests, not the server's. Within the
 UI job, only whichever of `@waitron/ui` and `@waitron/ui-core` changed runs: each has its own gate,
 `ui` and `ui_core`, and ui-core's package check reads `ui_core` too. The trade-off: the

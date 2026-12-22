@@ -4829,14 +4829,15 @@ jobs:
             | $ENV.NEEDS | fromjson
             | if type != "object" or length == 0 then error("no needed job results to read") else . end
             | (.changes.outputs // {}) as $scope
-            | if $scope.guides == "true" and ."test-guides".result != "success"
-              then error("selected staff guide checks did not succeed") else . end
+            | ."test-guides".result as $guideResult
             | if has("changes") and ($scope.full != "true" and $scope.full != "false")
               then error("changes must name the full coverage mode") else . end
             | to_entries
             | (.[] | "\(.key): \(.value.result)"),
               (map(select(.value.result != "success" and .value.result != "skipped") | .key)
                | if length > 0 then error("not succeeded or skipped: \(join(", "))") else empty end),
+              (if $scope.guides == "true" and $guideResult != "success"
+               then error("selected staff guide checks did not succeed") else empty end),
               (map(select(.value.result == "skipped" and $merges[.key] != null
                           and ($merges[.key].kind == "mutation score" or $scope.full == "true")
                           and $scope.code == "true" and $scope[$merges[.key].gate] == "true")

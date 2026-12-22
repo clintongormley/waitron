@@ -321,8 +321,9 @@ machinery treat any path under `docs/` as documentation that nothing builds:
 - The root `CLAUDE.md` (§6, Workflow) exempts a `docs/`-only change from the pull-request
   ceremony, so a guide shipped in the image could be pushed straight to `main` with nothing run.
 
-Under `apps/server/src/` the guides are the server's own files. CI runs `apps/server`'s tests when
-one changes, Prettier formats them (`.prettierignore` names `docs/`, not `apps/`), and they reach the
+Under `apps/server/src/` the guides are the server's own files. On pull requests, [focused guide checks](ci-and-gates.md#scoped-tests-and-full-verification)
+cover changes to guide Markdown. The October measurement above describes the default classifier
+without the pull request option. Prettier formats the guides (`.prettierignore` names `docs/`, not `apps/`), and they reach the
 image the way `src/assets/` does: `apps/server/scripts/copy-migrations.mjs:25` copies `src/guide` to
 `dist/guide`, `deploy/Dockerfile:196` copies that to `/app/guide/`, and `guideRoot()`
 (`apps/server/src/guide-catalogue.ts:8-10`) finds the folder with

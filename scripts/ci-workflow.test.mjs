@@ -9039,6 +9039,13 @@ describe("staff guide checks", () => {
   it("requires a successful result for a selected guide job", () => {
     expect(workflow.ci.needs).toContain("test-guides");
     const changes = { result: "success", outputs: { full: "false", guides: "true" } };
+    const failed = runVerdict({
+      changes,
+      "test-guides": { result: "failure" },
+      lint: { result: "failure" },
+    });
+    expect(failed.output).toContain("lint: failure");
+    expect(failed.output).toContain("test-guides: failure");
     expect(runVerdict({ changes }).status).not.toBe(0);
     for (const result of ["skipped", "cancelled", "failure", "success"]) {
       expect(runVerdict({ changes, "test-guides": { result } }).status === 0).toBe(
