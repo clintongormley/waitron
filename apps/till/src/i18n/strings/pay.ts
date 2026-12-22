@@ -83,8 +83,7 @@ export const catalanPay = {
     "No es pot cobrar per plats una comanda del taulell en una zona on es cobra abans de preparar-la.",
   "bill_pay.items_barred_counter_receipt":
     "No es pot cobrar per plats una comanda del taulell amb el tiquet emès.",
-  "bill_pay.items_barred_found":
-    "Des de «Cerca un compte o tiquet» no es pot cobrar per plats un compte de taula imprès.",
+  "bill_pay.items_barred_found": "L’opció «Plats» no està disponible a «Cerca un compte o tiquet».",
   "bill_pay.items_barred_moved_to_table":
     "No es pot cobrar per plats una comanda del taulell enviada a cuina i traslladada a una taula.",
   "bill_pay.items_breakdown": "Plats {amount} + propina {tip}",
@@ -568,7 +567,7 @@ export const valencianPay = {
   "bill_pay.items_barred_counter_receipt":
     "No es pot cobrar per plats una comanda del taulell amb el tiquet emés.",
   "bill_pay.items_barred_found":
-    "Des de «Busca un compte o tiquet» no es pot cobrar per plats un compte de taula imprés.",
+    "L’opció «Plats» no està disponible en «Busca un compte o tiquet».",
   "bill_pay.items_invoice_save": "Fes servir per a este pagament",
   "bill_pay.items_none": "No hi ha plats per triar en este compte.",
   "bill_pay.items_question": "Toca els plats que paga este comensal",

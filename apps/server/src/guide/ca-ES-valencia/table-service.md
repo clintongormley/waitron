@@ -2059,7 +2059,8 @@ pagament. En un compte ja presentat, **Efectiu** obri la mateixa pantalla per a 
 seua única pulsació cobra el pagament. **Arrere**, el botó Enrere del navegador o Escape tornen de
 seguida a **Cobra** i no cobren res.
 
-En **Busca un compte o tiquet**, obri el compte pendent i tria **Cobra**.
+En **Busca un compte o tiquet**, obri el compte pendent. Si veus **Cobra**, tria esta opció.
+Alguns comptes s’obrin directament en **Cobra** o **Un import**. Ací no hi ha l’opció **Plats**.
 Per a repartir el que queda, tria **Dividix a parts iguals** i indica quants comensals falten
 per pagar, inclòs este. Per a cobrar una altra quantitat, tria **Un import**.
 **Arrere** des d’allí, o el botó Enrere del navegador, torna pantalla a pantalla fins al

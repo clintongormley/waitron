@@ -2092,7 +2092,8 @@ Nunha conta xa presentada, **Efectivo** abre a mesma pantalla para a conta entei
 cobras cun só toque. **Atrás**, o retroceso do navegador ou Esc devólvente decontado a **Cobra**
 sen cobrar nada.
 
-En **Busca unha conta ou tícket**, abre a conta pendente e escolle **Cobra**.
+En **Busca unha conta ou tícket**, abre a conta pendente. Se ves **Cobra**, escolle esa opción.
+Algunhas contas abren directamente en **Cobra** ou **Un importe**. Aquí non tes a opción **Pratos**.
 Para repartir o que queda, escolle **Divide en partes iguais** e indica cantos comensais
 quedan por pagar, incluído este. Para cobrar outra cantidade, escolle **Un importe**.
 **Atrás** ou o retroceso do navegador devólvente á conta pantalla a pantalla sen cobrar nada.

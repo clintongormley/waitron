@@ -2012,7 +2012,8 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
 Esc te devuelven a **Cobrar** al momento y no cobran nada.
 
-En **Buscar cuenta o ticket**, abre la cuenta pendiente y pulsa **Cobrar**.
+En **Buscar cuenta o ticket**, abre la cuenta pendiente. Si ves **Cobrar**, púlsalo.
+Algunas cuentas se abren directamente en **Cobrar** o **Una cantidad**. Aquí no está disponible **Artículos**.
 Para repartir lo que queda, elige **Dividir a partes iguales** e indica cuántos comensales faltan
 por pagar, incluido este. Para cobrar otra cantidad, elige **Una cantidad**.
 Allí, **Atrás** o el botón Atrás del navegador retrocede pantalla a pantalla hasta la cuenta y no cobra nada.

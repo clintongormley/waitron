@@ -1895,7 +1895,8 @@ conservar el que havies triat abans de seleccionar el mitjà. En un compte ja pr
 la mateixa pantalla per al compte sencer, i un sol toc el cobra. **Enrere**, el botó de tornar enrere del
 navegador o Esc torna de seguida a **Cobra** sense cobrar res.
 
-A **Cerca un compte o tiquet**, obre el compte pendent i tria **Cobra**.
+A **Cerca un compte o tiquet**, obre el compte pendent. Si veus **Cobra**, tria aquesta opció.
+Alguns comptes s’obren directament a **Cobra** o **Un import**. Aquí no hi ha l’opció **Plats**.
 Per repartir el que queda, tria **Divideix a parts iguals** i indica quants comensals falten
 per pagar, inclòs aquest. Per cobrar una altra quantitat, tria **Un import**.
 **Enrere**, o el botó de tornar enrere del navegador, torna al compte una pantalla cada cop sense cobrar res.

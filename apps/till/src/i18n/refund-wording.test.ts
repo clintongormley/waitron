@@ -246,6 +246,7 @@ it.each([
   "names the bill search menu entry in invoice and payment messages in %s",
   (language, heading) => {
     expect(t("find_bill.open", language)).toBe(heading);
+    expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
     const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
     expect.soft(codeMessage("invoice_delivery.corrective_only", language)).toContain(reference);
     expect(helpText("help.give_money_back", language)).toContain(reference);

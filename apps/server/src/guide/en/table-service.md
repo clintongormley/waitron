@@ -1903,7 +1903,8 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
 Back or Escape returns to **Pay** at once and takes nothing.
 
-In **Find a bill or receipt**, open the unpaid bill and choose **Pay**.
+In **Find a bill or receipt**, open the unpaid bill. If you see **Pay**, choose it.
+Some bills open straight in **Pay** or **An amount**. **Items** is unavailable here.
 To share the balance, choose **Split equally** and enter how many guests still have to pay,
 including this guest. For a different amount, choose **An amount**.
 **Back** there, or your browser's Back, goes back one screen at a time to the bill and takes nothing.

@@ -2644,8 +2644,7 @@ export const en = {
     "A Counter order whose receipt is issued is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_barred_counter_prepay":
     "A Counter order in a zone paid before preparation is paid with An amount, Split equally or Whole bill.",
-  "bill_pay.items_barred_found":
-    "From Find a bill or receipt, a printed table bill is paid with An amount, Split equally or Whole bill.",
+  "bill_pay.items_barred_found": "Items is not available from Find a bill or receipt.",
   "bill_pay.items_required": "Choose at least one item.",
   "bill_pay.paying_portions": "Paying for",
   "bill_pay.amount": "Amount",
@@ -5813,8 +5812,7 @@ export const es: Record<StringKey, string> = {
     "Un pedido de mostrador con su ticket emitido se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_barred_counter_prepay":
     "Un pedido de mostrador en una zona que se paga antes de preparar se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
-  "bill_pay.items_barred_found":
-    "Desde Buscar cuenta o ticket, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
+  "bill_pay.items_barred_found": "«Artículos» no está disponible en «Buscar cuenta o ticket».",
   "bill_pay.items_required": "Elige al menos un artículo.",
   "bill_pay.paying_portions": "Paga",
   "bill_pay.amount": "Importe",
