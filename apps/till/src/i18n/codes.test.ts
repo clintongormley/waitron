@@ -892,8 +892,8 @@ it("says each refusal of splitting tables off a group in English and Spanish", (
     ],
     [
       "merge.member_invalid",
-      "That table is no longer joined to these tables",
-      "Esa mesa ya no está unida a estas mesas",
+      "That table is no longer joined to these tables.",
+      "Esa mesa ya no está unida a estas mesas.",
     ],
     [
       "merge.split_all",

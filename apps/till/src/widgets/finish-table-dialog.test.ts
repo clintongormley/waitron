@@ -57,6 +57,8 @@ type Dialog = LitElement & {
   reasons: AdjustmentReason[] | null;
   defaultReasonId: string;
   reasonsLoading: boolean;
+  reasonsFailure?: { failed: "adjust.reasons_error" };
+  retryReasons?: () => Promise<void>;
   busy: boolean;
   confirmationLocked: boolean;
   collectPending: boolean;
@@ -390,12 +392,16 @@ it("Back closes without emitting a cancellation and leaves no registered dialog"
 it("retries a failed reason read only while the live dialog can ask", async () => {
   const el = await mount({ reasons: null });
   let reads = 0;
-  el.addEventListener("finish-table-reasons", () => reads++);
-  await click(el, "[data-retry]");
+  el.retryReasons = async () => {
+    reads++;
+  };
+  el.reasonsFailure = { failed: "adjust.reasons_error" };
+  await el.updateComplete;
+  await click(el, "[data-first-read-retry]");
   expect(reads).toBe(1);
   el.reasonsLoading = true;
   await el.updateComplete;
-  root(el).querySelector<HTMLElement>("[data-retry]")!.click();
+  root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   expect(reads).toBe(1);
   expect(button(el).disabled).toBe(true);
   el.reasonsLoading = false;
@@ -406,7 +412,7 @@ it("retries a failed reason read only while the live dialog can ask", async () =
   await click(el, "[data-close]");
   await closed;
   await expect.poll(() => root(el).querySelector("wt-dialog")!.open).toBe(false);
-  root(el).querySelector<HTMLElement>("[data-retry]")!.click();
+  root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   expect(reads).toBe(1);
 });
 it("drops a deleted reason and its note after the configured list changes", async () => {
@@ -783,29 +789,38 @@ it.each([
   [390, 844],
   [740, 360],
 ] as const)(
-  "at %i×%i draws the line saying the reasons could not be loaded above the foot's buttons, which it does not move, with Retry in sight above it",
+  "at %i×%i keeps the failed reasons panel and Try again above the fixed buttons",
   async (width, height) => {
     await page.viewport(width, height);
     onTestFinished(() => page.viewport(414, 896));
-    const el = await mount({ reasons: null, refusal: t("adjust.reasons_error") });
+    const el = await mount({ reasons: null, reasonsFailure: { failed: "adjust.reasons_error" } });
     const actions = root(el).querySelector<WtFormActions>(".finish-footer wt-form-actions")!;
-    await expect.poll(() => formMessageOf(actions)).not.toBeNull();
-    const line = (await formMessageOf(actions))!;
-    expect(line.getAttribute("role")).toBe("alert");
-    expect(line.textContent!.trim()).toBe(t("adjust.reasons_error"));
-    const retry = root(el).querySelector("[data-retry]")!;
+    expect(await formMessageOf(actions)).toBeNull();
+    const line = root(el).querySelector("[data-first-read-failed] [role=alert]")!;
+    expect(line?.textContent).toContain(t("adjust.reasons_error"));
+    const retry = root(el).querySelector("[data-first-read-retry]")!;
     retry.scrollIntoView({ block: "nearest" });
-    await expect
-      .poll(() => retry.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(line.getBoundingClientRect().top + 0.5);
     const buttons = [...root(el).querySelectorAll(".finish-footer wt-button")];
     const tops = buttons.map((button) => button.getBoundingClientRect().top);
-    for (const top of tops) expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
-
-    el.refusal = "";
-    await expect.poll(() => formMessageOf(actions)).toBeNull();
+    await expect
+      .poll(() => retry.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(Math.min(...tops));
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(Math.min(...tops));
+    el.reasonsFailure = undefined;
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     buttons.forEach((button, at) =>
       expect(button.getBoundingClientRect().top).toBeCloseTo(tops[at]!, 0),
     );
   },
 );
+
+it("reserves one field from the start of a slow first reasons read", async () => {
+  const el = await mount({ reasons: null, reasonsLoading: true });
+  const height = () => root(el).querySelector('[role="status"]')!.getBoundingClientRect().height;
+  expect.soft(height()).toBe(56);
+  await expect.poll(() => root(el).querySelector("wt-placeholder")).not.toBeNull();
+  expect.soft(height()).toBe(56);
+  expect(root(el).querySelectorAll("wt-placeholder")).toHaveLength(1);
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+});

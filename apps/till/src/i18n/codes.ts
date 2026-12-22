@@ -526,11 +526,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "merge.member_invalid": {
     "eu-ES": "Mahai hori jada ez dago mahai hauekin elkartuta.",
-    en: "That table is no longer joined to these tables",
-    es: "Esa mesa ya no está unida a estas mesas",
-    "ca-ES": "Aquesta taula ja no està unida a aquestes taules",
-    "ca-ES-valencia": "Esta taula ja no està unida a estes taules",
-    "gl-ES": "Esa mesa xa non está xunta con estas mesas",
+    en: "That table is no longer joined to these tables.",
+    es: "Esa mesa ya no está unida a estas mesas.",
+    "ca-ES": "Aquesta taula ja no està unida a aquestes taules.",
+    "ca-ES-valencia": "Esta taula ja no està unida a estes taules.",
+    "gl-ES": "Esa mesa xa non está xunta con estas mesas.",
   },
   "merge.split_all": {
     "eu-ES": "Multzoko mahai guztiak hautatuta daude.",

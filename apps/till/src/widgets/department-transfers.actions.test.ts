@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { mountWidget, cleanupWidgets } from "./test-helpers.js";
+import { mountWidget, cleanupWidgets, sizeActionsAsTheTill } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
@@ -92,6 +92,21 @@ it.each([
     expect(heading.compareDocumentPosition(root.querySelector("[data-incoming]")!)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+    sizeActionsAsTheTill(el);
+    const accept = root.querySelector("[data-accept]")!.getBoundingClientRect();
+    const decline = root.querySelector("[data-decline]")!.getBoundingClientRect();
+    expect([
+      accept.height,
+      decline.height,
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().height,
+    ]).toEqual([52, 52, 52]);
+    expect(accept.left).toBe(
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().left,
+    );
+    expect(
+      root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top,
+    ).toBeGreaterThan(decline.bottom);
+    expect(Math.max(decline.left - accept.right, decline.top - accept.bottom)).toBeGreaterThan(0);
     click(el, "[data-accept]");
     await el.updateComplete;
     expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(
@@ -111,6 +126,7 @@ async function mount(
   refusal?: string,
   tables: TableState[] = [],
   refusalParams: Record<string, unknown> = { field: "zoneId" },
+  lines = detail.lines,
 ) {
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
@@ -132,7 +148,7 @@ async function mount(
         : json({ ...request, status: String(url).endsWith("accept") ? "accepted" : "declined" });
     }
     if (String(url).endsWith("/tables/state")) return json(tables);
-    return json(detail);
+    return json({ ...detail, lines });
   });
   const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
     api,
@@ -1341,3 +1357,23 @@ it.each(["allergy.invalid", "party.out_of_date", "offline"])(
     );
   },
 );
+
+it("shows the receiving zone after accepting a long transfer", async () => {
+  const lines = Array.from({ length: 25 }, (_, i) => ({
+    id: String(i),
+    name: "Soup",
+    variantName: null,
+    quantity: "1.000",
+    unitPriceGross: "2.80",
+    note: null,
+    parentLineId: null,
+  }));
+  const { el } = await mount(undefined, [], undefined, lines);
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector("[data-accept]")!);
+  await vi.waitFor(() => {
+    const field = root.querySelector("[name=zoneId]")!.getBoundingClientRect();
+    expect(field.top).toBeGreaterThanOrEqual(0);
+    expect(field.bottom).toBeLessThanOrEqual(innerHeight);
+  });
+});

@@ -928,8 +928,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = await openFinish(el);
     expect(dialog).not.toBeNull();
     expect(dialog!.reasons).toBeNull();
-    expect(dialog!.refusal).toBe(t("adjust.reasons_error"));
-    emit(dialog!, "finish-table-reasons");
+    expect(dialog!.reasonsFailure).toBe("box-unreachable");
+    void dialog!.retryReasons!();
     await flush(el);
     expect(finishDialog(el)!.reasons).toEqual([]);
     expect(finishDialog(el)!.refusal).toBe("");
@@ -2725,12 +2725,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockResolvedValue([]);
     const { el } = await mountFinish({ listAdjustmentReasons: reasons });
     await openFinish(el);
-    emit(finishDialog(el)!, "finish-table-reasons");
+    void finishDialog(el)!.retryReasons!();
     await flush(el, 6);
     expect(finishDialog(el)!.reasons).toBeNull();
     expect(finishDialog(el)!.reasonsLoading).toBe(false);
-    expect(finishDialog(el)!.refusal).toBe(t("adjust.reasons_error"));
-    emit(finishDialog(el)!, "finish-table-reasons");
+    expect(finishDialog(el)!.reasonsFailure).toBe("box-unreachable");
+    void finishDialog(el)!.retryReasons!();
     await flush(el, 6);
     expect(finishDialog(el)!.reasons).toEqual([]);
     expect(finishDialog(el)!.refusal).toBe("");
@@ -2746,8 +2746,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const { el } = await mountFinish({ listAdjustmentReasons: reasons });
     await openFinish(el);
     const dialog = finishDialog(el)!;
-    emit(dialog, "finish-table-reasons");
-    emit(dialog, "finish-table-reasons");
+    void dialog.retryReasons!();
+    void dialog.retryReasons!();
     await flush(el);
     expect(reasons).toHaveBeenCalledTimes(2);
     expect(finishDialog(el)!.reasonsLoading).toBe(true);

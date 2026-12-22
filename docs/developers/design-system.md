@@ -507,6 +507,12 @@ Use `watchFirstRead` from `@waitron/ui/src/first-read.js` for a first read that 
 request, and `startFirstRead` when the screen also needs a cancellable request. Stop the timer on
 an answer or when the view goes away. The existing connection-recovery screens opt in to the
 fifteen-second notice. Use `listReadShapes` for a list. A till with its own shapes can keep them.
+
+For a single till field waiting for its list, pass `FirstListRead.view` to `fieldLoading` from
+`apps/till/src/widgets/first-read-notice.ts`. Include `firstReadNoticeStyles` and `FirstListRead.styles`.
+The field keeps its height from the start. After 0.3 seconds you see one grey shape, and after
+five seconds you see the waiting notice over it.
+
 In a Dashboard view outside a shared table, use `FirstListRead` from
 `apps/dashboard/src/widgets/first-list-read.ts` with `FirstListRead.styles`. A module package uses
 the one in `@waitron/ui/src/first-list-read.js` and passes `{ locale: currentLocale }` as its third

@@ -1,6 +1,9 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { live } from "lit/directives/live.js";
+import { reasonPicker, voidReasons } from "./reason-picker.js";
+import { fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
+import type { FailedReadView } from "../state/first-read.js";
 import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import {
   baseStyles,
@@ -38,6 +41,8 @@ export class TillFinishTableDialog extends LitElement {
   static override styles = [
     baseStyles,
     tickStyles,
+    firstReadNoticeStyles,
+    FirstListRead.styles,
     fieldFeedbackStyles,
     css`
       .body,
@@ -91,6 +96,11 @@ export class TillFinishTableDialog extends LitElement {
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property() defaultReasonId = "";
+  readonly #loadingReasons = () =>
+    this.reasonsLoading && this.reasons === null && !this.reasonsFailure;
+  readonly #reasonRead = new FirstListRead(this, this.#loadingReasons, { locale: currentLocale });
+  @property({ attribute: false }) reasonsFailure?: FailedReadView;
+  @property({ attribute: false }) retryReasons?: () => Promise<void>;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) confirmationLocked = false;
@@ -164,7 +174,7 @@ export class TillFinishTableDialog extends LitElement {
     );
   }
   #reasons(): AdjustmentReason[] {
-    return (this.reasons ?? []).filter((reason) => reason.actions.includes("cancel"));
+    return voidReasons(this.reasons);
   }
   #reason(): AdjustmentReason | undefined {
     return this.#reasons().find((reason) => reason.id === this.draft.reasonId);
@@ -439,62 +449,33 @@ export class TillFinishTableDialog extends LitElement {
           </section>`;
         })}
         ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
-        <wt-combobox
-          ?preserve-order=${true /* Preserve configured reason position. */}
-          name="reason"
-          required
-          .label=${t("adjust.reason")}
-          .placeholder=${t("adjust.reason_required")}
-          searchPlaceholder=${t("form.combobox_search")}
-          noResultsLabel=${t("form.combobox_no_results")}
-          .options=${this.#reasons().map((reason) => ({ value: reason.id, label: reason.name }))}
-          .value=${this.draft.reasonId}
-          .disabled=${this.#busy() || this.reasonsLoading || this.confirmationLocked}
-          .error=${serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.#set({ reasonId: event.detail.value, note: "" });
-          }}
-        ></wt-combobox>
         ${
-          this.#reason()?.noteRequired
-            ? html`<wt-input
-                name="note"
-                required
-                autocomplete="off"
-                .label=${t("adjust.note")}
-                .placeholder=${t("adjust.note_placeholder")}
-                .value=${live(this.draft.note)}
-                .disabled=${this.#busy() || this.confirmationLocked}
-                .error=${serverField === "note" ? this.refusal : invalidNote ? t("adjust.note_required") : ""}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#set({ note: event.detail.value });
-                }}
-              ></wt-input>`
-            : nothing
-        }
-        ${this.reasons !== null && this.#reasons().length === 0 ? html`<p>${t("adjust.no_reasons")}</p>` : nothing}
-        ${
-          this.reasons === null
-            ? html`<wt-button
-                variant="secondary"
-                data-retry
-                .disabled=${this.#busy() || this.reasonsLoading || this.confirmationLocked}
-                .loading=${this.reasonsLoading}
-                @click=${() => {
-                  if (this.isConnected && this.active && !this.#busy() && !this.reasonsLoading)
-                    this.dispatchEvent(
-                      new CustomEvent("finish-table-reasons", {
-                        detail: {},
-                        bubbles: true,
-                        composed: true,
-                      }),
-                    );
-                }}
-                >${t("find_page.retry")}</wt-button
-              >`
-            : nothing
+          this.#loadingReasons()
+            ? fieldLoading(this.#reasonRead.view)
+            : reasonPicker({
+                reasons: this.reasons,
+                reasonsLoading: this.reasonsLoading,
+                reasonsFailure: this.reasonsFailure,
+                reasonId: this.draft.reasonId,
+                note: this.draft.note,
+                disabled: this.#busy() || this.confirmationLocked,
+                reasonError:
+                  serverField === "reason"
+                    ? this.refusal
+                    : invalidReason
+                      ? t("adjust.reason_required")
+                      : "",
+                noteError:
+                  serverField === "note"
+                    ? this.refusal
+                    : invalidNote
+                      ? t("adjust.note_required")
+                      : "",
+                onReason: (reasonId) => this.#set({ reasonId, note: "" }),
+                onNote: (note) => this.#set({ note }),
+                onRetry: () =>
+                  this.isConnected && this.active ? this.retryReasons?.() : undefined,
+              })
         }
       </div>
       <div slot="footer" class="finish-footer">

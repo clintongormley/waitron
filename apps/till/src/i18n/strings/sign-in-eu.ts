@@ -61,7 +61,7 @@ export const basqueSignInAndShell = {
   "login.loading": "Kargatzen…",
   "login.logged_out_by_other":
     "Beste norbaitek saioa hasi du gailu honetan eta zure saioa amaitu da.",
-  "login.no_staff": "Ez dago langilerik erabilgarri",
+  "login.no_staff": "Ez dago langilerik erabilgarri.",
   "login.not_person": "Ez zara {name}?",
   "login.pick_operator": "Aukeratu zure izena",
   "login.powered_by": "Teknologia",

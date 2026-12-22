@@ -1,4 +1,3 @@
-import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import { html, nothing } from "lit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -19,12 +18,6 @@ export interface ReceiptPrinterNoteState {
   listOpen: boolean;
   read: () => void;
 }
-
-export const printerLoading = (view: FirstReadView) =>
-  html`<div class="first-content-read" role="status" aria-label=${t("login.loading")}>
-    ${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
-    ${firstReadNotice(view, readStateCopy(currentLocale()))}
-  </div>`;
 
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);

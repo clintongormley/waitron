@@ -317,14 +317,6 @@ export const tillTicketViewStyles = css`
     margin: 0 auto var(--wt-space-3);
   }
 
-  .invoice-printer .first-content-read {
-    min-block-size: var(--wt-field-height);
-  }
-
-  .invoice-printer wt-placeholder {
-    block-size: var(--wt-field-height);
-  }
-
   .invoice-printer {
     flex-basis: 100%;
     display: flex;

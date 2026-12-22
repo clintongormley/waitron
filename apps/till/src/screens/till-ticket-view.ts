@@ -23,8 +23,8 @@ import {
   originalEmailEnded,
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
-import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { printerLoading, printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
+import { fieldLoading, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
   deliveryRefusalLine,
@@ -429,7 +429,7 @@ export class TillTicketView extends LitElement {
       ${
         this.invoicePrinterOpen
           ? html`
-              ${this.#firstRead() ? printerLoading(this.#printerRead.view) : nothing}
+              ${this.#firstRead() ? fieldLoading(this.#printerRead.view) : nothing}
               ${
                 this.invoicePrinterReadFailed
                   ? printerReadFailure(

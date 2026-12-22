@@ -7,7 +7,15 @@ their full text.
 
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
-Finish table still shows a refusal and a separate Retry when the reasons fail to load.
+
+**Paid (A2240, Lane H, 22 December 2026).** Keep Back, Open drawer and New sale in place
+when “Print a copy on Bar” appears above them. In
+`apps/till/src/screens/till-ticket-view.ts`, `#renderDocumentPrinter` waits for the printer
+list to identify Bar, and `receiptDesignation()` withholds the copy action while the original
+receipt is queued or printing. Either answer can add a row and move the buttons down 52 px.
+Allow for wrapped printer names and messages of different heights when a printer is missing,
+switched off or could not be read.
+
 Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
 local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
 A missing order keeps its own message.
