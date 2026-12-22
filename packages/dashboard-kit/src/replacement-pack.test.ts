@@ -41,6 +41,7 @@ it.each(["confirmed", "lost", "different"] as const)(
     const send = vi
       .fn()
       .mockResolvedValueOnce(Response.json({ personId: "admin", offerPasskey: false }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(response());
     if (outcome === "confirmed") send.mockResolvedValueOnce(new Response(null, { status: 204 }));
     else
@@ -61,6 +62,11 @@ it.each(["confirmed", "lost", "different"] as const)(
       send.mock.calls.map(([url, init]) => [url, init.method, init.body && JSON.parse(init.body)]),
     ).toEqual([
       [session, "POST", credentials],
+      [
+        session + "/me/fresh-sign-in",
+        "POST",
+        { method: "password", password: credentials.password },
+      ],
       [pack, "POST", { locale: "es", newMasterKey: true }],
       [pack + "/2/received", "POST", { masterKey: "private key" }],
       ...(outcome === "confirmed" ? [] : [[pack, "GET", undefined]]),
@@ -78,4 +84,20 @@ it("leaves other sessions alone when a temporary password opens no session", asy
     code: "password.invalid",
   });
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("ends the session without requesting a pack when fresh sign-in fails", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ personId: "admin", offerPasskey: false }))
+    .mockResolvedValueOnce(Response.json({ error: { code: "password.invalid" } }, { status: 401 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await expect(replacementPack(credentials, "en", origin, send)).rejects.toMatchObject({
+    code: "password.invalid",
+  });
+  expect(send.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+    [session, "POST"],
+    [session + "/me/fresh-sign-in", "POST"],
+    [session, "DELETE"],
+  ]);
 });

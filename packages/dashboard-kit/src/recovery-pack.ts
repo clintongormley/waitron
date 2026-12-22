@@ -126,6 +126,15 @@ export function passwordLogin(
 ) {
   return request<PasswordSignInResult>("/management-api/session", "POST", input);
 }
+export type FreshSignInBody = (
+  | { method: "password"; password: string }
+  | { method: "passkey"; challengeHandle: string; response: unknown }
+) & { totp?: string; recoveryCode?: string };
+
+export function confirmFreshSignIn(request: DashboardRequest, body: FreshSignInBody) {
+  return request<void>("/management-api/session/me/fresh-sign-in", "POST", body);
+}
+
 export function logout(request: DashboardRequest) {
   return request<void>("/management-api/session", "DELETE");
 }

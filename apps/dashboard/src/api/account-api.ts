@@ -1,4 +1,10 @@
-import { passwordLogin, logout, type PasswordSignInResult } from "@waitron/dashboard-kit";
+import {
+  confirmFreshSignIn,
+  type FreshSignInBody,
+  passwordLogin,
+  logout,
+  type PasswordSignInResult,
+} from "@waitron/dashboard-kit";
 import type { DashboardRequest, DownloadedFile, RequestOptions } from "@waitron/dashboard-kit";
 import type { LegalAbout } from "@waitron/shared";
 import { VenueApi, type TradingAdmissionView } from "./venue-api.js";
@@ -72,12 +78,7 @@ export interface PasskeyVerification {
   challengeHandle: string;
   response: unknown;
 }
-/** The shared confirmation body — LOCAL copy of what
- * `apps/server/src/fresh-sign-in.ts` reads. */
-export type FreshSignInBody = (
-  | { method: "password"; password: string }
-  | { method: "passkey"; challengeHandle: string; response: unknown }
-) & { totp?: string; recoveryCode?: string };
+export type { FreshSignInBody } from "@waitron/dashboard-kit";
 
 export class AccountApi extends VenueApi {
   readonly #request: DashboardRequest;
@@ -270,7 +271,7 @@ export class AccountApi extends VenueApi {
     return this.#request<void>("/management-api/session/me/locale", "PUT", { locale: code });
   }
   confirmFreshSignIn(body: FreshSignInBody): Promise<void> {
-    return this.#request("/management-api/session/me/fresh-sign-in", "POST", body);
+    return confirmFreshSignIn(this.#request, body);
   }
   freshSignInPasskeyOptions(): Promise<PasskeyChallenge> {
     return this.#request<PasskeyChallenge>(

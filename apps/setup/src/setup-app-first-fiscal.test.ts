@@ -616,6 +616,23 @@ it("a reload while the box is on its repair page reads the inspection and offers
   expect(requests.filter((r) => r.path.endsWith("/first-setup/resolution"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
+it.each(["reload", "Reconnect"])(
+  "%s before restart waits for the replacement pack when the held setup is complete",
+  async (entry) => {
+    let complete = entry === "reload";
+    const { app, requests } = await reloadHoldingKey((...args) =>
+      ownerStatus({ status: complete ? "complete" : "publication" })(...args),
+    );
+    if (!complete) {
+      const owner = await screen(app, "first-owner");
+      complete = true;
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    }
+    const done = await screen(app, "done");
+    expect(done).toHaveProperty("replacementEmail", initial.venue.admin.email);
+    expect(requests.some((r) => r.path.endsWith("/provision"))).toBe(false);
+  },
+);
 it.each(["activation-started", "committed", "publication"])(
   "a reload after a failed activation draws Start again and Recover from backup, and no Finish setup (%s)",
   async (status) => {

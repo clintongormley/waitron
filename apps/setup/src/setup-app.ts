@@ -1633,8 +1633,16 @@ export class SetupApp extends LitElement {
   async #resumeFirstSession(current: () => boolean): Promise<void> {
     const session = await this.#openFirstSession();
     if (!current()) return;
+    if (this.#resumeCompletedSetup(session)) return;
     if (carriesOn(session)) await this.#carryOnFirstSession(current);
     else this.screen = "first-owner";
+  }
+  #resumeCompletedSetup(session: FirstSetupSession): boolean {
+    const state = session.state;
+    if (state?.status !== "complete") return false;
+    this.replacementEmail = state.venue.admin.email;
+    this.screen = "done";
+    return true;
   }
   async #carryOnFirstSession(current: () => boolean): Promise<void> {
     const state = this.#firstSession!.state!;
@@ -2060,8 +2068,8 @@ export class SetupApp extends LitElement {
         this.firstInspection = inspection;
       }
       if (!this.isConnected || generation !== this.#firstGeneration) return;
-      if (this.replacementEmail && session.state?.status === "complete") this.screen = "done";
-      else if (carriesOn(session))
+      if (this.#resumeCompletedSetup(session)) return;
+      if (carriesOn(session))
         await this.#carryOnFirstSession(
           () => this.isConnected && generation === this.#firstGeneration,
         );

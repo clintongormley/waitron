@@ -1,5 +1,6 @@
 import {
   confirmedPack,
+  confirmFreshSignIn,
   passwordLogin,
   logout,
   makeRecoveryPack,
@@ -19,6 +20,7 @@ export async function replacementPack(
   const login = await passwordLogin(request, credentials);
   if (!login || "changeRequired" in login || !login.personId) throw { code: "password.invalid" };
   try {
+    await confirmFreshSignIn(request, { method: "password", password: credentials.password });
     const made = await makeRecoveryPack(request, { locale, newMasterKey: true });
     const masterKey = made.masterKey;
     if (!masterKey) throw { code: "recovery.pack_invalid" };
