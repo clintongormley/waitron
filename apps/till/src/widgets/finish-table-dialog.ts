@@ -55,6 +55,9 @@ export class TillFinishTableDialog extends LitElement {
     FirstListRead.styles,
     fieldFeedbackStyles,
     css`
+      wt-step-sheet::part(heading) {
+        padding-inline-start: 0;
+      }
       [data-row-choice] {
         background: transparent;
         color: inherit;
@@ -292,7 +295,11 @@ export class TillFinishTableDialog extends LitElement {
       scope.commit(this.#baseline!);
     }
   }
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues): void {
+    if (changed.get("picking") && !this.picking && !changed.has("dishes"))
+      requestAnimationFrame(() =>
+        this.renderRoot.querySelector("[data-row-choice]")?.scrollIntoView({ block: "nearest" }),
+      );
     if (
       this.active &&
       !this.#busy() &&
@@ -455,7 +462,7 @@ export class TillFinishTableDialog extends LitElement {
       );
       return;
     }
-    if (this.picking) {
+    if (this.picking && reason !== "close") {
       this.picking = null;
       return;
     }
@@ -537,8 +544,7 @@ export class TillFinishTableDialog extends LitElement {
       >
         ${
           this.picking === "note"
-            ? html` <p>${t("adjust.reason")} · ${this.#reason()?.name}</p>
-                <p>${t("cancel.few_words")}</p>
+            ? html`<p>${t("cancel.few_words")}</p>
                 ${noteField({
                   note: this.draft.note,
                   busy: locked,
@@ -579,6 +585,7 @@ export class TillFinishTableDialog extends LitElement {
                               chevron
                               .label=${t("adjust.reason")}
                               .value=${this.#reason()?.name ?? ""}
+                              .description=${reasonError ? "" : !this.#reason() ? t("adjust.reason_required") : this.#noteInvalid() ? t("adjust.note_required") : ""}
                             ></wt-menu-row>
                           </button>
                           ${reasonError ? html`<p role="alert" data-reason-error>${reasonError}</p>` : nothing}
@@ -617,13 +624,13 @@ export class TillFinishTableDialog extends LitElement {
       ${trackDialog()}
       modal
       form-layout
-      focus-sheet
+      .focusSheet=${this.picking !== "note"}
       .open=${this.active}
       .busy=${this.approval ? this.busy : this.#busy()}
       .heading=${this.approval ? t("override.title") : this.picking === "reason" ? reasonStepHeading("required") : finishTitle}
       .nameDetail=${title}
-      .backLabel=${this.picking ? t("action.back") : ""}
-      .closeLabel=${this.approval || this.picking ? "" : t("bill_pay.close")}
+      .backLabel=${this.picking === "note" ? `${t("adjust.reason")} · ${this.#reason()?.name}` : this.picking ? t("action.back") : ""}
+      .closeLabel=${this.approval || this.picking === "reason" ? "" : t("bill_pay.close")}
       @wt-step-sheet-back=${() => void this.#close("navigation")}
       @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => void this.#close(event.detail.reason)}
     >

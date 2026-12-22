@@ -66,6 +66,7 @@ type Dialog = LitElement & {
   confirmationLocked: boolean;
   collectPending: boolean;
   refusal: string;
+  refusalField: "reason" | "note" | null;
 };
 usePressClock();
 beforeEach(() => setLocale("en"));
@@ -304,6 +305,50 @@ it("hides unavailable refund choices and says this device cannot refund, without
     },
   ]);
 });
+it("shows what is missing on the Reason row, including after leaving Other blank", async () => {
+  const el = await mount({ defaultReasonId: "other" });
+  const row = () => root(el).querySelector("wt-menu-row")!;
+  expect(row().description).toBe(t("adjust.note_required"));
+  await reason(el, "other");
+  backButton(el).click();
+  await el.updateComplete;
+  expect(row().description).toBe(t("adjust.note_required"));
+  expect(button(el).disabled).toBe(true);
+});
+it("closes Finish from the note step with the close button", async () => {
+  const el = await mount();
+  await reason(el, "other");
+  let closed = false;
+  el.addEventListener("finish-table-close", () => (closed = true));
+  root(el)
+    .querySelector("wt-step-sheet")!
+    .dispatchEvent(new CustomEvent("wt-step-sheet-dismiss", { detail: { reason: "close" } }));
+  await el.updateComplete;
+  expect(closed).toBe(true);
+});
+it("keeps the chosen reason in view below a long order", async () => {
+  const el = await mount({ dishes: Array.from({ length: 20 }, (_, i) => dish(String(i))) });
+  await click(el, "[data-row-choice]");
+  await click(el, '[data-reason="house"]');
+  const row = root(el).querySelector("wt-menu-row")!;
+  expect(row.value).toBe("House");
+  await new Promise(requestAnimationFrame);
+  expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    root(el).querySelector(".finish-footer")!.getBoundingClientRect().top,
+  );
+});
+it("returns from the note to new dishes or a refused reason", async () => {
+  const el = await mount();
+  await reason(el, "other");
+  el.dishes = [dish("flan", "fired")];
+  await el.updateComplete;
+  expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(false);
+  await reason(el, "other");
+  el.refusal = "Reason unavailable";
+  el.refusalField = "reason";
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-reason-error]")?.textContent).toBe(el.refusal);
+});
 it("uses only an explicitly identified offered default reason", async () => {
   const el = await mount({ defaultReasonId: "house" });
   expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");
@@ -311,6 +356,7 @@ it("uses only an explicitly identified offered default reason", async () => {
   el.defaultReasonId = "not-found";
   el.dishes = [dish("flan")];
   await el.updateComplete;
+  expect(root(el).querySelector("wt-menu-row")!.description).toBe(t("adjust.reason_required"));
   expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
   expect(button(el).disabled).toBe(true);
 });
