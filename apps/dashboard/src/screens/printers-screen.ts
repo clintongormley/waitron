@@ -89,15 +89,13 @@ import {
 import {
   emptyPurpose,
   printerPurposeStyles,
-  profileOptions,
-  purposeOptions,
+  PurposeChoices,
   purposeRefusal,
   renderPrinterPurpose,
   samePurpose,
   submittedPurpose,
   validPurpose,
   type PrinterPurpose,
-  type PurposeOptions,
 } from "../widgets/printer-add-purpose.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { PageTestPages } from "../widgets/page-test-pages.js";
@@ -533,8 +531,14 @@ export class PrintersScreen extends LitElement {
   }
   @state() private namingPrinter: DiscoveredPrinter | null = null;
   @state() private printerPurpose = emptyPurpose();
-  @state() private purposeProfiles?: PurposeOptions;
-  @state() private purposeStations?: PurposeOptions;
+  #purposeChoices?: PurposeChoices;
+  readonly #purposeRead = new FirstListRead(
+    this,
+    () =>
+      !!this.namingPrinter &&
+      this.canManageStationPrinters &&
+      !!this.#purposeChoices?.pending(this.printerPurpose),
+  );
   @state() private purposeRefused: Partial<Record<keyof PrinterPurpose | "name", string>> = {};
   readonly #printerNameFeedback = new FormFeedback(this);
   #printerNameScope?: DraftScope<{ name: string; purpose: PrinterPurpose }>;
@@ -560,8 +564,7 @@ export class PrintersScreen extends LitElement {
     this.namingPrinter = device;
     this.printerPurpose = emptyPurpose();
     this.purposeRefused = {};
-    this.purposeProfiles = undefined;
-    this.purposeStations = undefined;
+
     this.#printerNameFeedback.reset();
     this.errorKey = null;
     const key = deviceKey(device);
@@ -582,17 +585,9 @@ export class PrintersScreen extends LitElement {
     });
     this.#printerNameScope = scope;
     this.#printerNameLeave = coordinator;
-    if (this.canManageStationPrinters) {
-      const opening = this.#printerNameOpening;
-      void profileOptions(this.api).then((profiles) => {
-        if (this.#printerNameOpening === opening) this.purposeProfiles = profiles;
-      });
-      void purposeOptions(async () =>
-        (await this.api.listStations()).map(({ id, name }) => ({ value: id, label: name })),
-      ).then((stations) => {
-        if (this.#printerNameOpening === opening) this.purposeStations = stations;
-      });
-    }
+    this.#purposeChoices = this.canManageStationPrinters
+      ? new PurposeChoices(this, this.api, () => this.api.listStations())
+      : undefined;
     void this.#selectPrinterName(this.#printerNameOpening);
   }
 
@@ -4506,12 +4501,12 @@ export class PrintersScreen extends LitElement {
           }}
         ></wt-input>
         ${
-          this.canManageStationPrinters
+          this.canManageStationPrinters && this.#purposeChoices
             ? renderPrinterPurpose({
                 kind: "receipt",
                 value: this.printerPurpose,
-                profiles: this.purposeProfiles,
-                stations: this.purposeStations,
+                choices: this.#purposeChoices,
+                read: this.#purposeRead,
                 disabled: this.submitting,
                 error: this.purposeRefused,
                 change: (field, ids) => {
