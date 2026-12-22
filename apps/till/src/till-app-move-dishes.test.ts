@@ -2113,7 +2113,20 @@ describe("moving dishes into a bill with a whole-bill percentage", () => {
       await flush(el);
       expect(answerButton(el, "keep").textContent!.trim()).toBe(t("discount_check.keep"));
       expect(question(el)!.textContent).toContain(
-        `${t("discount_check.keep")} o descarta els descomptes originals?`,
+        "Vols conservar o descartar els descomptes originals?",
+      );
+    } finally {
+      setLocale("en");
+    }
+  });
+
+  it("asks the question in Galician", async () => {
+    const { el } = await moveToBill2();
+    try {
+      setLocale("gl-ES");
+      await flush(el);
+      expect(question(el)!.textContent).toContain(
+        "Queres manter ou descartar os descontos orixinais?",
       );
     } finally {
       setLocale("en");

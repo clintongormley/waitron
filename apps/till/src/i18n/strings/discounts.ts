@@ -169,7 +169,7 @@ export const catalanDiscounts = {
   "table.original_discounts_title": "Descomptes originals",
   "table.original_discounts_text":
     "Un o més articles de {from} tenen descompte, però {into} ja té un {percent} de descompte en tot el compte.",
-  "table.original_discounts_question": "Conserva o descarta els descomptes originals?",
+  "table.original_discounts_question": "Vols conservar o descartar els descomptes originals?",
   "table.original_discounts_keep": "Conserva",
   "table.original_discounts_discard": "Descarta",
 } satisfies Partial<Record<StringKey, string>>;
@@ -404,7 +404,7 @@ export const galicianDiscounts = {
   "table.original_discounts_title": "Descontos orixinais",
   "table.original_discounts_text":
     "Un ou máis artigos de {from} teñen desconto, pero {into} xa ten un {percent} de desconto en toda a conta.",
-  "table.original_discounts_question": "Mantén ou descarta os descontos orixinais?",
+  "table.original_discounts_question": "Queres manter ou descartar os descontos orixinais?",
   "table.original_discounts_keep": "Mantén",
   "table.original_discounts_discard": "Descarta",
 } satisfies Partial<Record<StringKey, string>>;
