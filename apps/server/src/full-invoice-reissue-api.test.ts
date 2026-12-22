@@ -55,6 +55,7 @@ import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { settleInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
+import type { InvoiceDeliveryStatus } from "./invoice-delivery-status.js";
 import { printOwedTickets } from "./owed-receipts.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
@@ -1545,6 +1546,176 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           { saleId: invoice, printerId: till },
           { saleId: credit, printerId: till },
         ]);
+      });
+
+      it("prints the credit with it when both emails still wait, and sends neither", async () => {
+        const app = mailingApp();
+        const { till, ...documents } = await unsent(app);
+        const waiting = ok(await email(app, deliveries(documents.invoice)));
+        tillPrintsOn(till);
+        const path = `${deliveries(documents.invoice)}/${String(waiting.id)}/to-receipt`;
+        ok(await post(path, { requestKey: randomUUID() }, app));
+
+        expect(jobsFor(documents.invoice, documents.credit)).toEqual([
+          { saleId: documents.invoice, printerId: till },
+          { saleId: documents.credit, printerId: till },
+        ]);
+        for (const saleId of [documents.invoice, documents.credit])
+          expect(
+            venue.db.all(sql`select d.status, d.failure_code as code, m.status as mail
+              from invoice_deliveries d join outgoing_mail m on m.dedupe_key = 'invoice:' || d.id
+              where d.sale_id = ${saleId}`),
+          ).toEqual([{ status: "failed", code: "switched", mail: "cancelled" }]);
+        printed(documents.invoice, documents.credit);
+        await neitherListed(documents);
+      });
+
+      describe("on a till with a receipt printer but none for full invoices", () => {
+        /** The till's profile lists no printer for full invoices, for this test. */
+        const noInvoicePrinter = () => {
+          const [before] = venue.db.all<{ lists: string }>(
+            sql`select printer_lists as lists from device_profiles where id = ${tillProfileId}`,
+          );
+          const set = (lists: string) =>
+            venue.db.run(sql`update device_profiles set printer_lists = ${lists}
+              where id = ${tillProfileId}`);
+          set(JSON.stringify({ ...JSON.parse(before!.lists), invoice: undefined }));
+          onTestFinished(() => {
+            set(before!.lists);
+          });
+        };
+
+        const read = async (saleId: string) =>
+          ok(await send(venue.app, adminCookie, "GET", deliveries(saleId)));
+
+        const markings = (saleId: string) =>
+          venue.db
+            .all<{ copy: number }>(
+              sql`select receipt_copy as copy from print_jobs where sale_id = ${saleId} order by rowid`,
+            )
+            .map(({ copy }) => (copy === 1 ? "copy" : "original"));
+
+        const reprint = (saleId: string) => post(`/api/transactions/${saleId}/reprint`, {});
+
+        async function unsentHere(app = venue.app) {
+          const { till, ...documents } = await unsent(app);
+          tillPrintsOn(till);
+          noInvoicePrinter();
+          return { ...documents, till };
+        }
+
+        /** Print again as the till sends it: to the printer the status offers, else as a copy. */
+        const PRESSES: [route: string, press: (saleId: string) => ReturnType<typeof reprint>][] = [
+          [
+            "the printer its status offers",
+            async (saleId) => {
+              const { actions } = (await read(saleId)) as unknown as InvoiceDeliveryStatus;
+              return print(saleId, actions.print!.printers[0]!.id);
+            },
+          ],
+          ["the reprint route", reprint],
+        ];
+
+        it("offers the receipt printer until its original has gone out", async () => {
+          const { till, ...documents } = await unsentHere();
+          const [printer] = venue.db.all<{ name: string }>(
+            sql`select name from printers where id = ${till}`,
+          );
+          expect(await read(documents.invoice)).toMatchObject({
+            actions: {
+              print: {
+                printers: [{ id: till, name: printer!.name, kind: "receipt" }],
+                designation: "original",
+              },
+            },
+          });
+          ok(await reprint(documents.invoice));
+          printed(documents.invoice);
+          expect(await read(documents.invoice)).toMatchObject({ actions: { print: null } });
+        });
+
+        it.each(PRESSES)(
+          "prints both once as originals by %s, clearing both alerts, then a marked copy",
+          async (_, press) => {
+            const { till, ...documents } = await unsentHere();
+            await bothListed(documents);
+            ok(await press(documents.invoice));
+
+            expect(jobsFor(documents.invoice, documents.credit)).toEqual([
+              { saleId: documents.invoice, printerId: till },
+              { saleId: documents.credit, printerId: till },
+            ]);
+            expect(markings(documents.invoice)).toEqual(["original"]);
+            expect(markings(documents.credit)).toEqual(["original"]);
+            printed(documents.invoice, documents.credit);
+            await neitherListed(documents);
+
+            ok(await reprint(documents.invoice));
+            expect(markings(documents.invoice)).toEqual(["original", "copy"]);
+            expect(markings(documents.credit)).toEqual(["original"]);
+          },
+        );
+
+        it("prints one already emailed as a copy", async () => {
+          const app = mailingApp();
+          const { invoice, credit } = await unsentHere(app);
+          ok(await email(app, deliveries(invoice)));
+          await mailEnds("sent", invoice, credit);
+          expect(await read(invoice)).toMatchObject({ actions: { print: null } });
+          ok(await reprint(invoice));
+
+          expect(markings(invoice)).toEqual(["copy"]);
+          expect(markings(credit)).toEqual([]);
+        });
+
+        it("resends on the receipt printer a print that gave up there", async () => {
+          const { till, ...documents } = await unsentHere();
+          ok(await print(documents.invoice, till));
+          gaveUp(documents.invoice);
+          venue.db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
+            where sale_id = ${documents.invoice}`);
+          ok(await post(`/api/transactions/${documents.invoice}/receipt-print/retry`, {}));
+
+          expect(jobsFor(documents.invoice)).toHaveLength(2);
+        });
+
+        it("changes nothing for the full invoice Change customer files, made from no receipt", async () => {
+          const till = receiptPrinterId();
+          tillPrintsOn(null);
+          const sold = await fixture.fullInvoice(venue, { cash: "37.00" });
+          const moved = await moveTo({ venue }, sold.saleId);
+          tillPrintsOn(till);
+          noInvoicePrinter();
+
+          expect(await read(moved)).toMatchObject({ actions: { print: null } });
+          expect(await print(moved, till)).toMatchObject({
+            status: 409,
+            json: { code: "invoice_delivery.printer_invalid" },
+          });
+          expect(await reprint(moved)).toMatchObject({
+            status: 409,
+            json: { code: "invoice_delivery.receipt_invalid" },
+          });
+          expect(jobsFor(moved)).toEqual([]);
+        });
+
+        it("refuses every print to a till that may not print, queueing nothing", async () => {
+          const { till, ...documents } = await unsentHere();
+          await mayPrintReceipts(false);
+          onTestFinished(() => mayPrintReceipts(true));
+
+          expect(await read(documents.invoice)).toMatchObject({ actions: { print: null } });
+          for (const answer of [
+            await print(documents.invoice, till),
+            await reprint(documents.invoice),
+          ])
+            expect(answer).toMatchObject({
+              status: 403,
+              json: { code: "device.forbidden_action" },
+            });
+          expect(jobsFor(documents.invoice, documents.credit)).toEqual([]);
+          await bothListed(documents);
+        });
       });
 
       it("prints the credit no second time while its first print waits", async () => {

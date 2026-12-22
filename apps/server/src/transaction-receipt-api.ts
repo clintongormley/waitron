@@ -21,7 +21,7 @@ import {
   assertMayEmailDocument,
   type DeviceBinding,
 } from "./device-session.js";
-import { readOfferedPrinters } from "./document-printer-offers.js";
+import { readInvoicePrinterChoices, readOfferedPrinters } from "./document-printer-offers.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { Logger } from "./logger.js";
 import {
@@ -35,7 +35,7 @@ import {
   retryEmailDelivery,
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
-import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { readInvoiceDeliveryState, type PrinterOffer } from "./invoice-delivery-status.js";
 import { isUndeliveredAdvance, owesUndeliveredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -50,11 +50,12 @@ import {
   saleReceiptLayout,
   type DevicePrinter,
 } from "./receipt-print.js";
-import { printOwedCredit } from "./reissue-credit-delivery.js";
+import { owesInvoiceMadeFromReceipt, printOwedCredit } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
+import type { OriginConfig } from "./trading-context.js";
 import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-session.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { correctionSaleOf } from "./sale-payments.js";
@@ -169,10 +170,7 @@ export function mountTransactionReceiptApi(
         : false,
       includeInvoiceRecipientEmail: options.includeInvoiceRecipientEmail,
       testPages: deps.testPages,
-      printers: async () => {
-        const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
-        return printer === undefined ? [] : [printer];
-      },
+      printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     });
     if (state === null) throw new AppError("invoice_delivery.full_invoice_required", {});
     return state;
@@ -305,10 +303,7 @@ export function mountTransactionReceiptApi(
           tx,
           { backend: deps.backend, cfg },
           await orderlessSale(tx, session, id),
-          async () => {
-            const printer = await resolveInvoicePrinter(tx, cfg.origin);
-            return printer === undefined ? [] : [printer];
-          },
+          invoicePrinterOffer(tx, cfg),
           c.req.param("deliveryId"),
           { requestKey, personId: session.personId },
         ),
@@ -389,10 +384,7 @@ export function mountTransactionReceiptApi(
             },
           },
           sale,
-          async () => {
-            const printer = await resolveInvoicePrinter(tx, cfg.origin);
-            return printer === undefined ? [] : [printer];
-          },
+          invoicePrinterOffer(tx, cfg),
           { requestKey, printerId, personId: session.personId },
         );
       });
@@ -487,7 +479,8 @@ export function mountTransactionReceiptApi(
           copy = job;
         } else if (
           ticket.corrects?.replacement === true ||
-          (await owesUndeliveredAdvance(tx, id))
+          (await owesUndeliveredAdvance(tx, id)) ||
+          (await owesInvoiceMadeFromReceipt(tx, id))
         ) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,
@@ -496,7 +489,10 @@ export function mountTransactionReceiptApi(
           });
           if (original === "not_queued") return;
           if (original !== "exists") {
-            if (!original.receiptCopy) return;
+            if (!original.receiptCopy) {
+              await printOwedCredit(tx, deps, id, session.personId, printer);
+              return;
+            }
             copy = original;
           }
         }
@@ -509,6 +505,21 @@ export function mountTransactionReceiptApi(
       return c.body(null, 200);
     }),
   );
+}
+
+/**
+ * The printer `cfg`'s device prints full invoices on; when it has none, its receipt printer for a
+ * full invoice made from a receipt, while that invoice's original has not gone out.
+ */
+function invoicePrinterOffer(tx: Transaction, cfg: OriginConfig): PrinterOffer {
+  return async ({ id }) => {
+    const printer = await resolveInvoicePrinter(tx, cfg.origin);
+    if (printer !== undefined) return [printer];
+    if (!(await owesInvoiceMadeFromReceipt(tx, id))) return [];
+    return (await readInvoicePrinterChoices(tx, cfg.origin))
+      .filter(({ own }) => own === "receipt")
+      .map(({ id, name, kind }) => ({ id, name, kind }));
+  };
 }
 
 /**

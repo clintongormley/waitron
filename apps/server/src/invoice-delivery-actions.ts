@@ -37,7 +37,11 @@ import {
   resolveReceiptPrinter,
   saleReceiptLayout,
 } from "./receipt-print.js";
-import { emailOwedCredit, printOwedCredit } from "./reissue-credit-delivery.js";
+import {
+  emailOwedCredit,
+  endWaitingCreditEmail,
+  printOwedCredit,
+} from "./reissue-credit-delivery.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -233,7 +237,7 @@ export async function retryEmailDelivery(
  * transaction: the attempt ends `switched` before the receipt is reserved, because a reservation is
  * refused while another attempt is active. A receipt original a print request sent is resent only
  * to a printer `offer` still gives. A credit owed with the invoice prints on the device's receipt
- * printer.
+ * printer; when an email is replaced, so does one whose own email nothing has claimed.
  */
 export async function switchToReceipt(
   tx: Transaction,
@@ -293,8 +297,10 @@ export async function switchToReceipt(
     )
     .returning({ printJobId: invoiceDeliveries.printJobId });
   if (switched.length === 0) throw new AppError("invoice_delivery.active", {});
-  if (attempt.medium === "email") await cancelMail(tx, `invoice:${deliveryId}`);
-  else await endA4PrintJobs(tx, switched, "switched");
+  if (attempt.medium === "email") {
+    await cancelMail(tx, `invoice:${deliveryId}`);
+    await endWaitingCreditEmail(tx, sale.id);
+  } else await endA4PrintJobs(tx, switched, "switched");
   if (receipt.status === "not_queued") {
     const ticket =
       sale.workingOrderId === null
