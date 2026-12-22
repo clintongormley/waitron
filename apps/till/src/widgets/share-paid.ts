@@ -102,6 +102,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const pendingRow = last.state === "card" && paid.result === nothing;
   const atReader = pendingRow || paid.result !== nothing;
   return html`<till-paid-screen
+    data-share-paid
     ${ref(focusOnArrival)}
     .backLabel=${paid.back ? t("action.pay") : paid.place}
     .back=${paid.back}

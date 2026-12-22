@@ -385,7 +385,9 @@ export class BillPaymentChecks {
     const balance = await this.host.payResults.rereadBillPaying(id, now.billId);
     if (
       now.found &&
-      (changedInvoice || refusal.code === "working_order.not_open") &&
+      (changedInvoice ||
+        refusal.code === "working_order.not_open" ||
+        refusal.code === "bill.nothing_outstanding") &&
       this.actions.billPayingNow(id)
     )
       await this.host.refreshCollection(now.billId, id);

@@ -706,7 +706,10 @@ export class FoundBillOpening {
         h.setErrorKey("held.stale");
         return;
       }
-      if (row.state === "paid-not-handed-over") return await showPaid();
+      if (row.state === "paid-not-handed-over") {
+        if (await collection.checkClosedPayment(h, workingOrderId, current)) return;
+        return await showPaid();
+      }
       if (row.orderStatus === "placed" && !h.paymentSent(row.workingOrderId) && h.paymentsPaused())
         return;
       await h.leave().coordinator.request({

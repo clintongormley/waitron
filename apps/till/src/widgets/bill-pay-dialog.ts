@@ -803,9 +803,8 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#afterTaken = null;
     this.#startAgain();
-    if (taken?.pending !== undefined && this.#widePending) this.chosenWay = "whole";
-    const phoneNext =
-      this.handheld && !(this.foundBill && this.#takenWay === "share" && taken?.pending);
+    if (taken?.pending !== undefined && this.#payEntry.pendingOnPay) this.chosenWay = "whole";
+    const phoneNext = this.handheld && !this.#payEntry.pendingOnPay;
     if (taken !== null && (phoneNext || (this.#splitsOnScreen && taken.pending === undefined)))
       this.#offerNext(taken);
     else if (taken !== null) this.#run.end();
@@ -891,10 +890,6 @@ export class TillBillPayDialog extends LitElement {
     button?.shadowRoot?.querySelector("button")?.focus();
   }
 
-  get #widePending(): boolean {
-    return this.quiet && !this.counter && !this.handheld && this.taken?.pending !== undefined;
-  }
-
   get #opening(): boolean {
     return (
       (this.quiet || (this.unpaidPark && this.amountStep === "amount")) &&
@@ -905,7 +900,7 @@ export class TillBillPayDialog extends LitElement {
       !this.nextOffered &&
       !this.confirmationLocked &&
       (this.taken === null ||
-        this.#widePending ||
+        this.#payEntry.pendingOnPay ||
         this.#afterTaken === "editing" ||
         (this.#afterTaken === "next" &&
           (this.#splitsOnScreen || paidContribution(this.balance, this.taken) !== undefined))) &&
@@ -1051,7 +1046,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #openAmount(value = ""): void {
-    if (this.#widePending) this.#afterTaken = "editing";
+    if (this.#payEntry.pendingOnPay) this.#afterTaken = "editing";
     if (!this.unpaidPark) this.#chooseWay("contribution");
     this.#feedback.attempted = false;
     this.typedAmountValue = value;

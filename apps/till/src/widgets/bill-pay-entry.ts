@@ -111,6 +111,14 @@ export class BillPayEntry {
     );
   }
 
+  get pendingOnPay(): boolean {
+    return (
+      this.pay.quiet &&
+      (this.pay.foundBill || (!this.pay.counter && !this.pay.handheld)) &&
+      this.pay.taken?.pending !== undefined
+    );
+  }
+
   countedPaid() {
     const pay = this.pay;
     if (!countedPaid(pay.balance) || !pay.checkPending) return null;
@@ -283,6 +291,17 @@ export class BillPayEntry {
         })
       : "";
     const waiting = replacement ? undefined : heldRemainder(this.pay.balance);
+    if (this.pay.foundBill && this.pay.taken?.pending && !waiting && !replacement)
+      return quietPay({
+        title: t("action.pay"),
+        subtitle: this.pay.billName,
+        back: this.pay.openingBack || t("action.back"),
+        wrapBack: true,
+        close: () => this.opts.requestClose(),
+        amount: this.opts.money(this.pay.taken.pending),
+        body: html`${this.payments()}`,
+        actions: this.#footLine(feedback || t("deferred_close.payment_unconfirmed")),
+      });
     const unavailable = waiting ? t("deferred_close.payment_unconfirmed") : "";
     const barred = waiting
       ? { unavailable, disabled: false, run: () => this.opts.feedback().dismiss("refusal") }

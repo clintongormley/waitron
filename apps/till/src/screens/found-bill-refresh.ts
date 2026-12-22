@@ -59,12 +59,19 @@ export async function handleOpeningError(
   error: unknown,
   current: () => boolean,
 ) {
-  if (
-    isOrderGone(error) &&
-    (h.paymentChecks().billPaymentHeld(id) || h.unknownCardOutcome.get(id)?.windowSubmissionId)
-  ) {
-    if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
-  } else h.setErrorKey(heldOrderLoadRefusal(error));
+  if (!isOrderGone(error) || !(await checkClosedPayment(h, id, current)))
+    h.setErrorKey(heldOrderLoadRefusal(error));
+}
+
+export async function checkClosedPayment(
+  h: FoundBillOpeningHost,
+  id: string,
+  current: () => boolean,
+) {
+  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
+    return false;
+  if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
+  return true;
 }
 
 async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
@@ -73,7 +80,11 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
   const held = checks.billPaymentHeld(id);
   const readerKey = host.unknownCardOutcome.get(id)?.windowSubmissionId;
   let warning: StringKey | undefined;
-  if (held || (readerKey && !failed)) {
+  const paying = checks.billPaying;
+  const refusal = paying?.found && paying.billId === id ? paying.refusal : null;
+  if (refusal?.code === "working_order.not_open" || refusal?.code === "bill.nothing_outstanding")
+    warning = owedChangedWords({ method: refusal.manualCard ? "card" : "cash" });
+  else if (held || (readerKey && !failed)) {
     if (failed || checks.billPaymentSending(id)) return false;
     const api = host.api();
     const balance = await readRefundBalance(api, id);
@@ -83,11 +94,7 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
     if (answer !== "recorded") warning = answer;
   }
   const open = checks.billPaying;
-  if (open?.found && open.billId === id) {
-    host.closeBillPaying();
-    if (open.refusal?.code === "working_order.not_open")
-      warning ??= owedChangedWords({ method: open.refusal.manualCard ? "card" : "cash" });
-  }
+  if (open?.found && open.billId === id) host.closeBillPaying();
   if (warning) host.setErrorKey(warning);
   else if (failed) host.setErrorKey("held.open_failed");
   if (failed) return true;
