@@ -390,11 +390,17 @@ before sending it again.
 ## Print from dashboard Orders {#dashboard-documents}
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. Other invoice
-alerts have no button: when one says the invoice has not reached its customer, open it in **Find a
+alerts have no button, and neither does one for a full invoice made from a receipt or issued with
+**Issue new invoice**: when one says the invoice has not reached its customer, open it in **Find a
 bill or receipt** on a till to print it or send it by email. A receipt has an alert too when its email failed or
 may not have arrived, when the device that closed the bill had no way to print it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
-business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it. An alert for a receipt correction, a replacement
+business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
+A booking payment's receipt or full invoice, and the correction that **No-show** or **Cancel** issues
+for it, have an alert too when they could not print or are waiting for a printer that is switched off.
+For the payment, **Go to Orders** opens it, where you can print it. A full invoice, or its correction,
+that is waiting for a switched-off printer prints once you switch that printer back on.
+An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
 a bill or receipt** on a till to print it. Each alert goes once its document prints.
 
@@ -421,6 +427,7 @@ If you can open **Invoices**, select an invoice number in **View details** to pr
 over the Invoices list for its issue date. You can also open the number in a new tab.
 
 For a document later, open **Orders** in the dashboard and choose **Print…** on the bill.
+For a booking's payment, click its row and choose **Print…** in **View details**.
 For a full invoice, choose **Receipt** for receipt paper or **Invoice** for the mixed printer list;
 both keep the recorded invoice and customer. A simplified invoice opens its receipt printers directly.
 Wait for any queued original on A4 or by email to finish before choosing Receipt for a full invoice.

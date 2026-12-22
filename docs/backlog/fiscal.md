@@ -24,8 +24,11 @@ Neither printed nor listed on a device that cannot print: a bill closed as a def
 (`apps/server/src/bill-advances.ts`). Nor is a paid or
 0.00 bill's receipt listed when its print gave up and it is more than a day old, or when its
 printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's correction
-or cancellation receipt listed or printed again when its print gave up, while a
-receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
+or cancellation receipt that a till files listed or printed again when its print gave up, while a
+receipt's credit is printed again for a day but never listed. A booking's correction is listed then,
+but the 10-minute retry does not print it again (`stillOwed`, `apps/server/src/owed-receipts.ts`).
+Accepted (watcher, 2026-12-22 01:26): a booking's full invoice waiting at a switched-off printer is
+listed, but cannot be printed elsewhere or emailed until that printer is switched on or deleted. The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
 A reopened bill that closes by itself when it can neither email nor print lists its correction as not
 delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).

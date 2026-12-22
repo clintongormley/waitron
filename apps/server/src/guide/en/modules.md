@@ -98,7 +98,7 @@ cash, and Waitron corrects the payment's receipt or invoice to zero straight awa
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
 ([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
-sent, and it is in **Find a bill or receipt** on the till,
+sent: the dashboard has an alert for it, and it is in **Find a bill or receipt** on the till,
 where you can print it or email an invoice correction
 ([Find a bill or receipt](table-service.md#find-a-bill)).
 

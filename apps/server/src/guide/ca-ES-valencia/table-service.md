@@ -384,11 +384,17 @@ abans de tornar-la a enviar.
 ## Imprimix des de Comandes del tauler {#dashboard-documents}
 
 Des de l’avís d’entrega d’una factura completa, tria **Ves a Comandes** per a obrir eixa factura. Els altres avisos
-de factura no tenen botó: quan un diu que la factura no ha arribat al client, obri-la en **Busca un
+de factura no tenen botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa amb **Emet la
+factura nova**: quan un diu que la factura no ha arribat al client, obri-la en **Busca un
 compte o tiquet** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
 pot ser que no haja arribat, quan el dispositiu que va tancar el compte no tenia manera d’imprimir-lo, quan la impressora
 no ha pogut imprimir el tiquet d’un compte que ha quedat sense pagar, o quan no s’ha imprés el tiquet d’un compte que continuava obert al final de la
-jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo. Un avís d’una correcció de tiquet, una correcció de tiquet
+jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo.
+El tiquet o la factura completa del pagament d’una reserva, i la correcció que s’emet quan tries
+**No s’ha presentat** o **Cancel·la**, també tenen un avís si no s’han pogut imprimir o esperen una
+impressora desactivada. Si és el pagament, **Ves a Comandes** l’obri i allí pots imprimir-lo. Una factura
+completa, o la seua correcció, que espera una impressora desactivada s’imprimix quan la tornes a activar.
+Un avís d’una correcció de tiquet, una correcció de tiquet
 per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
 un compte o tiquet** en una caixa per a imprimir-lo. Cada avís desapareix quan s’imprimix el seu document.
 
@@ -415,6 +421,7 @@ Si pots obrir **Factures**, selecciona un número de factura en **Mostra els det
 damunt de la llista de factures de la seua data d’emissió. També pots obrir el número en una pestanya nova.
 
 Per a un document més tard, obri **Comandes** en el tauler i tria **Imprimix…** en el compte.
+Per al pagament d’una reserva, fes clic en la seua fila i tria **Imprimix…** en **Mostra els detalls**.
 Per a una factura completa, tria **Tiquet** per al paper de tiquets o **Factura** per a la llista mixta d’impressores;
 les dos opcions conserven la factura i el client registrats. Una factura simplificada obri directament les seues impressores de tiquets.
 Espera que acabe qualsevol original en cua en A4 o per correu abans de triar Tiquet per a una factura completa.
