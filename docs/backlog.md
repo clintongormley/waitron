@@ -1218,6 +1218,7 @@ The [A1740 plan](superpowers/plans/2026-12-01-a1740-typecheck-split.md#one-pull-
 the main-run timing check for the two typecheck jobs.
 For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mutation-shards).
 For db, Shared, ui-core and ui mutation packing, use their
+For the nightly start and when to undo the change, see [nightly mutation](developers/ci-and-gates.md#mutation-testing-runs-nightly-at-0023-utc).
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete

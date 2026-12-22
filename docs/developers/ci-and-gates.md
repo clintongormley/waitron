@@ -525,7 +525,7 @@ full. The machine-local stall watcher reports failed health workflows for interv
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold
 waiting work and makes no whole-queue health claim; omitted queued runs may contain assigned
-work. The other short inventories are reported without changing work. The general `recover` helper remains manual. [Nightly mutation](#mutation-testing-runs-nightly-at-0500-utc) has its own recovery step.
+work. The other short inventories are reported without changing work. The general `recover` helper remains manual. [Nightly mutation](#mutation-testing-runs-nightly-at-0023-utc) has its own recovery step.
 
 The health reader requests job inventories in pages of 30 and run inventories in pages of 100.
 Each GET attempt has a 15-second limit. A GET is treated as a temporary GitHub fault when it fails
@@ -1315,7 +1315,12 @@ case in `scripts/mutation-shard.test.mjs` requires seven nonempty shards, with t
 grouping ranges and every other source file once except the named fixtures. `scripts/mutation-break-thresholds.test.mjs` imports the CI configuration and
 checks that it preserves the local mutation list and floor while disabling incremental reuse.
 
-### Mutation testing runs nightly at 05:00 UTC
+### Mutation testing runs nightly at 00:23 UTC
+
+[A2258](../superpowers/plans/2026-12-22-a2258-ci-load.md) moves the start earlier to free machines for morning pull requests.
+Check the first night against full CI. Restore 05:00 UTC if mutation is still running at 08:00 Madrid
+or full CI finishes after 05:00 UTC. A scheduled run cancels a manual run still running on main
+with the packages input empty because they share a concurrency group.
 
 Nightly rather than Mondays only (owner, 2026-10-12). The ui, db and ui-core callers in
 `mutation.yml` reuse one shard/aggregate pair in `mutation-sharded.yml`. Each caller supplies its
@@ -1332,7 +1337,7 @@ during it waited a median of 330 s to start (90th percentile 737 s, longest 777 
 run `38257189737`). With no mutation run going, the 69 jobs created from 14:10 to 14:50 waited a
 median of 3 s (longest 188 s), and the 33 from 12:20 to 13:00 a median of 3 s (longest 131 s).
 
-The hour is chosen for that. Over 6 to 11 October the account sat at 20 running jobs for 2.2% of
+That was why we chose 05:00 UTC in October. Over 6 to 11 October the account sat at 20 running jobs for 2.2% of
 the 05:00 UTC hour, the least of any hour, against 24.2% at 11:00 and 23.6% at 19:00; its jobs
 started a median of 3 s after creation (90th percentile 77 s). 03:00 was about as quiet
 (2.5%) but holds image-nightly; stripe-sandbox runs at 04:00 and CodeQL at 01:37. The 2026-10-12
@@ -1349,7 +1354,7 @@ the choice log and compare it with the shard's assigned runner.
 
 Two choices can see the same space. The [controller](https://github.com/waitron-io/waitron-cloud/blob/de15d694d4ec2845ce8402a8168ae78644c8dce4/scripts/disposable-tests/leases.mjs)
 limits new mutation starts across runs to half the usable pool, rounded down (owner, 15 December 2026).
-That leaves room for pull requests even at 05:00 UTC. A shard already sent to the server
+That leaves room for pull requests. A shard already sent to the server
 may wait for its share. On GitHub, overflow shards use 7 groups for ui,
 2 for db and 1 for ui-core per run (A2049). The shard number modulo the caller's
 `max_parallel` selects the group. Each run has two separate groups for short routing
