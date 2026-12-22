@@ -12,6 +12,9 @@ import {
   customerStylePath,
   setMenuVariantsPath,
   dishVariantsEditor,
+  hoursTimesEditor,
+  ownDayAddress,
+  ownQuestionAddress,
 } from "./navigation.js";
 
 class NavigationHost extends LitElement {}
@@ -280,6 +283,32 @@ it("a set menu's variants address survives a round trip", () => {
   expect(url.read(dishVariantsEditor)).toBe("wine/item");
   url.write({ dashboard: "set-menus" }, true);
   expect(location.pathname).toBe(address);
+});
+
+it("a My hours day, its editor and a question survive a round trip", () => {
+  for (const [built, address, day, edit, question] of [
+    [ownDayAddress("a/b"), "/my-hours/day/a%2Fb", "a/b", null, null],
+    [
+      ownDayAddress("a/b", hoursTimesEditor),
+      "/my-hours/day/a%2Fb/edit/times",
+      "a/b",
+      hoursTimesEditor,
+      null,
+    ],
+    [ownQuestionAddress("c/d"), "/my-hours/question/c%2Fd", null, null, "c/d"],
+  ] as const) {
+    expect(built).toBe(address);
+    history.replaceState(null, "", address);
+    const host = new NavigationHost();
+    hosts.push(host);
+    const url = new UrlStateController(host, () => {}, dashboardPath);
+    document.body.append(host);
+    expect(url.read("day")).toBe(day);
+    expect(url.read("hoursEdit")).toBe(edit);
+    expect(url.read("question")).toBe(question);
+    url.write({ dashboard: "my-hours" }, true);
+    expect(location.pathname).toBe(address);
+  }
 });
 
 it("preserves Opening hours zone and All departments URLs", async () => {

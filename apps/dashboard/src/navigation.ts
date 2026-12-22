@@ -113,6 +113,16 @@ export function hoursDayAddress(
   const address = requestId == null ? day : `${day}/request/${encodePathSegment(requestId)}`;
   return edit ? `${address}/edit/${edit}` : address;
 }
+
+export function ownDayAddress(date: string, edit?: typeof hoursTimesEditor): string {
+  const day = `/my-hours/day/${encodePathSegment(date)}`;
+  return edit ? `${day}/edit/${edit}` : day;
+}
+
+export function ownQuestionAddress(questionId: string): string {
+  return `/my-hours/question/${encodePathSegment(questionId)}`;
+}
+
 export function modifierListPath(kind: "extras" | "options", id?: string): string {
   const base = `${dashboardPath.basePath}/${kind}`;
   return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
@@ -225,6 +235,7 @@ export const dashboardPath: UrlPathConfig = {
     sales: { "daily-report": "daily-report", view: "view" },
     staff: { person: "person" },
     hours: { dayPerson: "person", day: "day", request: "request", hoursEdit: "edit", view: "view" },
+    "my-hours": { day: "day", hoursEdit: "edit", question: "question" },
     "time-corrections": { dayPerson: "person", day: "day", request: "request" },
     "access-roles": { role: "role" },
     appearance: { theme: "theme", "theme-rename": "rename" },
