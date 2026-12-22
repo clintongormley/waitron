@@ -2079,7 +2079,10 @@ export class TillApp extends LitElement {
       },
       setBillBalance: (value) => (app.billBalance = value),
       setCaptureWarning: (value) => (app.captureWarning = value),
-      sayLateCard: (payment) => (app.nfcNotice = lateCardNotice(payment)),
+      sayLateCard: (payment, id) => {
+        if (!id || !app.#foundBillPay.reportLate(id, payment, app.renderRoot))
+          app.nfcNotice = lateCardNotice(payment);
+      },
       billPayingNow: (...args) => app.#billPayingNow(...args),
       hasLeftOrder: (...args) => app.#tableChecks.hasLeftOrder(...args),
       rereadPayingOrder: (...args) => app.#paymentChecks.rereadPayingOrder(...args),

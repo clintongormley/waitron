@@ -87,7 +87,7 @@ interface PaymentHost {
   billGone: BillNotice | null;
   setBillBalance(value: BillBalance): void;
   setCaptureWarning(value: CaptureWarning | null): void;
-  sayLateCard(payment: BillPaymentView): void;
+  sayLateCard(payment: BillPaymentView, billId?: string): void;
   paymentsOut: Map<string, BillPaymentInFlight>;
   unansweredPayments: Map<string, PendingBillPayment>;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
@@ -351,10 +351,9 @@ export class BillPaymentResults {
       if (payment.state === "pending") return;
       checkedWindowCard(this.app.unknownCardOutcome, billId, result);
       if (balance.status === "settled") void this.app.printOwedReceipt(billId);
-      if (original.visit === this.app.placement().operatorSession()) {
-        this.app.sayLateCard(payment);
-        await this.app.rereadPayingOrder(original, balance);
-      }
+      await this.app.rereadPayingOrder(original, balance);
+      if (original.visit === this.app.placement().operatorSession() && api === this.app.api())
+        this.app.sayLateCard(payment, billId);
       return;
     }
     if (

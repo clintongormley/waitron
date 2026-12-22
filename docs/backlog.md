@@ -490,6 +490,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). [Print agent setup](superpowers/plans/2026-12-20-a2126-print-refusals.md). Part 4 still needs a placement for a refused tax-office file save. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
+  In **Find a bill**, move the remaining errors above the list header into the floating box. A2229 covers late card declines.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment

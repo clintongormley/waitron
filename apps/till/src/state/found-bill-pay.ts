@@ -1,3 +1,5 @@
+import { codeMessage } from "../i18n/codes.js";
+import { lateCardNotice } from "./paid-settlement.js";
 import { t } from "../i18n/t.js";
 import type { BillPaymentView } from "../api/payments-api.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -209,10 +211,22 @@ export class FoundBillPay {
     });
   }
 
+  reportLate(id: string, payment: BillPaymentView, root: ParentNode): boolean {
+    const { message, tone } = lateCardNotice(payment);
+    if (root.querySelector("till-find-bill-dialog")?.bill?.workingOrderId === id) {
+      this.host.setWindowError({ received: tone === "info", cardNotice: message });
+      return true;
+    }
+    const page = root.querySelector("till-find-bill-screen");
+    if (!page || tone === "info") return false;
+    page.cardDecline = message;
+    return true;
+  }
+
   reconcileWindow(
     id: number,
     marks: Map<string, CardOutcomeMark>,
-    close: (settled: boolean, key?: string) => void,
+    close: (settled: boolean, payment?: BillPaymentView) => void,
   ): void {
     const pay = this.host.billPaying();
     const row = this.host.collectionBill();
@@ -228,22 +242,34 @@ export class FoundBillPay {
       return;
     marks.delete(billId);
     if (balance.status !== "settled" && balance.outstanding === row.stillOwed) return;
-    close(balance.status === "settled", mark.windowSubmissionId);
+    const payment = balance.payments.find((p) => p.submissionId === mark.windowSubmissionId);
+    close(balance.status === "settled", payment);
     this.host.paidLate(billId);
     if (balance.status !== "settled")
-      void this.#reopenChanged(billId, row.stillOwed, this.host.session());
+      void this.#reopenChanged(billId, row.stillOwed, this.host.session(), payment);
   }
 
   /** Opens `billId` again for what it owes and, when it owes another amount than `owed`, says that
    * the bill changed on the window, or on the part payment that opens in its place unless that
    * already shows a refusal. */
-  async #reopenChanged(billId: string, owed: string, session: number): Promise<void> {
+  async #reopenChanged(
+    billId: string,
+    owed: string,
+    session: number,
+    payment?: BillPaymentView,
+  ): Promise<void> {
     const { host } = this;
     await host.reopen(billId);
     if (session !== host.session()) return;
     const bill = host.collectionBill();
-    if (bill?.workingOrderId === billId && bill.stillOwed !== owed) host.setWindowError(CHANGED);
-    else this.#sayChangedOnPart(billId, owed);
+    if (bill?.workingOrderId === billId && bill.stillOwed !== owed) {
+      if (!payment || payment.state === "received") host.setWindowError(CHANGED);
+      else
+        host.setWindowError({
+          received: false,
+          cardNotice: lateCardNotice(payment).message + " " + codeMessage(CHANGED.code),
+        });
+    } else this.#sayChangedOnPart(billId, owed);
   }
 
   #sayChangedOnPart(billId: string, owed: string, said: PayRefusal | null = null): void {

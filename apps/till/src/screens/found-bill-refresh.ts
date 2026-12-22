@@ -1,3 +1,5 @@
+import { lateCardNotice } from "../state/paid-settlement.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
@@ -76,6 +78,11 @@ export async function checkClosedPayment(
   return true;
 }
 
+function showDecline(host: FoundBillOpeningHost, payment: BillPaymentView) {
+  const page = host.renderRoot().querySelector("till-find-bill-screen");
+  if (page) page.cardDecline = lateCardNotice(payment).message;
+}
+
 async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed: boolean) {
   const checks = host.paymentChecks();
   const session = host.operatorSession();
@@ -93,7 +100,10 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
     if (session !== host.operatorSession() || api !== host.api()) return false;
     const answer = checks.answeredBy(id, balance, readerKey);
     if (answer === "waiting") return false;
-    if (answer !== "recorded") warning = answer;
+    const card = balance?.payments.find((p) => p.submissionId === readerKey);
+    if (card && (answer === "bill_pay.card_declined" || answer === "bill_pay.payment_failed"))
+      showDecline(host, card);
+    else if (answer !== "recorded") warning = answer;
   }
   const open = checks.billPaying;
   if (open?.found && open.billId === id) host.closeBillPaying();
@@ -137,10 +147,8 @@ export function openFoundPay(
   if (current?.billId === billId && current.session === h.operatorSession())
     void openBillPay(h, current.row, current.session, true).then((opened) => {
       if (opened && current === opening.observation && current.session === h.operatorSession())
-        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, key) => {
-          const checks = h.paymentChecks();
-          const answer = checks.answeredBy(billId, checks.billPaying?.balance ?? undefined, key);
-          if (answer !== "recorded" && answer !== "waiting") h.setErrorKey(answer);
+        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, payment) => {
+          if (settled && payment && payment.state !== "received") showDecline(h, payment);
           h.closeBillPaying();
           if (settled) void h.documentDelivery().printOwedReceipt(billId);
         });

@@ -1710,7 +1710,10 @@ it.each(["failed", "received"] as const)(
     emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
 
     await vi.waitFor(() => expect(windowOf(el)?.bill?.stillOwed).toBe("32.00"));
-    await vi.waitFor(() => expect(windowLine(el)).toBe(codeMessage("bill.allocation_changed")));
+    await vi.waitFor(() =>
+      expect(windowLine(el)).toContain(codeMessage("bill.allocation_changed")),
+    );
+    if (state === "failed") expect(windowLine(el)).toContain(earlierDecline());
     expect((await openCollectionPay(el)).refusal).toBeNull();
   },
 );
@@ -4593,10 +4596,7 @@ it.each([
       .poll(() => api.printReceipt)
       .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
     await expect.poll(() => openBills(el)).toEqual([]);
-    if (state !== "received")
-      expect(appText(el)).toContain(
-        t(state === "failed" ? "bill_pay.payment_failed" : "bill_pay.card_declined"),
-      );
+    if (state !== "received") await expectLateDecline(el);
   },
 );
 
@@ -4812,9 +4812,7 @@ it.each(["declined", "failed"] as const)(
     emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52", check: true });
     await expect.poll(() => windowOf(el)).toBeNull();
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
-    expect(appText(el)).toContain(
-      t(state === "failed" ? "bill_pay.payment_failed" : "bill_pay.card_declined"),
-    );
+    await expectLateDecline(el);
   },
 );
 
@@ -4895,3 +4893,32 @@ it("the next person sees €32 left when the previous person's €20 arrives lat
   await expect.poll(() => windowOf(el)?.bill?.stillOwed).toBe("32.00");
   expect(ticket(el)).toBeNull();
 });
+
+const earlierDecline = () => t("bill_pay.late_not_charged").replace("{amount}", money("52.00"));
+
+async function expectLateDecline(el: TillApp) {
+  const box = () => pageOf(el)?.querySelector("wt-banner[variant=floating-dismissible]");
+  await expect.poll(() => box()?.textContent).toContain(earlierDecline());
+  expect(box()!.getBoundingClientRect().bottom).toBeLessThan(innerHeight);
+  emit(box()!, "wt-close");
+  await expect.poll(box).toBeNull();
+}
+
+it.each([true, false])(
+  "Back during Check again reports the earlier decline (window open %s)",
+  async (windowOpen) => {
+    const reply = deferred<Response>();
+    const { el, api, posts } = await readerTimedOut(false, () => reply.promise);
+    inDialog(el, "[data-quiet-pay-card]")!.click();
+    await expect.poll(() => posts).toHaveLength(2);
+    await closeBillPay(el);
+    if (!windowOpen) await closeWindow(el);
+    vi.mocked(api.getFindBill).mockResolvedValue(found);
+    const payment = { ...timeoutFor(posts).payment, state: "declined" as const };
+    const balance = { ...owing, payments: [payment] };
+    vi.mocked(api.getBillBalance).mockResolvedValue(balance);
+    reply.resolve(json({ outcome: "declined", payment, balance }));
+    if (windowOpen) await expect.poll(() => windowLine(el)).toContain(earlierDecline());
+    else await expectLateDecline(el);
+  },
+);
