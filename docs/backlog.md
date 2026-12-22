@@ -599,10 +599,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   own booking system, including online booking (A1013), works first. Without it, a venue taking
   bookings in both places can double-book a table. Not started.
 
-- **Loose ends left by service Task 5 (#750, kitchen, pass and table screen by group).**
-  If the pass marks a group Ready, the box refuses a Serve request from the previous table view.
-  [Detail](backlog/kitchen.md#task-5-750-kitchen-pass-and-table-screen-by-group-printing-problems)
-
 - **Loose ends left by service Task 11 (#916, cancellations, comps and discounts; B11a–B11g).**
   Cancelling a waiting dish on a paid bill moved to the counter remains part of unified refunds.
   [Detail](backlog/till.md#task-11-916-cancellations-comps-and-discounts-b11ab11g)
