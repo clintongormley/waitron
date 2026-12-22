@@ -1045,6 +1045,11 @@ What each element sends, and what its code does not show at a glance:
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.
+  When Setup loses the reply containing the pack, [`replacementPack`](../../packages/dashboard-kit/src/replacement-pack.ts)
+  takes the administrator’s email, a fresh password and the cover language. It returns the confirmed
+  key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
+  The screen owns the URL. Call `signOut` after rendering the key, even if the screen closed before
+  it could render. If sign-out fails, keep the key visible and retry only `signOut`.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and
@@ -2105,7 +2110,7 @@ meaning, otherwise the icon is decorative.
 
 ### Check the time
 
-Use `wt-box-time-dialog` with `locale`, `open` and a `view`. An asking view supplies both epoch readings, the host’s decision about whether they differ, and any refusal or pending action. In an asking view, `checkAgain` gives the device-correction step a way to refresh the readings. Listen for `wt-box-time-action` and read `detail.action`. The host checks authority and sends clock requests. Set `required` to remove dismissal and `seconds` to display seconds in both readings. Pass `timeZone` when the readings should use the venue’s zone, as in Setup. Restore slots its language links into the window heading. Setup uses the same slot for its language chooser.
+Use `wt-box-time-dialog` with `locale`, `open` and a `view`. Use the `waiting` view with the wait message in the default slot. Close sends `close` unless you set `required`. For a developer box with only its own reading, omit `deviceAt` and set `differs` to false. Otherwise an asking view supplies both epoch readings, the host’s decision about whether they differ, and any refusal or pending action. In an asking view, `checkAgain` gives the device-correction step a way to refresh the readings. Listen for `wt-box-time-action` and read `detail.action`. The host checks authority and sends clock requests. Set `required` to remove dismissal and `seconds` to display seconds in both readings. Pass `timeZone` when the readings should use the venue’s zone, as in Setup. Restore slots its language links into the window heading. Setup uses the same slot for its language chooser.
 
 ### Accessible names (`wt-button`, `wt-dialog`, `wt-input`, `wt-combobox`)
 
@@ -3187,6 +3192,8 @@ pages"). `wt-input` and `wt-switch` are the reference implementations.
 Custom events are named `wt-*` and carry data in `detail`.
 
 ## Adding a primitive
+
+Set `--wt-text-preview-max` on `wt-text-preview` to limit the height of a long reply. The named region scrolls inside its border. By default it grows with the text.
 
 For a `<pre>` preview, use `wt-text-preview`, which sets wrapping with `text-wrap: wrap`. The UI
 colour guard reads CSS as text and mistakes the property name `white-space` for a colour. The

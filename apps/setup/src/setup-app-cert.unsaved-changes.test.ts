@@ -169,7 +169,7 @@ describe("setup certificate unsaved changes", () => {
     cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "discard");
-    await expect.poll(() => (el as unknown as State).screen).toBe("fiscal-test");
+    await expect.poll(() => (el as unknown as State).screen).toBe("email");
     expect(fileInput(cert).files[0]!.name).toBe("accepted.pfx");
     expect(await fileInput(cert).files[0]!.text()).toBe("\u0004\u0005\u0006");
     expect(await drawn(cert)).toBe("accepted.pfx");
@@ -208,7 +208,7 @@ describe("setup certificate unsaved changes", () => {
     DeferredFileReader.pending[0].finish("BwgJ");
     await cert.updateComplete;
     cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
-    await expect.poll(() => (el as unknown as State).screen).toBe("fiscal-test");
+    await expect.poll(() => (el as unknown as State).screen).toBe("email");
     expect((el as unknown as State).draft.aeatCert?.pfxBase64).toBe("BAUG");
   });
   it("a failed pending read cannot restore discarded file state", async () => {
@@ -296,7 +296,7 @@ describe("setup certificate unsaved changes", () => {
     });
     cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
     expect(dirtyAtGoto).toBe(false);
-    await expect.poll(() => (el as unknown as State).screen).toBe("fiscal-test");
+    await expect.poll(() => (el as unknown as State).screen).toBe("email");
     expect(warning(el).open).toBe(false);
     expect((el as unknown as State).draft.aeatCert).toEqual({
       ...initialCert,
@@ -356,7 +356,7 @@ describe("setup certificate unsaved changes", () => {
     DeferredFileReader.pending[0].finish("BAUG");
     await cert.updateComplete;
     cert.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
-    await expect.poll(() => (el as unknown as State).screen).toBe("fiscal-test");
+    await expect.poll(() => (el as unknown as State).screen).toBe("email");
     expect((el as unknown as State).draft.aeatCert?.pfxBase64).toBe("BAUG");
   });
 });

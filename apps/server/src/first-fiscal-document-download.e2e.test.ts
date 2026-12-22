@@ -153,13 +153,6 @@ it.each(["en", "es"] as const)(
       };
       const fill = async (selector: string, value: string) =>
         page.locator(selector + " input").fill(value);
-      const prove = async () => {
-        await fill(
-          "setup-initial-setup-screen [data-test=owner-password]",
-          "SYNTHETIC-owner-password",
-        );
-        await click("setup-initial-setup-screen [data-test=reconfirm]");
-      };
       await page.goto(url);
       if (await page.locator("setup-connection-screen").count())
         await click("setup-connection-screen [data-test=continue]");
@@ -213,8 +206,6 @@ it.each(["en", "es"] as const)(
       await page.locator("setup-venue-screen [data-test=province] input").fill("Madrid");
       await page.getByRole("option", { name: "Madrid", exact: true }).click();
       await click("setup-venue-screen [data-test=next]");
-      await click("setup-fiscal-test-screen [data-test=run]");
-      await click("setup-fiscal-test-screen [data-test=continue]");
       for (const [key, value] of Object.entries({
         server: "smtp.example.test",
         port: "465",
@@ -224,34 +215,25 @@ it.each(["en", "es"] as const)(
       }))
         await fill(`setup-email-screen [data-test=${key}]`, value);
       await click("setup-email-screen [data-test=test]");
-      await click("setup-email-screen [data-test=next]");
-      const vf = "vf-first-setup-hour";
-      await page.locator(`${vf} [data-clock=read]`).waitFor();
-      const waitingPromise = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === "/setup-api/first-setup/candidates",
-      );
-      await page.locator(`${vf} input[name=setup-details-confirmed]`).check();
-      await click(`${vf} [data-test=compare]`);
-      await prove();
-      const { preparation } = (await (await waitingPromise).json()) as {
+      const [claimed, waiting] = await Promise.all([
+        page.waitForResponse(url + "/setup-api/first-setup/claim"),
+        page.waitForResponse(url + "/setup-api/first-setup/candidates"),
+        click("setup-email-screen [data-test=next]").then(() =>
+          click("setup-review-screen [data-test=provision]"),
+        ),
+      ]);
+      const { preparation } = (await waiting.json()) as {
         preparation: { status: string; remainingMs: number };
       };
       expect(preparation.status).toBe("waiting");
-      await page.locator(`${vf} [data-test=remaining]`).waitFor();
+      const provision = page.waitForResponse(url + "/setup-api/provision");
       const pastTheWait = preparation.remainingMs + 1000;
       time.aheadMs += pastTheWait;
       await page.clock.fastForward(pastTheWait);
-      await page.locator(`${vf} [data-test=selected-hour]`).waitFor();
-      const registeredPromise = page.waitForRequest(
-        (request) =>
-          new URL(request.url()).pathname === "/setup-api/first-setup/recovery-document" &&
-          request.method() === "POST",
-      );
-      await click(`${vf} [data-test=prepare-pdf]`);
-      await prove();
-      await page.locator(`${vf} wt-master-key-box [data-test=download]`).waitFor();
+      const box = "setup-done-screen wt-master-key-box";
+      const [activated] = await Promise.all([provision, page.locator(box).waitFor()]);
       const downloadPromise = page.waitForEvent("download");
-      await click(`${vf} wt-master-key-box [data-test=download]`);
+      await click(`${box} [data-test=download]`);
       const download = await downloadPromise;
       await download.saveAs(join(receipt, "wizard-original.pdf"));
       await page.evaluate(() => {
@@ -261,7 +243,7 @@ it.each(["en", "es"] as const)(
           return open(target, ...rest);
         };
       });
-      await click(`${vf} wt-master-key-box [data-test=print]`);
+      await click(`${box} [data-test=print]`);
       // In this headless Chromium the tab Print opens makes no request, so read the address it was given.
       const printed = Buffer.from(
         await page.evaluate(async () => {
@@ -274,22 +256,10 @@ it.each(["en", "es"] as const)(
         printed.equals(await readFile(join(receipt, "wizard-original.pdf"))),
         "Print opens the same pack file that Download saves",
       ).toBe(true);
-      await click(`${vf} [data-test=kept]`);
-      await prove();
-      await click("setup-initial-setup-screen [data-test=next]");
-      await page.locator("setup-review-screen").waitFor();
-      await click("setup-review-screen [data-test=provision]");
-      await page.locator("setup-done-screen").waitFor();
       const original = await readFile(join(receipt, "wizard-original.pdf"));
-      const registered = (await registeredPromise).postDataJSON();
-      expect(registered).toMatchObject({
-        module: "fiscal-verifactu",
-        documentDigest: createHash("sha256").update(original).digest("hex"),
-      });
-      const decoded = registered.statement as {
-        nodeKey: { nodeId: string; name: string };
-        scope: { taxpayerNif: string; environment: string };
-      };
+      const { state } = await claimed.json();
+      const delivered = await activated.json();
+      expect(original.equals(Buffer.from(delivered.recoveryPackPdf, "base64"))).toBe(true);
       expect(original.subarray(0, 5).toString()).toBe("%PDF-");
       const task = getDocument({
         data: new Uint8Array(original),
@@ -311,11 +281,9 @@ it.each(["en", "es"] as const)(
         expect(packFile.masterKey).toMatch(/^[2-9A-HJKMNP-Z]{4}( [2-9A-HJKMNP-Z]{4}){6}$/);
         masterKey = packFile.masterKey!;
         masterKeyName = packFile.masterKeyName!;
-        expect(decoded.scope).toMatchObject({
-          taxpayerNif: "50000000R",
-          environment: "production",
-        });
-        expect(decoded.nodeKey.name).toBe(masterKeyName);
+        expect(state.environment).toBe("production");
+        expect(state.venue.taxId).toBe("50000000R");
+        expect(delivered).toMatchObject({ masterKey, masterKeyName });
         const keyPages: Awaited<ReturnType<typeof pdf.getPage>>[] = [];
         for (let n = 1; n <= pdf.numPages; n++) {
           const candidate = await pdf.getPage(n);
@@ -356,10 +324,10 @@ it.each(["en", "es"] as const)(
         {
           sourceId: "exact-saved-backup",
           createdAt: "2026-10-17T12:30:00.000Z",
-          environment: decoded.scope.environment,
-          nodeId: decoded.nodeKey.nodeId,
+          environment: state.environment,
+          nodeId: state.nodeId,
           nodeRecoveryKeyName: masterKeyName,
-          taxpayer: { legalName: "Synthetic", taxId: decoded.scope.taxpayerNif },
+          taxpayer: { legalName: "Synthetic", taxId: state.venue.taxId },
           venueName: "Synthetic",
           fiscalSelection: {
             module: "fiscal-verifactu",
@@ -449,11 +417,11 @@ it.each(["en", "es"] as const)(
           action: "restore",
           eventId: crypto.randomUUID(),
           sourceId: "exact-saved-backup",
-          targetNodeId: decoded.nodeKey.nodeId,
+          targetNodeId: state.nodeId,
         };
         await expect(
           withRecoveryKeyAuthority(
-            { db: selected.venue, node: selected.node, nodeId: decoded.nodeKey.nodeId },
+            { db: selected.venue, node: selected.node, nodeId: state.nodeId },
             binding,
             WRONG_MASTER_KEY,
             async () => true,
@@ -461,7 +429,7 @@ it.each(["en", "es"] as const)(
         ).rejects.toMatchObject({ code: "promotion.break_glass_invalid" });
         await expect(
           withRecoveryKeyAuthority(
-            { db: selected.venue, node: selected.node, nodeId: decoded.nodeKey.nodeId },
+            { db: selected.venue, node: selected.node, nodeId: state.nodeId },
             binding,
             await recovered(),
             async (_authority, commit) =>

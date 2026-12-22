@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import replies from "../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, leaveCoordinatorFor } from "@waitron/ui";
+import { applyTokens } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
+import { actionRefusal } from "./widgets/test-helpers.js";
 import { SetupApp } from "./setup-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
@@ -17,6 +19,37 @@ afterEach(async () => {
     sessionStorage.removeItem("waitron-setup-cloud-" + key);
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
+async function mountLive(options: Parameters<typeof wizardApi>[0] = {}, retained = initial) {
+  return mount({
+    ...options,
+    intercept(path, body, headers) {
+      const reply = options.intercept?.(path, body, headers);
+      if (path.endsWith("/claim") && reply)
+        return Promise.resolve(reply).then(async (response) => {
+          if (response.ok) retained = (await response.clone().json()).state;
+          return response;
+        });
+      if (reply) return reply;
+      if (path.endsWith("/preparation")) return clockResponse(body, retained);
+      if (path.endsWith("/candidates")) {
+        retained = {
+          ...retained,
+          status: "consumption-intent",
+          consumptionIntent: true,
+          revision: retained.revision + 1,
+        };
+        return Response.json({ state: retained });
+      }
+      if (path.endsWith("/request"))
+        return Response.json({
+          attemptId: retained.attemptId,
+          modules: [{ module: "fiscal-verifactu", request: publicRequest }],
+        });
+      if (path.endsWith("/input"))
+        return Response.json({ state: { ...retained, revision: retained.revision + 1 } });
+    },
+  });
+}
 async function mount(options: Parameters<typeof wizardApi>[0] = {}) {
   const fixture = wizardApi(options);
   const host = document.createElement("div");
@@ -52,8 +85,22 @@ async function liveVenue(app: SetupApp, mode = "live") {
   emit(app, "setup-advance");
 }
 
-it("claims the frozen Live identity before certificate/readiness and mounts its module screen before review", async () => {
-  const { app, requests } = await mount();
+it("retries a refused passphrase on the same claimed Live setup from Review", async () => {
+  let attempts = 0;
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/fiscal-test") && ++attempts === 1)
+        return Response.json(
+          {
+            error: {
+              code: "setup.certificate_refused",
+              params: { field: "passphrase", reason: "passphrase_wrong" },
+            },
+          },
+          { status: 422 },
+        );
+    },
+  });
   await liveVenue(app);
   await screen(app, "cert");
   const claims = requests.filter((r) => r.path.endsWith("/claim"));
@@ -64,12 +111,26 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
       aeatCert: { pfxBase64: "certificate", passphrase: "certificate password" },
     },
   });
-  emit(app, "setup-goto", { screen: "fiscal-test" });
-  const readiness = await screen(app, "fiscal-test");
-  readiness.dispatchEvent(
-    new CustomEvent("fiscal-test-requested", { bubbles: true, composed: true }),
+  emit(app, "setup-goto", { screen: "email" });
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await expect.poll(() => attempts).toBe(1);
+  expect(actionRefusal(await screen(app, "review"))?.textContent).toContain(
+    "The certificate passphrase is incorrect.",
   );
-  await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
+  emit(app, "setup-goto", { screen: "cert" });
+  const cert = await screen(app, "cert");
+  await userEvent.fill(nativeInput(cert, "passphrase"), "corrected");
+  clickStep(cert, "next");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await screen(app, "done");
+  expect(requests.filter((r) => r.path.endsWith("/fiscal-test")).at(-1)?.body).toMatchObject({
+    firstSetup: { attemptId: initial.attemptId },
+    aeatCert: { passphrase: "corrected" },
+  });
   const read = requests.find((r) => r.path.endsWith("/fiscal-test"))!;
   expect(read.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
   expect(read.body).toEqual({
@@ -77,47 +138,8 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
     firstSetup: { attemptId: initial.attemptId, revision: 1 },
     aeatCert: { pfxBase64: "certificate", passphrase: "certificate password" },
   });
-  emit(app, "setup-goto", { screen: "email" });
-  await screen(app, "email");
-  emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).not.toBeNull();
-  expect(requests.filter((r) => r.path.endsWith("/provision"))).toEqual([]);
+  expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
-});
-
-it("keeps the mounted fiscal setup in the language selected in the wizard", async () => {
-  const { app } = await mount();
-  const previous = currentLocale();
-  try {
-    await liveVenue(app);
-    await screen(app, "cert");
-    emit(app, "setup-patch", {
-      patch: { aeatCert: { pfxBase64: "public-test-cert", passphrase: "pw" } },
-    });
-    setLocale("ca-ES");
-    emit(app, "setup-goto", { screen: "review" });
-    const allocation = await screen(app, "first-setup");
-    const fiscal = allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")!;
-    const fiscalHeading = () =>
-      fiscal.shadowRoot?.querySelector("vf-first-setup-hour")?.shadowRoot?.querySelector("h2")
-        ?.textContent;
-    await expect.poll(fiscalHeading).toBe("Comprova aquest local");
-    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuració fiscal");
-
-    setLocale("ca-ES-valencia");
-    await expect.poll(fiscalHeading).toBe("Comprova este local");
-    expect(fiscal.lang).toBe("ca-ES-valencia");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
-
-    setLocale("gl-ES");
-    await expect.poll(fiscalHeading).toBe("Comproba este local");
-    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuración fiscal");
-    expect(fiscal.lang).toBe("gl-ES");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
-  } finally {
-    setLocale(previous);
-  }
 });
 
 it.each([
@@ -152,10 +174,10 @@ const sameTaxIdRefusal = () =>
     { error: { code: "setup.request_invalid", params: { field: "taxId" } } },
     { status: 400 },
   );
-async function importAsNewTaxpayer(app: SetupApp) {
+async function importShop(app: SetupApp, newTaxpayer = true) {
   await screen(app, "mode");
   emit(app, "setup-patch", {
-    patch: { mode: "live", venue, configurationImport: true, newTaxpayer: true },
+    patch: { mode: "live", venue, configurationImport: true, newTaxpayer },
   });
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
@@ -182,7 +204,7 @@ it.each([
   try {
     await screen(app, "mode");
     setLocale(locale);
-    await importAsNewTaxpayer(app);
+    await importShop(app);
     const owner = await screen(app, "first-owner");
     await expect.poll(() => ownerWords(owner)).toBe(words);
     expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(
@@ -201,6 +223,28 @@ it("paints the first owner's secure connection link with the brand text colour",
   expect(getComputedStyle(link).color).toBe("rgb(7, 8, 9)");
 });
 
+it("returns to editable details after confirming an internal code refusal left no claim", async () => {
+  let refused = false;
+  const { app, requests } = await mount({
+    intercept(path) {
+      if (path.endsWith("/claim") && !refused) {
+        refused = true;
+        return Response.json(
+          { error: { code: "setup.request_invalid", params: { field: "fullSeriesCode" } } },
+          { status: 400 },
+        );
+      }
+    },
+  });
+  await liveVenue(app);
+  await expect.poll(() => claims(requests)).toHaveLength(1);
+  const form = await screen(app, "venue");
+  expect(form).toHaveProperty("errorMessage", "The box rejected the details.");
+  emit(app, "setup-advance");
+  await screen(app, "cert");
+  expect(claims(requests)).toHaveLength(2);
+});
+
 it("sends a venue detail the claim refuses back under the field it names, and Next claims again", async () => {
   let refusals = 0;
   const { app, requests } = await mount({
@@ -208,7 +252,7 @@ it("sends a venue detail the claim refuses back under the field it names, and Ne
       if (path.endsWith("/claim") && refusals++ === 0) return sameTaxIdRefusal();
     },
   });
-  await importAsNewTaxpayer(app);
+  await importShop(app);
   await expect.poll(() => claims(requests)).toHaveLength(1);
   const form = await screen(app, "venue");
   const input = form.shadowRoot!.querySelector<
@@ -243,24 +287,42 @@ it.each([
         if (claimed && path.endsWith("/first-setup/status")) return status();
       },
     });
-    await importAsNewTaxpayer(app);
+    await importShop(app);
     const owner = await screen(app, "first-owner");
     await expect.poll(() => ownerWords(owner)).toBe("Request unsuccessful, please try again.");
     expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
     expect(claims(requests)).toHaveLength(1);
   },
 );
-it("keeps a refused replacement for an abandoned setup on the owner step", async () => {
+it.each(["refused claim", "retry"])("replacing an abandoned setup: %s", async (scenario) => {
+  let attempts = 0;
   let abandoned = false;
-  const { app, requests } = await mount({
+  const { app, requests } = await mountLive({
     intercept(path) {
       if (path.endsWith("/abandon")) {
         abandoned = true;
-        return Response.json({ state: { ...initial, status: "abandoned", revision: 2 } });
+        return Response.json({
+          state: {
+            ...initial,
+            venue: { ...initial.venue, admin: { ...initial.venue.admin, locale: "es-ES" } },
+            status: "abandoned",
+            revision: 2,
+          },
+        });
       }
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: venue.taxId, legalName: "Certificate Company" });
-      if (path.endsWith("/claim") && abandoned) return sameTaxIdRefusal();
+      if (path.endsWith("/claim") && abandoned) {
+        if (scenario === "refused claim") return sameTaxIdRefusal();
+        const state = {
+          ...initial,
+          attemptId: "bd185bdc-b7dd-4abb-991a-a9c3d613d38f",
+          revision: ++attempts,
+        };
+        return Response.json({ state, capability: "B".repeat(43), ownerGeneration: 1 });
+      }
+      if (path.endsWith("/fiscal-test") && attempts === 1)
+        return Response.json({ status: "uncertain" });
     },
   });
   await liveVenue(app);
@@ -279,7 +341,20 @@ it("keeps a refused replacement for an abandoned setup on the owner step", async
   const details = await screen(app, "venue");
   expect(nativeInput(details, "legalName").value).toBe(venue.legalName);
   emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
   await expect.poll(() => claims(requests)).toHaveLength(2);
+  expect(claims(requests)[1]?.body).not.toHaveProperty("venue.admin.locale");
+  if (scenario === "retry") {
+    clickStep(await screen(app, "review"), "provision");
+    await screen(app, "done");
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toHaveLength(2);
+    expect(
+      requests.find((r) => r.path.endsWith("/provision"))?.headers.get("X-Waitron-Setup-Attempt"),
+    ).toBe(claims(requests)[2]?.headers.get("X-Waitron-Setup-Attempt"));
+    return;
+  }
   const refused = await screen(app, "first-owner");
   await expect.poll(() => ownerWords(refused)).toBe("Request unsuccessful, please try again.");
   expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
@@ -299,20 +374,90 @@ it("skips the owner activation flow when the host offers none", async () => {
   expect(requests.filter((r) => r.path.endsWith("/offerings"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
-it("claims development Live and goes from the owner step to readiness and activation with no certificate or email", async () => {
-  const { app, requests } = await mount({ developmentMode: true });
+it.each([
+  ["releaseBlocked", "The box's time is earlier than this Waitron release."],
+  ["rangeBlocked", "The date is outside the range Waitron supports."],
+  [
+    "minute_not_later",
+    "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
+  ],
+  ["minute_in_use", "The venue cannot be started. This is a fault in Waitron."],
+] as const)("explains %s on Review", async (reason, words) => {
+  const { app } = await mountLive({
+    developmentMode: true,
+    intercept(path, body) {
+      if (path.endsWith("/preparation")) return clockResponse(body, initial, true, reason);
+      if (path.endsWith("/candidates"))
+        return Response.json(
+          { error: { code: "sif.allocation_invalid", params: { reason } } },
+          { status: 409 },
+        );
+    },
+  });
   await liveVenue(app);
-  const allocation = await screen(app, "first-setup");
+  await screen(app, "review");
+  emit(app, "provision-requested");
+  await expect
+    .poll(() => {
+      const review = app.shadowRoot!.querySelector<HTMLElement>("[data-test=screen-review]");
+      return review && actionRefusal(review)?.textContent?.trim();
+    })
+    .toBe(words);
+});
+
+it.each(["taken minute", "lost reply", "history error"])(
+  "checks selection after a %s",
+  async (failure) => {
+    let selections = 0;
+    const { app, requests } = await mountLive({
+      developmentMode: true,
+      intercept(path) {
+        if (path.endsWith("/candidates") && ++selections === 1) {
+          if (failure === "lost reply") throw new TypeError("lost reply");
+          const params =
+            failure === "history error"
+              ? { reason: "history_invalid" }
+              : { reason: "minute_in_use", remainingMs: 100, recheckInMs: 100 };
+          return Response.json(
+            { error: { code: "sif.allocation_invalid", params } },
+            { status: 409 },
+          );
+        }
+      },
+    });
+    await liveVenue(app);
+    await screen(app, "review");
+    emit(app, "provision-requested");
+    if (failure === "taken minute") await screen(app, "done");
+    else
+      await expect
+        .poll(() =>
+          requests
+            .filter((r) => /\/(candidates|status)$/.test(r.path))
+            .slice(-2)
+            .map((r) => r.path),
+        )
+        .toEqual(["/setup-api/first-setup/candidates", "/setup-api/first-setup/status"]);
+    expect(selections).toBe(failure === "taken minute" ? 2 : 1);
+  },
+);
+
+it("claims development Live and activates from Review with no certificate or email", async () => {
+  const { app, requests } = await mountLive({ developmentMode: true });
+  await liveVenue(app);
+  await screen(app, "review");
   expect(requests.filter((r) => r.path.endsWith("/offerings"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   expect(app.shadowRoot!.querySelector("[data-test=screen-cert]")).toBeNull();
   expect(app.shadowRoot!.querySelector("[data-test=screen-email]")).toBeNull();
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
-  await screen(app, "review");
+  expect(requests.some((r) => r.path.endsWith("/candidates"))).toBe(false);
   emit(app, "provision-requested");
-  await expect.poll(() => requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+  await screen(app, "done");
+  expect(
+    requests
+      .filter((r) => /\/(candidates|input|provision)$/.test(r.path))
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["candidates", "input", "provision"]);
   const body = requests.find((r) => r.path.endsWith("/provision"))!.body as Record<string, unknown>;
   expect(body).toMatchObject({ mode: "live", firstSetup: { attemptId: initial.attemptId } });
   expect(body.aeatCert).toBeUndefined();
@@ -321,7 +466,7 @@ it("claims development Live and goes from the owner step to readiness and activa
 });
 type Intercept = NonNullable<Parameters<typeof wizardApi>[0]>["intercept"];
 /** Claims in one tab, closes it, and opens a second tab holding the first one's saved key. */
-async function reloadHoldingKey(intercept?: Intercept) {
+async function reloadHoldingKey(intercept?: Intercept, retained?: typeof initial) {
   const first = await mount();
   await liveVenue(first.app);
   await screen(first.app, "cert");
@@ -333,9 +478,11 @@ async function reloadHoldingKey(intercept?: Intercept) {
       ),
     )
     .toBe(false);
-  return mount({ claimed: true, intercept });
+  return retained
+    ? mountLive({ claimed: true, intercept }, retained)
+    : mount({ claimed: true, intercept });
 }
-const ownerStatus = (state: Record<string, unknown>): Intercept =>
+const ownerStatus = (state: Record<string, unknown>): NonNullable<Intercept> =>
   function (path, _body, headers) {
     if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
       return Response.json({ claimed: true, state: { ...initial, ...state } });
@@ -360,8 +507,7 @@ it.each(["claimed", "consumption-intent"])(
     expect(JSON.stringify(requests.map((r) => r.body))).not.toContain(venue.admin.password);
     expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
     emit(app, "setup-goto", { screen: "review" });
-    const allocation = await screen(app, "first-setup");
-    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).not.toBeNull();
+    await screen(app, "review");
   },
 );
 it.each(["claimed", "consumption-intent"])(
@@ -470,6 +616,23 @@ it("a reload while the box is on its repair page reads the inspection and offers
   expect(requests.filter((r) => r.path.endsWith("/first-setup/resolution"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
+it.each(["reload", "Reconnect"])(
+  "%s before restart waits for the replacement pack when the held setup is complete",
+  async (entry) => {
+    let complete = entry === "reload";
+    const { app, requests } = await reloadHoldingKey((...args) =>
+      ownerStatus({ status: complete ? "complete" : "publication" })(...args),
+    );
+    if (!complete) {
+      const owner = await screen(app, "first-owner");
+      complete = true;
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    }
+    const done = await screen(app, "done");
+    expect(done).toHaveProperty("replacementEmail", initial.venue.admin.email);
+    expect(requests.some((r) => r.path.endsWith("/provision"))).toBe(false);
+  },
+);
 it.each(["activation-started", "committed", "publication"])(
   "a reload after a failed activation draws Start again and Recover from backup, and no Finish setup (%s)",
   async (status) => {
@@ -592,76 +755,161 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   expect(second.requests.filter((request) => request.path.endsWith("/claim"))).toEqual([]);
 });
 
+it.each(["committed", "publication"])(
+  "retries unchanged Provision after a known failure in %s",
+  async (status) => {
+    let failed = false;
+    const { app, requests } = await mountLive({
+      intercept(path, _body, headers) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/provision") && !failed) {
+          failed = true;
+          return Response.json({ error: { code: "server.internal" } }, { status: 500 });
+        }
+        if (failed && path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
+          return Response.json({
+            claimed: true,
+            state: { ...initial, status, consumptionIntent: true, revision: 7 },
+          });
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "retry");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => failed).toBe(true);
+    await expect
+      .poll(() =>
+        app
+          .shadowRoot!.querySelector("setup-provisioning-screen")
+          ?.shadowRoot?.querySelector("[data-test=retry]"),
+      )
+      .toBeTruthy();
+    const retry = await screen(app, "provisioning");
+    expect(retry.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
+    clickStep(retry, "retry");
+    await screen(app, "done");
+    const calls = requests.filter((r) => r.path.endsWith("/provision"));
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.body).toEqual({
+      ...(calls[0]!.body as object),
+      firstSetup: { attemptId: initial.attemptId, revision: 7 },
+    });
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toHaveLength(1);
+  },
+);
+
 const activationReplies = [
+  {
+    name: "publication finishes after 90 seconds without leaving the waiting page",
+    status: "publication",
+    finishes: 90,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
+  },
+  {
+    name: "publication finishes after 5 seconds without leaving the waiting page",
+    status: "publication",
+    finishes: 5,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
+  },
+  {
+    name: "keeps recovery after a lost reply even when Reconnect sees publication",
+    status: "publication",
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "First setup was interrupted",
+  },
+  {
+    name: "returns to interrupted setup if the restart check finds the unfinished attempt",
+    status: "publication",
+    offline: true,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "First setup was interrupted",
+  },
   {
     name: "reads back a completed activation after a lost response and offers no second activation",
     status: "complete",
     reply: () => Promise.reject(new TypeError("lost response")),
-    resultWords: "Setup is complete.",
+    resultWords: "Recovery pack",
   },
   {
-    name: "reads back publication after a 500 and offers no second activation",
-    status: "publication",
+    name: "waits for trading after the setup routes disappear with the reply",
+    status: "complete",
+    gone: true,
+    reply: () => Promise.reject(new TypeError("lost response")),
+    resultWords: "Recovery pack",
+  },
+  {
+    name: "reads back an unfinished activation after a 500 and offers no second activation",
+    status: "activation-started",
     reply: () => Response.json({ error: { code: "server.internal" } }, { status: 500 }),
     resultWords: "First setup was interrupted",
   },
 ] as const;
 
-async function checkActivationReply({
-  status,
-  reply,
-  resultWords,
-}: (typeof activationReplies)[number]) {
-  let retained = { ...initial };
-  const publicRequest = {
-    kind: "waitron-hour-setup",
-    status: "selected",
-    identity: "0CRHE",
-    input: {
-      allocation: {
-        installationIdentity: "0CRHE",
-        series: [
-          { code: "A-0CRHE", purpose: "standard" },
-          { code: "FF-0CRHE", purpose: "full" },
-          { code: "R-0CRHE", purpose: "corrective" },
-        ],
-      },
+const publicRequest = {
+  kind: "waitron-hour-setup",
+  status: "selected",
+  identity: "0CRHE",
+  input: {
+    allocation: {
+      installationIdentity: "0CRHE",
+      series: [
+        { code: "A-0CRHE", purpose: "standard" },
+        { code: "FF-0CRHE", purpose: "full" },
+        { code: "R-0CRHE", purpose: "corrective" },
+      ],
     },
-  };
-  const instant = Date.parse("2026-10-18T12:30:00Z");
+  },
+};
+const instant = Date.parse("2026-10-18T12:30:00Z");
+function clockResponse(_body: unknown, retained: typeof initial, online = true, blocked = "") {
+  return Response.json({
+    state: retained,
+    preparation:
+      (_body as { proposal: { action: string } }).proposal.action === "clock-challenge"
+        ? { id: "challenge" }
+        : {
+            id: "comparison",
+            clock: {
+              usable: (online
+                ? ["box", "browser", "internet"]
+                : blocked === "same_machine"
+                  ? ["box"]
+                  : ["box", "browser"]
+              ).map((source) => ({
+                source,
+                lowerMs: instant,
+                upperMs: instant,
+              })),
+              unavailable: online
+                ? []
+                : [
+                    ...(blocked === "same_machine"
+                      ? [{ source: "browser", result: "unavailable", reason: blocked }]
+                      : []),
+                    { source: "internet", result: "unavailable", reason: "offline" },
+                  ],
+              secondClock: blocked !== "same_machine",
+              disagreement: false,
+              releaseBlocked: blocked === "releaseBlocked",
+              rangeBlocked: blocked === "rangeBlocked",
+            },
+          },
+  });
+}
+async function checkActivationReply(scenario: (typeof activationReplies)[number]) {
+  const { status, reply, resultWords } = scenario;
+  let offline = "offline" in scenario;
+  let retained = { ...initial };
   const { app, requests } = await mount({
     intercept(path, _body, headers) {
-      if (path.endsWith("/preparation"))
-        return Response.json({
-          state: retained,
-          preparation:
-            (_body as { proposal: { action: string } }).proposal.action === "clock-challenge"
-              ? { id: "challenge" }
-              : {
-                  id: "comparison",
-                  clock: {
-                    usable: ["box", "browser", "internet"].map((source) => ({
-                      source,
-                      lowerMs: instant,
-                      upperMs: instant,
-                    })),
-                    unavailable: [],
-                    secondClock: true,
-                    disagreement: false,
-                    releaseBlocked: false,
-                    rangeBlocked: false,
-                  },
-                },
-        });
-      if (path.endsWith("/node-key"))
-        return Response.json({
-          stage: { stageId: "stage", nodeId: initial.nodeId, name: "Olivo key" },
-          masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
-          masterKeyName: "2026-11-23 · QZJV",
-        });
-      if (path.endsWith("/recovery-document") || path.endsWith("/recovery-document-kept"))
-        return Response.json({ accepted: true });
-      if (path.endsWith("/reconfirm")) return Response.json({ reconfirmation: "proof" });
+      if (path.endsWith("/preparation")) return clockResponse(_body, retained);
       if (path.endsWith("/candidates")) {
         retained = {
           ...retained,
@@ -680,14 +928,22 @@ async function checkActivationReply({
         retained = { ...retained, revision: 4 };
         return Response.json({ state: retained });
       }
-      if (path.endsWith("/enrol") || path.endsWith("/current-master"))
-        return Response.json({ state: retained });
       if (path.endsWith("/provision")) {
         retained = { ...retained, status, revision: 7 };
         return reply();
       }
+      if (offline && retained.status === "publication" && path.endsWith("/first-setup/status")) {
+        offline = false;
+        throw new TypeError("connection lost during restart");
+      }
+      if (retained.status === "complete") {
+        if (path === "/health")
+          return Response.json({ ok: true, startedAt: "2026-12-22T09:00:00Z" });
+        if (path === "/setup-api/status" || "gone" in scenario)
+          return new Response(null, { status: 404 });
+      }
       if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
-        return Response.json({ claimed: true, state: retained });
+        return Response.json({ claimed: true, busy: "finishes" in scenario, state: retained });
     },
   });
   await liveVenue(app);
@@ -701,68 +957,93 @@ async function checkActivationReply({
     },
   });
   emit(app, "setup-goto", { screen: "review" });
-  const shell = await screen(app, "first-setup");
-  const module = shell.shadowRoot!.querySelector<
-    HTMLElement & { updateComplete: Promise<unknown> }
-  >("vf-first-fiscal-screen")!;
-  await module.updateComplete;
-  const click = async (el: HTMLElement, test: string) => {
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`)!.click();
-    await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  };
-  const field = async (el: HTMLElement, test: string, value: string) => {
-    el.shadowRoot!.querySelector(`[data-test=${test}]`)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value } }),
-    );
-    await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  };
-  const proof = async () => {
-    await expect
-      .poll(() => shell.shadowRoot!.querySelector("[data-test=owner-password]"))
-      .not.toBeNull();
-    await field(shell, "owner-password", venue.admin.password);
-    await click(shell, "reconfirm");
-  };
-  const hour = module.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    "vf-first-setup-hour",
-  )!;
-  await hour.updateComplete;
-  await expect.poll(() => hour.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull();
-  await userEvent.click(
-    hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
-  );
-  await click(hour, "compare");
-  await proof();
-  await expect
-    .poll(() => hour.shadowRoot!.querySelector("[data-test=selected-hour]"))
-    .not.toBeNull();
-  expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(true);
-  await click(hour, "prepare-pdf");
-  await proof();
-  const keyBox = () => hour.shadowRoot!.querySelector<HTMLElement>("wt-master-key-box");
-  await expect
-    .poll(() => keyBox()?.shadowRoot!.querySelector("[data-test=download]") ?? null, {
-      timeout: 10_000,
-    })
-    .not.toBeNull();
-  await click(keyBox()!, "download");
-  await click(hour, "kept");
-  await proof();
-  await expect
-    .poll(() => shell.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
-    .toBe(false);
+  clickStep(await screen(app, "review"), "provision");
   expect(
-    requests.filter((r) => r.path.endsWith("/enrol") || r.path.endsWith("/current-master")),
+    requests.filter((r) =>
+      /\/(reconfirm|node-key|recovery-document|recovery-document-kept|enrol|current-master)$/.test(
+        r.path,
+      ),
+    ),
   ).toEqual([]);
-  expect(requests.filter((r) => r.path.endsWith("/recovery-document-kept"))).toHaveLength(1);
-  expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(false);
-  await click(shell, "next");
-  const review = await screen(app, "review");
-  await click(review, "provision");
+  if (status === "publication") {
+    const waiting = await screen(app, "done");
+    expect(waiting.shadowRoot!.textContent).not.toContain("Setup complete");
+    Object.assign(waiting, { pollIntervalMs: 40 });
+    const elapsed = vi.spyOn(performance, "now");
+    const start = performance.now();
+    const polls = (suffix: string) => requests.filter((r) => r.path.endsWith(suffix)).length;
+    const checks = polls("/setup-api/status");
+    const reads = polls("/first-setup/status");
+    try {
+      elapsed.mockReturnValue(start + 5000);
+      await expect.poll(() => polls("/setup-api/status")).toBeGreaterThan(checks);
+      expect.soft(waiting.shadowRoot!.textContent).toContain("Provisioning… Keep this page open.");
+      if (!("finishes" in scenario) || scenario.finishes === 90) {
+        elapsed.mockReturnValue(start + 60000);
+        if ("finishes" in scenario) {
+          await expect.poll(() => polls("/first-setup/status")).toBeGreaterThan(reads + 1);
+          expect(waiting.isConnected).toBe(true);
+          expect(waiting.shadowRoot!.textContent).toContain(
+            "This is taking longer than usual. Keep this page open so it can keep checking.",
+          );
+          elapsed.mockReturnValue(start + 90000);
+        } else {
+          const stopped = await screen(app, "first-owner");
+          const reconnect = stopped.querySelector("[data-test=reconnect-first]")!;
+          await expect
+            .poll(() => {
+              const line = stopped
+                .querySelector("wt-form-actions")
+                ?.shadowRoot?.querySelector("[role=alert]");
+              return (
+                line && reconnect.getBoundingClientRect().top - line.getBoundingClientRect().bottom
+              );
+            })
+            .toBe(12);
+          const line = stopped
+            .querySelector("wt-form-actions")!
+            .shadowRoot!.querySelector("[role=alert]")!;
+          const previous = stopped.querySelector("[data-test=recover-backup]")!;
+          expect(line.getBoundingClientRect().top - previous.getBoundingClientRect().bottom).toBe(
+            16,
+          );
+        }
+      }
+      if ("finishes" in scenario) {
+        retained = { ...retained, status: "complete" };
+        await expect
+          .poll(() => waiting.shadowRoot!.querySelector("wt-input")?.type)
+          .toBe("password");
+        expect(polls("/provision")).toBe(1);
+        return;
+      }
+    } finally {
+      elapsed.mockRestore();
+    }
+    if ("offline" in scenario) {
+      const interrupted = await screen(app, "first-owner");
+      await expect.poll(() => interrupted.textContent).toContain(resultWords);
+      expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+      return;
+    }
+  }
+  if (status === "complete") {
+    const done = await screen(app, "done");
+    expect(done.shadowRoot!.querySelector("wt-input")).toBeNull();
+    await expect.poll(() => done.shadowRoot!.textContent).toContain(resultWords);
+    expect(done.shadowRoot!.textContent).toContain(initial.venue.admin.email);
+    expect(done.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
+    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+    return;
+  }
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => ownerWords(owner))
-    .toBe("The box did not confirm the result of the setup request.");
+    .toBe(
+      status === "activation-started"
+        ? "Request unsuccessful, please try again."
+        : "The box did not confirm the result of the setup request.",
+    );
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(requests.find((r) => r.path.endsWith("/provision"))!.body).toEqual({
     mode: "live",
@@ -782,9 +1063,9 @@ async function checkActivationReply({
 }
 it.each(activationReplies)("$name", checkActivationReply, 60_000);
 
-/** Claims, readies the allocation screen and sends activation, which `refusal` answers. */
+/** Claims and sends activation, which `refusal` answers. */
 async function activationRefused(refusal: { code: string; params: Record<string, unknown> }) {
-  const fixture = await mount({
+  const fixture = await mountLive({
     intercept(path) {
       if (path.endsWith("/provision"))
         return Response.json(
@@ -800,10 +1081,6 @@ async function activationRefused(refusal: { code: string; params: Record<string,
     patch: { aeatCert: { pfxBase64: "public-test-cert", passphrase: "pw" } },
   });
   emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
   await screen(app, "review");
   emit(app, "provision-requested");
   const owner = await screen(app, "first-owner");
@@ -813,6 +1090,11 @@ async function activationRefused(refusal: { code: string; params: Record<string,
 }
 const ownerWords = (owner: HTMLElement) =>
   owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+
+it("names the missing fiscal test during activation", async () => {
+  const { owner } = await activationRefused({ code: "setup.fiscal_test_required", params: {} });
+  expect(ownerWords(owner)).toBe(shellEn["shell.fiscal_test.required"]);
+});
 
 it("explains why an installed host refused the disk slot during activation", async () => {
   const { owner } = await activationRefused({
@@ -944,7 +1226,7 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
     },
   });
   await completeCloudVenue(app);
-  await screen(app, "first-setup");
+  await screen(app, "review");
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
   expect(
@@ -962,7 +1244,7 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "first-setup");
+  await screen(app, "review");
   expect(requests.filter((request) => request.path.endsWith("/claim"))).toHaveLength(2);
   expect(JSON.parse(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)!).owner.attemptId).toBe(
     replacement.attemptId,
@@ -985,7 +1267,9 @@ it.each(["abandoned", "uncertain"])(
     emit(app, "setup-goto", { screen: "venue" });
     const owner = await screen(app, "first-owner");
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
-    await expect.poll(() => owner.textContent).toContain("Keep it consumed");
+    await expect
+      .poll(() => owner.textContent)
+      .toContain("The box no longer lets this page carry this setup on.");
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },
@@ -1108,21 +1392,13 @@ it("returns to editable details only after reconnect confirms an offering failur
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
 });
 
-it("labels the frozen series inputs as bases on the owner-bound review", async () => {
+it("omits series bases on the owner-bound review", async () => {
   const { app } = await mount();
   await liveVenue(app);
   await screen(app, "cert");
   emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
   const review = await screen(app, "review");
-  expect(review.shadowRoot!.textContent).toContain("Series base for simplified invoices (tickets)");
-  expect(review.shadowRoot!.textContent).toContain("Series base for full invoices");
-  expect(review.shadowRoot!.textContent).toContain("Series base for corrective receipts");
-  expect(review.shadowRoot!.textContent).toContain("Series base for corrective invoices");
-  expect(review.shadowRoot!.querySelector("[data-test=summary-seriesCode]")!.textContent).toBe("A");
+  expect(review.shadowRoot!.textContent).not.toMatch(/series/i);
 });
 
 it.each([false, true])(
@@ -1219,17 +1495,17 @@ it("keeps the original Cloud sign-in when development Live resumes a held setup 
   const first = await mount(cloudRehearsal);
   const admin = { ...venue.admin, password: "", pin: "" };
   await completeCloudVenue(first.app);
-  await screen(first.app, "first-setup");
+  await screen(first.app, "review");
   const claim = first.requests.find((r) => r.path.endsWith("/claim"))!;
   expect(claim.headers.get("X-Waitron-Setup-Cloud-Tab")).toBe(tab);
   expect(claim.body).toMatchObject({ venue: { admin } });
   first.app.remove();
   await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
-  const { app, requests } = await mount({ ...cloudRehearsal, claimed: true, resolution: false });
-  const allocation = await screen(app, "first-setup");
-  allocation.dispatchEvent(
-    new CustomEvent("initial-setup-ready", { bubbles: true, composed: true }),
-  );
+  const { app, requests } = await mountLive({
+    ...cloudRehearsal,
+    claimed: true,
+    resolution: false,
+  });
   await screen(app, "review");
   emit(app, "provision-requested");
   await screen(app, "done");
@@ -1259,7 +1535,7 @@ it("returns a development Live claim with an expired Cloud draft to Admin", asyn
   emit(app, "setup-goto", { screen: "venue" });
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "first-setup");
+  await screen(app, "review");
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(2);
 });
 
@@ -1324,7 +1600,7 @@ it.each([
 );
 
 it("keeps a fresh Live choice when Start empty goes straight on from an untouched import screen", async () => {
-  const { app, requests } = await mount({
+  const { app, requests } = await mountLive({
     intercept(path) {
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
@@ -1354,19 +1630,24 @@ it("keeps a fresh Live choice when Start empty goes straight on from an untouche
   clickStep(cert, "next");
   await screen(app, "venue");
   emit(app, "setup-advance");
-  await screen(app, "fiscal-test");
+  await screen(app, "email");
+  expect(claims(requests)).toHaveLength(0);
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  await screen(app, "done");
   expect(requests.filter((request) => request.path.endsWith("/claim"))).toHaveLength(1);
 });
 
+const testEmail = {
+  server: "smtp.example.test",
+  port: 465,
+  encryption: "tls" as const,
+  from: "owner@example.test",
+  user: "owner",
+  password: "mail-password",
+};
 it("tests email as the current owner without sending a replacement administrator", async () => {
-  const email = {
-    server: "smtp.example.test",
-    port: 465,
-    encryption: "tls" as const,
-    from: "owner@example.test",
-    user: "owner",
-    password: "mail-password",
-  };
+  const email = testEmail;
   const { app, requests } = await mount({
     intercept(path) {
       if (path.endsWith("/email-test")) return Response.json({ accepted: true });
@@ -1455,23 +1736,6 @@ it("claims a staged preview's venue with only the venue fields the claim accepts
   expect(claim.venue.dayCutover).toBe("05:00:00");
 });
 
-it("Edit these details on the series page asks for the venue step, which a claimed attempt answers with its frozen-details page", async () => {
-  const { app, requests } = await mount();
-  await liveVenue(app);
-  await screen(app, "cert");
-  emit(app, "setup-goto", { screen: "review" });
-  const allocation = await screen(app, "first-setup");
-  const sent = requests.length;
-  allocation.dispatchEvent(
-    new CustomEvent("initial-edit-details", { bubbles: true, composed: true }),
-  );
-  const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
-  expect(requests.slice(sent).filter((r) => r.path.endsWith("/claim"))).toEqual([]);
-});
-
 const nativeInput = (form: HTMLElement, key: string) =>
   form.shadowRoot!.querySelector("[data-test=" + key + "]")!.shadowRoot!.querySelector("input")!;
 const clickStep = (form: HTMLElement, action: string) =>
@@ -1503,14 +1767,34 @@ async function selectCertificate(form: HTMLElement, content: string) {
 const inspections = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/certificate/inspect"));
 
-it("reads the live certificate before reserving the venue and keeps a corrected legal name", async () => {
+it("claims only on Provision and retests corrected details on the same attempt after AEAT refuses", async () => {
   expect(
     VENUE_SETUP_COUNTRY_PACKS.flatMap(({ fiscalJurisdictions }) =>
       fiscalJurisdictions.filter(({ supported }) => supported).map(({ id }) => id),
     ),
   ).toEqual(["ES-common"]);
-  const { app, requests } = await mount({
-    intercept(path) {
+  let tests = 0;
+  let testingScreen = false;
+  const { app, requests } = await mountLive({
+    intercept(path, _body, headers) {
+      if (path.endsWith("/provision"))
+        return Response.json({
+          provisioned: true,
+          restarting: true,
+          masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5",
+          recoveryPackPdf: btoa("%PDF-pack"),
+        });
+      if (path.endsWith("/preparation") && tests === 1)
+        return clockResponse(_body, { ...initial, revision: 2 }, false);
+      if (path.endsWith("/fiscal-test"))
+        testingScreen = !!app.shadowRoot!.querySelector("setup-provisioning-screen");
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({
+          status: "rejected",
+          rejections: [replies[4107]],
+        });
+      if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Owner"))
+        return Response.json({ state: { ...initial, revision: 2 } });
       if (path.endsWith("/certificate/inspect"))
         return Response.json({ taxId: "B12345674", legalName: "Certificate Company" });
     },
@@ -1543,13 +1827,187 @@ it("reads the live certificate before reserving the venue and keeps a corrected 
   clickStep(await screen(app, "cert"), "next");
   expect(nativeInput(await screen(app, "venue"), "legalName").value).toBe("Corrected Company");
   emit(app, "setup-advance");
-  await screen(app, "fiscal-test");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  const review = await screen(app, "review");
+  expect(claims(requests)).toHaveLength(0);
+  clickStep(review, "provision");
+  await expect
+    .poll(() => {
+      const current = app.shadowRoot!.querySelector<HTMLElement>("setup-review-screen");
+      return current && actionRefusal(current)?.textContent;
+    })
+    .toContain(`4107: ${replies[4107].message}`);
   expect(claims(requests)).toHaveLength(1);
   expect(claims(requests)[0]!.body).toMatchObject({
     venue: { legalName: "Corrected Company", taxId: "B12345674" },
   });
-  expect(inspections(requests)).toHaveLength(2);
+  (await screen(app, "review"))
+    .shadowRoot!.querySelector<HTMLElement>("wt-form-actions dl wt-button")!
+    .click();
+  const replacement = await screen(app, "cert");
+  await selectCertificate(replacement, "replacement");
+  clickStep(replacement, "next");
+  await screen(app, "venue");
+  expect(inspections(requests).at(-1)?.headers.get("X-Waitron-Setup-Attempt")).toBe(
+    initial.attemptId,
+  );
+  emit(app, "setup-patch", { patch: { venue: { legalName: "New Company" } } });
+  emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  const yes = page.getByRole("button", { name: "Yes", exact: true });
+  await expect.element(yes).toBeVisible();
+  expect(app.shadowRoot!.querySelector("setup-review-screen")).not.toBeNull();
+  expect(tests).toBe(1);
+  const dialog = app
+    .shadowRoot!.querySelector("setup-initial-setup-screen")!
+    .shadowRoot!.querySelector("vf-first-fiscal-screen")!
+    .shadowRoot!.querySelector("vf-first-setup-hour")!
+    .shadowRoot!.querySelector("wt-box-time-dialog")!;
+  const chooser = dialog.querySelector("wt-language-chooser")!;
+  for (const locale of ["es-ES", "en-GB"]) {
+    clickStep(chooser, "lang-trigger");
+    await expect
+      .poll(() => chooser.shadowRoot!.querySelector("[data-test=lang-" + locale + "]"))
+      .not.toBeNull();
+    clickStep(chooser, "lang-" + locale);
+    await expect.poll(() => dialog.locale).toBe(locale);
+    expect(dialog.open).toBe(true);
+    expect(
+      app.shadowRoot!.querySelector("header")?.querySelector("wt-language-chooser")?.active,
+    ).toBe(locale);
+  }
+  await yes.click();
+  await expect.poll(() => tests).toBe(2);
+  expect(testingScreen).toBe(true);
+  expect(claims(requests)[1]?.body).toMatchObject({ venue: { legalName: "New Company" } });
+  expect(claims(requests)[1]?.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+  expect(requests.filter((r) => r.path.endsWith("/fiscal-test")).map((r) => r.body)).toMatchObject([
+    {
+      firstSetup: { attemptId: initial.attemptId, revision: 1 },
+      aeatCert: { pfxBase64: btoa("certificate") },
+    },
+    {
+      firstSetup: { attemptId: initial.attemptId, revision: 2 },
+      aeatCert: { pfxBase64: btoa("replacement") },
+    },
+  ]);
+  expect(
+    requests
+      .filter((r) => /\/(preparation|fiscal-test)$/.test(r.path))
+      .slice(0, 3)
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["preparation", "preparation", "fiscal-test"]);
+  const done = await screen(app, "done");
+  expect(done.shadowRoot!.querySelector("wt-master-key-box")).not.toBeNull();
+  expect(
+    requests
+      .filter((r) => /\/(fiscal-test|candidates|input|provision)$/.test(r.path))
+      .map((r) => r.path.split("/").pop()),
+  ).toEqual(["fiscal-test", "fiscal-test", "candidates", "input", "provision"]);
 });
+
+it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipient"])(
+  "keeps a live setup editable after a refusal: %s",
+  async (failure) => {
+    let claimed = false,
+      lost = false;
+    const { app, requests } = await mountLive({
+      intercept(path) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/claim")) {
+          if (failure === "claim" || (claimed && failure === "edit")) return sameTaxIdRefusal();
+          if (claimed && failure === "lost recipient" && !lost) {
+            lost = true;
+            return Promise.reject(new TypeError("disconnected"));
+          }
+          if (claimed && failure === "lost edit")
+            return Promise.reject(new TypeError("disconnected"));
+          if (claimed) return Response.json({ state: { ...initial, revision: 2 } });
+          claimed = true;
+        }
+        if (path.endsWith("/email-test")) return Response.json({ accepted: true });
+        if (path.endsWith("/fiscal-test"))
+          return failure === "certificate"
+            ? Response.json(
+                {
+                  error: {
+                    code: "setup.certificate_refused",
+                    params: { field: "pfxBase64", reason: "expired" },
+                  },
+                },
+                { status: 400 },
+              )
+            : Response.json({ status: "uncertain" });
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "original");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    if (failure !== "claim") {
+      await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
+      const review = await screen(app, "review");
+      if (failure === "certificate") {
+        expect(actionRefusal(review)?.textContent).toContain("This certificate has expired.");
+        return;
+      }
+      if (failure.endsWith("recipient")) {
+        emit(app, "setup-goto", { screen: "admin" });
+        await screen(app, "admin");
+        emit(app, "setup-patch", {
+          patch: { venue: { admin: { email: "replacement@example.test" } } },
+        });
+        emit(app, "setup-goto", { screen: "email" });
+      } else {
+        clickStep(review, "provision");
+        await expect.poll(() => claims(requests)).toHaveLength(2);
+        if (failure === "lost edit") {
+          expect(actionRefusal(await screen(app, "review"))?.textContent?.trim()).toBeTruthy();
+          return;
+        }
+      }
+    }
+    if (!failure.endsWith("recipient")) {
+      expect(
+        (await screen(app, "venue"))
+          .shadowRoot!.querySelector("[data-test=taxId]")
+          ?.hasAttribute("invalid"),
+      ).toBe(true);
+      emit(app, "setup-advance");
+    }
+    const mail = await screen(app, "email");
+    clickStep(mail, "test");
+    if (failure === "lost recipient") {
+      await expect.poll(() => actionRefusal(mail)?.textContent?.trim()).toBeTruthy();
+      clickStep(mail, "test");
+    }
+    await expect.poll(() => requests.some((r) => r.path.endsWith("/email-test"))).toBe(true);
+    if (failure.endsWith("recipient")) {
+      expect(claims(requests)[1]?.body).toMatchObject({
+        venue: { admin: { email: "replacement@example.test" } },
+      });
+      expect(
+        requests
+          .find((r) => r.path.endsWith("/email-test"))
+          ?.headers.get("X-Waitron-Setup-Revision"),
+      ).toBe("2");
+    }
+    await expect
+      .poll(() => mail.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
+      .toBe(false);
+    clickStep(mail, "next");
+    await screen(app, "review");
+  },
+);
 
 it("drops the earlier company's details when the replacement identifies no company", async () => {
   let count = 0;
@@ -1625,15 +2083,46 @@ it("ignores the certificate reply after the passphrase changes", async () => {
   expect(nativeInput(details, "taxId").readOnly).toBe(false);
 });
 
-it("uses a newly chosen file in a resumed setup without inspecting or claiming again", async () => {
-  const { app, requests } = await reloadHoldingKey(ownerStatus({ status: "claimed" }));
-  const cert = await screen(app, "cert");
-  await selectCertificate(cert, "resume");
-  clickStep(cert, "next");
-  await screen(app, "fiscal-test");
-  expect(inspections(requests)).toEqual([]);
-  expect(claims(requests)).toEqual([]);
-});
+it.each(["reload", "Reconnect", "reload before selection"])(
+  "%s takes the new certificate straight to email",
+  async (entry) => {
+    let unavailable = entry === "Reconnect";
+    const selected = entry !== "reload before selection";
+    const retained: typeof initial = {
+      ...initial,
+      status: selected ? "consumption-intent" : "claimed",
+      consumptionIntent: selected,
+    };
+    const { app, requests } = await reloadHoldingKey((path, body, headers) => {
+      if (path.endsWith("/offerings") && unavailable) {
+        unavailable = false;
+        return new Response(null, { status: 503 });
+      }
+      return ownerStatus(retained)(path, body, headers);
+    }, retained);
+    if (entry === "Reconnect") {
+      const owner = await screen(app, "first-owner");
+      await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    }
+    const cert = await screen(app, "cert");
+    await selectCertificate(cert, "resume");
+    clickStep(cert, "next");
+    clickStep(await screen(app, "email"), "back");
+    await screen(app, "cert");
+    expect(inspections(requests)).toEqual([]);
+    expect(claims(requests)).toEqual([]);
+    expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toEqual([]);
+    clickStep(await screen(app, "cert"), "next");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await screen(app, "done");
+    expect(claims(requests)).toEqual([]);
+    expect(requests.filter((r) => r.path.endsWith("/candidates"))).toHaveLength(selected ? 0 : 1);
+    expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
+  },
+);
 
 it("reselects Live and imports a different venue without carrying its earlier certificate", async () => {
   const { app, api, requests } = await mount({
@@ -1738,4 +2227,330 @@ it("keeps the name the owner typed when switching to Preparation", async () => {
   expect(nativeInput(preparation, "taxId").value).toBe("");
   expect(nativeInput(preparation, "taxId").readOnly).toBe(false);
   expect(nativeInput(preparation, "legalName").value).toBe("Corrected Company");
+});
+
+it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recipient"])(
+  "allows retry after %s",
+  async (kind) => {
+    let offline = false,
+      tests = 0;
+    const intercept: Intercept = (path, _body, headers) => {
+      if (offline && !path.endsWith("/offerings")) return Promise.reject(new TypeError("offline"));
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+      if (path.endsWith("/email-test")) return Response.json({ accepted: true });
+      if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Owner"))
+        return Response.json({ state: { ...initial, revision: 2 } });
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({ status: "uncertain" });
+    };
+    const { app, requests } = await mountLive({ intercept });
+    const cert = await certificateFirst(app);
+    if (kind === "start empty") {
+      emit(app, "setup-patch", {
+        patch: {
+          configurationImport: true,
+          venue: {
+            seriesCode: "OLD",
+            fullSeriesCode: "OLDF",
+            correctiveSeriesCode: "OLDR",
+            fullCorrectiveSeriesCode: "OLDX",
+          },
+        },
+      });
+      emit(app, "setup-patch", { patch: { configurationImport: false } });
+    }
+    await selectCertificate(cert, "file");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-advance");
+    const mail = await screen(app, "email");
+    clickStep(mail, "test");
+    await expect
+      .poll(() => mail.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
+      .toBe(false);
+    clickStep(mail, "next");
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => tests).toBe(1);
+    await screen(app, "review");
+    if (kind === "start empty") {
+      expect(claims(requests)[0]?.body).toMatchObject({
+        venue: {
+          seriesCode: "S",
+          fullSeriesCode: "F",
+          correctiveSeriesCode: "SR",
+          fullCorrectiveSeriesCode: "FR",
+        },
+      });
+      return;
+    }
+    if (kind === "reload") {
+      app.remove();
+      await expect
+        .poll(async () =>
+          (await navigator.locks.query()).held?.some((lock) =>
+            lock.name?.endsWith(initial.attemptId),
+          ),
+        )
+        .toBe(false);
+      const resumed = await mountLive({
+        claimed: true,
+        intercept(path, body, headers) {
+          return (
+            ownerStatus({
+              venue: {
+                ...initial.venue,
+                legalName: "Edited Company",
+                admin: { ...initial.venue.admin, locale: "es-ES" },
+              },
+            })(path, body, headers) ?? intercept(path, body, headers)
+          );
+        },
+      });
+      const file = await screen(resumed.app, "cert");
+      await selectCertificate(file, "again");
+      clickStep(file, "next");
+      expect(nativeInput(await screen(resumed.app, "venue"), "legalName").value).toBe(
+        "Edited Company",
+      );
+      emit(resumed.app, "setup-goto", { screen: "admin" });
+      const account = await screen(resumed.app, "admin");
+      clickStep(account, "next");
+      clickStep(await screen(resumed.app, "cert"), "next");
+      await screen(resumed.app, "venue");
+      emit(resumed.app, "setup-advance");
+      await screen(resumed.app, "email");
+      emit(resumed.app, "setup-goto", { screen: "review" });
+      clickStep(await screen(resumed.app, "review"), "provision");
+      await screen(resumed.app, "done");
+      expect(claims(resumed.requests)[0]?.body).not.toHaveProperty("venue.admin.locale");
+      expect(claims(resumed.requests)[0]?.body).toMatchObject({
+        venue: { admin: { password: "", pin: "" }, legalName: "Edited Company" },
+      });
+      return;
+    }
+    if (kind === "offline recipient") {
+      emit(app, "setup-goto", { screen: "admin" });
+      await screen(app, "admin");
+      emit(app, "setup-patch", { patch: { venue: { admin: { email: "changed@example.test" } } } });
+      emit(app, "setup-goto", { screen: "email" });
+      offline = true;
+      clickStep(await screen(app, "email"), "test");
+      const owner = await screen(app, "first-owner");
+      offline = false;
+      expect
+        .soft(ownerWords(owner))
+        .toBe("The box did not confirm the result of the setup request.");
+      owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+      const email = await screen(app, "email");
+      expect(email.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(
+        true,
+      );
+      return;
+    }
+    emit(app, "setup-goto", { screen: "venue" });
+    await screen(app, "venue");
+    emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected SL" } } });
+    emit(app, "setup-advance");
+    const again = await screen(app, "email");
+    if (kind === "unchanged email") {
+      expect(again.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(
+        false,
+      );
+      clickStep(again, "back");
+      await screen(app, "venue");
+      return;
+    }
+    emit(app, "setup-goto", { screen: "review" });
+    expect(actionRefusal(await screen(app, "review"))).toBeFalsy();
+    offline = true;
+    clickStep(await screen(app, "review"), "provision");
+    const owner = await screen(app, "first-owner");
+    offline = false;
+    owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+    expect((await screen(app, "review")).shadowRoot!.textContent).toContain("Corrected SL");
+  },
+);
+
+it("focuses the editable tax ID from the AEAT refusal", async () => {
+  const { app } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: null, legalName: null });
+      if (path.endsWith("/fiscal-test"))
+        return Response.json({ status: "rejected", rejections: [replies[4109]] });
+    },
+  });
+  const cert = await certificateFirst(app);
+  await selectCertificate(cert, "personal");
+  clickStep(cert, "next");
+  await screen(app, "venue");
+  emit(app, "setup-patch", {
+    patch: { venue: { taxId: venue.taxId, legalName: venue.legalName } },
+  });
+  emit(app, "setup-advance");
+  await screen(app, "email");
+  emit(app, "setup-goto", { screen: "review" });
+  clickStep(await screen(app, "review"), "provision");
+  const edit = page.getByRole("button", { name: "Edit Tax ID", exact: true });
+  await expect.element(edit).toBeVisible();
+  const review = await screen(app, "review");
+  const rows = actionRefusal(review)!.querySelector("slot")!.assignedElements()[0]!;
+  expect(rows.querySelector("wt-button")?.ariaLabel).toBe("Edit Tax ID");
+  await edit.click({ timeout: 3000 });
+  const input = nativeInput(await screen(app, "venue"), "taxId");
+  expect(input.readOnly).toBe(false);
+  await expect.poll(() => input.matches(":focus")).toBe(true);
+});
+
+it("retries an imported shop on the same attempt with its taxpayer choice after refusal", async () => {
+  let revision = 0;
+  let tests = 0;
+  const intent = { configurationImport: true, newTaxpayer: true };
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/claim"))
+        return Response.json({
+          state: { ...initial, ...intent, revision: ++revision },
+          capability: "A".repeat(43),
+          ownerGeneration: 1,
+        });
+      if (path.endsWith("/certificate/inspect"))
+        return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+      if (path.endsWith("/fiscal-test") && ++tests === 1)
+        return Response.json({
+          status: "rejected",
+          rejections: [replies[4107]],
+        });
+    },
+  });
+  await importShop(app);
+  const cert = await screen(app, "cert");
+  await selectCertificate(cert, "import");
+  clickStep(cert, "next");
+  await screen(app, "venue");
+  expect(inspections(requests)[0]?.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+  for (const legalName of ["First Company", "Corrected Company"]) {
+    emit(app, "setup-patch", { patch: { venue: { legalName } } });
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-goto", { screen: "review" });
+    clickStep(await screen(app, "review"), "provision");
+    await expect.poll(() => tests).toBe(legalName === "First Company" ? 1 : 2);
+    const edit = claims(requests).at(-1)!;
+    expect(edit.body).toMatchObject({ ...intent, venue: { legalName } });
+    expect(edit.headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+    if (tests === 1) {
+      const review = await screen(app, "review");
+      await expect.poll(() => actionRefusal(review)?.textContent).toContain("First Company");
+      review
+        .shadowRoot!.querySelector<HTMLElement>('wt-button[aria-label="Edit Legal name"]')!
+        .click();
+      const venue = await screen(app, "venue");
+      await expect
+        .poll(() => venue.shadowRoot!.activeElement?.getAttribute("name"))
+        .toBe("legalName");
+    }
+  }
+  await screen(app, "done");
+});
+
+it("protects the kept taxpayer from a different certificate before and after reload", async () => {
+  const state = { ...initial, configurationImport: true, newTaxpayer: false };
+  const intercept: Intercept = (path, body, headers) => {
+    if (path.endsWith("/claim"))
+      return Response.json({ state, capability: "A".repeat(43), ownerGeneration: 1 });
+    if (path.endsWith("/certificate/inspect"))
+      return Response.json({ taxId: "B76365782", legalName: "Different Company" });
+    return ownerStatus(state)(path, body, headers);
+  };
+  const { app } = await mount({ intercept });
+  await importShop(app, false);
+  async function mismatch(host: SetupApp) {
+    const cert = await screen(host, "cert");
+    await selectCertificate(cert, "wrong");
+    clickStep(cert, "next");
+    await expect
+      .poll(
+        () =>
+          cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!.error,
+      )
+      .toContain("This certificate is for tax ID B76365782, but the venue's tax ID is B12345674.");
+  }
+  await mismatch(app);
+  app.remove();
+  await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
+  await mismatch((await mount({ claimed: true, intercept })).app);
+});
+
+it.each(["before", "after"])(
+  "closes the internet time wait %s the fiscal test without losing details and reopens it on Provision",
+  async (when) => {
+    let tested = false;
+    const { app, requests } = await mountLive({
+      intercept(path, body) {
+        if (path.endsWith("/certificate/inspect"))
+          return Response.json({ taxId: venue.taxId, legalName: venue.legalName });
+        if (path.endsWith("/fiscal-test")) tested = true;
+        if (path.endsWith("/preparation") && (when === "before" || tested))
+          return clockResponse(body, initial, false, "same_machine");
+      },
+    });
+    const cert = await certificateFirst(app);
+    await selectCertificate(cert, "retained");
+    clickStep(cert, "next");
+    await screen(app, "venue");
+    emit(app, "setup-advance");
+    await screen(app, "email");
+    emit(app, "setup-patch", { patch: { email: testEmail } });
+    emit(app, "setup-goto", { screen: "review" });
+    const review = await screen(app, "review");
+    clickStep(review, "provision");
+    const close = page.getByRole("button", { name: "Close", exact: true });
+    await close.click({ timeout: 2500 });
+    await expect.poll(() => app.shadowRoot!.querySelector("setup-initial-setup-screen")).toBeNull();
+    expect(tested).toBe(when === "after");
+    const returned = await screen(app, "review");
+    expect(returned).toMatchObject({
+      draft: {
+        email: testEmail,
+        aeatCert: { pfxBase64: btoa("retained"), passphrase: "test passphrase" },
+      },
+    });
+    clickStep(returned, "provision");
+    await expect.element(close).toBeVisible();
+    expect(claims(requests)).toHaveLength(2);
+  },
+);
+
+it("Reconnect after publication reaches the pack when setup routes have disappeared", async () => {
+  let restarted = false;
+  const { app, requests } = await reloadHoldingKey((...args) => {
+    if (!restarted) return ownerStatus({ status: "publication" })(...args);
+    if (args[0] === "/health")
+      return Response.json({ ok: true, startedAt: "2026-12-22T09:00:00Z" });
+    return new Response(null, { status: 404 });
+  });
+  const owner = await screen(app, "first-owner");
+  await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
+  restarted = true;
+  owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+  const done = await screen(app, "done");
+  await expect.poll(() => done.shadowRoot!.querySelector("wt-input")?.type).toBe("password");
+  expect(done.shadowRoot!.textContent).toContain(initial.venue.admin.email);
+  expect(requests.some((r) => r.path.endsWith("/provision"))).toBe(false);
+});
+
+it("keeps the same waiting page while completed Setup still answers", async () => {
+  let checks = 0;
+  const { app } = await reloadHoldingKey((...args) => {
+    if (args[0] === "/setup-api/status") checks++;
+    return ownerStatus({ status: "complete" })(...args);
+  });
+  const done = await screen(app, "done");
+  const before = checks;
+  Object.assign(done, { pollIntervalMs: 30 });
+  await expect.poll(() => !done.isConnected || checks >= before + 2).toBe(true);
+  expect(done.isConnected).toBe(true);
 });

@@ -690,11 +690,7 @@ export class SetupApi {
     cloudSignInTab?: string,
   ): Promise<ProvisionResult> {
     return this.#request<ProvisionResult>("/setup-api/provision", "POST", body, {
-      ...(locale === undefined ? {} : { "accept-language": locale }),
-      ...(recoveryPackLocale === undefined
-        ? {}
-        : { "x-waitron-recovery-pack-locale": recoveryPackLocale }),
-      ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+      ...provisionHeaders(locale, recoveryPackLocale, cloudSignInTab),
     });
   }
 
@@ -956,19 +952,6 @@ export class SetupApi {
     });
   }
 
-  reconfirmFirstSetup(
-    owner: FirstSetupOwner,
-    password: string,
-    purpose: "block-use" | "activation",
-  ): Promise<{ reconfirmation: string }> {
-    return this.#request(
-      "/setup-api/first-setup/reconfirm",
-      "POST",
-      { password, purpose },
-      firstSetupHeaders(owner),
-    );
-  }
-
   firstSetupPreparation(
     owner: FirstSetupOwner,
     module: string,
@@ -986,7 +969,7 @@ export class SetupApi {
     owner: FirstSetupOwner,
     module: string,
     proposal: unknown,
-    reconfirmation: string,
+    reconfirmation?: string,
   ): Promise<FirstSetupUpdate & { preparation?: unknown }> {
     return this.#request(
       "/setup-api/first-setup/candidates",
@@ -996,56 +979,6 @@ export class SetupApi {
     );
   }
 
-  reissueFirstSetupNodeKey(
-    owner: FirstSetupOwner,
-    password: string,
-  ): Promise<import("@waitron/module/src/setup-contract.js").InitialSetupNodeKey> {
-    return this.#request(
-      "/setup-api/first-setup/node-key-reissue",
-      "POST",
-      { password },
-      firstSetupHeaders(owner),
-    );
-  }
-
-  firstSetupNodeKey(
-    owner: FirstSetupOwner,
-    reconfirmation: string,
-  ): Promise<import("@waitron/module/src/setup-contract.js").InitialSetupNodeKey> {
-    return this.#request(
-      "/setup-api/first-setup/node-key",
-      "POST",
-      { reconfirmation },
-      firstSetupHeaders(owner),
-    );
-  }
-  firstSetupRecoveryDocument(
-    owner: FirstSetupOwner,
-    module: string,
-    reference: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference & {
-      statement: unknown;
-    },
-  ): Promise<{ accepted: true }> {
-    return this.#request(
-      "/setup-api/first-setup/recovery-document",
-      "POST",
-      { ...reference, module },
-      firstSetupHeaders(owner),
-    );
-  }
-  firstSetupRecoveryDocumentKept(
-    owner: FirstSetupOwner,
-    module: string,
-    reference: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference,
-    reconfirmation: string,
-  ): Promise<{ accepted: true }> {
-    return this.#request(
-      "/setup-api/first-setup/recovery-document-kept",
-      "POST",
-      { ...reference, module, kept: true, reconfirmation },
-      firstSetupHeaders(owner),
-    );
-  }
   firstSetupRequest(owner: FirstSetupOwner): Promise<FirstSetupPublicRequest> {
     return this.#request(
       "/setup-api/first-setup/request",
@@ -1082,20 +1015,6 @@ export class SetupApi {
     );
   }
 
-  firstSetupConfirm(
-    owner: FirstSetupOwner,
-    module: string,
-    statement: unknown,
-    reconfirmation: string,
-  ): Promise<FirstSetupUpdate> {
-    return this.#request(
-      "/setup-api/first-setup/current-master",
-      "POST",
-      { module, statement, reconfirmation },
-      firstSetupHeaders(owner),
-    );
-  }
-
   abandonFirstSetup(owner: FirstSetupOwner): Promise<FirstSetupUpdate> {
     return this.#request("/setup-api/first-setup/abandon", "POST", {}, firstSetupHeaders(owner));
   }
@@ -1122,8 +1041,7 @@ export class SetupApi {
   ): Promise<ProvisionResult> {
     return this.#request("/setup-api/provision", "POST", body, {
       ...firstSetupHeaders(owner),
-      ...(locale === undefined ? {} : { "accept-language": locale }),
-      ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+      ...provisionHeaders(locale, locale, cloudSignInTab),
     });
   }
 
@@ -1154,4 +1072,14 @@ export class SetupApi {
     const text = await res.text();
     return (text === "" ? undefined : JSON.parse(text)) as T;
   }
+}
+
+function provisionHeaders(locale?: string, recoveryPackLocale?: string, cloudSignInTab?: string) {
+  return {
+    ...(locale === undefined ? {} : { "accept-language": locale }),
+    ...(recoveryPackLocale === undefined
+      ? {}
+      : { "x-waitron-recovery-pack-locale": recoveryPackLocale }),
+    ...(cloudSignInTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudSignInTab }),
+  };
 }

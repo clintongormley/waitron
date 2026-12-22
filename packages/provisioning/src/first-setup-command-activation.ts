@@ -16,7 +16,7 @@ import "./errors.js";
 export interface FirstSetupCommandDeployment {
   publication(state: FirstSetupState): Promise<{
     digest: string;
-    deps: Omit<FirstSetupPublicationDeps, "db">;
+    deps: Omit<FirstSetupPublicationDeps, "db" | "delivery">;
   }>;
   assertReady(state: FirstSetupState): Promise<void>;
   runReadiness?(state: FirstSetupState): Promise<FiscalReadinessResult>;
@@ -50,7 +50,7 @@ export async function completeFirstSetupCommand(
       ) =>
         publishCheckedFirstSetup(
           runtime,
-          { ...publication.deps, db },
+          { ...publication.deps, db, delivery: "command" },
           current,
           checked,
           owner,
@@ -60,6 +60,7 @@ export async function completeFirstSetupCommand(
       return activateFirstSetup(
         runtime,
         {
+          delivery: "command",
           provision: (beforeTransaction) =>
             deployment.provision(firstSetupProvisionRequest(state), beforeTransaction),
           check,

@@ -1,3 +1,4 @@
+import { confirmedPack } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatAbsoluteTime } from "@waitron/shared";
@@ -351,8 +352,7 @@ export class RecoveryPackDialog extends LitElement {
       if (generation !== this.#generation) return;
       after = await this.#readStatus(api, generation);
       if (generation !== this.#generation) return;
-      confirmed =
-        after?.masterKey?.name === made.masterKey.name && after.masterKey.pack === made.number;
+      confirmed = confirmedPack(after, made.masterKey.name, made.number);
     }
     if (confirmed) {
       this.#unconfirmed = null;

@@ -129,10 +129,15 @@ async function fixture() {
   return { root, options, runtime, owner: prepared.owner, io, output, prompts, path };
 }
 
-it("saves the real module PDF privately and grants activation only for its exact public reference", async () => {
+it("saves the real module PDF privately with its exact public reference", async () => {
   const f = await fixture();
   const before = await f.runtime.store.read();
+  const proofs = vi.spyOn(f.runtime.owner, "reconfirm");
   const result = await f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "es");
+  const proof = await proofs.mock.results.at(-1)!.value;
+  await expect(
+    f.runtime.owner.consumeReconfirmation(f.owner, proof, "activation"),
+  ).rejects.toMatchObject({ code: "setup.owner_required" });
   expect(result.status).toBe("ready");
   const pdf = await readFile(f.path);
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
@@ -163,10 +168,6 @@ it("saves the real module PDF privately and grants activation only for its exact
   ]);
   expect(f.output.join("\n")).not.toContain(PASSWORD);
   expect(await f.runtime.store.read()).toEqual(before);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).resolves.toBeUndefined();
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
   expect(
     await venue.db.execute("select count(*) as count from verifactu_identities"),
   ).toMatchObject({
@@ -183,9 +184,9 @@ it.each(["", "no", "maybe"])(
       status: "cancelled",
     });
     expect((await readFile(f.path)).subarray(0, 5).toString()).toBe("%PDF-");
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-      code: "setup.not_ready",
-    });
+    expect(
+      (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+    ).toBeUndefined();
     expect(f.prompts).toEqual(["Confirm setup password: "]);
   },
 );
@@ -198,9 +199,9 @@ it("a wrong kept-confirmation password leaves the saved PDF without granting act
     f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "en"),
   ).rejects.toMatchObject({ code: "setup.owner_required" });
   expect((await readFile(f.path)).subarray(0, 5).toString()).toBe("%PDF-");
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  expect(
+    (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+  ).toBeUndefined();
 });
 
 it.each([
@@ -310,9 +311,9 @@ it.each(["writeFile", "sync"] as const)(
     await expect(stat(f.path)).rejects.toMatchObject({ code: "ENOENT" });
     packWrite.failing = undefined;
     await expect(f.runtime.commandDelivery.checkDestination(f.path, f.io)).resolves.toBeUndefined();
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-      code: "setup.not_ready",
-    });
+    expect(
+      (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+    ).toBeUndefined();
   },
 );
 
@@ -400,9 +401,9 @@ it("does not replace an existing unrelated file or grant activation", async () =
     `A file already exists at ${f.path}, and the setup never writes over one: it may be an earlier setup's recovery pack, the only copy of that setup's keys. Name a file that does not exist yet, or move the existing file to another folder first.`,
     "The setup stopped here and cannot carry on. Open the box's setup page in a browser and choose Start again, then run the command again.",
   ]);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  expect(
+    (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+  ).toBeUndefined();
 });
 
 it("a file appearing after the last check is not replaced, and the person is told why", async () => {
@@ -421,9 +422,9 @@ it("a file appearing after the last check is not replaced, and the person is tol
     `A file already exists at ${f.path}, and the setup never writes over one: it may be an earlier setup's recovery pack, the only copy of that setup's keys. Name a file that does not exist yet, or move the existing file to another folder first.`,
     "The setup stopped here and cannot carry on. Open the box's setup page in a browser and choose Start again, then run the command again.",
   ]);
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  expect(
+    (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+  ).toBeUndefined();
 });
 
 it("a setup stopped during the kept confirmation cannot authorise the stale command", async () => {
@@ -435,7 +436,7 @@ it("a setup stopped during the kept confirmation cannot authorise the stale comm
   await expect(
     f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "en"),
   ).rejects.toMatchObject({ code: "setup.owner_required" });
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
+  await expect(f.runtime.recoveryDelivery.checkDelivery(f.owner, MODULE)).rejects.toMatchObject({
     code: "setup.owner_required",
   });
 });
@@ -449,9 +450,9 @@ it("a PDF changed while the kept question is open cannot grant activation", asyn
   await expect(
     f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "en"),
   ).rejects.toMatchObject({ code: "setup.not_ready" });
-  await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-    code: "setup.not_ready",
-  });
+  expect(
+    (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+  ).toBeUndefined();
 });
 
 it("a wrong staging password creates no PDF or retained key", async () => {
@@ -490,9 +491,9 @@ it.each([0, 8 * 1024 * 1024 + 1])(
       f.runtime.commandDelivery.deliver(f.owner, f.io, f.path, "en"),
     ).rejects.toMatchObject({ code: "setup.not_ready" });
     await expect(readFile(f.path)).rejects.toMatchObject({ code: "ENOENT" });
-    await expect(f.runtime.recoveryDelivery.consume(f.owner, MODULE)).rejects.toMatchObject({
-      code: "setup.not_ready",
-    });
+    expect(
+      (await readSetupFlowRecord(f.options.stateDir))?.recoveryManifests?.[MODULE],
+    ).toBeUndefined();
   },
 );
 

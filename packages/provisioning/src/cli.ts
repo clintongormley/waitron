@@ -107,7 +107,8 @@ const USAGE = [
   "",
   "The command prompts for missing required venue details.",
   "The admin's real name is left unset when --admin-first-names and --admin-last-names",
-  "are omitted. Select --recovery-pdf explicitly; --yes never confirms that you kept it.",
+  "are omitted. Set --recovery-pdf when setup issues a recovery document.",
+  "--yes never confirms that you kept it.",
   "Production reads certificate and email settings from WAITRON_SETUP_SETTINGS_FILE (JSON).",
   "It requires an accepted readiness test for the same certificate, venue and build.",
   "Use --test-fiscal to run it in a separate preproduction database. Confirm separately, even with --yes.",
@@ -311,6 +312,12 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
         throw new AppError("provisioning.initial_input_invalid", {});
       if (values["recovery-pdf"] !== undefined)
         await runtime.commandDelivery.checkDestination(values["recovery-pdf"], deps.io);
+      else if (
+        modules.some(({ name }) => initialSetupFor(modules, name)?.recoveryDocument !== undefined)
+      ) {
+        deps.io.stderr("The --recovery-pdf option is required for this setup.");
+        throw new AppError("setup.not_ready", {});
+      }
     }
 
     return await withVenueState(venueDir, deps, async (target, node) => {
@@ -370,8 +377,6 @@ async function venue(argv: string[], deps: CliDeps): Promise<number> {
         const owner = prepared.owner;
         const destination = values["recovery-pdf"];
         const deployment = deps.firstSetupDeployment?.({ runtime, db: target, node });
-        // Asked before the recovery pack: the kept-pack confirmation lasts five minutes, and only
-        // the clock check and activation follow it.
         if (values["test-fiscal"]) {
           if (deployment?.runReadiness === undefined) throw new AppError("setup.not_ready", {});
           const answer = (await deps.io.prompt("Send a preproduction fiscal test? [y/N]: "))

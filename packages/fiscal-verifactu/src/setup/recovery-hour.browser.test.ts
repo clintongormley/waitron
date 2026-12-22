@@ -94,7 +94,7 @@ const fakeClock = () =>
 const WHY_WAIT = "The box needs a short wait to make new invoice numbers.";
 const RESTORE_LEAD =
   "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:";
-const ON_BOX = "This screen is on the box itself, so it does not count.";
+const ON_BOX = "This screen is on the box itself, so it cannot confirm the time.";
 const RESTORE_FIX = "fix the Internet connection, and this page carries on by itself, or";
 const RESTORE_OPEN = "open this page on a phone or till on the venue's network, and carry on there";
 const choicesOf = (el: Entry) =>
@@ -512,10 +512,10 @@ it.each([
       "arreglar la conexión a internet, y esta página seguirá sola, o",
       "abrir esta página en https://192.168.10.10 desde un móvil o una caja de la red del local, y seguir allí",
     ],
-    "Esta pantalla está en el propio servidor y no cuenta.",
+    "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
   ],
 ] as const)(
-  "with no second clock it lists the two ways on, naming the box's address, then says the box's screen does not count (%s)",
+  "with no second clock it lists the two ways on, naming the box's address, then says the box's screen cannot confirm the time (%s)",
   async (locale, lead, choices, onBox) => {
     const { state, prepare } = scripted();
     state.decision = noSecondClock;
@@ -872,7 +872,9 @@ it("explains each wait in Spanish with the restore page's words", async () => {
     expect(text(el)).toContain(
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",
     );
-    expect(text(el)).toContain("Esta pantalla está en el propio servidor y no cuenta.");
+    expect(text(el)).toContain(
+      "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
+    );
     expect(choicesOf(el)).toEqual([
       "arreglar la conexión a internet, y esta página seguirá sola, o",
       "abrir esta página desde un móvil o una caja de la red del local, y seguir allí",

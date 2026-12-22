@@ -40,6 +40,9 @@ export const finishEn = {
   "done.heading_restored": "Restored from your backup",
   "done.restarting":
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
+  "provisioning.slow":
+    "This is taking longer than usual. Keep this page open so it can keep checking.",
+  "provisioning.attention": "The box is back but cannot take sales yet. Keep this page open.",
   "done.slow_restart":
     "This is taking longer than usual. Restoring a large backup can take several minutes. Keep this page open so it can keep checking.",
   "done.extended_restart":
@@ -78,6 +81,12 @@ export const finishEn = {
   "done.devices.trust_new_tab": "{address} (opens in a new tab)",
   "done.devices.print_agent":
     "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
+  "done.pack.replace": "Use the password for {email} to make a new master key and recovery pack.",
+  "done.pack.make": "Make recovery pack",
+  "done.pack.invalid": "Incorrect password",
+  "done.pack.sign_out_failed": "Sign-out failed.",
+  "done.pack.expired": "Your sign-in has expired.",
+  "done.pack.permission": "You do not have permission to make a recovery pack.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead":
     "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
@@ -163,6 +172,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restarting":
     "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
+  "provisioning.slow":
+    "Está tardando más de lo habitual. Mantén esta página abierta para que siga comprobándolo.",
+  "provisioning.attention":
+    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Mantén esta página abierta.",
   "done.slow_restart":
     "Está tardando más de lo habitual. Restaurar una copia de seguridad grande puede llevar varios minutos. Mantén esta página abierta para que siga comprobándolo.",
   "done.extended_restart":
@@ -202,6 +215,13 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.devices.trust_new_tab": "{address} (se abre en una pestaña nueva)",
   "done.devices.print_agent":
     "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
+  "done.pack.replace":
+    "Usa la contraseña de {email} para crear una clave maestra y un paquete de recuperación nuevos.",
+  "done.pack.make": "Crear paquete de recuperación",
+  "done.pack.invalid": "Contraseña incorrecta",
+  "done.pack.sign_out_failed": "No se ha podido cerrar la sesión.",
+  "done.pack.expired": "Tu sesión ha caducado.",
+  "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
@@ -290,6 +310,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restarting":
     "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
+  "provisioning.slow":
+    "Està trigant més del que és habitual. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
+  "provisioning.attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Mantén aquesta pàgina oberta.",
   "done.slow_restart":
     "Està trigant més del que és habitual. Restaurar una còpia de seguretat gran pot trigar uns quants minuts. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
   "done.extended_restart":
@@ -332,6 +356,13 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.devices.trust_new_tab": "{address} (s’obre en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
+  "done.pack.replace":
+    "Fes servir la contrasenya de {email} per crear una clau mestra i un paquet de recuperació nous.",
+  "done.pack.make": "Crea el paquet de recuperació",
+  "done.pack.invalid": "La contrasenya no és correcta.",
+  "done.pack.sign_out_failed": "No s’ha pogut tancar la sessió.",
+  "done.pack.expired": "La sessió ha caducat.",
+  "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead":
     "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
@@ -379,6 +410,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 };
 
 export const finishValencia = {
+  "done.pack.replace":
+    "Fes servir la contrasenya de {email} per a crear una clau mestra i un paquet de recuperació nous.",
+  "done.pack.permission": "No tens permís per a crear un paquet de recuperació.",
   "provisioning.heading": "S’està configurant este servidor",
   "provisioning.keep_open": "Mantín esta pàgina oberta.",
   "provisioning.trust_help_after":
@@ -401,6 +435,10 @@ export const finishValencia = {
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
+  "provisioning.slow":
+    "Està tardant més del que és habitual. Mantín esta pàgina oberta perquè ho continue comprovant.",
+  "provisioning.attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Mantín esta pàgina oberta.",
   "done.slow_restart":
     "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "done.extended_restart":

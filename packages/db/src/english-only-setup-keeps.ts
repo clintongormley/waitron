@@ -11,7 +11,6 @@ export const SETUP_KEEPS = {
   },
   "apps/setup/src/screens/connection-screen.test.ts": { reason: SETUP_WORDING, findings: 4 },
   "apps/setup/src/screens/email-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
-  "apps/setup/src/screens/fiscal-test-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
   "apps/setup/src/screens/live-source-screen.test.ts": { reason: SETUP_WORDING, findings: 6 },
   "apps/setup/src/screens/old-box-question.test.ts": { reason: SETUP_WORDING, findings: 7 },
   "apps/setup/src/screens/provisioning-screen.test.ts": { reason: SETUP_WORDING, findings: 4 },
@@ -19,7 +18,7 @@ export const SETUP_KEEPS = {
   "apps/setup/src/screens/restore-bucket-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
   "apps/setup/src/screens/restore-preview.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/screens/restore-screen.test.ts": { reason: SETUP_WORDING, findings: 7 },
-  "apps/setup/src/screens/review-screen.test.ts": { reason: SETUP_WORDING, findings: 26 },
+  "apps/setup/src/screens/review-screen.test.ts": { reason: SETUP_WORDING, findings: 17 },
   "apps/setup/src/screens/role-screen.test.ts": { reason: SETUP_WORDING, findings: 7 },
   "apps/setup/src/screens/venue-screen.address-lookup.test.ts": {
     reason: "checks local street prefixes that must not trigger a lookup and the Spanish refusal",
@@ -27,9 +26,9 @@ export const SETUP_KEEPS = {
   },
   "apps/setup/src/screens/venue-screen.test.ts": {
     reason: "checks translated setup labels and official province names",
-    findings: 37,
+    findings: 34,
   },
-  "apps/setup/src/server-fields.test.ts": { reason: SETUP_WORDING, findings: 5 },
-  "apps/setup/src/setup-app-resolution.test.ts": { reason: SETUP_WORDING, findings: 42 },
+  "apps/setup/src/server-fields.test.ts": { reason: SETUP_WORDING, findings: 3 },
+  "apps/setup/src/setup-app-resolution.test.ts": { reason: SETUP_WORDING, findings: 40 },
   "apps/setup/src/setup-app.theme.test.ts": { reason: SETUP_WORDING, findings: 1 },
 };

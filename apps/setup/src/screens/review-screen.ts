@@ -13,11 +13,22 @@ import "@waitron/ui/src/components/wt-text-preview.js";
 import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
-import type { ProvisionBody } from "../api/client.js";
+import { formatAbsoluteTime } from "@waitron/shared";
+import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
+
+const aeatReasons: Record<string, StringKey> = {
+  "4104": "review.aeat_unknown_id",
+  "4107": "review.aeat_unknown_id",
+  "1109": "review.aeat_unknown_id",
+  "4109": "review.aeat_id_format",
+  "4116": "review.aeat_id_format",
+  "4115": "review.aeat_incorrect_id",
+  "4112": "review.aeat_certificate",
+};
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
  * appears only as attached or not. */
@@ -78,6 +89,9 @@ export class SetupReviewScreen extends LitElement {
       .report-choice input {
         accent-color: var(--wt-color-primary);
       }
+      .aeat-reply {
+        --wt-text-preview-max: min(12rem, 30vh);
+      }
       wt-text-preview {
         margin: var(--wt-space-1) 0 0;
       }
@@ -101,13 +115,37 @@ export class SetupReviewScreen extends LitElement {
         overflow-wrap: anywhere;
         align-self: center;
       }
+      .corrections {
+        font-size: var(--wt-font-size-md);
+        font-weight: normal;
+        line-height: normal;
+        margin-block: var(--wt-space-3);
+      }
+      .corrections dd {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        margin: 0;
+      }
+      .corrections wt-button {
+        flex: none;
+      }
+      .certificate {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+      }
       .row-edit {
+        margin-block: calc(var(--wt-tap-min) / -2);
         margin-inline-start: var(--wt-space-2);
       }
       @media (max-width: 540px) {
         dl {
           grid-template-columns: minmax(0, 1fr);
           gap: 0;
+        }
+        .corrections dt:not(:first-child) {
+          margin-top: var(--wt-space-3);
         }
         dd {
           margin-block-end: var(--wt-space-2);
@@ -117,9 +155,10 @@ export class SetupReviewScreen extends LitElement {
   ];
 
   @property({ attribute: false }) draft: DeepPartial<ProvisionBody> = {};
-  @property({ type: Boolean }) usesAllocation = false;
 
   @property() backScreen: "venue" | "email" = "venue";
+  @property({ attribute: false }) fiscalResult?: FiscalReadinessResult;
+  @property({ type: Boolean }) certificateTaxId = false;
   @property() errorMessage?: string;
   @property() errorReportExample?: string;
 
@@ -156,7 +195,58 @@ export class SetupReviewScreen extends LitElement {
     </section>`;
   }
 
+  #correction(explanation: StringKey, taxId: string, edit: "cert" | "venue"): TemplateResult {
+    const legalName = this.draft.venue?.legalName ?? "";
+    const row = (field: "taxId" | "legalName", value: string) => {
+      const target = field === "taxId" ? edit : "venue";
+      const label = field === "taxId" ? "review.tax_id" : "review.legal_name";
+      return this.#row(
+        label,
+        html`<span>${value}</span
+          ><wt-button
+            variant="ghost"
+            aria-label=${t("review.edit") + " " + t(target === "cert" ? "review.cert" : label)}
+            @click=${() => dispatchSetupGoto(this, target, target === "venue" ? field : undefined)}
+            >${t("review.edit")}</wt-button
+          >`,
+        "correct-" + field,
+      );
+    };
+    return html`<dl slot="corrections" class="corrections">
+      ${row("taxId", taxId)}${explanation === "review.aeat_unknown_id" ? row("legalName", legalName) : nothing}
+    </dl>`;
+  }
+
+  #refusal(): { message: string | TemplateResult; rows?: TemplateResult } {
+    const result = this.fiscalResult;
+    if (result?.status === "uncertain")
+      return { message: t(result.reply ? "review.aeat_unreadable" : "review.aeat_unreachable") };
+    if (result?.status !== "rejected") return { message: this.errorMessage ?? "" };
+    const reasons = result.rejections ?? [];
+    const certificate = "fiscal.certificate_not_accepted";
+    const taxId = this.draft.venue?.taxId;
+    const code = reasons[0]?.code;
+    const explanation = code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
+    const edit = code === "4112" || this.certificateTaxId ? "cert" : "venue";
+    const refusedCert = reasons.some(({ code }) => code === certificate);
+    const rows =
+      !refusedCert && explanation && taxId ? this.#correction(explanation, taxId, edit) : undefined;
+    const reason = refusedCert
+      ? t("fiscal_test.certificate_not_accepted")
+      : explanation && taxId
+        ? format(explanation, { taxId, legalName: this.draft.venue?.legalName ?? "" })
+        : t("review.aeat_refused");
+    const details = reasons.filter(
+      ({ code, message }) => code !== certificate && (code || message),
+    );
+    return {
+      rows,
+      message: html`${reason}${rows ? html`<slot name="corrections"></slot>` : nothing}${details.map(({ code, message }, index) => html`${rows && !index ? nothing : html`<br />`}<small>${code}${code && message ? ": " : ""}${message}</small>`)}`,
+    };
+  }
+
   override render(): TemplateResult {
+    const reply = this.fiscalResult?.status === "uncertain" ? this.fiscalResult.reply : undefined;
     const venue = this.draft.venue;
     const { staffLanguage } = resolveInstalledStarterLanguages({
       country: venue?.country,
@@ -170,6 +260,7 @@ export class SetupReviewScreen extends LitElement {
       .join(" ");
     const displayName = venue?.admin?.displayName;
     const mode = this.draft.mode;
+    const refusal = this.#refusal();
     return html`
       <h1>${t("review.heading")}</h1>
       <p>${t("review.intro")}</p>
@@ -188,6 +279,23 @@ export class SetupReviewScreen extends LitElement {
             ${mode === "demo" ? nothing : this.#row("review.taxpayer_domicile", venue?.taxpayerDomicile, "summary-taxpayerDomicile")}
             ${this.#row("review.tax_id", venue?.taxId, "summary-taxId")}
             ${this.#row("review.country", venue?.country === undefined ? "—" : countryNameFor(venue.country, currentLocale()), "summary-country")}
+            ${
+              mode === "demo"
+                ? nothing
+                : html`<dt>${t("review.cert")}</dt>
+                    <dd class="certificate">
+                      <span data-test="summary-cert"
+                        >${certAttached ? t("review.cert_attached") : t("review.cert_not_attached")}</span
+                      ><wt-button
+                        class="row-edit"
+                        variant="ghost"
+                        data-test="edit-cert"
+                        aria-label=${`${t("review.edit")} ${t("review.cert")}`}
+                        @click=${() => dispatchSetupGoto(this, "cert")}
+                        >${t("review.edit")}</wt-button
+                      >
+                    </dd>`
+            }
           `,
         )}
         ${this.#group(
@@ -201,34 +309,6 @@ export class SetupReviewScreen extends LitElement {
             ${this.#row("review.address", joinRegisteredAddress({ street: venue?.addressLine1 ?? "", line2: venue?.addressLine2 ?? "", postalCode: venue?.postalCode ?? "", city: venue?.city ?? "", province: venue?.province ?? "" }, getCountryPack(venue?.country ?? "")) || "—", "summary-address")}
             ${this.#row("review.invoice_locales", venue?.invoiceLocales?.map((locale) => (Object.hasOwn(RECEIPT_LANGUAGES, locale) ? t(RECEIPT_LANGUAGES[locale]!.selectionLabel) : locale)).join(", "), "summary-invoiceLocales")}
             ${this.#row("review.day_cutover", venue?.dayCutover, "summary-dayCutover")}
-          `,
-        )}
-        ${this.#group(
-          "invoicing",
-          "review.group.invoicing",
-          "review.help.invoicing",
-          "venue",
-          html`
-            ${this.#row(this.usesAllocation ? "review.series_base" : "review.series", venue?.seriesCode, "summary-seriesCode")}
-            ${this.#row(this.usesAllocation ? "review.full_series_base" : "review.full_series", venue?.fullSeriesCode, "summary-fullSeriesCode")}
-            ${this.#row(this.usesAllocation ? "review.corrective_series_base" : "review.corrective_series", venue?.correctiveSeriesCode, "summary-correctiveSeriesCode")}
-            ${this.#row(this.usesAllocation ? "review.full_corrective_series_base" : "review.full_corrective_series", venue?.fullCorrectiveSeriesCode, "summary-fullCorrectiveSeriesCode")}
-            ${
-              mode === "demo"
-                ? nothing
-                : html`<dt>${t("review.cert")}</dt>
-                    <dd>
-                      <span data-test="summary-cert"
-                        >${certAttached ? t("review.cert_attached") : t("review.cert_not_attached")}</span
-                      ><wt-button
-                        class="row-edit"
-                        variant="ghost"
-                        data-test="edit-cert"
-                        @click=${() => dispatchSetupGoto(this, "cert")}
-                        >${t("review.edit")}</wt-button
-                      >
-                    </dd>`
-            }
           `,
         )}
         ${this.#group(
@@ -277,7 +357,18 @@ export class SetupReviewScreen extends LitElement {
             </div>`
           : nothing
       }
-      <wt-form-actions .error=${this.errorMessage ?? ""}>
+      ${
+        reply
+          ? html`<p class="group-help example-label">${t("review.aeat_reply")}</p>
+              <wt-text-preview
+                class="aeat-reply"
+                .label=${t("review.aeat_reply")}
+                .text=${`HTTP ${reply.status} · ${formatAbsoluteTime(reply.receivedAt, currentLocale(), { timeZone: venue?.timeZone, seconds: true })}\n${reply.body}`}
+              ></wt-text-preview>`
+          : nothing
+      }
+      <wt-form-actions .error=${refusal.message}>
+        ${refusal.rows}
         <wt-button
           slot="cancel"
           variant="ghost"

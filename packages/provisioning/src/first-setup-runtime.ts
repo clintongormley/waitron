@@ -105,6 +105,7 @@ export function createFirstSetupRuntime(options: {
     await authority[purpose]();
   };
   const coordinator: FirstSetupCoordinator = {
+    busy: sharedCoordinator.busy,
     run: (body) => sharedCoordinator.run((hold) => holds.run(hold, () => body(hold))),
     held: (hold, body) => sharedCoordinator.held(hold, () => holds.run(hold, body)),
   };

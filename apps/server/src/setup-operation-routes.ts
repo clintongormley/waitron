@@ -1,3 +1,4 @@
+import { prepareSetupRecoveryPack } from "./setup-recovery-pack.js";
 import { ALL_MODULES } from "@waitron/composition";
 import { withTransaction } from "@waitron/db";
 import {
@@ -8,9 +9,7 @@ import {
   type VenueResult,
   saveSmtpSettings,
   type MadeMasterKey,
-  makeNewMasterKey,
 } from "@waitron/provisioning";
-import { isPackCoverLocale, packCoverLocaleFor } from "@waitron/recovery-pack";
 import {
   type Logger,
   createErrorBoundary,
@@ -18,21 +17,16 @@ import {
   codeOf,
   readJsonBody,
 } from "@waitron/server-kit";
-import { isUnset, AppError, isAppError, FALLBACK_LOCALE } from "@waitron/shared";
+import { isUnset, AppError, isAppError } from "@waitron/shared";
 import type { Hono, Context } from "hono";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { openingKeyFor } from "./backup-file-key.js";
-import { makeMasterKeyRecoveryPack } from "./backup-recovery-pack-output.js";
-import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
 import { cloudRestorePointId } from "./cloud-restore-request.js";
-import { setupDiskSlotWriter } from "./disk-master-key.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
-import { resolveLoginLocale } from "./login-locale.js";
-import { saveNewMasterKey } from "./master-key-record.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { type RecoveryEntryContext, parseRecoveryEntryContext } from "./recovery-entry.js";
 import {
@@ -367,24 +361,18 @@ export function mountSetupOperationRoutes(
         await operation?.advance("secret_sealed");
       }
 
-      let recoveryPackPdf: string | undefined;
       let madeMasterKey: MadeMasterKey | undefined;
       let cloudStaffEmailUnavailable = operation?.data.cloudStaffEmailUnavailable === true;
       if (!setupPhaseReached(operation, "publishing")) {
-        const madeAt = new Date();
-        const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
-        const { made } = masterKey;
-        const writeDiskSlot = setupDiskSlotWriter(deps.writeDiskMasterKey, stateDir, db);
-        await writeDiskSlot(result.nodeId, made.masterKey, false);
-        const shown = { made, madeAt: madeAt.toISOString() };
-        const packLanguage = c.req.header("X-Waitron-Recovery-Pack-Locale");
-        const packLocale = isPackCoverLocale(packLanguage)
-          ? packLanguage
-          : packCoverLocaleFor(
-              resolveLoginLocale(packLanguage, venue.admin.locale ?? FALLBACK_LOCALE),
-            );
-        const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
-        recoveryPackPdf = pack?.pdf;
+        const pack = await prepareSetupRecoveryPack(
+          db,
+          stateDir,
+          result.nodeId,
+          deps.writeDiskMasterKey,
+          c.req.header("X-Waitron-Recovery-Pack-Locale"),
+          venue.admin.locale,
+          log,
+        );
         const trading: TradingConfig = {
           nodeId: result.nodeId,
           environment,
@@ -403,13 +391,10 @@ export function mountSetupOperationRoutes(
           cloudStaffEmailUnavailable = staffEmail && enabled !== true;
         }
         await deps.clearConfiguration?.();
-        await writeBackupKeyOne(stateDir, masterKey);
         // Last venue.db write: a failure before it leaves no master_keys row.
-        madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
+        madeMasterKey = await pack.save();
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
-        await writeDiskSlot(result.nodeId, made.masterKey, true).catch((error: unknown) => {
-          log("warn", "setup.disk_slot_retire_failed", { errorCode: codeOf(error) });
-        });
+        await pack.retire();
       }
 
       const publicResult = {
@@ -433,7 +418,6 @@ export function mountSetupOperationRoutes(
       return c.json({
         ...publicResult,
         ...madeMasterKey,
-        ...(recoveryPackPdf === undefined ? {} : { recoveryPackPdf }),
       });
     };
     const handle = async (mustRestart: () => void) => {

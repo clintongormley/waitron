@@ -1,10 +1,9 @@
-import { readSetupFlowRecord } from "@waitron/provisioning";
 import { Hono } from "hono";
 import { vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { hourFirstFiscalFixture } from "../test/hour-first-fiscal.js";
-import { declaredFirstFiscalFixture, publicDigest } from "../test/declared-first-fiscal.js";
+import { declaredFirstFiscalFixture } from "../test/declared-first-fiscal.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import { mountSetup } from "./setup-api.js";
 import { createFakeTimersHourClock } from "./testing/hour-test-clock.js";
@@ -59,7 +58,7 @@ async function fixture() {
 }
 describe("hour recovery document route", () => {
   const venue = useVenueDb({ migrations: TEST_MIGRATIONS });
-  it("delivers one transient node key and accepts an explicit matching kept document", async () => {
+  it("offers no browser key staging or recovery document routes", async () => {
     vi.useFakeTimers({ toFake: ["Date", "performance"] });
     vi.setSystemTime("2026-10-16T11:40:00Z");
     const f = await hourFirstFiscalFixture({
@@ -82,64 +81,13 @@ describe("hour recovery document route", () => {
         body: JSON.stringify(body),
       });
     const reconfirmation = await f.host.owner.reconfirm(f.ownerAttempt, f.password, "block-use");
-    const response = await post("node-key", { reconfirmation });
-    expect(response.status).toBe(200);
-    const staged = await response.json();
-    expect(staged).not.toHaveProperty("key");
-    expect(staged.stage).toEqual({
-      stageId: expect.any(String),
-      nodeId: f.context.binding.targetNodeId,
-      name: staged.masterKeyName,
-    });
-    expect(JSON.stringify(staged)).not.toContain("scrypt$");
-    const reference = {
-      module: f.module,
-      stageId: staged.stage.stageId,
-      inputDigest: publicDigest(f.input),
-      bindingDigest: publicDigest(f.staged.statement),
-      documentDigest: f.staged.ref.documentDigest,
-    };
-    const registered = await post("recovery-document", {
-      ...reference,
-      statement: f.staged.statement,
-    });
-    expect(registered.status).toBe(200);
-    expect((await readSetupFlowRecord(f.stateDir))?.recoveryManifests?.[f.module]).toMatchObject({
-      ...reference,
-      statement: f.staged.statement,
-    });
-    await expect(f.host.recoveryDelivery.consume(f.ownerAttempt, f.module)).rejects.toMatchObject({
-      code: "setup.not_ready",
-      params: {},
-    });
-    const mismatch = await post("recovery-document-kept", {
-      ...reference,
-      documentDigest: "b".repeat(64),
-      kept: true,
-      reconfirmation: await f.host.owner.reconfirm(f.ownerAttempt, f.password, "activation"),
-    });
-    expect(mismatch.status).toBe(503);
-    expect((await mismatch.json()).error).toEqual({ code: "setup.not_ready", params: {} });
-    await expect(f.host.recoveryDelivery.consume(f.ownerAttempt, f.module)).rejects.toMatchObject({
-      code: "setup.not_ready",
-      params: {},
-    });
-    const kept = await post("recovery-document-kept", {
-      ...reference,
-      kept: true,
-      reconfirmation: await f.host.owner.reconfirm(f.ownerAttempt, f.password, "activation"),
-    });
-    expect(kept.status).toBe(200);
-    await expect(
-      f.host.recoveryDelivery.consume(f.ownerAttempt, f.module),
-    ).resolves.toBeUndefined();
-    await expect(f.host.recoveryDelivery.consume(f.ownerAttempt, f.module)).rejects.toMatchObject({
-      code: "setup.not_ready",
-      params: {},
-    });
+    expect((await post("node-key", { reconfirmation })).status).toBe(404);
+    for (const action of ["recovery-document", "recovery-document-kept"]) {
+      expect((await post(action, f.staged.ref)).status).toBe(404);
+    }
   });
 });
-it.each(["node-key", "document", "document-kept", "recovery-document", "recovery-document-kept"])(
+it.each(["document", "document-kept"])(
   "refuses a stranger and a foreign origin on %s",
   async (action) => {
     const f = await fixture();
@@ -155,7 +103,7 @@ it.each(["node-key", "document", "document-kept", "recovery-document", "recovery
 );
 it("keeps the ordinary setup body limit when a document upload has its own bound", async () => {
   const f = await fixture();
-  const response = await f.post("node-key", { reconfirmation: "x".repeat(131073) });
+  const response = await f.post("document-kept", { reconfirmation: "x".repeat(131073) });
   expect(response.status).toBe(400);
   expect((await response.json()).error.code).toBe("setup.request_invalid");
 });

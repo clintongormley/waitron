@@ -64,7 +64,11 @@ for (const theme of ["light", "dark"] as const)
           );
         }
         await expect
-          .poll(() => el.shadowRoot!.querySelector("[data-test=screen-first-owner]"))
+          .poll(() =>
+            el.shadowRoot!.querySelector(
+              stage === "complete" ? "[data-test=screen-done]" : "[data-test=screen-first-owner]",
+            ),
+          )
           .not.toBeNull();
         if (stage === "refusal")
           Object.assign(el, {

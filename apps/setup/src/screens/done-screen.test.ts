@@ -238,6 +238,30 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-server]")).toBeNull();
   });
 
+  it("keeps the pack wait when the box answers but cannot trade yet", async () => {
+    const getStatus = vi.fn<() => Promise<unknown>>(readySetupRoute);
+    const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
+    const el = await mountDone(getStatus, {
+      api: apiWith(getStatus, { getBoxHealth }),
+      replacementEmail: "admin@example.test",
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=status]")?.textContent).toContain("cannot take sales"),
+    );
+    expect(q(el, "[data-test=link-server]")).toBeNull();
+    const words = () => q(el, "[data-test=status]")!.textContent!;
+    expect.soft(words()).toContain("Keep this page open.");
+    expect.soft(words()).not.toContain("Dashboard");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 600_000);
+    try {
+      getStatus.mockResolvedValue({ provisioned: false });
+      await vi.waitFor(() => expect(words()).toContain("taking longer"));
+      expect(words()).toContain("This is taking longer than usual. Keep this page open");
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("returns to checking when the box goes offline after saying it cannot take sales", async () => {
     const getStatus = vi.fn(readySetupRoute);
     const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
@@ -275,17 +299,25 @@ describe("setup-done-screen", () => {
     },
   );
 
-  it("keeps checking after it says a restart is taking longer", async () => {
-    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
-    const el = await mountDone(getStatus, { lostAfterMs: 0 });
-    const status = q(el, "[data-test=status]")!;
-    await vi.waitFor(() => expect(status.textContent).toContain("taking longer than usual"));
-    expect(status.textContent).toContain("Restoring a large backup can take several minutes.");
-    expect(status.querySelector("wt-spinner[decorative]")).not.toBeNull();
-    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
-    getStatus.mockRejectedValue({ code: "server.internal", status: 404 });
-    await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
-  });
+  it.each([undefined, "bucket"] as const)(
+    "keeps checking after it says a restart is taking longer (restore %s)",
+    async (restored) => {
+      const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+      const el = await mountDone(getStatus, { lostAfterMs: 0, restored });
+      const status = q(el, "[data-test=status]")!;
+      await vi.waitFor(() => expect(status.textContent).toContain("taking longer than usual"));
+      if (restored)
+        expect(status.textContent).toContain("Restoring a large backup can take several minutes.");
+      else
+        expect(status.textContent?.trim()).toBe(
+          "This is taking longer than usual. Keep this page open so it can keep checking.",
+        );
+      expect(status.querySelector("wt-spinner[decorative]")).not.toBeNull();
+      expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+      getStatus.mockRejectedValue({ code: "server.internal", status: 404 });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
+    },
+  );
 
   it("offers a way to check the box after ten minutes and keeps checking", async () => {
     const getStatus = vi.fn().mockResolvedValue({ provisioned: false });

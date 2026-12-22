@@ -14,12 +14,13 @@ export type BoxTimeAction = BoxTimeChoice | "correct" | "check-again" | "admin" 
 
 export type BoxTimeView =
   | { kind: "loading" }
+  | { kind: "waiting" }
   | { kind: "done"; text: string }
   | { kind: "refused"; text: string; checkAgain?: boolean; admin?: boolean }
   | {
       kind: "ask";
       boxAt: number;
-      deviceAt: number;
+      deviceAt?: number;
       differs: boolean;
       keepOffered?: boolean;
       sending?: BoxTimeChoice | "check-again";
@@ -33,7 +34,8 @@ export class WtBoxTimeDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
-      :host([required]) wt-dialog::part(heading-row) {
+      :host([required]) wt-dialog::part(heading-row),
+      wt-dialog[waiting]::part(heading-row) {
         inline-size: 100%;
         justify-content: space-between;
         align-items: center;
@@ -117,6 +119,9 @@ export class WtBoxTimeDialog extends LitElement {
     const close = this.required
       ? nothing
       : this.#button("close", "box_time.close", "close", { cancel: true });
+    if (view.kind === "waiting")
+      return html`<div class="words" tabindex="-1" autofocus><slot></slot></div>
+        <wt-form-actions>${close}</wt-form-actions>`;
     if (view.kind === "refused") {
       return html`<wt-form-actions ?stacked=${this.#phone.matches} .error=${view.text}>
         ${close}
@@ -155,10 +160,14 @@ export class WtBoxTimeDialog extends LitElement {
             <dt>${this.#t("box_time.server_says")}</dt>
             <dd>${formatBoxTime(view.boxAt, this.locale, this.seconds, this.timeZone)}</dd>
           </div>
-          <div>
-            <dt>${this.#t("box_time.device_says")}</dt>
-            <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds, this.timeZone)}</dd>
-          </div>
+          ${
+            view.deviceAt === undefined
+              ? nothing
+              : html`<div>
+                  <dt>${this.#t("box_time.device_says")}</dt>
+                  <dd>${formatBoxTime(view.deviceAt, this.locale, this.seconds, this.timeZone)}</dd>
+                </div>`
+          }
         </dl>
         <p class="question">
           ${this.#t(view.correcting ? "box_time.correct_device" : view.differs ? "box_time.which_correct" : "box_time.is_correct")}
@@ -181,6 +190,7 @@ export class WtBoxTimeDialog extends LitElement {
   override render(): TemplateResult {
     const ask = this.view.kind === "ask" ? this.view : undefined;
     return html`<wt-dialog
+      ?waiting=${this.view.kind === "waiting"}
       .open=${this.open}
       .heading=${this.#t("box_time.title")}
       ?form-width=${this.view.kind === "refused"}

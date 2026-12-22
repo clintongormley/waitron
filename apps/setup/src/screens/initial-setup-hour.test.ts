@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+
 import { applyTokens } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 import { FirstSetupSession, FIRST_SETUP_SESSION_KEY } from "../first-setup-session.js";
@@ -14,27 +14,13 @@ afterEach(async () => {
   for (const session of sessions.splice(0)) await session.dispose();
   sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
 });
-async function mount(waiting = false, intercept?: (path: string) => Promise<Response> | undefined) {
+async function mount(intercept?: (path: string) => Promise<Response> | undefined) {
   const fixture = wizardApi({
     intercept(path) {
       const extra = intercept?.(path);
       if (extra) return extra;
-      if (path.endsWith("/recovery-document") || path.endsWith("/recovery-document-kept"))
-        return Response.json({ accepted: true });
       if (path.endsWith("/preparation"))
         return Response.json({ state: initial, preparation: { id: "comparison" } });
-      if (path.endsWith("/node-key"))
-        return Response.json({
-          stage: { stageId: "stage", nodeId: initial.nodeId, name: "key" },
-        });
-      if (path.endsWith("/reconfirm")) return Response.json({ reconfirmation: "proof" });
-      if (path.endsWith("/candidates"))
-        return Response.json({
-          state: initial,
-          ...(waiting
-            ? { preparation: { status: "waiting", targetMs: 1792332000000, remainingMs: 120000 } }
-            : {}),
-        });
       if (path.endsWith("/request"))
         return Response.json({
           attemptId: initial.attemptId,
@@ -56,6 +42,7 @@ async function mount(waiting = false, intercept?: (path: string) => Promise<Resp
   const el = document.createElement("setup-initial-setup-screen");
   let actions!: InitialSetupActions & { preparation?: (proposal: unknown) => Promise<unknown> };
   el.session = session;
+  el.flow = { beforeSelection: async () => true, selectionFailed() {}, ready() {} };
   el.offerings = initial.modules;
   el.contributions = [
     {
@@ -72,6 +59,13 @@ async function mount(waiting = false, intercept?: (path: string) => Promise<Resp
 }
 it("projects owned clock preparation without password or activation and removes the offline tool", async () => {
   const { el, actions, requests } = await mount();
+  for (const action of [
+    "stageNodeKey",
+    "reissueNodeKey",
+    "registerRecoveryDocument",
+    "confirmRecoveryDocument",
+  ])
+    expect(actions).not.toHaveProperty(action);
   expect(actions.preparation, "clock preparation is projected to the selected module").toBeTypeOf(
     "function",
   );
@@ -88,144 +82,54 @@ it("projects owned clock preparation without password or activation and removes 
   ).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-test=download-tool]")).toBeNull();
 });
-it("returns a server wait without fetching an unfrozen request or enabling Review", async () => {
-  const { el, actions, requests } = await mount(true);
-  const pending = actions.candidates({ comparisonId: "comparison" });
-  await el.updateComplete;
-  el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-  );
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
-  expect(await pending).toEqual({
-    status: "waiting",
-    targetMs: 1792332000000,
-    remainingMs: 120000,
+it("rejects selection without browser proof instead of waiting for a hidden password", async () => {
+  const { actions, requests } = await mount();
+  await expect(actions.candidates({ comparisonId: "comparison" })).rejects.toMatchObject({
+    code: "setup.attempt_conflict",
   });
-  expect(requests.some((r) => r.path.endsWith("/request"))).toBe(false);
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
+  expect(
+    requests.some((r) => r.path.endsWith("/candidates") || r.path.endsWith("/reconfirm")),
+  ).toBe(false);
 });
-it("uses separate password proofs for the transient key and kept document and only then enables Review", async () => {
-  const { el, actions, requests } = await mount(false);
-  const value = actions as InitialSetupActions & {
-    stageNodeKey?: () => Promise<unknown>;
-    registerRecoveryDocument?: (value: unknown) => Promise<void>;
-    confirmRecoveryDocument?: (value: unknown) => Promise<void>;
-  };
-  expect(value.stageNodeKey).toBeTypeOf("function");
-  const proof = async () => {
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=owner-password]"))
-      .not.toBeNull();
-    el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-    );
-    await el.updateComplete;
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
-  };
-  const staging = value.stageNodeKey!();
-  await proof();
-  await staging;
-  const reference = {
-    stageId: "stage",
-    inputDigest: "a".repeat(64),
-    bindingDigest: "b".repeat(64),
-    documentDigest: "c".repeat(64),
-  };
-  await value.registerRecoveryDocument!({ ...reference, statement: { public: "key-label" } });
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
-  const kept = value.confirmRecoveryDocument!(reference);
-  await proof();
-  await kept;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(false);
-  expect(requests.filter((r) => r.path.endsWith("/reconfirm")).map((r) => r.body)).toEqual([
-    { password: venue.admin.password, purpose: "block-use" },
-    { password: venue.admin.password, purpose: "activation" },
-  ]);
-  expect(requests.find((r) => r.path.endsWith("/node-key"))!.body).toEqual({
-    reconfirmation: "proof",
-  });
-  expect(requests.find((r) => r.path.endsWith("/recovery-document"))!.body).toEqual({
-    ...reference,
-    module: "fiscal-verifactu",
-    statement: { public: "key-label" },
-  });
-  expect(requests.find((r) => r.path.endsWith("/recovery-document-kept"))!.body).toEqual({
-    ...reference,
-    module: "fiscal-verifactu",
-    kept: true,
-    reconfirmation: "proof",
-  });
-});
-it("does not enable Review for a kept reply after its module draft changed", async () => {
-  let release!: (value: Response) => void;
-  const { el, actions } = await mount(false, (path) =>
-    path.endsWith("/recovery-document-kept")
-      ? new Promise((resolve) => {
-          release = resolve;
-        })
-      : undefined,
-  );
-  const pending = actions.confirmRecoveryDocument!({
-    stageId: "stage",
-    inputDigest: "a".repeat(64),
-    bindingDigest: "b".repeat(64),
-    documentDigest: "c".repeat(64),
-  });
-  await el.updateComplete;
-  el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-  );
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
-  await expect.poll(() => release).toBeTypeOf("function");
-  el.shadowRoot!.querySelector("section")!.dispatchEvent(
-    new CustomEvent("initial-setup-changed", { bubbles: true, composed: true }),
-  );
-  release(Response.json({ accepted: true }));
-  await pending;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
-});
-it("asks for the password once across a press, its waits and the name", async () => {
+it("uses the owned tab across a press, its waits and the name", async () => {
   const answers = [
     { status: "waiting", targetMs: 1792332000000, remainingMs: 84000 },
     { status: "waiting", targetMs: 1792332030000, remainingMs: 30000 },
     { kind: "waitron-hour-setup", status: "selected", identity: "0CRHE" },
   ];
-  const { el, actions, requests } = await mount(false, (path) =>
+  const { el, actions, requests } = await mount((path) =>
     path.endsWith("/candidates")
       ? Promise.resolve(Response.json({ state: initial, preparation: answers.shift() }))
       : undefined,
   );
   const dialogs = () => el.shadowRoot!.querySelectorAll("[data-test=owner-password]").length;
-  const first = actions.candidates({ comparisonId: "comparison-1" });
-  await expect.poll(dialogs).toBe(1);
-  el.shadowRoot!.querySelector("[data-test=owner-password]")!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: venue.admin.password } }),
-  );
+  const first = actions.candidates({ comparisonId: "comparison-1" }, "browser-owner");
   await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
+  expect(dialogs()).toBe(0);
   expect(await first).toMatchObject({ status: "waiting", remainingMs: 84000 });
   await expect.poll(dialogs).toBe(0);
-  expect(await actions.candidates({ comparisonId: "comparison-2" })).toMatchObject({
-    status: "waiting",
-    remainingMs: 30000,
-  });
+  expect(await actions.candidates({ comparisonId: "comparison-2" }, "browser-owner")).toMatchObject(
+    {
+      status: "waiting",
+      remainingMs: 30000,
+    },
+  );
   await el.updateComplete;
   expect(dialogs()).toBe(0);
-  expect(await actions.candidates({ comparisonId: "comparison-3" })).toMatchObject({
-    status: "selected",
-  });
+  expect(await actions.candidates({ comparisonId: "comparison-3" }, "browser-owner")).toMatchObject(
+    {
+      status: "selected",
+    },
+  );
   await el.updateComplete;
   expect(dialogs()).toBe(0);
-  expect(requests.filter((r) => r.path.endsWith("/reconfirm"))).toHaveLength(1);
+  expect(requests.filter((r) => r.path.endsWith("/reconfirm"))).toHaveLength(0);
+  for (const request of requests.filter((r) => r.path.endsWith("/candidates")))
+    expect(request.headers.get("X-Waitron-Setup-Owner")).toBe("A".repeat(43));
   expect(requests.filter((r) => r.path.endsWith("/candidates")).map((r) => r.body)).toEqual(
     ["comparison-1", "comparison-2", "comparison-3"].map((comparisonId) => ({
       module: "fiscal-verifactu",
       proposal: { comparisonId },
-      reconfirmation: "proof",
     })),
   );
 });

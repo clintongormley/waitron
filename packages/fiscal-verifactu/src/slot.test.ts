@@ -190,21 +190,18 @@ describe("FISCAL_SLOT.drain with a stop signal", () => {
     "returns unreadable replies only for setup (%s)",
     async (environment) => {
       const observeTestReply = vi.fn();
-      const nextSend = vi.fn();
       refusedFetch.mockResolvedValueOnce(new Response("<broken>", { status: 502 }));
       await drainDueRecord(undefined, environment, {
         observeTestReply,
-        setupSample: { nextSend, unavailable: vi.fn(), refused: vi.fn() },
+        setupSample: { unavailable: vi.fn(), refused: vi.fn() },
       });
       expect(refusedFetch).toHaveBeenCalledOnce();
       if (environment === "production") {
         expect(observeTestReply).not.toHaveBeenCalled();
-        expect(nextSend).not.toHaveBeenCalled();
       } else {
         expect(observeTestReply).toHaveBeenCalledWith(
           expect.objectContaining({ body: "<broken>", status: 502 }),
         );
-        expect(nextSend).toHaveBeenCalledOnce();
       }
     },
   );
@@ -366,13 +363,13 @@ describe("the fiscal deployment probe before fiscal migrations", () => {
 describe("the fiscal readiness rejection reader", () => {
   const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
-  it("reuses a pending sample and needs a fresh one after rejection", async () => {
+  it("distinguishes pending and interrupted samples and needs a fresh one after rejection", async () => {
     const { nodeId, registroIds } = await seedPendingEnvios(suite.db, { count: 1 });
     expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("pending");
     await suite.db.execute(sql`
       update verifactu_submissions set estado = 'enviando', enviado_en = '2026-07-21T00:01:00Z' where registro_id = ${registroIds[0]}
     `);
-    expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("pending");
+    expect(await FISCAL_SLOT.readinessSampleState!(suite.db, nodeId)).toBe("interrupted");
     await suite.db.execute(sql`
       update verifactu_submissions set estado = 'rechazado' where registro_id = ${registroIds[0]}
     `);

@@ -10,7 +10,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
-import { activateFirstFiscal } from "./first-fiscal-activation.js";
+import { activateFirstFiscal, type FirstSetupOutput } from "./first-fiscal-activation.js";
 import type { SetupDeps } from "./setup-api-deps.js";
 import { createFakeTimersHourClock } from "./testing/hour-test-clock.js";
 vi.mock("@waitron/fiscal-verifactu/src/hour-clock-time-service.js", () => ({
@@ -101,7 +101,7 @@ async function fixture(certificate?: { pfxBase64: string; passphrase: string }) 
         "https://test.example",
       ),
     persistTrading: async () => {
-      expect(await readCurrentMasterKey(suite.db)).toMatchObject({ name: staged.masterKeyName });
+      expect(await readCurrentMasterKey(suite.db)).toBeNull();
       publications++;
     },
   };
@@ -117,21 +117,27 @@ async function fixture(certificate?: { pfxBase64: string; passphrase: string }) 
       from: "venue@example.test",
     },
   };
+  const output: FirstSetupOutput = { log: vi.fn() };
   const activate = (owner = f.ownerAttempt) =>
-    host.coordinator.run((hold) => activateFirstFiscal(host, deps, owner, body, hold));
+    host.coordinator.run((hold) => activateFirstFiscal(host, deps, owner, body, hold, output));
   return {
     ...f,
     host,
     staged,
     activate,
+    output,
     counts: () => ({ activations, publications }),
     ring,
   };
 }
-it("installs the staged master key and no box key after exact fiscal commit and before trading", async () => {
+it("saves the returned key at publication after the exact fiscal commit", async () => {
   const f = await fixture();
   const result = await f.activate();
   expect(result.nodeId).toBe(f.staged.stage.nodeId);
+  expect(await readCurrentMasterKey(suite.db)).toMatchObject({
+    name: f.output.pack!.masterKeyName,
+  });
+  expect(f.output.pack!.masterKey).not.toBe(f.staged.masterKey);
   expect(f.counts()).toEqual({ activations: 1, publications: 1 });
   expect(await allocationRows(suite.db)).toHaveLength(1);
 });

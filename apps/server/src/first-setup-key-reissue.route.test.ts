@@ -55,70 +55,9 @@ async function fixture() {
   };
   return { ...f, host, staged, post, keyPath: join(f.stateDir, "flows/setup/record.json") };
 }
-it("reissues through the authenticated setup route while retaining the same frozen hour and attempt", async () => {
+it("the setup browser cannot replace a staged command key even with the owner's password", async () => {
   const f = await fixture();
-  const state = await f.host.store.read();
-  const response = await f.post();
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  const result = await response.json();
-  const stage = await f.host.keys.readStage(f.ownerAttempt);
-  expect(result).toEqual({
-    stage: { stageId: stage.stageId, nodeId: stage.nodeId, name: stage.masterKeyName },
-    masterKey: expect.stringMatching(/^(?:\S{4} ){6}\S{4}$/),
-    masterKeyName: stage.masterKeyName,
-  });
-  expect(stage.stageId).not.toBe(f.staged.stage.stageId);
-  expect(result.masterKey).not.toBe(f.staged.masterKey);
-  expect(await f.host.store.read()).toEqual(state);
-  expect(JSON.stringify(result)).not.toContain("scrypt$");
-  expect(await readFile(f.keyPath, "utf8")).not.toContain(result.masterKey);
-});
-it.each([
-  "plain HTTP",
-  "forwarded HTTPS",
-  "foreign origin",
-  "cross-site",
-  "stranger",
-  "stale owner",
-  "wrong password",
-])("refuses %s without replacing the retained verifier", async (fault) => {
-  const f = await fixture();
-  const before = await readFile(f.keyPath);
-  const state = await f.host.store.read();
-  const extra: Record<string, string> =
-    fault === "forwarded HTTPS"
-      ? { "X-Forwarded-Proto": "https" }
-      : fault === "foreign origin"
-        ? { Origin: "https://attacker.test" }
-        : fault === "cross-site"
-          ? { "Sec-Fetch-Site": "cross-site" }
-          : fault === "stranger"
-            ? { "X-Waitron-Setup-Owner": "x".repeat(43) }
-            : fault === "stale owner"
-              ? { "X-Waitron-Setup-Revision": "99" }
-              : {};
-  const response = await f.post(
-    { password: fault === "wrong password" ? "wrong password" : f.password },
-    extra,
-    !["plain HTTP", "forwarded HTTPS"].includes(fault),
-  );
-  expect(response.status).toBe(403);
-  expect(await response.json()).toEqual({ error: { code: "setup.owner_required", params: {} } });
-  expect(await readFile(f.keyPath)).toEqual(before);
-  expect(await f.host.store.read()).toEqual(state);
-});
-it.each([
-  {},
-  { password: null },
-  { password: [] },
-  { password: "" },
-  { password: "x", extra: true },
-])("refuses malformed reissue %j without replacing a verifier", async (body) => {
-  const f = await fixture();
-  const before = await readFile(f.keyPath);
-  const response = await f.post(body);
-  expect(response.status).toBe(400);
-  expect((await response.json()).error.code).toBe("setup.request_invalid");
-  expect(await readFile(f.keyPath)).toEqual(before);
+  const before = await readFile(f.keyPath, "utf8");
+  expect((await f.post()).status).toBe(404);
+  expect(await readFile(f.keyPath, "utf8")).toEqual(before);
 });

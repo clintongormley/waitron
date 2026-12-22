@@ -70,7 +70,6 @@ export function createFirstSetupModuleHost(options: {
     invalidate(attemptId: string) {
       legacyEvidence.invalidate(attemptId);
       delivery.invalidate(attemptId);
-      recoveryDelivery.invalidate(attemptId);
     },
     async read(binding: OperationBinding) {
       if (binding.action !== "setup") return undefined;

@@ -13,6 +13,7 @@ export interface FirstSetupHold {
   readonly token: symbol;
 }
 export interface FirstSetupCoordinator {
+  busy(): boolean;
   run<T>(body: (hold: FirstSetupHold) => Promise<T>): Promise<T>;
   held<T>(hold: FirstSetupHold, body: () => Promise<T>): Promise<T>;
 }
@@ -20,6 +21,7 @@ export function createFirstSetupCoordinator(): FirstSetupCoordinator {
   let tail: Promise<unknown> = Promise.resolve();
   const active = new Set<FirstSetupHold>();
   return {
+    busy: () => active.size > 0,
     run(body) {
       const next = tail.then(async () => {
         const hold = Object.freeze({ token: Symbol() });
@@ -579,7 +581,6 @@ export function createFirstSetupStore(options: {
           case "edit":
             if (
               state.status !== "claimed" ||
-              state.frozen.configurationImport ||
               state.frozen.modules.some((module) => module.request !== null)
             )
               conflict();

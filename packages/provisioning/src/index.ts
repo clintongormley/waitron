@@ -134,7 +134,6 @@ export {
   readFirstSetupRecoveryDeliverySnapshot,
   type RecoveryDeliveryReference,
   type RecoveryDeliveryInput,
-  type RecoveryKeptInput,
 } from "./first-setup-recovery-delivery.js";
 
 export {
@@ -272,3 +271,5 @@ export {
 } from "./module-records.js";
 
 export { MAIL_SETTINGS, saveSmtpSettings, type MailDocument } from "./mail-settings.js";
+
+export { stageBrowserBackupKey } from "./staged-backup-key-file.js";

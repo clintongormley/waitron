@@ -1,6 +1,6 @@
-import { CLOUD_ERROR_REPORTS_FILE, STATE_LAYOUT } from "@waitron/store";
+import { BACKUP_ENV_FILE, CLOUD_ERROR_REPORTS_FILE, STATE_LAYOUT } from "@waitron/store";
 import { dirname, join } from "node:path";
-import { mkdtemp, readFile, rm, writeFile, mkdir, readdir, cp } from "node:fs/promises";
+import { mkdtemp, stat, readFile, rm, writeFile, mkdir, readdir, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { Agent } from "undici";
@@ -29,7 +29,10 @@ import { loadBoxEnv } from "./box-env.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
-import { firstFiscalPublicDigest } from "./first-fiscal-delivery.js";
+import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
+import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
+import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { parseEnvFile } from "./env-file.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import {
   buildConfigurationBundle,
@@ -47,6 +50,7 @@ import { ownedHourSetup } from "../test/owned-hour-setup.js";
 
 useTestProducer();
 
+const drain = vi.hoisted(() => vi.fn());
 vi.mock("@waitron/composition", async (original) => {
   const actual = await original<typeof import("@waitron/composition")>();
   return {
@@ -60,11 +64,12 @@ vi.mock("@waitron/composition", async (original) => {
               ...module.fiscal!,
               provisioningSecret: {
                 required: () => true,
+                inspect: async () => ({ taxId: request.taxId }),
                 // Stands in for reading the type from the file.
                 validate: (raw: unknown) => ({ ...(raw as object), certKind: "sello" }),
                 seal: async () => {},
               },
-              drain: async () => ({ ...emptyDrainResult(), recordsAccepted: 1 }),
+              drain,
             },
           },
     ),
@@ -87,6 +92,7 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
 beforeEach(() => {
+  drain.mockResolvedValue({ ...emptyDrainResult(), recordsAccepted: 1 });
   vi.useFakeTimers({ toFake: ["Date"] });
   const instant = Date.parse("2026-10-16T11:40:00Z"),
     monotonic = performance.now();
@@ -339,6 +345,70 @@ it.each([
           from: "owner@example.test",
         },
       };
+      if (staffLanguage === "en") {
+        const route = "/setup-api/first-setup/claim";
+        const edit = {
+          venue: { ...venue, staffLanguage, name: "Corrected shop" },
+          configurationImport: true,
+          newTaxpayer,
+        };
+        expect(
+          await post("/setup-api/certificate/inspect", {
+            fiscalTerritory: venue.fiscalTerritory,
+            aeatCert: live.aeatCert,
+          }),
+        ).toEqual({ status: 200, body: { taxId: request.taxId } });
+        drain.mockResolvedValueOnce({ ...emptyDrainResult(), recordsHalted: 1 });
+        expect(await post("/setup-api/fiscal-test", live)).toMatchObject({
+          status: 200,
+          body: { status: "rejected" },
+        });
+        expect(
+          await post(route, { ...edit, venue: { ...venue, taxId: "B12345674" } }),
+        ).toMatchObject({
+          status: 400,
+          body: { error: { params: { field: "configurationImport" } } },
+        });
+        expect((await post(route, { venue })).status).toBe(409);
+        expect(
+          (
+            await post(route, {
+              ...edit,
+              newTaxpayer: true,
+              venue: { ...venue, taxId: "B12345674" },
+            })
+          ).status,
+        ).toBe(409);
+        const file = join(stateDir, "flows/setup/import/artifact");
+        const replacement = decodeConfigurationBundle(artifact, "synthetic import passphrase");
+        replacement.createdAt = "2026-10-16T12:00:00.000Z";
+        await writeFile(
+          file,
+          encodeConfigurationBundle(replacement, "synthetic import passphrase"),
+        );
+        expect((await post(route, edit)).status).toBe(409);
+        await writeFile(file, artifact);
+        const updated = await post(route, edit);
+        expect(updated).toMatchObject({
+          status: 200,
+          body: {
+            state: {
+              attemptId: state.attemptId,
+              revision: state.revision + 1,
+              venue: { name: edit.venue.name },
+            },
+          },
+        });
+        state = updated.body.state;
+        venue = edit.venue;
+      }
+      const resumed = await fetch(url + "/setup-api/first-setup/status", {
+        dispatcher: agent,
+        headers: headers(),
+      } as RequestInit);
+      const saved = await resumed.json();
+      expect(saved.state).toMatchObject({ configurationImport: true, newTaxpayer });
+      expect(JSON.stringify(saved)).not.toContain("digest");
       if (!readinessAfterImport) {
         const readiness = await post("/setup-api/fiscal-test", live);
         expect(readiness).toEqual({
@@ -381,6 +451,14 @@ it.each([
       expect(candidates.status).toBe(200);
       expect(candidates.preparation).toBeUndefined();
       state = candidates.body.state;
+      if (staffLanguage === "en") {
+        expect(
+          await post("/setup-api/certificate/inspect", {
+            fiscalTerritory: venue.fiscalTerritory,
+            aeatCert: live.aeatCert,
+          }),
+        ).toMatchObject({ status: 409, body: { error: { code: "setup.attempt_conflict" } } });
+      }
       const exported = await fetch(url + "/setup-api/first-setup/request", {
         dispatcher: agent,
         headers: headers(),
@@ -398,36 +476,6 @@ it.each([
       });
       expect(imported.status).toBe(200);
       state = imported.body.state;
-      const keyStage = await post("/setup-api/first-setup/node-key", await reconfirm("block-use"));
-      expect(keyStage.status).toBe(200);
-      const statement = {
-        kind: "waitron-recovery-document",
-        version: 1,
-        scope: { taxpayerNif: venue.taxId, softwareId: "W1", environment: "production" },
-        taxpayerName: venue.legalName,
-        venueName: venue.name,
-        createdAt: new Date().toISOString(),
-        nodeKey: { nodeId: keyStage.body.stage.nodeId, name: keyStage.body.stage.name },
-      };
-      const delivery = {
-        module: MODULE,
-        stageId: keyStage.body.stage.stageId,
-        inputDigest: firstFiscalPublicDigest(prepared.input),
-        bindingDigest: firstFiscalPublicDigest(statement),
-        documentDigest: firstFiscalPublicDigest({ syntheticPdf: true, statement }),
-      };
-      expect(
-        (await post("/setup-api/first-setup/recovery-document", { ...delivery, statement })).status,
-      ).toBe(200);
-      expect(
-        (
-          await post("/setup-api/first-setup/recovery-document-kept", {
-            ...delivery,
-            kept: true,
-            ...(await reconfirm("activation")),
-          })
-        ).status,
-      ).toBe(200);
       if (readinessAfterImport) {
         expect(await post("/setup-api/fiscal-test", live)).toEqual({
           status: 200,
@@ -496,6 +544,22 @@ it.each([
         return;
       }
       expect(activated).toMatchObject({ status: 200, body: { provisioned: true } });
+      const { masterKey, recoveryPackPdf } = activated.body;
+      const held = parseEnvFile(await readFile(join(stateDir, BACKUP_ENV_FILE), "utf8"));
+      const bytes = decodeMasterKeyCode(masterKey);
+      expect(masterKey).toBe(encodeMasterKeyCode(bytes));
+      expect(activated.body.masterKeyName).toMatch(/^\d{4}-\d\d-\d\d · [2-9A-HJKMNP-Z]{4}$/);
+      expect(held).toEqual({
+        WAITRON_BACKUP_RECOVERY_KEY: backupKey(bytes, 1).toString("base64url"),
+        WAITRON_BACKUP_KEY_NUMBER: "1",
+        WAITRON_BACKUP_MASTER_KEY_ID: masterKeyId(sealingPublicKey(bytes)).toString("hex"),
+        WAITRON_BACKUP_MASTER_KEY_DAY: activated.body.masterKeyName.slice(0, 10),
+      });
+      expect((await stat(join(stateDir, BACKUP_ENV_FILE))).mode & 0o777).toBe(0o600);
+      expect(await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"))).toMatchObject({
+        masterKey,
+        masterKeyName: activated.body.masterKeyName,
+      });
       if (optedIn) {
         const localChoice = JSON.parse(
           await readFile(join(stateDir, CLOUD_ERROR_REPORTS_FILE), "utf8"),
@@ -619,11 +683,19 @@ it.each([
         dispatcher: agent,
       } as RequestInit);
       expect(setup.status).toBe(404);
+      const abandon = await fetch(url + "/setup-api/first-setup/abandon", {
+        dispatcher: agent,
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers() },
+        body: "{}",
+      } as RequestInit);
+      expect(abandon.status).toBe(404);
       await server.close();
       server = undefined;
       const restarted = JSON.parse(
         await readFile(join(stateDir, "flows/setup/record.json"), "utf8"),
       );
+      expect(restarted.attempt.status).toBe("complete");
       expect(restarted.attempt.frozen).toEqual(persisted.attempt.frozen);
       expect(restarted.attempt.result).toEqual(persisted.attempt.result);
     } finally {

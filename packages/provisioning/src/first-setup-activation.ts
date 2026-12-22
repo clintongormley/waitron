@@ -18,6 +18,7 @@ export interface CheckedFirstSetupCommit {
   modules: Record<string, unknown>;
 }
 export interface FirstSetupActivationDeps {
+  delivery: "command" | "browser";
   provision(beforeTransaction: () => Promise<void>): Promise<unknown>;
   check(state: FirstSetupState): Promise<CheckedFirstSetupCommit | null>;
   assertReady(): Promise<void>;
@@ -115,8 +116,10 @@ export async function activateFirstSetup(
   let checked: CheckedFirstSetupCommit | null;
   if (state.status === "consumption-intent") {
     for (const module of state.frozen.modules)
-      if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined)
-        await host.recoveryDelivery.consume(owner, module.module, hold);
+      if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined) {
+        if (deps.delivery === "command")
+          await host.recoveryDelivery.checkDelivery(owner, module.module, hold);
+      }
     await deps.assertReady();
     try {
       await deps.provision(async () => {
@@ -163,18 +166,13 @@ export async function activateFirstSetup(
 }
 
 export interface FirstSetupPublicationDeps {
+  delivery: "browser" | "command";
   db: Database;
   publishSelection(state: FirstSetupState): Promise<void>;
   publishIdentity(result: VenueResult, state: FirstSetupState): Promise<void>;
   sealSettings(result: VenueResult): Promise<void>;
   persistTrading(result: VenueResult, state: FirstSetupState): Promise<void>;
   clearConfiguration?(): Promise<void>;
-  installLegacyKey?(
-    state: FirstSetupState,
-    owner: FirstSetupOwnerAttempt,
-    module: string,
-    hold: FirstSetupHold,
-  ): Promise<void>;
 }
 export async function publishCheckedFirstSetup(
   host: FirstSetupActivationHost,
@@ -194,17 +192,18 @@ export async function publishCheckedFirstSetup(
   const advance = async (change: Parameters<typeof host.store.update>[2]) => {
     state = await host.store.update(state.frozen.attemptId, state.revision, change, hold);
   };
-  for (const module of state.frozen.modules) {
-    if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined) {
-      await host.recoveryDelivery.install(
-        deps.db,
-        state,
-        { ...owner, revision: state.revision },
-        module.module,
-        hold,
-      );
-    } else await deps.installLegacyKey?.(state, owner, module.module, hold);
-  }
+  if (deps.delivery === "command")
+    for (const module of state.frozen.modules) {
+      if (initialSetupFor(host.modules, module.module)?.recoveryDocument !== undefined) {
+        await host.recoveryDelivery.install(
+          deps.db,
+          state,
+          { ...owner, revision: state.revision },
+          module.module,
+          hold,
+        );
+      }
+    }
   await deps.publishSelection(state);
   const result = checked.venue;
   await deps.publishIdentity(result, state);

@@ -20,14 +20,12 @@ Si la contrasenya és incorrecta, en veuràs el motiu sota **Contrasenya del cer
 Si el fitxer no es pot obrir, fa servir un xifratge antic, no inclou la clau privada, ha caducat,
 encara no és vàlid o correspon a un altre NIF, veuràs l’explicació sota **Fitxer del certificat**.
 
-Corregix la contrasenya o tria un altre fitxer i prem **Següent**. Fes la prova fiscal quan
-arribes a este pas. Si falta la clau privada o el xifratge és antic, torna a exportar el certificat
+Corregix la contrasenya o tria un altre fitxer i prem **Següent**. Si falta la clau privada o el xifratge és antic, torna a exportar el certificat
 amb la clau privada i un xifratge modern. A la pantalla del certificat veuràs com exportar-lo.
 Si encara es rebutja el fitxer exportat des d’un Mac i també tens el certificat instal·lat al
 Firefox, exporta’l des del Firefox.
 
-Si la prova fiscal indica que l’AEAT no ha acceptat el certificat, prem **Enrere**, tria un altre
-certificat i repetix la prova.
+La prova fiscal es fa en configurar el servidor. Si l’AEAT rebutja el certificat, prem **Edita** al costat del certificat a la pàgina de revisió i tria un altre fitxer.
 
 Si el fitxer correspon a un altre NIF, tria el certificat del local. Si el NIF del local és incorrecte,
 prem **Enrere** i corregix-lo. Si l’assistent indica que ja no pots canviar les dades, tria

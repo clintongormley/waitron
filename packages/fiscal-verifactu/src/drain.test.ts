@@ -564,8 +564,7 @@ describe("drain — retry backoff on a transient submit failure", () => {
     const retry = await drain(
       {
         ...deps,
-        setupSample: { unavailable: vi.fn(), refused: vi.fn(), nextSend: vi.fn() },
-        wait: vi.fn(),
+        setupSample: { unavailable: vi.fn(), refused: vi.fn() },
       },
       new Date("2026-07-21T00:01:59Z"),
     );

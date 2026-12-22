@@ -7,7 +7,6 @@ import type { IncidentSeverity } from "@waitron/core";
 import { emptyDrainResult, type DrainResult } from "@waitron/fiscal";
 import { AppError, isAppError, jobOrigin } from "@waitron/shared";
 import type { ErrorParams, SaleId } from "@waitron/shared";
-import { setTimeout as delay } from "node:timers/promises";
 import type { FiscalDutyDeps } from "@waitron/fiscal";
 import { MAX_REGISTROS_POR_ENVIO, resolveEstadoEfectivo } from "@waitron/verifactu";
 import type {
@@ -111,7 +110,6 @@ function claimStale(column: SQL, now: Date): SQL {
 
 export interface DrainDeps {
   setupSample?: FiscalDutyDeps["setupSample"];
-  wait?: (ms: number) => Promise<void>;
   db: Database;
   /**
    * The venue's AEAT transport. A FUNCTION, not a fixed client, so the certificate is decrypted
@@ -186,12 +184,6 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
   const maxPorEnvio = deps.maxRegistrosPorEnvio ?? MAX_REGISTROS_POR_ENVIO;
   const sample = deps.environment === "preproduction" ? deps.setupSample : undefined;
   if (sample) {
-    // The operator can retry a pending sample, but AEAT's own interval still applies.
-    const { proximoEnvioEn } = await withTransaction(deps.db, (tx) => readGate(tx, now));
-    if (proximoEnvioEn && proximoEnvioEn > now) {
-      await (deps.wait ?? delay)(proximoEnvioEn.getTime() - now.getTime());
-      now = proximoEnvioEn;
-    }
     await deps.db.execute(sql`
       update verifactu_submissions set proximo_intento_en = ${now.toISOString()}
       where estado = 'pendiente'
@@ -246,7 +238,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
  * in a second short transaction (T2), or, if `client.submit` or T2 throws, the batch is backed off
  * in one instead.
  *
- * AEAT's flow control: send when `TiempoEsperaEnvio` has elapsed since the last envío OR a full
+ * Outside the isolated setup sample, send when `TiempoEsperaEnvio` has elapsed since the last envío OR a full
  * envío has accumulated, whichever comes first.
  *
  *   - Gate (`verifactu_sending_state.proximo_envio_en`) not yet elapsed AND fewer than `maxPorEnvio` rows due:
@@ -282,7 +274,10 @@ async function drainDue(
   }));
   if (dueCount0 === 0) return;
 
-  const gateOpen = flujo.proximoEnvioEn === null || flujo.proximoEnvioEn.getTime() <= now.getTime();
+  const gateOpen =
+    sample !== undefined ||
+    flujo.proximoEnvioEn === null ||
+    flujo.proximoEnvioEn.getTime() <= now.getTime();
   if (!gateOpen && dueCount0 < maxPorEnvio) {
     bumpNextDue(result, flujo.proximoEnvioEn);
     return;
@@ -451,7 +446,6 @@ async function drainDue(
 
   const proximoEnvioEn = new Date(now.getTime() + t * 1000);
   await withTransaction(db, (tx) => upsertFlujo(tx, proximoEnvioEn, t));
-  sample?.nextSend(now, t * 1000);
   if (dueCount > 0) bumpNextDue(result, proximoEnvioEn);
 }
 

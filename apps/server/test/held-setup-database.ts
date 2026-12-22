@@ -17,7 +17,7 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
-import { hourFirstFiscalFixture } from "./hour-first-fiscal.js";
+import { hourFirstFiscalFixture, secureSetupPost } from "./hour-first-fiscal.js";
 import { migratedTemplate } from "./migrated-template.js";
 import { keepHourRecoveryDocument } from "./hour-recovery-delivery.js";
 import { MODULE, PASSWORD } from "./first-fiscal.js";
@@ -142,7 +142,6 @@ export async function heldSetup(options: HeldSetupOptions = {}): Promise<HeldSet
       },
       persistTrading: async (settings) => {
         if (options.tradingSettings === true) await writeTradingEnv(f.roots.stateDir, settings);
-        if (status === "committed") throw new Error("injected publication failure");
       },
       requestRestart: () => {},
       assertFiscalReady: async () => {},
@@ -163,7 +162,14 @@ export async function heldSetup(options: HeldSetupOptions = {}): Promise<HeldSet
             pfxBase64: issued.pfx.toString("base64"),
             passphrase: issued.passphrase,
           };
-    const activated = await app.request("/setup-api/provision", {
+    const update = host.store.update.bind(host.store);
+    if (status === "committed")
+      host.store.update = async (...args) => {
+        if (args[2].kind !== "publication") return update(...args);
+        host.store.update = update;
+        throw new Error("injected publication failure");
+      };
+    const activated = await secureSetupPost(app, "/setup-api/provision", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

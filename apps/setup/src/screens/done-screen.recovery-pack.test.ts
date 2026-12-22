@@ -1,3 +1,4 @@
+import { replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -225,4 +226,118 @@ describe("setup's Recovery pack step", () => {
     await vi.waitFor(() => expect(text(el, "[data-test=copied]")).toBe("Copiada."));
     expect(text(el, "[data-test=pack-continue]")).toBe("Continuar");
   });
+});
+
+vi.mock("@waitron/dashboard-kit/src/replacement-pack.js", () => ({ replacementPack: vi.fn() }));
+
+it("asks again after a refusal and hands over the confirmed replacement on Setup", async () => {
+  const email = "admin@example.test";
+  let release!: () => void;
+  const retry = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const signOut = vi
+    .fn()
+    .mockImplementationOnce(async () => {
+      keyAtLogout = text(el, "[data-test=master-key]");
+      throw new TypeError("offline");
+    })
+    .mockReturnValueOnce(retry);
+  let keyAtLogout: string | undefined;
+  const make = vi
+    .mocked(replacementPack)
+    .mockClear()
+    .mockRejectedValueOnce({ code: "password.invalid" })
+    .mockResolvedValueOnce({
+      signOut,
+      masterKey: { key: KEY, name: KEY_NAME },
+      pdf: new Blob(["%PDF-pack"]),
+    });
+  const { el, field } = await replacementStep(email);
+  field.value = "wrong";
+  q(el, "[data-test=make-pack]")!.click();
+  await el.updateComplete;
+  expect.soft(q(el, "[data-test=make-pack]")).toHaveProperty("loading", true);
+  await expect.poll(() => field.error).toBe("Incorrect password");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
+  expect(field.value).toBe("");
+  expect(q(el, "wt-master-key-box")).toBeNull();
+  field.value = "correct";
+  q(el, "[data-test=make-pack]")!.click();
+  await expect.poll(() => text(el, "[data-test=master-key]")).toBe(KEY);
+  expect(make).toHaveBeenLastCalledWith({ email, password: "correct" }, "en");
+  expect(text(el, "[data-test=master-key-name]")).toContain(KEY_NAME);
+  expect(q(el, "[data-test=download]")).toBeTruthy();
+  await expect.poll(() => keyAtLogout).toBe(KEY);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("Sign-out failed.");
+  q(el, "[data-test=sign-out]")!.click();
+  await el.updateComplete;
+  expect(q(el, "[data-test=sign-out]")).toHaveProperty("loading", true);
+  release();
+  await expect.poll(() => q(el, "[data-test=sign-out]")).toBeNull();
+  expect(signOut).toHaveBeenCalledTimes(2);
+  expect(make).toHaveBeenCalledTimes(2);
+  expect(text(el, "[data-test=master-key]")).toBe(KEY);
+});
+
+async function replacementStep(email = "admin@example.test") {
+  const restarted = api();
+  restarted.getStatus = async () => {
+    throw { status: 404 };
+  };
+  restarted.getBoxHealth = async () => "ready";
+  const el = await mountStep({
+    masterKey: undefined,
+    masterKeyName: undefined,
+    recoveryPackPdf: undefined,
+    replacementEmail: email,
+    startDelayMs: 0,
+    api: restarted,
+  });
+  await expect.poll(() => q(el, "wt-input")).toBeTruthy();
+  const field = el.shadowRoot!.querySelector("wt-input")!;
+  return { el, field };
+}
+
+it("marks the required password and clears the error when typing", async () => {
+  const { el, field } = await replacementStep();
+  q(el, "[data-test=make-pack]")!.click();
+  await el.updateComplete;
+  expect(field.error).toBe("Enter your password.");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
+  expect(field.required).toBe(true);
+  expect(field.name).toBe("password");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "again");
+  await expect.poll(() => field.error).toBe("");
+});
+
+it.each([
+  ["password.throttled", "Too many sign-in attempts."],
+  ["storage.disk_full", "The box's disk is full."],
+  ["management_session.expired", "Your sign-in has expired."],
+  ["authorization.not_permitted", "You do not have permission to make a recovery pack."],
+])("explains %s on the password step", async (code, message) => {
+  const { el, field } = await replacementStep();
+  vi.mocked(replacementPack).mockRejectedValueOnce({ code });
+  field.value = "typed";
+  q(el, "[data-test=make-pack]")!.click();
+  await vi.waitFor(
+    () => expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(message),
+    { timeout: 500 },
+  );
+});
+
+it("explains why the password needs a secure connection and links to it", async () => {
+  const { el, field } = await replacementStep();
+  vi.mocked(replacementPack).mockRejectedValueOnce({ code: "recovery.pack_connection_insecure" });
+  field.value = "typed";
+  q(el, "[data-test=make-pack]")!.click();
+  await expect.poll(() => q(el, 'a[href="/setup/connection"]')).toBeTruthy();
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "again");
+  await el.updateComplete;
+  expect(q(el, 'a[href="/setup/connection"]')).toBeTruthy();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
+    "Setup needs a secure connection to show your master key.",
+  );
 });

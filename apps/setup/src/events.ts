@@ -17,9 +17,17 @@ export function dispatchSetupPatch(el: EventTarget, patch: DeepPartial<Provision
 }
 
 /** Navigate the wizard to another step (`setup-goto`); the shell owns the visible screen. */
-export function dispatchSetupGoto(el: EventTarget, screen: Screen): void {
+export function dispatchSetupGoto(
+  el: EventTarget,
+  screen: Screen,
+  focus?: "taxId" | "legalName",
+): void {
   el.dispatchEvent(
-    new CustomEvent("setup-goto", { detail: { screen }, bubbles: true, composed: true }),
+    new CustomEvent("setup-goto", {
+      detail: focus ? { screen, focus } : { screen },
+      bubbles: true,
+      composed: true,
+    }),
   );
 }
 
@@ -134,10 +142,6 @@ export function dispatchConfigurationRequested(
       composed: true,
     }),
   );
-}
-
-export function dispatchFiscalTestRequested(el: EventTarget): void {
-  el.dispatchEvent(new CustomEvent("fiscal-test-requested", { bubbles: true, composed: true }));
 }
 
 /** The operator's answer on the configuration preview: a new tax ID, or the export's own. */

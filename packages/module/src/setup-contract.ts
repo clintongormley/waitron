@@ -1,26 +1,9 @@
-export interface InitialSetupNodeKey {
-  /** `name` is the master key's name. */
-  stage: { stageId: string; nodeId: string; name: string };
-  /** The venue's new master key as printed, and its name; the pack shows them once. */
-  masterKey: string;
-  masterKeyName: string;
-}
-export interface InitialSetupRecoveryReference {
-  stageId: string;
-  inputDigest: string;
-  bindingDigest: string;
-  documentDigest: string;
-}
 export interface InitialSetupActions {
-  stageNodeKey?(): Promise<InitialSetupNodeKey>;
-  reissueNodeKey?(): Promise<InitialSetupNodeKey>;
-  registerRecoveryDocument?(
-    value: InitialSetupRecoveryReference & { statement: unknown },
-  ): Promise<void>;
-  confirmRecoveryDocument?(value: InitialSetupRecoveryReference): Promise<void>;
+  cancelSelection?(): void;
+  beforeSelection?(): Promise<boolean>;
+  selectionFailed?(error: unknown, explain?: (locale: string) => string): void;
   preparation?(proposal: unknown): Promise<unknown>;
-  /** The host calls beforePassword just before opening a password prompt. */
-  candidates(proposal: unknown, beforePassword?: () => Promise<void>): Promise<unknown>;
+  candidates(proposal: unknown, proof?: "browser-owner"): Promise<unknown>;
   request(): Promise<unknown>;
   importInput(input: unknown): Promise<unknown>;
   enrol(publicKey: unknown, comparison: unknown): Promise<void>;

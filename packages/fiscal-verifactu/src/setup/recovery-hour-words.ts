@@ -113,6 +113,13 @@ const internetCheckCa =
   "És molt important que l’hora d’aquest servidor sigui correcta, però ara no es pot comprovar per internet.";
 const internetCheckValencia =
   "És molt important que l’hora d’este servidor siga correcta, però ara no es pot comprovar per internet.";
+export const internetCheckByLocale = {
+  en: internetCheck,
+  es: internetCheckEs,
+  "gl-ES": internetCheckGl,
+  "ca-ES": internetCheckCa,
+  "ca-ES-valencia": internetCheckValencia,
+};
 const emergencyClockCa: EmergencyClockWords = {
   clockHeading: "Comprova l’hora",
   whyWait: "Esperem que es confirmi l’hora del servidor abans d’obrir el local.",

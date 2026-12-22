@@ -58,7 +58,6 @@ describe("first setup HTTP client", () => {
 
   it("binds each public module action to the owner revision and keeps enrolment separate from imported input", async () => {
     const { api, requests } = transport();
-    await api.reconfirmFirstSetup(owner, "administrator password", "block-use");
     await api.firstSetupCandidates(owner, "example-module", { serials: [9] }, "block-proof");
     await api.firstSetupRequest(owner);
     await api.firstSetupImport(owner, "example-module", { allocation: "public-input" });
@@ -68,16 +67,8 @@ describe("first setup HTTP client", () => {
       { publicKey: "public-key" },
       "independent-fingerprint",
     );
-    await api.reconfirmFirstSetup(owner, "administrator password", "activation");
-    await api.firstSetupConfirm(
-      owner,
-      "example-module",
-      { incidentRecord: "ink record" },
-      "activation-proof",
-    );
     await api.abandonFirstSetup(owner);
     const expected = [
-      ["reconfirm", { password: "administrator password", purpose: "block-use" }],
       [
         "candidates",
         { module: "example-module", proposal: { serials: [9] }, reconfirmation: "block-proof" },
@@ -90,15 +81,6 @@ describe("first setup HTTP client", () => {
           module: "example-module",
           publicKey: { publicKey: "public-key" },
           comparison: "independent-fingerprint",
-        },
-      ],
-      ["reconfirm", { password: "administrator password", purpose: "activation" }],
-      [
-        "current-master",
-        {
-          module: "example-module",
-          statement: { incidentRecord: "ink record" },
-          reconfirmation: "activation-proof",
         },
       ],
       ["abandon", {}],
@@ -130,7 +112,7 @@ describe("first setup HTTP client", () => {
       },
     };
     await api.runFirstSetupFiscalTest(owner, body);
-    await api.provisionFirstSetup(owner, body, "es");
+    await api.provisionFirstSetup(owner, body, "es-ES");
     expect(requests).toEqual([
       {
         url: "https://box.test/setup-api/fiscal-test",
@@ -146,7 +128,12 @@ describe("first setup HTTP client", () => {
         init: {
           method: "POST",
           credentials: "include",
-          headers: { "content-type": "application/json", ...headers, "accept-language": "es" },
+          headers: {
+            "content-type": "application/json",
+            ...headers,
+            "accept-language": "es-ES",
+            "x-waitron-recovery-pack-locale": "es-ES",
+          },
           body: JSON.stringify(body),
         },
       },
@@ -185,24 +172,6 @@ it("transports opaque preparation proposals with the exact owner binding", async
         credentials: "include",
         headers: { "content-type": "application/json", ...headers },
         body: JSON.stringify({ module: "example-module", proposal: { action: "clock-challenge" } }),
-      },
-    },
-  ]);
-});
-
-it("requests key reissue with the original password and current owner without another allocation action", async () => {
-  const { api, requests } = transport();
-  await expect(api.reissueFirstSetupNodeKey(owner, "original password")).resolves.toEqual({
-    result: "response",
-  });
-  expect(requests).toEqual([
-    {
-      url: "https://box.test/setup-api/first-setup/node-key-reissue",
-      init: {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify({ password: "original password" }),
       },
     },
   ]);

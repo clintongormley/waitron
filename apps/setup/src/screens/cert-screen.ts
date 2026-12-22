@@ -1,3 +1,6 @@
+import { getVenueSetupCountryPack } from "@waitron/country-packs";
+import type { CertificateIdentity } from "../api/client.js";
+import type { FirstSetupState } from "../api/first-setup-types.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -44,6 +47,76 @@ const REFUSAL_MESSAGES: Readonly<Record<string, StringKey>> = {
   not_yet_valid: "cert.refusal.not_yet_valid",
   other_taxpayer: "cert.refusal.other_taxpayer",
 };
+
+export function certificateRefusal(error: unknown): CertificateRefusal | undefined {
+  const { code, params } = (error ?? {}) as Partial<ApiError>;
+  if (
+    code !== "setup.certificate_refused" ||
+    (params?.field !== "pfxBase64" &&
+      params?.field !== "passphrase" &&
+      !(params?.field === "body" && params?.reason === "unavailable"))
+  )
+    return undefined;
+  return {
+    field: params.field,
+    reason: typeof params.reason === "string" ? params.reason : "unreadable",
+    ...(params.reason === "other_taxpayer" &&
+    typeof params.certificateTaxId === "string" &&
+    typeof params.taxId === "string"
+      ? { certificateTaxId: params.certificateTaxId, taxId: params.taxId }
+      : {}),
+  };
+}
+
+export function certificateRefusalText(refusal: CertificateRefusal) {
+  return format(REFUSAL_MESSAGES[refusal.reason] ?? "cert.refusal.unreadable", {
+    certificateTaxId: refusal.certificateTaxId ?? "",
+    taxId: refusal.taxId ?? "",
+  });
+}
+
+export function certificateVenue(
+  draft: DeepPartial<ProvisionBody["venue"]> | undefined,
+  identity: CertificateIdentity,
+  previous: CertificateIdentity | undefined,
+  held: FirstSetupState | undefined,
+  replacing: boolean,
+  editing: boolean,
+) {
+  const venue = { ...draft };
+  if (identity.taxId !== null) {
+    const validated = getVenueSetupCountryPack("ES")?.taxIdentifier?.validate(identity.taxId);
+    if (!validated?.valid)
+      throw {
+        code: "setup.certificate_refused",
+        params: { field: "pfxBase64", reason: "invalid_tax_id" },
+      };
+    identity.taxId = validated.normalized;
+    if (held?.configurationImport && !held.newTaxpayer && held.venue.taxId !== identity.taxId)
+      throw {
+        code: "setup.certificate_refused",
+        params: {
+          field: "pfxBase64",
+          reason: "other_taxpayer",
+          certificateTaxId: identity.taxId,
+          taxId: held.venue.taxId,
+        },
+      };
+  }
+  const sameReplacementTaxId =
+    (replacing || (editing && !previous)) &&
+    identity.taxId !== null &&
+    venue.taxId === identity.taxId;
+  const sameIdentity =
+    previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
+  if (identity.taxId !== null) venue.taxId = identity.taxId;
+  else if (previous?.taxId) delete venue.taxId;
+  if (!sameIdentity && !sameReplacementTaxId) {
+    if (identity.legalName) venue.legalName = identity.legalName;
+    else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
+  }
+  return venue;
+}
 
 interface CertificateForm {
   pfxBase64: string;
@@ -270,10 +343,7 @@ export class SetupCertScreen extends LitElement {
           : refusal.field === "passphrase"
             ? "passphrase"
             : "pfx";
-      errors[field] ??= format(REFUSAL_MESSAGES[refusal.reason] ?? "cert.refusal.unreadable", {
-        certificateTaxId: refusal.certificateTaxId ?? "",
-        taxId: refusal.taxId ?? "",
-      });
+      errors[field] ??= certificateRefusalText(refusal);
     }
     return errors;
   }
@@ -300,17 +370,10 @@ export class SetupCertScreen extends LitElement {
         if (!(await inspect(aeatCert, current)) || !current()) return;
       } catch (error) {
         if (!current()) return;
-        const { code, params } = (error ?? {}) as Partial<ApiError>;
-        this.inspectionRefusal =
-          code === "setup.certificate_refused" && typeof params?.reason === "string"
-            ? {
-                field:
-                  params.field === "passphrase" || params.field === "pfxBase64"
-                    ? params.field
-                    : "body",
-                reason: params.reason,
-              }
-            : { field: "body", reason: "unavailable" };
+        this.inspectionRefusal = certificateRefusal(error) ?? {
+          field: "body",
+          reason: "unavailable",
+        };
         this.feedback.newRefusal();
         void this.feedback.focus(this.shadowRoot!);
         return;
@@ -321,7 +384,7 @@ export class SetupCertScreen extends LitElement {
     dispatchSetupPatch(this, { aeatCert });
     this.#baseline = submitted;
     this.#scope?.commit(this.#baseline);
-    dispatchSetupGoto(this, inspect ? "venue" : "fiscal-test");
+    dispatchSetupGoto(this, inspect ? "venue" : "email");
   }
 
   #back(): void {

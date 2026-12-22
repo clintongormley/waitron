@@ -31,6 +31,7 @@ afterEach(async () => {
 async function mount(
   options: {
     inspection?: Partial<typeof inspection>;
+    completed?: boolean;
     /** False puts the box on its ordinary setup server, which serves no repair page. */
     resolution?: boolean;
     intercept?: NonNullable<Parameters<typeof wizardApi>[0]>["intercept"];
@@ -49,6 +50,10 @@ async function mount(
     },
   });
   const { el } = await mountWidget<SetupApp>("setup-app", { api: fixture.api });
+  if (options.completed) {
+    await expect.poll(() => q(el, "screen-done")).not.toBeNull();
+    return { app: el, ...fixture };
+  }
   await expect
     .poll(() =>
       el.shadowRoot!.querySelector("[data-test=screen-first-owner], [data-test=screen-cert]"),
@@ -476,7 +481,7 @@ it("beside an offered Start again the page does not tell the person to resolve a
     },
   });
   expect(q<WtButton>(app, "start-again").disabled).toBe(false);
-  expect(app.shadowRoot!.textContent).not.toContain(initialOwnerStrings.en.consumed);
+  expect(app.shadowRoot!.textContent).not.toContain(shellEn["shell.first_setup.attempt_uncertain"]);
 });
 
 it.each([
@@ -491,6 +496,7 @@ it.each([
   async (status) => {
     saveHeldKey();
     const { app, requests } = await mount({
+      completed: status === "complete",
       intercept(path, _body, headers) {
         if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
           return Response.json({
@@ -499,17 +505,20 @@ it.each([
           });
       },
     });
-    await expect
-      .poll(() => app.shadowRoot!.textContent)
-      .toContain(
-        status === "complete"
-          ? "Setup is complete"
-          : status === "abandoned"
+    if (status === "complete") {
+      const done = q(app, "screen-done");
+      expect(done).toHaveProperty("replacementEmail", initial.venue.admin.email);
+      await expect.poll(() => done.shadowRoot!.textContent).toContain("Provisioning this box");
+    } else
+      await expect
+        .poll(() => app.shadowRoot!.textContent)
+        .toContain(
+          status === "abandoned"
             ? "attempt is abandoned"
             : status === "uncertain"
-              ? initialOwnerStrings.en.consumed
+              ? shellEn["shell.first_setup.owner_required"]
               : initialOwnerStrings.en.interrupted,
-      );
+        );
     expect(q(app, "screen-cert")).toBeNull();
     expect(requests.some((r) => /\/(claim|provision)$/.test(r.path))).toBe(false);
   },
@@ -1487,19 +1496,15 @@ for (const locale of ["en-GB", "es-ES"] as const)
       }
     });
 
-it("the repair page's words for a setup this page cannot carry on and an unsure invoice series, in English and Spanish", () => {
+it("the repair page's words for a setup this page cannot carry on and an uncertain attempt, in English and Spanish", () => {
   expect(shellEn["shell.first_setup.owner_required"]).toBe(
     "The box no longer lets this page carry this setup on.",
   );
   expect(shellEs["shell.first_setup.owner_required"]).toBe(
     "El servidor ya no deja que esta página continúe esta configuración.",
   );
-  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe(
-    "The setup on this box may already have used its invoice series, so the box does not repeat or replace it.",
-  );
-  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe(
-    "Puede que la configuración de este servidor ya haya usado su serie de facturas, así que el servidor no la repite ni la sustituye.",
-  );
+  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe("Setup was interrupted.");
+  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe("Se interrumpió la configuración.");
 });
 
 const ATTEMPT_INVALID_EN =

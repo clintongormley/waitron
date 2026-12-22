@@ -13,6 +13,7 @@ interface SavedOwner {
   version: 1;
   tabLockId: string;
   claimPending: boolean;
+  reviewing?: true;
   owner?: FirstSetupOwner;
   errorReportsEnabled?: true;
 }
@@ -99,11 +100,20 @@ function readSaved(text: string): SavedOwner {
     typeof value.claimPending !== "boolean" ||
     Object.keys(value).some(
       (key) =>
-        !["version", "tabLockId", "claimPending", "owner", "errorReportsEnabled"].includes(key),
+        ![
+          "version",
+          "tabLockId",
+          "claimPending",
+          "owner",
+          "errorReportsEnabled",
+          "reviewing",
+        ].includes(key),
     )
   )
     failure("setup.attempt_invalid");
   const owner = value.owner;
+  if (value.reviewing !== undefined && (value.reviewing !== true || !owner))
+    failure("setup.attempt_invalid");
   if (value.errorReportsEnabled !== undefined && (value.errorReportsEnabled !== true || !owner))
     failure("setup.attempt_invalid");
   if (
@@ -142,7 +152,6 @@ export class FirstSetupSession {
   #releases = new Set<() => void>();
   #lockTasks: Promise<void>[] = [];
   #attemptLock?: string;
-  readonly #waitGrants = new Map<string, string>();
 
   constructor(api: SetupApi, options: { storage?: SessionStorage; locks?: LockManager } = {}) {
     this.#api = api;
@@ -151,6 +160,19 @@ export class FirstSetupSession {
   }
   get state(): FirstSetupState | undefined {
     return this.#state === undefined ? undefined : structuredClone(this.#state);
+  }
+  get reviewing(): boolean {
+    return (
+      this.#saved?.reviewing === true &&
+      this.#state?.status === "claimed" &&
+      !this.#state.consumptionIntent &&
+      !this.recoveryRequired
+    );
+  }
+  set reviewing(value: boolean) {
+    if (value) this.#saved!.reviewing = true;
+    else delete this.#saved!.reviewing;
+    this.#save();
   }
   get errorReportsEnabled(): true | undefined {
     return this.#saved?.errorReportsEnabled;
@@ -222,7 +244,6 @@ export class FirstSetupSession {
     this.#opened = false;
     ++this.#generation;
     this.#state = undefined;
-    this.#waitGrants.clear();
     return this.#releaseLocks();
   }
   async #run<T>(body: (current: () => void) => Promise<T>): Promise<T> {
@@ -331,7 +352,15 @@ export class FirstSetupSession {
   }
   edit(venue: ProvisionBody["venue"], locale?: string): Promise<void> {
     return this.#change(undefined, (owner) =>
-      this.#api.claimFirstSetup(venue, locale, undefined, undefined, owner),
+      this.#api.claimFirstSetup(
+        venue,
+        locale,
+        this.#state?.configurationImport
+          ? { configurationImport: true, newTaxpayer: this.#state.newTaxpayer }
+          : undefined,
+        undefined,
+        owner,
+      ),
     );
   }
   replaceAbandoned(
@@ -364,7 +393,7 @@ export class FirstSetupSession {
     this.#attemptLock = undefined;
     this.#save();
   }
-  refresh(): Promise<void> {
+  refresh(): Promise<boolean> {
     return this.#run(async (current) => {
       this.#keyRefused = false;
       if (this.#saved!.owner !== undefined) {
@@ -381,13 +410,13 @@ export class FirstSetupSession {
         this.#repairPage = result?.resolution === true;
         if (result?.claimed && result.resolution === true && result.state === undefined) {
           this.#forgetOwner();
-          return;
+          return false;
         }
         if (result !== undefined) {
           if (!result.claimed || !result.state) failure("setup.attempt_conflict");
           this.#acceptState(result.state);
           this.#needsRefresh = false;
-          return;
+          return result.busy === true;
         }
         this.#keyRefused = true;
         this.#forgetOwner();
@@ -402,6 +431,7 @@ export class FirstSetupSession {
         this.#needsRefresh = false;
       }
       this.#save();
+      return false;
     });
   }
   #change(
@@ -431,100 +461,25 @@ export class FirstSetupSession {
       return result.preparation;
     });
   }
-  stageNodeKey(module: string, password: string) {
+  candidates(module: string, proposal: unknown): Promise<unknown> {
     return this.#run(async (current) => {
       this.#module(module);
       const owner = this.#owner();
-      const { reconfirmation } = await this.#api.reconfirmFirstSetup(owner, password, "block-use");
-      current();
-      const result = await this.#api.firstSetupNodeKey(owner, reconfirmation);
-      current();
-      if (result.stage.nodeId !== this.#state!.nodeId) failure("setup.attempt_conflict");
-      return result;
-    });
-  }
-  reissueNodeKey(module: string, password: string) {
-    return this.#run(async (current) => {
-      this.#module(module);
-      const result = await this.#api.reissueFirstSetupNodeKey(this.#owner(), password);
-      current();
-      if (result.stage.nodeId !== this.#state!.nodeId) failure("setup.attempt_conflict");
-      return result;
-    });
-  }
-  registerRecoveryDocument(
-    module: string,
-    value: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference & {
-      statement: unknown;
-    },
-  ): Promise<void> {
-    return this.#run(async (current) => {
-      this.#module(module);
-      const result = await this.#api.firstSetupRecoveryDocument(this.#owner(), module, value);
-      current();
-      if (result.accepted !== true) failure("setup.attempt_conflict");
-    });
-  }
-  confirmRecoveryDocument(
-    module: string,
-    value: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference,
-    password: string,
-  ): Promise<void> {
-    return this.#run(async (current) => {
-      this.#module(module);
-      const owner = this.#owner();
-      const { reconfirmation } = await this.#api.reconfirmFirstSetup(owner, password, "activation");
-      current();
-      const result = await this.#api.firstSetupRecoveryDocumentKept(
-        owner,
-        module,
-        value,
-        reconfirmation,
-      );
-      current();
-      if (result.accepted !== true) failure("setup.attempt_conflict");
-    });
-  }
-  /**
-   * A waiting answer leaves the password grant unspent, so it is kept in memory for the next call;
-   * `password` is asked only when no grant is held, or once more when the server refuses a held one.
-   */
-  candidates(module: string, proposal: unknown, password: () => Promise<string>): Promise<unknown> {
-    return this.#run(async (current) => {
-      this.#module(module);
-      const owner = this.#owner();
-      const reconfirm = async () => {
-        const typed = await password();
-        current();
-        const { reconfirmation } = await this.#api.reconfirmFirstSetup(owner, typed, "block-use");
-        current();
-        return reconfirmation;
-      };
-      const held = this.#waitGrants.get(module);
-      this.#waitGrants.delete(module);
-      let reconfirmation = held ?? (await reconfirm());
-      const send = () => this.#api.firstSetupCandidates(owner, module, proposal, reconfirmation);
       try {
-        let result: Awaited<ReturnType<typeof send>>;
-        try {
-          result = await send();
-        } catch (error) {
-          if ((error as { code?: unknown }).code !== "setup.owner_required") {
-            this.#waitGrants.set(module, reconfirmation);
-            throw error;
-          }
-          if (held === undefined) throw error;
-          current();
-          reconfirmation = await reconfirm();
-          result = await send();
-        }
+        const result = await this.#api.firstSetupCandidates(owner, module, proposal);
         current();
         this.#acceptState(result.state);
-        if ((result.preparation as { status?: unknown } | undefined)?.status === "waiting")
-          this.#waitGrants.set(module, reconfirmation);
         return result.preparation;
       } catch (error) {
-        this.#needsRefresh = true;
+        const params =
+          object(error) && error.code === "sif.allocation_invalid" ? error.params : undefined;
+        this.#needsRefresh = !(
+          object(params) &&
+          (params.reason === "second_clock_missing" ||
+            params.reason === "confirmation_required" ||
+            params.reason === "clock_disagreement" ||
+            (params.reason === "minute_in_use" && typeof params.recheckInMs === "number"))
+        );
         throw error;
       }
     });
@@ -536,13 +491,6 @@ export class FirstSetupSession {
     return this.#change(module, (owner) =>
       this.#api.firstSetupEnrol(owner, module, publicKey, comparison),
     );
-  }
-  confirm(module: string, statement: unknown, password: string): Promise<void> {
-    return this.#change(module, async (owner) => {
-      const { reconfirmation } = await this.#api.reconfirmFirstSetup(owner, password, "activation");
-      if (this.#disposed) failure("setup.attempt_conflict");
-      return this.#api.firstSetupConfirm(owner, module, statement, reconfirmation);
-    });
   }
   abandon(): Promise<void> {
     return this.#change(undefined, (owner) => this.#api.abandonFirstSetup(owner), true);
@@ -573,6 +521,18 @@ export class FirstSetupSession {
       current();
       return result;
     });
+  }
+  async canRetryPublication(error: unknown): Promise<boolean> {
+    if (!(error as { status?: number } | null)?.status) return false;
+    try {
+      await this.refresh();
+      return (
+        !this.repairPage &&
+        (this.#state?.status === "committed" || this.#state?.status === "publication")
+      );
+    } catch {
+      return false;
+    }
   }
   provision(
     settings: Omit<FirstSetupProvisionBody, "firstSetup">,
@@ -617,3 +577,20 @@ export class FirstSetupSession {
     };
   }
 }
+
+export const pastActivation = (state: FirstSetupState | undefined) =>
+  state !== undefined && ["activation-started", "committed", "publication"].includes(state.status);
+export const notCarriedOn = (state: FirstSetupState | undefined) =>
+  state?.status === "abandoned" || state?.status === "uncertain";
+export const carriesOn = (session: FirstSetupSession | undefined) =>
+  session?.state !== undefined &&
+  !session.recoveryRequired &&
+  (session.state.status === "claimed" || session.state.status === "consumption-intent");
+export const statusReadUnusable = (error: unknown) => {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "setup.attempt_conflict" || code === "setup.attempt_invalid";
+};
+export const inspectsAttempt = (session: FirstSetupSession, statusRefused: boolean) =>
+  ((statusRefused || session.recoveryRequired) && !session.state) ||
+  pastActivation(session.state) ||
+  notCarriedOn(session.state);

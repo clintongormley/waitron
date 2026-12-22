@@ -1,8 +1,4 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { readFile } from "node:fs/promises";
-import { setTimeout as delay } from "node:timers/promises";
-import { errnoOf } from "./errno.js";
-import { writeFileDurable } from "./fs-atomic.js";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { recordSale } from "@waitron/core";
@@ -72,7 +68,6 @@ export async function submitFiscalReadiness(args: {
   secret: unknown;
   ring: KeyRing;
   captureReply?: boolean;
-  wait?: (ms: number) => Promise<void>;
   readinessInput: FiscalReadinessInput;
   initialOperations?: InitialVenueInput;
   now?: () => Date;
@@ -99,8 +94,11 @@ export async function submitFiscalReadiness(args: {
   )
     throw new AppError("setup.request_invalid", { field: "initialOperations" });
   const testIdentity = fiscalReadinessDatabaseKey(args.readinessInput);
-  // The sample has a real preproduction chain and retains its own venue directory.
-  const directory = join(args.stateDir, `fiscal-readiness-db-${testIdentity}`);
+  // Browser and command samples have different series and cannot reopen each other's venue.
+  const directory = join(
+    args.stateDir,
+    `fiscal-readiness-db-${testIdentity}${args.captureReply ? "-browser" : ""}`,
+  );
   // Migrate before opening the sample handle so migration can acquire its venue hold.
   await applyMigrations(
     directory,
@@ -112,32 +110,9 @@ export async function submitFiscalReadiness(args: {
     const existing = await db.execute<{ count: number }>(sql`
       select count(*) as count from sales
     `);
-    const gate = join(args.stateDir, "fiscal-readiness-db-next-send");
     const now = args.now ?? (() => new Date());
-    const waitForSample = async (fresh: boolean) => {
-      if (!args.captureReply) return;
-      let previous: { sentAt: number; intervalMs: number };
-      try {
-        previous = JSON.parse(await readFile(gate, "utf8"));
-      } catch (error) {
-        if (errnoOf(error) === "ENOENT") return;
-        throw error;
-      }
-      for (;;) {
-        const current = now().getTime();
-        if (previous.sentAt > current) {
-          previous.sentAt = current;
-          await writeFileDurable(gate, JSON.stringify(previous), 0o600);
-        }
-        // Different legal details can share a sample number in the same installation minute.
-        const minute = fresh ? (Math.floor(previous.sentAt / 60_000) + 1) * 60_000 : 0;
-        const remaining = Math.max(minute, previous.sentAt + previous.intervalMs) - current;
-        if (remaining <= 0) return;
-        await (args.wait ?? delay)(remaining);
-      }
-    };
-    // A new venue takes its installation name from the current minute.
-    if (existing.rows[0]!.count === 0) await waitForSample(true);
+    // Two different sample databases can start their counters in the same installation minute.
+    if (args.captureReply) request.seriesCode = `T${testIdentity.slice(0, 18)}`;
     const venue = await testVenue(db, request, modules, initial);
     const secret = args.contribution.provisioningSecret;
     if (secret !== undefined && (args.secret !== undefined || secret.required("preproduction")))
@@ -147,6 +122,7 @@ export async function submitFiscalReadiness(args: {
       args.captureReply && existing.rows[0]!.count > 0
         ? await args.contribution.readinessSampleState?.(db, venue.nodeId)
         : undefined;
+    if (sample === "interrupted") await args.contribution.resetInFlight({ db }, now());
     if (sample === "conflict") {
       const rejections = await args.contribution.readinessRejections?.(
         db,
@@ -155,7 +131,6 @@ export async function submitFiscalReadiness(args: {
       );
       return { status: "rejected", rejections };
     }
-    if (sample) await waitForSample(sample === "fresh");
     if (existing.rows[0]!.count === 0 || sample === "fresh") {
       const settledAt = now();
       await withIssuanceTransaction(db, async (tx) => {
@@ -191,15 +166,7 @@ export async function submitFiscalReadiness(args: {
           },
         );
       });
-      if (args.captureReply) {
-        await writeFileDurable(
-          gate,
-          JSON.stringify({ sentAt: now().getTime(), intervalMs: 0 }),
-          0o600,
-        );
-      }
     }
-    let lastSend: { sentAt: number; intervalMs: number } | undefined;
     let refusal: FiscalTestResult | undefined;
     let reply: FiscalTestResult["reply"];
     const uncertain = (): FiscalTestResult =>
@@ -214,9 +181,6 @@ export async function submitFiscalReadiness(args: {
           skipRetryMs: 0,
           setupSample: args.captureReply
             ? {
-                nextSend(sentAt, intervalMs) {
-                  lastSend = { sentAt: sentAt.getTime(), intervalMs };
-                },
                 unavailable() {
                   reply = undefined;
                 },
@@ -236,7 +200,6 @@ export async function submitFiscalReadiness(args: {
     } catch {
       return uncertain();
     }
-    if (lastSend) await writeFileDurable(gate, JSON.stringify(lastSend), 0o600);
     if (result.recordsAccepted > 0) return { status: "accepted" };
     if (refusal) return refusal;
     const rejections = await args.contribution.readinessRejections?.(

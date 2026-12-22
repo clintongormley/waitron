@@ -77,7 +77,7 @@ export const clockWaitStrings = {
     continuesIn: "Continues in",
     whySecondClock:
       "So no invoice series is ever repeated, the box checks its time over the internet, or you confirm it against this device's time.",
-    onBox: "This screen is on the box itself, so it does not count.",
+    onBox: "This screen is on the box itself, so it cannot confirm the time.",
     whichCorrect:
       "It is very important that the box's time is set correctly. Which time is correct:",
     theServer: "The box",
@@ -110,7 +110,7 @@ export const clockWaitStrings = {
     continuesIn: "Sigue en",
     whySecondClock:
       "Para que ninguna serie de facturas se repita, el servidor comprueba su hora por internet, o tú la confirmas con la hora de este dispositivo.",
-    onBox: "Esta pantalla está en el propio servidor y no cuenta.",
+    onBox: "Esta pantalla está en el propio servidor y no sirve para confirmar la hora.",
     whichCorrect: "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
     theServer: "El servidor",
     bothWrong: "Las dos horas están mal",
@@ -368,7 +368,7 @@ export class ClockWait<Selected extends { status: "selected" }> {
   #setHere = false;
   /**
    * Confirm the time was pressed. Only `show()` with nothing clears it, which a page calls when the
-   * person starts again (Compare again, Proceed, a changed detail); a new page starts without it.
+   * person starts again; a new page starts without it.
    * Until then the automatic re-checks after a press keep sending `confirmed: true`.
    */
   #pressed = false;
@@ -427,17 +427,6 @@ export class ClockWait<Selected extends { status: "selected" }> {
     this.#problem = { kind: "second-clock" };
     this.#poll.start();
     this.#host.requestUpdate();
-  }
-
-  /** Shows a wait the box has already recorded; any other preview changes nothing. */
-  showPreview(preview: unknown): void {
-    if (
-      record(preview) &&
-      preview.status === "waiting" &&
-      validWait(preview) &&
-      (preview.remainingMs as number) > 0
-    )
-      this.show(undefined, preview as unknown as ClockWaitAnswer);
   }
 
   /**
@@ -559,8 +548,11 @@ export class ClockWait<Selected extends { status: "selected" }> {
   }
 }
 
-/** A page may leave a sentence empty, as the setup page does with `secondClockEnds` before Proceed. */
 const sentence = (words: string) => (words ? html`<p>${words}</p>` : nothing);
+
+export function browserOnBox(clock: HourClockDecision | undefined) {
+  return clock?.unavailable.some((r) => r.source === "browser" && r.reason === "same_machine");
+}
 
 export function renderClockProblem(
   problem: ClockProblem | undefined,
@@ -571,7 +563,7 @@ export function renderClockProblem(
     answer: () => void;
     /** This device's answer: offered when the page can set the box's clock (`set`). */
     device?: { set: (() => void) | undefined; sending: boolean; line: string | undefined };
-    /** Confirm the time: drawn when the page offers it (the setup page's Proceed confirms instead). */
+    /** Confirm the time: drawn when the page offers it. */
     confirm?: { press: () => void; busy: boolean };
   },
   place?: { locale: FiscalSetupLocale; timeZone: string; named?: ZoneNaming; note?: string },
@@ -584,11 +576,7 @@ export function renderClockProblem(
           ${place.note ? html`<p data-test="zone-note">${place.note}</p>` : nothing}`
       : nothing;
   if (problem?.kind === "second-clock") {
-    const onBox = clock?.unavailable.some(
-      (r) => r.source === "browser" && r.reason === "same_machine",
-    )
-      ? html`<p>${words.onBox}</p>`
-      : nothing;
+    const onBox = browserOnBox(clock) ? html`<p>${words.onBox}</p>` : nothing;
     const choices = words.secondClockChoices;
     return choices
       ? html`<section data-test="clock-wait">

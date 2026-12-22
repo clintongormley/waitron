@@ -119,7 +119,12 @@ it.each([false, true])(
   },
 );
 
-it("setup refuses a certificate issued to another tax number, and nothing is made", async () => {
+it.each([false, true])(
+  "import %s: setup refuses a certificate issued to another tax number, and nothing is made",
+  refuseOtherTaxpayer,
+);
+
+async function refuseOtherTaxpayer(configurationImport: boolean) {
   const root = await mkdtemp(join(tmpdir(), "setup-other-taxpayer-"));
   roots.push(root);
   const stateDir = join(root, "state");
@@ -128,22 +133,28 @@ it("setup refuses a certificate issued to another tax number, and nothing is mad
     venueDir: join(root, "venue"),
     environment: {},
     modules: ALL_MODULES,
+    freezeConfiguration: async () => ({ digest: "a".repeat(64), newTaxpayer: false }),
   });
-  const claim = await host.owner.claimFirstSetup({ environment: "production", request });
+  const claim = await host.owner.claimFirstSetup({
+    environment: "production",
+    request,
+    configurationImport,
+  });
   const runFiscalTest = vi.fn().mockResolvedValue({ status: "accepted" });
   const app = new Hono();
   mountSetup(app, { environment: "production", runFiscalTest, firstFiscal: host }, () => {});
   const before = await host.store.read();
   const other = authority.issue({ organizationIdentifier: "VATES-B12345674" });
+  const headers = {
+    "Content-Type": "application/json",
+    "X-Waitron-Setup-Owner": claim.capability,
+    "X-Waitron-Setup-Attempt": claim.state.attemptId,
+    "X-Waitron-Setup-Revision": String(claim.state.revision),
+    "X-Waitron-Setup-Generation": String(claim.state.ownerGeneration),
+  };
   const response = await app.request("/setup-api/fiscal-test", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Waitron-Setup-Owner": claim.capability,
-      "X-Waitron-Setup-Attempt": claim.state.attemptId,
-      "X-Waitron-Setup-Revision": String(claim.state.revision),
-      "X-Waitron-Setup-Generation": String(claim.state.ownerGeneration),
-    },
+    headers,
     body: JSON.stringify({ mode: "live", aeatCert: body(other.pfx, other.passphrase) }),
   });
   expect({ status: response.status, body: await response.json() }).toEqual({
@@ -160,12 +171,14 @@ it("setup refuses a certificate issued to another tax number, and nothing is mad
       },
     },
   });
+  const resumed = await app.request("/setup-api/first-setup/status", { headers });
+  expect((await resumed.json()).state.venue.taxId).toBe(request.taxId);
   expect(runFiscalTest).not.toHaveBeenCalled();
   expect(await host.store.read()).toEqual(before);
   expect((await readdir(stateDir)).some((name) => name.startsWith("fiscal-readiness-db-"))).toBe(
     false,
   );
-});
+}
 
 it("opens a certificate before reservation, with one local read at a time", async () => {
   const root = await mkdtemp(join(tmpdir(), "setup-certificate-inspect-"));

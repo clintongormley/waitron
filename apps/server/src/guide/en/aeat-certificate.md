@@ -20,13 +20,11 @@ is explained under **Certificate passphrase**. A file that cannot be opened, use
 has no private key, has expired, is not valid yet or is for another tax ID is explained under
 **Certificate file**.
 
-Correct the passphrase or choose a replacement file, then select **Next**. Run the fiscal test
-when you reach it. For a file with no private key or old encryption, export the certificate again with its
+Correct the passphrase or choose a replacement file, then select **Next**. For a file with no private key or old encryption, export the certificate again with its
 private key and modern encryption. The export instructions are on the certificate screen.
 If a file exported from a Mac is still refused and the certificate is also installed in Firefox, export it from Firefox instead.
 
-If the fiscal test says AEAT did not accept the certificate, select **Back**, choose another
-certificate and run the test again.
+Provisioning runs the fiscal test. If AEAT refuses the certificate, select **Edit** beside the certificate on the review page and choose another file.
 
 If the file is for another tax ID, choose the venue's certificate. If the venue's tax ID is the
 wrong one, select **Back** and correct it. If setup says the details are frozen, select **Abandon

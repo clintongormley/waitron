@@ -1,3 +1,4 @@
+import replies from "../../../../packages/fiscal-verifactu/src/testing/aeat-replies.json";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
@@ -6,7 +7,7 @@ import { setLocale, t } from "../i18n/t.js";
 import "./review-screen.js";
 import type { SetupReviewScreen } from "./review-screen.js";
 import type { DeepPartial } from "../setup-app.js";
-import type { ProvisionBody } from "../api/client.js";
+import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 const q = (el: SetupReviewScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const text = (el: SetupReviewScreen, sel: string) => q(el, sel)?.textContent?.trim();
@@ -46,6 +47,130 @@ function fullDraft(): DeepPartial<ProvisionBody> {
 }
 
 afterEach(cleanupWidgets);
+
+it("keeps each Edit label together beside the Spanish values on a phone", async () => {
+  setLocale("es-ES");
+  try {
+    const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+      draft: fullDraft(),
+      fiscalResult: { status: "rejected", rejections: [replies[4107]] },
+    });
+    const refusal = actionRefusal(el)!;
+    refusal.style.width = "340px";
+    const rows = el.shadowRoot!.querySelector("wt-form-actions dl");
+    expect(rows).toBeTruthy();
+    const buttons = rows!.querySelectorAll("wt-button");
+    const labels = rows!.querySelectorAll("dt");
+    expect(getComputedStyle(labels[0]!).color).toBe(getComputedStyle(q(el, ".group dt")!).color);
+    expect(getComputedStyle(rows!.querySelector("dd")!).fontWeight).toBe(
+      getComputedStyle(q(el, ".group dd")!).fontWeight,
+    );
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      expect(label.getClientRects()).toHaveLength(1);
+    }
+  } finally {
+    setLocale("en-GB");
+  }
+});
+
+it.each([4104, 4107, 1109] as const)("offers both corrections for AEAT %i", async (code) => {
+  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: { status: "rejected", rejections: [replies[code]] },
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent).toContain(
+    "AEAT does not recognise the tax ID B12345678 with the name Sunny Deli SL.",
+  );
+  expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
+  const destinations: unknown[] = [];
+  host.addEventListener("setup-goto", (event) => destinations.push((event as CustomEvent).detail));
+  for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>("wt-form-actions dl wt-button"))
+    button.click();
+  expect(destinations).toEqual([
+    { screen: "venue", focus: "taxId" },
+    { screen: "venue", focus: "legalName" },
+  ]);
+});
+
+it.each([
+  [4115, "AEAT says the tax ID B12345678 is incorrect.", "venue"],
+  [4116, "The tax ID B12345678 has the wrong format.", "venue"],
+  [4109, "The tax ID B12345678 has the wrong format.", "venue"],
+  [4112, "This certificate cannot submit records for tax ID B12345678.", "cert"],
+] as const)("explains AEAT %i and opens the correction", async (code, reason, screen) => {
+  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: { status: "rejected", rejections: [replies[code]] },
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent).toContain(reason);
+  expect(q(el, "wt-form-actions dt")!.textContent).toBe("Tax ID");
+  expect(q(el, "wt-form-actions dd")!.textContent).toContain("B12345678");
+  expect(refusal.querySelector("small")?.textContent).toBe(`${code}: ${replies[code].message}`);
+  let destination;
+  host.addEventListener("setup-goto", (event) => {
+    destination = (event as CustomEvent).detail.screen;
+  });
+  q(el, "wt-form-actions dl wt-button")!.click();
+  expect(destination).toBe(screen);
+});
+
+it.each<[FiscalReadinessResult, string, string]>([
+  [
+    { status: "rejected", rejections: [replies[4102]] },
+    "AEAT refused the test.",
+    `4102: ${replies[4102].message}`,
+  ],
+  [
+    {
+      status: "rejected",
+      rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
+    },
+    "AEAT did not accept this certificate.",
+    "",
+  ],
+  [{ status: "uncertain" }, "The box could not reach AEAT.", ""],
+])("shows the reason for %j without a reply preview", async (fiscalResult, reason, detail) => {
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult,
+  });
+  const refusal = actionRefusal(el)!;
+  expect(refusal.textContent?.trim()).toBe(reason + detail);
+  expect(refusal.querySelectorAll("br")).toHaveLength(detail ? 1 : 0);
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
+
+it("shows the unreadable reply literally above the refusal until retry", async () => {
+  const body = "<b>Busy</b>\n  &amp;  ".repeat(100);
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    draft: fullDraft(),
+    fiscalResult: {
+      status: "uncertain",
+      reply: { status: 503, receivedAt: "2026-12-20T14:15:16Z", body },
+    },
+  });
+  expect(actionRefusal(el)?.textContent?.trim()).toBe("AEAT's answer could not be read.");
+  const preview = page.getByRole("region", { name: "AEAT's reply" });
+  await expect.element(preview).toBeVisible();
+  expect(preview.element().textContent?.split("\n")[0]).toMatch(/^HTTP 503.*15:15:16$/);
+  expect(preview.element().textContent?.split("\n").slice(1).join("\n")).toBe(body);
+  const box = q(el, "wt-text-preview")!;
+  expect(box.nextElementSibling).toBe(q(el, "wt-form-actions"));
+  const region = preview.element() as HTMLElement;
+  expect(region.scrollHeight).toBeGreaterThan(region.clientHeight);
+  region.scrollTop = 100;
+  expect(region.scrollTop).toBe(100);
+  expect(getComputedStyle(box).overflow).toBe("visible");
+  el.fiscalResult = undefined;
+  await el.updateComplete;
+  expect(actionRefusal(el)).toBeNull();
+  expect(q(el, "wt-text-preview")).toBeNull();
+});
 
 it.each(["prepare", "live"] as const)(
   "asks for error reporting with the box unticked in %s",
@@ -137,13 +262,11 @@ const GROUP_EXPLANATIONS = {
   "en-GB": [
     "These details identify the legal business on invoices and tax records.",
     "These details describe the place where sales are made and receipts are issued.",
-    "These settings control invoice numbering and the details printed on invoices.",
     "This account signs in to manage the venue after setup.",
   ],
   "es-ES": [
     "Estos datos identifican al negocio en las facturas y los registros fiscales.",
     "Estos datos describen el lugar donde se hacen las ventas y se emiten los recibos.",
-    "Estos ajustes controlan la numeración y los datos que aparecen en las facturas.",
     "Con esta cuenta iniciarás sesión para gestionar el local después de configurarlo.",
   ],
 } as const;
@@ -168,7 +291,7 @@ describe("setup-review-screen's explanations", () => {
       });
       host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
       const groups = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]")];
-      expect(groups).toHaveLength(4);
+      expect(groups).toHaveLength(3);
       groups.forEach((group, index) => {
         const heading = group.querySelector("h2")!;
         expect(group.getAttribute("aria-labelledby")).toBe(heading.id);
@@ -199,8 +322,6 @@ describe("setup-review-screen's explanations", () => {
         const heights: { label: string; height: number }[] = [];
         for (const dt of el.shadowRoot!.querySelectorAll<HTMLElement>("dt")) {
           const dd = dt.nextElementSibling as HTMLElement;
-          // The certificate's value carries its own Edit button, which is taller than a line of text.
-          if (dd.querySelector("[data-test=edit-cert]")) continue;
           const top = Math.min(dt.getBoundingClientRect().top, dd.getBoundingClientRect().top);
           const bottom = Math.max(
             dt.getBoundingClientRect().bottom,
@@ -308,27 +429,24 @@ describe("setup-review-screen", () => {
     expect(groups.map((group) => group.getAttribute("data-group"))).toEqual([
       "business",
       "venue",
-      "invoicing",
       "account",
     ]);
     expect(groups.map((group) => group.querySelector("h2")?.textContent?.trim())).toEqual([
       "Business",
       "Venue",
-      "Invoicing",
       "Your account",
     ]);
     expect(q(el, "[data-test=summary-legalName]")!.closest("[data-group]")).toBe(groups[0]);
     expect(q(el, "[data-test=summary-invoiceLocales]")!.closest("[data-group]")).toBe(groups[1]);
-    expect(q(el, "[data-test=summary-seriesCode]")!.closest("[data-group]")).toBe(groups[2]);
-    expect(q(el, "[data-test=summary-admin-email]")!.closest("[data-group]")).toBe(groups[3]);
+    expect(q(el, "[data-test=summary-admin-email]")!.closest("[data-group]")).toBe(groups[2]);
     const destinations: string[] = [];
     host.addEventListener("setup-goto", (event) =>
       destinations.push((event as CustomEvent<{ screen: string }>).detail.screen),
     );
     for (const group of groups) group.querySelector<HTMLElement>("[data-test=edit]")!.click();
-    expect(destinations).toEqual(["venue", "venue", "venue", "admin"]);
-    expect(groups[2].querySelector<HTMLElement>("[data-test=edit-cert]")).not.toBeNull();
-    groups[2].querySelector<HTMLElement>("[data-test=edit-cert]")!.click();
+    expect(destinations).toEqual(["venue", "venue", "admin"]);
+    expect(groups[0].querySelector<HTMLElement>("[data-test=edit-cert]")).not.toBeNull();
+    groups[0].querySelector<HTMLElement>("[data-test=edit-cert]")!.click();
     expect(destinations.at(-1)).toBe("cert");
   });
 
@@ -372,18 +490,20 @@ describe("setup-review-screen", () => {
     const groupHelp = [
       "These details identify the legal business on invoices and tax records.",
       "These details describe the place where sales are made and receipts are issued.",
-      "These settings control invoice numbering and the details printed on invoices.",
       "This account signs in to manage the venue after setup.",
     ];
     const groups = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]");
     expect(
       [...groups].map((group) => group.querySelector(".group-header + p")?.textContent?.trim()),
     ).toEqual(groupHelp);
+    expect(
+      q(el, "[data-test=summary-invoiceLocales]")!
+        .closest("dd")
+        ?.previousElementSibling?.textContent?.trim(),
+    ).toBe("Default receipt language");
     const rowHelp = [
       ["summary-invoiceLocales", "Receipts use this language for their fixed words."],
       ["summary-dayCutover", "Sales after this time belong to the next business day."],
-      ["summary-seriesCode", "Every invoice number starts with this: FS-000001, FS-000002…"],
-      ["summary-correctiveSeriesCode", "Correctives use this separate numbering series."],
       [
         "summary-cert",
         "The certificate lets Waitron submit live invoice records to the tax agency.",
@@ -419,30 +539,20 @@ describe("setup-review-screen", () => {
     expect(text(el, "[data-test=summary-legalName]")).toBe("Sunny Deli SL");
     expect(text(el, "[data-test=summary-taxpayerDomicile]")).toBe("Tax Road 8, 28013 Madrid");
     expect(text(el, "[data-test=summary-name]")).toBe("Main Street");
-    expect(text(el, "[data-test=summary-seriesCode]")).toBe("FA");
-    expect(text(el, "[data-test=summary-fullSeriesCode]")).toBe("FF");
-    expect(text(el, "[data-test=summary-correctiveSeriesCode]")).toBe("RF");
-    expect(text(el, "[data-test=summary-fullCorrectiveSeriesCode]")).toBe("FX");
     expect(text(el, "[data-test=summary-admin-name]")).toBe("Alba Ramos");
     expect(text(el, "[data-test=summary-admin]")).toBe("Alba");
     expect(text(el, "[data-test=summary-admin-email]")).toBe("alba@example.com");
   });
 
-  it("lists the series standard, full, corrective, full corrective, each beside its label", async () => {
+  it("keeps series off Review and ends Business with the certificate", async () => {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: fullDraft(),
     });
-    const rows = [...el.shadowRoot!.querySelectorAll("[data-test$=eriesCode]")].map((value) => [
-      value.getAttribute("data-test"),
-      value.closest("dd")?.previousElementSibling?.textContent?.trim(),
-      value.textContent,
-    ]);
-    expect(rows).toEqual([
-      ["summary-seriesCode", "Series for simplified invoices (tickets)", "FA"],
-      ["summary-fullSeriesCode", "Series for full invoices", "FF"],
-      ["summary-correctiveSeriesCode", "Series for corrective receipts", "RF"],
-      ["summary-fullCorrectiveSeriesCode", "Series for corrective invoices", "FX"],
-    ]);
+    expect(el.shadowRoot!.textContent).not.toMatch(/series/i);
+    expect(q(el, "[data-group=business] dd:last-child [data-test=summary-cert]")).not.toBeNull();
+    expect(q(el, "[data-test=edit-cert]")?.getAttribute("aria-label")).toBe(
+      "Edit AEAT certificate",
+    );
   });
 
   it("shows the certificate as attached, and NEVER renders any secret value", async () => {
@@ -567,14 +677,8 @@ describe("setup-review-screen in Spanish", () => {
       dt.textContent?.replace(dt.querySelector("wt-help-tooltip")?.textContent ?? "", "").trim(),
     );
     expect(labels).toContain("Razón social");
-    expect(labels).toEqual(
-      expect.arrayContaining([
-        "Serie de facturas simplificadas (tickets)",
-        "Serie de facturas completas",
-        "Serie de tickets rectificativos",
-        "Serie de facturas rectificativas",
-      ]),
-    );
+    expect(labels).toContain("Certificado de la AEAT");
+    expect(labels.join(" ")).not.toMatch(/serie/i);
     expect(text(el, "[data-test=summary-cert]")).toBe("adjunto");
     expect(text(el, "[data-test=provision]")).toBe("Configurar este servidor");
     expect(text(el, "[data-test=back]")).toBe("Volver");

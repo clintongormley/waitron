@@ -78,7 +78,7 @@ export class SetupEmailScreen extends LitElement {
   @property({ type: Boolean }) cloudStaffEmail = false;
   @property() adminEmail = "";
   @property() mode: "live" | "prepare" = "live";
-  @property() backScreen: "venue" | "fiscal-test" = "venue";
+  @property() backScreen: "venue" | "cert" = "venue";
   @property({ attribute: false }) api: Pick<SetupApi, "runEmailTest"> = new SetupApi();
   @state() private values: Values = {
     server: "",
@@ -93,6 +93,7 @@ export class SetupEmailScreen extends LitElement {
   @state() private running = false;
   @state() private outcome?: "accepted" | "failed" | SmtpTestCode;
   @state() private refusedField?: Field;
+  @property({ attribute: false }) acceptedOnEntry = false;
   #seeded = false;
   #generation = 0;
   #revision = 0;
@@ -122,6 +123,8 @@ export class SetupEmailScreen extends LitElement {
     if (!this.#seeded) {
       this.#seeded = true;
       if (this.email) this.values = { ...this.email, port: String(this.email.port) };
+      if (this.email && this.acceptedOnEntry)
+        this.#accepted = { revision: this.#revision, recipient: this.adminEmail };
       this.staffEmail = this.cloudStaffEmail;
       this.#baseline = { ...this.values, staffEmail: this.staffEmail };
     }

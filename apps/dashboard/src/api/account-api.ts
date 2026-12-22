@@ -1,3 +1,10 @@
+import {
+  confirmFreshSignIn,
+  type FreshSignInBody,
+  passwordLogin,
+  logout,
+  type PasswordSignInResult,
+} from "@waitron/dashboard-kit";
 import type { DashboardRequest, DownloadedFile, RequestOptions } from "@waitron/dashboard-kit";
 import type { LegalAbout } from "@waitron/shared";
 import { VenueApi, type TradingAdmissionView } from "./venue-api.js";
@@ -71,15 +78,7 @@ export interface PasskeyVerification {
   challengeHandle: string;
   response: unknown;
 }
-/** The shared confirmation body — LOCAL copy of what
- * `apps/server/src/fresh-sign-in.ts` reads. */
-export type FreshSignInBody = (
-  | { method: "password"; password: string }
-  | { method: "passkey"; challengeHandle: string; response: unknown }
-) & { totp?: string; recoveryCode?: string };
-
-type PasswordSignInResult =
-  { personId: string; offerPasskey: boolean } | { changeRequired: "invitation" | "password_reset" };
+export type { FreshSignInBody } from "@waitron/dashboard-kit";
 
 export class AccountApi extends VenueApi {
   readonly #request: DashboardRequest;
@@ -96,7 +95,7 @@ export class AccountApi extends VenueApi {
     totp?: string;
     recoveryCode?: string;
   }): Promise<PasswordSignInResult> {
-    return this.#request<PasswordSignInResult>("/management-api/session", "POST", input);
+    return passwordLogin(this.#request, input);
   }
   passkeyOfferSeen(): Promise<void> {
     return this.#request<void>("/management-api/session/me/passkey-offer", "POST");
@@ -195,7 +194,7 @@ export class AccountApi extends VenueApi {
     });
   }
   logout(): Promise<void> {
-    return this.#request<void>("/management-api/session", "DELETE");
+    return logout(this.#request);
   }
   passkeyRegisterOptions(input: ProfileCredentials): Promise<PasskeyChallenge> {
     return this.#request<PasskeyChallenge>(
@@ -272,7 +271,7 @@ export class AccountApi extends VenueApi {
     return this.#request<void>("/management-api/session/me/locale", "PUT", { locale: code });
   }
   confirmFreshSignIn(body: FreshSignInBody): Promise<void> {
-    return this.#request("/management-api/session/me/fresh-sign-in", "POST", body);
+    return confirmFreshSignIn(this.#request, body);
   }
   freshSignInPasskeyOptions(): Promise<PasskeyChallenge> {
     return this.#request<PasskeyChallenge>(

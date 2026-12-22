@@ -147,7 +147,8 @@ async function fixture(kept = true) {
       return checked.venue;
     },
   );
-  const deps = { provision, check, assertReady, confirmCommitted, publish };
+  const delivery = "command" as const;
+  const deps = { delivery, provision, check, assertReady, confirmCommitted, publish };
   const owner = prepared.owner;
   const digest = "a".repeat(64);
   const activate = (publicationDigest = digest) =>
@@ -159,8 +160,9 @@ async function fixture(kept = true) {
   return { root, runtime, owner, digest, deps, states, activate, recover, io };
 }
 
-it("commits a real prepared hour only after kept consent and publishes its checked result", async () => {
+it("publishes the checked command result even five minutes after delivery", async () => {
   const f = await fixture();
+  vi.advanceTimersByTime(300001);
   const result = await f.activate();
   const state = (await f.runtime.store.read())!;
   expect(state.status).toBe("committed");
@@ -197,7 +199,7 @@ it("commits a real prepared hour only after kept consent and publishes its check
   });
 });
 
-it("refuses activation without fresh kept authority before readiness, writes or publication", async () => {
+it("refuses activation without the recovery document before readiness, writes or publication", async () => {
   const f = await fixture(false);
   const before = await f.runtime.store.read();
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
@@ -269,16 +271,15 @@ it("records the exact commit after a lost response and never activates it twice"
   });
 });
 
-it("readiness refusal leaves the venue unactivated and consumes the one-use kept authority", async () => {
+it("readiness refusal leaves the venue unactivated and a retry rechecks readiness", async () => {
   const f = await fixture();
   const before = await f.runtime.store.read();
   f.deps.assertReady.mockRejectedValue(new AppError("setup.not_ready", {}));
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
   expect(await f.runtime.store.read()).toEqual(before);
   expect(f.deps.provision).not.toHaveBeenCalled();
-  f.deps.assertReady.mockResolvedValue();
   await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
-  expect(f.deps.assertReady).toHaveBeenCalledOnce();
+  expect(f.deps.assertReady).toHaveBeenCalledTimes(2);
   expect(
     await venue.db.execute("select count(*) as count from verifactu_identities"),
   ).toMatchObject({
@@ -442,7 +443,7 @@ it.each(["activation-started", "committed"] as const)(
       });
     f.owner.revision = state.revision;
     const { provision, check, assertReady, publish } = f.deps;
-    const deps = { provision, check, assertReady, publish };
+    const deps = { delivery: "command" as const, provision, check, assertReady, publish };
     await expect(
       f.runtime.resolution.withVenueExclusion(() =>
         f.runtime.coordinator.run((hold) =>
@@ -469,7 +470,7 @@ it("an adapter cannot publish without reporting its transaction boundary", async
   });
 });
 
-it("continues a retained publication binding only after renewed kept consent", async () => {
+it("continues a retained publication binding only after registering the current delivery", async () => {
   const f = await fixture();
   const before = (await f.runtime.store.read())!;
   const bound = await f.runtime.store.update(before.frozen.attemptId, before.revision, {
@@ -481,13 +482,6 @@ it("continues a retained publication binding only after renewed kept consent", a
   expect(f.deps.provision).not.toHaveBeenCalled();
   const reference = await readRecoveryDocumentFile(join(f.root, "state"), MODULE);
   await f.runtime.recoveryDelivery.registerRecoveryDocumentDelivery(f.owner, reference);
-  const { statement: _, ...publicReference } = reference;
-  void _;
-  await f.runtime.recoveryDelivery.confirmRecoveryDocumentKept(
-    f.owner,
-    { ...publicReference, kept: true },
-    await f.runtime.owner.reconfirm(f.owner, PASSWORD, "activation"),
-  );
   await f.activate();
   const after = (await f.runtime.store.read())!;
   expect(after.status).toBe("committed");
@@ -500,6 +494,7 @@ async function publicationFixture() {
   const f = await fixture();
   const steps: string[] = [];
   const publication = {
+    delivery: "command" as const,
     db: venue.db,
     publishSelection: vi.fn(async () => {
       steps.push("selection");
@@ -657,35 +652,6 @@ it("a missing retained key stops publication before selection or identity work",
   expect(await f.runtime.store.read()).toEqual(f.state);
 });
 
-it("retains the caller's legacy key adapter for a module without the recovery-document seat", async () => {
-  const f = await publicationFixture();
-  const modules = f.runtime.modules.map((module) => {
-    const seat = module.provisioning?.initialSetup;
-    if (seat === undefined) return module;
-    const { recoveryDocument: _, ...legacy } = seat;
-    void _;
-    return { ...module, provisioning: { ...module.provisioning, initialSetup: legacy } };
-  });
-  const installLegacyKey = vi.fn(async () => {});
-  await f.runtime.coordinator.run((hold) =>
-    publishCheckedFirstSetup(
-      { ...f.runtime, modules },
-      { ...f.publication, installLegacyKey },
-      f.state,
-      f.checked,
-      f.owner,
-      f.digest,
-      hold,
-    ),
-  );
-  expect(installLegacyKey.mock.calls).toHaveLength(f.state.frozen.modules.length);
-  expect((installLegacyKey.mock.calls as unknown[][]).map((call) => call[2])).toEqual(
-    f.state.frozen.modules.map((entry) => entry.module),
-  );
-  expect(f.steps).toEqual(["selection", "identity", "settings", "trading", "clear"]);
-  expect((await f.runtime.store.read())!.status).toBe("complete");
-});
-
 it("publication records recovery pack 1 as the venue's latest, showing the master key", async () => {
   const f = await publicationFixture();
   await f.publish(f.state, f.checked);
@@ -726,7 +692,7 @@ it("a module without the recovery-document seat records no recovery pack", async
   await f.runtime.coordinator.run((hold) =>
     publishCheckedFirstSetup(
       { ...f.runtime, modules },
-      { ...f.publication, installLegacyKey: async () => {} },
+      f.publication,
       f.state,
       f.checked,
       f.owner,
@@ -735,5 +701,6 @@ it("a module without the recovery-document seat records no recovery pack", async
     ),
   );
   expect((await f.runtime.store.read())!.status).toBe("complete");
+  expect(f.steps).toEqual(["selection", "identity", "settings", "trading", "clear"]);
   expect(await readPackRecord(venue.db)).toBeNull();
 });

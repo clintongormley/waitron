@@ -427,8 +427,7 @@ can fail to bind port 80 (`landing.listen_failed`, `EACCES`). Regressions:
 (`http://localhost:5192/setup/` on slot 0, `http://localhost:5392/setup/` on slot 2). The
 server's own HTTPS address serves only a "needs setup" placeholder from a source run, which names
 no built wizard (`WAITRON_SETUP_APP_DIR` unset). Two things in the dev scripts let a Live setup
-through to its readiness step, which on a development box takes the box's own clock (see the owned
-flow below). The development
+through to **Provision** (see the clock check below). The development
 servers' proxy (`scripts/dev-server-proxy.ts`) checks for the box's certificate on every request,
 so it switches to HTTPS once an onboarding box makes one during start-up; and when it forwards to
 that HTTPS box it presents the page's `Origin` as `https://` when it names the page's own host,
@@ -509,7 +508,7 @@ time service says it is synchronised (the terminal's only way;
 box's time service is synchronised"), or, on the setup page, a second clock on another machine
 agrees within 30 seconds
 (`packages/fiscal-verifactu/src/hour-clock.test.ts`, "a name needs a second clock within 30 seconds
-of the box") and the person confirms both times by pressing **Proceed** or sets the box's clock
+of the box") and the person confirms both times by pressing **Yes** or sets the box's clock
 with **This device** (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a device's agreeing
 time selects only once the person confirms it"), not a minute a name in the history it
 can read already holds (`packages/provisioning/src/first-setup-runtime.test.ts`, "the hosted
@@ -521,13 +520,12 @@ wait
 (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "every setup wait over a minute of box
 readings lies in (90 000, 150 000]"). The terminal asks no recent-setup question
 (`packages/fiscal-verifactu/src/initial-hour-setup.test.ts`, "the terminal asks nothing, prints
-why it waits and until when, and keeps the wait"), and neither does the setup page, which has no
-such field (`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock").
+why it waits and until when, and keeps the wait").
 Signed allocation files do not replace that flow. On a development box (`WAITRON_ENV=dev`), for a
-setup frozen for preproduction, the setup page's readiness step and **Provision** take the box's own
-clock as the second clock (owner, 2026-11-17, for the readiness step; at Provision, also after a
-restart or a clock step, #3695), and the person still confirms the time with
-**Proceed** (`packages/fiscal-verifactu/src/hour-setup-defaults.test.ts`, "in development the box's
+preproduction setup, **Provision** takes the box's own clock as the second clock
+even after a restart or a clock step (#3695), and the person still confirms the time with
+**Yes** (`packages/fiscal-verifactu/src/setup/first-hour.browser.test.ts`, "asks for confirmation of just the developer box reading before selecting", and
+`packages/fiscal-verifactu/src/hour-setup-defaults.test.ts`, "in development the box's
 clock alone, confirmed, passes the first setup's clock check", "in development the box's clock
 alone still needs the person to confirm the time" and "in development with no boot id, Provision
 two minutes after the box's clock alone was confirmed takes the box's clock, %s"). The terminal
@@ -573,6 +571,8 @@ the available choices. Same-box production re-setup remains part of B3.
 The throwaway signer also refuses unless both the box's environment and the request's are
 preproduction, before making a key. `provisionVenue` (`apps/server/src/provision.ts`) asks the
 enabled module for that allocation before writing the deployment stamp.
+
+**2026-12-21 A2158 update.** In Live setup, whether you start empty or import a shop, you enter email settings before the test on Review. See the [guided first Live procedure](../operations/first-live-fiscal-setup.md).
 
 **2026-10-15 A679 candidate:** the refusal below describes an unclaimed request. The claimed
 wizard runs its separate preproduction readiness check before collecting email settings or a

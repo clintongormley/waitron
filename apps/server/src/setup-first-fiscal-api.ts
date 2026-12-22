@@ -1,6 +1,9 @@
+import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
+import { DISK_HOST_STATUS } from "./disk-master-key.js";
 import { validateSmtpTestFrom } from "./email-sender-name.js";
 import {
   activateFirstFiscal,
+  type FirstSetupOutput,
   checkedFirstFiscalCommit,
   firstFiscalPayload,
   firstFiscalProvisionRequest,
@@ -15,7 +18,6 @@ import { sendSmtpTestMessage } from "./smtp-test-message.js";
 import type { Context, Hono } from "hono";
 import { isSecure } from "./encrypted-connection.js";
 import { AppError, isAppError, sqliteFailureOf } from "@waitron/shared";
-import { writeBackupKeyOne } from "./backup-key-record.js";
 import { initialSetupFor } from "@waitron/module";
 import {
   VENUE_FIELDS,
@@ -43,6 +45,7 @@ import "./errors.js";
 export type FirstFiscalHost = ReturnType<typeof createFirstSetupModuleHost>;
 const boundary = createErrorBoundary(
   {
+    ...DISK_HOST_STATUS,
     "setup.not_ready": 503,
     "setup.certificate_refused": 422,
     "setup.configuration_unreadable": 422,
@@ -120,6 +123,9 @@ function shownSummary(value: unknown): StartAgainSummary {
     ...(damaged && { recoveryRecordDamaged: true as const }),
     ...(unreadable && { databaseUnreadable: true as const }),
   };
+}
+function assertHttps(c: Context) {
+  if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
 }
 function assertFirstFiscalRequest(c: Context): void {
   if (!sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
@@ -233,18 +239,6 @@ function boundedPublic(value: unknown, depth = 0): void {
     boundedPublic(item, depth + 1);
   }
 }
-/** The staged master key exists only in memory until publication, so its backup key is written
- * when it is shown. */
-function writeStagedBackupKey(
-  stateDir: string,
-  made: { masterKey: string; masterKeyName: string },
-  publicKey: string,
-) {
-  return writeBackupKeyOne(stateDir, {
-    made,
-    publicKey: Buffer.from(publicKey, "base64"),
-  });
-}
 export function mountSetupFirstFiscalApi(
   app: Hono,
   host: FirstFiscalHost,
@@ -300,6 +294,8 @@ export function mountSetupFirstFiscalApi(
               }),
             );
           }
+          assertHttps(c);
+          c.header("Cache-Control", "no-store");
           const persistTrading = deps.persistTrading;
           const cloudSignIn = deps.cloudSignIn;
           const cloudPublication =
@@ -314,9 +310,25 @@ export function mountSetupFirstFiscalApi(
                   },
                 }
               : deps;
-          const { nodeId } = await activateFirstFiscal(host, cloudPublication, owner, body, hold);
-          setTimeout(() => deps.requestRestart?.(), 0);
+          const output: FirstSetupOutput = {
+            log,
+            language: c.req.header("X-Waitron-Recovery-Pack-Locale"),
+          };
+          const { nodeId } = await activateFirstFiscal(
+            host,
+            cloudPublication,
+            owner,
+            body,
+            hold,
+            output,
+          );
+          const restart = deps.requestRestart;
+          if (restart) {
+            const outgoing = outgoingOf(c);
+            setTimeout(() => restartAfterResponse(outgoing, restart, log), 0);
+          }
           return c.json({
+            ...output.pack,
             provisioned: true,
             restarting: true,
             ...labelContactUrl(deps.advertisedOrigin, nodeId),
@@ -324,46 +336,7 @@ export function mountSetupFirstFiscalApi(
         });
       });
     });
-  app.post(`${root}/node-key-reissue`, (c) =>
-    boundary(c, log, async () => {
-      if (!isSecure(c)) throw new AppError("setup.owner_required", {});
-      const owner = firstFiscalOwner(c);
-      await host.owner.authorize(owner);
-      const body = exact(await readFirstFiscalBody(c), ["password"]);
-      const reconfirmation = await host.owner.reconfirm(
-        owner,
-        text(body.password),
-        "node-key-reissue",
-      );
-      return host.coordinator.run(async (hold) => {
-        const state = await host.owner.authorize(owner);
-        host.assertSelection(state);
-        const { stage, masterKey, masterKeyName } = await host.keys.reissueInitialNodeKey(
-          owner,
-          reconfirmation,
-          hold,
-        );
-        await writeStagedBackupKey(
-          host.roots.stateDir,
-          { masterKey, masterKeyName },
-          stage.masterKeyPublicKey,
-        );
-        host.evidence.invalidate(owner.attemptId);
-        return c.json({
-          stage: { stageId: stage.stageId, nodeId: stage.nodeId, name: stage.masterKeyName },
-          masterKey,
-          masterKeyName,
-        });
-      });
-    }),
-  );
-  for (const action of [
-    "node-key",
-    "document",
-    "document-kept",
-    "recovery-document",
-    "recovery-document-kept",
-  ] as const)
+  for (const action of ["document", "document-kept"] as const)
     app.post(`${root}/${action}`, (c) =>
       boundary(c, log, () =>
         host.coordinator.run(async (hold) => {
@@ -373,45 +346,6 @@ export function mountSetupFirstFiscalApi(
           const body = object(
             await readFirstFiscalBody(c, action === "document" ? 8 * 1024 * 1024 : 131072),
           );
-          if (action === "node-key") {
-            exact(body, ["reconfirmation"]);
-            const { stage, masterKey, masterKeyName } = await host.keys.stageInitialNodeKey(
-              owner,
-              text(body.reconfirmation),
-              hold,
-            );
-            await writeStagedBackupKey(
-              host.roots.stateDir,
-              { masterKey, masterKeyName },
-              stage.masterKeyPublicKey,
-            );
-            return c.json({
-              stage: { stageId: stage.stageId, nodeId: stage.nodeId, name: stage.masterKeyName },
-              masterKey,
-              masterKeyName,
-            });
-          }
-          if (action === "recovery-document" || action === "recovery-document-kept") {
-            const fields = ["module", "stageId", "inputDigest", "bindingDigest", "documentDigest"];
-            if (action === "recovery-document") {
-              exact(body, [...fields, "statement"]);
-              await host.recoveryDelivery.registerRecoveryDocumentDelivery(
-                owner,
-                body as unknown as import("./first-setup-recovery-delivery.js").RecoveryDeliveryInput,
-                hold,
-              );
-            } else {
-              exact(body, [...fields, "kept", "reconfirmation"]);
-              const { reconfirmation, ...input } = body;
-              await host.recoveryDelivery.confirmRecoveryDocumentKept(
-                owner,
-                input as unknown as import("./first-setup-recovery-delivery.js").RecoveryKeptInput,
-                text(reconfirmation),
-                hold,
-              );
-            }
-            return c.json({ accepted: true });
-          }
           const fields = ["module", "stageId", "inputDigest", "historyDigest", "documentDigest"];
           if (action === "document") {
             exact(body, [...fields, "statement"]);
@@ -486,13 +420,7 @@ export function mountSetupFirstFiscalApi(
       if (edit && (await host.store.read()) === null)
         throw new AppError("setup.attempt_conflict", {});
       const current = edit && (await host.owner.authorize(edit));
-      if (
-        current &&
-        (body.configurationImport ||
-          current.frozen.configurationImport ||
-          current.status !== "claimed")
-      )
-        throw new AppError("setup.attempt_conflict", {});
+      if (current && current.status !== "claimed") throw new AppError("setup.attempt_conflict", {});
       const cloudSignIn =
         deps.devMode === true && deps.environment === "preproduction"
           ? deps.cloudSignIn
@@ -530,13 +458,16 @@ export function mountSetupFirstFiscalApi(
       const { pinHash: _, passwordHash: __, ...normalized } = venue.admin;
       void _;
       void __;
+      const intent = {
+        configurationImport: body.configurationImport === true,
+        newTaxpayer: body.newTaxpayer === true,
+      };
       const result = heldAdmin
-        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue }, edit)
+        ? await host.owner.claimPreparedFirstSetup({ environment, request: venue, ...intent }, edit)
         : await host.owner.claimFirstSetup({
             environment,
             request: { ...venue, admin: { ...normalized, password, pin } },
-            configurationImport: body.configurationImport === true,
-            newTaxpayer: body.newTaxpayer === true,
+            ...intent,
           });
       if (edit) {
         host.evidence.invalidate(edit.attemptId);
@@ -563,7 +494,11 @@ export function mountSetupFirstFiscalApi(
         }
       }
       const state = await host.owner.status(firstFiscalOwner(c));
-      return c.json({ claimed: true, state: publicFirstSetupState(state) });
+      return c.json({
+        claimed: true,
+        busy: host.coordinator.busy(),
+        state: publicFirstSetupState(state),
+      });
     }),
   );
   app.post(`${root}/reconfirm`, (c) =>
@@ -808,9 +743,6 @@ export function mountFirstSetupResolutionApi(
       return c.json(inspection);
     }),
   );
-  const assertHttps = (c: Context) => {
-    if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
-  };
   if (options.summary !== undefined)
     app.post(START_AGAIN_ROUTES.summary.path, (c) =>
       boundary(c, log, async () => {

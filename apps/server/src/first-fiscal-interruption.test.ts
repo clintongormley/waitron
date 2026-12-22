@@ -1,5 +1,9 @@
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
+import * as invoiceFont from "./invoice-font.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
+import * as keys from "./master-key-record.js";
 import { readModuleConfig } from "./module-config.js";
 import { dirname, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -8,20 +12,22 @@ import { seedTermZeroMembership } from "./membership-seed.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceSeries, taxpayer, nodes } from "@waitron/db";
+import { invoiceSeries, taxpayer, nodes, readCurrentMasterKey } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import { parseModuleConfig, type ModuleConfig } from "@waitron/module";
-import { loadKeyRing } from "@waitron/credentials";
+import { BACKUP_ENV_FILE } from "@waitron/store";
+import { parseEnvFile } from "./env-file.js";
+import { backupKey, loadKeyRing } from "@waitron/credentials";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
 import { publicFirstSetupState } from "./first-setup-owner.js";
-import { hourFirstFiscalFixture } from "../test/hour-first-fiscal.js";
+import { hourFirstFiscalFixture, secureSetupPost } from "../test/hour-first-fiscal.js";
 import { keepHourRecoveryDocument } from "../test/hour-recovery-delivery.js";
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { mountSetup } from "./setup-api.js";
 import { type SetupDeps } from "./setup-api-deps.js";
 import { PASSWORD, MODULE } from "../test/first-fiscal.js";
 import { createFakeTimersHourClock } from "./testing/hour-test-clock.js";
-import { AppError } from "@waitron/shared";
+import { AppError, decodeMasterKeyCode } from "@waitron/shared";
 
 vi.mock("./module-config.js", { spy: true });
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -145,12 +151,18 @@ async function fixture(
   };
   const app = new Hono();
   mountSetup(app, deps, () => {});
+  const outgoing = new ServerResponse(new IncomingMessage(new Socket()));
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
-    app.request(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify(body),
-    });
+    secureSetupPost(
+      app,
+      path,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      },
+      outgoing,
+    );
   const initial = (await host.store.read())!;
   const claim = { state: publicFirstSetupState(initial), capability: f.ownerAttempt.capability };
   let state = claim.state;
@@ -183,6 +195,7 @@ async function fixture(
   };
   return {
     host,
+    outgoing,
     current: { priorActivation: "none" },
     stateDir,
     claim,
@@ -195,11 +208,45 @@ async function fixture(
     db: suite.db,
   };
 }
+it("retries publication after a busy disk host without activating again", async () => {
+  const writes: [boolean, Uint8Array][] = [];
+  let busy = true;
+  const f = await fixture(undefined, undefined, {
+    writeDiskMasterKey: async (_, bytes, retire) => {
+      if (busy) throw new AppError("box_host.busy", {});
+      writes.push([retire, new Uint8Array(bytes)]);
+    },
+  });
+  const response = await f.activate();
+  expect((await response.json()).error.code).toBe("box_host.busy");
+  expect(response.status).toBe(409);
+  busy = false;
+  await f.refresh();
+  const retry = await f.activate();
+  expect(retry.status).toBe(200);
+  const key = decodeMasterKeyCode((await retry.json()).masterKey);
+  expect(writes).toEqual([false, true].map((retire) => [retire, key]));
+  expect(f.counts().applied).toBe(1);
+});
+
+it("returns the master key even if the PDF cannot be drawn", async () => {
+  const f = await fixture();
+  vi.spyOn(invoiceFont, "loadRecoveryPackFonts").mockRejectedValueOnce(
+    new Error("fonts unavailable"),
+  );
+  const response = await f.activate();
+  expect(response.status).toBe(200);
+  const reply = await response.json();
+  expect(reply.masterKey).toEqual(expect.any(String));
+  expect(reply).not.toHaveProperty("recoveryPackPdf");
+});
+
 it("activates the frozen assignment once and completes only after host publication", async () => {
   const f = await fixture();
   await f.confirm();
   const response = await f.activate();
   expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toMatchObject({ provisioned: true, restarting: true });
   const state = (await f.host.store.read())!;
   expect(state.status).toBe("complete");
@@ -235,6 +282,9 @@ it("refuses activation while the This device clock-step note cannot be written, 
   expect(await response.json()).toMatchObject({ provisioned: true, restarting: true });
   expect((await f.host.store.read())!.status).toBe("complete");
   expect(f.counts()).toEqual({ applied: 1, publication: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requestRestart).not.toHaveBeenCalled();
+  f.outgoing.emit("finish");
   await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledOnce());
   expect(writeClockSteps).toHaveBeenCalledTimes(2);
 });
@@ -254,12 +304,22 @@ it("retains a consumed uncertain assignment after rollback and refuses blind act
 });
 
 it("lets the original owner read completed outcome after a lost response without reopening activation", async () => {
-  const f = await fixture();
+  const app = new Hono();
+  const route = "/setup-api/first-setup/status";
+  let during, publicRead;
+  const f = await fixture(undefined, undefined, {
+    persistTrading: async () => {
+      during = await (await app.request(route, { headers: f.headers() })).json();
+      publicRead = await (await app.request(route)).json();
+    },
+  });
+  mountSetup(app, { environment: "production", firstFiscal: f.host }, () => {});
   await f.confirm();
   expect((await f.activate()).status).toBe(200);
-  const app = new Hono();
-  mountSetup(app, { environment: "production", firstFiscal: f.host }, () => {});
-  const actual = await app.request("/setup-api/first-setup/status", { headers: f.headers() });
+  expect(during).toMatchObject({ busy: true });
+  expect(publicRead).toEqual({ claimed: true });
+  const actual = await app.request(route, { headers: f.headers() });
+  expect(await actual.clone().json()).toMatchObject({ busy: false });
   expect(actual.status).toBe(200);
   expect((await actual.json()).state.status).toBe("complete");
   expect((await f.activate()).status).toBe(403);
@@ -362,6 +422,8 @@ it("refuses replay when the independently read current statement says never acti
   await f.confirm();
   expect((await f.activate()).status).toBe(500);
   await f.refresh();
+  const setup = f.host.modules.find((m) => m.name === MODULE)!.provisioning!.initialSetup!;
+  Reflect.deleteProperty(setup, "browserPublicationFromLocalCommit");
   vi.spyOn(f.host.evidence, "read").mockResolvedValue({
     current: { priorActivation: "none" },
   } as never);
@@ -458,14 +520,45 @@ it("an ordinary retry from the publication step finishes without another activat
     }
     return update(...args);
   });
-  await f.confirm();
   expect((await f.activate()).status).toBe(500);
   expect((await f.host.store.read())?.status).toBe("publication");
+  const first = await readCurrentMasterKey(f.db);
+  expect(first?.number).toBe(1);
+  const assignments = await allocationRows(f.db);
+  expect(assignments).toHaveLength(1);
   await f.refresh();
-  vi.spyOn(f.host.evidence, "read").mockResolvedValue({
-    current: { priorActivation: "committed" },
-  } as never);
-  expect((await f.activate()).status).toBe(200);
+  const other = await f.post(
+    "/setup-api/provision",
+    { mode: "live" },
+    {
+      ...f.headers(),
+      "X-Waitron-Setup-Owner": "x".repeat(f.claim.capability.length),
+    },
+  );
+  expect(other.status).toBe(403);
+  expect(await readCurrentMasterKey(f.db)).toEqual(first);
+  const backup = join(f.stateDir, BACKUP_ENV_FILE);
+  const original = await readFile(backup, "utf8");
+  const staged = JSON.parse(await readFile(join(f.stateDir, "flows/setup/record.json"), "utf8"));
+  expect(staged).toMatchObject({
+    browserBackupIds: [parseEnvFile(original).WAITRON_BACKUP_MASTER_KEY_ID],
+  });
+  vi.spyOn(keys, "saveNewMasterKey").mockRejectedValueOnce(new Error("save failed"));
+  expect((await f.activate()).status).toBe(500);
+  expect(await readFile(backup, "utf8")).not.toBe(original);
+  expect(await readCurrentMasterKey(f.db)).toEqual(first);
+  await f.refresh();
+  const retry = await f.activate();
+  expect(retry.status).toBe(200);
+  const { masterKey } = await retry.json();
+  const { current } = await keys.checkTypedMasterKey(f.db, masterKey);
+  const held = parseEnvFile(await readFile(backup, "utf8"));
+  expect(held.WAITRON_BACKUP_RECOVERY_KEY).toBe(
+    backupKey(decodeMasterKeyCode(masterKey), 1).toString("base64url"),
+  );
+  expect(current.number).toBe(2);
+  expect(current.checkValue).not.toBe(first?.checkValue);
+  expect(await allocationRows(f.db)).toEqual(assignments);
   expect(f.counts().applied).toBe(1);
   expect((await f.host.store.read())?.status).toBe("complete");
 });

@@ -60,7 +60,6 @@ export const initialOwnerStrings = {
     abandon: "Abandon this attempt",
     replace: "Enter new setup details",
     retired: "This attempt is abandoned. Its history is retained.",
-    consumed: "This setup may already have used its invoice series. Keep it consumed.",
     complete: "Setup is complete. Reconnect to the box.",
     reconnect: "Reconnect",
     secureConnection: "Set up secure connection",
@@ -133,8 +132,6 @@ export const initialOwnerStrings = {
     abandon: "Abandonar este intento",
     replace: "Introducir nuevos datos",
     retired: "Intento abandonado. Su historial se conserva.",
-    consumed:
-      "Puede que esta configuración ya haya usado su serie de facturas. Consérvala como consumida.",
     complete: "Configuración completa. Reconecta con el servidor.",
     reconnect: "Reconectar",
     secureConnection: "Configurar conexión segura",
@@ -209,8 +206,6 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   abandon: "Abandona aquest intent",
   replace: "Introdueix les noves dades de configuració",
   retired: "S’ha abandonat l’intent i se n’ha conservat l’historial.",
-  consumed:
-    "Pot ser que la configuració ja hagi fet servir les seves sèries de facturació. Mantén-les com a utilitzades.",
   complete: "La configuració s’ha completat. Torna a connectar amb el servidor.",
   reconnect: "Torna a connectar",
   secureConnection: "Configura la connexió segura",
@@ -260,8 +255,6 @@ export const initialOwnerValencia = {
   setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
   abandon: "Abandona este intent",
   replace: "Introduïx les noves dades de configuració",
-  consumed:
-    "Pot ser que la configuració ja haja fet servir les seues sèries de facturació. Mantín-les com a utilitzades.",
   statusUnreadable: "Esta pàgina no ha pogut comprovar l’estat de la configuració.",
   scope: "Les dades de la configuració s’han bloquejat.",
   scopeCarryOn: "Les dades de la configuració s’han bloquejat.",
@@ -330,8 +323,6 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   abandon: "Abandona este intento",
   replace: "Introduce os novos datos de configuración",
   retired: "Abandonouse o intento e conservouse o historial.",
-  consumed:
-    "Pode que a configuración xa usase as súas series de facturación. Mantenas como usadas.",
   complete: "Completouse a configuración. Volve conectar co servidor.",
   reconnect: "Volve conectar",
   secureConnection: "Configura a conexión segura",

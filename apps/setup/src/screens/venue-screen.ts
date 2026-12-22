@@ -92,11 +92,7 @@ type TextField =
   | "postalCode"
   | "city"
   | "province"
-  | "dayCutover"
-  | "seriesCode"
-  | "fullSeriesCode"
-  | "correctiveSeriesCode"
-  | "fullCorrectiveSeriesCode";
+  | "dayCutover";
 
 /**
  * Each postal address's tokens share a section of its own: without one, Chromium filled the street
@@ -118,22 +114,9 @@ const FIELD_AUTOCOMPLETE: Record<TextField, string> = {
   city: "section-venue address-level2",
   province: "section-venue address-level1",
   dayCutover: "off",
-  seriesCode: "off",
-  fullSeriesCode: "off",
-  correctiveSeriesCode: "off",
-  fullCorrectiveSeriesCode: "off",
 };
 
 const INPUT_NAME: Readonly<Partial<Record<TextField, string>>> = { name: "venueName" };
-
-const SERIES_FIELDS: readonly TextField[] = [
-  "seriesCode",
-  "fullSeriesCode",
-  "correctiveSeriesCode",
-  "fullCorrectiveSeriesCode",
-];
-
-const CODE_FIELDS: ReadonlySet<TextField> = new Set(["taxId", ...SERIES_FIELDS]);
 
 type FormField = TextField | "invoiceLocales";
 /** A value the server can refuse that this form does not hold as one field. `taxpayerDomicile`
@@ -175,7 +158,6 @@ const DEMO_HIDDEN: ReadonlySet<FieldKey> = new Set<FieldKey>([
   ...REGISTERED_FIELDS,
   "invoiceLocales",
   "dayCutover",
-  ...SERIES_FIELDS,
 ]);
 
 const REQUIRED_TEXT_FIELDS: readonly TextField[] = [
@@ -188,7 +170,6 @@ const REQUIRED_TEXT_FIELDS: readonly TextField[] = [
   "city",
   "province",
   "dayCutover",
-  ...SERIES_FIELDS,
 ];
 
 type HintedField =
@@ -225,10 +206,6 @@ const FIELD_HELP: Record<HelpedField, StringKey> = {
   name: "venue.help.name",
   province: "venue.help.province",
   dayCutover: "venue.help.day_cutover",
-  seriesCode: "venue.help.series_codes",
-  fullSeriesCode: "venue.help.series_codes",
-  correctiveSeriesCode: "venue.help.series_codes",
-  fullCorrectiveSeriesCode: "venue.help.series_codes",
 };
 
 const hasHint = (key: TextField): key is HintedField => key in FIELD_HINT;
@@ -248,10 +225,6 @@ const FIELD_NOUNS: Record<TextField, StringKey> = {
   city: "venue.field.city",
   province: "venue.field.province",
   dayCutover: "venue.field.day_cutover",
-  seriesCode: "venue.field.series_code",
-  fullSeriesCode: "venue.field.full_series_code",
-  correctiveSeriesCode: "venue.field.corrective_series_code",
-  fullCorrectiveSeriesCode: "venue.field.full_corrective_series_code",
 };
 
 function venueAddressParts(values: Record<TextField, string>): RegisteredAddressParts {
@@ -416,8 +389,7 @@ export class SetupVenueScreen extends LitElement {
   /** A new value means a new refusal: it shows `errorMessage` again after the person pressed it away. A language change rewords `errorMessage` without changing this. */
   @property({ attribute: false }) refusal?: unknown;
 
-  /** A field path a refusal of the venue details names in its `params.field`, routed back by the
-   * shell. */
+  @property() initialFocus?: "taxId" | "legalName";
   @property() invalidField?: string;
 
   @state() private values: Record<TextField, string> = {
@@ -436,7 +408,6 @@ export class SetupVenueScreen extends LitElement {
     city: "",
     province: "",
     dayCutover: "04:00",
-    ...DEFAULT_SERIES_CODES,
   };
 
   @state() private invoiceLocales: string[] = ["es-ES"];
@@ -584,12 +555,14 @@ export class SetupVenueScreen extends LitElement {
    */
   override updated(changed: PropertyValues<this>): void {
     this.#registerScope();
-    if (!changed.has("invalidField") || this.serverInvalid === undefined) return;
+    const key = changed.has("invalidField") ? this.serverInvalid?.key : undefined;
+    const target = key ?? (changed.has("initialFocus") ? this.initialFocus : undefined);
+    if (!target) return;
     // By its `name`, not its `data-test` hook, which is for tests.
     const field = this.shadowRoot!.querySelector<
       HTMLElement & { updateComplete?: Promise<unknown> }
     >(
-      `:is(wt-input,wt-combobox,wt-address-lookup)[name=${this.serverInvalid.key === "taxpayerDomicile" ? "registeredStreet" : this.serverInvalid.key}]`,
+      `:is(wt-input,wt-combobox,wt-address-lookup)[name=${target === "taxpayerDomicile" ? "registeredStreet" : target}]`,
     );
     if (field === null) return;
     // Wait for the field's own render: until then the native input its focus is delegated to
@@ -614,11 +587,6 @@ export class SetupVenueScreen extends LitElement {
       city: venue.city ?? this.values.city,
       province: venue.province ?? this.values.province,
       dayCutover: venue.dayCutover ?? this.values.dayCutover,
-      seriesCode: venue.seriesCode ?? this.values.seriesCode,
-      fullSeriesCode: venue.fullSeriesCode ?? this.values.fullSeriesCode,
-      correctiveSeriesCode: venue.correctiveSeriesCode ?? this.values.correctiveSeriesCode,
-      fullCorrectiveSeriesCode:
-        venue.fullCorrectiveSeriesCode ?? this.values.fullCorrectiveSeriesCode,
     };
     this.#demoVenueNameSource =
       this.draft.demoVenueNameSource ?? (this.values.name === "" ? "automatic" : "custom");
@@ -696,13 +664,7 @@ export class SetupVenueScreen extends LitElement {
   #onField(key: TextField, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     // Editing the field the server refused retires that mark: the new value has not been refused.
-    // A repeated series code is mended by changing either of the codes that repeat each other.
-    const repeated: ReadonlySet<string | undefined> = this.#repeatedSeriesCodes();
-    if (
-      this.serverInvalid?.key === key ||
-      (repeated.has(key) && repeated.has(this.serverInvalid?.key))
-    )
-      this.serverInvalid = undefined;
+    if (this.serverInvalid?.key === key) this.serverInvalid = undefined;
     const value = event.detail.value;
     this.#cancelAddressSearch(
       SEARCH_FILLS[key],
@@ -934,7 +896,6 @@ export class SetupVenueScreen extends LitElement {
     if (languages.length !== 1 || !receipt?.choices.includes(languages[0]!)) {
       invalid.add("invoiceLocales");
     }
-    for (const key of this.#repeatedSeriesCodes()) invalid.add(key);
     // Last, so it sees every mark on the fields the line is joined from.
     const unreadable = this.#unreadableCity(invalid);
     if (unreadable !== undefined) invalid.add(unreadable);
@@ -978,19 +939,6 @@ export class SetupVenueScreen extends LitElement {
     return this.sameAsVenue ? "city" : "registeredCity";
   }
 
-  #repeatedSeriesCodes(): Set<TextField> {
-    const repeated = new Set<TextField>();
-    for (const [index, first] of SERIES_FIELDS.entries()) {
-      for (const second of SERIES_FIELDS.slice(index + 1)) {
-        if (this.values[first].trim() !== "" && this.values[first] === this.values[second]) {
-          repeated.add(first);
-          repeated.add(second);
-        }
-      }
-    }
-    return repeated;
-  }
-
   #collectErrors(): Map<FieldKey, string> {
     const errors = new Map<FieldKey, string>();
     for (const key of this.#invalid) errors.set(key, this.#fieldMessage(key));
@@ -1000,16 +948,11 @@ export class SetupVenueScreen extends LitElement {
         this.serverInvalid.line === registeredLine(this.#pack(), this.values, this.sameAsVenue))
     ) {
       const { key } = this.serverInvalid;
-      const repeated: ReadonlySet<FieldKey> = this.#repeatedSeriesCodes();
       errors.set(
         key,
         key === "taxpayerDomicile" && this.sameAsVenue
           ? t("venue.error.registered_same_refused")
-          : // A series field's server words are about a code's characters. A repeat the server
-            // refused is still in the form, as that is what was sent, so it gets the form's words.
-            repeated.has(key)
-            ? t("venue.error.series_codes")
-            : this.serverInvalid.refusal.message,
+          : this.serverInvalid.refusal.message,
       );
     }
     return errors;
@@ -1069,10 +1012,13 @@ export class SetupVenueScreen extends LitElement {
         province: area?.name ?? this.values.province,
         timeZone: resolveAreaTimeZone(selectedPack, area),
         dayCutover: this.values.dayCutover,
-        seriesCode: this.values.seriesCode,
-        fullSeriesCode: this.values.fullSeriesCode,
-        correctiveSeriesCode: this.values.correctiveSeriesCode,
-        fullCorrectiveSeriesCode: this.values.fullCorrectiveSeriesCode,
+        seriesCode: this.draft.venue?.seriesCode ?? DEFAULT_SERIES_CODES.seriesCode,
+        fullSeriesCode: this.draft.venue?.fullSeriesCode ?? DEFAULT_SERIES_CODES.fullSeriesCode,
+        correctiveSeriesCode:
+          this.draft.venue?.correctiveSeriesCode ?? DEFAULT_SERIES_CODES.correctiveSeriesCode,
+        fullCorrectiveSeriesCode:
+          this.draft.venue?.fullCorrectiveSeriesCode ??
+          DEFAULT_SERIES_CODES.fullCorrectiveSeriesCode,
       },
     };
     dispatchSetupPatch(this, patch);
@@ -1104,7 +1050,6 @@ export class SetupVenueScreen extends LitElement {
       return this.#jurisdiction()?.supported === false
         ? t("venue.error.territory_unsupported")
         : t("venue.error.province");
-    if (SERIES_FIELDS.includes(key)) return t("venue.error.series_codes");
     return format("venue.check_field", { field: t(FIELD_NOUNS[key]) });
   }
 
@@ -1161,7 +1106,7 @@ export class SetupVenueScreen extends LitElement {
     const error = this.#errors.get(key) ?? "";
     const demoName = this.#demo && key === "name";
     const help = !hasHint(key) ? this.#help(key) : demoName ? this.#help("name") : nothing;
-    const code = CODE_FIELDS.has(key);
+    const code = key === "taxId";
     const locked = key === "taxId" && this.certificateTaxId;
     const source = locked ? t("venue.hint.certificate_tax_id") : "";
     return html`<wt-input
@@ -1406,13 +1351,7 @@ export class SetupVenueScreen extends LitElement {
       ${
         this.#demo
           ? nothing
-          : html`${this.#field(t("venue.label.day_cutover"), "dayCutover", "time")}
-
-              <h2>${t("venue.section.invoicing")}</h2>
-              ${this.#field(t("venue.label.series_code"), "seriesCode")}
-              ${this.#field(t("venue.label.full_series_code"), "fullSeriesCode")}
-              ${this.#field(t("venue.label.corrective_series_code"), "correctiveSeriesCode")}
-              ${this.#field(t("venue.label.full_corrective_series_code"), "fullCorrectiveSeriesCode")}`
+          : html`${this.#field(t("venue.label.day_cutover"), "dayCutover", "time")}`
       }
       <wt-form-actions .error=${bottom}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}

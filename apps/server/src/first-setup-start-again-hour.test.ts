@@ -144,7 +144,9 @@ async function fixture() {
     persistTrading: async () => {},
   };
   const activate = () =>
-    host.coordinator.run((hold) => activateFirstFiscal(host, deps, owner, publication, hold));
+    host.coordinator.run((hold) =>
+      activateFirstFiscal(host, deps, owner, publication, hold, { log: vi.fn() }),
+    );
   return {
     venueDir,
     deps,
@@ -159,7 +161,7 @@ async function fixture() {
   };
 }
 
-it("with the outside statement faked as committed, a setup interrupted after the key was sealed and before it was stamped stamps it on the next run, and the stamped key matches", async () => {
+it("a setup interrupted after the key was sealed and before it was stamped stamps it on the next run, and the stamped key matches", async () => {
   const f = await fixture();
   const ring = f.deps.ring!;
   const sealed = generateNodeKeyPair();
@@ -175,9 +177,6 @@ it("with the outside statement faked as committed, a setup interrupted after the
   await f.refreshOwner();
   const nodeId = f.owner().nodeId!;
   expect((await readMembershipTrustSet(suite.db))[nodeId]).toBeUndefined();
-  vi.spyOn(f.host.evidence, "read").mockResolvedValue({
-    current: { priorActivation: "committed" },
-  } as never);
 
   await expect(f.activate()).resolves.toMatchObject({ nodeId });
 

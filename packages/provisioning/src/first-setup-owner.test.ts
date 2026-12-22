@@ -381,9 +381,10 @@ it("rejects unsupported reconfirmation purposes and malformed one-use grants", a
   const f = await fixture();
   const claim = await f.claim();
   const owner = { ...claim.state, capability: claim.capability };
-  await expect(
-    f.owner.reconfirm(owner, payload.request.admin.password, "other" as "activation"),
-  ).rejects.toMatchObject({ code: "setup.owner_required" });
+  for (const purpose of ["other", "node-key-reissue"])
+    await expect(
+      f.owner.reconfirm(owner, payload.request.admin.password, purpose as "activation"),
+    ).rejects.toMatchObject({ code: "setup.owner_required" });
   await expect(f.owner.consumeReconfirmation(owner, "bad", "activation")).rejects.toMatchObject({
     code: "setup.owner_required",
   });
