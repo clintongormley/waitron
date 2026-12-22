@@ -43,6 +43,7 @@ import {
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -68,6 +69,7 @@ export class TillDiscountSheet extends LitElement {
   static override styles = [
     typedAmountEntryStyles,
     baseStyles,
+    emptyReadMessageStyles,
     fewWordsStyles,
     goStyles,
     approvalStepStyles,

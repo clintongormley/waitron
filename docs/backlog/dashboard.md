@@ -8,9 +8,8 @@ their full text.
 Move the remaining local lines on staff screens onto shared feedback.
 In Setup, a failed read of the saved request still shows a separate message below Resume
 (`packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts`, `#resume`).
-Check Split joined’s field styles after
-[A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
-which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
+[A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line)
+covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
 A2037's first part restyled the shared line these move onto.
 
 ## A1844. Every item the dashboard opens is a real link

@@ -150,6 +150,29 @@ async function mount(
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).not.toBeNull());
   return { el, writes };
 }
+it("keeps the incoming request visible while the detail loads, then shows empty work and sent lists", async () => {
+  const { el } = await mount();
+  const root = el.shadowRoot!;
+  let answer!: (value: DepartmentTransferDetail) => void;
+  const read = new Promise<DepartmentTransferDetail>((resolve) => (answer = resolve));
+  vi.spyOn(el.api, "getDepartmentTransfer").mockReturnValueOnce(read);
+  click(el, "[data-view]");
+  await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+  expect(root.querySelector("[data-incoming]")).not.toBeNull();
+  expect(root.querySelector("[data-refresh-detail]")!.getBoundingClientRect().top).toBeGreaterThan(
+    root.querySelector(".read-list-shapes")!.getBoundingClientRect().bottom,
+  );
+  answer(detail);
+  await vi.waitFor(() => expect(root.querySelector("[data-current-tab]")).not.toBeNull());
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  const messages = () =>
+    [...root.querySelectorAll(".empty-read-message")].map((row) => row.textContent);
+  expect(messages()).toEqual([t("department_transfer.no_work"), t("department_transfer.no_sent")]);
+  el.snapshot = { ...el.snapshot, incoming: [] };
+  await el.updateComplete;
+  expect(messages()).toContain(t("department_transfer.empty"));
+});
+
 function click(el: TillDepartmentTransfers, selector: string) {
   const button = el.shadowRoot!.querySelector<HTMLElement>(selector);
   expect(button, selector).not.toBeNull();
@@ -961,8 +984,10 @@ it("a tab read that cannot reach the box, under a list that cannot either, share
   const { el } = await listFailing(api, new TypeError("offline"));
   click(el, "[data-view]");
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("p[role=status]")).not.toBeNull();
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  expect(el.shadowRoot!.querySelector("[role=status][aria-label]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[role=status][aria-label]")).toBeNull(),
+  );
   expect(reads).toBe(1);
   expect(el.shadowRoot!.querySelectorAll(".first-read-notice")).toHaveLength(1);
   const refreshes = vi.fn();
@@ -1044,7 +1069,9 @@ it("a tab panel uncovered while its read is still running shows its Try again as
   const { el } = await listFailing(api, offline);
   click(el, "[data-view]");
   await el.updateComplete;
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[role=status][aria-label]")).toBeNull(),
+  );
   click(el, '[data-stage="unreachable"] [data-first-read-retry]');
   await vi.waitFor(() => expect(reads).toBe(2));
   el.snapshot = { ...el.snapshot, error: undefined };

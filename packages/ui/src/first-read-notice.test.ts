@@ -429,7 +429,7 @@ class TwoPanelScreen extends LitElement {
     drawn: { attribute: false },
   };
   drawn = 0;
-  first: "failed" | "unreachable" | "loading" | "loaded" = "failed";
+  first: "quiet" | "failed" | "unreachable" | "loading" | "loaded" = "failed";
   second: "failed" | "loaded" = "failed";
   options: "failed" | "loaded" = "loaded";
   read: (screen: TwoPanelScreen) => Promise<unknown> = async () => {};
@@ -455,10 +455,10 @@ class TwoPanelScreen extends LitElement {
           : nothing
       }
       ${
-        this.first === "failed" || this.first === "unreachable"
+        this.first === "failed" || this.first === "unreachable" || this.first === "quiet"
           ? html`<section data-panel="first">
               ${firstReadNotice(
-                this.first === "unreachable" ? "unreachable" : { failed: "Could not load bills." },
+                this.first === "failed" ? { failed: "Could not load bills." } : this.first,
                 copy,
                 () => this.read(this),
               )}
@@ -554,5 +554,29 @@ it("prefers a till screen's top bar to an h1 drawn before it", async () => {
   const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
   await vi.waitFor(() =>
     expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
+  );
+});
+
+it("uses the replacement top bar returned when a retry replaces the loading screen", async () => {
+  const screen = await retryScreen("h1", async (host) => {
+    host.failed = false;
+    host.chrome = "top-bar";
+    await host.updateComplete;
+    return host.shadowRoot!.querySelector("wt-top-bar");
+  });
+  const bar = screen.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() => expect(bar.shadowRoot!.activeElement?.localName).toBe("h2"));
+});
+
+it("refocuses a redrawn retry inside a notice that stayed mounted", async () => {
+  const root = await retryTwoPanels(async (screen) => {
+    screen.first = "quiet";
+    await screen.updateComplete;
+    screen.first = "failed";
+  });
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(
+      root.querySelector("[data-panel=first] [data-first-read-retry]"),
+    ),
   );
 });

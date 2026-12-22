@@ -1221,3 +1221,9 @@ it("warns about the unanswered card in Valencian", () => {
     "El pagament anterior de {amount} amb targeta encara no ha tingut resposta.",
   );
 });
+
+it("uses the device chooser's own wording for a failed save in Valencian", () => {
+  expect(t("device.chooser.save_failed", "ca-ES-valencia")).toBe(
+    "No s’ha pogut guardar esta tria en este dispositiu.",
+  );
+});

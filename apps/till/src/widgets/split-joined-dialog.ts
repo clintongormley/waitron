@@ -7,6 +7,8 @@ import {
   formMessageStyles,
   baseStyles,
   focusFirstInvalid,
+  fieldFeedbackStyles,
+  groupError,
   draftScopeFor,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator } from "@waitron/ui";
@@ -42,12 +44,13 @@ interface Draft {
 export class TillSplitJoinedDialog extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     formMessageStyles,
     floorQuestionStyles,
     choiceControlRowStyles,
     css`
       fieldset {
-        margin: 0;
+        margin: var(--wt-space-1) 0 0;
         padding: 0;
         border: 0;
         min-inline-size: 0;
@@ -67,9 +70,6 @@ export class TillSplitJoinedDialog extends LitElement {
       }
       wt-foot-button-bar:only-child {
         padding-block-start: var(--wt-space-4);
-      }
-      .choice-error {
-        color: var(--wt-color-danger);
       }
       p {
         margin: 0;
@@ -284,16 +284,17 @@ export class TillSplitJoinedDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("split-joined-cancel", { bubbles: true, composed: true }));
   }
 
+  protected override updated(changed: PropertyValues<this>) {
+    if (changed.has("refusal") && this.active && this.refusal?.field === "partIds")
+      this.renderRoot.querySelector("fieldset")?.focus();
+  }
+
   #choices(message: string) {
     const kind = this.#choiceKind();
     if (kind === "empty-pair") return nothing;
     const keep = kind === "keep";
     const picked = this.#picked();
-    return html`<fieldset
-      tabindex="-1"
-      aria-describedby=${message ? "split-parts-error" : nothing}
-      aria-invalid=${message ? "true" : nothing}
-    >
+    return html`<fieldset ${groupError(message ? "split-parts-error" : undefined)}>
       <legend>${t(keep ? "floor.split_keep" : "floor.split_parts")}</legend>
       ${this.parts.map((part) => {
         const selected = picked.includes(part.id);
@@ -327,7 +328,7 @@ export class TillSplitJoinedDialog extends LitElement {
           </span>
         </label>`;
       })}
-      ${message ? html`<p class="choice-error" id="split-parts-error" role="alert">${message}</p>` : nothing}
+      ${message ? html`<p class="error" id="split-parts-error">${message}</p>` : nothing}
     </fieldset>`;
   }
 

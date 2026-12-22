@@ -812,6 +812,9 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.textContent).toContain("Blue shirt");
     await click(el, "[data-none]");
     await click(el, "[data-confirm-delete]");
+    expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+      t("allergy.empty"),
+    );
     await click(el, "[data-primary]");
     expect(results[0]!.patch).toEqual({
       party: { answer: "none", guests: [] },

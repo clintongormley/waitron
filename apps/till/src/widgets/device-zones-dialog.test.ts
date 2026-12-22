@@ -1,3 +1,5 @@
+import { render } from "lit";
+import { emptyZones } from "../screens/till-device-settings.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
 import { page, userEvent } from "vitest/browser";
@@ -51,6 +53,51 @@ async function mount() {
   );
   return { el, saved };
 }
+it("keeps saved zone choices in place during a refresh", async () => {
+  const { el } = await mount();
+  el.loading = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".choices tbody tr")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector('[role="status"]')).toBeNull();
+});
+
+it("replaces the zone placeholders with the empty message when no zones arrive", async () => {
+  const { el } = await mountWidget<DeviceZonesDialog>("till-device-zones-dialog", {
+    open: true,
+    loading: true,
+  });
+  const root = el.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+  expect(root.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+    t("device_zones.loading"),
+  );
+  el.loading = false;
+  el.selection = { ...selection, zones: [], selectedZoneIds: [], startingZoneId: null };
+  await el.updateComplete;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  expect(root.querySelector("[data-zones-retry]")?.textContent?.trim()).toBe("Try again");
+  expect(root.querySelector("thead")).toBeNull();
+  expect(root.querySelector(".empty-read-message")?.textContent).toBe(
+    codeMessage("device_profile.no_service_zone"),
+  );
+  el.loading = true;
+  await el.updateComplete;
+  expect(root.querySelector(".empty-read-message")?.textContent).toBe(
+    codeMessage("device_profile.no_service_zone"),
+  );
+});
+
+it("keeps Retry beside the empty zone message on the till", () => {
+  const host = document.createElement("div");
+  const retry = vi.fn();
+  render(emptyZones(false, retry), host);
+  expect(host.querySelector(".empty-read-message")?.textContent).toBe(
+    codeMessage("device_profile.no_service_zone"),
+  );
+  host.querySelector<HTMLElement>("[data-reload-empty-zones]")!.click();
+  expect(retry).toHaveBeenCalledOnce();
+});
+
 it("names the zones when an initial read fails", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<DeviceZonesDialog>("till-device-zones-dialog", {

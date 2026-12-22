@@ -2780,7 +2780,10 @@ describe("A790 recorded document then printer", () => {
           },
           "F2",
         );
-        const times = () => text(el).split(uiText(key)).length - 1;
+        const times = () =>
+          flag === "invoicePrinterLoading"
+            ? el.shadowRoot!.querySelectorAll(`[role="status"][aria-label="${uiText(key)}"]`).length
+            : text(el).split(uiText(key)).length - 1;
         const refreshes = () => el.shadowRoot!.querySelectorAll<HTMLElement>(again);
         await press(el, "document-print-toggle");
         expect(times()).toBe(0);
@@ -2788,6 +2791,18 @@ describe("A790 recorded document then printer", () => {
         await el.updateComplete;
         expect(part(el, "reprint")).toBeNull();
         expect(times()).toBe(1);
+        if (flag === "invoicePrinterLoading")
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelectorAll(".invoice-printer wt-placeholder")).toHaveLength(
+              1,
+            ),
+          );
+        if (flag === "invoicePrinterLoading") {
+          const field = el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")!;
+          expect(
+            refreshes()[0]!.getBoundingClientRect().top - field.getBoundingClientRect().bottom,
+          ).toBe(8);
+        }
         expect(refreshes()).toHaveLength(1);
         expect(
           el.shadowRoot!.querySelectorAll(
@@ -2832,6 +2847,14 @@ describe("A790 recorded document then printer", () => {
     el.invoicePrinterLoading = true;
     await el.updateComplete;
     expect(noPrinter(el)).toBeUndefined();
+    expect(el.shadowRoot!.querySelector(".invoice-printer wt-combobox")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('.invoice-printer [role="status"]')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const saved = el.receiptEquipment;
+    el.receiptEquipment = undefined;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".invoice-printer wt-placeholder")).toBeNull();
+    el.receiptEquipment = saved;
     el.invoicePrinterLoading = false;
     el.invoicePrinterReadFailed = true;
     await el.updateComplete;
@@ -2883,7 +2906,9 @@ describe("A790 recorded document then printer", () => {
     );
     await press(el, "document-print-toggle");
     expect(part(el, "reprint")).toBeNull();
-    expect(text(el)).toContain(uiText("document.no_printers"));
+    expect(el.shadowRoot!.querySelector(".invoice-printer .empty-read-message")?.textContent).toBe(
+      uiText("document.no_printers"),
+    );
     expect(noPrinter(el)).toBeUndefined();
     expect(printerOff(el)).toBeUndefined();
     expect(part(el, "receipt-no-printers")).toBeNull();

@@ -675,7 +675,9 @@ describe("till-schedule-screen", () => {
           staff,
           operatorPersonId: "me",
         });
-        expect(root(el).textContent).toContain(t("schedule.loading"));
+        expect(root(el).querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+          t("schedule.loading"),
+        );
         await vi.advanceTimersByTimeAsync(25_000);
         vi.useRealTimers();
         expect(root(el).querySelector("[data-first-read-failed]")?.textContent).toContain(
@@ -810,14 +812,49 @@ describe("till-schedule-screen", () => {
     expect(api.listMyShifts).toHaveBeenCalledOnce();
   });
 
-  it("announces the loading line as a status while the first load is pending", async () => {
+  it("uses the empty sentence only for lists that answered without rows", async () => {
+    const { el } = await mount(
+      stubApi({
+        listMyShifts: vi.fn().mockResolvedValue([]),
+        listMySwaps: vi.fn().mockResolvedValue([]),
+        listMyAbsences: vi.fn().mockResolvedValue([]),
+      }),
+    );
+    expect(
+      [...root(el).querySelectorAll(".empty-read-message")].map((node) => node.textContent),
+    ).toEqual([
+      t("schedule.shifts_empty"),
+      t("schedule.swaps_empty"),
+      t("schedule.absences_empty"),
+    ]);
+  });
+
+  it("shows placeholders while the first load is pending", async () => {
     const api = stubApi({ listMyShifts: vi.fn().mockReturnValue(new Promise(() => {})) });
     const { el } = await mount(api);
     const status = root(el).querySelector('[role="status"]');
-    expect(status?.textContent?.trim()).toBe(t("schedule.loading"));
+    await vi.waitFor(() => expect(root(el).querySelector(".shifts wt-placeholder")).not.toBeNull());
+    expect(status?.getAttribute("aria-label")).toBe(t("schedule.loading"));
   });
 
-  it("shows one loading line, and no lists, while no list has answered", async () => {
+  it("shows one waiting notice when only shifts have arrived", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = () => new Promise(() => {});
+      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+        api: stubApi({ listMySwaps: vi.fn(pending), listMyAbsences: vi.fn(pending) }),
+        staff,
+        operatorPersonId: "me",
+      });
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(root(el).querySelector(".shift")).not.toBeNull();
+      expect(root(el).querySelectorAll('[data-stage="waiting"]')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows one loading status, and no lists, while no list has answered", async () => {
     const pending = () => vi.fn().mockReturnValue(new Promise(() => {}));
     const api = stubApi({
       listMyShifts: pending(),
@@ -825,9 +862,9 @@ describe("till-schedule-screen", () => {
       listMyAbsences: pending(),
     });
     const { el } = await mount(api);
-    const statuses = root(el).querySelectorAll('[role="status"]');
+    const statuses = root(el).querySelectorAll('[role="status"][aria-label]');
     expect(statuses).toHaveLength(1);
-    expect(statuses[0]!.textContent?.trim()).toBe(t("schedule.loading"));
+    expect(statuses[0]!.getAttribute("aria-label")).toBe(t("schedule.loading"));
     expect(root(el).querySelector("section")).toBeNull();
   });
 
@@ -836,9 +873,9 @@ describe("till-schedule-screen", () => {
     const { el } = await mount(api);
     expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
-    const statuses = root(el).querySelectorAll('[role="status"]');
+    const statuses = root(el).querySelectorAll('[role="status"][aria-label]');
     expect(statuses).toHaveLength(1);
-    expect(root(el).querySelector('.shifts [role="status"]')?.textContent?.trim()).toBe(
+    expect(root(el).querySelector('.shifts [role="status"]')?.getAttribute("aria-label")).toBe(
       t("schedule.loading"),
     );
     expect(root(el).textContent).not.toContain(t("schedule.shifts_empty"));
@@ -847,18 +884,18 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector("wt-button.cover-submit")!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("shows the loading line under swaps while swaps are still loading", async () => {
+  it("shows the loading status under swaps while swaps are still loading", async () => {
     const api = stubApi({ listMySwaps: vi.fn().mockReturnValue(new Promise(() => {})) });
     const { el } = await mount(api);
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
-    expect(root(el).querySelectorAll('[role="status"]')).toHaveLength(1);
-    expect(root(el).querySelector('.swaps [role="status"]')?.textContent?.trim()).toBe(
+    expect(root(el).querySelectorAll('[role="status"][aria-label]')).toHaveLength(1);
+    expect(root(el).querySelector('.swaps [role="status"]')?.getAttribute("aria-label")).toBe(
       t("schedule.loading"),
     );
   });
 
-  it("shows the loading line under a failed list while Try again asks for it again", async () => {
+  it("shows the loading status under a failed list while Try again asks for it again", async () => {
     const api = stubApi({
       listMySwaps: vi
         .fn()
@@ -870,7 +907,7 @@ describe("till-schedule-screen", () => {
     root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
-    expect(root(el).querySelector('.swaps [role="status"]')?.textContent?.trim()).toBe(
+    expect(root(el).querySelector('.swaps [role="status"]')?.getAttribute("aria-label")).toBe(
       t("schedule.loading"),
     );
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);

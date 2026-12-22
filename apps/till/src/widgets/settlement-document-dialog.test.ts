@@ -684,7 +684,10 @@ describe("why the receipt Print button is greyed or left out", () => {
           setLocale(language);
           const { el } = await mount(undefined, undefined, extra);
           await reach(el);
-          const times = () => el.shadowRoot!.textContent!.split(t(key)).length - 1;
+          const times = () =>
+            flag === "invoicePrinterLoading"
+              ? el.shadowRoot!.querySelectorAll(`[role="status"][aria-label="${t(key)}"]`).length
+              : el.shadowRoot!.textContent!.split(t(key)).length - 1;
           const refreshes = () => el.shadowRoot!.querySelectorAll<HTMLElement>(again);
           expect(times()).toBe(0);
           el[flag] = true;

@@ -454,7 +454,12 @@ async function mountFailingDestinations(failure: () => Response, listError?: unk
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(selector)!;
   click(el, "[data-request-transfer]");
   await vi.waitFor(() => expect(reads).toBe(1));
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("p[role=status]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[role=status][aria-label]")).toBeNull(),
+  );
+  expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+    t("department_transfer.no_sent"),
+  );
   return { el, button, reads: () => reads };
 }
 

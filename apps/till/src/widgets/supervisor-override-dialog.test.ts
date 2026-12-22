@@ -191,7 +191,9 @@ describe("till-supervisor-override-dialog", () => {
 
   it("shows only the sentence and Cancel for an empty authorizer list", async () => {
     const { el } = await mount({ authorizers: [] });
-    expect(root(el).querySelector(".prompt")!.textContent).toBe("Nobody here can approve this.");
+    expect(root(el).querySelector(".empty-read-message")!.textContent).toBe(
+      "Nobody here can approve this.",
+    );
     expect(whoApproves(el)).toBeNull();
     expect(pad(el)).toBeNull();
     expect(buttonNames(el)).toEqual(["Cancel"]);
@@ -400,7 +402,7 @@ describe("till-supervisor-override-dialog: approval prompts", () => {
 
     el.authorizers = [];
     await el.updateComplete;
-    expect(root(el).querySelector(".prompt")!.textContent!.trim()).toBe(
+    expect(root(el).querySelector(".empty-read-message")!.textContent!.trim()).toBe(
       t("override.no_supervisors"),
     );
   });

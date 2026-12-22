@@ -1184,7 +1184,9 @@ describe("till-lock-screen", () => {
     const api = stubApi({ listStaff: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain(t("login.no_staff"));
+    expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent).toContain(
+      t("login.no_staff"),
+    );
     expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(0);
   });
 

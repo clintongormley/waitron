@@ -2,6 +2,9 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
+import type { FailedReadView } from "../state/first-read.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { formMessage, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -80,6 +83,8 @@ const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"
 export class TillCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
+    FirstListRead.styles,
     cancelBelowPaidStyles,
     fewWordsStyles,
     goStyles,
@@ -88,6 +93,11 @@ export class TillCancelSheet extends LitElement {
       p {
         margin: 0;
         overflow-wrap: anywhere;
+      }
+      .read-list-shapes {
+        border: 0;
+        border-radius: 0;
+        background: transparent;
       }
       .below-paid {
         padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
@@ -110,6 +120,7 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) refundAvailable = false;
   @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
+  @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property() refusal = "";
@@ -132,6 +143,15 @@ export class TillCancelSheet extends LitElement {
   @property({ attribute: false }) floor: Element | null = null;
   /** As `wt-step-sheet`'s. */
   @property({ attribute: false }) clear: Element | null = null;
+  readonly #reasonRead = new FirstListRead(
+    this,
+    () =>
+      this.step.kind === "reasons" &&
+      this.reasonsLoading &&
+      !this.reasonsFailure &&
+      this.reasons === null,
+    { locale: currentLocale },
+  );
   @state() private step: Step = { kind: "answers" };
   @state() private quantity = "";
   @state() private started: boolean | null = null;
@@ -491,6 +511,10 @@ export class TillCancelSheet extends LitElement {
               ? reasonStep({
                   reasons: this.reasons === null ? null : voidReasons(this.reasons),
                   loading: this.reasonsLoading,
+                  placeholders: html`<div role="status" aria-label=${t("login.loading")}>
+                    ${this.#reasonRead.render()}
+                  </div>`,
+                  failure: this.reasonsFailure,
                   need,
                   sending: tapped?.kind === "reason" ? { reasonId: tapped.reasonId } : null,
                   pick: (reason) => this.#pickReason(step.answer, reason),

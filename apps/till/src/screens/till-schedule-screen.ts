@@ -1,3 +1,5 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { formatDateRange } from "@waitron/shared";
 import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/workforce/hours-time";
@@ -86,6 +88,7 @@ export class TillScheduleScreen extends LitElement {
     localRefusalStyles,
     baseStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     css`
       :host {
         display: block;
@@ -114,11 +117,6 @@ export class TillScheduleScreen extends LitElement {
 
       .schedule-read > .first-read-notice.inline {
         margin-block-end: var(--wt-space-3);
-      }
-
-      .status {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
 
       section {
@@ -572,7 +570,7 @@ export class TillScheduleScreen extends LitElement {
       this.absences === undefined &&
       this.failed.size === 0
     ) {
-      return html`<p class="status" role="status">${t("schedule.loading")}</p>`;
+      return this.#listLoading("shifts");
     }
     const failures = [...this.failed.values()];
     const replied = failures.find((view) => view !== "box-unreachable");
@@ -587,10 +585,21 @@ export class TillScheduleScreen extends LitElement {
     </div>`;
   }
 
+  #pendingList() {
+    return (["shifts", "swaps", "absences"] as const).find(
+      (read) => this[read] === undefined && !this.failed.has(read),
+    );
+  }
+
+  readonly #reading = new FirstListRead(this, () => this.#pendingList() !== undefined, {
+    locale: currentLocale,
+  });
+
   #listLoading(read: ScheduleRead) {
-    return this.failed.has(read)
-      ? nothing
-      : html`<p class="status" role="status">${t("schedule.loading")}</p>`;
+    if (this.failed.has(read)) return nothing;
+    return html`<div role="status" aria-label=${t("schedule.loading")}>
+      ${this.#reading.render(read, read === this.#pendingList())}
+    </div>`;
   }
 
   #shiftsSection() {
@@ -601,7 +610,7 @@ export class TillScheduleScreen extends LitElement {
         shifts === undefined
           ? this.#listLoading("shifts")
           : shifts.length === 0
-            ? html`<p class="status">${t("schedule.shifts_empty")}</p>`
+            ? emptyReadMessage(t("schedule.shifts_empty"))
             : html`<ul>
                 ${shifts.map(
                   (shift) =>
@@ -624,7 +633,7 @@ export class TillScheduleScreen extends LitElement {
         offered === undefined
           ? this.#listLoading("swaps")
           : offered.length === 0
-            ? html`<p class="status">${t("schedule.swaps_empty")}</p>`
+            ? emptyReadMessage(t("schedule.swaps_empty"))
             : html`<ul>
                 ${offered.map(
                   (swap) =>
@@ -759,7 +768,7 @@ export class TillScheduleScreen extends LitElement {
         absences === undefined
           ? this.#listLoading("absences")
           : absences.length === 0
-            ? html`<p class="status">${t("schedule.absences_empty")}</p>`
+            ? emptyReadMessage(t("schedule.absences_empty"))
             : html`<ul>
                 ${absences.map(
                   (absence) =>

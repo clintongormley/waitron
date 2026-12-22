@@ -107,17 +107,15 @@ test("new refusal lines use the shared form message", () => {
         /role="alert"|\.(?:refusal|alert)\s*\{|p\.error\s*\{/.test(source)
       )
         failures.push(`${path}: local read failure`);
-      // Split's field error and Print's confirmation question are not action refusals.
+      // Print asks for confirmation before acting.
       if (
         /\/(split-joined-dialog|table-bill-print-panel|till-table-order-bill-documents)\.ts$/.test(
           path,
         )
       ) {
-        const refusals = path.endsWith("/split-joined-dialog.ts")
-          ? source.replace('<p class="choice-error" id="split-parts-error" role="alert">', "")
-          : path.endsWith("/table-bill-print-panel.ts")
-            ? source.replace(/<div role="alert">\s*<div class="table-action-body">/, "")
-            : source;
+        const refusals = path.endsWith("/table-bill-print-panel.ts")
+          ? source.replace(/<div role="alert">\s*<div class="table-action-body">/, "")
+          : source;
         if (/role="alert"/.test(refusals)) failures.push(`${path}: local refusal line`);
       }
       if (

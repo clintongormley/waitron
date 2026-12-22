@@ -1,3 +1,4 @@
+import type { FailedReadView } from "./first-read.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type {
@@ -68,6 +69,7 @@ export interface CancellingItem {
   refusal: string;
   reasons?: AdjustmentReason[];
   reasonsLoading?: boolean;
+  reasonsFailure?: FailedReadView;
   refusalField?: "quantity" | "reason" | "note" | null;
   /** The discounts a refusal for leaving the bill below what was paid listed. */
   belowPaid?: ListedDiscount[] | null;

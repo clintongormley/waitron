@@ -11,17 +11,37 @@ import {
 } from "../widgets/first-read-notice.js";
 
 export class TableOrderRead {
+  #finishRetry?: (bar?: HTMLElement | null) => void;
+
+  retryMenu(retry: (() => void) | undefined) {
+    if (!retry) return undefined;
+    return () =>
+      new Promise<HTMLElement | null | undefined>((resolve) => {
+        this.#finishRetry = resolve;
+        retry();
+      });
+  }
+
+  rendered(loading: boolean, menu: FirstReadView | undefined, root: ParentNode): void {
+    // The order can still be loading after the menu answers.
+    if (!this.#finishRetry || (loading && menu !== "unreachable")) return;
+    this.#finishRetry(loading ? undefined : root.querySelector("wt-top-bar"));
+    this.#finishRetry = undefined;
+  }
+
   #stop?: () => void;
 
   constructor(private readonly show: (stage: FirstReadView) => void) {}
 
   watch(loading: boolean): void {
-    this.stop();
+    this.#stop?.();
     this.show("quiet");
     this.#stop = loading ? watchFirstRead(this.show) : undefined;
   }
 
   stop(): void {
+    this.#finishRetry?.();
+    this.#finishRetry = undefined;
     this.#stop?.();
     this.#stop = undefined;
   }

@@ -18,6 +18,7 @@ import {
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 
 type Step = "reasons" | "few-words" | "stop";
@@ -32,6 +33,7 @@ type Step = "reasons" | "few-words" | "stop";
 export class TillExtraCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     fewWordsStyles,
     goStyles,
     approvalStepStyles,

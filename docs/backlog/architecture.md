@@ -7,6 +7,7 @@ their full text.
 
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
+Finish table still shows a refusal and a separate Retry when the reasons fail to load.
 Move the remaining Dashboard read errors to the shared panel. The Menus status reset has a
 local style allowance in `scripts/shared-refusal-lines.test.ts` (`menu-list-layout.ts`).
 The invoice list’s More action uses a plain alert without an allowance. A missing order keeps its own message.
@@ -62,9 +63,7 @@ again drawn again, or else the window's heading, the till's top bar title or the
 wherever Try again's handler returns the read, as the menu preview's and Menus' publish-status
 table's do; the own Retry read buttons of the attendance questions, the Hours view, the day window,
 the approval queue and the correction window do the same, and Kitchen startup's moves focus to the
-kitchen board's heading. On a wide till, a Try again on the menu read while a table opens still
-drops focus to the page: the order screen replaces the loading screen whose top bar the panel would
-focus.
+kitchen board's heading.
 Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
 Counter and menu search use the common empty state. The alerts bell, Device home search, held
 orders and their Move to table picker, station queues and the station chooser, table and bill

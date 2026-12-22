@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -72,7 +73,7 @@ export function reasonPicker(picker: ReasonPicker) {
           ></wt-input>`
         : nothing
     }
-    ${picker.reasons !== null && offered.length === 0 ? html`<p>${t("adjust.no_reasons")}</p>` : nothing}
+    ${picker.reasons !== null && offered.length === 0 ? emptyReadMessage(t("adjust.no_reasons")) : nothing}
     ${
       picker.reasons === null && picker.reasonsFailure !== undefined
         ? html`<div data-reasons-retry>

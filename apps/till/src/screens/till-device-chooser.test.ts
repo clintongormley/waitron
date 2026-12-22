@@ -20,6 +20,15 @@ function stubApi(overrides: Partial<Record<ChooserVerbs, unknown>> = {}): TillAp
   } as unknown as TillApi;
 }
 
+function manyDevices() {
+  return Array.from({ length: 30 }, (_, i) => ({
+    id: "d" + i,
+    kind: "pos",
+    label: "Front " + i,
+    active: true,
+  }));
+}
+
 function emptyList(): DevDeviceList {
   return { devices: [] };
 }
@@ -42,12 +51,14 @@ describe("till-device-chooser", () => {
     expect(customElements.get("till-device-chooser")).toBe(TillDeviceChooser);
   });
 
-  it("marks the loading line as a status while the devices are read", async () => {
+  it("shows placeholders for a slow device list", async () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi({ getDevDevices: vi.fn(() => new Promise<DevDeviceList>(() => {})) }),
     });
-    const status = el.shadowRoot!.querySelector('[role="status"]');
-    expect(status?.textContent?.trim()).toBe("Loading…");
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe(
+      "Loading…",
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
   });
 
   it("groups devices from getDevDevices by kind, tills first", async () => {
@@ -156,7 +167,9 @@ describe("till-device-chooser", () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", { api: stubApi() });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-use]")).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain("No devices enrolled yet");
+    expect(el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim()).toBe(
+      "No devices enrolled yet.",
+    );
   });
 
   it("Tapping a device name stores the id in this tab's sessionStorage and navigates to /app/", async () => {
@@ -176,11 +189,13 @@ describe("till-device-chooser", () => {
     expect(navigate).toHaveBeenCalledWith("/app/");
   });
 
-  it("keeps the chooser on its existing error when tab storage is unavailable", async () => {
+  it("keeps the choices and shows a refusal when tab storage is unavailable", async () => {
     const navigate = vi.fn();
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi(),
-      list: { devices: [{ id: "d1", kind: "pos", label: "Front", active: true }] },
+      list: {
+        devices: manyDevices(),
+      },
       navigate,
     });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
@@ -190,10 +205,31 @@ describe("till-device-chooser", () => {
       .shadowRoot!.querySelector("button")!
       .click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-load-failed]")?.textContent).toContain(
-      t("boot.error"),
+    expect(el.shadowRoot!.querySelector("[data-use]")).not.toBeNull();
+    const box = el.shadowRoot!.querySelector("[data-refusal-stack]")!;
+    expect(box.getBoundingClientRect().width).toBe(
+      box.parentElement!.getBoundingClientRect().width,
     );
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')?.textContent,
+    ).toContain("This choice could not be saved on this device.");
+    expect(
+      el
+        .shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')!
+        .getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(window.innerHeight);
     expect(navigate).not.toHaveBeenCalled();
+    const first = el.shadowRoot!.querySelector("[data-use]")!.getBoundingClientRect();
+    const banner = el.shadowRoot!.querySelector("wt-banner")!;
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      el.shadowRoot!.querySelector("header")!.getBoundingClientRect().bottom,
+    );
+    expect(banner.hasAttribute("close-label")).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-setup-new]")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
+    expect(first.top).toBeGreaterThanOrEqual(0);
   });
 
   it("centres the chooser and left-aligns the quiet pairing action", async () => {
@@ -359,14 +395,54 @@ describe("till-device-chooser", () => {
     }
   });
 
-  it("renders the existing failure message when devices cannot be read", async () => {
+  it("lists the newly paired device if this tab cannot store its id", async () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
-      api: stubApi({ getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+      list: emptyList(),
+      api: stubApi({
+        getDevDevices: async () => ({
+          devices: [...manyDevices(), { id: "fresh", kind: "pos", label: "Front", active: true }],
+        }),
+      }),
+    });
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLElement>("[data-setup-new]")!.click();
+    await el.updateComplete;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage blocked", "SecurityError");
+    });
+    root
+      .querySelector("till-enrol-screen")!
+      .dispatchEvent(new CustomEvent("enrolled", { detail: { deviceId: "fresh" } }));
+    await flush(el);
+    expect(root.querySelector("till-enrol-screen")).toBeNull();
+    expect(root.querySelector('[data-use="fresh"]')).not.toBeNull();
+    expect(root.querySelector("wt-banner")?.textContent).toContain(
+      "This choice could not be saved on this device.",
+    );
+    expect(root.querySelector("wt-banner")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+  });
+
+  it.each([
+    [{ code: "server.internal" }, "The devices could not be loaded."],
+    [new TypeError("Failed to fetch"), "Can't reach the box."],
+  ] as const)("retries a failed device read %s", async (error, message) => {
+    const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+      api: stubApi({
+        getDevDevices: vi.fn().mockRejectedValueOnce(error).mockResolvedValue(emptyList()),
+      }),
     });
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain(t("boot.error"));
+    expect(el.shadowRoot!.textContent).toContain(message);
     expect(el.shadowRoot!.textContent).not.toContain("WAITRON_ENV");
     expect(el.shadowRoot!.querySelector("[data-setup-new]")).toBeNull();
+    const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(retry).not.toBeNull();
+    retry!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-setup-new]")).not.toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(message);
   });
 });
 

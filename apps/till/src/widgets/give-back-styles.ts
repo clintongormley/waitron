@@ -1,5 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { fieldFeedbackStyles } from "@waitron/ui";
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import { cashPayoutStyles } from "./refund-payout.js";
@@ -182,5 +183,6 @@ export const giveBackDialogStyles = css`
 
   ${helpAnchorStyles}
   ${choiceStackStyles}
+  ${emptyReadMessageStyles}
   ${firstReadNoticeStyles}
 `;

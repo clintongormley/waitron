@@ -561,7 +561,10 @@ Only the message is inside `role="alert"`. **Try again** stays outside the annou
 the screen's own read. While the notice remains visible, a returned promise keeps the button busy
 and focused until it settles. When that promise settles, Try again had keyboard focus and focus
 has since fallen to the page, focus moves to a Try again drawn again in the same panel, else to the enclosing window's heading (including a panel in a slot), else the
-screen's `wt-top-bar` or `h1`, unless the screen has already moved it. A component with a retry button of its own calls `holdRetryFocus(button)` as it is pressed and calls what it returns once the read settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
+screen's `wt-top-bar` or `h1`, unless the screen has already moved it.
+If the loading screen goes away, resolve the retry promise with the new `wt-top-bar` for the same visit.
+The till waits for the order to appear or **Try again** to return, since the menu can arrive before the order.
+A component with a retry button of its own calls `holdRetryFocus(button)` as it is pressed and calls what it returns once the read settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.

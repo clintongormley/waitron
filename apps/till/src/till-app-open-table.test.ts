@@ -7,7 +7,7 @@ import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { loadedAs } from "../test/page-load.js";
 import { special } from "../test/set-menu-widgets.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
@@ -1708,6 +1708,9 @@ describe("A768 the order screen shows at once", () => {
   });
 
   it("retries the first menu read on the order screen before opening the table", async () => {
+    const previous = [innerWidth, innerHeight] as const;
+    await page.viewport(1280, 844);
+    onTestFinished(() => page.viewport(...previous));
     const silent = deferred<ZoneOffers>();
     const { el } = await mountApp();
     await onFloor(el);
@@ -1722,6 +1725,9 @@ describe("A768 the order screen shows at once", () => {
       emit(floor(el)!, "open-table", { tableId: "t9", seated: true });
       await vi.advanceTimersByTimeAsync(15_000);
       expect(retry()).toBeTruthy();
+      expect(tableOrder(el)?.wide).toBe(true);
+      retry()!.focus();
+      expect(browser()?.shadowRoot?.activeElement).toBe(retry());
       retry()!.click();
     } finally {
       vi.useRealTimers();
@@ -1730,6 +1736,8 @@ describe("A768 the order screen shows at once", () => {
     expect(tableOrder(el)?.products.find((product) => product.name === "Beer")?.unitPrice).toBe(
       "7.00",
     );
+    const bar = tableOrder(el)!.shadowRoot!.querySelector("wt-top-bar")!;
+    expect(bar.shadowRoot!.activeElement?.localName).toBe("h2");
     const old = menu("old", { Beer: "2.00" });
     silent.resolve({ ...old, context: { ...old.context, zoneId: "z2" } });
     await flush(el);

@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import * as tillStorage from "../state/local-storage.js";
 import type { LeaveController, WtDialog } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -46,7 +47,7 @@ export function emptyZones(
             retry,
             true,
           )
-        : html`<p role="status">${codeMessage("device_profile.no_service_zone")}</p>`
+        : emptyReadMessage(codeMessage("device_profile.no_service_zone"))
     }
     <div class="zone-recovery-actions">
       ${

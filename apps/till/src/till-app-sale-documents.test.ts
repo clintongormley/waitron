@@ -856,7 +856,7 @@ describe("till-app", () => {
     const busy = (button: HTMLElement) =>
       button.shadowRoot!.querySelector("button")!.getAttribute("aria-disabled");
 
-    it("keeps Try again in place, focused and ignoring presses, with Loading shown, after a failure", async () => {
+    it("keeps Try again in place, focused and ignoring presses, showing progress on the button after a failure", async () => {
       const { el, view, getDeviceEquipment } = await openReceiptPrinters("fails");
       const retry = () => view.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
       expect(view.shadowRoot!.textContent).toContain(t("document.printer_read_failed"));
@@ -864,7 +864,12 @@ describe("till-app", () => {
       const button = retry()!;
       const held = await pressAndHold(el, getDeviceEquipment, button);
       const reads = getDeviceEquipment.mock.calls.length;
-      expect(view.shadowRoot!.textContent).toContain(t("login.loading"));
+      expect(view.shadowRoot!.textContent).not.toContain(t("login.loading"));
+      expect(
+        view.shadowRoot!.querySelector(`[role="status"][aria-label="${t("login.loading")}"]`),
+      ).toBeNull();
+      expect(button.hasAttribute("loading")).toBe(true);
+      expect(view.shadowRoot!.textContent).toContain(t("document.printer_read_failed"));
       expect(retry()).toBe(button);
       expect(busy(button)).toBe("true");
       expect(view.shadowRoot!.activeElement).toBe(button);

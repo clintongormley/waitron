@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -90,6 +91,7 @@ export function overrideErrorText(code: string): string {
 @customElement("till-supervisor-override-dialog")
 export class TillSupervisorOverrideDialog extends LitElement {
   static override styles = [
+    emptyReadMessageStyles,
     baseStyles,
     formMessageStyles,
     pinCirclesStyles,
@@ -627,8 +629,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   }
 
   #renderEntry() {
-    if (this.authorizers.length === 0)
-      return html`<p class="prompt">${t("override.no_supervisors")}</p>`;
+    if (this.authorizers.length === 0) return emptyReadMessage(t("override.no_supervisors"));
     return html`<wt-combobox
         name="approver"
         variant="boxed"

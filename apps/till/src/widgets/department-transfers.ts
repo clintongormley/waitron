@@ -1,3 +1,5 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
@@ -103,6 +105,7 @@ export class TillDepartmentTransfers extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     orderCountStyles,
     ...firstReadNoticeStyles,
     css`
@@ -137,6 +140,9 @@ export class TillDepartmentTransfers extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
+      section > [role="status"] {
+        margin-block-end: var(--wt-space-3);
+      }
       section > .first-read-notice {
         margin-block-start: var(--wt-space-4);
       }
@@ -158,6 +164,9 @@ export class TillDepartmentTransfers extends LitElement {
   @state() private selected?: string;
   @state() private detail?: DepartmentTransferDetail;
   @state() private loading = false;
+  readonly #detailRead = new FirstListRead(this, () => this.open && this.loading && !this.failure, {
+    locale: currentLocale,
+  });
   @state() private failure?: FailedReadView;
   #read?: AbortController;
   #retryFocus?: string;
@@ -692,7 +701,7 @@ export class TillDepartmentTransfers extends LitElement {
             counter: summary?.counter,
           });
     return html`<section>
-      ${this.loading && !this.failure ? html`<p role="status">${t("login.loading")}</p>` : nothing}
+      ${this.loading && !this.failure ? html`<div role="status" aria-label=${t("login.loading")}>${this.#detailRead.render()}</div>` : nothing}
       ${
         this.failure && !(this.failure === "box-unreachable" && this.#listUnreachable())
           ? firstReadNotice(this.failure, () => this.#view(this.selected!), true, this.loading)
@@ -727,7 +736,7 @@ export class TillDepartmentTransfers extends LitElement {
                     </li>`,
                 )}
               </ul>
-              ${detail.outstandingWork.length === 0 ? html`<p>${t("department_transfer.no_work")}</p>` : nothing}
+              ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
             `
       }
       ${detail === undefined ? nothing : this.action ? this.#actionForm() : html`<wt-button data-accept @click=${() => this.#begin("accept")}>${t("department_transfer.accept")}</wt-button><wt-button data-decline variant="secondary" @click=${() => this.#begin("decline")}>${t("department_transfer.decline")}</wt-button>`}
@@ -936,7 +945,7 @@ export class TillDepartmentTransfers extends LitElement {
                       <ul>
                         ${snapshot.incoming.map((row) => html`<li data-incoming=${row.id}>${this.#summary(row, true)}<wt-button data-view variant="secondary" @click=${() => void this.#view(row.id)}>${t("department_transfer.view")}</wt-button></li>`)}
                       </ul>
-                      ${snapshot.incoming.length === 0 ? html`<p>${t("department_transfer.empty")}</p>` : nothing}`
+                      ${snapshot.incoming.length === 0 ? emptyReadMessage(t("department_transfer.empty")) : nothing}`
               }
               ${fromJob ? nothing : this.#currentTab()}
               ${
@@ -956,7 +965,7 @@ export class TillDepartmentTransfers extends LitElement {
               <ul>
                 ${this.#senderRows().map((row) => html`<li data-sent=${row.id}>${this.#summary(row, false)}${row.status === "pending" ? html`<wt-button data-withdraw-transfer variant="secondary" ?disabled=${this.busy || this.action !== undefined} @click=${() => void this.#withdraw(row)}>${t("department_transfer.withdraw")}</wt-button>` : nothing}</li>`)}
               </ul>
-              ${this.#senderRows().length === 0 ? html`<p>${t("department_transfer.no_sent")}</p>` : nothing}
+              ${this.#senderRows().length === 0 ? emptyReadMessage(t("department_transfer.no_sent")) : nothing}
               <wt-form-actions
                 slot="footer"
                 .error=${this.action === undefined ? this.actionError : ""}

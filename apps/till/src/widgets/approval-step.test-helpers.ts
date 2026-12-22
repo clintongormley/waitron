@@ -172,7 +172,7 @@ export async function expectApprovalStepLinesUp(host: Element): Promise<void> {
   const why = own.querySelector("[data-override-reason]");
   if (why !== null) lefts.why = textLeft(why);
   if (step.authorizers.length === 0)
-    lefts.nobody = textLeft(own.querySelector(".prompt:not([data-override-reason])")!);
+    lefts.nobody = textLeft(own.querySelector(".empty-read-message")!);
   else {
     const personId = step.authorizers[0]!.personId;
     await chooseApprover(step, personId);
