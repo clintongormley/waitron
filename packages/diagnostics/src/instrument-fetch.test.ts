@@ -4,6 +4,13 @@ import { createInstrumentedFetch, maskPath } from "./instrument-fetch.js";
 
 describe("maskPath", () => {
   it.each([
+    ["/setup-api/x", "/:id/:id"],
+    ["/api/node/handover/private-operation", "/api/node/handover/:id"],
+    [
+      "/api/node/handover/private-operation/preparation?key=secret",
+      "/api/node/handover/:id/preparation",
+    ],
+    ["/api/node/handover/private-operation/activate", "/api/node/handover/:id/activate"],
     ["/api/persons/john.smith", "/api/:id/:id"],
     [
       "/management-api/products/jane%40example.test/editor?token=secret#note",
@@ -21,6 +28,24 @@ describe("maskPath", () => {
     [":unparseable", ":unparseable"],
   ])("keeps only a complete known template for %s", (path, expected) => {
     expect(maskPath(path)).toBe(expected);
+  });
+  it.each([
+    "/setup-api/discovery",
+    "/setup-api/cloud/sign-in/address-lookup",
+    "/setup-api/cloud-recovery/preview",
+    "/setup-api/first-setup/resolution/start-again/summary",
+    "/setup-api/join/confirm",
+    "/setup-api/recovery/stage/discard",
+    "/setup-api/restore-bucket/preview",
+    "/restore-clock/compare",
+    "/recovery-api/status",
+    "/health",
+    "/api/box/status",
+    "/api/node/main",
+    "/api/node/handover/emergency/preview",
+    "/api/node/handover/emergency/passkey-challenge",
+  ])("names the fixed Setup request %s without its query", (path) => {
+    expect(maskPath(path + "?key=secret#note")).toBe(path);
   });
   it("masks uuid and numeric segments", () => {
     expect(maskPath("/api/sales/123")).toBe("/api/sales/:id");
