@@ -392,7 +392,7 @@ de Waitron. Selecciona un tema que hages afegit per editar-lo o obri el menú d�
 - **Edita** obri el tema a l’editor de **Disseny**. Si està inactiu, veuràs «El tema no està en ús.
   Els canvis s’apliquen a les pantalles quan l’actives.»
 - **Canvia el nom…** permet donar un altre nom al tema. Per a editar el nom en una pestanya nova,
-  fes-hi Ctrl-clic (Cmd-clic en un Mac).
+  fes Ctrl-clic en **Canvia el nom…** (Cmd-clic en un Mac).
 - **Fes-ne una còpia…** guarda una còpia amb un altre nom. El diàleg proposa el nom del tema seguit
   de «(còpia)». La còpia queda inactiva tret que actives **Fes-lo servir ara a totes les pantalles**
   abans de guardar.

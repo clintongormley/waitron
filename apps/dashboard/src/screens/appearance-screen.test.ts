@@ -773,7 +773,7 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     expect(linkRefusal(el)?.message).toBe("You don’t have permission to edit this theme.");
   });
 
-  it("taking the page away, as an ended session does, leaves the rename address", async () => {
+  it("taking the page away leaves the rename address", async () => {
     const el = await clickRename();
     const back = vi.spyOn(history, "back");
     el.remove();
@@ -842,6 +842,18 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     expect(linkRefusal(el)).not.toBeNull();
     await choose(el, "t-xmas", "rename");
     await expect.poll(() => location.pathname).toBe(RENAME);
+    expect(linkRefusal(el)).toBeNull();
+  });
+
+  it("choosing Rename clears a notice that arrived while the row's menu was open", async () => {
+    history.replaceState(null, "", "/appearance");
+    const { el } = await mountBoth();
+    const actions = await openMenu(el, "t-xmas");
+    history.pushState(history.state, "", "/appearance/theme/gone");
+    window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    await expect.poll(() => linkRefusal(el)).not.toBeNull();
+    await userEvent.click(actions.querySelector<HTMLElement>('[data-test="rename-t-xmas"]')!);
+    await expect.poll(() => nameDialog(el).open).toBe(true);
     expect(linkRefusal(el)).toBeNull();
   });
 

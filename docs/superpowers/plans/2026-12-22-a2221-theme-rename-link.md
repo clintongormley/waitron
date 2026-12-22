@@ -28,8 +28,9 @@ The author and then a fresh reviewer each tried this design in a throwaway copy 
 - **A half-typed name.** Back asks. Keep keeps the name and address. Discard closes the window.
 - **Unsaved work in the Look card.** Opening, closing or saving Rename asks nothing about it and keeps it. With step 3's branch in `dashboard-app.ts` taken out, the address never changed to Rename's.
 - **Back while a save is being sent** does nothing, as on Menus and Floor plans. A saved name then closes the window; a refusal keeps it, and Back asks again. Without this, a reviewer pressed Back, chose **Discard changes**, and the discarded name was saved.
-- **Forward to a rename address while another theme window is open** drops the address and leaves that window alone, as Floor plans does (`floor-plans-screen.ts:380`).
-- **A theme that has gone, or a person who may not edit**, gets the existing red box over the list and the address returns to Appearance.
+- **Forward to a rename address while another theme window or the logo's image library is open** drops the address and leaves that window alone, as Floor plans does (`floor-plans-screen.ts:380`).
+- **A theme that has gone, or a person who may not edit**, gets the existing red box over the list and the address returns to Appearance. An address naming a missing theme and a rename keeps the red box while the name window opens.
+- **A session that ends during a save** goes to the sign-in address at once.
 
 ## Steps
 
@@ -42,7 +43,7 @@ Write each test, see it fail for the stated reason, then change the code. Paths 
    - "saving returns to the list once and does not open the window again" (same reason). Check that the window's `show` is not called after the save: a reopened window closes again, so its final state proves nothing.
    - A rename row in the existing "returns an unavailable theme link to the list" cases, for a gone theme and for no edit rights (fails: no red box).
    - "a live list refresh keeps the typed name", with the window opened from its address (fails: nothing opens).
-   - "taking the page away, as an ended session does, leaves the rename address" (fails: there is no such address). Open the window with a click and remove only the page; with the whole Dashboard removed, or a fresh address, the test passes without the protection.
+   - "taking the page away leaves the rename address" (fails: there is no such address). Open the window with a click and remove only the page; with the whole Dashboard removed, or a fresh address, the test passes without the protection.
    - "Forward to a rename leaves an open copy window alone and drops the address" (fails: the address stays).
 
    The card tells the page when the window opens and closes, through one event. `ThemeNameRequest` gains an optional `closed` callback, called from the dialog's single `#close`. The page keeps the last rename address it acted on, as it does for `#linkedTheme`, and ignores a close once it is off the page.
@@ -54,11 +55,11 @@ Write each test, see it fail for the stated reason, then change the code. Paths 
 
    Add `blocksNavigation(): true | undefined` to the page, a `saving` getter on the name window and one line in `#screenWrite` (`dashboard-app.ts:2845`), which chains with `??`, so the page returns `undefined` and never `false`. Add `navigationScopes` to the Appearance page through `childNavigationScopes`, and one branch for it in `dashboard-app.ts:2878-2891`. The name window registers its draft under itself (`id: this`) and gains an `open` getter, so the question can name it.
 4. **Documents.** The guide's "either link in a new tab" covers the row and **Edit** only. Add one sentence to the Rename line in each `apps/server/src/guide/*/appearance.md`, then run `pnpm exec vitest run src/guide-content.test.ts` from `apps/server`:
-   - en: Ctrl-click it (Cmd-click on a Mac) to edit the name in a new tab.
-   - es: Para editar el nombre en otra pestaña, haz Ctrl-clic (Cmd-clic en Mac).
-   - ca: Per editar el nom en una pestanya nova, fes-hi clic amb Ctrl premut (Cmd al Mac).
-   - ca-ES-valencia: Per a editar el nom en una pestanya nova, fes-hi Ctrl-clic (Cmd-clic en un Mac).
-   - gl: Para editar o nome noutra lapela, mantén premida a tecla Ctrl (Cmd nun Mac) e fai clic.
+   - en: Ctrl-click **Rename** (Cmd-click on a Mac) to edit the name in a new tab.
+   - es: Para editar el nombre en otra pestaña, haz Ctrl-clic en esta opción (Cmd-clic en Mac).
+   - ca: Per editar el nom en una pestanya nova, fes clic a **Canvia el nom…** amb Ctrl premut (Cmd al Mac).
+   - ca-ES-valencia: Per a editar el nom en una pestanya nova, fes Ctrl-clic en **Canvia el nom…** (Cmd-clic en un Mac).
+   - gl: Para editar o nome noutra lapela, mantén premida a tecla Ctrl (Cmd nun Mac) e fai clic nesta opción.
 
    Delete **Themes** → **Rename** from A1844 in `docs/backlog/dashboard.md` and "saved theme names" from `docs/backlog.md`. Keep My hours.
 

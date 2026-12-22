@@ -249,6 +249,8 @@ export class AppearanceScreen extends LitElement {
 
   #themeRenaming(id: string | null): void {
     if (id !== null) {
+      // Opened from the address, it keeps a notice the same address raised.
+      if (this.#linkedRename !== id) this.themeLinkProblem = undefined;
       this.#linkedRename = id;
       void this.#rename.open(id);
       return;
