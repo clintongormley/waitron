@@ -50,10 +50,10 @@ export function securityChangeMail(deps: {
         expiresAt: mail.notAfter,
       };
       if (change === "pin_changed_by_manager") {
-        const local =
-          words.locale === "ca-ES" || words.locale === "ca-ES-valencia" ? words.locale : locale;
-        const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, mailLanguage(local)).managerPin;
-        const when = formatAbsoluteTime(mail.queuedAt, local, { timeZone });
+        const language = mailLanguage(words.locale);
+        const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, language).managerPin;
+        const dateLocale = language === "en" ? "en-GB" : words.locale;
+        const when = formatAbsoluteTime(mail.queuedAt, dateLocale, { timeZone });
         return {
           subject: copy.subject,
           text: copy.text(words.facts.editorName, words.venue, when),

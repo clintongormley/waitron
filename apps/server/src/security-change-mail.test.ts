@@ -168,6 +168,7 @@ it("cancels a notice with no current address", async () => {
 });
 
 it.each([
+  ["gl-ES", expected.gl.pin, expected.gl.pinText],
   ["ca-ES-valencia", expected.pin, expected.pinText],
   [
     "en-GB",
@@ -192,7 +193,7 @@ it.each([
     expect(composed?.staffNotice).toEqual({
       class: "security_change",
       displayName: "Corner Bistro",
-      locale: locale === "ca-ES-valencia" ? "en-GB" : locale,
+      locale: locale === "gl-ES" || locale === "ca-ES-valencia" ? "en-GB" : locale,
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {
@@ -203,3 +204,15 @@ it.each([
     });
   },
 );
+
+it("uses Galician for a local password notice", async () => {
+  await queue("password_changed", "gl-ES");
+  const { composed } = await deliver("es-ES");
+  expect(composed?.text).toContain(expected.gl.password);
+});
+
+it("keeps the English date with the English PIN fallback", async () => {
+  await queue("pin_changed_by_manager", "eu-ES", "Alex");
+  const { composed } = await deliver("es-ES");
+  expect(composed?.text).toBe("Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00.");
+});

@@ -3053,7 +3053,7 @@ async function bootServer(
             certificateReminderMail({
               seat: enabledFiscal.certificate,
               nodeId: tradingContext.nodeId,
-              venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+              venueLanguage: venueLocale,
             }),
           ]
         : []),

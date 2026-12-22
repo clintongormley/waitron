@@ -33,6 +33,27 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
     text: (venue: string, change: string, when: string) =>
       `${venue}: ${change} Changed on ${when}.\n\nIf this was not you, sign in, remove any login method you don't recognise and change your password; if you can't sign in, ask a venue administrator to reset your login.`,
   },
+  "gl-ES": {
+    subject: "Cambiou a seguridade da túa conta",
+    managerPin: {
+      subject: "Cambiouse o teu PIN de Waitron",
+      text: (editorName: string, venue: string, at: string) =>
+        `${editorName} cambiou o teu PIN en ${venue} o ${at}.`,
+    },
+    changes: {
+      password_changed: "Cambiouse o teu contrasinal.",
+      passkey_added: "Engadiuse unha chave de acceso á túa conta.",
+      passkey_removed: "Eliminouse unha chave de acceso da túa conta.",
+      authenticator_set_up: "Configurouse un autenticador para a túa conta.",
+      authenticator_removed: "Eliminouse o autenticador da túa conta.",
+      recovery_codes_regenerated: "Xeráronse de novo os teus códigos de recuperación.",
+      email_changed: "Cambiouse o teu correo de acceso.",
+      google_connected: "Conectouse o acceso con Google á túa conta.",
+      google_disconnected: "Desconectouse o acceso con Google da túa conta.",
+    },
+    text: (venue: string, change: string, when: string) =>
+      `${venue}: ${change} Cambio realizado o ${when}.\n\nSe non fuches ti, accede á túa conta, elimina os métodos de acceso que non recoñezas e cambia o contrasinal. Se non podes acceder, pídelle a un administrador do local que restableza o teu acceso.`,
+  },
   es: {
     subject: "Cambió la seguridad de tu cuenta",
     managerPin: {

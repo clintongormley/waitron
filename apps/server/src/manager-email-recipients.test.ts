@@ -72,3 +72,14 @@ it("keeps the venue fallback for senders without regional wording", async () => 
     { personId, email: "manager@example.test", language: "es", regionalLocale: "ca-ES" },
   ]);
 });
+
+it("does not give a Galician manager Catalan mail when Galician wording is unavailable", async () => {
+  const personId = await person("Manager", {
+    role: "manager",
+    email: "manager@example.test",
+    locale: "gl-ES",
+  });
+  expect(await readManagerEmailRecipients(suite.db, "ca-ES")).toEqual([
+    { personId, email: "manager@example.test", language: "en" },
+  ]);
+});

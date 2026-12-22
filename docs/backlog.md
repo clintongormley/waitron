@@ -802,7 +802,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
   Full invoices in either language use it for the privacy notice through the venue’s mail server.
   Local box alert emails have staged Catalan and Valencian wording.
-  Local account, security and role emails are staged in both languages.
+  Local account, security, role and certificate reminder emails are staged in Catalan, Valencian and Galician.
   The accountant, tax-office, corrections and wrong-VAT-rates downloads, the printed category
   sales page and drawer close ticket, and the working-time record, personal-data and copied bills
   downloads have staged Catalan and Valencian wording; a downloaded problem report records either

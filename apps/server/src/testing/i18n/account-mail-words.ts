@@ -1,4 +1,14 @@
 export const expected = {
+  gl: {
+    pin: "Cambiouse o teu PIN de Waitron",
+    pinText: "Alex cambiou o teu PIN en Corner Bistro o 13 nov. 2026 13:00.",
+    password: "Cambiouse o teu contrasinal.",
+    addressSubject: "Cambiouse o teu correo de acceso",
+    address:
+      "Editor cambiou o correo co que accedes a Corner Bistro o 13 nov. 2026 13:00. Agora as mensaxes da túa conta envíanse ao novo enderezo.",
+    role: "Rol engadido: Responsable",
+    added: "Editor engadiute ao rol Responsable o 13 nov. 2026 13:00.",
+  },
   replaced: {
     "ca-ES": "Corner Bistro: aquest servidor s’ha substituït",
     "ca-ES-valencia": "Corner Bistro: este servidor s’ha substituït",

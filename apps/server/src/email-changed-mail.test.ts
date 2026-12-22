@@ -12,6 +12,12 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const now = new Date("2026-11-13T12:00:00Z");
 it.each([
   {
+    locale: "gl-ES",
+    venueLocale: "es-ES",
+    subject: expected.gl.addressSubject,
+    text: expected.gl.address,
+  },
+  {
     locale: "ca-ES-valencia",
     venueLocale: "es-ES",
     subject: expected.addressSubject,
@@ -81,7 +87,10 @@ it.each([
     expect((await compose.mock.results[0]!.value).staffNotice).toEqual({
       class: "email_changed",
       displayName: "Corner Bistro",
-      locale: (locale ?? venueLocale).startsWith("ca-") ? "en-GB" : (locale ?? venueLocale),
+      locale:
+        locale === "gl-ES" || (locale ?? venueLocale).startsWith("ca-")
+          ? "en-GB"
+          : (locale ?? venueLocale),
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: { editorName: editor, at: "2026-11-13T12:00:00.000Z" },
