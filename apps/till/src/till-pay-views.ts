@@ -236,7 +236,9 @@ export class TillPayViews {
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void results.onBillPayStop()}
-        @bill-pay-confirm=${(event: Event) => void results.onBillPayConfirm(event)}
+        @bill-pay-confirm=${(event: Event) =>
+          (!overCollection || this.options.opening().observation?.api === this.options.app.api) &&
+          void results.onBillPayConfirm(event)}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${() => this.options.deferredClose().openFromBillPay()}

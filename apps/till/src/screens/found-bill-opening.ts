@@ -711,11 +711,8 @@ export class FoundBillOpening {
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }
-      if (row.pendingReader || owingTableBill(row)) {
-        const panel = row.pendingReader || row.state === "unpaid";
-        await this.#openBillPay(row, session, panel);
-        return;
-      }
+      if (row.pendingReader || owingTableBill(row))
+        return await this.#openBillPay(row, session, row.pendingReader || row.state === "unpaid");
       if (row.partyId !== null) {
         h.setErrorKey("held.stale");
         return;
@@ -799,11 +796,6 @@ export class FoundBillOpening {
     );
   }
 
-  releasePaidBill(open: PayingOrder): void {
-    this.releaseFoundCounterBill(open);
-    if (open.found) this.refreshPaidBill(open.billId);
-  }
-
   releaseFoundCounterBill(open: PayingOrder): void {
     if (
       open.surface !== "counter" ||
@@ -876,29 +868,26 @@ export class FoundBillOpening {
   }
 
   #openBillPay(row: Awaited<ReturnType<TillApi["getFindBill"]>>, session: number, panel: boolean) {
-    return this.host
-      .paymentChecks()
-      .openBillPaying(panel ? "whole" : "contribution", [], panel ? undefined : row.stillOwed, {
-        surface: "counter",
-        billId: row.workingOrderId,
-        visit: session,
-        printed: row.invoiceNumber !== null,
-        ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
-        found: {
-          expectedEdit: foundBillEdit(row),
-          label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
-          invoice: row,
-        },
-      });
+    const amount = panel ? undefined : row.stillOwed;
+    return this.host.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], amount, {
+      surface: "counter",
+      billId: row.workingOrderId,
+      visit: session,
+      printed: row.invoiceNumber !== null,
+      ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
+      found: {
+        expectedEdit: foundBillEdit(row),
+        label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+        invoice: row,
+      },
+    });
   }
 
   openFoundPay(billId: string, check?: boolean): void {
     const h = this.host;
     if (h.collectionBill()?.workingOrderId !== billId) return;
-    if (h.unansweredWholePayments.has(billId) || h.readerOnly(billId)) {
-      h.wholePay().openFoundPay(billId, check);
-      return;
-    }
+    if (h.unansweredWholePayments.has(billId) || h.readerOnly(billId))
+      return h.wholePay().openFoundPay(billId, check);
     const current = this.#collectionObservation;
     if (current?.billId === billId && current.session === h.operatorSession())
       void this.#openBillPay(current.row, current.session, true);

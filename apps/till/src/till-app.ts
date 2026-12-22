@@ -2092,7 +2092,10 @@ export class TillApp extends LitElement {
       taken: (...args) => app.#tableTip.taken(...args),
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
-      releasePaidBill: (open) => app.#opening.releasePaidBill(open),
+      releasePaidBill: (open) => {
+        app.#opening.releaseFoundCounterBill(open);
+        if (open.found) app.#opening.refreshPaidBill(open.billId);
+      },
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),

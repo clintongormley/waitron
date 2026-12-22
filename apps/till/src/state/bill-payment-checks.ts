@@ -19,6 +19,7 @@ import type { CancelCreditHost } from "../screens/cancel-credit.js";
 import type { PrintBillHost } from "../screens/print-bill.js";
 import type { CloseWithoutPayingHost } from "../screens/close-without-paying.js";
 import type { TillPresentedPayDialog } from "../widgets/presented-pay-dialog.js";
+import { isReaderRefusal } from "./sale-refusals.js";
 import { changedRefusal } from "./presented-tender.js";
 import type { TillBillPayDialog, PayRequest } from "../widgets/bill-pay-dialog.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
@@ -331,6 +332,8 @@ export class BillPaymentChecks {
       refusal.code !== "sale.charged_not_recorded"
     )
       refusal.code = "network";
+    if (now.found && refusal.code === "bill.payments_received")
+      refusal.text = t("bill.pay_with_bill_payments");
     if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;
     if (refusal.unsent !== undefined && refusal.unsent.billId !== now.billId)
       refusal.billLabel = this.host.paymentBillLabel(refusal.unsent.billId);
@@ -370,7 +373,7 @@ export class BillPaymentChecks {
     )
       return;
     const balance = await this.host.payResults.rereadBillPaying(id, now.billId);
-    await this.rereadPayingOrder(now, balance);
+    if (!now.found || !isReaderRefusal(refusal)) await this.rereadPayingOrder(now, balance);
     await equipmentRead;
   }
 
