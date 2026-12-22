@@ -182,6 +182,10 @@ d’iniciar la sessió, obre **Més**, després **Aquest dispositiu** i **Inform
 pàgina de fitxatge o d’assistència, fes servir el botó de sobre la pàgina. Obre la caixa per HTTPS
 per veure l’opció.
 
+Amb la sessió iniciada i connexió, descriu què ha passat i obre **Detalls tècnics** per
+revisar l’informe. Tria **Informa d’un problema** per desar-lo al servidor, on el poden
+llegir els responsables i administradors. Enviar-lo a Waitron Cloud és opcional.
+
 Si veus **Envia a Waitron Cloud**, revisa l’annex per a Cloud abans d’enviar-lo. Inclou els codis
 d’error, la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud
 l’ha rebut o si ha desat l’informe per tornar-ho a provar més tard. Si hi afegeixes una

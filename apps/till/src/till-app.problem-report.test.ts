@@ -40,6 +40,7 @@ it.each([
   await el.updateComplete;
   if (_name === "lock") expect(reportOf(el).triggerVisible).toBe(false);
   const dialog = await openStrip(el);
+  expect(dialog.shadowRoot!.querySelector("[data-save]")).toBeNull();
   expect(data(preview(dialog)).app).toBe("till");
   expect(dialogOpenUnder(el)).toBe(true);
 });
@@ -71,6 +72,41 @@ it.each(["till", "phone-portrait"] as const)(
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>('[slot="cancel"]')!);
     await didClose;
     expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+  },
+);
+
+it.each([true, false])(
+  "offers local saving without Cloud only when online (%s)",
+  async (online) => {
+    await pageAt(390, 844);
+    const saveProblemReport = vi.fn().mockResolvedValue(undefined);
+    const { el } = await clockApp({
+      enabled: false,
+      api: { saveProblemReport, previewProblemReport: async () => ({ available: false }) },
+    });
+    await signIn(el);
+    await working(el);
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
+    const dialog = dialogOf(el);
+    const root = dialog.shadowRoot!;
+    const save = root.querySelector<WtButton>("[data-save]");
+    expect(root.querySelector<WtButton>("[data-download]")?.disabled).toBe(false);
+    if (!online) {
+      expect(save).toBeNull();
+      expect(root.textContent).toContain(t("problem_report.scope"));
+      return;
+    }
+    expect(root.querySelector("wt-form-actions")?.stacked).toBe(true);
+    expect(save?.variant).toBe("primary");
+    expect(root.textContent).toContain(t("problem_report.readers"));
+    await userEvent.click(save!);
+    await expect
+      .poll(() => root.querySelector("wt-modal")?.heading)
+      .toBe(t("problem_report.saved"));
+    expect(root.querySelector("[data-save], [data-send]")).toBeNull();
+    expect(saveProblemReport).toHaveBeenCalledOnce();
   },
 );
 
@@ -167,11 +203,15 @@ it.each([
   [
     "The menu froze.",
     { delivery: "queued", description: "waiting" },
-    "Saved on this box. It will try sending again. Your description is waiting for a manager to send it.",
+    "Saved on this box. It will try sending again. Your description is waiting for an administrator to send it.",
   ],
 ] as const)(
   "shows the Cloud report status for description %j",
   async (description, result, status) => {
+    const saveProblemReport = vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(undefined);
     const sendProblemReport = vi.fn<TillApi["sendProblemReport"]>().mockResolvedValue(result);
     const { el } = await clockApp({
       enabled: false,
@@ -181,6 +221,7 @@ it.each([
           id: "preview",
           attachment: '{"version":"1.2.3"}',
         }),
+        saveProblemReport,
         sendProblemReport,
       },
     });
@@ -190,6 +231,34 @@ it.each([
     const menu = await openTillMore(shell, "phone");
     await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
     const dialog = dialogOf(el);
+    if (description) await editReport(dialog, description);
+    const leave = leaveCoordinatorFor(reportOf(el))!;
+    expect(leave.isDirty()).toBe(Boolean(description));
+    const root = dialog.shadowRoot!;
+    const details = root.querySelector("wt-disclosure");
+    expect(details?.heading).toBe("Technical details");
+    expect(details?.open).toBe(false);
+    await userEvent.click(details!.shadowRoot!.querySelector("button")!);
+    await expect.poll(() => details!.open).toBe(true);
+    const text = preview(dialog);
+    expect(root.querySelector("[data-send]")).toBeNull();
+    const save = root.querySelector<WtButton>("[data-save]")!;
+    await userEvent.click(save);
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe(t("first_read.failed"));
+    expect(preview(dialog)).toBe(text);
+    expect(root.querySelector<WtButton>("[data-download]")!.disabled).toBe(false);
+    await userEvent.click(save);
+    await expect.poll(() => root.querySelector("wt-modal")?.heading).toBe("Report saved");
+    expect(saveProblemReport).toHaveBeenCalledTimes(2);
+    for (const [file] of saveProblemReport.mock.calls)
+      expect(file).toEqual({ reportId: data(text).id, text, description });
+    expect(leave.isDirty()).toBe(false);
+    expect(sendProblemReport).not.toHaveBeenCalled();
+    expect(root.querySelector("wt-textarea")).toBeNull();
+    expect(root.textContent).toContain(description);
+    expect(root.querySelector("wt-disclosure")?.open).toBe(false);
     await expect
       .poll(
         () =>
@@ -198,9 +267,6 @@ it.each([
           )?.text,
       )
       .toBe('{"version":"1.2.3"}');
-    if (description) await editReport(dialog, description);
-    const leave = leaveCoordinatorFor(reportOf(el))!;
-    expect(leave.isDirty()).toBe(Boolean(description));
     await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
     await expect
       .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())

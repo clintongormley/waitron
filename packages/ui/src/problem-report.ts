@@ -143,6 +143,7 @@ export class ProblemReportController implements ReactiveController {
       .open=${this.snapshot !== undefined}
       .description=${this.description}
       .cloud=${cloud}
+      .reportId=${this.snapshot?.id}
       .preview=${file?.text ?? ""}
       .validationError=${file ? "" : validationError}
       .downloadError=${this.downloadError}

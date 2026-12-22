@@ -226,7 +226,7 @@ Use the existing hint for the name of the guest who already has the dish.
   Discount and extra's Cancel sheets. [Source](../../apps/till/src/widgets/supervisor-override-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
 - `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
-- Use `ProblemReportController` to open **Report a problem**. The app supplies the entry, report details, translated words and Cloud access where available. The controller handles the draft, preview and download through `wt-report-dialog`. The shared UI guard checks literal dialog tags and named imports of the report builders through `@waitron/diagnostics` and its subpaths. It can miss namespace or relative imports, re-exports, dynamic imports, computed names and constructed markup. The UI demo is outside the scan. [Source](../../packages/ui/src/problem-report.ts)
+- Use `ProblemReportController` to open **Report a problem**. The app supplies the entry, report details, translated words and Cloud access where available. The controller handles the draft, preview and download through `wt-report-dialog`. The signed-in till also offers to save the preview on the box. It shows the Cloud action separately after saving. The shared UI guard checks literal dialog tags and named imports of the report builders through `@waitron/diagnostics` and its subpaths. It can miss namespace or relative imports, re-exports, dynamic imports, computed names and constructed markup. The UI demo is outside the scan. [Source](../../packages/ui/src/problem-report.ts)
 
 ## Helpers
 

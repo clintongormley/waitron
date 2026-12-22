@@ -158,6 +158,10 @@ On the screen where you choose your name, open **More** (☰) and choose **Repor
 After you sign in, open **More**, then **This device** and **Report a problem**. On the clock
 or attendance page, use the button above the page. Open the till over HTTPS to see the option.
 
+When you’re signed in and online, describe what happened and open **Technical details** to
+check the report. Choose **Report a problem** to save it on the box for managers and
+administrators to read. Sending it to Waitron Cloud is a separate choice.
+
 If **Send to Waitron Cloud** is available, review the Cloud attachment before sending it. It
 contains error codes, the Waitron version and basic details about the installation. The box tells
 you when Cloud receives it or when it has saved the report to try again later. If you add a

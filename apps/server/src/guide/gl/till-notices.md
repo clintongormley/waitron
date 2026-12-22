@@ -169,6 +169,10 @@ Tras iniciar sesión, abre **Máis**, logo **Este dispositivo** e **Comunica un 
 Na páxina de fichaxe ou asistencia, usa o botón da parte superior. Abre o punto de venda por
 HTTPS para ver a opción.
 
+Coa sesión iniciada e con conexión, describe o que pasou e abre **Detalles técnicos** para
+revisar o informe. Escolle **Comunica un problema** para gardalo no servidor, onde poden
+lelo os responsables e administradores. Envialo a Waitron Cloud é opcional.
+
 Se aparece **Envía a Waitron Cloud**, revisa o anexo para Cloud antes de envialo. Inclúe códigos
 de erro, a versión de Waitron e datos básicos da instalación. O servidor avísate cando Cloud o
 recibe ou cando gardou o informe para volver tentalo máis tarde. Se engades unha descrición,

@@ -48,6 +48,17 @@ export class TillProblemReport extends LitElement {
 
   override render() {
     if (!reportAvailable()) return nothing;
+    const copy = staffProblemReportCopy(t);
+    const online = navigator.onLine && this.api;
+    if (online)
+      copy.local = {
+        scope: t("problem_report.local_scope"),
+        readers: t("problem_report.readers"),
+        saved: t("problem_report.saved"),
+        details: t("problem_report.details"),
+        close: t("problem_report.close"),
+        failed: t("first_read.failed"),
+      };
     return html`${
       this.triggerVisible
         ? html`<wt-button
@@ -64,7 +75,7 @@ export class TillProblemReport extends LitElement {
           >`
         : nothing
     }
-    ${this.report.renderDialog(staffProblemReportCopy(t), this.api, trackDialog())}`;
+    ${this.report.renderDialog(copy, online || undefined, trackDialog())}`;
   }
 }
 declare global {

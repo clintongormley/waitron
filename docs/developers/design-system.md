@@ -1127,7 +1127,9 @@ What each element sends, and what its code does not show at a glance:
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
   in its own styles, after the shared ones.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
-  cancels its preview or send request. `wt-description-change`, `wt-description-saved`,
+  cancels its preview, save or send request. For local saving, supply `copy.local`, the
+  controller’s `reportId` and `saveProblemReport` on the client. The dialog keeps the file
+  under **Technical details** and offers Cloud delivery only after the save succeeds. `wt-description-change`, `wt-description-saved`,
   `wt-report-download` — `{ description, preview }`, and `wt-close`, all bubbling and composed.
 - `wt-delete-dialog`: see "Switching off versus deleting". `wt-delete-confirm` — `{ id }`;
   `wt-delete-retry`; `wt-delete-secondary`; `wt-close` for Cancel, Close and Escape, not when the

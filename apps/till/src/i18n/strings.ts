@@ -52,6 +52,11 @@ export const en = {
   ...hoursViewEnglish,
   "problem_report.title": "Report a problem",
   "problem_report.description": "What happened?",
+  "problem_report.local_scope": "Report a problem saves this report on the box.",
+  "problem_report.readers": "Managers and administrators can read it.",
+  "problem_report.saved": "Report saved",
+  "problem_report.details": "Technical details",
+  "problem_report.close": "Close",
   "problem_report.scope":
     "Save only this browser's activity to a file you keep; nothing is stored on the box or sent anywhere.",
   "problem_report.warning":
@@ -67,7 +72,8 @@ export const en = {
     "An administrator can review your description on this box and decide whether to send it.",
   "problem_report.description_direct":
     "Sending this report also sends your description to Waitron Cloud.",
-  "problem_report.description_waiting": "Your description is waiting for a manager to send it.",
+  "problem_report.description_waiting":
+    "Your description is waiting for an administrator to send it.",
   "problem_report.description_queued": "Your description is queued to send.",
   "problem_report.cloud_preview": "Cloud attachment",
   "problem_report.send": "Send to Waitron Cloud",
@@ -3219,6 +3225,11 @@ export const es: Record<StringKey, string> = {
   ...hoursViewSpanish,
   "problem_report.title": "Informar de un problema",
   "problem_report.description": "¿Qué ha pasado?",
+  "problem_report.local_scope": "«Informar de un problema» guarda este informe en el servidor.",
+  "problem_report.readers": "Los responsables y administradores pueden leerlo.",
+  "problem_report.saved": "Informe guardado",
+  "problem_report.details": "Detalles técnicos",
+  "problem_report.close": "Cerrar",
   "problem_report.scope":
     "Guarda solo la actividad de este navegador en un archivo que conservas; no se guarda nada en el servidor ni se envía a ningún sitio.",
   "problem_report.warning":

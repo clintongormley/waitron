@@ -171,6 +171,10 @@ Una vez iniciada la sesión, abre **Más**, **Este dispositivo** e **Informar de
 En la página de fichaje o de asistencia, usa el botón encima de la página. Abre la caja por HTTPS
 para ver la opción.
 
+Con la sesión iniciada y conexión, describe qué ha pasado y abre **Detalles técnicos** para
+revisar el informe. Pulsa **Informar de un problema** para guardarlo en el servidor, donde
+pueden leerlo los responsables y administradores. Enviarlo a Waitron Cloud es opcional.
+
 Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye los
 códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te avisa
 cuando Cloud lo recibe o cuando lo ha guardado para volver a intentar enviarlo más adelante.
