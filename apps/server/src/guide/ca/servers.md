@@ -449,13 +449,13 @@ o no hagi acabat.
 Quan un servidor passi a ser el principal, obre **Còpies de seguretat** i comprova que totes
 les carpetes de còpies siguin en aquest servidor.
 
-## Connecta un servidor de prova durant la configuració {#setup-cloud-sign-in}
+## Connecta’t a Waitron Cloud durant la configuració {#setup-cloud-sign-in}
 
-En un servidor de prova preparat per iniciar sessió a Cloud, introdueix primer les dades de
-l’administrador a **Prepara** o, en una prova de desenvolupament, quan comencis de zero amb
-**Inicia un restaurant nou**. Tria **Inicia sessió a Waitron Cloud** i entra al compte o crea’n un.
-La configuració continua al formulari del local a la mateixa pestanya. Waitron registra el local
-quan el deses i es reinicia el servidor. Comprova la connexió a **Sistema → Serveis al núvol**.
+Obre la configuració a `https://waitron.local`, no a l’adreça IP del servidor. Tria
+**Prepara el teu restaurant** i introdueix les dades de l’administrador. Si apareix **Inicia sessió
+a Waitron Cloud**, tria aquesta opció i entra al compte o crea’n un. La configuració continua al
+formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
+desis i es reiniciï. Comprova la connexió a **Sistema → Serveis al núvol**.
 
 Si el compte de prova de Cloud té una sola empresa espanyola sense NIF ni locals, escriu el nom
 a **Nom del local** o el carrer i el número a la primera línia de l’adreça. Tria un suggeriment,
@@ -464,9 +464,10 @@ l’opció que indica que coincideix amb l’adreça del local i escriu també a
 domicili fiscal. Waitron pot enviar a Google Maps el que escriguis en aquests camps per obtenir
 suggeriments. També pots introduir les adreces a mà.
 
-A **Prepara**, [tria Cloud per al correu del personal](email.md#cloud-staff-email) per deixar
-en blanc el servidor de correu. Si tries **Omet** abans d’obrir Cloud o importes una configuració,
-escriu les adreces a mà, indica el servidor de correu i connecta’t més tard des de **Serveis al núvol**.
+Si el pas del correu ofereix [Cloud per al correu del personal](email.md#cloud-staff-email), tria
+aquesta opció per deixar en blanc el servidor de correu. Si no, indica el servidor de correu.
+Si no pots acabar d’iniciar sessió, tria **Omet** i connecta’t més tard des de **Serveis al núvol**.
+Si omets aquest pas o importes una configuració, escriu les adreces a mà i indica el servidor de correu.
 
 Si la sessió caduca o la tanques abans de registrar el local, acaba de desar-lo.
 A **Sistema → Serveis al núvol**, inicia sessió a Waitron Cloud i fes servir el mateix
@@ -474,7 +475,7 @@ compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
-En un servidor de prova configurat per iniciar sessió a Cloud, obre **Sistema → Serveis al núvol**
+En un servidor de preparació, obre **Sistema → Serveis al núvol**
 i inicia sessió a Waitron Cloud amb el compte que ja tens. La mateixa pestanya
 torna al servidor per connectar el local. Deixa-la oberta. Si la connexió s’interromp, torna a
 iniciar sessió a Waitron Cloud a la mateixa pestanya. Si l’has tancada i Waitron indica
@@ -497,11 +498,12 @@ comprova la connexió a **Serveis al núvol**. Hi veuràs quins menús modificat
 sense publicar. Els altres menús publicats conserven les adreces impreses.
 
 Si restaures una còpia anterior a la connexió amb Cloud, obre **Serveis al núvol** a **Sistema**
-i torna a connectar el local a Cloud.
+i tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**, l’opció que aparegui.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
 indica que l’accés ha acabat. Quan aparegui l’opció de tornar a connectar al principal, aquesta opció
-afegirà el local a Waitron Cloud com a local nou.
+afegirà el local a Waitron Cloud com a local nou. Si després apareix **Inicia sessió a Waitron
+Cloud**, tria aquesta opció per acabar.
 
 Si ha caducat la demostració de Cloud, encara pots fer servir la demostració al servidor.
 

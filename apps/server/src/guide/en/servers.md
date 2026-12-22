@@ -411,12 +411,12 @@ possible, but it deletes this box's venue data even if the return has stopped or
 
 After a box becomes the main box, open **Backups** and check that each backup folder is on this box.
 
-## Connect a test box during setup {#setup-cloud-sign-in}
+## Connect to Waitron Cloud during setup {#setup-cloud-sign-in}
 
-On a test box prepared for Cloud sign-in, enter the administrator’s details first in **Prepare**
-or when starting empty in a development rehearsal of **Start a new restaurant**. Then choose **Sign in to Waitron Cloud**
-and sign in or create an account. Setup resumes at the venue form in the same tab. Waitron files
-the venue after you save it and the box restarts. Check **System → Cloud services** for the connection.
+Open setup at `https://waitron.local`, not at the box's IP address. Choose **Prepare your restaurant**
+and enter the administrator’s details. If setup then offers **Sign in to Waitron Cloud**, choose it
+and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
+the venue to Cloud after you save it and the box restarts. Check **System → Cloud services** for the connection.
 
 If your test Cloud account has one Spanish business with no tax number or venues, type the name in
 **Venue name** or the street and number in **Address line 1**. Choose a suggestion, then check the
@@ -425,9 +425,10 @@ address and fill in any missing fields. If the business uses a separate register
 you type in these search fields to Google Maps for suggestions. You can also enter the addresses
 by hand.
 
-In Prepare, [choose Cloud for staff email](email.md#cloud-staff-email) to continue with the mail
-server blank. If you choose **Skip** before opening Cloud or import a configuration, fill in the
-addresses by hand, enter your mail server, and connect later from **Cloud services**.
+If the email step offers [Cloud for staff email](email.md#cloud-staff-email), choose it to continue
+with the mail server blank. Otherwise, enter your mail server. If you cannot finish signing in,
+choose **Skip** and connect later from **Cloud services**. If you skip or import a configuration,
+fill in the addresses by hand and enter your mail server.
 
 If your Cloud session expires or you sign out before the venue is registered, finish saving the
 venue. Then go to **System → Cloud services**, choose **Sign in to Waitron Cloud** and use the
@@ -435,7 +436,7 @@ same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 
-On a test box set up for Cloud sign-in, open **System → Cloud services** and choose **Sign in to
+On a Preparation box, open **System → Cloud services** and choose **Sign in to
 Waitron Cloud**. Sign in with your existing Cloud account. The same browser tab returns to the
 box to connect your venue. Keep that tab open. If the connection stops, choose **Sign in to
 Waitron Cloud** again in the same tab. If you closed it and Waitron says the previous request is
@@ -455,9 +456,9 @@ the box refuses the switch. If Cloud has already accepted it but the reply is lo
 **Check connection**. **Cloud services** names each changed menu the box skipped. The other
 published menus keep their printed addresses.
 
-If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** again.
+If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** or **Sign in to Waitron Cloud**, whichever appears.
 
-If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue.
+If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue. If **Sign in to Waitron Cloud** then appears, choose it to finish.
 
 If **Cloud services** says **Cloud demo expired**, you can still use the Demo on the box.
 

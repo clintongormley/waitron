@@ -185,19 +185,19 @@ Mantén este servidor acendido e conserva os seus datos mentres devolve os rexis
 
 Cando un servidor pase a ser o principal, abre **Copias de seguridade** e comproba que cada cartafol de copias estea nese servidor.
 
-## Conecta un servidor de probas durante a configuración {#setup-cloud-sign-in}
+## Conecta con Waitron Cloud durante a configuración {#setup-cloud-sign-in}
 
-Nun servidor de probas preparado para iniciar sesión en Cloud, introduce primeiro os datos de Administrador en **Prepara o teu restaurante** ou ao comezar desde cero nun ensaio de **Comeza un restaurante novo** nun servidor de desenvolvemento. Despois escolle **Inicia sesión en Waitron Cloud** e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. Waitron rexistra o local despois de que o gardes e se reinicie o servidor. Comproba a conexión en **Sistema → Servizos na nube**.
+Abre a configuración en `https://waitron.local`, non no enderezo IP do servidor. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. Comproba a conexión en **Sistema → Servizos na nube**.
 
 Se na túa conta de probas de Cloud hai unha soa empresa española sen NIF nin locais, escribe o nome en **Nome do local** ou a rúa e o número en **Enderezo (liña 1)**. Escolle unha suxestión, comproba o enderezo e completa os campos que falten. Se o domicilio fiscal é distinto, desactiva **Usa o enderezo do local** e escribe tamén no seu campo **Enderezo (liña 1)**. Waitron pode enviar a Google Maps o que escribas neses campos de busca para obter suxestións. Tamén podes escribir os enderezos á man.
 
-En Preparación, podes [escoller Cloud para o correo do persoal](email.md#cloud-staff-email) e continuar co servidor de correo en branco. Se escolles **Omite** antes de abrir Cloud ou importas unha configuración, escribe os enderezos á man, indica o teu servidor de correo e conéctate máis tarde desde **Servizos na nube**.
+Se o paso do correo ofrece [Cloud para o correo do persoal](email.md#cloud-staff-email), escolle esa opción para continuar co servidor de correo en branco. Se non, indica o teu servidor de correo. Se non podes rematar de iniciar sesión, escolle **Omite** e conéctate máis tarde desde **Servizos na nube**. Se omites este paso ou importas unha configuración, escribe os enderezos á man e indica o teu servidor de correo.
 
 Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, remata de gardar o local. Despois abre **Sistema → Servizos na nube**, escolle **Inicia sesión en Waitron Cloud** e usa a mesma conta de Cloud para rematar de rexistralo.
 
 ## Activa ou desactiva o acceso remoto do persoal {#remote-access}
 
-Nun servidor de probas preparado para iniciar sesión en Cloud, abre **Sistema → Servizos na nube** e escolle **Inicia sesión en Waitron Cloud**. Inicia sesión coa conta de Cloud que xa tes. A mesma pestana volve ao servidor para conectar o teu local. Déixaa aberta. Se se interrompe a conexión, volve escoller **Inicia sesión en Waitron Cloud** na mesma pestana. Se a pechaches e Waitron indica que a solicitude anterior segue activa, agarda a que caduque antes de volver intentalo.
+Nun servidor en modo Preparación, abre **Sistema → Servizos na nube** e escolle **Inicia sesión en Waitron Cloud**. Inicia sesión coa conta de Cloud que xa tes. A mesma pestana volve ao servidor para conectar o teu local. Déixaa aberta. Se se interrompe a conexión, volve escoller **Inicia sesión en Waitron Cloud** na mesma pestana. Se a pechaches e Waitron indica que a solicitude anterior segue activa, agarda a que caduque antes de volver intentalo.
 
 Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local**. Revisa o nome e o enderezo gardados en **Local** e os datos fiscais en **Negocio**. Despois volve intentalo.
 
@@ -207,9 +207,9 @@ Para activar o acceso remoto, pídeche a [confirmación de identidade compartida
 
 Se cambias unha carta importada ou o seu enderezo web antes de que Cloud acepte o paso a vendas reais, o servidor rexeita o cambio. Se Cloud xa o aceptou pero se perde a resposta, escolle **Comproba a conexión**. **Servizos na nube** indica cada carta modificada que o servidor deixou sen publicar. As demais cartas publicadas conservan os seus enderezos impresos.
 
-Se restauras unha copia feita antes de conectar con Cloud, abre **Servizos na nube** en **Sistema** e volve escoller **Conecta con Cloud**.
+Se restauras unha copia feita antes de conectar con Cloud, abre **Servizos na nube** en **Sistema** e escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
 
-Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción engade o local a Waitron Cloud como un local novo.
+Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
 
 Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 

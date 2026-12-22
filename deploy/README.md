@@ -1094,12 +1094,21 @@ the wizard, not a file on the box. A box that joins another as its spare takes t
 environment the same way; if `WAITRON_ENV` is set on the joining box, the environment it names
 (`dev` names preproduction) must match the main box's, or the join is refused.
 
-### Offer Cloud sign-up in Demo setup
+### Offer Cloud sign-in in Setup
 
-On a fresh Demo box on your network, set `WAITRON_CLOUD_ORIGIN` to your Cloud sign-up origin
-and `WAITRON_DEMO_CLOUD_SIGN_IN=enabled` in `deploy/.env`. Follow the box's certificate
-guide before you open Setup. After you enter your administrator details, you can sign in to
-Cloud and return to Setup in the same browser tab. Choose **Skip** to set up a local Demo.
+Set `WAITRON_CLOUD_ORIGIN` to your Cloud portal's address, such as `https://cloud.example.com`, in
+the `.env` file beside `compose.yml`, then run `docker compose up -d`. Prepare then offers Cloud
+sign-in, in Setup and later from **System → Cloud services**. The Cloud you name must accept sign-in
+from Prepare boxes. Set the same address on the Live box that takes the venue live: a different one
+is refused.
+
+To offer sign-in in Demo setup too, also set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`. A box installed
+from USB does not offer it in Demo.
+
+Follow the box's certificate guide, then open Setup at the box's own HTTPS address,
+`https://waitron.local` unless you changed `WAITRON_MANAGEMENT_ORIGIN`. After you enter your
+administrator details, you can sign in to Cloud and return to Setup in the same browser tab. Choose
+**Skip** to carry on without Cloud.
 
 ## Building and running the image locally
 

@@ -460,14 +460,13 @@ terminado.
 
 Cuando un servidor pase a ser el principal, abre **Copias de seguridad** y comprueba que cada carpeta de copias esté en este servidor.
 
-## Conectar un servidor de pruebas durante la configuración {#setup-cloud-sign-in}
+## Conectar con Waitron Cloud durante la configuración {#setup-cloud-sign-in}
 
-En un servidor de pruebas preparado para Cloud, introduce primero los datos del administrador
-en **Preparación** o al empezar de cero en un ensayo de **Empezar un restaurante nuevo** en un servidor de
-desarrollo. Luego elige **Iniciar sesión en Waitron Cloud** e inicia sesión o crea una cuenta.
-La configuración se reanuda en el formulario del local, en la misma pestaña. Waitron registra el
-local cuando lo guardas y se reinicia el servidor. Comprueba la conexión en **Sistema → Servicios
-Cloud**.
+Abre la configuración en `https://waitron.local`, no en la dirección IP del servidor. Elige
+**Prepara tu restaurante** e introduce los datos del administrador. Si aparece **Iniciar sesión en
+Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La configuración se reanuda en
+el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
+lo guardes y se reinicie. Comprueba la conexión en **Sistema → Servicios Cloud**.
 
 Si tu cuenta de pruebas de Cloud tiene una sola empresa española, sin NIF ni locales, escribe el
 nombre en **Nombre del local** o la calle y el número en **Dirección (línea 1)**. Elige una sugerencia,
@@ -476,10 +475,11 @@ revisa la dirección y completa los campos que falten. Si el domicilio fiscal es
 puede enviar a Google Maps lo que escribes en estos campos para buscar sugerencias. También puedes
 escribir las direcciones a mano.
 
-En **Preparación**, puedes [elegir Cloud para el correo del personal](email.md#cloud-staff-email) y
-continuar con el servidor de correo en blanco. Si eliges **Omitir** antes de abrir Cloud o importas
-una configuración, escribe las direcciones a mano, introduce tu servidor de correo y conéctate
-más tarde desde **Servicios Cloud**.
+Si el paso del correo ofrece [Cloud para el correo del personal](email.md#cloud-staff-email), elige
+esa opción para continuar con el servidor de correo en blanco. Si no, introduce tu servidor de correo.
+Si no puedes terminar de iniciar sesión, elige **Omitir** y conéctate más tarde desde **Servicios
+Cloud**. Si omites este paso o importas una configuración, escribe las direcciones a mano e introduce
+tu servidor de correo.
 
 Si tu sesión de Cloud caduca o la cierras antes de que se registre el local, termina de
 guardarlo. Luego abre **Sistema → Servicios Cloud**, elige **Iniciar sesión en Waitron Cloud**
@@ -487,7 +487,7 @@ y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
-En un servidor de pruebas preparado para iniciar sesión en Cloud, abre **Sistema → Servicios
+En un servidor en modo Preparación, abre **Sistema → Servicios
 Cloud** y elige **Iniciar sesión en Waitron Cloud**. Usa tu cuenta de Cloud. La misma pestaña
 vuelve al servidor para conectar tu local. Deja esa pestaña abierta. Si la conexión se interrumpe,
 elige **Iniciar sesión en Waitron Cloud** en la misma pestaña. Si la cerraste y Waitron indica que
@@ -509,9 +509,9 @@ el servidor rechaza el cambio. Si Cloud ya lo ha aceptado pero se pierde la resp
 **Comprobar conexión**. **Servicios Cloud** indica qué cartas modificadas quedaron sin publicar.
 Las demás cartas publicadas conservan sus direcciones impresas.
 
-Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** de nuevo.
+Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** o **Iniciar sesión en Waitron Cloud**, la opción que aparezca.
 
-Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción añade el local a Waitron Cloud como un local nuevo.
+Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
 
 Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir usando la demo en el servidor.
 
