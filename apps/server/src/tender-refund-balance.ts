@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   refunds,
   billPayments,
@@ -173,7 +173,12 @@ export async function readRefundableTenders(
     billIds.length === 0
       ? []
       : await tx
-          .select({ id: billPayments.id, applied: billPayments.applied, tip: billPayments.tip })
+          .select({
+            id: billPayments.id,
+            applied: billPayments.applied,
+            tip: billPayments.tip,
+            kept: sql<number>`exists(select 1 from bill_kept_tips k where k.bill_payment_id = bill_payments.id)`,
+          })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
   const providerReturns =
@@ -201,16 +206,28 @@ export async function readRefundableTenders(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );
     const pending = returns.find((refund) => refund.state === "pending");
+    const original = originalBills.find((bill) => bill.id === row.billPaymentId);
+    // The tender excludes earlier refunds but freezes the split before any later Keep.
+    const tipAtRefund = original?.kept
+      ? subtractDecimal(
+          centsToDecimal(original.tip),
+          sumDecimals(
+            priorBill
+              .filter((refund) => refund.billPaymentId === row.billPaymentId)
+              .map((refund) => refund.tipAmount),
+          ),
+        )
+      : row.tipAmount;
     let applied = maximum(
       ZERO,
       subtractDecimal(
-        subtractDecimal(row.amount, row.tipAmount),
+        subtractDecimal(row.amount, tipAtRefund),
         sumDecimals(returns.map((refund) => refund.appliedAmount)),
       ),
     );
     let tip = maximum(
       ZERO,
-      subtractDecimal(row.tipAmount, sumDecimals(returns.map((refund) => refund.tipAmount))),
+      subtractDecimal(tipAtRefund, sumDecimals(returns.map((refund) => refund.tipAmount))),
     );
     let last4: string | null = null;
     let manual = false;
@@ -230,7 +247,7 @@ export async function readRefundableTenders(
           )
           .map((refund) => addDecimal(refund.appliedAmount, refund.tipAmount)),
       );
-      const original = originalBills.find((bill) => bill.id === row.billPaymentId);
+
       const retainedReturns = providerReturnsAlreadyRetained(
         centsToDecimal(payment.amount),
         original,

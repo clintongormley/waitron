@@ -317,6 +317,7 @@ export function renderBillRefunding(view: {
       .needsApproval=${{
         card: refundNeedsApproval(open.payment, false, view.permissions),
         cash: refundNeedsApproval(open.payment, true, view.permissions),
+        tipInCash: refundNeedsApproval(open.payment, true, view.permissions, true),
       }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
@@ -713,8 +714,13 @@ export class BillRefunds {
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.app.billRefunding = sending;
-    if (refundNeedsApproval(open.payment, asked.cashInstead === true, this.actions.permissions))
-      await this.#askRefundApprover(open.id, refundNeed(open.payment, asked.cashInstead === true));
+    const needed = refundNeed(
+      open.payment,
+      asked.cashInstead === true,
+      !isZeroDecimal(decimal(asked.tipAmount)),
+    );
+    if (needed !== undefined && !this.actions.permissions.includes(needed))
+      await this.#askRefundApprover(open.id, needed);
     else await this.#sendRefund(sending);
   }
 

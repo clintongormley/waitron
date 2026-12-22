@@ -39,7 +39,10 @@ export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
 export function refundNeed(
   payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
+  includesTip = false,
 ): RefundRight | undefined {
+  if (includesTip && payment.method === "cash" && payment.refundNeeds?.tipInCash)
+    return payment.refundNeeds.tipInCash;
   return payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
 }
 
@@ -54,8 +57,9 @@ export function refundNeedsApproval(
   payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
   permissions: readonly string[],
+  includesTip = false,
 ): boolean {
-  const needed = refundNeed(payment, cashInstead);
+  const needed = refundNeed(payment, cashInstead, includesTip);
   return needed !== undefined && !permissions.includes(needed);
 }
 

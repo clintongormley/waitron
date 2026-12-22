@@ -250,7 +250,12 @@ function toView(
     ...((payment.method === "card" || payment.method === "cash") &&
     receivedOnEarlierDay !== undefined
       ? {
-          refundNeeds: refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+          refundNeeds: {
+            ...refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+            ...(payment.method === "cash" && compareDecimal(refundable.tip, ZERO) > 0
+              ? { tipInCash: refundNeedsOf("cash", false, receivedOnEarlierDay, true).inCash }
+              : {}),
+          },
         }
       : {}),
     refunds: own.map((refund) => toRefundView(refund, payment.method)),
@@ -272,7 +277,7 @@ function toView(
 }
 /** What is left to refund of a received payment: for an advance, what is left of it; for any other,
  * its amount and tip less every refund of it that has not failed. */
-function refundableOf(
+export function refundableOf(
   payment: PaymentRow,
   own: readonly PaymentRefund[],
   advance: PaymentMoney | undefined,

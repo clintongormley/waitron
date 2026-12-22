@@ -1,3 +1,4 @@
+import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2976,6 +2977,33 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     });
     return { saleId, request, body: await giveBody(saleId, request) };
   }
+
+  it("requires approval to return a cash tip from today's receipt and checks another person's replay", async () => {
+    const b = await tab(FIVE);
+    await seedCashWithTip(venue.db, b.billId, venue.operatorId);
+    const saleId = await pay(b, [{ cash: "24.00" }]);
+    const request = ask("extra", "1.00");
+    expect(await preview(saleId, request, { authority: holding("payment.take") })).toMatchObject({
+      plan: { needs: ["sale.refund"] },
+    });
+    const body = await giveBody(saleId, request);
+    const before = effects();
+    expectRefusedUnwritten(
+      await give(saleId, body, venue.cookie),
+      "authorization.not_permitted",
+      before,
+    );
+    const first = await give(saleId, { ...body, override: supervisor() }, venue.cookie);
+    expect(first.json).toMatchObject({ parts: [{ kind: "extra", state: "completed" }] });
+    const other = await signedInHolding(["payment.take"], "8642");
+    const after = effects();
+    expect(await give(saleId, body, venue.cookie)).toEqual(first);
+    expectRefusedUnwritten(
+      await give(saleId, body, other.cookie),
+      "authorization.not_permitted",
+      after,
+    );
+  });
 
   it("gives a card payment back to the card for a person who only takes payments, with no PIN", async () => {
     const { saleId, request, body } = await cancelledPaellaOnReader();

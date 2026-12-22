@@ -228,7 +228,11 @@ export class TillBillRefundDialog extends LitElement {
     excessOnly?: boolean;
   };
   /** Whether giving back to the card, or in cash, asks an approver's PIN next. */
-  @property({ attribute: false }) needsApproval: { card: boolean; cash: boolean } = {
+  @property({ attribute: false }) needsApproval: {
+    card: boolean;
+    cash: boolean;
+    tipInCash?: boolean;
+  } = {
     card: true,
     cash: true,
   };
@@ -467,6 +471,8 @@ export class TillBillRefundDialog extends LitElement {
 
   #approval(): boolean {
     const cash = this.payment.method !== "card" || this.#cashPayout();
+    if (cash && !this.#part() && compareDecimal(decimal(this.#left().tip), decimal("0")) > 0)
+      return this.needsApproval.tipInCash ?? this.needsApproval.cash;
     return this.needsApproval[cash ? "cash" : "card"];
   }
 

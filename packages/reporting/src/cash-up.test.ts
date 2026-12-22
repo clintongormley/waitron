@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, invoiceSeries, tenders, withTransaction } from "@waitron/db";
+import {
+  billKeptTips,
+  CORE_MIGRATIONS,
+  invoiceSeries,
+  tenders,
+  withTransaction,
+} from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { NodeId, SeriesId } from "@waitron/shared";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedBillPayment,
@@ -329,6 +336,25 @@ describe("computeCashUp — bill payments and their refunds", () => {
     orderNo += 1;
     return (await seedOpenOrder(suite.db, on, orderNo)).orderId;
   }
+
+  it("counts each Keep on its own day without moving the card charge or its original tip", async () => {
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      { workingOrderId: await openBill(), deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", tip: "9.00", state: "received", at: day1Noon },
+    );
+    const ana = await seedPerson(suite.db, { displayName: "Ana" });
+    const ben = await seedPerson(suite.db, { displayName: "Ben" });
+    await suite.db.insert(billKeptTips).values([
+      { billPaymentId, keptBy: ana, keptAt: day1Noon, amount: 500 },
+      { billPaymentId, keptBy: ben, keptAt: day2Noon, amount: 300 },
+    ]);
+    expect(await run()).toMatchObject({ tenderTotal: "19.00", tipTotal: "6.00" });
+    expect(await run({ businessDay: "2026-08-05" })).toMatchObject({
+      tenderTotal: "0.00",
+      tipTotal: "3.00",
+    });
+  });
 
   it("counts a received payment on its own device and day as applied plus tip, never the change", async () => {
     const deviceB = await seedVenueDevice(suite.db);

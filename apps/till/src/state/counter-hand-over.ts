@@ -25,7 +25,10 @@ export class CounterHandOver {
 
   constructor(private readonly actions: HandOverActions) {}
 
-  opened(id: string, ready: boolean): void {
+  question?: string;
+
+  opened(id: string, ready: boolean, ask = false): void {
+    this.question = ready && ask ? id : undefined;
     this.#readyPayment = ready ? { id, session: this.actions.session() } : undefined;
   }
 
@@ -34,6 +37,7 @@ export class CounterHandOver {
   }
 
   clear(): void {
+    this.question = undefined;
     this.#readyPayment = undefined;
   }
 

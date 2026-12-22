@@ -161,10 +161,6 @@ const ACTIONABLE_REFUSALS = new Set([
   "order.dining_locked",
   "bill.not_overpaid",
   "bill.overpaid_changed",
-  "bill.tip_changed",
-  "bill.tip_not_allowed_on_excess",
-  "bill.tip_needs_a_sale",
-  "bill.tip_needs_card",
 ]);
 
 /** A refusal for passing the simplified-invoice limit that names the limit, as the server sends it. */
@@ -224,6 +220,10 @@ function periodRefusal(error: unknown): CounterError | undefined {
   if (code === "menu_period.last_orders") return { code };
   if (code !== "menu_period.not_running") return undefined;
   return { code, ...(typeof menuId === "string" ? { menuId } : {}) };
+}
+
+export function tipOnAdvance(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === "bill.below_advances";
 }
 
 export function counterError(error: unknown, fallback: StringKey): CounterError {

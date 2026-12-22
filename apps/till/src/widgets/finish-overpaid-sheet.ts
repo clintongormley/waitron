@@ -9,7 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { keptAsTip, overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
+import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -65,7 +65,6 @@ interface OverpaidBlock {
   waiting: boolean;
   status: string;
   refund?: () => void;
-  tip?: string;
   keep?: () => void;
 }
 
@@ -81,7 +80,6 @@ export function overpaidSettlementBlock(
             busy: block.busy,
             onGiveBack: block.refund,
             onKeepAsTip: block.keep,
-            tip: block.tip,
           })
         : nothing
     }
@@ -93,9 +91,9 @@ export function finishOverpaidBlocks(
   bills: readonly PartyBill[],
   balances: ReadonlyMap<string, BillBalance | undefined>,
   options: {
-    tipsEnabled: boolean;
+    takesPayment: boolean;
     disabled: boolean;
-    ask: (id: string, excess: string, tip?: string) => () => void;
+    ask: (id: string, excess: string, action: "keep" | "refund") => () => void;
   },
 ): { blocks: OverpaidBlock[]; pending: boolean } {
   let pending = false;
@@ -115,8 +113,6 @@ export function finishOverpaidBlocks(
     if (excess === null) return [];
     const payments = balance === undefined ? [] : liveRefundPayments(balance, waiting !== "");
     const refund = payments.length > 0;
-    const tip =
-      options.tipsEnabled && balance !== undefined ? keptAsTip(balance, excess) : undefined;
     const label = billNumberLabel(bill);
     return [
       {
@@ -129,30 +125,37 @@ export function finishOverpaidBlocks(
         status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
-        refund: refund ? options.ask(id, excess) : undefined,
-        tip,
-        keep: tip === undefined ? undefined : options.ask(id, excess, tip),
+        refund: refund ? options.ask(id, excess, "refund") : undefined,
+        keep:
+          refund &&
+          options.takesPayment &&
+          bill.status !== "settled" &&
+          balance?.status !== "settled"
+            ? options.ask(id, excess, "keep")
+            : undefined,
       },
     ];
   });
   return { blocks, pending };
 }
 
-interface FinishOverpaidSheet {
-  table: string;
-  paid: { label: string; total: string }[];
+type FinishOverpaidSheet = (
+  { table: string; canFinish: boolean; finish: () => void } | { handOverTitle: string }
+) & {
+  paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
   reading: boolean;
-  canFinish: boolean;
   retry?: () => void;
   error: string;
   close: () => void;
-  finish: () => void;
-}
+};
 
 export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
-  const title = fill(t("table.finish_title"), { table: view.table });
+  const title =
+    "handOverTitle" in view
+      ? view.handOverTitle
+      : fill(t("table.finish_title"), { table: view.table });
   const waiting = view.blocks.find((block) => block.waiting);
   const retry = view.retry
     ? html`<wt-button
@@ -168,6 +171,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     modal
     form-layout
     focus-sheet
+    ?data-hand-over-overpaid=${"handOverTitle" in view}
     data-finish-overpaid
     .open=${true}
     .busy=${view.busy}
@@ -178,10 +182,10 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     <h2 class="sheet-title" slot="heading">${title}</h2>
     <div class="finish-overpaid-bills">
       ${view.paid.map(
-        ({ label, total }) =>
+        ({ label, total, kept }) =>
           html`<wt-menu-row
             .label=${`${label} · ${formatMoney(total, currentLocale())}`}
-            .value=${t("table.bill_paid")}
+            .value=${kept === undefined ? t("table.bill_paid") : fill(t("table.kept_as_tip"), { amount: formatMoney(kept, currentLocale()) })}
             check
           ></wt-menu-row>`,
       )}
@@ -206,13 +210,17 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
         @click=${view.close}
         >${t("action.back")}</wt-button
       >
-      <wt-button
-        data-finish-settled
-        variant=${view.canFinish ? "primary" : "secondary"}
-        .disabled=${!view.canFinish}
-        @click=${view.finish}
-        >${t("table.finish")}</wt-button
-      >
+      ${
+        "handOverTitle" in view
+          ? nothing
+          : html`<wt-button
+              data-finish-settled
+              variant=${view.canFinish ? "primary" : "secondary"}
+              .disabled=${!view.canFinish}
+              @click=${view.finish}
+              >${t("table.finish")}</wt-button
+            >`
+      }
     </wt-form-actions>
   </wt-step-sheet>`;
 }

@@ -38,6 +38,7 @@ const EXPECTED = [
   "advance_outcomes",
   "attendance_answers",
   "bill_advances",
+  "bill_kept_tips",
   "booking_advances",
   "copied_bill_answers",
   "declaraciones_responsables",

@@ -17,14 +17,14 @@ export type RefundOf = {
   /** Keyed by hand on the separate card terminal. */
   manual: boolean;
   receivedOnEarlierDay: boolean;
+  includesTip?: boolean;
 };
 
 export type RefundPermission = "payment.take" | "sale.refund";
 
 export function refundPermission(of: RefundOf): RefundPermission {
   return of.manual ||
-    (of.paidBy === "card" && of.payout === "cash") ||
-    (of.payout === "cash" && of.receivedOnEarlierDay)
+    (of.payout === "cash" && (of.paidBy === "card" || of.receivedOnEarlierDay || of.includesTip))
     ? "sale.refund"
     : "payment.take";
 }
@@ -61,15 +61,20 @@ export async function admitsOwnRepeat(
   return ownRepeatAdmitted(await readPersonAuthority(tx, personId), permission);
 }
 
-export type RefundNeeds = { toCard?: RefundPermission; inCash: RefundPermission };
+export type RefundNeeds = {
+  toCard?: RefundPermission;
+  inCash: RefundPermission;
+  tipInCash?: RefundPermission;
+};
 
 /** What each payout of a payment needs; a cash payment has no refund to a card. */
 export function refundNeedsOf(
   paidBy: "card" | "cash",
   manual: boolean,
   receivedOnEarlierDay: boolean,
+  includesTip = false,
 ): RefundNeeds {
   const of = (payout: "card" | "cash") =>
-    refundPermission({ payout, paidBy, manual, receivedOnEarlierDay });
+    refundPermission({ payout, paidBy, manual, receivedOnEarlierDay, includesTip });
   return paidBy === "card" ? { toCard: of("card"), inCash: of("cash") } : { inCash: of("cash") };
 }

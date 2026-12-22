@@ -1424,6 +1424,19 @@ CREATE TABLE `custom_themes` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `custom_themes_name_key_uq` ON `custom_themes` (`name_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `custom_themes_in_use_uq` ON `custom_themes` (`in_use`);--> statement-breakpoint
+CREATE TABLE `bill_kept_tips` (
+	`id` text PRIMARY KEY NOT NULL,
+	`bill_payment_id` text NOT NULL,
+	`amount` integer NOT NULL,
+	`kept_by` text NOT NULL,
+	`kept_at` text NOT NULL,
+	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`kept_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "bill_kept_tips_amount_ck" CHECK("bill_kept_tips"."amount" > 0)
+);
+--> statement-breakpoint
+CREATE INDEX `bill_kept_tips_payment_idx` ON `bill_kept_tips` (`bill_payment_id`);--> statement-breakpoint
+CREATE INDEX `bill_kept_tips_at_idx` ON `bill_kept_tips` (`kept_at`);--> statement-breakpoint
 CREATE TABLE `bill_payments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -3259,8 +3272,11 @@ BEGIN
         AND new.applied + new.tip = old.applied + old.tip
         AND new.tip > old.tip
         AND new.applied >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
-          WHERE bill_payment_id = old.id AND state IN ('pending', 'completed'))
-        AND NOT exists (SELECT 1 FROM tenders WHERE bill_payment_id = old.id)
+          WHERE state IN ('pending', 'completed')
+            AND (bill_payment_id = old.id OR tender_id IN
+              (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
+        AND NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
+          WHERE tenders.bill_payment_id = old.id AND sales.working_order_id IS NOT old.working_order_id)
         AND (SELECT status FROM working_orders WHERE id = old.working_order_id)
           IN ('open', 'placed')))
     AND (new.remaining_after IS old.remaining_after

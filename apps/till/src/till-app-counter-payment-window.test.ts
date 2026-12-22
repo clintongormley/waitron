@@ -6,6 +6,7 @@ import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { pressCashFoot, pressCashKeys } from "../test/cash-pay.js";
+import { refundOffered } from "./state/bill-payment.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -85,6 +86,7 @@ beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
 });
+vi.mock(import("./state/bill-payment.js"), { spy: true });
 afterEach(cleanupWidgets);
 
 async function enterCash(el: TillApp, tendered: string): Promise<void> {
@@ -1293,7 +1295,7 @@ it("a Counter order sent after another order was parked lists its own dishes in 
 async function sentWaitingOrder(
   paid: () => "no" | "pending" | "items" | "whole" | "handed-over",
   overrides: Record<string, unknown> = {},
-  entry?: "waiting" | "new" | "ready" | "moved" | "ready-printed" | "preparing",
+  entry?: "overpaid" | "waiting" | "new" | "ready" | "moved" | "ready-printed" | "preparing",
   smallScreen = false,
   keepsSetMenu = false,
   additions?: { saved: boolean },
@@ -1301,7 +1303,8 @@ async function sentWaitingOrder(
   let id = "placed-order";
   const split = () => paid() === "items" || paid() === "pending";
   const zoneId = entry === undefined ? null : "bar-de-abajo";
-  const ready = entry === "ready" || entry === "moved" || entry === "ready-printed";
+  const overpaid = entry === "overpaid";
+  const ready = overpaid || entry === "ready" || entry === "moved" || entry === "ready-printed";
   const beerProduct = {
     ...product,
     id: "beer",
@@ -1366,7 +1369,7 @@ async function sentWaitingOrder(
       return [
         row({ total: "40.00", counts: { ordered: 3, unsent: 1, held: 0, waiting: 2, ready: 0 } }),
       ];
-    if (now === "no") return entry === "moved" ? [] : [row({})];
+    if (now === "no") return overpaid || entry === "moved" ? [] : [row({})];
     return [
       row({ total: "5.00", counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 } }),
       row({
@@ -1399,20 +1402,20 @@ async function sentWaitingOrder(
       edit: { editorVersion: 2, draftId: null, draftRevision: null, billId: id },
     })),
     listCounterWaiting: vi.fn(async () => waiting()),
-    ...(entry === "moved"
+    ...(overpaid || entry === "moved"
       ? {
           listWorkingOrders: vi.fn(async () =>
             paid() === "no"
               ? [
                   {
-                    ...row({}),
+                    ...row(overpaid ? { status: undefined, label: "Ana" } : {}),
                     partyId: null,
                     billNumber: null,
                     billName: null,
                     sentAt: "2026-11-10T10:01:00Z",
                     signals: [],
-                    outstanding: "35.00",
-                    hasPayments: false,
+                    outstanding: overpaid ? "-5.00" : "35.00",
+                    hasPayments: overpaid,
                   },
                 ]
               : [],
@@ -1475,17 +1478,22 @@ async function sentWaitingOrder(
         ? balanceOf({ workingOrderId: id, status: "placed", total: "5.00", outstanding: "5.00" })
         : balanceOf({
             workingOrderId: id,
-            status: entry === "moved" ? "open" : "placed",
+            status: overpaid || entry === "moved" ? "open" : "placed",
             total: "35.00",
             outstanding: "35.00",
           }),
     ),
     ...overrides,
   });
-  if (entry === "new" || entry === "moved") api.retrieveWorkingOrder = api.retrievePlacedOrder;
+  if (overpaid || entry === "new" || entry === "moved")
+    api.retrieveWorkingOrder = api.retrievePlacedOrder;
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await flush(el);
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  emit(lock(el), "logged-in", {
+    personId: "p1",
+    displayName: "Alex",
+    permissions: overpaid ? ["payment.take"] : [],
+  });
   await flush(el);
   if (entry !== undefined) {
     expect(el.shadowRoot!.querySelector("till-floor-screen")?.checkVisibility()).toBe(true);
@@ -1511,12 +1519,14 @@ async function sentWaitingOrder(
         name: additions?.saved ? /No\. 7.*not paid.*not sent/i : /^No\. 7.*not paid$/i,
       })
       .click();
+  } else if (overpaid) {
+    await page.getByRole("button", { name: "Handed over #7" }).click({ timeout: 2000 });
   } else if (ready) {
     await page.getByRole("button", { name: /^Pay .+ #7$/ }).click();
   } else emit(counter, "pay-waiting-order", { id });
   await flush(el, 6);
   counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  if (additions || entry === "ready-printed") return { el, api };
+  if (overpaid || additions || entry === "ready-printed") return { el, api };
   if (entry !== "moved") {
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
@@ -1526,6 +1536,78 @@ async function sentWaitingOrder(
   await flush(el);
   return { el, api };
 }
+
+it("hides Keep at Handed over for a closed overpaid order even when Refund is available", async () => {
+  const offer = vi.mocked(refundOffered).mockReturnValue(true);
+  onTestFinished(() => {
+    offer.mockReset();
+  });
+  const { el, api } = await sentWaitingOrder(
+    () => "no",
+    {
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: "placed-order",
+          status: "settled",
+          total: "35.00",
+          received: "40.00",
+          outstanding: "0.00",
+          overpaid: "5.00",
+          payments: [paymentOf({ applied: "40.00" })],
+        }),
+      ),
+    },
+    "overpaid",
+  );
+  expect(api.getBillBalance).toHaveBeenCalledWith("placed-order", expect.anything());
+  const sheet = el.shadowRoot!.querySelector("[data-hand-over-overpaid]");
+  expect(sheet).toBeVisible();
+  expect(sheet!.querySelector("[data-give-back]")).toBeVisible();
+  expect(sheet!.querySelector("[data-keep-as-tip]")).toBeNull();
+});
+
+it("asks about the excess before handing over an overpaid Ready order", async () => {
+  let state: "no" | "whole" | "handed-over" = "no";
+  const workingOrderId = "placed-order";
+  const { el, api } = await sentWaitingOrder(
+    () => state,
+    {
+      getBillBalance: vi.fn(async () =>
+        balanceOf({
+          workingOrderId,
+          status: "open",
+          total: "35.00",
+          received: "40.00",
+          outstanding: "0.00",
+          overpaid: "5.00",
+          payments: [paymentOf({ applied: "40.00" })],
+        }),
+      ),
+      keepOverpaidAsTip: vi.fn(async () => {
+        state = "whole";
+        return balanceOf({ workingOrderId, status: "settled", tips: "5.00" });
+      }),
+      markCollected: vi.fn(async () => {
+        state = "handed-over";
+      }),
+    },
+    "overpaid",
+  );
+  const sheet = el.shadowRoot!.querySelector("[data-hand-over-overpaid]")!;
+  expect(sheet.querySelector("h2")?.textContent).toBe("Hand over Ana’s order");
+  expect(sheet.textContent).toContain("This order is overpaid");
+  expect(sheet.querySelector("[data-give-back]")).not.toBeNull();
+  expect(api.markCollected).not.toHaveBeenCalled();
+  sheet.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+  await expect.poll(() => state).toBe("handed-over");
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledWith(
+    workingOrderId,
+    expect.any(String),
+    { overpaid: "5.00" },
+    expect.anything(),
+  );
+  expect(api.markCollected).toHaveBeenCalledOnce();
+});
 
 it.each(["ready", "moved"] as const)(
   "hands over the %s order after taking its full payment",

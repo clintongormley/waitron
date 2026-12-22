@@ -1201,10 +1201,9 @@ compte d’esta taula per pagar.** damunt del peu. **Cobra** posa en pantalla un
 perquè en pugues cobrar el pagament. **Imprimix el compte**, quan apareix, posa eixe compte en
 pantalla i l’imprimix, o mostra els plats que encara no s’han servit.
 
-Si un compte s’ha pagat de més, resol-ho en la finestra **Tanca la taula**. Tria **Fes una
-devolució**, o **Conserva com a propina** quan aparega. **Conserva com a propina** mostra quant poden
-admetre els pagaments amb targeta. Retorna l’excés que quede. Quan cada compte estiga resolt, torna a
-triar **Tanca la taula**.
+Si has cobrat de més en un compte, tria **Fes una devolució** o **Conserva com a propina** a **Tanca la taula**.
+Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
+Quan cada compte estiga resolt, torna a triar **Tanca la taula**.
 
 Si un client se’n va sense pagar, o els clients se’n van abans que se servisca res, selecciona el
 seu compte, obri **⋮** i tria **Tanca sense cobrar**. Mostra els plats del compte en tres grups, amb
@@ -1787,7 +1786,9 @@ treballant com sempre.
 
 Tria un taulell pel nom en el selector de zones de **Taules**. També pots guardar un taulell com la
 zona que **S’obri primer**. En **A punt per lliurar**, toca **Lliurada** quan un client recull una
-comanda cobrada. Per a cobrar i lliurar una comanda pendent de cobrar en un sol pas, toca **Cobra** i
+comanda cobrada.
+Si el compte continua obert i el client ha pagat de més, tria **Fes una devolució** o **Conserva com a propina** per a la diferència.
+Per a cobrar i lliurar una comanda pendent de cobrar en un sol pas, toca **Cobra** i
 cobra l’import complet. Toca una comanda en **En preparació** per a vore la llista completa de plats i
 les accions disponibles, o per a cobrar-la abans.
 Quan el client ja ha pagat, encara pots obrir la comanda i fer servir **⋮** per a afegir una **Nota de
@@ -1980,9 +1981,9 @@ Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar
 Si un canvi rebutjat en el compte obri **Devolució** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
 et tornen a **Cobra**. Torna arrere una altra vegada per a tornar al compte.
 Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Devolució** amb **Cancel·la** o Esc.
-Si el local accepta propines, **Conserva 5,00 € com a propina** conserva l’excés com a propina en els
-pagaments amb targeta del compte. Només oferix el que estos pagaments poden absorbir, i no apareix en
-un compte cobrat només en efectiu: retorna la resta.
+Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **Conserva 5,00 € com a propina**.
+Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
+Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 
 Quan veges la confirmació de la devolució en un compte de 0,00 €, tria **Efectiu** o **Targeta** i
 **Confirma el cobrament** per 0,00 € per a tancar-lo.

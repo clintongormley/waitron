@@ -7,18 +7,17 @@ import {
   formatMoney,
   isZeroDecimal,
   subtractDecimal,
-  sumDecimals,
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount, refundableOf } from "../state/bill-payment.js";
+import { cancelledRefundAmount } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { countedPaid } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
+import { liveRefundPayments, liveRefundRefusal } from "./till-bill-refund.js";
 
 /** The embedded tender uses the bill's stored total so it never reprices sent dishes. */
 export class TabPayStore extends WorkingOrderStore {
@@ -68,12 +67,10 @@ interface BillOrderTotals {
   /** Null while the box prices the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
   refundOutcome?: string;
-  closeLabel?: string;
-  tipsEnabled: boolean;
+  takesPayment: boolean;
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
-  /** `tip` is what Keep as tip showed it would keep of `excess`. */
-  onKeepAsTip: (excess: string, tip: string) => void;
+  onKeepAsTip: (excess: string) => void;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -151,18 +148,10 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const tip =
-    excess !== null && notice.tipsEnabled && !refundPending
-      ? keptAsTip(balance, excess)
+  const keep =
+    notice.takesPayment && balance.status !== "settled" && !refundPending
+      ? notice.onKeepAsTip
       : undefined;
-  const closes =
-    notice.closeLabel !== undefined &&
-    !notice.busy &&
-    excess !== null &&
-    tip !== undefined &&
-    compareDecimal(tip, decimal(excess)) === 0 &&
-    first !== undefined &&
-    refundSuggested(balance, first) === excess;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
@@ -186,12 +175,10 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   displayAmount: full,
                   busy: notice.busy || refundPending,
                   onGiveBack: notice.onGiveBack,
-                  onKeepAsTip: notice.onKeepAsTip,
-                  tip,
+                  onKeepAsTip: keep,
                 })
           }
-          ${reason ? html`<p role="status">${reason}</p>` : nothing}
-          ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
+          ${reason ? html`<p role="status">${reason}</p>` : nothing}`
         : nothing
     }
     ${history}
@@ -204,35 +191,17 @@ export function retryBillBalance(retry: () => void): TemplateResult {
   </div>`;
 }
 
-/** Up to `excess`, what the received card payments that paid no advance have left of their applied
- * money after their completed refunds. */
-export function keptAsTip(balance: BillBalance, excess: string): Decimal | undefined {
-  if (isZeroDecimal(decimal(balance.total))) return undefined;
-  const held = sumDecimals([
-    decimal("0"),
-    ...balance.payments
-      .filter(
-        (payment) =>
-          payment.method === "card" && payment.state === "received" && payment.hasTicket !== true,
-      )
-      .map((payment) => decimal(refundableOf(payment).applied)),
-  ]);
-  if (isZeroDecimal(held)) return undefined;
-  return compareDecimal(held, decimal(excess)) < 0 ? held : decimal(excess);
-}
-
 export function overpaidActions(
   excess: string,
   actions: {
     busy: boolean;
     displayAmount?: string;
     onGiveBack?: (excess: string) => void;
-    onKeepAsTip?: (excess: string, tip: string) => void;
-    tip?: string;
+    onKeepAsTip?: (excess: string) => void;
   },
 ): TemplateResult {
   const amount = formatMoney(decimal(actions.displayAmount ?? excess), currentLocale());
-  const { onKeepAsTip, tip } = actions;
+  const { onKeepAsTip } = actions;
   return html`<div class="bill-money-actions">
     ${
       actions.onGiveBack === undefined
@@ -247,14 +216,14 @@ export function overpaidActions(
           >`
     }
     ${
-      onKeepAsTip !== undefined && tip !== undefined
+      onKeepAsTip !== undefined
         ? html`<wt-button
             variant="secondary"
             size="md"
             data-keep-as-tip
             ?disabled=${actions.busy}
-            @click=${() => onKeepAsTip(excess, tip)}
-            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(tip), currentLocale()) })}</wt-button
+            @click=${() => onKeepAsTip(excess)}
+            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(excess), currentLocale()) })}</wt-button
           >`
         : nothing
     }

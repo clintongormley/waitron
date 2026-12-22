@@ -1158,37 +1158,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "L’import pagat de més ha canviat.",
     "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
   },
-  "bill.tip_changed": {
-    en: "What this bill's card payments can keep as a tip has changed.",
-    es: "Lo que los pagos con tarjeta de esta cuenta pueden dejar de propina ha cambiado.",
-    "ca-ES":
-      "Ha canviat l’import que els pagaments amb targeta del compte poden deixar de propina.",
-    "gl-ES": "Cambiou a propina que se pode conservar dos pagamentos con tarxeta desta conta.",
-  },
   "bill.overpaid": {
     en: "This bill has been paid more than it comes to.",
     es: "Esta cuenta se ha pagado de más.",
     "ca-ES": "S’ha pagat més que el total del compte.",
     "gl-ES": "Nesta conta pagouse de máis.",
-  },
-  "bill.tip_needs_a_sale": {
-    en: "This bill comes to nothing, so there is no sale to tip on.",
-    es: "Esta cuenta no suma nada, así que no hay venta en la que dejar propina.",
-    "ca-ES": "El compte suma zero i no hi ha cap venda a la qual afegir una propina.",
-    "gl-ES": "O total desta conta é cero. Non hai venda á que engadir unha propina.",
-  },
-  "bill.tip_needs_card": {
-    en: "This bill has no card payment that can take a tip.",
-    es: "Esta cuenta no tiene ningún pago con tarjeta que pueda llevar propina.",
-    "ca-ES": "El compte no té cap pagament amb targeta que admeti una propina.",
-    "ca-ES-valencia": "El compte no té cap pagament amb targeta que admeta una propina.",
-    "gl-ES": "Esta conta non ten ningún pagamento con tarxeta que admita propina.",
-  },
-  "bill.tip_not_allowed_on_excess": {
-    en: "This venue does not take tips.",
-    es: "Este local no acepta propinas.",
-    "ca-ES": "L’establiment no accepta propines.",
-    "gl-ES": "Este local non acepta propinas.",
   },
   "bill.left_unpaid": {
     en: "This bill was recorded as left unpaid: its guests have gone",

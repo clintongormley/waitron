@@ -245,6 +245,7 @@ async function readRefundSubject(
           payment.method === "cash" ? "cash" : "card",
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
+          decimalToCents(decimal(req.tipAmount)) > 0,
         )[cashInstead || payment.method === "cash" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission };
 }

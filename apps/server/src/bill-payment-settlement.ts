@@ -1,6 +1,6 @@
 import { type SettleSaleTender, recordSale, settleSale } from "@waitron/core";
 import { type Transaction, workingOrders, appendDrawerEntry, billPayments } from "@waitron/db";
-import { payments as providerPayments, findPaymentByBillPayment } from "@waitron/payments";
+import { findPaymentByBillPayment } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import {
   AppError,
@@ -16,7 +16,7 @@ import {
   isAppError,
   diskFullIn,
 } from "@waitron/shared";
-import { inArray, eq, and, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
@@ -67,10 +67,11 @@ import {
 } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { storedDeviceOrigin } from "./request-config.js";
-import { CARD_TIMING_COLUMNS, cardSaleMoment, earlier } from "./sale-day.js";
+import { latestAcceptance, earlier } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
 import {
+  hasStoredLines,
   priceStoredOrderForIssuance,
   readInvoiceNumber,
   toVatBreakdown,
@@ -95,37 +96,6 @@ import { settleReopenedBill } from "./reopened-bill-settle.js";
 import { closeReopenedSourcesFirst } from "./bill-reopen-close.js";
 import "./errors.js";
 
-/** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
- * a cash payment's, or a card's with no settled card row, when its own row was written; undefined
- * for none, which files the issue date alone. The caller passes only payments that still hold
- * money: one given back in full paid for nothing, so its later acceptance would move the sale off
- * the day it happened. */
-async function latestAcceptance(
-  tx: Transaction,
-  received: readonly PaymentRow[],
-): Promise<string | undefined> {
-  const cards = await tx
-    .select({
-      billPaymentId: providerPayments.billPaymentId,
-      ...CARD_TIMING_COLUMNS,
-    })
-    .from(providerPayments)
-    .where(
-      inArray(
-        providerPayments.billPaymentId,
-        received.map((row) => row.id),
-      ),
-    );
-  return received
-    .map((row) => {
-      const card = cards.find((candidate) => candidate.billPaymentId === row.id);
-      return (card === undefined ? null : cardSaleMoment(card)) ?? row.createdAt;
-    })
-    .reduce<string | undefined>(
-      (latest, at) => (latest === undefined || at > latest ? at : latest),
-      undefined,
-    );
-}
 /** {@link latestAcceptance} of the payments of bill `billId` its invoice is settled with
  * ({@link settlingPayments}). */
 export async function latestHeldAcceptance(
@@ -204,6 +174,7 @@ type IssueOptions = {
    * also files a product taken off sale. */
   unattended?: true;
   closeZero?: boolean;
+  keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
    * bill, its party's bill request is then cleared once nothing of the family is left to pay. */
@@ -271,10 +242,7 @@ interface ReadyBill {
 async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
-  options: Pick<
-    IssueOptions,
-    "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal" | "refundCompletedAt"
-  >,
+  options: IssueOptions,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -331,10 +299,11 @@ async function readyToIssue(
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (order.cancelled && !zero) return unpaid;
-  if (zero && options.closeZero !== true && !advancesPaidAll && !issuedAfterRefund && !cancelled)
-    return unpaid;
+  if (zero && options.keptAt === undefined) {
+    if (!options.closeZero && !advancesPaidAll && !issuedAfterRefund && !cancelled) return unpaid;
+    if ((!issuedAfterRefund || cancelled) && held.some(receivedHoldsMoney)) return unpaid;
+  }
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
-  if (zero && (!issuedAfterRefund || cancelled) && held.some(receivedHoldsMoney)) return unpaid;
   // An advance's open correction could still file a corrective the invoice would not take off.
   // Money already moved cannot be refused: the invoice waits, and closing or discarding that
   // correction issues it if the bill is still paid off (`issueAdvanceBill` in invoice-corrections.ts).
@@ -475,6 +444,25 @@ async function issueOrSettleWhenFullyPaid(
       ? await readBillTicket(deps.backend, tx, cfg, workingOrderId)
       : ticket;
     return { invoice, figures };
+  }
+
+  if (
+    zero &&
+    options.keptAt !== undefined &&
+    !crediting &&
+    !(await hasStoredLines(tx, workingOrderId))
+  ) {
+    await tx
+      .update(workingOrders)
+      .set({ status: "settled", unplaced: false, settledAt: options.keptAt })
+      .where(eq(workingOrders.id, workingOrderId));
+    await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
+    await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
+      at: options.keptAt,
+      paid,
+      paidInFull: true,
+    });
+    return { invoice: null, figures };
   }
 
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {
@@ -651,6 +639,7 @@ export async function issueIfFullyPaid(
     | "moneyMoved"
     | "paymentUnderWay"
     | "unattended"
+    | "keptAt"
     | "closeZero"
     | "datedByLatestAcceptance"
     | "mealEndedBy"

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import {
   bigCount,
   count,
@@ -31,7 +31,7 @@ export const billPaymentState = enumType(["pending", "received", "failed", "decl
  *
  * Its state moves only pending → received, pending → failed, and received → declined while no
  * tender names it. Applied money and tip change only as a pending card payment becomes received,
- * or when a received payment that no tender names, on an open or placed bill, moves money from
+ * or when a received payment on an open or placed bill, tendered only on that bill, moves money from
  * applied to tip, keeping their sum and leaving applied at least what its pending and completed
  * refunds give back of it. Its bill changes only when a received payment moves from an abandoned
  * bill to the bill reopened from it, while the only tender naming it, if any, is on the sale of the
@@ -134,5 +134,32 @@ export const billPayments = table(
       "bill_payments_attestation_ck",
       sql`(${t.attestedBy} is null) = (${t.attestationNote} is null) and (${t.attestedBy} is null or (${t.state} <> 'pending' and coalesce(length(trim(${t.attestationNote})), 0) > 0))`,
     ),
+  ],
+);
+
+// A reopened bill can yield another tip from the same payment on a different business day.
+export const billKeptTips = table(
+  "bill_kept_tips",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    billPaymentId: id("bill_payment_id").notNull(),
+    amount: money("amount").notNull(),
+    keptBy: id("kept_by").notNull(),
+    keptAt: tsString("kept_at").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.billPaymentId],
+      foreignColumns: [billPayments.id],
+      name: "bill_kept_tips_payment_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.keptBy],
+      foreignColumns: [persons.id],
+      name: "bill_kept_tips_keeper_fk",
+    }).onDelete("restrict"),
+    check("bill_kept_tips_amount_ck", sql`${t.amount} > 0`),
+    index("bill_kept_tips_payment_idx").on(t.billPaymentId),
+    index("bill_kept_tips_at_idx").on(t.keptAt),
   ],
 );

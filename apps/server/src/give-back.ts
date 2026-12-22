@@ -429,6 +429,7 @@ export async function giveBack(
       tx,
       ask.request,
       manual,
+      rows.some((row) => row.tipAmount > 0),
       rows.flatMap((row) => (row.tenderId === null ? [] : [row.tenderId])),
       new Date(Math.min(...written.map((row) => Date.parse(row.createdAt)))),
     );

@@ -35,7 +35,14 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
   // `original_sale_id` is the bill's own sale. The unary `+`
   // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
-  return sql`((select coalesce(sum(kt.amount - kt.tip_amount), 0) from tenders kt
+  // A tender freezes the tip at settlement. For a later Keep, use the payment,
+  // whose applied amount still includes refunds made before settlement.
+  return sql`((select coalesce(sum(case when exists (
+        select 1 from bill_kept_tips k where k.bill_payment_id = kt.bill_payment_id)
+      then (select bp.applied - coalesce((select sum(br.applied_amount) from refunds br
+        where br.bill_payment_id = bp.id and +br.state = 'completed'), 0)
+        from bill_payments bp where bp.id = kt.bill_payment_id)
+      else kt.amount - kt.tip_amount end), 0) from tenders kt
       where kt.sale_id = ${sale})
     - (select coalesce(sum(tr.applied_amount), 0) from invoice_corrections ic
       join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id

@@ -198,6 +198,9 @@ export const catalanKitchen = {
   "station_today.unfinished_many": "{count} plats pendents",
   "station_today.unfinished_one": "1 plat pendent",
   "waiting.hand_over": "Lliurada",
+  "waiting.hand_over_title": "Lliura la comanda {order}",
+  "waiting.hand_over_named": "Lliura la comanda de {order}",
+  "waiting.overpaid": "En aquesta comanda s’han pagat {amount} de més.",
   "waiting.hand_over_error": "No s’ha pogut lliurar la comanda.",
   "waiting.move_station": "Mou…",
   "waiting.note": "Nota",
@@ -206,6 +209,7 @@ export const catalanKitchen = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianKitchen = {
+  "waiting.overpaid": "En esta comanda s’han pagat {amount} de més.",
   "counter_check.remove": "Trau estos {n}",
   "counter_check.dining": "Per a menjar ací o per a emportar?",
   "counter_check.slip": "S’imprimix un número per al client.",
@@ -472,6 +476,9 @@ export const galicianKitchen = {
   "station_today.unfinished_many": "{count} pratos pendentes",
   "station_today.unfinished_one": "1 prato pendente",
   "waiting.hand_over": "Entregado",
+  "waiting.hand_over_title": "Entregar o pedido {order}",
+  "waiting.hand_over_named": "Entregar o pedido de {order}",
+  "waiting.overpaid": "Neste pedido pagáronse {amount} de máis.",
   "waiting.hand_over_error": "Non se puido entregar o pedido.",
   "waiting.move_station": "Move…",
   "waiting.note": "Nota",

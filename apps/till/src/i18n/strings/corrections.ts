@@ -250,14 +250,14 @@ export const catalanCorrections = {
   "give_back.uw_unknown_end": "El servidor no ha respost i no se sap si s’ha tancat la devolució.",
   "bill_refund.title": "Retorna un pagament",
   "bill_refund.no_eligible_payment": "No es pot retornar cap pagament d’aquest compte.",
+  "bill_refund.tip_on_advance":
+    "Una part de l’import pagat de més té un tiquet propi i no es pot deixar de propina.",
   "bill_refund.excess_on_advance": "L’import de més es va pagar a compte.",
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més a {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Retorna un altre pagament",
   "bill_refund.card_digits": "Targeta acabada en {last4}",
   "bill_refund.close": "Tanca la devolució",
-  "bill_refund.closes":
-    "Amb qualsevol de les dues opcions, {bill} es tanca amb un total de {total}.",
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",
   "bill_refund.payment_time": "Pagament de {amount} · {time}",

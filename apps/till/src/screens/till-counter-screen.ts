@@ -676,15 +676,11 @@ export class TillCounterScreen extends LitElement {
       sentBalance: sent,
       balance: balance ?? null,
       draftTotal,
-      closeLabel:
-        !this.orderInFlight && !this.payHeld && this.stage === "order"
-          ? t("bill_refund.counter_order")
-          : undefined,
       refundOutcome: this.refundOutcome,
-      tipsEnabled: this.keepsTips,
+      takesPayment: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
-      onKeepAsTip: (overpaid, tip) => this.#emit("counter-keep-as-tip", { overpaid, tip }),
+      onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
     });
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =

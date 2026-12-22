@@ -291,3 +291,24 @@ export function billRefundFields(
     providerPaymentRef: connected ? payment.paymentRef : null,
   };
 }
+
+export async function seedCashWithTip(db: Database, billId: string, requestedBy: string) {
+  const [payment] = await db
+    .insert(billPayments)
+    .values({
+      workingOrderId: billId,
+      submissionId: randomUUID(),
+      fingerprint: "cash with tip",
+      kind: "contribution",
+      method: "cash",
+      applied: 1000,
+      tip: 100,
+      tendered: 1100,
+      state: "received",
+      receivedAt: new Date().toISOString(),
+      requestedBy,
+      source: "operator_script",
+    })
+    .returning();
+  return payment!.id;
+}
