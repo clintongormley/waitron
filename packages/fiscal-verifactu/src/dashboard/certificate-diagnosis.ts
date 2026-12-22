@@ -28,6 +28,9 @@ export class AeatCertificateDiagnosis extends LitElement {
     baseStyles,
     formMessageStyles,
     css`
+      .form-message {
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
+      }
       .body,
       section {
         display: grid;
@@ -169,6 +172,7 @@ export class AeatCertificateDiagnosis extends LitElement {
     const result = this.#controller?.view.result;
     if (!result) return;
     const generation = this.permissionContinuation?.snapshot().accountGeneration;
+    this.copyOutcome = undefined;
     try {
       await navigator.clipboard.writeText(copyCertificateDiagnosis(result));
       if (

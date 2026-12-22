@@ -614,6 +614,7 @@ describe("vf-fiscal-filing-screen", () => {
     const { screen } = await mount(vi.fn(answer));
     expect(text(screen, "[data-test=warnings]")).toBe("Warnings No open warnings.");
     const message = screen.shadowRoot!.querySelector("[data-test=warnings] [role=status]");
+    expect(message?.parentElement?.localName).toBe("wt-card");
     expect(message?.textContent).toBe("No open warnings.");
     expect(getComputedStyle(message!).textAlign).toBe("center");
     expect(screen.shadowRoot!.querySelectorAll("[data-test=warnings] li")).toHaveLength(0);
