@@ -1,5 +1,7 @@
+import { html } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { createLabelComparator, foldForSearch, textSearch } from "@waitron/shared";
+import { encodePathSegment } from "@waitron/ui";
 import {
   visibleRoutingRows as routingRows,
   cellKey,
@@ -7,6 +9,8 @@ import {
   selectionRulesFromModel,
   selectRoutingCell,
   targetKey,
+  zoneKey,
+  type CellAddress,
   type GridRow,
   type RouteTarget,
   type RoutingModel,
@@ -15,8 +19,9 @@ import {
   type RoutingSelectionRules,
   type SelectedCell,
 } from "../routing.js";
-import type { PeriodLine, RoutingModelCell } from "../routing-types.js";
+import { DEFAULT_ROUTE_ADDRESS, type PeriodLine, type RoutingModelCell } from "../routing-types.js";
 import { format } from "./hours-view.js";
+import { t } from "./strings.js";
 
 export function visibleRoutingRows(model: RoutingModel, expanded: ReadonlySet<string>): GridRow[] {
   return routingRows(model, expanded, createLabelComparator(currentLocale()));
@@ -100,6 +105,41 @@ export function rowInModel(model: RoutingModel, row: RoutingRow): boolean {
       );
     }
   }
+}
+
+/** The word that names a cell in the page's address. */
+export function routeCellWord(address: CellAddress): string {
+  const key = cellKey(address);
+  return key === cellKey(DEFAULT_ROUTE_ADDRESS) ? "default" : key;
+}
+
+export function routeCellPath(address: CellAddress): string {
+  return `/prep-stations/view/routing/cell/${encodePathSegment(routeCellWord(address))}`;
+}
+
+/** The cell a word names; undefined when the grid has no such row or zone. */
+export function routeCellAt(model: RoutingModel, word: string): CellAddress | undefined {
+  if (word === "default") return DEFAULT_ROUTE_ADDRESS;
+  const rows: RoutingRow[] = [
+    { kind: "all" },
+    { kind: "no_category" },
+    ...model.categories.map(({ id }) => ({ kind: "category", categoryId: id }) as const),
+    ...model.products.map(({ id }) => ({ kind: "product", productId: id }) as const),
+  ];
+  const zones = [null, ...model.zones.map(({ id }) => id)];
+  const split = word.lastIndexOf("|");
+  const row = rows.find((candidate) => rowKey(candidate) === word.slice(0, split));
+  const zoneId = zones.find((id) => zoneKey(id) === word.slice(split + 1));
+  return row === undefined || zoneId === undefined || !rowInModel(model, row)
+    ? undefined
+    : { row, zoneId };
+}
+
+/** A link opens on Enter alone; a cell also opens on Space, as a button does. */
+export function pressLinkOnSpace(event: KeyboardEvent): void {
+  if (event.key !== " " || !(event.target instanceof HTMLAnchorElement)) return;
+  event.preventDefault();
+  event.target.click();
 }
 
 export interface PeriodLineText {
@@ -492,4 +532,27 @@ export function routingSearch(
     });
     return { rows, count: match.filter(Boolean).length, open: opened };
   };
+}
+
+/** The periods the Period field offers: those of an active department, in the model's order. */
+export function offeredPeriods(model: RoutingModel): RoutingModel["periods"] {
+  return model.periods.filter((period) => period.departmentInactive !== true);
+}
+
+export function matchCount(count: number): string {
+  if (count === 0) return t("routing.matches_none");
+  if (count === 1) return t("routing.matches_one");
+  return format("routing.matches_many", { count: String(count) });
+}
+
+export function highlighted(name: string, ranges: readonly MatchRange[]) {
+  if (ranges.length === 0) return name;
+  const parts = [];
+  let at = 0;
+  for (const { start, end } of ranges) {
+    parts.push(name.slice(at, start), html`<mark>${name.slice(start, end)}</mark>`);
+    at = end;
+  }
+  parts.push(name.slice(at));
+  return parts;
 }

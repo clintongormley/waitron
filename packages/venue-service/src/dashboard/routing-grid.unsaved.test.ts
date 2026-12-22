@@ -150,13 +150,13 @@ const editorOf = (screen: PrepStationsScreen) =>
 async function shown(screen: PrepStationsScreen, row: string, zone: string) {
   await screen.updateComplete;
   await grid(screen).updateComplete;
-  return cellOf(screen, row, zone).querySelector<HTMLElement>('button[data-test="routing-cell"]')!
+  return cellOf(screen, row, zone).querySelector<HTMLElement>('a[data-test="routing-cell"]')!
     .dataset.target;
 }
 /** Opens the cell's editor, picks `label` for any other time and saves. */
 async function choose(screen: PrepStationsScreen, row: string, zone: string, label: string) {
   await grid(screen).updateComplete;
-  cellOf(screen, row, zone).querySelector<HTMLElement>('button[data-test="routing-cell"]')!.click();
+  cellOf(screen, row, zone).querySelector<HTMLElement>('a[data-test="routing-cell"]')!.click();
   await grid(screen).updateComplete;
   const editor = editorOf(screen)!;
   await editor.updateComplete;

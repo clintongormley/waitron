@@ -14,6 +14,7 @@ import {
   type RoutingRow,
   type RoutingSelectionRules,
 } from "../routing.js";
+import { DEFAULT_CELL_PATH } from "./station-delete-copy.js";
 import {
   blankZoneCell,
   cellPeriodLines,
@@ -22,6 +23,9 @@ import {
   expandCategory,
   matchRanges,
   pruneExpanded,
+  routeCellAt,
+  routeCellPath,
+  routeCellWord,
   rowInModel,
   routingSearch,
   searchRows,
@@ -869,6 +873,36 @@ describe("rowInModel", () => {
     expect(rowInModel(models[2]!, { kind: "no_category" })).toBe(true);
     expect(rowInModel(models[5]!, { kind: "no_category" })).toBe(true);
     expect(rowInModel(models[4]!, { kind: "no_category" })).toBe(false);
+  });
+});
+
+describe("a cell's address", () => {
+  const routing = model(
+    [folder("drinks"), folder("a/b", "drinks")],
+    [item("cola", "drinks"), item("x", null)],
+  );
+
+  it("finds the same cell again, `default` finds All categories × Every zone, and an unknown row or zone finds nothing", () => {
+    const addresses = visibleRoutingRows(routing, expandAll(routing)).flatMap(({ row }) =>
+      [null, "terrace"].map((zoneId) => ({ row, zoneId })),
+    );
+    expect(addresses).toHaveLength(12);
+    const words = addresses.map(routeCellWord);
+    expect(new Set(words).size).toBe(12);
+    expect(words.map((word) => routeCellAt(routing, word))).toEqual(addresses);
+    expect(routeCellAt(routing, "default")).toEqual({ row: { kind: "all" }, zoneId: null });
+    for (const word of ["c:gone|every", "p:gone|terrace", "c:drinks|gone", "every", ""])
+      expect(routeCellAt(routing, word), word).toBeUndefined();
+    const categorised = { ...routing, products: [item("cola", "drinks")] };
+    expect(routeCellAt(categorised, "no_category|every")).toBeUndefined();
+  });
+
+  it("is a path under Routes, with the row and zone encoded", () => {
+    expect(routeCellPath({ row: { kind: "all" }, zoneId: null })).toBe(DEFAULT_CELL_PATH);
+    expect(DEFAULT_CELL_PATH).toBe("/prep-stations/view/routing/cell/default");
+    expect(routeCellPath({ row: { kind: "category", categoryId: "a/b" }, zoneId: "terrace" })).toBe(
+      "/prep-stations/view/routing/cell/c%3Aa%2Fb%7Cterrace",
+    );
   });
 });
 

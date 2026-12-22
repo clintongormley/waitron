@@ -69,6 +69,25 @@ it("keeps the card styling and targeting attributes on the link", () => {
   expect(host.querySelector('a.card[data-shift="one"][data-kind="over"]')).toBeTruthy();
 });
 
+it("writes `data-target` and `data-style`", () => {
+  const host = document.createElement("div");
+  render(
+    itemEditLink({
+      test: "edit",
+      href: "/items/1",
+      disabled: false,
+      content: "Edit",
+      data: { target: "station:bar", style: "set" },
+      open: vi.fn(),
+    }),
+    host,
+  );
+  expect({ ...host.querySelector("a")!.dataset }).toMatchObject({
+    target: "station:bar",
+    style: "set",
+  });
+});
+
 it("names and titles a plain icon link without swatch styling", () => {
   const host = document.createElement("div");
   render(

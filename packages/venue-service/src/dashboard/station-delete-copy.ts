@@ -5,11 +5,13 @@ import type { DeleteDialogSummaryCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
 import type { StationDeleteImpact } from "../station-delete-settings.js";
 import type { StationDeleteRoute } from "../station-delete-routing.js";
+import { DEFAULT_ROUTE_ADDRESS } from "../routing-types.js";
 import { format } from "./hours-view.js";
 import { listOf, nameListParts } from "./painter-labels.js";
+import { routeCellPath } from "./routing-grid-model.js";
 import { t } from "./strings.js";
 
-export const DEFAULT_CELL_PATH = "/prep-stations/view/routing/cell/default";
+export const DEFAULT_CELL_PATH = routeCellPath(DEFAULT_ROUTE_ADDRESS);
 
 const work = (count: number) =>
   format(count === 1 ? "prep.delete_work_one" : "prep.delete_work", { count: String(count) });

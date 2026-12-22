@@ -224,18 +224,18 @@ const withTerraceStation = (): PrepStationsView => ({
   ],
 });
 const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-/** What a routing cell draws: its button's target and accessible name, and its refusal. */
+/** What a routing cell draws: its link's target and accessible name, and its refusal. */
 function gridCombo(grid: HTMLElement, row: string, zone: string) {
   const td = () =>
     grid.shadowRoot!.querySelector<HTMLElement>(`td[data-row="${row}"][data-zone="${zone}"]`)!;
-  const button = () => td().querySelector<HTMLButtonElement>('button[data-test="routing-cell"]');
+  const button = () => td().querySelector<HTMLAnchorElement>('a[data-test="routing-cell"]');
   if (button() === null) return null;
   return {
     button: () => button()!,
     get value() {
       return button()!.dataset.target!;
     },
-    /** The name a screen reader reads for the cell's button. */
+    /** The name a screen reader reads for the cell's link. */
     named: () => expect.element(page.elementLocator(button()!)),
     get error() {
       return td().querySelector('[data-test="cell-error"]')?.textContent!.trim() ?? "";
@@ -4708,9 +4708,9 @@ describe("Routing grid", () => {
     await settle(el);
   };
   const shownTargets = (el: PrepStationsScreen) =>
-    [
-      ...gridOf(el).shadowRoot!.querySelectorAll<HTMLElement>('button[data-test="routing-cell"]'),
-    ].map((box) => box.dataset.target);
+    [...gridOf(el).shadowRoot!.querySelectorAll<HTMLElement>('a[data-test="routing-cell"]')].map(
+      (box) => box.dataset.target,
+    );
   it.each([
     {
       what: "category",
