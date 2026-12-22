@@ -1,0 +1,60 @@
+# Vendas
+
+As cifras de Vendas dun día pasado poden cambiar se se rexistra un movemento con data dese día.
+No **Historial de peches de caixón**, cada peche rematado conserva o reconto e a retirada que gardaches.
+
+Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez para volver cargar os informes e os recontos de caixón afectados.
+
+## Consulta os axustes dunha persoa {#open-adjustment-entries}
+
+No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.
+
+Se falla a actualización do informe ou da lista, podes seguir usando **Amosa máis**.
+
+## Ordena as táboas dos informes {#sort-report-tables}
+
+Escolle a cabeceira dunha columna para ordenar **Por departamento**, **Cobramentos por dispositivo**,
+**IVE por tipo**, **Outros datáfonos**, **Máis vendidos** ou o informe por categoría. En **Resumo**,
+podes ordenar do mesmo xeito **Por departamento**, **Pedidos que tardan de máis** e **Máis vendidos**.
+
+Onde apareza **Personaliza as columnas**, úsao para escoller que datos ver e cambiar a súa orde.
+
+En **Máis vendidos**, ordena **Cant.** de maior a menor para clasificar os produtos pola cantidade vendida.
+
+## Consulta os cobramentos por departamento {#takings-by-department}
+
+Abre **Por departamento** en **Resumo** para ver os cobramentos de hoxe ou en **Vendas e cobramentos**
+para ver os da xornada seleccionada. A conta enteira atribúese ao departamento que figura na factura.
+Se unha conta de Restaurante inclúe comida e bebida, todo o importe conta para Restaurante.
+
+En **Sen asignar** verás os pagamentos sen factura. Cando emites a factura, actualízanse os informes
+que seguen abertos. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
+contas se pecharon e o importe total.
+
+## Escolle que categorías ver {#category-report-mode}
+
+En **Amosa categorías**, escolle **Categorías no momento da venda** para ver as que se rexistraron
+daquela ou **Categorías actuais** para usar as de hoxe. Co teclado, usa as frechas para pasar dunha
+opción a outra e preme Intro ou a barra de espazo para actualizar o informe.
+
+## Busca e volve imprimir un peche de caixón {#drawer-close-history}
+
+No panel, abre **Vendas e cobramentos**. O filtro de datas comeza en **Esta xornada**.
+Para consultar días anteriores, escolle **Desde / Ata** e introduce as dúas datas. No **Historial de peches de caixón**, escolle un caixón e selecciona a cabeceira dunha fila para ver quen contou o efectivo, se houbo diferenzas, canto foi ao banco e canto quedou no caixón. Os recontos pendentes aparecen con calquera selección de datas. Cada peche rematado aparece o día en que rematou.
+
+Para imprimir outra copia, escolle unha impresora de tíckets activa no campo **Impresora**, enriba dos informes.
+Escolle **Volve imprimir o peche** na fila do peche rematado. Se a impresora do caixón non está dispoñible,
+usa outra impresora de tíckets. A cifra de tarxeta amosa os pagamentos antes de descontar as devolucións.
+
+## Revisa un peche de caixón pendente {#drawer-close-reminders}
+
+Se queda un caixón por pechar fóra do horario de apertura, consulta **Avisos** no panel. No punto de venda
+asignado, escolle **Máis → Efectivo → Pecha o caixón**. Se o aviso indica que o caixón non ten punto de venda,
+asígnalle un primeiro en **Dispositivos**.
+
+Se non se carga ningunha das listas de **Avisos**, escolle **Téntao de novo** en calquera das dúas lapelas para volver cargar ambas.
+
+## Descarga o informe diario {#daily-report-download}
+
+O correo diario de Vendas amosa os totais do día. Abre a ligazón para ver ese día en **Vendas e cobramentos**
+e escolle **Descarga o informe diario** para ver todas as cifras, incluídos os recontos e as diferenzas de caixón.
