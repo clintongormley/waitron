@@ -3025,3 +3025,54 @@ it("accounts for a rejected payment on the first return of its invoice", async (
   expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "new" }]);
   expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([{ id: source.recordId }]);
 });
+
+it("reports a repeated cash refund only when both boxes requested a drawer opening", async () => {
+  const current = await seedNode(suite.db, "Receiver");
+  const { source, refund, read, send } = await keptReturn(1000, "cash");
+  await suite.db.insert(refunds).values(refund);
+  const batch = await read();
+  expect(await send({ ...batch, refunds: [] })).toEqual({ complete: true });
+  await seedRefundActors(receiver.db);
+  const later = "2026-07-20T17:25:02.000Z";
+  await receiver.db.insert(refunds).values({
+    ...refund,
+    id: "retry",
+    nodeId: current.nodeId,
+    deviceId: current.deviceId,
+    createdAt: later,
+    completedAt: later,
+  });
+  const figure = { method: "cash", amount: 0, tip: 1000, outcome: "completed" };
+  for (const local of [false, true]) {
+    if (local) receiver.db.run(sql`update refunds set drawer_opened_at = ${later}`);
+    for (const remote of [false, true]) {
+      batch.refunds[0]!.drawer_opened_at = remote ? refund.createdAt : null;
+      const differences: unknown[] = [];
+      expect(
+        await withTransaction(receiver.db, (tx) =>
+          receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
+            own: {
+              accepted: [],
+              recordDifference: async (row) => {
+                differences.push(row);
+              },
+            },
+          }),
+        ),
+      ).toEqual({ complete: true });
+      expect(differences).toEqual(
+        local && remote
+          ? [
+              {
+                saleId: source.saleId,
+                differenceKey: "refund:kept",
+                oldBox: [{ ...figure, at: refund.createdAt }],
+                newBox: [{ ...figure, at: later }],
+              },
+            ]
+          : [],
+      );
+      expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "retry" }]);
+    }
+  }
+});

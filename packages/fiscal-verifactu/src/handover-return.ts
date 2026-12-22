@@ -14,6 +14,7 @@ import {
   UNIQUE_VIOLATION,
   type Transaction,
 } from "@waitron/db";
+import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
@@ -253,15 +254,15 @@ function repeatedCash(tx: Transaction, row: ReturnRow) {
   return (
     row.method === "cash" &&
     row.state === "completed" &&
-    tx.all(sql`select 1 from refunds where sale_id = ${row.sale_id}
+    tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${row.sale_id}
       and submission_id = ${row.submission_id} and fingerprint = ${row.fingerprint}
-      and method = 'cash' and state = 'completed'`).length > 0
+      and method = 'cash' and state = 'completed'`)[0]
   );
 }
 
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
-  if (!own) return table === "refunds" && repeatedCash(tx, row);
+  if (!own) return table === "refunds" && Boolean(repeatedCash(tx, row));
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
@@ -317,29 +318,6 @@ function paymentComparison(
           )),
     );
   return { incoming, own, records, eligible };
-}
-
-function refundFigure(row: ReturnRow) {
-  return {
-    method: String(row.method),
-    amount: Number(row.applied_amount),
-    tip: Number(row.tip_amount),
-    at: String(row.completed_at ?? row.failed_at),
-    outcome: row.state === "failed" ? ("failed" as const) : ("completed" as const),
-  };
-}
-
-function paymentFigures(side: { tenders: ReturnRow[]; refunds: ReturnRow[] }) {
-  return [
-    ...side.tenders.map((row) => ({
-      method: String(row.method),
-      amount: Number(row.amount) - Number(row.tip_amount),
-      tip: Number(row.tip_amount),
-      at: String(row.settled_at),
-      outcome: null,
-    })),
-    ...side.refunds.map(refundFigure),
-  ];
 }
 
 export async function inspectReturnedPayments(
@@ -611,6 +589,7 @@ export async function receiveReturnedOriginals(
     const recordDifference = owner.own?.recordDifference;
     if (recordDifference) await storeRecords();
     const comparison = recordDifference && paymentComparison(tx, sourceNodeId, returned, sale);
+    const drawers: [ReturnRow, ReturnRow][] = [];
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
@@ -663,7 +642,16 @@ export async function receiveReturnedOriginals(
             });
         }
         for (const refund of returned.refunds.filter((row) => row.sale_id === sale.id)) {
-          if (!held(paymentTx, "refunds", refund.id) && !repeatedCash(paymentTx, refund)) {
+          if (held(paymentTx, "refunds", refund.id)) continue;
+          const local = repeatedCash(paymentTx, refund);
+          if (local) {
+            if (
+              refund.drawer_opened_at &&
+              local.drawer_opened_at &&
+              local.node_id !== refund.node_id
+            )
+              drawers.push([refund, local]);
+          } else {
             for (const id of refundStaffIds(refund))
               await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
             await insertRow(paymentTx, "refunds", refund);
@@ -698,7 +686,16 @@ export async function receiveReturnedOriginals(
         });
         acceptedSales.add(String(sale.id));
       } else saleRowsDiffer = true;
+      continue;
     }
+    if (recordDifference && comparison?.eligible)
+      for (const [refund, local] of drawers)
+        await recordDifference({
+          saleId: String(sale.id),
+          differenceKey: `refund:${refund.id}`,
+          oldBox: [refundFigure(refund)],
+          newBox: [refundFigure(local)],
+        });
   }
   await storeRecords(true);
   for (const row of returned.voids) {
