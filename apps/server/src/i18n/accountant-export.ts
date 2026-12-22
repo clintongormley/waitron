@@ -316,7 +316,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     },
     negative: "Total negativo",
     unreconciled: "O total non coincide coas liñas de IVE",
-    saleDateColumn: "Data da operación, se é anterior á de expedición",
+    saleDateColumn: "Data da operación, se é anterior á de emisión",
     paymentOnAccountColumn: "Pagamento a conta",
     bookingPaymentColumns: [
       "Retido como indemnización (EUR)",
@@ -332,7 +332,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       nodeId: "Id. de nodo",
       invoiceNumber: "Número de factura",
       invoiceType: "Tipo",
-      issueDate: "Data de expedición",
+      issueDate: "Data de emisión",
       customerName: "Cliente",
       customerTaxId: "NIF do cliente",
       customerIdentifierType: "Tipo de identificador",
@@ -348,7 +348,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Anulada o (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notas: as anulacións figuran tamén como filas en negativo no día que indica esta columna. Os rectificativos que repiten o orixinal indícanse pero non se suman. Unha factura expedida despois do día da operación figura no día da operación, salvo un rectificativo por substitución cuxos importes son a diferenza, que figura no seu día de expedición",
+      "Notas: as anulacións figuran tamén como filas en negativo no día que indica esta columna. Os rectificativos que repiten o orixinal indícanse pero non se suman. Unha factura emitida despois do día da operación figura no día da operación, salvo un rectificativo por substitución cuxos importes son a diferenza, que figura no seu día de emisión",
     purchaseColumns: [
       "Número de factura",
       "Id. de compra",

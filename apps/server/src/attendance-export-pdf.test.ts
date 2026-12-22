@@ -171,6 +171,8 @@ describe("working-time PDF", () => {
       const text = output.text.replace(/\s+/gu, " ");
       if (locale === "gl-ES") {
         const words = ATTENDANCE_PDF_WORDS[locale];
+        expect(text).not.toContain(ATTENDANCE_PDF_WORDS.es.page(1, 1));
+        expect(text).not.toContain(ATTENDANCE_PDF_WORDS.en.page(1, 1));
         expect(text).toContain(words.page(1, 1));
         expect(text).toContain(words.period("2020-01-01", "2026-02-01").replace(/ +/gu, " "));
         expect(text).toContain(words.unavailableCharacters);

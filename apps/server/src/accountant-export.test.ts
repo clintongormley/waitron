@@ -317,6 +317,8 @@ describe("accountant workbook", () => {
       );
       expect(names).not.toContain(ACCOUNTANT_EXPORT_WORDS.en.invoiceSheet);
       expect(row(strFromU8(files["xl/worksheets/sheet2.xml"]!), 1)).toEqual(words.purchaseColumns);
+      if (language === "gl-ES")
+        expect(words.invoiceColumns.issueDate).toBe(words.purchaseColumns[4]);
     },
   );
   it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
