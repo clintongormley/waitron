@@ -3888,8 +3888,18 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
-it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual only"])(
-  "limits kept tip actions on two cards (%s)",
+const tipActionCases = [
+  "waiting",
+  "balance",
+  "pending",
+  "pending refused",
+  "pending offline",
+  "cash only",
+  "reader only",
+  "manual only",
+];
+it.each(tipActionCases)(
+  "limits kept tip actions on two cards and keeps the pending amount visible (%s)",
   async (mode) => {
     const keptAt = "2026-12-01T21:41:00Z";
     const ids = ["first", "second"];
@@ -3902,6 +3912,10 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
         if (pathname === "/api/bills") return json(listPage([]));
         if (pathname.endsWith("/refunds")) {
           sent.push(pathname.split("/").at(-2)!);
+          if (sent.length === 2 && mode !== "pending") {
+            if (mode === "pending offline") throw new TypeError("Failed to fetch");
+            return json({ error: { code: "server.waiting_sales" } }, 503);
+          }
           waiting = true;
           return json({ refund: { state: "pending" } });
         }
@@ -3966,7 +3980,7 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
       );
       expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
     }
-    if (mode === "pending") {
+    if (mode.startsWith("pending")) {
       await userEvent.click(actions().find((b) => words(b) === "Refund €2.00 to the card")!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
@@ -3982,6 +3996,24 @@ it.each(["waiting", "balance", "pending", "cash only", "reader only", "manual on
         .filter(([url]) => String(url).endsWith("/refunds"))
         .map(([, init]) => init?.body);
       expect(bodies[1]).toEqual(bodies[0]);
+      if (mode === "pending refused") {
+        await vi.waitFor(() =>
+          expect(words(sheet())).toContain("No box is taking sales right now."),
+        );
+        expect(words(sheet())).toContain("€1.00 still waiting");
+        expect(words(sheet())).not.toContain("Nothing was refunded");
+      }
+      if (mode === "pending offline") {
+        const cancel = () => sheet()!.querySelector<HTMLElement>("[data-close]");
+        await vi.waitFor(() => expect(cancel()).toBeTruthy());
+        readFailed = true;
+        await userEvent.click(cancel()!);
+        await vi.waitFor(() => expect(sheet()?.querySelector(".form-message")).toBeTruthy());
+        readFailed = false;
+        await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
+        await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
+        expect(sheet()?.querySelector(".form-message")).toBeNull();
+      }
     }
     expect(actions().map((b) => words(b))).toEqual(
       mode === "cash only"

@@ -37,6 +37,7 @@ import {
   type RefundEnding,
 } from "../widgets/give-back-result.js";
 import {
+  checkRefusalText,
   signInEnded,
   holdingReload,
   lostStep,
@@ -105,7 +106,7 @@ export class TipRefund {
   }
   #pending?: RefundSubmission;
   #finish(refusal?: string) {
-    return this.refresh(refusal, this.#result());
+    return this.refresh(refusal, this.#result(!!this.#pending));
   }
   #result(waiting = false): RefundEnding {
     const title = resultTitle({
@@ -248,6 +249,7 @@ export class TipRefund {
   #send(override?: OverrideConfirmDetail) {
     if (this.busy || this.signal.aborted) return;
     this.busy = true;
+    this.refusal = undefined;
     this.host.requestUpdate();
     void holdingReload(this.host, async () => {
       try {
@@ -323,6 +325,13 @@ export class TipRefund {
         }
         const refusal = refusalOf(error);
         if (signInEnded(this.host, refusal.code)) return;
+        if (this.#pending) {
+          this.#lost = false;
+          this.approval = undefined;
+          this.ending = this.#result(true);
+          this.refusal = checkRefusalText(refusal);
+          return;
+        }
         if (refusal.code === "bill.refund_exceeds_payment")
           return this.#finish(t("find_page.tip_changed"));
         if (!override && refusal.code === "authorization.not_permitted")
