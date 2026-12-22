@@ -38,8 +38,20 @@ export const catalanDiagnostics = {
   "problem_report.description_direct":
     "Quan envies l’informe, també envies la teva descripció a Waitron Cloud.",
   "problem_report.description_waiting":
-    "La teva descripció està pendent que un responsable l’enviï.",
+    "La teva descripció està pendent que un administrador l’enviï.",
   "problem_report.description_queued": "La teva descripció és a la cua d’enviament.",
+  "problem_report.list": "Informes de problemes",
+  "problem_report.refresh": "Actualitza els informes",
+  "problem_report.empty": "Encara no hi ha informes de problemes.",
+  "problem_report.failed": "No s’han pogut carregar els informes de problemes.",
+  "problem_report.single": "Informe de problema",
+  "problem_report.missing": "Aquest informe ja no està disponible.",
+  "problem_report.device": "Dispositiu",
+  "problem_report.saved": "Desat",
+  "problem_report.details": "Detalls tècnics",
+  "problem_report.delete": "Vols eliminar aquest informe?",
+  "problem_report.no_description": "Sense descripció",
+  "problem_report.heading": "Descripció",
   "problem_report.review_title": "Descripcions de problemes pendents de revisió",
   "problem_report.review_empty": "No hi ha cap descripció pendent de revisió.",
   "problem_report.review_refresh": "Actualitza les descripcions",
@@ -73,7 +85,7 @@ export const valencianDiagnostics = {
   "problem_report.description_review":
     "Un administrador pot revisar la teua descripció en este servidor i decidir si l’envia.",
   "problem_report.description_waiting":
-    "La teua descripció està pendent que un responsable l’envie.",
+    "La teua descripció està pendent que un administrador l’envie.",
   "problem_report.description_queued": "La teua descripció està en la cua d’enviament.",
   "problem_report.review_queued": "La descripció està en la cua per a enviar-la a Waitron Cloud.",
   "problem_report.queued": "L’informe s’ha guardat en este servidor. Es tornarà a intentar enviar.",

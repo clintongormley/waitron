@@ -29,6 +29,7 @@ function stubApi(
   lines: DiagnosticsLine[] = SEED,
 ): DashboardApi {
   return {
+    getSavedReports: vi.fn().mockResolvedValue([]),
     getRecentLogs: vi.fn().mockResolvedValue({
       lines: lines.filter((line) => line.level !== "info"),
       timeZone: "Asia/Tokyo",
@@ -967,4 +968,93 @@ it("shows only the clock for today's lines and spells out non-text details", asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("saved till reports", () => {
+  const report = {
+    reportId: "r1",
+    description: "Printer jam",
+    deviceName: "Bar",
+    time: Date.UTC(2026, 11, 18, 11, 15),
+  };
+  function visit(url: string) {
+    const { state } = history;
+    const address = location.href;
+    history.replaceState(null, "", url);
+    onTestFinished(() => history.replaceState(state, "", address));
+  }
+  it("opens a linked row and downloads the unchanged file even with the technical details folded", async () => {
+    visit("/diagnostics");
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: async (id) => ({ text: "file for " + id }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    const table = q(el, "wt-data-table")?.shadowRoot;
+    expect(table?.textContent).toContain("Printer jam");
+    expect(table?.textContent).toContain("20:15");
+    await userEvent.click(table!.querySelector<HTMLElement>('a[href="/diagnostics/report/r1"]')!);
+    await expect.poll(() => location.pathname).toBe("/diagnostics/report/r1");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-text-preview")?.text)
+      .toBe("file for r1");
+    expect(el.shadowRoot!.querySelector("wt-disclosure")!.open).toBe(false);
+    const blob = vi.spyOn(URL, "createObjectURL");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => {
+      click.mockRestore();
+      blob.mockRestore();
+    });
+    await page.getByRole("button", { name: t("problem_report.download") }).click();
+    expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
+  });
+
+  it("opens a fresh address, keeps the file on Cancel and removes only the confirmed report", async () => {
+    visit("/diagnostics/report/r1");
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const api = stubApi({
+      getSavedReports: async () => [
+        report,
+        { ...report, reportId: "r2", description: "Missing order" },
+      ],
+      getSavedReport: async () => ({ text: "saved" }),
+      deleteSavedReport: remove,
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    expect(q(el, "wt-modal")?.textContent).toContain("Printer jam");
+    const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await press(t("action.delete_dialog"));
+    await press(t("action.cancel"));
+    await press(t("action.delete_dialog"));
+    expect(remove).not.toHaveBeenCalled();
+    await press(t("action.delete"));
+    await expect.poll(() => location.pathname).toBe("/diagnostics");
+    expect(remove).toHaveBeenCalledWith("r1");
+    const rows = q(el, "wt-data-table")!.shadowRoot!.textContent;
+    expect(rows).toContain("Missing order");
+    expect(rows).not.toContain("Printer jam");
+  });
+});
+
+it("retries saved reports with the log and administrator drafts after one outage", async () => {
+  const failure = { code: "connection.failed" };
+  const api = stubApi({
+    getSavedReports: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue([]),
+    getProblemDescriptions: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue([DRAFT]),
+  });
+  vi.mocked(api.getRecentLogs).mockRejectedValueOnce(failure);
+  const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+    api,
+    canReviewDescriptions: true,
+  });
+  await flush(el);
+  const retry = "[data-first-read-retry]";
+  expect(el.shadowRoot!.querySelectorAll(retry)).toHaveLength(1);
+  await userEvent.click(q(el, retry)!);
+  await flush(el);
+  expect(q(el, "wt-data-table")?.shadowRoot?.textContent).toContain(t("problem_report.empty"));
+  expect(q(el, "[data-problem-description]")?.textContent).toContain(DRAFT.description);
+  expect(q(el, ".event")?.textContent).toBe("db.timeout");
 });

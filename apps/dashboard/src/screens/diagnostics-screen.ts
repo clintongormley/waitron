@@ -1,3 +1,13 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
+import { saveFile } from "@waitron/ui/src/save-file.js";
+import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
+import { dashboardPath } from "../navigation.js";
+import type { SavedReport } from "../api/cloud-api.js";
+import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
+import "@waitron/ui/src/components/wt-text-preview.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -9,6 +19,8 @@ import {
   subscribeLocalDay,
 } from "@waitron/shared";
 import {
+  UrlStateController,
+  encodePathSegment,
   formMessage,
   formMessageStyles,
   baseStyles,
@@ -79,6 +91,42 @@ export class DiagnosticsScreen extends LitElement {
         overflow-wrap: anywhere;
         text-wrap: wrap;
         font-family: inherit;
+      }
+      section {
+        margin-bottom: var(--wt-space-6);
+      }
+      .report-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--wt-space-2);
+        margin-bottom: var(--wt-space-3);
+      }
+      .report-header h2 {
+        margin: 0;
+        font-size: var(--wt-font-size-lg);
+      }
+      wt-data-table::part(report-description) {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      wt-data-table::part(no-description),
+      .report-info {
+        color: var(--wt-color-text-muted);
+        font-weight: var(--wt-font-weight-normal);
+      }
+      wt-data-table::part(saved-time) {
+        white-space: nowrap;
+      }
+      .report-body,
+      .report-info {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       .filters {
         display: flex;
@@ -186,12 +234,15 @@ export class DiagnosticsScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    void this.#loadReports();
     void this.#refresh();
     if (this.hasUpdated && this.canReviewDescriptions) void this.#loadDescriptions();
   }
 
   override disconnectedCallback(): void {
     this.#reviewRead?.abort();
+    this.#listRequest?.abort();
+    this.#fileRequest?.abort();
     super.disconnectedCallback();
   }
 
@@ -251,24 +302,262 @@ export class DiagnosticsScreen extends LitElement {
     }
   }
 
-  get #sharedOutage() {
-    return (
-      this.canReviewDescriptions &&
-      this.reviewFailure &&
-      this.logReadError &&
-      dashboardReadError(this.reviewFailure.error).unreachable &&
-      dashboardReadError(this.logReadError.error).unreachable
-    );
+  @state() private reports?: SavedReport[];
+  @state() private reportFailure?: { error: unknown };
+  @state() private loadingReports = false;
+  readonly #listRead = new FirstListRead(this, () => !this.reports && !this.reportFailure);
+  readonly #url = new UrlStateController(this, () => this.#restoreReport(), dashboardPath);
+  readonly #address = new ItemAddress(this.#url, "diagnostics", "report");
+  #listRequest?: AbortController;
+  #fileRequest?: AbortController;
+  @state() private selected?: SavedReport;
+  @state() private file?: string;
+  @state() private fileFailure?: { error: unknown };
+  @state() private missing = false;
+  @state() private confirming = false;
+  @state() private deleting = false;
+  @state() private actionError = "";
+
+  async #loadReports() {
+    this.#listRequest?.abort();
+    const read = (this.#listRequest = new AbortController());
+    this.loadingReports = true;
+    try {
+      const rows = await this.api.getSavedReports(read.signal);
+      if (read.signal.aborted) return;
+      this.reports = rows;
+      this.reportFailure = undefined;
+      this.#restoreReport();
+    } catch (error) {
+      if (read.signal.aborted) return;
+      const button = this.renderRoot.querySelector("[data-refresh-reports]");
+      const restore = button && holdRetryFocus(button);
+      this.reportFailure = { error };
+      restore?.();
+    } finally {
+      if (!read.signal.aborted) this.loadingReports = false;
+    }
+  }
+
+  #restoreReport() {
+    const id = this.#address.id;
+    if (!this.reports || !this.#address.onList) return;
+    const row = this.reports.find((r) => r.reportId === id);
+    if (id && !row) {
+      this.missing = true;
+      void this.#address.clear(id);
+    }
+    if (this.selected !== row) this.#select(row);
+  }
+
+  async #followReport(row: SavedReport) {
+    if (this.#address.onList) await this.#address.open(row.reportId);
+    this.#select(row);
+  }
+
+  #select(row?: SavedReport) {
+    this.#fileRequest?.abort();
+    this.selected = row;
+    this.confirming = false;
+    this.actionError = "";
+    this.file = undefined;
+    this.fileFailure = undefined;
+    if (row) {
+      this.missing = false;
+      void this.#readFile(row);
+    }
+  }
+
+  async #readFile(row: SavedReport) {
+    const read = (this.#fileRequest = new AbortController());
+    try {
+      const { text } = await this.api.getSavedReport(row.reportId, read.signal);
+      if (!read.signal.aborted) {
+        this.file = text;
+        this.fileFailure = undefined;
+      }
+    } catch (error) {
+      if (!read.signal.aborted) this.fileFailure = { error };
+    }
+  }
+
+  #closeReport(id: string) {
+    this.#select();
+    void this.#address.close(id);
+  }
+
+  async #deleteReport(id: string) {
+    if (this.deleting) return;
+    this.deleting = true;
+    try {
+      await this.api.deleteSavedReport(id);
+      this.reports = this.reports?.filter((row) => row.reportId !== id);
+      if (this.selected?.reportId === id) this.#closeReport(id);
+    } catch (error) {
+      if (this.selected?.reportId === id) this.actionError = codeMessage(codeOf(error));
+    } finally {
+      this.deleting = false;
+    }
+  }
+
+  #download(id: string) {
+    if (this.file === undefined) return;
+    try {
+      saveFile(
+        new Blob([this.file], { type: "text/markdown;charset=utf-8" }),
+        `problem-report-${id}.md`,
+        document.body,
+      );
+      this.#closeReport(id);
+    } catch {
+      this.actionError = t("problem_report.download_failed");
+    }
+  }
+
+  #savedTime(row: SavedReport) {
+    return formatRecentMinute(row.time, currentLocale(), { timeZone: this.recent?.timeZone });
+  }
+
+  #renderReport(row: SavedReport) {
+    const id = row.reportId;
+    const heading = t("problem_report.delete");
+    return html`<wt-modal
+        size="standard"
+        open
+        .heading=${t("problem_report.single")}
+        @wt-close=${() => this.#closeReport(id)}
+      >
+        <p class="report-body">${row.description || t("problem_report.no_description")}</p>
+        <p class="report-info">${row.deviceName} · ${this.#savedTime(row)}</p>
+        ${
+          this.fileFailure
+            ? dashboardReadNotice(
+                this.fileFailure.error,
+                () => this.#readFile(row),
+                t("problem_report.failed"),
+              )
+            : this.file === undefined
+              ? html`<wt-spinner></wt-spinner>`
+              : html`<wt-disclosure .heading=${t("problem_report.details")}
+                  ><wt-text-preview
+                    .label=${t("problem_report.preview")}
+                    .text=${this.file}
+                  ></wt-text-preview
+                ></wt-disclosure>`
+        }
+        <wt-form-actions slot="footer" .error=${this.confirming ? "" : this.actionError}>
+          <wt-button slot="cancel" variant="secondary" @click=${() => this.#closeReport(id)}
+            >${t("action.close")}</wt-button
+          >
+          <wt-button
+            slot="cancel"
+            variant="danger"
+            @click=${() => {
+              this.confirming = true;
+              this.actionError = "";
+            }}
+            >${t("action.delete_dialog")}</wt-button
+          >
+          <wt-button
+            variant="secondary"
+            ?disabled=${this.file === undefined}
+            @click=${() => this.#download(id)}
+            >${t("problem_report.download")}</wt-button
+          >
+        </wt-form-actions>
+      </wt-modal>
+      <wt-delete-dialog
+        .open=${this.confirming}
+        .submitting=${this.deleting}
+        .actionError=${this.actionError}
+        .impact=${{ target: { id, name: heading }, ends: [], removes: [], refusals: [] }}
+        .copy=${{ heading, summary: () => ({ sentence: "", ends: [], irreversible: t("action.delete_warning") }), ends: "", refusals: "", cancel: t("action.cancel"), confirm: t("action.delete"), retry: "", loading: "", refusal: () => "" }}
+        @wt-close=${() => {
+          this.confirming = false;
+          this.actionError = "";
+        }}
+        @wt-delete-confirm=${() => this.#deleteReport(id)}
+      ></wt-delete-dialog>`;
+  }
+
+  #renderReports() {
+    const title = (row: SavedReport) =>
+      row.description
+        ? html`<span part="report-description">${row.description}</span>`
+        : html`<span part="no-description">${t("problem_report.no_description")}</span>`;
+    const columns = [
+      { key: "description", label: t("problem_report.heading"), cell: title },
+      {
+        key: "device",
+        label: t("problem_report.device"),
+        cell: (row: SavedReport) => row.deviceName,
+      },
+      {
+        key: "saved",
+        label: t("problem_report.saved"),
+        cell: (row: SavedReport) => html`<span part="saved-time">${this.#savedTime(row)}</span>`,
+      },
+      rowLinkColumn(t("problem_report.single")),
+    ];
+    return html`<section>
+      <div class="report-header">
+        <h2>${t("problem_report.list")}</h2>
+        ${this.reportFailure ? nothing : html`<wt-button data-refresh-reports variant="secondary" ?loading=${this.loadingReports} @click=${this.#loadReports}>${t("problem_report.refresh")}</wt-button>`}
+      </div>
+      ${this.missing ? formMessage(t("problem_report.missing")) : nothing}
+      ${this.reportFailure && !this.#sharedFailure(this.reportFailure) ? dashboardReadNotice(this.reportFailure.error, () => this.#loadReports(), t("problem_report.failed"), this.loadingReports) : nothing}
+      ${
+        this.reports
+          ? html`<wt-data-table
+              wrap-to-fit
+              aria-label=${t("problem_report.list")}
+              .rows=${this.reports}
+              .columns=${columns}
+              .emptyMessage=${t("problem_report.empty")}
+              .phoneRow=${(row: SavedReport) => ({ title: title(row), detail: `${row.deviceName} · ${this.#savedTime(row)}` })}
+              .rowKey=${(row: SavedReport) => row.reportId}
+              .rowHref=${(row: SavedReport) => `/diagnostics/report/${encodePathSegment(row.reportId)}`}
+              .rowClickLabel=${(row: SavedReport) => `${row.description || t("problem_report.no_description")} · ${row.deviceName} · ${this.#savedTime(row)}`}
+              .rowClick=${(row: SavedReport) => this.#followReport(row)}
+            ></wt-data-table>`
+          : this.reportFailure
+            ? nothing
+            : this.#listRead.render("reports-loading")
+      }
+      ${this.selected ? this.#renderReport(this.selected) : nothing}
+    </section>`;
+  }
+
+  get #outages() {
+    return [
+      {
+        failure: this.canReviewDescriptions ? this.reviewFailure : undefined,
+        retry: () => this.#loadDescriptions(),
+      },
+      { failure: this.reportFailure, retry: () => this.#loadReports() },
+      { failure: this.logReadError, retry: () => this.#refresh() },
+    ].filter(({ failure }) => failure && dashboardReadError(failure.error).unreachable);
+  }
+
+  #sharedFailure(failure: { error: unknown }) {
+    const outages = this.#outages;
+    return outages.length > 1 && outages.some((entry) => entry.failure === failure);
+  }
+
+  #outageNotice() {
+    const outages = this.#outages;
+    return outages.length > 1
+      ? dashboardReadNotice(outages[0]!.failure!.error, () =>
+          Promise.all(outages.map((entry) => entry.retry())),
+        )
+      : nothing;
   }
 
   #draftNotice() {
-    if (!this.reviewFailure) return nothing;
+    if (!this.reviewFailure || this.#sharedFailure(this.reviewFailure)) return nothing;
     return dashboardReadNotice(
       this.reviewFailure.error,
-      () =>
-        this.#sharedOutage
-          ? Promise.all([this.#loadDescriptions(), this.#refresh()])
-          : this.#loadDescriptions(),
+      () => this.#loadDescriptions(),
       t("problem_report.descriptions_load_failed"),
       this.reviewBusy,
     );
@@ -464,7 +753,7 @@ export class DiagnosticsScreen extends LitElement {
         ${this.#renderVerbosity()}
       </div>
 
-      ${this.#renderDescriptions()}
+      ${this.#outageNotice()} ${this.#renderDescriptions()} ${this.#renderReports()}
 
       <div class="filters">
         <wt-combobox
@@ -491,7 +780,7 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${this.logReadError && !this.#sharedOutage ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
+      ${this.logReadError && !this.#sharedFailure(this.logReadError) ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
       ${this.recent ? this.#renderLog() : this.logReadError ? nothing : this.#logRead.render()}
     `;
   }
