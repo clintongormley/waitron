@@ -115,11 +115,11 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.task.join": "Incorpórate ao restaurante",
   "done.task.label": "Imprime o código QR deste servidor",
   "done.task.label_why":
-    "Imprime o código QR e pégao neste servidor. Se o servidor principal falla, podes escanear o código QR cunha caixa ou un móbil da rede do local para converter este servidor de reserva no novo servidor principal.",
+    "Imprime o código QR e pégao neste servidor. Se o servidor principal falla, podes escanear o código QR cun punto de venda ou un móbil da rede do local para converter este servidor de reserva no novo servidor principal.",
   "done.label.why":
-    "Imprime o código QR e pégao neste servidor. Cada servidor do restaurante ten un: se o servidor principal falla, escanea o código QR dun servidor de reserva cunha caixa ou un móbil da rede do local para cambiar a ese servidor.",
+    "Imprime o código QR e pégao neste servidor. Cada servidor do restaurante ten un: se o servidor principal falla, escanea o código QR dun servidor de reserva cun punto de venda ou un móbil da rede do local para cambiar a ese servidor.",
   "done.label.print": "Imprime o código QR",
   "done.label.words":
-    "Se o servidor principal falla, escanea isto con calquera caixa ou móbil conectado á rede do local",
+    "Se o servidor principal falla, escanea isto cun punto de venda ou un móbil da rede do local",
   "done.label.qr_alt": "Código QR que abre a páxina de cambio deste servidor",
 };

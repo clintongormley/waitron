@@ -49,7 +49,7 @@ export const galicianAppearance = {
   "appearance.corners.round": "Redondeadas",
   "appearance.text_size": "Tamaño do texto",
   "appearance.text_size_hint":
-    "O 100 % é o tamaño estándar de Waitron. Cun texto maior, os nomes longos ocupan máis liñas.",
+    "O 100\u00a0% é o tamaño estándar de Waitron. Cun texto maior, os nomes longos ocupan máis liñas.",
   "appearance.text_size_spoken": "{n} por cento",
   "appearance.text_sizes":
     "Texto nas pantallas: pequeno {sm} px · normal {md} px · grande {lg} px · moi grande {xl} px",
@@ -84,7 +84,7 @@ export const galicianAppearance = {
   "appearance.bad_text_px": "Introduce un número enteiro entre 8 e 40.",
   "appearance.bad_text_choice": "Escolle unha das opcións da lista.",
   "appearance.text_by_hand": "Texto axustado á man",
-  "appearance.bad_text_size": "Escolle un dos niveis do 100 % ao 130 %.",
+  "appearance.bad_text_size": "Escolle un dos niveis do 100\u00a0% ao 130\u00a0%.",
   "appearance.preview_product": "Limonada de flor de sabugueiro con gas",
   "appearance.shows_on": "Amósase en",
   "appearance.shows_dashboard": "O Panel",

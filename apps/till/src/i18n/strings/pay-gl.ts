@@ -140,7 +140,7 @@ export const galicianPay = {
   "bill_pay.items_review": "Pratos que se pagan",
   "bill_pay.items_select": "Escolle os pratos",
   "bill_pay.items_set_menu_dish":
-    "Co desconto de {dishName}, ese prato só se pode pagar xunto co seu menú.",
+    "Co desconto de {dishName}, ese prato só se pode pagar xunto co seu menú pechado.",
   "bill_pay.keep": "Conserva a diferenza",
   "bill_pay.keep_comes_to": "Esta conta suma",
   "bill_pay.keep_question":
@@ -279,7 +279,7 @@ export const galicianPay = {
   "bill_pay.way_share_hint": "entre comensais",
   "bill_pay.way_whole": "Conta enteira",
   "bill_pay.way_whole_hint": "cobra o que queda",
-  "bill_pay.zero_menu_amount": "Menú · nada por pagar",
+  "bill_pay.zero_menu_amount": "Menú pechado · nada por pagar",
   "bill_pay.zero_menu_confirm": "Ao confirmar o pagamento, remata o pedido e ábrese o seu tícket.",
   "card.authentication": "Tarxeta rexeitada: cómpre autenticación",
   "card.bank_no_answer": "Tarxeta rexeitada: o banco non respondeu",

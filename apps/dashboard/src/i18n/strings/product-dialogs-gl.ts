@@ -63,8 +63,10 @@ export const galicianProductDialogs = {
   "kitchen.delete_course_products_one": "1 produto enviarase á cociña en canto se pida.",
   "kitchen.delete_course_refusals": "Por que non se pode eliminar esta quenda de pratos",
   "kitchen.delete_course_removes": "Que cambia",
-  "kitchen.delete_course_set_menu_lines": "{count} liñas de menús perden esta quenda de pratos.",
-  "kitchen.delete_course_set_menu_lines_one": "1 liña dun menú perde esta quenda de pratos.",
+  "kitchen.delete_course_set_menu_lines":
+    "{count} liñas de menús pechados perden esta quenda de pratos.",
+  "kitchen.delete_course_set_menu_lines_one":
+    "1 liña dun menú pechado perde esta quenda de pratos.",
   "kitchen.new_course": "Nova quenda de pratos",
   "kitchen.no_courses": "Aínda non hai quendas de pratos.",
   "kitchen.rename_course": "Cambia o nome",

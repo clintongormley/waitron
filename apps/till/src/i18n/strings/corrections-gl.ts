@@ -491,7 +491,7 @@ export const galicianCorrections = {
   "invoice.street_address_required": "Introduce a rúa e o número do cliente.",
   "invoice.tax_id": "NIF, NIE ou CIF do cliente",
   "invoice.tax_id_invalid": "Introduce un identificador fiscal español válido.",
-  "invoice_correction.split": "IVE {rate} %: base {base}, IVE {tax}",
+  "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.amount": "Devolveranse {amount} en efectivo.",
   "refund_payout.card": "Á tarxeta",
