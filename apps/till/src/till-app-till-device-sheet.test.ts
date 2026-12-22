@@ -12,7 +12,7 @@ import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
-import type { AllocationPreview, BillPaymentRequest } from "./api/payments-api.js";
+import type { BillPaymentRequest } from "./api/payments-api.js";
 import type { DeviceEquipment, EquipmentItem } from "./api/device-session-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { payReaderOf } from "./state/pay-equipment.js";
@@ -48,6 +48,7 @@ import {
   till,
   type,
   typeCash,
+  wholeCard,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 
@@ -57,13 +58,6 @@ const tillCapabilities = [
   "integrated-card-payment",
   "take-cash",
 ] as CapabilityFlag[];
-const wholeCard: AllocationPreview = {
-  kind: "allocated",
-  applied: "120.00",
-  tip: "0.00",
-  change: null,
-  charged: "120.00",
-};
 
 function equipmentOf(reader: EquipmentItem | null): DeviceEquipment {
   return {

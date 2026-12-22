@@ -338,6 +338,14 @@ export const cash = (applied: string, change: string, tip = "0.00"): AllocationP
   charged: null,
 });
 
+export const wholeCard: AllocationPreview = {
+  kind: "allocated",
+  applied: "120.00",
+  tip: "0.00",
+  change: null,
+  charged: "120.00",
+};
+
 export const invoiceOf = (total: string): TillSaleResult => ({
   receiptTrim: {},
   venueAddress: [],

@@ -6,11 +6,7 @@ import type { TillApp } from "../src/till-app.js";
 import { setLocale, t } from "../src/i18n/t.js";
 import type { CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
-import type {
-  AllocationPreview,
-  BillPaymentRequest,
-  TillSaleResult,
-} from "../src/api/payments-api.js";
+import type { BillPaymentRequest, TillSaleResult } from "../src/api/payments-api.js";
 import type { StaffNotice } from "../src/api/device-session-api.js";
 import type { TillPresentedPayDialog } from "../src/widgets/presented-pay-dialog.js";
 import { FakeNdefReader, READER_ID } from "./equipment-nfc.js";
@@ -38,6 +34,7 @@ import {
   text,
   till,
   paidScreen,
+  wholeCard,
 } from "./bill-pay-app.js";
 import { openPartyMenu } from "../src/screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { spanishSecondDeviceName, spanishDeviceName } from "./i18n/till-app-text.js";
@@ -74,13 +71,7 @@ export const invoiceOf = (total: string, invoiceType: "F1" | "F2"): TillSaleResu
   invoiceType,
 });
 
-export const wholeCard: AllocationPreview = {
-  kind: "allocated",
-  applied: "120.00",
-  tip: "0.00",
-  change: null,
-  charged: "120.00",
-};
+export { wholeCard };
 
 export const CLOCK_WAITING: StaffNotice = {
   owner: "box-clock",
