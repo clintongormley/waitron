@@ -65,7 +65,7 @@ Write each test, see it fail for the stated reason, then change the code. Paths 
 
 Then run the `appearance-screen`, `themes-card`, `look-card`, `theme-name-dialog`, `navigation` and `dashboard-app.unsaved-changes` suites, `scripts/product-file-size.test.ts` from the root, and typecheck `apps/dashboard`. No file nears its limit: `dashboard-app.ts` is at 3,898 of 4,000 lines, and the others are under 500 of 1,000.
 
-#6802 (customer styles) edits `navigation.ts`, `dashboard-app.ts`, their tests and both backlog files. Whichever lands second rebases.
+#6802 (customer styles) landed first, and this branch was rebased onto it. It also let `childNavigationScopes` take several address words; one word works as before.
 
 Lane P reads one before-and-after pair of the open ⋮ menu (1280 and 390 px, light and dark) and the window over a fresh address, before the landing request.
 
