@@ -284,8 +284,8 @@ describe("accountant workbook", () => {
       expect(strFromU8(files["xl/_rels/workbook.xml.rels"]!)).toContain("worksheets/sheet2.xml");
     },
   );
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "names the five sheets and heads the purchases in Catalan words (%s)",
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "names the five sheets and heads the purchases in %s",
     async (language) => {
       const files = unzipSync(
         await renderAccountantWorkbook(
@@ -310,12 +310,16 @@ describe("accountant workbook", () => {
         words.refundSheet,
         DEFERRED_PAYMENT_EXPORT_WORDS[language].sheet,
       ]);
-      expect(names).not.toContain(ACCOUNTANT_EXPORT_WORDS.es.invoiceSheet);
+      expect(names).not.toContain(
+        language === "gl-ES"
+          ? ACCOUNTANT_EXPORT_WORDS.es.purchaseSheet
+          : ACCOUNTANT_EXPORT_WORDS.es.invoiceSheet,
+      );
       expect(names).not.toContain(ACCOUNTANT_EXPORT_WORDS.en.invoiceSheet);
       expect(row(strFromU8(files["xl/worksheets/sheet2.xml"]!), 1)).toEqual(words.purchaseColumns);
     },
   );
-  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "names every sheet within Excel's 31-character limit (%s)",
     async (language) => {
       const workbook = strFromU8(

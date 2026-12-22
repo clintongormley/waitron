@@ -150,7 +150,7 @@ it("writes them in Spanish", async () => {
   expect(rows[3]!.slice(10, 12)).toEqual([es.oldInvoice.notKnown, es.oldInvoice.typed]);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)("writes them in %s", async (language) => {
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)("writes them in %s", async (language) => {
   const words = COPIED_BILLS_REPORT_WORDS[language];
   const rows = worksheetRows(
     await sheet([{ ...cases[1]!, markedBy: "restore" }, cases[5]!, cases[3]!, cases[4]!], language),
@@ -177,7 +177,8 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)("writes them in %s", async (langua
   ]);
   expect(rows[3]!.slice(10, 12)).toEqual([words.oldInvoice.notKnown, words.oldInvoice.typed]);
   expect(rows[4]![11]).toBe(words.oldInvoice.printed.unpaid);
-  expect(words.endings.paid).not.toBe(COPIED_BILLS_REPORT_WORDS.es.endings.paid);
+  const ending = language === "gl-ES" ? "sold_on_old_box" : "paid";
+  expect(words.endings[ending]).not.toBe(COPIED_BILLS_REPORT_WORDS.es.endings[ending]);
 });
 
 it("amounts are number cells", async () => {

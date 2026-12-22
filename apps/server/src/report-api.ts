@@ -497,11 +497,12 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             c.req.header("Accept-Language"),
             deps.venueLocale,
           );
+          const language = outputLanguage(locale);
           return renderDailyReportText(
             tx,
             input,
             figures,
-            englishOrSpanish(outputLanguage(locale)),
+            language === "gl-ES" ? language : englishOrSpanish(language),
           );
         }
         const { close, cash, topSellers, closureSummary, outsidePayments } = figures;

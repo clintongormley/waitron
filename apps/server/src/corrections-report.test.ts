@@ -166,7 +166,7 @@ describe("corrections workbook", () => {
     expect(row((await sheets(data, "es")).rows, 2)[1]).toBe(spanish);
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "names the sheets, columns, kinds and directions in %s",
     async (language) => {
       const words = CORRECTIONS_REPORT_WORDS[language];
@@ -452,8 +452,8 @@ describe("the Wrong VAT rates sheet", () => {
     expect(rows[11]![1]).toBe(words.wrongLines(5));
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "names the sheet and its words in %s, with rates written as in Spanish",
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "names the sheet and its words in %s, with localized rates",
     async (language) => {
       const { workbook, sheet } = await wrongSheet([PICTURE], language);
       const words = CORRECTIONS_REPORT_WORDS[language];
@@ -465,8 +465,13 @@ describe("the Wrong VAT rates sheet", () => {
       expect(rows[3]).toEqual(
         [words.wrongQuarter, ...words.wrongColumns, words.wrongShort, words.wrongNote].map(xmlText),
       );
-      expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
-      expect(words.wrongPercent("5.5")).toBe(CORRECTIONS_REPORT_WORDS.es.wrongPercent("5.5"));
+      if (language === "gl-ES") {
+        expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
+        expect(words.wrongPercent("5.5")).toBe("5,5 %");
+      } else {
+        expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
+        expect(words.wrongPercent("5.5")).toBe(CORRECTIONS_REPORT_WORDS.es.wrongPercent("5.5"));
+      }
       expect(rows[5]![1]).toBe(words.wrongLines(1));
       expect(rows[11]![1]).toBe(words.wrongLines(5));
       expect(words.wrongLines(5)).not.toBe(CORRECTIONS_REPORT_WORDS.es.wrongLines(5));

@@ -30,7 +30,7 @@ import { restrictedDownloadDeps } from "./restricted-page.js";
 import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 import { row, sheetNamed } from "./testing/xlsx-rows.js";
 
-const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
+const regionalLocales = ["ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 
 vi.mock("./login-locale.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./login-locale.js")>();

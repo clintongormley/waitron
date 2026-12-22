@@ -29,6 +29,7 @@ import {
 import { START_CLOCK_WAITING_WORDS } from "../apps/server/src/i18n/start-clock-waiting.js";
 import { REMOVED_SPARE_WORDS } from "../apps/server/src/i18n/removed-spare.js";
 import { SPARE_WORDS } from "../apps/server/src/i18n/spare.js";
+import { DAILY_REPORT_EMAIL_WORDS } from "../apps/server/src/i18n/daily-report-email.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "../apps/server/src/i18n/accountant-export.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "../apps/server/src/i18n/deferred-payment-export.js";
 import { TAX_OFFICE_EXPORT_WORDS } from "../apps/server/src/i18n/tax-office-export.js";
@@ -1141,6 +1142,11 @@ const topics: {
     english: promotionWords.emergency.en,
     base: promotionWords.emergency["ca-ES"],
     overrides: emergencyWaitValencia,
+  },
+  {
+    name: "Galician staff downloads",
+    english: galicianDownloadSource("en"),
+    base: galicianDownloadSource("gl-ES"),
   },
   {
     name: "Catalan recovery pack",
@@ -3348,6 +3354,19 @@ function clockText(words: Readonly<Record<string, string | ((value: string) => s
   );
 }
 
+function galicianDownloadSource(locale: "en" | "gl-ES"): Strings {
+  return {
+    ...packText(locale),
+    ...workingTimeRecordText(locale),
+    ...accountantWorkbookText(locale),
+    ...officeExportText(locale),
+    ...copiedBillsText(locale),
+    ...personalDataReadmeText(locale),
+    ...Object.fromEntries(textLeaves("oldBox", OLD_BOX_DATA_WORDS[locale])),
+    ...Object.fromEntries(textLeaves("daily", DAILY_REPORT_EMAIL_WORDS[locale])),
+  };
+}
+
 function packText(locale: keyof typeof PACK_WORDS): Strings {
   const { title, heading, masterKeyLabel, masterKeyQr, cloudQr } = PACK_WORDS[locale];
   return {
@@ -3375,14 +3394,14 @@ function startupText(locale: string): Strings {
   ]);
 }
 
-function accountantWorkbookText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function accountantWorkbookText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries([
     ...textLeaves("accountant", ACCOUNTANT_EXPORT_WORDS[locale]),
     ...textLeaves("deferred", DEFERRED_PAYMENT_EXPORT_WORDS[locale]),
   ]);
 }
 
-function officeExportText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function officeExportText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries([
     ...calledLeaves("taxOffice", TAX_OFFICE_EXPORT_WORDS[locale]),
     ...calledLeaves("corrections", CORRECTIONS_REPORT_WORDS[locale]),
@@ -3396,18 +3415,18 @@ function printedReportText(locale: "en-GB" | "ca-ES" | "ca-ES-valencia"): String
   ]);
 }
 
-function workingTimeRecordText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function workingTimeRecordText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries([
     ...calledLeaves("pdf", ATTENDANCE_PDF_WORDS[locale]),
     ...textLeaves("record", RECORD_EXPORT_WORDS[locale]),
   ]);
 }
 
-function copiedBillsText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function copiedBillsText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries(calledLeaves("copiedBills", COPIED_BILLS_REPORT_WORDS[locale]));
 }
 
-function personalDataReadmeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function personalDataReadmeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return Object.fromEntries([
     ...textLeaves("readme", PERSONAL_DATA_README_WORDS[locale]),
     ...textLeaves("invoice", INVOICE_CUSTOMER_README_WORDS[locale]),

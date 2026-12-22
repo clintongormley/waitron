@@ -186,8 +186,8 @@ describe("the accountant workbook's booking payment columns", () => {
     for (const line of bare) expect(line).toHaveLength(FIRST_FIGURE - 2);
   });
 
-  it("the Spanish, Catalan and Valencian headings", async () => {
-    for (const language of ["es", "ca-ES", "ca-ES-valencia"] as const) {
+  it("the Spanish, Catalan, Valencian and Galician headings", async () => {
+    for (const language of ["es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const words = ACCOUNTANT_EXPORT_WORDS[language];
       expect(words.bookingPaymentColumns).not.toEqual(
         ACCOUNTANT_EXPORT_WORDS.en.bookingPaymentColumns,

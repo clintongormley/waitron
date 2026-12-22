@@ -100,6 +100,39 @@ export const TAX_OFFICE_EXPORT_WORDS = {
     failed: (numbers: readonly string[]) =>
       ["No se pudo hacer la copia de estas facturas:", ...numbers, ""].join("\r\n"),
   },
+  "gl-ES": {
+    columns: {
+      number: "Número de factura",
+      kind: "Tipo",
+      issueDate: "Data de expedición",
+      issueTime: "Hora de expedición",
+      operationDate: "Data da operación",
+      customerName: "Cliente",
+      customerTaxId: "NIF do cliente",
+      vatRate: "Tipo de IVE (%)",
+      base: "Base impoñible (EUR)",
+      vat: "Cota de IVE (EUR)",
+      total: "Total da factura (EUR)",
+      corrects: "Rectifica ou substitúe",
+      cancelledOn: "Anulada o",
+      reissueOf: "Emitida a partir do tícket",
+    },
+    readme: (args: ReadmeArgs) =>
+      [
+        `Facturas emitidas${args.venue === null ? "" : ` por ${args.venue}`} en ${args.month}, segundo o calendario do local (${args.timeZone}).`,
+        "",
+        "invoices.csv: unha fila por cada tipo de IVE de cada factura. As demais columnas da factura, incluído o total, repítense en cada unha das súas filas. Os importes están en euros. Os importes e os tipos de IVE levan coma decimal. A data da operación só aparece cando é distinta da de expedición.",
+        "",
+        "invoices/: un duplicado de cada factura, co seu número como nome. Unha factura simplificada (tícket) aparece como a imprime a impresora de tíckets ou en A4 se non cabe nunha páxina. As demais aparecen en A4.",
+        "",
+        "failed.txt, se existe: as facturas das que non se puido facer unha copia. As súas filas están en invoices.csv.",
+        "",
+        `Preparado o ${args.date}.`,
+        "",
+      ].join("\r\n"),
+    failed: (numbers: readonly string[]) =>
+      ["Non se puido facer unha copia destas facturas:", ...numbers, ""].join("\r\n"),
+  },
   "ca-ES": {
     columns: catalanColumns,
     readme: catalanReadme([

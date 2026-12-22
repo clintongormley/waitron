@@ -248,7 +248,7 @@ describe("POST /api/node/old-box-data on the old box", () => {
     expect(row(invoices, 4)).toEqual([]);
   });
 
-  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "matches the tab names and sale date heading in the %s catalogues",
     async (language) => {
       const answer = await answered(await send(appWith(), await query({ language })));

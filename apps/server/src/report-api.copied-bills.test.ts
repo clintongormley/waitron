@@ -112,7 +112,7 @@ it("a manager downloads the same bills as the list", async () => {
   expect(list.rows.map((row) => row.orderNumber)).toEqual([3, 2, 1]);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "a %s venue downloads the workbook in its language",
   async (venueLocale) => {
     await markedBills(1);

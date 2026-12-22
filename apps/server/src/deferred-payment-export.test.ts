@@ -308,7 +308,7 @@ describe("listDeferredPaymentInvoices", () => {
     );
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "names the deferred payments sheet and its columns in %s",
     (language) => {
       const { sheet, note, ...columns } = DEFERRED_PAYMENT_EXPORT_WORDS[language];
