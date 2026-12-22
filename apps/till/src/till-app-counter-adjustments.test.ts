@@ -6398,7 +6398,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
   });
 
-  it("opens no sheet and says nothing when the box's read is of another bill", async () => {
+  it("opens no sheet, saying the dish changed, when the box's read is of another bill", async () => {
     const held = heldOrder(4);
     held.expectedEdit = expectedEdit;
     const listed = listing(4);
@@ -6420,7 +6420,7 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     await flush(el);
     expect(api.getCancellation).toHaveBeenCalledOnce();
     expect(extraSheet(el)).toBeNull();
-    expect(banner(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
   });
 
   it("cancels the extra on one tap of a reason with no note, then reads the order again and puts focus on its dish's Cancel", async () => {
