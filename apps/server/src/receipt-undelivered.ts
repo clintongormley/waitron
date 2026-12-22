@@ -110,8 +110,8 @@ export async function recordRestoredAdvance(tx: Transaction, paymentId: string, 
   return advance.id;
 }
 
-/** Whether sale `id` is a bill payment's own receipt or invoice that was recorded as not delivered,
- * whatever became of it since. Any other sale recorded so is not one. */
+/** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
+ * taken off, that was recorded as not delivered, whatever became of it since. */
 export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
   const [marked] = await tx
     .select({ id: invoiceDeliveries.id })
