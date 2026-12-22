@@ -2169,6 +2169,13 @@ describe("POST …/give-back in cash", () => {
     const saleId = await pay(b, [{ cash: "30.00" }, { card: "17.00" }]);
     const cash = await tenderOf(saleId, "cash");
     const card = await tenderOf(saleId, "card");
+    const destinations = (await read(saleId)).refundDestinations;
+    expect(destinations.goodwill).toEqual([
+      { way: "cash", maximum: "47.00", available: true, reason: null },
+      { way: card, maximum: "17.00", available: true, reason: null },
+    ]);
+    expect(destinations.dishes).toEqual(destinations.goodwill);
+    expect(destinations.extra).toEqual([]);
     const request = ask("goodwill", "45.00", { cashInstead: true });
     const body = { ...(await giveBody(saleId, request)), override: supervisor() };
     const before = effects();
@@ -3211,6 +3218,24 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
   // Cash from an earlier trading day needs sale.refund, which is what a cancel's approval covers.
   const nextDays = () => venue.appWith({ clock: clockAt(Date.now() + 3 * 86_400_000) });
 
+  it("keeps the cancellation approval when combined Cash uses only cash", async () => {
+    const b = await tab(FIVE);
+    const saleId = await pay(b, [{ cash: "20.00" }, { card: "14.00" }]);
+    const cancelId = await cancel(b, "Paella", "1", true);
+    const body = await giveBody(
+      saleId,
+      ask("dishes", "18.50", {
+        cashInstead: true,
+        lineIds: [lineOf(await read(saleId), "Paella").id],
+        fromCancel: [cancelId],
+      }),
+    );
+    const later = nextDays();
+    const answer = await give(saleId, body, venue.cookie, later);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await give(saleId, body, venue.cookie, later)).toEqual(answer);
+  });
+
   it("gives the cancelled paella back from an earlier day's cash for a person holding neither right, with no PIN, recording the cancel's approver; a resend without fromCancel is refused", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "34.00" }]);
@@ -3528,6 +3553,15 @@ describe("Give money back in cash for a card", () => {
     const options = { refundProviderFor: async () => undefined };
     const view = await read(saleId, options);
     expect(view.choices.goodwill).toEqual({ available: true, reason: null });
+    expect(view.refundDestinations.extra).toEqual([
+      { way: "cash", maximum: "1.00", available: true, reason: null },
+      {
+        way: card,
+        maximum: "1.00",
+        available: false,
+        reason: { code: "tender.refund_unavailable", params: { tenderId: card } },
+      },
+    ]);
     expect(lineOf(view, "Paella")).toMatchObject({ available: true, reason: null });
     expect(view.ways.find((way) => way.way === card)).toMatchObject({
       moneyLeft: "25.00",

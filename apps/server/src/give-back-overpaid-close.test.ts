@@ -119,7 +119,7 @@ async function pressBody(
   purpose: "extra" | "goodwill" | "dishes",
   amount: string,
   way: string,
-  more: { extra?: string; lineIds?: string[] } = {},
+  more: { extra?: string; lineIds?: string[]; cashInstead?: true } = {},
 ): Promise<Record<string, unknown>> {
   const request = { purpose, amount, extra: "0.00", way, ...more };
   const shown = await preview(saleId, request);
@@ -536,19 +536,19 @@ describe("Give money back on a bill closed €9.50 overpaid in cash (€30.00 ca
   });
 });
 
-describe("Paid on top given back from cash taken on an earlier trading day", () => {
-  /** A till cookie for a new person holding only payment.take. */
-  async function takesPaymentsOnly(): Promise<string> {
-    const personId = await personHolding(venue.db, ["payment.take"], {
-      pinHash: fixturePinHash("9753"),
-    });
-    const session = await inTx(venue, (tx) =>
-      loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "9753" }),
-    );
-    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`))!;
-    return `${SESSION_COOKIE}=${session.token}; ${device}`;
-  }
+/** A till cookie for a new person holding only payment.take. */
+async function takesPaymentsOnly(): Promise<string> {
+  const personId = await personHolding(venue.db, ["payment.take"], {
+    pinHash: fixturePinHash("9753"),
+  });
+  const session = await inTx(venue, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId, pin: "9753" }),
+  );
+  const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`))!;
+  return `${SESSION_COOKIE}=${session.token}; ${device}`;
+}
 
+describe("Paid on top given back from cash taken on an earlier trading day", () => {
   const written = () =>
     venue.db.all<{ refunds: number; drawerJobs: number }>(sql`
       select (select count(*) from refunds) as refunds,
@@ -601,6 +601,37 @@ describe("Paid on top given back from cash taken on an earlier trading day", () 
     ok(pressed);
     expect(written()).toEqual({ refunds: before.refunds + 1, drawerJobs: before.drawerJobs + 1 });
   });
+});
+
+it("offers goodwill beside €9.50 overpaid across two €5 payments only in combined Cash", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes");
+  await takeContribution(venue, tabId, "5.00", { method: "cash" });
+  await takeContribution(venue, tabId, "5.00", { method: "card" });
+  await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, 1));
+  ok(await reopenInPlace(venue, tabId));
+  ok(await settled.discountDish(tabId, "Croquettes", "9.50"));
+  await settled.closeReopenedByPrint(tabId);
+  const saleId = await receiptOf(tabId);
+  const view = await windowOf(saleId);
+  expect(view.extraPaid).toBe("9.50");
+  expect(view.refundDestinations.extra).toMatchObject([
+    { way: "cash", maximum: "9.50", available: true },
+    { way: view.ways[1]!.way, maximum: "5.00", available: true },
+  ]);
+  expect(view.refundDestinations.goodwill).toMatchObject([
+    { way: "cash", maximum: "0.50", available: true },
+    { way: view.ways[1]!.way, available: false, reason: { code: "give_back.overpaid_first" } },
+  ]);
+  ok(
+    await sendPress(
+      saleId,
+      await pressBody(saleId, "goodwill", "0.50", "cash", {
+        extra: "9.50",
+        cashInstead: true,
+      }),
+    ),
+  );
+  expect((await windowOf(saleId)).extraPaid).toBe("0.00");
 });
 
 describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and €5.00 by card", () => {
@@ -840,6 +871,23 @@ describe("Give money back on a bill closed €5.00 overpaid by cash that also ho
     await settled.expectHeldOverpaid(tabId, "5.00");
     return { partyId, tabId, firstId, secondId, saleId: await receiptOf(tabId) };
   }
+
+  it("requires Give cash refunds for combined Cash taken only from the kept tip", async () => {
+    const { saleId, secondId } = await keptThenOverpaid();
+    const body = await pressBody(saleId, "extra", "3.00", "cash", { cashInstead: true });
+    const cookie = await takesPaymentsOnly();
+    const refused = await send(venue.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, {
+      ...body,
+      override: undefined,
+    });
+    expect(refused.json).toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund" },
+    });
+    expect(await refundsOn(secondId)).toEqual([]);
+    ok(await sendPress(saleId, body));
+    expect(await refundsOn(secondId)).toEqual([{ applied: 0, tip: 300 }]);
+  });
 
   it("takes a €9.50 extra from the tip alone, though an earlier payment holds meal money", async () => {
     const { firstId, secondId, saleId } = await keptThenOverpaid();

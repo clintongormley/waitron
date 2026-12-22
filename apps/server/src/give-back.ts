@@ -351,13 +351,13 @@ function coveredRefundActor(who: GiveBackActor, permission: RefundPermission) {
 }
 
 /** The refund part of `ask` a cancel's approval could cover, when it names `fromCancel`. */
-function coverableRefund(ask: GiveBackWrite, manual: boolean) {
+function coverableRefund(ask: GiveBackWrite, of: RefundOf) {
   const refund = ask.expected.find((part) => part.kind === "refund");
   return refund !== undefined &&
     refund.cancellationIds !== null &&
     cents(ask.request.extra) === 0 &&
-    !manual &&
-    !ask.request.cashInstead
+    !of.manual &&
+    !(of.paidBy === "card" && of.payout === "cash")
     ? { cancellationIds: refund.cancellationIds }
     : undefined;
 }
@@ -371,10 +371,9 @@ async function resendRights(
   ask: GiveBackWrite,
   stored: StoredGiveBack,
   legs: readonly RefundRow[],
-  manual: boolean,
   of: RefundOf,
 ): Promise<NeededRight[]> {
-  const coverable = coverableRefund(ask, manual);
+  const coverable = coverableRefund(ask, of);
   let refundCovered =
     coverable !== undefined &&
     ask.request.fromCancel !== undefined &&
@@ -452,10 +451,10 @@ export async function giveBack(
     // drops one it could have used is judged without it.
     const ownRepeat =
       written.every((row) => row.requestedBy === who.personId) &&
-      (ask.request.fromCancel !== undefined || coverableRefund(ask, manual) === undefined) &&
+      (ask.request.fromCancel !== undefined || coverableRefund(ask, of) === undefined) &&
       ownRepeatAdmitted(who.authority, refundPermission(of));
     if (!ownRepeat)
-      await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, manual, of), of);
+      await authorizeRights(tx, who, await resendRights(tx, ask, earlier, legs, of), of);
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
     return {

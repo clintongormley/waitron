@@ -57,6 +57,10 @@ export interface GiveBackView {
   extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
+  refundDestinations?: Record<
+    GiveBackPurpose,
+    (GiveBackAvailability & { way: string; maximum: string })[]
+  >;
 }
 
 export interface GiveBackRequest {

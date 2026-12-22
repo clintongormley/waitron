@@ -101,6 +101,7 @@ export interface GiveBackView {
   extraPaid: string;
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, Availability>;
+  refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
 }
 
 export interface GiveBackDeps {
@@ -593,7 +594,7 @@ export async function readFacts(
   const overpaid = await closedOverpaidCents(tx, saleId);
   const plainRoom = correctable.amounts.refundable - correctable.amounts.correctable;
   const overpaidOffered = Math.min(overpaid, Math.max(0, plainRoom));
-  const waysHere = waysOf(
+  const inputs = [
     correctable.tenders,
     correctable.paying[0]?.saleId,
     device,
@@ -601,8 +602,8 @@ export async function readFacts(
     cashRefusal,
     await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
     overpaidOffered,
-    combined,
-  );
+  ] as const;
+  const waysHere = waysOf(...inputs, combined);
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
       ? { ...way, reason: way.cashInstead.reason, manual: false }
@@ -696,10 +697,37 @@ export async function readFacts(
   // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
   // check on the extra).
   const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
+  const payouts = eitherPayout
+    ? [...waysOf(...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
+    : [];
+  function destinations(purpose: GiveBackPurpose) {
+    return payouts.flatMap(({ way, here, overpaidHere }) => {
+      const room = purpose === "extra" ? way.extraLeft : way.moneyLeft;
+      if (!positive(decimal(room))) return [];
+      const money = [{ ...way, reason: here }];
+      const choices = choiceAvailability(lines, money, waits);
+      if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
+      const state = overpaidFirst(choices, overpaid, {
+        owes,
+        offered: overpaidHere,
+        goodwillBeside,
+      })[purpose];
+      const maximum =
+        purpose === "goodwill"
+          ? centsToDecimal(Math.max(0, decimalToCents(decimal(room)) - overpaid))
+          : room;
+      return [{ way: way.way, maximum, ...state }];
+    });
+  }
   return {
     view: {
       lines,
       ways,
+      refundDestinations: {
+        dishes: destinations("dishes"),
+        goodwill: destinations("goodwill"),
+        extra: destinations("extra"),
+      },
       extraPaid: centsToDecimal(
         waysHere.reduce(
           (sum, { way, overpaidHere }) =>

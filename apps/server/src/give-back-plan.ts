@@ -661,7 +661,7 @@ export async function planWithRights(
     refund: refund > 0,
     refundCovered:
       refund > 0 &&
-      !request.cashInstead &&
+      !(refundOf.paidBy === "card" && refundOf.payout === "cash") &&
       (await coveredByCancel(tx, saleId, request, cancellationIds, refund, way)),
     extra: extra > 0,
     correction: correction !== undefined,

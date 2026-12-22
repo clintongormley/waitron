@@ -127,6 +127,13 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     });
   });
 
+  it("limits the combined Cash choice to the receipt without its deposit", async () => {
+    const { saleId } = await exampleTable("cash");
+    expect((await viewOf(saleId)).refundDestinations.goodwill).toEqual([
+      { way: "cash", maximum: "49.50", available: true, reason: null },
+    ]);
+  });
+
   it("both paid in cash: one cash way holds both tickets' cash, and a €55.00 preview on it leaves nothing under way", async () => {
     const { saleId } = await exampleTable("cash");
 
