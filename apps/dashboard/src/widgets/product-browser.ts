@@ -1,6 +1,6 @@
 import type { CalendarColour } from "@waitron/shared";
 import type { ProductItemsChange } from "@waitron/menu";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -36,7 +36,10 @@ import {
   type ColorTarget,
 } from "./category-form.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { productBrowserStyles } from "./product-browser-styles.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -109,19 +112,7 @@ export class ProductBrowser extends LitElement {
     pageToastStyles,
     productCategoryDeleteStyles,
     productsToolbarStyles,
-    css`
-      :host {
-        display: block;
-        min-width: 0;
-        container-type: inline-size;
-      }
-      dashboard-product-list[hidden] {
-        display: none;
-      }
-      .operation-footer {
-        width: 100%;
-      }
-    `,
+    productBrowserStyles,
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) products: Product[] = [];
@@ -167,7 +158,7 @@ export class ProductBrowser extends LitElement {
   @state() private contents: FolderContents = "move_up";
   @state() private summaries: FolderSummary[] = [];
   @state() private summaryLoading = false;
-  @state() private summaryFailed = false;
+  @state() private summaryFailed: false | "failed" | "unreachable" = false;
   @state() private liveMenuBlockedChoice: FolderContents | null = null;
   @state() private affectedMenuCount: number | null = null;
   #deleteImpactRead = 0;
@@ -538,18 +529,17 @@ export class ProductBrowser extends LitElement {
     this.operationError = "";
     this.operation = "move";
   }
-  async #openDelete(keys = this.selected): Promise<void> {
+  async #openDelete(selection = productSelectionOf(this.selected)): Promise<void> {
     if (this.operationBusy || this.summaryLoading) return;
     this.#listRefusals.clear();
     this.#operationFeedback.reset();
-    const selection = productSelectionOf(keys);
     this.operationSelection = selection;
     this.contents = "move_up";
     this.summaries = [];
     this.summaryFailed = false;
     this.liveMenuBlockedChoice = null;
     this.operationError = "";
-    this.operation = selection.productIds.length ? "delete" : null;
+    if (selection.productIds.length) this.operation = "delete";
     if (!selection.categoryIds.length) return;
     this.summaryLoading = true;
     try {
@@ -562,12 +552,11 @@ export class ProductBrowser extends LitElement {
         summaries.find((summary) => summary.id === id)!,
       );
       this.operation = "delete";
-    } catch {
+    } catch (error) {
       if (!this.operationSelection.productIds.length && !this.operationSelection.categoryIds.length)
         return;
       this.operation = "delete";
-      this.summaryFailed = true;
-      this.operationError = t("folders.summary_error");
+      this.summaryFailed = isUnreachableReadError(error) ? "unreachable" : "failed";
     } finally {
       this.summaryLoading = false;
     }
@@ -842,6 +831,7 @@ export class ProductBrowser extends LitElement {
 
   #deleteDialog() {
     const selection = this.operationSelection;
+    const copy = readStateCopy(currentLocale());
     const impact = selection.categoryIds.length ? this.#contentsImpact() : null;
     const heading = deleteSelectionHeading(selection, this.categories, this.products);
     const singleProduct = selection.productIds.length === 1;
@@ -893,13 +883,16 @@ export class ProductBrowser extends LitElement {
         ends: t("product.delete_changes"),
         cancel: t("folders.cancel_selection"),
         confirm: t("action.delete"),
-        retry: "",
+        retry: copy.retry,
         loading: t("folders.summary_loading"),
         refusal: () => "",
       }}
       .loading=${this.summaryLoading}
       .dismissible=${!this.summaryLoading}
-      .confirmDisabled=${this.summaryFailed || this.liveMenuBlockedChoice !== null}
+      .readError=${this.summaryFailed === "unreachable" ? copy.unreachable : this.summaryFailed ? t("folders.summary_error") : ""}
+      .readUnreachable=${this.summaryFailed === "unreachable"}
+      @wt-delete-retry=${() => void this.#openDelete(selection)}
+      .confirmDisabled=${!!this.summaryFailed || this.liveMenuBlockedChoice !== null}
       .submitting=${this.operationBusy}
       .beforeClose=${this.#operationScope ? this.#beforeOperationClose : undefined}
       .actionError=${this.operationError}
@@ -1081,7 +1074,7 @@ export class ProductBrowser extends LitElement {
         }}
         @delete-folder=${(event: CustomEvent<{ folderId: string }>) => {
           event.stopPropagation();
-          void this.#openDelete([`folder:${event.detail.folderId}`]);
+          void this.#openDelete(productSelectionOf([`folder:${event.detail.folderId}`]));
         }}
         @category-toggle=${this.#categoryToggled}
         .canAddProduct=${this.canAddProduct}

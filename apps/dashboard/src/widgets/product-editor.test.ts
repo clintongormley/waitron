@@ -5951,13 +5951,21 @@ it("names the offered lists and menus before saving a product unit change", asyn
       lists: [{ id: "extras", name: "Toppings", menus: [{ id: "lunch", name: "Lunch" }] }],
     },
   ];
-  const api = { getProductExtraUsage: vi.fn().mockResolvedValue(usage) };
+  const api = {
+    getProductExtraUsage: vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(usage),
+  };
   const el = await mountPricing(saved, {
     units: [unit, kg],
     api: api as unknown as ProductEditor["api"],
   });
   await openUnits(el);
   await chooseOption(sharedField(el, "wt-combobox", "unit"), kg.id);
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  retry()!.click();
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-test=unit-usage-warning]")?.textContent)
     .toContain("Toppings");

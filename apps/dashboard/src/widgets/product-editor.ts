@@ -1,3 +1,6 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   ProductVariantSelection,
   type ProductVariantAddress,
@@ -238,6 +241,7 @@ export class ProductEditor extends LitElement {
   }
 
   static override styles = [
+    firstReadNoticeStyles,
     baseStyles,
     fieldFeedbackStyles,
     ReorderController.styles,
@@ -415,7 +419,7 @@ export class ProductEditor extends LitElement {
   /** The attached row, and which of its controls, that asked for the list editor now open. */
   #relatedOpener: { key: string; via: "row" | "menu" } | null = null;
   @state() private unitUsage: ExtraOfferUsage[] = [];
-  @state() private unitUsageUnavailable = false;
+  @state() private unitUsageUnavailable: false | "failed" | "unreachable" = false;
   #unitUsageGeneration = 0;
   #variantReturn: { index: number | null; row: boolean; scrollTop: number } | null = null;
   @property({ attribute: false }) variantAddress?: ProductVariantAddress;
@@ -794,9 +798,9 @@ export class ProductEditor extends LitElement {
       const usage = await this.api.getProductExtraUsage(id);
       if (generation === this.#unitUsageGeneration && this.open && this.value?.id === id)
         this.unitUsage = usage;
-    } catch {
+    } catch (error) {
       if (generation === this.#unitUsageGeneration && this.open && this.value?.id === id)
-        this.unitUsageUnavailable = true;
+        this.unitUsageUnavailable = isUnreachableReadError(error) ? "unreachable" : "failed";
     }
   }
   private changeVariant(index: number, next: (variant: EditorVariant) => EditorVariant): void {
@@ -1579,7 +1583,15 @@ export class ProductEditor extends LitElement {
       }
       ${
         this.unitUsageUnavailable
-          ? html`<p data-test="unit-usage-unavailable">${t("editor.unit_usage_unavailable")}</p>`
+          ? firstReadNotice(
+              this.unitUsageUnavailable === "unreachable"
+                ? "unreachable"
+                : { failed: t("editor.unit_usage_unavailable") },
+              readStateCopy(currentLocale()),
+              () => this.readUnitUsage(),
+              true,
+              this.busy,
+            )
           : nothing
       }`;
     return keyed(this.generation, html`<div class="group" data-group="price">${fields}</div>`);

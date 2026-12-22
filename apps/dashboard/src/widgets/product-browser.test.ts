@@ -3497,10 +3497,29 @@ it.each(["network", "missing", "partial"])(
       );
     await selectKeys(el, ["folder:d", "folder:f"]);
     await press(el, "delete");
-    await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
+    const retry = () => deleteRoot(el)?.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(() => retry()?.textContent?.trim()).toBe("Try again");
+    expect(deleteRoot(el)?.querySelector("[role=alert]")?.textContent).toContain(
+      en["folders.summary_error"],
+    );
     const confirm = operationConfirm(el)!;
     expect(confirm.getAttribute("disabled")).not.toBeNull();
     expect(confirm.variant).toBe("secondary");
+    expect(el.api.deleteProductItems).not.toHaveBeenCalled();
+    vi.mocked(el.api.summariseFolders).mockResolvedValue(
+      ["d", "f"].map((id) => ({
+        id,
+        folders: 0,
+        products: 0,
+        activeProducts: 0,
+        routes: 0,
+        ownRoutes: 0,
+      })),
+    );
+    retry()!.click();
+    await expect.poll(() => operationConfirm(el)?.disabled).toBe(false);
+    expect(confirm.isConnected).toBe(true);
+    expect(el.api.summariseFolders).toHaveBeenLastCalledWith(["d", "f"]);
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   },
 );
@@ -4760,7 +4779,9 @@ it("can move after cancelling a failed delete summary", async () => {
   vi.mocked(el.api.summariseFolders).mockRejectedValue(new Error("network"));
   await selectKeys(el, ["folder:d"]);
   await press(el, "delete");
-  await vi.waitFor(() => expect(operationAlert(el)).not.toBeNull());
+  await expect
+    .poll(() => deleteRoot(el)?.querySelector("[data-first-read-failed] [role=alert]")?.textContent)
+    .toContain(en["folders.summary_error"]);
   dialog(el)!.dispatchEvent(new CustomEvent("wt-close"));
   await el.updateComplete;
   await press(el, "move");

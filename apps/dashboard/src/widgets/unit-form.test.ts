@@ -116,13 +116,16 @@ describe("unit-form", () => {
   });
 
   it("warns with the affected extras list and menu on a precision edit while Save stays available", async () => {
-    const getUnitExtraUsage = vi.fn().mockResolvedValue([
-      {
-        productId: "p1",
-        productName: "Ham",
-        lists: [{ id: "l1", name: "Toppings", menus: [{ id: "m1", name: "Dinner" }] }],
-      },
-    ]);
+    const getUnitExtraUsage = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([
+        {
+          productId: "p1",
+          productName: "Ham",
+          lists: [{ id: "l1", name: "Toppings", menus: [{ id: "m1", name: "Dinner" }] }],
+        },
+      ]);
     const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["en"],
@@ -138,6 +141,9 @@ describe("unit-form", () => {
     });
 
     await chooseOption(precisionBox(el), "2");
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).not.toBeNull();
+    retry()!.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=precision-usage-warning]")).not.toBeNull(),
     );
@@ -973,6 +979,39 @@ describe("unit-form measure switch", () => {
     }
     await switchMeasure(el);
     expect(el.shadowRoot!.querySelector("[data-test=measure-usage-warning]")).toBeNull();
+  });
+
+  it("waits for the retried count before accepting Save", async () => {
+    let resolve!: (value: { dishCount: number }) => void;
+    const promise = new Promise<{ dishCount: number }>((done) => {
+      resolve = done;
+    });
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      value: storedUnit,
+      api: {
+        getUnitExtraUsage: vi.fn(),
+        getUnitAttachedExtrasCount: vi
+          .fn()
+          .mockRejectedValueOnce(new Error("offline"))
+          .mockReturnValue(promise),
+      },
+    });
+    let submits = 0;
+    el.addEventListener("wt-submit", () => submits++);
+    await switchMeasure(el);
+    const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).not.toBeNull();
+    retry()!.click();
+    saveOf(el).click();
+    resolve({ dishCount: 2 });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[data-test=measure-usage-warning]"))
+      .not.toBeNull();
+    expect(submits).toBe(0);
+    saveOf(el).click();
+    await new Promise(requestAnimationFrame);
+    expect(submits).toBe(1);
   });
 
   it("shows a failed-count warning and permits the next Save", async () => {
