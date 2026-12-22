@@ -45,7 +45,7 @@ vi.mock("@waitron/shared", async (original) => {
   };
 });
 
-it.each([...previewLocales, "en", "gl-ES"] as const)(
+it.each([...previewLocales, "en", "gl-ES", "gl"] as const)(
   "prefers the %s connection link and localizes low storage",
   async (locale) => {
     const app = new Hono();
@@ -60,25 +60,26 @@ it.each([...previewLocales, "en", "gl-ES"] as const)(
       log: vi.fn(),
       freeSpace: async () => 400_000,
     });
-    const preview = locale === "en" || locale === "gl-ES";
+    const useBrowser = locale === "en" || locale === "gl";
     const response = await app.request(
-      "http://waitron.local:8080/" + (preview ? "" : "?lang=" + locale),
+      "http://waitron.local:8080/" + (useBrowser ? "" : "?lang=" + locale),
       {
-        headers: { "Accept-Language": preview ? locale : "es" },
+        headers: { "Accept-Language": useBrowser ? locale : locale === "gl-ES" ? "en" : "es" },
       },
     );
     expect(response.status).toBe(200);
     const html = await response.text();
-    if (preview) {
+    if (locale === "en") {
       expect(html).toContain('<html lang="en">');
       expect(html).toContain('href="?lang=gl-ES" lang="gl-ES">Galego</a>');
       expect(html).toContain(CONNECTION_TEXT.en.title);
       return;
     }
-    expect(html).toContain(`<html lang="${locale}">`);
-    expect(html).toContain(`href="?lang=${locale}" lang="${locale}" aria-current="page"`);
-    expect(html).toContain(CONNECTION_TEXT[locale].spaceRetry);
-    expect(html).toContain(FREE_SPACE[locale]("400 kB")[0]);
+    const tag = locale === "gl" ? "gl-ES" : locale;
+    expect(html).toContain(`<html lang="${tag}">`);
+    expect(html).toContain(`href="?lang=${tag}" lang="${tag}" aria-current="page"`);
+    expect(html).toContain(CONNECTION_TEXT[tag].spaceRetry);
+    expect(html).toContain(FREE_SPACE[tag]("400 kB")[0]);
   },
 );
 
@@ -106,9 +107,8 @@ it.each([...previewLocales, "gl-ES"] as const)(
     mountDeclarationPages(legal, { root: join(empty, "absent"), build: "preview" }, vi.fn());
     const response = await legal.request("/legal/declaration", { headers });
     const html = await response.text();
-    const lang = locale === "gl-ES" ? "en" : locale;
-    expect(html).toContain('<html lang="' + lang + '">');
-    expect(html).toContain(DECLARATION_PAGE_WORDS[lang].noneTitle);
+    expect(html).toContain('<html lang="' + locale + '">');
+    expect(html).toContain(DECLARATION_PAGE_WORDS[locale].noneTitle);
   },
 );
 

@@ -3878,19 +3878,10 @@ import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
 import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
 
-function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
+function connectionWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia" | "gl-ES") {
   const trust = TRUST_PAGE_WORDS[lang];
   expect(trust, "trust page " + lang).toBeDefined();
-  const print = setupPageWords[lang];
-  expect(print, "print setup " + lang).toBeDefined();
-  const result: Record<string, string> = {};
-  function collect(key: string, value: unknown) {
-    expect(value, lang + " " + key).toBeDefined();
-    if (typeof value === "string") result[key] = value;
-    else
-      for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
-  }
-  collect("public", {
+  return {
     connection: CONNECTION_TEXT[lang],
     devices: CONNECTION_DEVICES[lang],
     warning: NOT_SET_UP_WORDS[lang],
@@ -3904,6 +3895,28 @@ function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
       direct: trust.intro(false),
       downloadHelp: trust.downloadHelp("{file}"),
     },
+  };
+}
+
+it("covers Galician connection, device steps and declaration messages", () => {
+  const english = Object.fromEntries(textLeaves("public", connectionWords("en")));
+  const words = Object.fromEntries(textLeaves("public", connectionWords("gl-ES")));
+  expect(Object.keys(words).sort()).toEqual(Object.keys(english).sort());
+  checkWords(english, words);
+});
+
+function publicWords(lang: "en" | "es" | "ca-ES" | "ca-ES-valencia") {
+  const print = setupPageWords[lang];
+  expect(print, "print setup " + lang).toBeDefined();
+  const result: Record<string, string> = {};
+  function collect(key: string, value: unknown) {
+    expect(value, lang + " " + key).toBeDefined();
+    if (typeof value === "string") result[key] = value;
+    else
+      for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
+  }
+  collect("public", {
+    ...connectionWords(lang),
     print: {
       ...print,
       cannotReach: print.cannotReach("{box}"),

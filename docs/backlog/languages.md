@@ -35,9 +35,6 @@ their full text.
   the request for its workbook. Decide whether Galicia should default to Galician or Spanish.
   Before offering Galician, decide which language to use for the signed emergency switch
   declaration. The Galician preview sends it in English.
-  Before offering Galician, translate the connection page, certificate installation steps
-  and declaration page messages. The preview uses English for these. Check the Galego link
-  from an English browser as well as a Galician one.
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
 
