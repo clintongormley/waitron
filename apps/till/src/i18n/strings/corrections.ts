@@ -288,7 +288,6 @@ export const catalanCorrections = {
   "refund_payout.cash": "En efectiu",
   "refund_payout.card": "A la targeta",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
-  "refund_payout.pin_hint": "Cal un PIN amb permís per fer devolucions en efectiu.",
   "refund_payout.amount": "Es retornaran {amount} en efectiu.",
   "refund_payout.drawer":
     "S’obre el calaix. Als totals del dia hi consta una devolució en efectiu d’un pagament amb targeta.",
@@ -633,7 +632,6 @@ export const valencianCorrections = {
   "refund_payout.no_drawer": "Este dispositiu no té cap calaix assignat.",
   "refund_payout.for_card": "Per a esta targeta",
   "refund_payout.pin": "Introduïx un PIN amb permís per a fer devolucions en efectiu",
-  "refund_payout.pin_hint": "Cal un PIN amb permís per a fer devolucions en efectiu.",
   "refund_payout.drawer":
     "S’obri el calaix. En els totals del dia consta una devolució en efectiu d’un pagament amb targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta en el datàfon.",

@@ -194,12 +194,9 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   expect(row("same").label).toBe("Card");
   expect(row("smaller").label).toBe("Cash");
   expect(
-    root(el).querySelector('input[name="refundPayout"][value="cash"]')!.getBoundingClientRect()
-      .width,
+    root(el).querySelector('[data-way="cash"]')!.getBoundingClientRect().width,
   ).toBeGreaterThanOrEqual(20);
-  expect(
-    text(root(el).querySelector('input[name="refundPayout"][value="cash"]')!.closest("label")),
-  ).toContain("Needs a PIN with Give cash refunds permission.");
+  expect(root(el).textContent).not.toContain("Needs a PIN with Give cash refunds permission.");
   expect(button(el, "[data-refund-close]").slot).toBe("secondary");
   expect(
     field(el, "amount")!.compareDocumentPosition(root(el).querySelector("[data-refund-reason]")!) &
@@ -314,13 +311,35 @@ describe("the overpaid refund's main button names only the amount", () => {
       overpaid: { excess: "9.50", bill: "Bill 1", payments: [payment] },
     });
 
-  it("keeps the amount alone for a card, with In cash instead on or off", async () => {
-    const el = await overpaid(card);
-    expect(continueText(el)).toBe("Refund €9.50");
-    root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]')!.click();
-    await el.updateComplete;
-    expect(continueText(el)).toBe("Refund €9.50");
-  });
+  it.each(["cash", "card"])(
+    "sends the displayed amount by %s on a card-only bill",
+    async (method) => {
+      const el = await overpaid(card);
+      const asks = capture<RefundAsk>(el, "bill-refund-continue");
+      const choices = () => [...root(el).querySelectorAll("wt-choice-tile")];
+      expect(choices().map((row) => [row.label, row.selected])).toEqual([
+        ["Cash", true],
+        ["Card", false],
+      ]);
+      expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
+      expect(continueText(el)).toBe("Refund €9.50");
+      if (method === "card") await click(el, '[data-way="card"]');
+      expect(continueText(el)).toBe("Refund €9.50");
+      await type(el, "amount", "5.00");
+      expect(choices().map((row) => row.hint)).toEqual(["up to €5.00", "up to €5.00"]);
+      expect(continueText(el)).toBe("Refund €5.00");
+      await click(el, "[data-refund-continue]");
+      expect(asks).toEqual([
+        {
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Overpaid",
+          overpaid: true,
+          ...(method === "cash" && { cashInstead: true }),
+        },
+      ]);
+    },
+  );
 
   it("keeps the amount alone for a cash payment", async () => {
     expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(
@@ -1046,9 +1065,9 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     });
     await settled(el);
     const amount = field(el, "amount")!;
-    const legend = root(el).querySelector("fieldset legend")!;
+    const firstChoice = root(el).querySelector("[data-way]")!;
     const gap = () =>
-      legend.getBoundingClientRect().top -
+      firstChoice.getBoundingClientRect().top -
       amount.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect().bottom;
     const restingGap = gap();
     expect(restingGap).toBeLessThanOrEqual(24);

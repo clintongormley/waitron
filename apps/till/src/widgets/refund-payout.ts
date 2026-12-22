@@ -1,27 +1,13 @@
-import { css, html, nothing } from "lit";
+import { html } from "lit";
 import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
-export const cashPayoutStyles = css`
-  .payout-hint {
-    display: block;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-`;
-
 export function refundPayout(
   cashInstead: boolean,
   onChoice: (cash: boolean) => void,
-  {
-    disabled = false,
-    cardAllowed = true,
-    cashAllowed = true,
-    legend = t("give_back.how"),
-    cashHint = "",
-  } = {},
+  { disabled = false, cardAllowed = true, cashAllowed = true, legend = t("give_back.how") } = {},
 ) {
   const option = (cash: boolean, enabled: boolean) =>
     html`<label class="option">
@@ -33,10 +19,7 @@ export function refundPayout(
         .disabled=${!enabled}
         @change=${() => onChoice(cash)}
       />
-      <span>
-        ${t(cash ? "refund_payout.cash" : "refund_payout.card")}
-        ${cash && cashHint ? html`<span class="payout-hint">${cashHint}</span>` : nothing}
-      </span>
+      <span> ${t(cash ? "refund_payout.cash" : "refund_payout.card")} </span>
     </label>`;
   return html`<fieldset class="choice" ?disabled=${disabled}>
     <legend>${legend}</legend>
