@@ -4769,7 +4769,7 @@ export class TillApp extends LitElement {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
-      refreshCollection: (billId): Promise<void> => app.#opening.refreshCollection(billId),
+      refreshCollection: (...args): Promise<void> => app.#opening.refreshCollection(...args),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),

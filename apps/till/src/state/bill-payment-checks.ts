@@ -90,7 +90,7 @@ interface Host {
   flushNote(): Promise<boolean>;
   splitOpen(): boolean;
   scheduleRefresh(): void;
-  refreshCollection(billId: string): Promise<void>;
+  refreshCollection(billId: string, invoicePayId?: number): Promise<void>;
   sayBillPayments(amount: string): void;
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
@@ -123,6 +123,10 @@ export class BillPaymentChecks {
   }
   private set billPaying(open: BillPaying) {
     this.shared.showBillPaying(open);
+  }
+  refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
+    const open = this.actions.billPayingNow(id);
+    if (open?.found) this.billPaying = { ...open, found: { ...open.found, ...found } };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment
    * starts from the dialog then, as none does from the screen's quiet Pay, however long the
@@ -317,7 +321,7 @@ export class BillPaymentChecks {
   ): Promise<void> {
     const now = this.actions.billPayingNow(id);
     if (now === null) return;
-    this.host.dropChangedChoice(now.billId, error);
+    const changedInvoice = this.host.dropChangedChoice(now.billId, error);
     const retained = stage === "take" ? this.host.unansweredPayments.get(now.billId) : undefined;
     const unconfirmed = retained?.unconfirmed === true;
     if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;
@@ -373,7 +377,9 @@ export class BillPaymentChecks {
     )
       return;
     const balance = await this.host.payResults.rereadBillPaying(id, now.billId);
-    if (!now.found || !isReaderRefusal(refusal)) await this.rereadPayingOrder(now, balance);
+    if (now.found && changedInvoice && this.actions.billPayingNow(id))
+      await this.host.refreshCollection(now.billId, id);
+    else if (!now.found || !isReaderRefusal(refusal)) await this.rereadPayingOrder(now, balance);
     await equipmentRead;
   }
 

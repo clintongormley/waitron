@@ -1047,18 +1047,44 @@ it("a reader timeout answered once another bill's window is open marks S/101, an
   expect(windowOf(el)!.error).toBe("find_bill.reader_unanswered");
 });
 
-it("Cash refused because the bill's invoice changed elsewhere keeps Pay open with that refusal and reads the bill again", async () => {
-  const { el, api } = await findBill([refusal("invoice.choice_changed", 409)]);
-  const shown = await openCollectionPay(el);
-  const reads = vi.mocked(api.getFindBill).mock.calls.length;
+it.each([true, false])(
+  "Cash refused because the bill's invoice changed retries with the new customer (window: %s)",
+  async (withWindow) => {
+    const row = withWindow ? found : { ...found, collectionStatus: null };
+    const getFindBill = vi.fn().mockResolvedValue(row);
+    const { el, api, posts } = await findBill(
+      [refusal("invoice.choice_changed", 409), receivedCash],
+      {},
+      { getFindBill, listOnly: !withWindow },
+    );
+    if (withWindow) await openCollectionPay(el);
+    else {
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+      await expect.poll(() => dialog(el)?.busy).toBe(false);
+    }
+    const shown = dialog(el)!;
+    getFindBill.mockResolvedValue({
+      ...row,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+      edit: { ...found.edit, editorVersion: 5 },
+    });
+    const reads = vi.mocked(api.getFindBill).mock.calls.length;
 
-  await takeCash(el, { tendered: "60.00" });
+    await takeCash(el, { tendered: "60.00" });
 
-  await vi.waitFor(() => expect(shown.refusal?.code).toBe("invoice.choice_changed"));
-  await vi.waitFor(() => expect(vi.mocked(api.getFindBill).mock.calls.length).toBe(reads + 1));
-  expect(dialog(el)).toBe(shown);
-  expect(ticket(el)).toBeNull();
-});
+    await vi.waitFor(() => expect(shown.refusal?.code).toBe("invoice.choice_changed"));
+    await vi.waitFor(() => expect(vi.mocked(api.getFindBill).mock.calls.length).toBe(reads + 1));
+    expect(dialog(el)).toBe(shown);
+    expect(ticket(el)).toBeNull();
+    await takeCash(el, { tendered: "60.00" });
+    expect(posts.map((post) => post.body)).toMatchObject([
+      { shownInvoice: null, expectedEdit: { editorVersion: 4 } },
+      { shownInvoice: { taxId: "B12345674" }, expectedEdit: { editorVersion: 5 } },
+    ]);
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  },
+);
 
 it.each([
   ["Cash taken", { method: "cash", tendered: "60.00" }, receivedCash],

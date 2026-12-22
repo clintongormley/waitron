@@ -1,4 +1,9 @@
-import { closeRefreshedBill, collectionAfterRead, readFoundDebt } from "./found-bill-refresh.js";
+import {
+  observeCollection,
+  closeRefreshedBill,
+  collectionAfterRead,
+  readFoundDebt,
+} from "./found-bill-refresh.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { withinLimit } from "../state/write-answer.js";
@@ -26,7 +31,6 @@ import type { WholeBillPay } from "../state/whole-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
 import type { TillLeaveController } from "../till-leave.js";
-import type { BillEditExpected } from "../api/order-types.js";
 import type { TableBillNavigationHost } from "../state/till-table-bill-navigation.js";
 import type { PaymentSlipAction } from "../widgets/pay-equipment.js";
 import type { TillCounterOrderLoading } from "./till-counter-order-loading.js";
@@ -36,7 +40,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TillSaleResult, ShownInvoice } from "../api/payments-api.js";
+import type { TillSaleResult } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -587,14 +591,7 @@ export class FoundBillOpening {
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
   }
-  #collectionObservation?: {
-    row: Awaited<ReturnType<TillApi["getFindBill"]>>;
-    billId: string;
-    api: TillApi;
-    session: number;
-    expectedEdit: BillEditExpected | null | undefined;
-    shownInvoice: ShownInvoice;
-  };
+  #collectionObservation?: ReturnType<typeof observeCollection>;
   get observation() {
     return this.#collectionObservation;
   }
@@ -815,7 +812,7 @@ export class FoundBillOpening {
   backToCollection(open: BillPaying): boolean {
     if (!open.found || !this.host.findingBill()) return false;
     this.host.closeBillPaying();
-    void this.refreshCollection(open.billId, true);
+    void this.refreshCollection(open.billId, undefined, true);
     return true;
   }
 
@@ -913,14 +910,7 @@ export class FoundBillOpening {
   #showCollection(row: Awaited<ReturnType<TillApi["getFindBill"]>>) {
     const h = this.host;
     const pending = h.unansweredWholePayments.get(row.workingOrderId);
-    this.#collectionObservation = {
-      row,
-      billId: row.workingOrderId,
-      api: h.api(),
-      session: h.operatorSession(),
-      expectedEdit: foundBillEdit(row),
-      shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
-    };
+    this.#collectionObservation = observeCollection(h, row);
     h.setCollectionBill(
       h.foundReopen().collection(row, pending, {
         fullInvoices: h.placement.fullInvoices(),
@@ -931,29 +921,40 @@ export class FoundBillOpening {
     h.setFindBillError(undefined);
   }
 
-  async refreshCollection(billId: string, back = false): Promise<void> {
+  async refreshCollection(billId: string, invoicePayId?: number, back = false): Promise<void> {
     const h = this.host;
-    const before = this.#collectionObservation;
-    if (!h.findingBill() || before?.billId !== billId || before.session !== h.operatorSession())
-      return;
-    const stop = this.startRead().signal;
-    const row = await readFoundDebt(before.api, billId, stop);
+    const checks = h.paymentChecks();
+    const before = h.findingBill() ? this.#collectionObservation : undefined;
+    const api = h.api();
+    const session = h.operatorSession();
     if (
-      stop.aborted ||
-      !h.findingBill() ||
-      (back && h.paymentChecks().billPaying !== null) ||
-      h.paymentChecks().billPaying?.busy ||
-      h.paymentChecks().billPaymentSending(billId) ||
-      before !== this.#collectionObservation ||
-      before.session !== h.operatorSession() ||
-      before.api !== h.api()
+      before
+        ? before.billId !== billId || before.session !== session || before.api !== api
+        : invoicePayId === undefined
     )
       return;
+    const stop = this.startRead().signal;
+    const row = await readFoundDebt(api, billId, stop);
+    const open = checks.billPaying;
+    if (
+      stop.aborted ||
+      session !== h.operatorSession() ||
+      api !== h.api() ||
+      (back && open !== null) ||
+      open?.busy ||
+      checks.billPaymentSending(billId) ||
+      (before && (!h.findingBill() || before !== this.#collectionObservation)) ||
+      (invoicePayId !== undefined && open?.id !== invoicePayId)
+    )
+      return;
+    if (row && invoicePayId !== undefined)
+      checks.refreshFoundInvoice(invoicePayId, { invoice: row, expectedEdit: foundBillEdit(row) });
     const mark = h.unknownCardOutcome.get(billId);
     if (!row) {
       closeRefreshedBill(h, billId, row === undefined);
       return this.refreshPaidBill(billId);
     }
+    if (!before) return;
     this.#showCollection(collectionAfterRead(before.row, row));
     if (back && row.stillOwed === before.row.stillOwed) return;
     if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });

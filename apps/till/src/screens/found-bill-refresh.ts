@@ -4,7 +4,21 @@ import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { withinLimit } from "../state/write-answer.js";
 
+import { foundBillEdit } from "../state/bill-edit.js";
+import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
+
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
+
+export function observeCollection(h: FoundBillOpeningHost, row: Bill) {
+  return {
+    row,
+    billId: row.workingOrderId,
+    api: h.api(),
+    session: h.operatorSession(),
+    expectedEdit: foundBillEdit(row),
+    shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+  };
+}
 
 export async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
   const row = await withinLimit(

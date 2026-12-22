@@ -376,8 +376,19 @@ it("Back requests the owed receipt when the box settled cash but the reply was l
   await expect.poll(() => sent.mock.calls).toHaveLength(1);
   answer(Promise.reject(new TypeError("Failed to fetch")));
   await expect.poll(() => pay(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
-  vi.mocked(api.getFindBill).mockRejectedValue({ code: "working_order.not_found", status: 404 });
-  await userEvent.click(inPay(el, "[data-pay-back]")!);
+  const back = inPay(el, "[data-pay-back]")!;
+  // The refusal also rereads the bill. Only the read on Back should see it settled.
+  back.addEventListener(
+    "click",
+    () => {
+      vi.mocked(api.getFindBill).mockRejectedValue({
+        code: "working_order.not_found",
+        status: 404,
+      });
+    },
+    { capture: true, once: true },
+  );
+  await userEvent.click(back);
   await expect.poll(() => windowOf(el)).toBeNull();
   await expect.poll(() => pay(el)).toBeNull();
   expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true });
