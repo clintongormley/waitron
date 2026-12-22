@@ -402,7 +402,7 @@ it("asks for the record in Spanish from a Spanish screen", async () => {
   );
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
   "asks for the record in the screen's own language from a %s screen",
   async (locale) => {
     const { el, request, clicked } = await fixture();

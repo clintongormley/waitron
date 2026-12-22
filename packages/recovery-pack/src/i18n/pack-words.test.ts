@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isPackCoverLocale, packCoverLocaleFor } from "./pack-words.js";
 
 describe("pack cover locales", () => {
-  it.each(["en", "es", "ca-ES", "ca-ES-valencia"])("%s is a cover locale", (locale) => {
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])("%s is a cover locale", (locale) => {
     expect(isPackCoverLocale(locale)).toBe(true);
   });
 
@@ -15,6 +15,7 @@ describe("pack cover locales", () => {
     ["fr-FR", "en"],
     ["ca-ES", "ca-ES"],
     ["ca-ES-valencia", "ca-ES-valencia"],
+    ["gl-ES", "gl-ES"],
   ])("%s draws the cover in %s", (locale, cover) => {
     expect(packCoverLocaleFor(locale)).toBe(cover);
   });

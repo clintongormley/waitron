@@ -49,7 +49,7 @@ describe("working-time export selection", () => {
     });
     expect(parseAttendanceExportQuery(valid(), "manager").personId).toBeUndefined();
   });
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "accepts the regional language %s once the apps offer it",
     (locale) => {
       regionalLocales.supported = true;
@@ -85,6 +85,7 @@ describe("working-time export selection", () => {
     ["locale", "ES", "locale"],
     ["locale", "ca-ES", "locale"],
     ["locale", "ca-ES-valencia", "locale"],
+    ["locale", "gl-ES", "locale"],
     ["locale", "ca", "locale"],
     ["locale", "ca-es", "locale"],
   ])("refuses %s=%s at %s", (key, value, field) => {

@@ -17,14 +17,14 @@ describe("outputLanguage", () => {
     expect(outputLanguage(locale)).toBe(language);
   });
 
-  it("answers Galician with English until the Galician work adds its downloads", () => {
-    expect(outputLanguage("gl-ES")).toBe("en");
+  it("keeps Galician for downloads", () => {
+    expect(outputLanguage("gl-ES")).toBe("gl-ES");
   });
 });
 
 describe("isOutputLanguage", () => {
   it("accepts each output language and nothing else", () => {
-    expect(OUTPUT_LANGUAGES).toEqual(["en", "es", "ca-ES", "ca-ES-valencia"]);
+    expect(OUTPUT_LANGUAGES).toEqual(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"]);
     for (const language of OUTPUT_LANGUAGES) expect(isOutputLanguage(language)).toBe(true);
     for (const tag of ["en-GB", "es-ES", "ES", "ca", "ca-es", "", null])
       expect(isOutputLanguage(tag)).toBe(false);

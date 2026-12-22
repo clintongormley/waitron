@@ -1,3 +1,4 @@
+import { galicianReadme } from "./personal-data-readme-gl.js";
 import type { OutputLanguage } from "./output-language.js";
 
 export interface ReadmeFileWords {
@@ -398,6 +399,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
     notice: "Its privacy notice: {url}",
     unnamedVenue: "the venue",
   },
+  "gl-ES": galicianReadme,
   es: {
     title: "Tus datos en {venue}",
     prepared: "Preparado para {name} el {date}.",
@@ -795,6 +797,24 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     kept: [
       "Nothing in the box deletes or changes an issued invoice: the box refuses to.",
       "Nothing in the box deletes the record of an invoice email.",
+    ],
+  },
+  "gl-ES": {
+    holds:
+      "as facturas completas que o local emitiu co teu NIF. Para cada unha figuran o número, cando se emitiu, o nome, o NIF, o país e o enderezo que constan nela, o total, a copia en PDF desta descarga, se o servidor garda un rexistro fiscal dela e todos os enderezos de correo aos que a enviou ou tentou enviala. Indica cando se pediu o envío, se se enviou e cando, e o resultado e a hora de cada intento.",
+    use: "O local conserva estes datos porque a factura debe identificar o cliente e o local debe gardar unha copia de cada factura que emite.",
+    pdfs: "unha copia en PDF de cada unha desas facturas, marcada como copia.",
+    notFound:
+      "Esta copia contén as túas facturas completas e o rexistro de cada intento de envialas por correo. O servidor tamén garda os datos que o persoal introduciu para a factura na propia conta e nos rexistros de impresión. Pídellos ao local. Esta copia non inclúe outros datos que o local teña sobre ti, como unha reserva ou unha factura que lle enviaches. Pídellos ao local.",
+    origin:
+      "O persoal do local introduciu o teu nome, NIF e enderezo cando pediches unha factura completa. O resto rexistrouse ao emitir e enviar cada factura.",
+    taxRecord:
+      'Por cada factura marcada con "taxRecord": true en invoices.json, o servidor garda un rexistro fiscal que envía á autoridade tributaria (en España, a Axencia Tributaria). O rexistro inclúe o teu nome e NIF, pero non o teu enderezo.',
+    email:
+      "As facturas que recibes por correo envíanse a través do servizo de correo que configurou o local.",
+    kept: [
+      "O servidor rexeita eliminar ou modificar unha factura emitida.",
+      "O servidor non elimina o rexistro do envío dunha factura por correo.",
     ],
   },
   es: {

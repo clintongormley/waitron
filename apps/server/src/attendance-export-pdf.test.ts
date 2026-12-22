@@ -1,3 +1,4 @@
+import { ATTENDANCE_PDF_WORDS } from "./i18n/attendance-export-pdf.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import {
@@ -159,7 +160,7 @@ describe("working-time PDF", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "frames the record in the regional words for %s",
     async (locale) => {
       const input = attendanceExportFixture();
@@ -168,6 +169,16 @@ describe("working-time PDF", () => {
       input.notes = ["\u{1F600}"];
       const output = await rendered(input);
       const text = output.text.replace(/\s+/gu, " ");
+      if (locale === "gl-ES") {
+        const words = ATTENDANCE_PDF_WORDS[locale];
+        expect(text).not.toContain(ATTENDANCE_PDF_WORDS.es.page(1, 1));
+        expect(text).not.toContain(ATTENDANCE_PDF_WORDS.en.page(1, 1));
+        expect(text).toContain(words.page(1, 1));
+        expect(text).toContain(words.period("2020-01-01", "2026-02-01").replace(/ +/gu, " "));
+        expect(text).toContain(words.unavailableCharacters);
+        expect(output.metadata.info).toMatchObject({ Title: words.title });
+        return;
+      }
       expect(text).toContain("Pàgina 1 / 1");
       expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
       expect(text).toContain(
@@ -179,7 +190,7 @@ describe("working-time PDF", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "marks a continued page in the regional words for %s",
     async (locale) => {
       const input = attendanceExportFixture();
@@ -187,7 +198,7 @@ describe("working-time PDF", () => {
       input.sections = [
         {
           key: "sessions",
-          title: "Torns completats",
+          title: locale === "gl-ES" ? "Xornadas rematadas" : "Torns completats",
           layout: "table",
           columns: [{ key: "name", label: "Persona treballadora" }],
           rows: Array.from({ length: 85 }, (_, i) => ({
@@ -201,8 +212,16 @@ describe("working-time PDF", () => {
       const second = output.pages[1]!.content.items.flatMap((v) => ("str" in v ? [v.str] : []))
         .join(" ")
         .replace(/\s+/gu, " ");
-      expect(second).toContain("Torns completats (continuació)");
-      expect(second).toContain(`Pàgina 2 / ${output.pages.length}`);
+      expect(second).toContain(
+        locale === "gl-ES"
+          ? ATTENDANCE_PDF_WORDS[locale].continued("Xornadas rematadas")
+          : "Torns completats (continuació)",
+      );
+      expect(second).toContain(
+        locale === "gl-ES"
+          ? ATTENDANCE_PDF_WORDS[locale].page(2, output.pages.length)
+          : `Pàgina 2 / ${output.pages.length}`,
+      );
       expect(second).not.toContain("(continued)");
     },
   );

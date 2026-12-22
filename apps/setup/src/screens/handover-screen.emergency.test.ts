@@ -1468,6 +1468,7 @@ it.each([
   ["es-ES", "es"],
   ["ca-ES", "ca-ES"],
   ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl-ES", "en"],
 ])(
   "requires all emergency declarations and explains the one-way choice in %s",
   async (locale, expectedLocale) => {

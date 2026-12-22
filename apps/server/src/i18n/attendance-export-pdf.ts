@@ -21,6 +21,13 @@ export const ATTENDANCE_PDF_WORDS = {
     unavailableCharacters: "Caracteres no disponibles en la fuente: se muestran como [U+XXXX].",
     page: (page: number, total: number) => `Página ${page} / ${total}`,
   },
+  "gl-ES": {
+    title: "Rexistro da xornada",
+    period: (start: string, end: string) => `Desde ${start}  /  Antes de (excluído) ${end}`,
+    continued: (heading: string) => `${heading} (continuación)`,
+    unavailableCharacters: "Os caracteres que faltan na fonte amósanse como [U+XXXX].",
+    page: (page: number, total: number) => `Páxina ${page} / ${total}`,
+  },
   "ca-ES": catalan,
   "ca-ES-valencia": {
     ...catalan,

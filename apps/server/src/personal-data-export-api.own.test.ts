@@ -263,7 +263,7 @@ describe("the own personal-data download", () => {
     expect(readme.at(-1)!.endsWith(url)).toBe(true);
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "writes the README in her saved %s once the apps offer it",
     async (language) => {
       regionalLocales.supported = true;

@@ -158,7 +158,7 @@ export const MASTER_KEY_FIELD_WORDS: Record<
 };
 
 export function masterKeyFieldWords(locale: string): MasterKeyFieldWords {
-  return MASTER_KEY_FIELD_WORDS[locale === "gl-ES" ? locale : packCoverLocaleFor(locale)];
+  return MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(locale)];
 }
 
 type KeyRefusal = { code?: unknown; params?: Record<string, unknown> } | undefined;

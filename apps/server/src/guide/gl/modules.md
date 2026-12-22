@@ -118,11 +118,14 @@ ou enviar por correo unha corrección de factura
 En **Descarga para a asesoría (XLSX)**, en **Vendas e cobramentos**, mira a fila da rectificación
 en vez da do orixinal. Os títulos das columnas dependen do idioma do local.
 
-- O que conservaches, sen o IVE, figura en **Retenido como indemnización (EUR)** en castelán
+- O que conservaches, sen o IVE, figura en **Retido como indemnización (EUR)** en galego,
+  **Retenido como indemnización (EUR)** en castelán
   ou **Kept as compensation (EUR)** en inglés.
-- O IVE dese importe figura en **IVA que el cliente podría reclamar (EUR)** ou
+- O IVE dese importe figura en **IVE que o cliente podería reclamar (EUR)**,
+  **IVA que el cliente podría reclamar (EUR)** ou
   **VAT the customer could ask back (EUR)**.
-- O que devolviches figura en **Devuelto al cliente (EUR)** ou **Refunded to the customer (EUR)**.
+- O que devolviches figura en **Devolto ao cliente (EUR)**, **Devuelto al cliente (EUR)**
+  ou **Refunded to the customer (EUR)**.
 
 Cando unha conta desconta o pagamento dunha reserva **Reservada** ou **Sentada** e a reserva
 non ten ningún outro pagamento pendente, pasa automaticamente a **Completada**.

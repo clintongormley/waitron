@@ -27,7 +27,7 @@ export const galicianCorrections = {
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
   "bill_refund.tip_on_advance":
     "Parte do pagado de máis ten o seu propio tícket e non se pode deixar de propina.",
-  "bill_refund.excess_on_advance": "O importe de máis corresponde a un pagamento á conta.",
+  "bill_refund.excess_on_advance": "O importe de máis corresponde a un pagamento a conta.",
   "bill_refund.failed":
     "Non se completou a devolución de {amount} á tarxeta. Non se devolveu nada.",
   "bill_refund.how_much": "Canto queres devolver?",
@@ -90,7 +90,7 @@ export const galicianCorrections = {
   "close_without_paying.total_served": "Servido",
   "close_without_paying.total_unpaid": "Sen pagar",
   "customer_change.advance_taken_off":
-    "Non se pode cambiar o cliente porque a factura desconta un pagamento á conta facturado a un cliente.",
+    "Non se pode cambiar o cliente porque a factura desconta un pagamento a conta facturado a un cliente.",
   "customer_change.already_moved":
     "Non se pode cambiar o cliente porque esta factura substitúe outra ou xa foi substituída.",
   "customer_change.confirm_other": "Emite a factura nova",
@@ -134,7 +134,7 @@ export const galicianCorrections = {
   "customer_change.invoice_printed_receipt_on":
     "Factura nova: imprímese na impresora de tíckets · {printer}",
   "customer_change.is_advance":
-    "Non se pode cambiar o cliente porque a factura corresponde a un pagamento á conta.",
+    "Non se pode cambiar o cliente porque a factura corresponde a un pagamento a conta.",
   "customer_change.other":
     "Ao cambiar de cliente, anúlase a factura de {old} e emítese unha nova a nome deste cliente.",
   "customer_change.print_document": "Imprime {number}",

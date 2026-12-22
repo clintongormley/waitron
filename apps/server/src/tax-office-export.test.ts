@@ -1169,7 +1169,7 @@ describe("the month's CSV and README", () => {
     }
   });
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "writes the header in %s with the Spanish columns' order and a decimal comma",
     (language) => {
       const credit: TaxOfficeInvoice = {
@@ -1201,6 +1201,7 @@ describe("the month's CSV and README", () => {
     ["es", { ",": " coma decimal." }],
     ["ca-ES", { ",": " coma decimal." }],
     ["ca-ES-valencia", { ",": " coma decimal." }],
+    ["gl-ES", { ",": " coma decimal." }],
   ] as const)(
     "names in the %s README the decimal mark its CSV writes",
     (language, phrases: Readonly<Record<string, string>>) => {
@@ -1219,7 +1220,7 @@ describe("the month's CSV and README", () => {
     },
   );
 
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     "writes the README and failed.txt in %s",
     (language) => {
       const words = TAX_OFFICE_EXPORT_WORDS[language];

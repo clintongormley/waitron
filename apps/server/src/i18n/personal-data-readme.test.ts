@@ -98,7 +98,7 @@ it.each([
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   "describes drawer, menu, booking and payment entries in %s in its own words",
   (language) => {
     const files = [
@@ -186,6 +186,7 @@ it.each([
   ["es", "cuentas reabiertas", "una entrada por cada papel", "clave maestra"],
   ["ca-ES", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
   ["ca-ES-valencia", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
+  ["gl-ES", "contas reabertas", "unha entrada por cada papel", "chave mestra"],
 ] as const)("explains bill roles and key creation in %s", (language, bills, roles, key) => {
   const read = (file: string) =>
     personalDataReadme({
@@ -205,6 +206,7 @@ it.each([
   ["es", "solicitaste", "emergencia"],
   ["ca-ES", "vas demanar", "emergència"],
   ["ca-ES-valencia", "vas demanar", "emergència"],
+  ["gl-ES", "solicitaches", "emerxencia"],
 ] as const)("explains sent transfers and handovers in %s", (language, sent, emergency) => {
   const files = PERSONAL_DATA_README_WORDS[language].files;
   expect(files["department-transfers.json"]!.holds).toContain(sent);
