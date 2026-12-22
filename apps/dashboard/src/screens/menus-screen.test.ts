@@ -9224,6 +9224,117 @@ describe("patching the live menu", () => {
     }
   });
 
+  describe("its address", () => {
+    const address = "/menus/patch/menu-lunch";
+    const refusal = (el: MenusScreen) =>
+      q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message;
+    const go = async (el: MenusScreen, path: string) => {
+      history.replaceState(null, "", path);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await el.updateComplete;
+    };
+    const pressClose = (el: MenusScreen) =>
+      void dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+
+    it("Patch adds one history entry, and × and Back each close the window", async () => {
+      const el = await mount();
+      const push = vi.spyOn(history, "pushState");
+      const back = vi.spyOn(history, "back");
+      onTestFinished(() => vi.restoreAllMocks());
+      await openPatch(el);
+      expect(location.pathname).toBe(address);
+      expect(push).toHaveBeenCalledOnce();
+      pressClose(el);
+      await expect.poll(() => location.pathname).toBe("/menus");
+      expect(back).toHaveBeenCalledOnce();
+      expect(dialog(el).open).toBe(false);
+
+      await openPatch(el);
+      history.back();
+      await expect.poll(() => dialog(el).open).toBe(false);
+      expect(location.pathname).toBe("/menus");
+      expect(back).toHaveBeenCalledTimes(2);
+    });
+
+    it("a fresh address opens the window over the list, and closing it clears the menu and item", async () => {
+      const el = await mount(api(), `${address}/item/offer%3Ami-burger`);
+      await expect.poll(() => dialog(el).open).toBe(true);
+      expect(dialog(el).menuId).toBe("menu-lunch");
+      expect(dialog(el).menuName).toBe("Lunch Menu");
+      expect(row(el)).not.toBeNull();
+      const back = vi.spyOn(history, "back");
+      onTestFinished(() => back.mockRestore());
+      pressClose(el);
+      await expect.poll(() => location.pathname).toBe("/menus");
+      expect(back).not.toHaveBeenCalled();
+      await openPatch(el);
+    });
+
+    it.each([
+      ["missing", "menus.link_unavailable", []],
+      ["set menu", "menus.unavailable", [{ ...menus[0]!, kind: "set_menu" as const }]],
+    ] as const)("a %s shows one line and clears the address", async (_, message, listed) => {
+      const el = await mount(api({ listMenus: vi.fn().mockResolvedValue(listed) }), address);
+      await expect.poll(() => location.pathname).toBe("/menus");
+      expect(refusal(el)).toBe(t(message));
+      expect(dialog(el).open).toBe(false);
+    });
+
+    it("opening Patch clears an earlier red box", async () => {
+      const el = await mount(api(), "/menus/patch/gone");
+      await expect.poll(() => refusal(el)).toBe(t("menus.link_unavailable"));
+      await go(el, address);
+      expect(dialog(el).open).toBe(true);
+      expect(refusal(el)).toBeUndefined();
+    });
+
+    it("a list refresh between Close and the address changing does not reopen the window", async () => {
+      const liveData = new LiveData();
+      const client = api({ liveData });
+      const el = await mount(client);
+      await openPatch(el);
+      const back = vi.spyOn(history, "back").mockImplementation(() => {});
+      onTestFinished(() => back.mockRestore());
+      pressClose(el);
+      await vi.waitFor(() => expect(back).toHaveBeenCalledOnce());
+      const next = menus.map((menu) => ({ ...menu, name: `${menu.name} today` }));
+      client.listMenus.mockResolvedValue(next);
+      liveData.refresh();
+      await vi.waitFor(() => expect(row(el).label).toContain("Lunch Menu today"));
+      expect(location.pathname).toBe(address);
+      expect(dialog(el).open).toBe(false);
+    });
+
+    const words = "/patch/menu-lunch/item/offer%3Ami-burger";
+    it.each<[string, string, (el: MenusScreen) => Promise<void>, string]>([
+      [
+        "opening a menu",
+        "/menus",
+        (el) => inTable(el, "edit-menu-dinner"),
+        "/menus/menu/menu-dinner/view/structure",
+      ],
+      ["going back to the list", LUNCH_PATH, (el) => click(el, "back"), "/menus"],
+      [
+        "changing tab",
+        LUNCH_PATH,
+        async (el) => emit(q(el, "wt-tabs")!, "wt-tab-change", { value: "home" }),
+        "/menus/menu/menu-lunch/view/home",
+      ],
+      [
+        "an open menu's address",
+        LUNCH_PATH,
+        (el) => go(el, `${LUNCH_PATH}${words}`),
+        "/menus/menu/menu-lunch/view/structure",
+      ],
+    ])("%s clears the words", async (_, start, act, end) => {
+      const el = await mount(api(), start);
+      history.replaceState(null, "", `${start}${words}`);
+      await act(el);
+      await expect.poll(() => location.pathname).toBe(end);
+      expect(dialog(el)?.open ?? false).toBe(false);
+    });
+  });
+
   it("offers no Patch when the list status read fails", async () => {
     const el = await mount(
       api({ getMenuStatuses: vi.fn().mockRejectedValue(new Error("offline")) }),

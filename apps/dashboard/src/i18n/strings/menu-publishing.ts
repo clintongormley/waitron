@@ -60,6 +60,7 @@ export const catalanMenuPublishing = {
   "menu_patch.tree": "Elements de la carta publicada",
   "menu_patch.lists": "Extres i opcions",
   "menu_patch.no_matches": "Cap element coincideix amb la cerca.",
+  "menu_patch.item_unavailable": "Aquest element ja no és a la carta publicada.",
   "menu_patch.pick": "Tria un element per corregir-lo.",
   "menu_patch.changed": "Modificat",
   "menu_patch.variants": "Variants",
@@ -148,6 +149,7 @@ export const valencianMenuPublishing = {
   "menu_patch.heading": "Corregix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Busca plats, extres i seccions",
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",
+  "menu_patch.item_unavailable": "Este element ja no és a la carta publicada.",
   "menu_patch.image_not_found": "Esta imatge ja no està en la biblioteca.",
   "menu_patch.declarations": "Usa els al·lèrgens i les dietes actuals del producte",
   "menu_patch.declarations_variants":

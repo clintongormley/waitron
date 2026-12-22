@@ -2,9 +2,9 @@ import { productDeclarationValues } from "@waitron/menu/src/declaration-values.j
 import { applyMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
+import { currentContentLanguages, NavigationGuard, setContentLanguages } from "@waitron/ui";
 import type { FrozenExtraItem, FrozenOfferVariant, MenuDocument } from "@waitron/shared";
 import "./menu-patch-dialog.js";
 import type { MenuPatchDialog } from "./menu-patch-dialog.js";
@@ -15,6 +15,7 @@ import type {
   MenuPublicationsAnswer,
   PatchDraftAnswer,
 } from "../api/client.js";
+import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
@@ -721,6 +722,71 @@ it("each tree item and variant links to its own address; Ctrl-click leaves it to
   expect(heading()).toBe("Lemonade");
   await press(variantLink("Small"), "{Enter}");
   expect(heading()).toBe("Small");
+});
+
+describe("the item in the address", () => {
+  const address = "/menus/patch/menu-lunch";
+  const at = (key: string) => `${address}/item/${encodeURIComponent(key)}`;
+  const heading = (el: MenuPatchDialog) =>
+    el.shadowRoot!.querySelector('[data-test="form"] h3')?.textContent!.trim() ?? null;
+  const bottom = (el: MenuPatchDialog) => el.shadowRoot!.querySelector("wt-form-actions")!.error;
+  const visit = (path: string) => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", path);
+  };
+
+  it("an item address shows that item's form when the live menu loads", async () => {
+    visit(at("variant:mi-lemonade:v-large"));
+    const read = deferred<PatchDraftAnswer>();
+    const el = await mount(stubApi({ getLiveMenu: vi.fn(() => read.promise) }));
+    expect(location.pathname).toBe(at("variant:mi-lemonade:v-large"));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scrolled.mockRestore());
+    read.resolve(live());
+    await vi.waitFor(() => expect(heading(el)).toBe("Large"));
+    expect(node(el, "Large").getAttribute("aria-current")).toBe("true");
+    expect(scrolled.mock.contexts).toEqual([form(el)]);
+    expect(location.pathname).toBe(at("variant:mi-lemonade:v-large"));
+    expect(bottom(el)).toBe("");
+  });
+
+  it("picking another item changes the address, adds no history entry and asks nothing", async () => {
+    visit(`${address}?help=1`);
+    const leave = {
+      request: vi.fn(async (proceed: () => void) => (proceed(), "proceeded" as const)),
+    };
+    const el = await mount();
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    await pick(el, "Soup");
+    expect(location.pathname + location.search).toBe(`${at("offer:mi-soup")}?help=1`);
+    const guard = new NavigationGuard(window, leave);
+    onTestFinished(() => guard.dispose());
+    await pick(el, "Drinks");
+    expect(location.pathname).toBe(at("section:sec-drinks"));
+    expect(new URL(guard.href).pathname).toBe(at("section:sec-drinks"));
+    expect(push).not.toHaveBeenCalled();
+    expect(leave.request).not.toHaveBeenCalled();
+  });
+
+  it("an item that has gone shows one line and clears its word", async () => {
+    visit(at("offer:gone"));
+    const el = await mount();
+    expect(bottom(el)).toBe("This item is no longer in the live menu.");
+    expect(heading(el)).toBeNull();
+    expect(location.pathname).toBe(address);
+    await pick(el, "Soup");
+    expect(bottom(el)).toBe("");
+  });
+
+  it("leaves an address that is not this window's alone", async () => {
+    visit("/menus/patch/menu-dinner/item/offer%3Ami-soup");
+    const el = await mount();
+    expect(heading(el)).toBeNull();
+    await pick(el, "Soup");
+    expect(location.pathname).toBe("/menus/patch/menu-dinner/item/offer%3Ami-soup");
+  });
 });
 
 it("offers no price on a dish sold through its variants", async () => {
