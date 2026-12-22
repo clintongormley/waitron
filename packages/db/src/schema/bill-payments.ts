@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import {
   bigCount,
@@ -155,3 +155,14 @@ export const billKeptTips = table(
     index("bill_kept_tips_at_idx").on(t.keptAt),
   ],
 );
+
+type PaymentParts = Pick<typeof billPayments.$inferSelect, "applied" | "held">;
+
+/** What the payment brought in before tips and refunds. Only applied paid for the meal. */
+export function receivedBeforeTip(payment: PaymentParts): number;
+export function receivedBeforeTip(payment: SQL): SQL<number>;
+export function receivedBeforeTip(payment: PaymentParts | SQL) {
+  return "applied" in payment
+    ? payment.applied + payment.held
+    : sql<number>`(${payment}.applied + ${payment}.held)`;
+}

@@ -1,6 +1,7 @@
 import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
+  receivedBeforeTip,
   refunds,
   billPayments,
   saleSettlements,
@@ -38,7 +39,7 @@ function providerReturnsAlreadyRetained(captured: Decimal, original?: BillAmount
   // Retention records the amount left after provider refunds.
   return maximum(
     ZERO,
-    subtractDecimal(captured, centsToDecimal(original.applied + original.tip + original.held)),
+    subtractDecimal(captured, centsToDecimal(receivedBeforeTip(original) + original.tip)),
   );
 }
 
@@ -223,10 +224,7 @@ export async function readRefundableTenders(
           .filter((refund) => refund.billPaymentId === row.billPaymentId)
           .map((refund) => refund.appliedAmount),
       );
-      meal = minimum(
-        meal,
-        subtractDecimal(centsToDecimal(original.applied + original.held), returned),
-      );
+      meal = minimum(meal, subtractDecimal(centsToDecimal(receivedBeforeTip(original)), returned));
     }
     let tipAtRefund = subtractDecimal(row.amount, meal);
     if (original?.kept) {

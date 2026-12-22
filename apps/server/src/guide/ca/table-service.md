@@ -217,7 +217,7 @@ Quan un client d’una taula necessiti una factura al seu nom, tria **Factura co
 introdueix el seu identificador, nom fiscal i adreça completa. Després tria **Fes servir la factura completa** abans d’imprimir el compte
 o de cobrar-ne el darrer pagament. Desar aquesta opció permet que el compte superi el límit de la factura simplificada. Quan cobres tot el compte de la taula
 o l’imprimeixes amb **Imprimeix el compte**, s’emet la factura. Si el registres com a impagat amb **Tanca sense
-cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, Waitron sol emetre la factura al final de la jornada.
+cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, al final de la jornada Waitron espera que es resolguin els pagaments pendents i s’enviïn els plats retinguts o sense enviar abans d’emetre la factura.
 
 En una taula, obre **Factura completa** des de **⋮**, a dalt de la comanda. També pots triar
 **Fes una factura completa** a **Cobra**. Quan deses un client, Cobra en mostra el nom amb **Canvia**.
@@ -324,13 +324,13 @@ sense pagar i les comandes de taulell que encara no has acabat. Toca-la i tria�
 pendents, incloses les de targeta que esperen la companyia de la targeta, tenen una franja pròpia a
 sobre, de més antigues a més recents, sigui quin sigui el dia en què es van fer. Toca-la i tria’n una per continuar.
 
-Tria **Tipus** i després **Pagat de més**.
+Per trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
 
-Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina. El compte es va tancar al final del dia sense que ningú decidís què fer amb aquests diners.
+Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina. El compte es va tancar al final del dia sense que ningú decidís què fer amb aquests diners. Pots reobrir el compte quan hagis retornat tot l’import sobrant o l’hagis registrat com a propina.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. Es conserven la cerca i les dates triades.
 

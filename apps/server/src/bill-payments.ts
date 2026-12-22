@@ -13,6 +13,7 @@ import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
+  receivedBeforeTip,
   refunds as refundRows,
   billPayments,
   openWaiterFloat,
@@ -913,7 +914,7 @@ async function takeBillPaymentWithin(
       origin: cfg.origin,
       workingOrderId,
       nodeId: cfg.nodeId,
-      amount: centsToDecimal(payment.applied + payment.tip),
+      amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
       settledAt: receivedAt,
       externalRef: req.externalRef,
       ...outside,

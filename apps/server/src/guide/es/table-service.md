@@ -229,7 +229,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-Waitron suele emitir la factura al terminar el día de trabajo.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos retenidos o sin enviar antes de emitir la factura.
 
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
 elegir **Factura completa en su lugar** en **Cobrar**. Tras guardar un cliente, Cobrar muestra
@@ -349,13 +349,13 @@ Un encargado selecciona su nombre e introduce su PIN. Si el pago se realizó y e
 sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o enviarlo por
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
-Elige **Tipo** y luego **Pagado de más**.
+Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
 
-Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina. La cuenta se cerró al final del día sin que nadie decidiera qué hacer con ese dinero.
+Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina. La cuenta se cerró al final del día sin que nadie decidiera qué hacer con ese dinero. Puedes reabrir la cuenta cuando hayas devuelto todo el importe extra o lo hayas registrado como propina.
 
 Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
 

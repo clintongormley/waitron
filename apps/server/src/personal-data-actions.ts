@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
+  receivedBeforeTip,
   refunds as refundRows,
   billPayments,
   drawerEntries,
@@ -212,7 +213,7 @@ export function actionsPersonalData(
                 .select({
                   id: billPayments.id,
                   method: billPayments.method,
-                  amount: billPayments.applied,
+                  applied: billPayments.applied,
                   held: billPayments.held,
                   tip: billPayments.tip,
                   state: billPayments.state,
@@ -357,7 +358,7 @@ export function actionsPersonalData(
               return {
                 sale: bill(row.id).sale,
                 method: row.method,
-                amount: centsToDecimal(row.amount + row.held),
+                amount: centsToDecimal(receivedBeforeTip(row)),
                 tip: centsToDecimal(row.tip),
                 state: row.state,
                 at: row.at,

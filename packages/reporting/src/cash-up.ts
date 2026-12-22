@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { addDecimal, decimal, rawCentsToDecimal, readOrigin } from "@waitron/shared";
 import { businessDayWindow, nodeScopeClause } from "./business-day.js";
 import type {
@@ -112,7 +112,7 @@ function cashMovements(input: DailyCloseInput) {
         and ${window(sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}
       union all
-      select bp.source, bp.device_id, bp.method, bp.applied + bp.held + bp.tip,
+      select bp.source, bp.device_id, bp.method, ${receivedBeforeTip(sql`bp`)} + bp.tip,
         bp.tip - (select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = bp.id),
         null, bp.working_order_id, 0
       from bill_payments bp

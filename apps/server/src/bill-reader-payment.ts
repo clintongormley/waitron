@@ -1,5 +1,5 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { type Database, type Transaction, billPayments } from "@waitron/db";
+import { receivedBeforeTip, type Database, type Transaction, billPayments } from "@waitron/db";
 import {
   type PaymentProvider,
   type CollectParams,
@@ -249,7 +249,7 @@ export async function collectBegunReaderPayment(
       origin: cfg.origin,
       workingOrderId: brandWorkingOrderId(workingOrderId),
       nodeId: cfg.nodeId,
-      amount: centsToDecimal(payment.applied + payment.tip),
+      amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
       ...(deps.readerRef === undefined ? {} : { readerRef: deps.readerRef }),
       ...(deps.readerId === undefined ? {} : { readerId: deps.readerId }),
       ...(deps.deviceProfileId === undefined ? {} : { deviceProfileId: deps.deviceProfileId }),

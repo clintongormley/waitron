@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  receivedBeforeTip,
   billPayments,
   invoiceCorrectionRefunds,
   refunds as refundRows,
@@ -85,7 +86,7 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
       amount,
       tip,
       tendered: centsToDecimal(row.tendered!),
-      change: cashChange(row.tendered!, row.applied + row.held, row.paymentTip),
+      change: cashChange(row.tendered!, receivedBeforeTip(row), row.paymentTip),
       refunds: given,
     };
   }

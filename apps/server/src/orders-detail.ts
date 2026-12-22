@@ -3,6 +3,7 @@ import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
 import { isCountedInEach } from "@waitron/orders-sales/receipt-figures.js";
 import {
+  receivedBeforeTip,
   type Transaction,
   persons,
   printers,
@@ -689,7 +690,7 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
   return payments.map((payment) => ({
     method: payment.method,
     state: payment.state,
-    applied: centsToDecimal(payment.applied + payment.held),
+    applied: centsToDecimal(receivedBeforeTip(payment)),
     tip: centsToDecimal(payment.tip),
     createdAt: payment.createdAt,
     refunds: refunds.filter((refund) => refund.billPaymentId === payment.id).map(orderRefundOf),

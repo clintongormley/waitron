@@ -1,7 +1,13 @@
 import { undecidedCentsSql } from "./closed-bill-money.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { inArray, sql, type SQL } from "drizzle-orm";
-import { persons, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
+import {
+  receivedBeforeTip,
+  persons,
+  correctivesOf,
+  readVenueClock,
+  type Transaction,
+} from "@waitron/db";
 import { centsToDecimal, AppError, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -310,7 +316,7 @@ export async function readFindTransactions(
           ${query.type === "overpaid" ? sql`when r.type = 'tip' and r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
           when r.type in ('tip','overpaid') and exists(select 1 from bill_payments bp
             where bp.working_order_id = r.working_order_id and bp.state = 'received'
-              and bp.applied + bp.held + bp.tip = ${amount.cents}) then 'payment'
+              and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${amount.cents}) then 'payment'
           when r.refund_id is null and exists(select 1 from tenders t
             where t.sale_id = r.sale_id and t.amount = ${amount.cents}) then 'payment' end`;
   const words =

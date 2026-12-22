@@ -1,6 +1,7 @@
 import "./errors.js";
 import { and, eq } from "drizzle-orm";
 import {
+  receivedBeforeTip,
   billPayments,
   BUSINESS_DAY_SETTINGS,
   decodeSettingsRow,
@@ -82,7 +83,7 @@ export async function printReceivedPaymentSlip(
     [
       {
         ...(readerPayment ? {} : { method: payment.method }),
-        charged: payment.applied + payment.held + payment.tip,
+        charged: receivedBeforeTip(payment) + payment.tip,
         tip: payment.tip,
         tendered: payment.tendered,
         paidAt: readerPayment ? (provided.settledAt ?? payment.receivedAt) : payment.receivedAt,

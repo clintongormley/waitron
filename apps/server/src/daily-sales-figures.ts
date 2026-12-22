@@ -1,5 +1,5 @@
 import { inArray, sql } from "drizzle-orm";
-import { devices, type Transaction } from "@waitron/db";
+import { receivedBeforeTip, devices, type Transaction } from "@waitron/db";
 import {
   computeTopSellers,
   computeDailyClose,
@@ -37,7 +37,7 @@ export async function readHeldToGiveBack(
   const { startAt, endAt } = businessDayBounds(input, input.businessDay);
   const [row] = tx.all<{ total: string }>(sql`
     select cast(coalesce(sum(max(coalesce((
-      select sum(p.applied + p.held + coalesce((
+      select sum(${receivedBeforeTip(sql`p`)} + coalesce((
         select sum(k.amount) from bill_kept_tips k
         where k.bill_payment_id = p.id and k.kept_at >= ${endAt}
       ), 0) - coalesce((

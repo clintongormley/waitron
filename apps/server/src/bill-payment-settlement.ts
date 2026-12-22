@@ -1,5 +1,11 @@
 import { type SettleSaleTender, recordSale, settleSale } from "@waitron/core";
-import { type Transaction, workingOrders, appendDrawerEntry, billPayments } from "@waitron/db";
+import {
+  receivedBeforeTip,
+  type Transaction,
+  workingOrders,
+  appendDrawerEntry,
+  billPayments,
+} from "@waitron/db";
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import {
@@ -219,7 +225,6 @@ export async function issueWhenFullyPaid(
   });
   return done;
 }
-/** What {@link readyToIssue} read of a bill it would go on to issue or settle. */
 interface ReadyBill {
   order: OrderInvoiceChoice & Pick<typeof workingOrders.$inferSelect, "status" | "partyId">;
   received: PaymentRow[];
@@ -722,7 +727,7 @@ export async function recordBillDrawerPayment(
     personId: payment.requestedBy,
     recordedAt: payment.receivedAt!,
     kind: payment.method === "cash" ? "cash_payment" : "card_payment",
-    amount: payment.applied + payment.tip,
+    amount: receivedBeforeTip(payment) + payment.tip,
     billPaymentId: payment.id,
   });
 }

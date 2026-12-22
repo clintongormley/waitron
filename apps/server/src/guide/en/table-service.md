@@ -219,7 +219,7 @@ When a table customer needs an invoice in their name, choose **Full invoice** fo
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
-paying** also issues it, leaving the amount unpaid. Waitron normally issues the invoice at day end if the bill is still open.
+paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for unsent or held dishes and pending payments before issuing the invoice.
 
 At a table, open **Full invoice** from **⋮** at the top of the order. You can also choose
 **Full invoice instead** in **Pay**. After you save a customer, Pay shows their name with **Change**.
@@ -333,13 +333,13 @@ name and enters their PIN. If the payment went through and the receipt still nee
 go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
 check how much the guest still owes before taking payment.
 
-Choose **Any kind**, then **Overpaid**.
+To find money paid over the bill total, choose **Any kind**, then **Overpaid**.
 This searches all dates. Open the **Tip** row to see who kept it and when.
 If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €2 to the card.
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it all as a tip. The bill closed at the end of the day without anyone deciding what to do with the extra.
+Open an **Overpaid** row to refund the extra or keep it all as a tip. The bill closed at the end of the day without anyone deciding what to do with the extra. You can reopen the bill once you’ve kept or refunded all the extra.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 

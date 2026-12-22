@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { tenders, type Transaction } from "@waitron/db";
+import { receivedBeforeTip, tenders, type Transaction } from "@waitron/db";
 
 export type RefundParent =
   { kind: "payment" } | { kind: "tender"; saleId: string; tenderId: string };
@@ -17,7 +17,7 @@ export async function refundParentOf(
     .where(
       keptTip
         ? sql`${tenders.billPaymentId} = ${paymentId} and ${tenders.amount} >= (
-      select bp.applied + bp.held + bp.tip - coalesce((
+      select ${receivedBeforeTip(sql`bp`)} + bp.tip - coalesce((
         select sum(r.applied_amount + r.tip_amount) from refunds r
         where r.bill_payment_id = bp.id and r.state = 'completed'), 0)
       from bill_payments bp where bp.id = ${paymentId})`

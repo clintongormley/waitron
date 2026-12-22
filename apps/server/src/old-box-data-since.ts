@@ -1,6 +1,7 @@
 import { asc, eq, gte, inArray, or } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
+  receivedBeforeTip,
   activityLog,
   billPayments,
   drawerEntries,
@@ -386,7 +387,7 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
       ...row,
       kind: "part" as const,
       changedAt: latest(receivedAt, failedAt),
-      amount: centsToDecimal(applied + held),
+      amount: centsToDecimal(receivedBeforeTip({ applied, held })),
       tip: centsToDecimal(tip),
     })),
     ...cards.map(({ amount, updatedAt, settledAt, resolvedAt, heldAt, holdDecidedAt, ...row }) => ({

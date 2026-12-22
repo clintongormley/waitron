@@ -10,7 +10,7 @@ import {
 import type { Transaction } from "./client.js";
 import { appendDrawerEntry } from "./drawer-entries.js";
 import "./errors.js";
-import { billPayments } from "./schema/bill-payments.js";
+import { billPayments, receivedBeforeTip } from "./schema/bill-payments.js";
 import { drawerEntries } from "./schema/drawer-entries.js";
 import { isReceiptPrinter, printers } from "./schema/printers.js";
 import { waiterFloats } from "./schema/waiter-floats.js";
@@ -41,7 +41,7 @@ export async function waiterFloatSummary(
     .orderBy(asc(drawerEntries.recordedAt), asc(drawerEntries.id));
   const [payments] = await tx
     .select({
-      cash: sql<string>`cast(coalesce(sum(${billPayments.applied} + ${billPayments.held} + ${billPayments.tip}), 0) as text)`,
+      cash: sql<string>`cast(coalesce(sum(${receivedBeforeTip(sql`${billPayments}`)} + ${billPayments.tip}), 0) as text)`,
       total: count(),
     })
     .from(billPayments)

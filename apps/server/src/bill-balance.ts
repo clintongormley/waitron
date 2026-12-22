@@ -1,4 +1,5 @@
 import {
+  receivedBeforeTip,
   type Transaction,
   billPayments,
   workingOrders,
@@ -248,7 +249,7 @@ function toView(
     change:
       payment.tendered === null
         ? null
-        : cashChange(payment.tendered, payment.applied + payment.held, payment.tip),
+        : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
@@ -298,7 +299,7 @@ export function refundableOf(
       ),
     );
   return {
-    applied: less(payment.applied + payment.held, (refund) => refund.appliedAmount),
+    applied: less(receivedBeforeTip(payment), (refund) => refund.appliedAmount),
     tip: less(payment.tip, (refund) => refund.tipAmount),
   };
 }
