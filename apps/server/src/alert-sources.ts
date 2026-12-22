@@ -660,6 +660,8 @@ function noCompletedOriginal(tx: Transaction) {
 async function undeliveredCandidates(tx: Transaction) {
   const warnWhileOff = or(
     eq(sales.replacesOriginal, true),
+    // Nobody at a till sees a dashboard sale's print fail.
+    eq(sales.source, "dashboard"),
     exists(
       tx
         .select({ one: sql`1` })

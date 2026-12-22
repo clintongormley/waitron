@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  billAdvances,
+  billPayments,
+  devices,
   invoiceDeliveries,
+  printAgents,
   printJobs,
   printers,
+  sales,
   readSettings,
   saveSettings,
   type Transaction,
@@ -13,15 +18,24 @@ import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter } from "@waitron/printing";
+import {
+  createPrinter,
+  MAX_DELIVERY_ATTEMPTS,
+  PRINT_RETRY_MAX_WAIT_MS,
+  updatePrinter,
+  type JobOutcome,
+} from "@waitron/printing";
 import type { CorrectiveGoes } from "@waitron/module";
 import { bookingAdvanceServices } from "./booking-advance.js";
+import { claimInvoicePrintJobs, reportInvoicePrintJob } from "./invoice-print.js";
+import { deletePrinter } from "./printer-delete.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { VENUE_PRINTERS } from "./venue-printers.js";
 import "./errors.js";
 
@@ -454,6 +468,166 @@ describe("a switched-off venue printer holds the job until it is back on", () =>
       expect(await deliveriesOf(party.advanceSaleId)).toMatchObject([
         { medium: "receipt", status: "failed" },
       ]);
+    },
+  );
+});
+
+describe("a booking's document that reached nobody is on the dashboard's undelivered list", () => {
+  let agentId: string;
+
+  beforeEach(async () => {
+    [{ id: agentId }] = (await inTx(venue(), (tx) =>
+      tx
+        .insert(printAgents)
+        .values({ name: `Agent ${randomUUID()}`, tokenHash: "scrypt$fixture" })
+        .returning({ id: printAgents.id }),
+    )) as [{ id: string }];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const claim = (printerId: string) =>
+    inTx(venue(), (tx) => claimInvoicePrintJobs(tx, agentId, { visibleKeys: [], printerId }));
+
+  /** The agent takes the printer's one due job and reports `outcome`. */
+  async function print(printerId: string, outcome: JobOutcome) {
+    const jobs = await claim(printerId);
+    expect(jobs).toHaveLength(1);
+    const [job] = jobs;
+    expect(
+      await inTx(venue(), (tx) =>
+        reportInvoicePrintJob(tx, {
+          agentId,
+          jobId: job!.id,
+          invoiceClaim: job!.invoiceClaim,
+          outcome,
+        }),
+      ),
+    ).toBe(true);
+  }
+
+  /** Fails `attempts` times, each once its wait is over; the alerts listed before the last one. */
+  async function giveUp(printerId: string, saleId: string, attempts: number) {
+    const failed = { status: "failed", error: "print_job.delivery_failed" } as const;
+    for (let attempt = 1; attempt < attempts; attempt += 1) {
+      await print(printerId, failed);
+      vi.setSystemTime(Date.now() + PRINT_RETRY_MAX_WAIT_MS + 1000);
+    }
+    const whileRetrying = await alertsOf(venue(), saleId);
+    await print(printerId, failed);
+    return whileRetrying;
+  }
+
+  const setActive = (printerId: string, active: boolean) =>
+    inTx(venue(), (tx) => updatePrinter(tx, printerId, { active }));
+
+  /** A booking payment, or its correction, whose print waits on a fresh venue printer. */
+  async function waiting(document: "payment" | "correction", invoice: "ticket" | "full") {
+    const pay = () =>
+      bookedParty(
+        at,
+        "Set dinner",
+        invoice === "ticket" ? { invoice, amount: "40.00" } : { invoice },
+      );
+    // Paid before the printer is chosen, so only the correction prints on it.
+    const paid = document === "correction" ? await pay() : null;
+    const { id: printerId } = await receiptPrinter();
+    await choose(
+      invoice === "ticket"
+        ? { receiptPrinterId: printerId, invoicePrinterId: null }
+        : { receiptPrinterId: null, invoicePrinterId: printerId },
+    );
+    const saleId =
+      paid === null
+        ? (await pay()).advanceSaleId
+        : (await credit([paid.advanceSaleId]))[0]!.correctiveSaleId;
+    expect(await jobsFor([saleId])).toEqual([{ printerId, kind: "document", status: "queued" }]);
+    return { printerId, saleId };
+  }
+
+  describe.each([
+    ["payment", "ticket"],
+    ["correction", "ticket"],
+    ["payment", "full"],
+    ["correction", "full"],
+  ] as const)("a %s's %s", (document, invoice) => {
+    it("is listed once its print gave up after the last attempt, not while a retry waits", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      // A full invoice's print is tried once.
+      const attempts = invoice === "ticket" ? MAX_DELIVERY_ATTEMPTS : 1;
+      expect(await giveUp(printerId, saleId, attempts)).toEqual([]);
+      vi.setSystemTime(Date.now() + PRINT_RETRY_MAX_WAIT_MS + 1000);
+      expect(await claim(printerId)).toEqual([]);
+
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+    });
+
+    it("is listed once its printer is deleted while the print waits", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      await inTx(venue(), (tx) => deletePrinter(tx, printerId));
+
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+    });
+
+    it("is listed while its print waits on a switched-off printer, until that is back on", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+
+      await setActive(printerId, false);
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+
+      await setActive(printerId, true);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+
+    it("is not listed while its print waits on a switched-on printer, nor once printed", async () => {
+      const { printerId, saleId } = await waiting(document, invoice);
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+
+      await print(printerId, { status: "done" });
+
+      expect(await alertsOf(venue(), saleId)).toEqual([]);
+    });
+  });
+
+  it.each(["gave up", "waits on a switched-off printer"] as const)(
+    "a till's receipt whose print %s stays unlisted",
+    async (how) => {
+      const { id: printerId } = await receiptPrinter();
+      const till = eq(devices.id, venue().deviceId);
+      const [before] = await inTx(venue(), (tx) => tx.select().from(devices).where(till));
+      await inTx(venue(), (tx) =>
+        tx.update(devices).set({ receiptPrinterId: printerId }).where(till),
+      );
+      try {
+        const { tabId } = await seatedWith(venue(), "Small beer");
+        await takeCashContribution(venue(), tabId, "1.00", true);
+        const [sale] = await inTx(venue(), (tx) =>
+          tx
+            .select({ id: sales.id, source: sales.source })
+            .from(billAdvances)
+            .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+            .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
+            .where(eq(billPayments.workingOrderId, tabId)),
+        );
+        expect(sale!.source).toBe("device");
+        expect(await jobsFor([sale!.id])).toEqual([
+          { printerId, kind: "document", status: "queued" },
+        ]);
+
+        if (how === "gave up") {
+          await giveUp(printerId, sale!.id, MAX_DELIVERY_ATTEMPTS);
+          expect(await jobsFor([sale!.id])).toMatchObject([{ status: "failed" }]);
+        } else await setActive(printerId, false);
+
+        expect(await alertsOf(venue(), sale!.id)).toEqual([]);
+      } finally {
+        await inTx(venue(), (tx) =>
+          tx.update(devices).set({ receiptPrinterId: before!.receiptPrinterId }).where(till),
+        );
+      }
     },
   );
 });
