@@ -70,7 +70,9 @@ export async function checkClosedPayment(
 ) {
   if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
     return false;
-  if (!(await closeRefreshedBill(h, id, false)) && current()) h.setErrorKey("sale.unconfirmed");
+  const closed = await closeRefreshedBill(h, id, false);
+  if (closed && current()) h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+  else if (current()) h.setErrorKey("sale.unconfirmed");
   return true;
 }
 
@@ -135,7 +137,10 @@ export function openFoundPay(
   if (current?.billId === billId && current.session === h.operatorSession())
     void openBillPay(h, current.row, current.session, true).then((opened) => {
       if (opened && current === opening.observation && current.session === h.operatorSession())
-        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled) => {
+        h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, key) => {
+          const checks = h.paymentChecks();
+          const answer = checks.answeredBy(billId, checks.billPaying?.balance ?? undefined, key);
+          if (answer !== "recorded" && answer !== "waiting") h.setErrorKey(answer);
           h.closeBillPaying();
           if (settled) void h.documentDelivery().printOwedReceipt(billId);
         });
@@ -150,6 +155,8 @@ export async function refreshCollection(
   back?: BillPaying,
 ): Promise<void> {
   const checks = h.paymentChecks();
+  if (!h.findingBill() && invoicePayId === undefined && !back)
+    return h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   const before = h.findingBill() ? opening.observation : undefined;
   const api = h.api();
   const session = h.operatorSession();

@@ -185,7 +185,7 @@ import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
-import { settlementFlow } from "./state/paid-settlement.js";
+import { lateCardNotice, settlementFlow } from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
@@ -2079,7 +2079,7 @@ export class TillApp extends LitElement {
       },
       setBillBalance: (value) => (app.billBalance = value),
       setCaptureWarning: (value) => (app.captureWarning = value),
-      setNfcNotice: (value) => (app.nfcNotice = value),
+      sayLateCard: (payment) => (app.nfcNotice = lateCardNotice(payment)),
       billPayingNow: (...args) => app.#billPayingNow(...args),
       hasLeftOrder: (...args) => app.#tableChecks.hasLeftOrder(...args),
       rereadPayingOrder: (...args) => app.#paymentChecks.rereadPayingOrder(...args),
@@ -2093,6 +2093,7 @@ export class TillApp extends LitElement {
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       releasePaidBill: (open) => app.#opening.releasePaidBill(open),
+      refreshCollection: (id) => app.#opening.refreshCollection(id),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -2111,7 +2112,7 @@ export class TillApp extends LitElement {
       closeOwn: () => app.#payOwn.close(),
       withReaderPayment: (reader, run) => app.#withReaderPayment(reader, run),
       seen: (...args) => app.#tableTip.seen(...args),
-      printOwedReceipt: (...args) => app.#documentDelivery.printOwedReceipt(...args),
+      printOwedReceipt: (id) => app.#documentDelivery.printOwedReceipt(id, !!app.operatorName),
       switchToBill: (...args) => app.#billNavigation.switchToBill(...args),
     });
   }
@@ -2994,6 +2995,7 @@ export class TillApp extends LitElement {
     this.operatorName = displayName;
     this.#loginPending = false;
     this.operatorPersonId = personId;
+    this.#documentDelivery.retryOwedReceipts();
     if (tableToResume === undefined) this.#tableDraftFlow.resume();
     if (switched) this.#deviceSettings.endProfileSwitch();
     this.permissions = permissions;

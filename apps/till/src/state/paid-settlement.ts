@@ -1,3 +1,6 @@
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, t } from "../i18n/t.js";
+import type { PayNotice } from "../widgets/pay-equipment.js";
 import type { LitElement } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillPaymentView, TillSaleResult } from "../api/payments-api.js";
@@ -285,4 +288,12 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       else actions.replaceBasket(close);
     },
   };
+}
+
+export function lateCardNotice(payment: BillPaymentView): PayNotice {
+  const amount = formatMoney(payment.applied, currentLocale());
+  const received = payment.state === "received";
+  const key = received ? "bill_pay.late_received" : "bill_pay.late_not_charged";
+  const message = t(key).replace("{amount}", () => amount);
+  return received ? { message, tone: "info" } : { message, tone: "refusal", lateDecline: true };
 }

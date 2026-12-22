@@ -516,6 +516,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   when different, the amount still owed.
   In **Find a bill**, you can choose **Split equally** or **An amount** on an unpaid bill.
   After the first equal share, choose **Next: Guest 2** to take the next share.
+  If you leave **Check again** with **Back**, a late confirmation can still trigger a
+  [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
   [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
