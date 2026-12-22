@@ -406,7 +406,7 @@ export const REPLACED_PAGE_WORDS = {
     body: "O novo servidor é agora o servidor principal do local. Deixa este servidor apagado.",
     recovery:
       "Para volver prestar o servizo aquí, apaga o novo servidor e restaura neste a última copia de seguridade do novo.",
-    guide: "Como restaurar a copia de seguridade do novo servidor (en inglés)",
+    guide: "Como restaurar a copia de seguridade do novo servidor",
   },
   "es-ES": {
     title: "Este servidor se ha sustituido",

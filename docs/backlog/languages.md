@@ -55,7 +55,7 @@ their full text.
   Choose Galician from the public menu and check that it stays selected after sign-in and reload.
   The till’s catalogue check requires Galician for new wording.
 
-- **Help (A2132).** Check the Galician replacement page link when its wording is available. Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
+- **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
   AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the Departments and zones name in Invoices, after A2136's PR 11 (lane J).
   Data protection is staged in Catalan and Valencian (A2150). Before release check Departments and zones and the Receipts tab against the final Dashboard labels.
   Table service is staged in Catalan (A2150). Before release, check the floor plan editor and department settings against the Dashboard, and PIN, collection name and Switch against the till.

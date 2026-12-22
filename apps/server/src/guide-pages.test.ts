@@ -931,6 +931,7 @@ it.each(["ca-ES", "gl-ES"])("rejects a non-folder address for %s", async (locale
 it.each([
   ["ca-ES", "ca"],
   ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl-ES", "gl"],
 ] as const)("links from the %s replacement page to its recovery section", async (locale, lang) => {
   const app = new Hono();
   mountReplacementPage(app, vi.fn());

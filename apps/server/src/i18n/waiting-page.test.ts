@@ -76,6 +76,12 @@ describe("waiting page wording", () => {
     },
   );
 
+  it("names the Galician recovery guide on the replacement page", () => {
+    expect(REPLACED_PAGE_WORDS["gl-ES"].guide).toBe(
+      "Como restaurar a copia de seguridade do novo servidor",
+    );
+  });
+
   it.each(regionalLocales)("links to the translated replacement guide in %s", (locale) => {
     expect(REPLACED_PAGE_WORDS[locale].guide).toBe(
       "Com restaurar la còpia del servidor de substitució",
