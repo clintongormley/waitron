@@ -67,7 +67,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // whose applied amount still includes refunds made before settlement.
   return sql`((select coalesce(sum(case when exists (
         select 1 from bill_kept_tips k where k.bill_payment_id = kt.bill_payment_id)
-      then (select bp.applied - coalesce((select sum(br.applied_amount) from refunds br
+      then (select bp.applied + bp.held - coalesce((select sum(br.applied_amount) from refunds br
         where br.bill_payment_id = bp.id and +br.state = 'completed'), 0)
         from bill_payments bp where bp.id = kt.bill_payment_id)
       else kt.amount - kt.tip_amount end), 0) from tenders kt
@@ -83,7 +83,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
       where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)
-    from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received'
+    from bill_payments kp where kp.working_order_id = ${bill} and kp.state = 'received' and kp.held = 0
       and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }

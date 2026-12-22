@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { billKeptTips, billPayments, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedBillPayment,
   seedBillRefund,
   seedNodeAndSeries,
   seedOpenOrder,
+  settleOrder,
   seedVenueWithSeries,
   seedVenueDevice,
 } from "../test/fixtures.js";
@@ -50,6 +52,88 @@ async function target(method: "cash" | "card" = "cash", invoiceNumber = 1) {
 }
 
 describe("computeCashUp — settled-tender refunds", () => {
+  it.each([
+    ["cash", "cash"],
+    ["card", "card"],
+    ["card", "cash"],
+    ["mixed", "card"],
+    ["cash", "keep"],
+    ["card", "keep"],
+    ["mixed", "keep"],
+  ] as const)(
+    "counts held money once on receipt (%s) and records tomorrow’s choice (%s)",
+    async (paid, payout) => {
+      const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+      const ref = { workingOrderId: orderId, deviceId: venue.deviceId };
+      const mixed = paid === "mixed";
+      if (mixed)
+        await seedBillPayment(suite.db, ref, {
+          method: "cash",
+          applied: "20.00",
+          state: "received",
+          at: DAY1,
+        });
+      const billPaymentId = await seedBillPayment(suite.db, ref, {
+        method: paid === "cash" ? "cash" : "card",
+        applied: mixed ? "40.00" : "60.00",
+        state: "received",
+        at: DAY1,
+      });
+      await suite.db
+        .update(billPayments)
+        .set({ applied: mixed ? 3000 : 5000, held: 1000 })
+        .where(eq(billPayments.id, billPaymentId));
+      await settleOrder(suite.db, orderId, DAY1);
+      const yesterday = await run({ businessDay: "2026-08-04" });
+      expect(yesterday).toMatchObject({
+        tenderTotal: "60.00",
+        tipTotal: "0.00",
+        byOrigin: [{ cashTakings: mixed ? "20.00" : paid === "cash" ? "60.00" : "0.00" }],
+      });
+      if (mixed)
+        expect(yesterday.byOrigin[0]!.byMethod).toContainEqual({
+          method: "card",
+          amount: "40.00",
+          tip: "0.00",
+        });
+      if (payout === "keep") {
+        const [payment] = await suite.db
+          .update(billPayments)
+          .set({ held: 0, tip: 1000 })
+          .where(eq(billPayments.id, billPaymentId))
+          .returning();
+        await suite.db.insert(billKeptTips).values({
+          billPaymentId,
+          amount: 1000,
+          keptAt: DAY2,
+          keptBy: payment!.requestedBy,
+        });
+        expect(await run()).toMatchObject({
+          tenderTotal: "0.00",
+          tipTotal: "10.00",
+          byOrigin: [{ cashTakings: "0.00" }],
+        });
+      } else {
+        await seedBillRefund(
+          suite.db,
+          { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+          { applied: "10.00", payout, state: "completed", at: DAY2 },
+        );
+        expect(await run()).toMatchObject({
+          tenderTotal: "-10.00",
+          tipTotal: "0.00",
+          byOrigin: [
+            {
+              cashTakings: payout === "cash" ? "-10.00" : "0.00",
+              byMethod: [{ method: payout, amount: "-10.00" }],
+            },
+          ],
+        });
+      }
+      expect(await run({ businessDay: "2026-08-04" })).toEqual(yesterday);
+    },
+  );
+
   it.each(["cash", "card"] as const)(
     "subtracts a %s return and its tip on completion day and the returning device",
     async (method) => {

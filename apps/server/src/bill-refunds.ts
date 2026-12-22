@@ -404,7 +404,7 @@ export async function refundPayment(
           : undefined;
         const parent = heldRefund
           ? { kind: "payment" as const }
-          : await refundParentOf(tx, paymentId);
+          : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const refund = await refundThroughTender(
             tx,

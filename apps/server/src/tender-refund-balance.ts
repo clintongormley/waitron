@@ -214,23 +214,24 @@ export async function readRefundableTenders(
     );
     const pending = returns.find((refund) => refund.state === "pending");
     const original = originalBills.find((bill) => bill.id === row.billPaymentId);
-    // The tender excludes earlier refunds but freezes the split before any later Keep.
-    const tipAtRefund = original?.kept
-      ? subtractDecimal(
-          centsToDecimal(original.tip),
-          sumDecimals(
-            priorBill
-              .filter((refund) => refund.billPaymentId === row.billPaymentId)
-              .map((refund) => refund.tipAmount),
-          ),
-        )
-      : row.tipAmount;
+    // A reopened bill can move meal money into tips. A Keep from outside
+    // the tender cannot reduce the meal or add a tip to that tender.
+    let meal = subtractDecimal(row.amount, row.tipAmount);
+    if (original?.kept) {
+      const returned = sumDecimals(
+        priorBill
+          .filter((refund) => refund.billPaymentId === row.billPaymentId)
+          .map((refund) => refund.appliedAmount),
+      );
+      meal = minimum(
+        meal,
+        subtractDecimal(centsToDecimal(original.applied + original.held), returned),
+      );
+    }
+    const tipAtRefund = subtractDecimal(row.amount, meal);
     let applied = maximum(
       ZERO,
-      subtractDecimal(
-        subtractDecimal(row.amount, tipAtRefund),
-        sumDecimals(returns.map((refund) => refund.appliedAmount)),
-      ),
+      subtractDecimal(meal, sumDecimals(returns.map((refund) => refund.appliedAmount))),
     );
     let tip = maximum(
       ZERO,

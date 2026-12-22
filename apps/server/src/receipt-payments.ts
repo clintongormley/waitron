@@ -26,6 +26,7 @@ const BILL_TENDER_COLUMNS = {
   billPaymentId: billPayments.id,
   method: billPayments.method,
   applied: billPayments.applied,
+  held: billPayments.held,
   paymentTip: billPayments.tip,
   tendered: billPayments.tendered,
   reference: payments.externalRef,
@@ -52,6 +53,7 @@ interface BillTenderRow extends StoredCard {
   amount: number;
   tip: number;
   applied: number;
+  held: number;
   paymentTip: number;
   tendered: number | null;
   reference: string | null;
@@ -83,7 +85,7 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
       amount,
       tip,
       tendered: centsToDecimal(row.tendered!),
-      change: cashChange(row.tendered!, row.applied, row.paymentTip),
+      change: cashChange(row.tendered!, row.applied + row.held, row.paymentTip),
       refunds: given,
     };
   }

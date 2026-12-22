@@ -7,7 +7,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createProduct } from "@waitron/menu";
-import { centsToDecimal } from "@waitron/shared";
+import { readReceiptPayments } from "./receipt-payments.js";
+import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { payments, type RefundAnswer } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
@@ -338,6 +339,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     expect(await paymentOf(paymentId)).toEqual({ applied: "15.00", tip: "0.00" });
     expect(await invoicesOf(billId)).toEqual([]);
+  });
+
+  it("shows cash held at day close as refundable without printing it as change", async () => {
+    const { billId } = await overpaidBill();
+    const { outcome } = await closeBillOnNextDay(venue, billId);
+    if (outcome.kind !== "issued") throw new Error(outcome.kind);
+    const receipt = await inTx(venue, (tx) =>
+      readReceiptPayments(tx, brandSaleId(outcome.saleId), billId, true),
+    );
+    expect.soft(receipt.payments).toMatchObject([{ amount: "10.00", change: "0.00" }]);
+    expect(await balanceOf(billId)).toMatchObject({
+      payments: [{ refundable: { applied: "15.00" }, refundableWithoutOwing: "5.00" }],
+    });
   });
 
   it.each([false, true])(
@@ -757,6 +771,50 @@ describe("A1515 a bill left owing less than it was paid", () => {
     },
   );
 
+  it.each([
+    ["cash", true],
+    ["cash", false],
+    ["card", true],
+    ["card", false],
+  ] as const)(
+    "returns the meal and a kept remainder separately (%s, meal first: %s)",
+    async (method, mealFirst) => {
+      const { billId, paymentId } = await overpaidBill(method);
+      const { closedAt } = await closeBillOnNextDay(venue, billId);
+      const at = new Date(closedAt.getTime() + 60_000).toISOString();
+      const options = { at, asManager: true };
+      const partial = await giveBack(billId, paymentId, "2.00", randomUUID(), {
+        ...options,
+        overpaid: true,
+      });
+      expect(partial.status, JSON.stringify(partial.json)).toBe(200);
+      const kept = await keepAsTip(billId, "3.00", randomUUID(), venue.appAt(clockAtIso(at)));
+      expect
+        .soft(kept.json)
+        .toMatchObject({ outstanding: "0.00", payments: [{ refundable: { applied: "10.00" } }] });
+      expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+      for (const meal of [mealFirst, !mealFirst]) {
+        const result = await giveBack(billId, paymentId, meal ? "10.00" : "0.00", randomUUID(), {
+          ...options,
+          ...(!meal && { keptTip: true as const, tip: "3.00" }),
+        });
+        expect(result.status, JSON.stringify(result.json)).toBe(200);
+      }
+      expect(
+        venue.db.all(sql`select applied_amount, kept_tip_amount from refunds
+      where bill_payment_id = ${paymentId} and state = 'completed' order by applied_amount`),
+      ).toEqual([
+        { applied_amount: 0, kept_tip_amount: 300 },
+        { applied_amount: 200, kept_tip_amount: 0 },
+      ]);
+      expect(await balanceOf(billId)).toMatchObject({
+        tips: "0.00",
+        overpaid: "0.00",
+        payments: [{ refundable: { applied: "0.00", tip: "0.00" } }],
+      });
+    },
+  );
+
   it("lets a waiter give back what a card paid over an issued day-close bill with no approver's PIN, never more than the card holds", async () => {
     const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "1.00");
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
@@ -890,6 +948,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
       .where(eq(billPayments.workingOrderId, billId));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     expect(outcome).toMatchObject({ kind: "issued" });
+    expect(await balanceOf(billId)).toMatchObject({
+      received: "0.00",
+      outstanding: "0.00",
+      overpaid: "15.00",
+    });
     const settled = settledAtOf(billId);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
 

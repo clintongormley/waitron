@@ -297,7 +297,7 @@ export function refundableOf(
       ),
     );
   return {
-    applied: less(payment.applied, (refund) => refund.appliedAmount),
+    applied: less(payment.applied + payment.held, (refund) => refund.appliedAmount),
     tip: less(payment.tip, (refund) => refund.tipAmount),
   };
 }
