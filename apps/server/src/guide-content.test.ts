@@ -9,7 +9,7 @@ import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-cata
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
 const checkedLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
-type Language = (typeof checkedLanguages)[number];
+type Language = (typeof checkedLanguages)[number] | "gl";
 type Page = (typeof GUIDE_PAGES)[number];
 
 const root = guideRoot();
@@ -154,6 +154,7 @@ describe("the user guides", () => {
     ["products", "ca"],
     ["data-protection", "ca"],
     ["data-protection", "ca-ES-valencia"],
+    ["data-protection", "gl"],
     ["products", "ca-ES-valencia"],
     ["table-service", "ca"],
     ["table-service", "ca-ES-valencia"],
@@ -388,7 +389,7 @@ it.each(GUIDE_LANGUAGES)("serves the till notices guide in %s with its sections"
   ]);
 });
 
-const privacyLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
+const privacyLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia", "gl"] as const;
 it.each(privacyLanguages)("serves the data protection guide in %s with its sections", (lang) => {
   expect(GUIDE_PAGES).toContain("data-protection");
   const markdown = readGuide(root, lang, "data-protection");
@@ -416,7 +417,7 @@ it("the data protection guide marks placeholders and never says whether to notif
     return html(lang).slice(start, html(lang).indexOf("</section>", start));
   };
   for (const id of ["staff-notice", "invoice-notice", "full-notice"]) {
-    for (const lang of ["en", "ca", "ca-ES-valencia"] as const)
+    for (const lang of ["en", "ca", "ca-ES-valencia", "gl"] as const)
       expect(section(lang, id), id).toContain("<em>");
   }
   for (const lang of privacyLanguages) {
@@ -439,6 +440,9 @@ it("the data protection guide marks placeholders and never says whether to notif
       "cal informar",
       "no ho comuniques",
       "no les informes",
+      "tes que notificar",
+      "non é necesario notificar",
+      "non o notifiques",
     ]) {
       expect(text, `${lang}: ${verdict}`).not.toContain(verdict);
     }
